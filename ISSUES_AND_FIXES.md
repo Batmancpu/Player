@@ -864,3 +864,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Regression verification:** Pending new full CI; this workspace has no Gradle executable/wrapper or Android SDK. CI #301 Android instrumentation remains green; the next run must show the aggregate task compiles/packages the benchmark target and test APKs and reaches all JVM/schema/privacy checks.
 - **Status:** Workflow correction is local/unverified. No APK or handset/performance evidence.
 - **Next:** Run local Python/XML/diff checks, commit to main, and inspect the complete CI run and artifacts.
+
+## H-053 — Benchmark-only app label manifest merge conflict (2026-11-28)
+- **Symptom:** CI #302 (`46197802572`, source `bb174c4883794de1dcb66196b1442d27b17cc8a0`) passed Android instrumentation 59/59 and validated the benchmark module assemble task, then failed during `:app:processBenchmarkMainManifest`: the benchmark variant declared `android:label="brrPlayer Benchmark"` while the main app declares `@string/app_name`; the merge tool required an explicit replacement directive.
+- **Affected scope:** Benchmark target APK assembly stopped before Kotlin/JVM tests and the benchmark test APK; Room/privacy/signature checks did not run. No installable release APK was produced.
+- **Root cause confidence:** High. Android manifest merger identifies the conflicting `application@label` attribute and variant source.
+- **Fix:** Added `tools:replace="android:label"` with the tools namespace to the benchmark-only manifest; added a Python contract ensuring the explicit label override stays in place. Normal release manifest is untouched.
+- **Regression verification:** Pending full CI; local workspace has no Gradle executable/wrapper or SDK. Next run must prove benchmark variant assembly and continue through JVM, schemas and privacy gates.
+- **Status:** Fix is local/unverified. No APK or handset evidence.
+- **Next:** Run Python/XML/diff checks, commit/push with current context, then inspect CI.

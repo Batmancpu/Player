@@ -25,6 +25,7 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn('add("benchmarkImplementation", "androidx.profileinstaller:profileinstaller:1.4.1")', app)
         self.assertIn('android:enabled="true" android:shell="true"', benchmark_manifest)
         self.assertIn('android:label="brrPlayer Benchmark"', benchmark_manifest)
+        self.assertIn('tools:replace="android:label"', benchmark_manifest)
         self.assertNotIn("profileable", release_manifest)
 
     def test_benchmark_module_adds_only_target_package_visibility(self):
