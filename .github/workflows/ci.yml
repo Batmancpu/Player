@@ -135,7 +135,7 @@ jobs:
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
 
-      - name: Verify exported Room v1 through v4 schemas
+      - name: Verify exported Room v1 through v5 schemas
         shell: bash
         run: |
           python - <<'PY'
@@ -144,8 +144,8 @@ jobs:
 
           schema_dir = Path("app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase")
           schemas = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in schema_dir.glob("*.json")}
-          if set(schemas) != {"1", "2", "3", "4"}:
-              raise SystemExit(f"Expected exact Room schema snapshots 1 through 4; found {sorted(schemas)}")
+          if set(schemas) != {"1", "2", "3", "4", "5"}:
+              raise SystemExit(f"Expected exact Room schema snapshots 1 through 5; found {sorted(schemas)}")
 
           version_one = schemas["1"].get("database", {})
           if version_one.get("version") != 1:
@@ -187,10 +187,16 @@ jobs:
               raise SystemExit("Room v4 indexed_media parent identity column is missing or reordered")
           if media_fields[-1].get("notNull") is not True or media_fields[-1].get("defaultValue") != "''":
               raise SystemExit("Room v4 parentDocumentId must default to an empty value for migrated rows")
-          print("Verified Room v1 baseline, v2 manual matches, v3 offline metadata and v4 SAF parent identity")
+          version_five = schemas["5"].get("database", {})
+          v5_entities = version_five.get("entities", [])
+          if version_five.get("version") != 5 or [entity.get("tableName") for entity in v5_entities] != ["indexed_media"]:
+              raise SystemExit(f"Room v5 must retain only indexed media: version={version_five.get('version')}, entities={[entity.get('tableName') for entity in v5_entities]}")
+          if v5_entities[0].get("fields") != indexed.get("fields"):
+              raise SystemExit("Room v5 must preserve every v4 indexed_media column exactly")
+          print("Verified historical Room v1-v4 schemas and the local-only v5 index")
           PY
 
-      - name: Upload exported Room v1 through v4 schemas for review
+      - name: Upload exported Room v1 through v5 schemas for review
         uses: actions/upload-artifact@v7
         with:
           name: brrPlayer-Room-Schema-${{ github.sha }}

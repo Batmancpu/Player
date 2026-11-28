@@ -768,3 +768,13 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Fix:** enter the Shows destination first, wait for selected semantics, then open the unique series card in its filtered grid. Replace the broad fallback for this details assertion with a scroll action constrained to a scrollable node below the modal drag handle. If that action is unavailable, fail with a live accessibility snapshot instead of dragging an ambiguous surface.
 - **Regression coverage:** the same test still checks season grouping, visible episodes and that selecting `S02 · E01` plays `episode-s2e1`. Corrected test is pending full CI; no product UI code changed.
 - **Next:** publish the repair to `main`, inspect every CI job and screenshot, fix any remaining failure, then start the offline provider cleanup. No APK or physical-device claim.
+
+
+## H-042 — Disconnected online-metadata code and private residue remained after D-039 (2026-11-28)
+- **Symptom:** the app had no active approved online-metadata flow, but unreachable transport/settings code, obsolete Room tables, provider branding, encrypted credential residue and cached artwork remained in the package/private data. This contradicted the user's offline-only decision and added maintenance/security surface.
+- **Affected versions:** brrPlayer source following v0.1.272; no cleanup release has been published.
+- **Reproduction/status:** source inspection confirmed dormant implementation in `ui/metadata`, Room v4 match/cache entities and old private paths. Not a reported runtime incident.
+- **Root cause confidence:** high; the feature was removed from reachability before its implementation, persistence and assets were deleted.
+- **Fix in progress:** remove provider source/tests/resources/build configuration; Room 4→5 drops only retired provider tables while retaining indexed media; retryable app-private startup cleanup targets exact former settings/cache/key names.
+- **Regression coverage:** synthetic real-schema upgrades from v1/v4, cleanup tests for unrelated-file preservation, symlink escape refusal and retry markers, offline source/static boundary and Room v1-v5 schema CI checks. Python suite 25/25 passes locally; Android/Kotlin/Room verification awaits CI.
+- **Next:** push and inspect Android Actions; commit generated Room v5 JSON from the successful schema artifact. No APK or physical-device claim.

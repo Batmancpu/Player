@@ -1,12 +1,12 @@
-> **Identity update (2026-11-22):** Product name/package are now requested as brrPlayer / `com.mangoloads.player`; the published `com.batmancpu.player` app remains a separate legacy installation. Identity migration, README/icon and new Glass integration are being completed as substantial batches. The music app is the only Glass/collapse reference; keyboard app is icon inspiration only.
+> **Identity update (2026-11-22):** Current brrPlayer identity is `com.mangoloads.player`; the published `com.batmancpu.player` app remains a separate legacy installation. The music app is the only Glass/collapse reference; the keyboard app is icon inspiration only.
 
 ## Authoritative current state — 2026-11-28
 
-- The user wants the complete integrated app and final security/privacy/size/efficiency review before one installable signed APK. Do not publish an APK after individual edits or stop for routine phone checks. Continue small, verified commits on `main`.
-- Online metadata/artwork providers and remote subtitle services are rejected. D-039 is binding: no `INTERNET`, credentials, uploads, telemetry, backend or broad storage. Use the single selected read-only SAF tree, local filenames, embedded metadata, same-tree artwork and local sidecars only.
-- Main `e501bf8` passed CI #287 (`46178960135`): all 57 Android 15 instrumentation tests and unit/debug build, Room v1–v4 schema and privacy gates. H-037's PixelCopy assertion sampled the synthetic blue frame; this is emulator capture evidence, not OPPO Glass appearance or performance.
-- Continue Watching source and tests are on remote main at `723f23d4f0464e50a084cf31d194f6d95f311196`; CI #288 compiled production code but failed Android-test compilation on a missing `Context` import. The import is fixed locally; instrumentation/screenshot tests did not run. Python checks remain 24/24. No APK.
-- Next: publish the test correction and context update on `main`, inspect all CI #289 jobs/screenshots and repair failures, then audit and remove dormant network-metadata implementation and persistence while preserving Room migration compatibility. Continue integrated player/catalogue and final efficiency review. Do not claim CPH2531 behavior, frame rate or phase acceptance without handset evidence.
+- The requested output is one complete integrated brrPlayer app, followed by one signed candidate APK. Do not publish per-edit APKs or interrupt independent work for routine phone installation.
+- Privacy is offline-only under D-039: one persisted read-only local SAF tree, no remote metadata/artwork/subtitles, API keys, `INTERNET`, uploads, telemetry, backup, server or broad storage access. Use local filenames, embedded tracks and bounded same-tree art/subtitles only.
+- Remote `main` is `72e067f2cbf18c9c77df83df97235fb282746326`; CI #291 (`46183679990`) passed 57/57 Android 15 tests plus JVM/debug build, Room v1-v4 and privacy checks. Continue Watching and local episode navigation are in the verified baseline. Emulator screenshots do not establish OPPO appearance or speed.
+- Current local source batch removes unreachable provider code, credential/cache state and branding; Room v5 retains the v4 indexed media columns while dropping only the two former provider tables. A retryable startup cleaner targets only former app-private provider residue. Static checks are green; Kotlin, Android tests and generated schema v5 await CI.
+- Next: review/push the complete batch to `main`, inspect all Actions jobs, obtain the exact KSP-generated v5 schema artifact and commit that snapshot. Continue catalogue/player/Glass reliability and final size/privacy/performance work. Actual CPH2531 acceptance and frame-time/thermal/battery measurements remain pending device evidence.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.
@@ -50,7 +50,7 @@ The player has local Media3 playback, title and episode navigation, track select
 
 Use the six phases below as a staged engineering plan, with automated CI after focused main commits. Do not stop for a phone install or publish an installable APK after each phase. Continue integration independently while the user is away. Once the complete catalogue/player/Glass experience is implemented, tested and documented as one coherent app, produce one signed Release APK with the permanent certificate and a complete phone-test checklist. Fix findings from that final test with higher-version updates. Never claim OPPO acceptance, FPS, thermal or battery results without device evidence. Keep AGENTS.md and DEVELOPMENT_LOG.md current on every change, preserve small main-only commits, and keep the Obtainium update chain intact.
 
-**Release rule:** Use the NEW keystore explicitly approved and created on 2026-11-14 (see docs/ANDROID_SIGNING.md), alias and app identity for every APK. The older key and old fingerprint in historical notes were superseded BEFORE the first signed release. Keep applicationId com.batmancpu.player stable for updates until a user-approved migration plan. Do not regenerate or rotate the NEW key after the first signed release install. Increment versionCode on every new installable APK. Never publish unsigned/debug APKs as an Obtainium update. Manual milestone publishing is preferred to publishing every small commit.
+**Release rule:** Use the established permanent keystore approved and created on 2026-11-14 (see docs/ANDROID_SIGNING.md), alias and current app identity `com.mangoloads.player` for every brrPlayer APK. The older key was superseded before the first signed release. The legacy package `com.batmancpu.player` remains separate. Do not regenerate or rotate the established key. Increment versionCode on every new installable APK. Never publish unsigned/debug APKs as an Obtainium update. Manual milestone publishing is preferred to publishing every small commit.
 
 ## Phase 1 — Offline media library and one-folder privacy (ACTIVE)
 
@@ -62,7 +62,7 @@ Implementation steps in small commits:
 3. [partial] SAF provider adapter: enumerate immediate child documents via the single granted tree URI; inspect file metadata without opening video bytes; reject nonlocal authority and out-of-root document IDs. Bound scanning and handle partial/provider errors as errors, not successful empty scans.
 4. [partial] Present simple scan/progress/error/cancel/results screens; show movies/episodes (and optionally sidecar counts) from **real documents**, not mock artwork. Show clear permission recovery.
 5. [partial] Deterministic filename parser for movie title/year and TV S01E02 / 1x02; handle common noise, Unicode and ambiguous matches; group episodes under series. No external matching yet.
-6. [partial] Room persistence of selected-folder document identities, media metadata, parsed titles and scan status. Persist results offline; rescans update changed files and remove stale entries **only after a fully successful scan**; switching the selected folder must not mix libraries. Keep manual corrections prepared for later metadata stage; avoid destructive migrations.
+6. [partial] Room persistence of selected-folder document identities, media metadata, parsed titles and scan status. Persist results offline; rescans update changed files and remove stale entries **only after a fully successful scan**; switching the selected folder must not mix libraries. Keep parsed local display metadata separate from document identity; avoid destructive migrations.
 7. [ ] Unit tests and instrumentation/device checks for nested folders, sibling folder exclusion, duplicates, permission revoked/regranted, cancellation, partial scan, reboots, empty folder, unsupported media, incremental rescan and source-file immutability.
 8. [x] Add confirmed “Remove folder from Player”: clear Room index and persisted read-only grant with a retry path; original files are never deleted. CI #104 passed grant manager tests; CI #105 is checking resume-position cleanup and confirmation/cancel UI. Real provider behavior remains for the final phone checklist. No MANAGE_EXTERNAL_STORAGE/READ_MEDIA_VIDEO permission.
 
@@ -96,11 +96,11 @@ The Apple-inspired original design system, quality states and high-contrast/fall
 
 ## Phase 5 — Audio and subtitle tools
 
-**User-visible outcome:** embedded audio/subtitle selection, sidecar/local subtitle import, adjustable subtitle delay/reset, reviewed optional online subtitle search/download.
+**User-visible outcome:** embedded audio/subtitle selection, sidecar/local subtitle import, adjustable subtitle delay/reset, local embedded and sidecar subtitle selection, presentation and delay controls; online subtitle services are out of scope.
 - Surface language/codec/channel labels as available; compact, uncluttered controls.
-- Review provider API, terms, privacy, credentials and attribution **before** networking; send only normalized identifiers, not local paths, subtitle/media bytes.
-- Downloaded subtitles stored in app-private cache; original media/subtitles untouched.
-**Phone gate:** switch embedded tracks, load sidecar, adjust/reset subtitle delay, and test online retrieval only if approved provider exists.
+- Select embedded tracks or import matching sidecar subtitle documents from the same selected SAF tree; keep captions independent of video scaling.
+- Do not add remote subtitle lookup or download without a new explicit privacy decision; original media/subtitles remain untouched.
+**Phone gate:** switch embedded tracks, load sidecar captions, verify captions remain independently positioned during video zoom/resize, and test supported delay/reset behavior.
 
 ## Phase 6 — Liquid Glass, accessibility, performance and launch
 

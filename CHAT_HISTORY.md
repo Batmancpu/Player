@@ -805,3 +805,7 @@ CI #289 (`46181858335`, `9a234e1`) compiled the resume shelf and all instrumenta
 
 ## 2026-11-28 — CI #290 found a modal-scroll test regression
 CI #290 (`46182772558`, `58d729c`) compiled the Continue Watching change and passed 56/57 synthetic Android 15 cases. The corrected Home test passed. A separate series-details test returned to Home before it could reveal Season 2 Episode 1 because its test helper searched all scrollable content and could fall back to a broad swipe. Updated the test to enter Shows first and only scroll the modal content below its drag handle. This is a test-only correction; full CI remains required. No APK.
+
+
+## 2026-11-28 — Resume integrated offline-only cleanup
+User asked to continue the full app without stopping for routine install checks or producing an APK after each edit. Re-read the current source/handoff and verified CI #291 as the green 57/57 Android baseline. User's offline-only rule supersedes all historical provider plans. Removed the unreachable metadata provider/settings/cache code and provider Room entities, added v4→v5 provider-table removal plus bounded private residue cleanup, and updated migration/privacy tests and authoritative roadmap text. Local Python suite passes 25/25 and whitespace is clean; Kotlin/Android runtime and generated schema are still unverified. No APK. Next: publish the source cleanup on main, inspect CI, commit the exact generated Room v5 schema, then continue catalogue/player/Glass and final efficiency work. OPPO acceptance and measurements remain pending user/device evidence.

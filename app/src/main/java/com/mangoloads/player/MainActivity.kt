@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.mangoloads.player.ui.glass.GlassLabScreen
 import com.mangoloads.player.ui.library.LocalLibraryScreen
 import com.mangoloads.player.ui.player.LocalPlayerScreen
@@ -23,12 +24,16 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.mangoloads.player.ui.privacy.LegacyProviderDataCleanup
 import com.mangoloads.player.ui.library.LibraryViewModel
 import com.mangoloads.player.ui.theme.PlayerTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        lifecycleScope.launch { LegacyProviderDataCleanup.run(applicationContext) }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = AndroidColor.TRANSPARENT

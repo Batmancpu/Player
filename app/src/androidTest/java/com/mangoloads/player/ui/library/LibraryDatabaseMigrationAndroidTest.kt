@@ -5,69 +5,66 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Builds an actual v1 SQLite database from the committed Room schema, then
- * opens it with the production Room builder so Room executes and validates
- * the real v1-to-v4 migration chain. This deliberately avoids MigrationTestHelper:
- * Room 2.8.5's bundled schema serializers crash in the Android test runtime.
- */
+/** Exercises real historical Room snapshots through the production v5 migration chain. */
 class LibraryDatabaseMigrationAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
-    private val databaseName = "player-library-v1-to-v4-test.db"
-    private val schemaAsset =
-        "com.mangoloads.player.ui.library.PlayerLibraryDatabase/1.json"
+    private val migrations = arrayOf(
+        PlayerLibraryDatabase.MIGRATION_1_2,
+        PlayerLibraryDatabase.MIGRATION_2_3,
+        PlayerLibraryDatabase.MIGRATION_3_4,
+        PlayerLibraryDatabase.MIGRATION_4_5,
+    )
 
     @Test
-    fun v1MediaSurvivesAndProviderMetadataTableWorksAfterMigration() = runBlocking {
+    fun v1LibrarySurvivesAllMigrationsAndLegacyProviderTablesAreAbsent() {
+        verifyUpgrade(
+            version = 1,
+            databaseName = "player-library-v1-to-v5-test.db",
+            expectedParentId = "",
+        )
+    }
+
+    @Test
+    fun v4UpgradeDropsOnlyProviderTablesAndKeepsSelectedMedia() {
+        verifyUpgrade(
+            version = 4,
+            databaseName = "player-library-v4-to-v5-test.db",
+            expectedParentId = "synthetic-parent",
+        )
+    }
+
+    private fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {
         context.deleteDatabase(databaseName)
         val file = context.getDatabasePath(databaseName)
         file.parentFile?.mkdirs()
-
         try {
-            createV1Database(file)
-            val upgraded = Room.databaseBuilder(
-                context,
-                PlayerLibraryDatabase::class.java,
-                databaseName,
-            ).addMigrations(
-                PlayerLibraryDatabase.MIGRATION_1_2,
-                PlayerLibraryDatabase.MIGRATION_2_3,
-                PlayerLibraryDatabase.MIGRATION_3_4,
-            ).build()
+            createDatabaseFromSchema(file, version)
+            val upgraded = Room.databaseBuilder(context, PlayerLibraryDatabase::class.java, databaseName)
+                .addMigrations(*migrations)
+                .build()
             try {
-                val indexed = upgraded.mediaDao().forTree("synthetic-tree").single()
-                assertEquals("movie-1", indexed.documentId)
-                assertEquals("Example Movie", indexed.title)
-                assertEquals("", indexed.parentDocumentId)
-                assertNull(upgraded.manualTmdbMatchDao().forDocument("synthetic-tree", "movie-1"))
+                val media = upgraded.mediaDao().forTree("synthetic-tree").single()
+                assertEquals("movie-1", media.documentId)
+                assertEquals("Example Movie", media.title)
+                assertEquals(expectedParentId, media.parentDocumentId)
+                assertEquals(5, upgraded.openHelper.writableDatabase.version)
 
-                val confirmed = ManualTmdbMatch(
-                    "synthetic-tree",
-                    "movie-1",
-                    123L,
-                    "MOVIE",
-                    1_700_000_000_000L,
-                )
-                upgraded.manualTmdbMatchDao().upsert(confirmed)
-                assertEquals(
-                    confirmed,
-                    upgraded.manualTmdbMatchDao().forDocument("synthetic-tree", "movie-1"),
-                )
-
-                val metadata = CachedTmdbMetadata(
-                    123L, "MOVIE", "Example Movie", 2020, "Offline description",
-                    "/poster.jpg", null, 1_700_000_000_000L,
-                )
-                upgraded.cachedTmdbMetadataDao().upsert(metadata)
-                assertEquals(metadata, upgraded.cachedTmdbMetadataDao().forContent(123L, "MOVIE"))
+                val tables = mutableSetOf<String>()
+                upgraded.openHelper.writableDatabase.query(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'",
+                ).use { cursor ->
+                    while (cursor.moveToNext()) tables += cursor.getString(0)
+                }
+                assertTrue(tables.contains("indexed_media"))
+                assertFalse("Obsolete provider match data is removed", tables.contains("manual_tmdb_matches"))
+                assertFalse("Obsolete provider cache data is removed", tables.contains("cached_tmdb_metadata"))
             } finally {
                 upgraded.close()
             }
@@ -76,41 +73,56 @@ class LibraryDatabaseMigrationAndroidTest {
         }
     }
 
-    private fun createV1Database(file: File) {
-        val schema = instrumentation.context.assets.open(schemaAsset).bufferedReader().use {
-            JSONObject(it.readText())
-        }.getJSONObject("database")
-        assertEquals(1, schema.getInt("version"))
-
-        val entity = schema.getJSONArray("entities").getJSONObject(0)
-        val tableName = entity.getString("tableName")
-        assertEquals("indexed_media", tableName)
-        val createTable = entity.getString("createSql").replace("\${TABLE_NAME}", tableName)
-
+    private fun createDatabaseFromSchema(file: File, version: Int) {
+        val schema = instrumentation.context.assets
+            .open("com.mangoloads.player.ui.library.PlayerLibraryDatabase/$version.json")
+            .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
+        assertEquals(version, schema.getInt("version"))
         val old = SQLiteDatabase.openOrCreateDatabase(file.absolutePath, null)
         try {
-            old.execSQL(createTable)
+            val entities = schema.getJSONArray("entities")
+            for (index in 0 until entities.length()) {
+                val entity = entities.getJSONObject(index)
+                val table = entity.getString("tableName")
+                old.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+            }
             val setupQueries = schema.getJSONArray("setupQueries")
-            for (index in 0 until setupQueries.length()) {
-                old.execSQL(setupQueries.getString(index))
-            }
-            val values = ContentValues().apply {
-                put("treeUri", "synthetic-tree")
-                put("documentId", "movie-1")
-                put("displayName", "Example Movie.mkv")
-                put("mediaKind", "VIDEO")
-                put("parsedKind", "MOVIE")
-                put("title", "Example Movie")
-                put("year", 2020)
-                putNull("season")
-                putNull("episode")
-                put("scanToken", "scan-v1")
-            }
-            assertTrue(old.insertOrThrow(tableName, null, values) >= 0L)
-            old.version = schema.getInt("version")
+            for (index in 0 until setupQueries.length()) old.execSQL(setupQueries.getString(index))
+            insertIndexedMedia(old, version)
+            if (version == 4) insertLegacyProviderRows(old)
+            old.version = version
         } finally {
             old.close()
         }
     }
-}
 
+    private fun insertIndexedMedia(database: SQLiteDatabase, version: Int) {
+        val values = ContentValues().apply {
+            put("treeUri", "synthetic-tree")
+            put("documentId", "movie-1")
+            put("displayName", "Example Movie.mkv")
+            put("mediaKind", "VIDEO")
+            put("parsedKind", "MOVIE")
+            put("title", "Example Movie")
+            put("year", 2020)
+            putNull("season")
+            putNull("episode")
+            put("scanToken", "scan-v$version")
+            if (version >= 4) put("parentDocumentId", "synthetic-parent")
+        }
+        assertTrue(database.insertOrThrow("indexed_media", null, values) >= 0L)
+    }
+
+    private fun insertLegacyProviderRows(database: SQLiteDatabase) {
+        database.execSQL(
+            "INSERT INTO manual_tmdb_matches " +
+                "(treeUri, documentId, tmdbId, mediaType, confirmedAtEpochMs) " +
+                "VALUES ('synthetic-tree', 'movie-1', 42, 'MOVIE', 1000)",
+        )
+        database.execSQL(
+            "INSERT INTO cached_tmdb_metadata " +
+                "(tmdbId, mediaType, title, year, overview, posterPath, backdropPath, cachedAtEpochMs) " +
+                "VALUES (42, 'MOVIE', 'Old provider title', 2020, 'Synthetic obsolete cache', '/poster.jpg', NULL, 1000)",
+        )
+    }
+}

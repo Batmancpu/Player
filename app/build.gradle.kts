@@ -54,8 +54,6 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Online metadata is intentionally unavailable; never package provider credentials.
-        buildConfigField("String", "TMDB_READ_ACCESS_TOKEN", "\"\"")
     }
 
     signingConfigs {
@@ -85,7 +83,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")

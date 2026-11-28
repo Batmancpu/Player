@@ -18,7 +18,7 @@ internal data class ContinueWatchingEntry(
     val resume: PlaybackResumePoint,
 )
 
-/** Local filename interpretation only, never a TMDB identification claim. */
+/** Deterministic local filename interpretation, without an external identity provider. */
 internal object LocalCatalogue {
     fun build(media: List<DiscoveredLocalMedia>): List<LocalTitle> {
         val movies = mutableListOf<LocalTitle>()

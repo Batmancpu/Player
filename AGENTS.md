@@ -46,7 +46,7 @@ Hard boundaries:
 - Never add advertising, analytics, telemetry, cloud AI, crash-upload services, subscriptions, or unnecessary permissions.
 - Do not add network clients, endpoints, online metadata, online artwork, subtitle services or credentials. The production APK must not request `INTERNET`.
 - Previously indexed local metadata and artwork remain available offline; only local sidecar art may be associated by bounded filename matching within the granted SAF tree.
-- Local playback is now explicitly approved product scope (2026-11-14; see D-017). Keep it strictly local; external subtitle lookup is the only newly approved media-adjacent network feature and must use a reviewed provider.
+- Local playback is approved product scope (2026-11-14; see D-017). Keep playback, embedded tracks and sidecar subtitles local. No online subtitle lookup or other network feature is approved under D-039.
 
 ## Visual quality bar
 
@@ -71,9 +71,9 @@ Use Apple's public Human Interface Guidelines as design guidance; do not copy pr
 - Use Android's Storage Access Framework (SAF) for the folder grant. Persist the read grant. Treat the selected URI and document IDs as identities; do not assume raw filesystem paths.
 - Start with a local-provider allowlist and explicit provider validation. Never silently accept cloud/network document providers.
 - Use Room for indexed media and metadata persistence; use app-private storage for poster/backdrop cache and downloaded subtitle files. Do not write subtitles into or otherwise modify the user's media folder by default.
-- Use coroutines/Flow for background scanning and network work. Never scan directories or perform API calls on the main thread.
+- Use coroutines/Flow for background SAF scanning and app-private cleanup. Never scan directories on the main thread.
 - Use a maintained image-loading library with memory and disk caching.
-- Keep network provider and image CDN boundaries explicit and testable.
+- Do not add provider or image-CDN clients. Keep image loading restricted to local content URIs.
 - Do not write custom JNI/NDK code, custom native UI renderers, shaders, or experimental native window-backdrop/RenderEffect paths in the first implementation. A third-party playback engine may bundle native decoder components only after a separate Media3-versus-LibVLC evaluation covering licensing, ABI/APK size, hardware decoding, device stability and format coverage. Do not confuse native media decoding with a custom native Glass renderer.
 - Pin dependency versions. Upgrade Kotlin, Compose, AGP, Gradle, and glass libraries in isolated commits, not as a single dependency bundle.
 - Never copy an entire upstream application blindly. Audit its architecture, license, dependencies, permissions, telemetry, storage model, and build pipeline first.
@@ -146,6 +146,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+- 2026-11-28 — Current source batch removes dormant online metadata clients/settings/assets and adds the Room 4→5 migration plus a bounded retryable cleanup of only legacy provider files/key/cache. CI #291 (`46183679990`) is the green baseline; local Python checks pass 25/25 and `git diff --check` is clean. Kotlin, migration/runtime tests and generated Room v5 schema are pending Actions; no APK. Next: finish docs/reference review, commit to `main`, inspect CI, then commit the exact KSP-exported v5 schema.
 - 2026-11-28 — CI #290 (`46182772558`, main `58d729c`) confirmed the Home navigation assertion fix, then failed one unrelated series-details test: its generic scroll/shell-swipe helper dismissed the modal before revealing Season 2 Episode 1. 56/57 Android 15 tests passed. The test now enters the Shows grid first and scrolls only the modal’s own accessibility list; no production UI changed. Local Python checks and whitespace verification are pending. No APK. Next: push the focused test repair, inspect all checks, then remove obsolete provider code/cache with a preserving Room migration.
 - 2026-11-28 — CI #287 (`46178960135`, `e501bf8`) passed both jobs, including 57 Android 15 tests and unit/build/Room v1–v4/privacy verification. Added an offline Continue Watching shelf with one latest checkpoint per local title, hashed SAF-scoped resume state, progress artwork and episode resume; resume document IDs are gathered off the UI thread. Added JVM, Android UI and persistence coverage. Resume writes and forget-all clearing serialize, and completed items remove all private keys. Local Python checks are 24/24; Android/Kotlin/UI verification is pending CI #288. No APK. Next: commit this shelf batch to `main`, inspect the full CI/screenshot, fix every failure, then audit and remove unreachable remote-metadata implementation.
 - 2026-11-28 — CI #286 (`46177555799`, `7f92a34`) passed both jobs, including all 57 Android 15 tests. H-037's event-driven PixelCopy assertion successfully sampled the blue local video fixture; this validates synthetic capture only, not OPPO Glass quality or performance. The next unverified player slice adds previous/next controls only for recognized episodes in the same locally parsed series; edges do not wrap. JVM ordering/boundary and Android accessibility-action coverage are added. Python source/privacy tests pass 24/24; Kotlin/Android and screenshots await CI #287. No APK. Next: push this series-navigation slice on main and inspect full CI #287.

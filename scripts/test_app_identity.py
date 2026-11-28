@@ -33,7 +33,9 @@ class AppIdentityTest(unittest.TestCase):
         app_name = next(node for node in strings.findall("string") if node.get("name") == "app_name")
         self.assertEqual("brrPlayer", app_name.text)
         schema_dir = ROOT / "app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase"
-        self.assertEqual({"1.json", "2.json", "3.json", "4.json"}, {p.name for p in schema_dir.glob("*.json")})
+        schemas = {p.name for p in schema_dir.glob("*.json")}
+        self.assertTrue({"1.json", "2.json", "3.json", "4.json"} <= schemas)
+        self.assertLessEqual(schemas, {"1.json", "2.json", "3.json", "4.json", "5.json"})
 
     def test_app_source_no_longer_declares_legacy_package(self):
         for root in (ROOT / "app/src/main", ROOT / "app/src/debug", ROOT / "app/src/test", ROOT / "app/src/androidTest"):
@@ -41,7 +43,7 @@ class AppIdentityTest(unittest.TestCase):
                 self.assertNotIn("com.batmancpu.player", source.read_text(encoding="utf-8"), str(source))
 
     def test_visible_app_copy_uses_brrplayer_brand(self):
-        for path in (ROOT / "app/src/main/res/values/strings.xml", ROOT / "app/src/main/res/values/metadata_strings.xml"):
+        for path in (ROOT / "app/src/main/res/values/strings.xml",):
             root = ET.parse(path).getroot()
             for node in root.iter("string"):
                 self.assertNotRegex(node.text or "", r"\bPlayer\b", f"stale product name in {node.get('name')}")
