@@ -85,3 +85,6 @@ The offline artwork batch now distinguishes portrait poster matching from wide h
 - Current user decision remains local-only metadata/artwork, no online poster source or API credentials. Media3 stays primary; LibVLC is only a measured fallback.
 - Live GitHub main was checked at 76512fc; CI #277 passed Android instrumentation but failed a JVM matcher case. Proposed fix is pending locally. Multiple old/new checkout directories exist; reconcile the brrPlayer com.mangoloads.player tree before committing.
 - No Android verification or new APK for pending work. Next: verify the artwork correction in CI, then resume-shelf/player-overlay tasks; one installable APK only at an integrated batch boundary.
+
+### CI #278 correction
+Commit b405f1a triggered CI #278. Compose compilation found one extra close brace in LocalLibraryScreen after the metadata UI removal, which moved the dock outside BoxScope and caused cascading syntax failures. The brace is fixed locally. Push and verify CI before starting the next feature; no Android tests or APK for this run.

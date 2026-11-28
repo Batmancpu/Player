@@ -716,3 +716,8 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - Confirmed no online poster provider under the user's current privacy decision. Existing brrMusic Glass, Media3, Coil and local sidecar-art path remain selected; do not expand dependencies without measured need.
 - Verification: research/document review only; no Android compile or APK in this entry. Existing local suite had 22 Python checks passing on 2026-11-28; pending Kotlin/Android changes still need CI.
 - Next exact action: reconcile pending com.mangoloads.player worktree with live main, run CI for local-art matcher fix, then continue catalogue resume and player-overlay work from the five-batch plan.
+
+## 2026-11-28 — CI #278 found details-sheet scope error
+- Commit b405f1a is on main. CI #278 compiled and exposed one extra closing brace in LocalLibraryScreen after the remote metadata section was removed. It moved PlayerGlassDock outside BoxScope, causing the unresolved align error and cascading top-level parse errors.
+- Removed the extra closure so dock alignment stays inside the screen Box and the settings sheet remains inside LocalLibraryContent. Local source contract tests and diff check pending; Android CI must verify the repair.
+- Next: push the brace fix and inspect all Android/JVM/privacy jobs before further feature work; no APK.

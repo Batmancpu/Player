@@ -389,7 +389,6 @@ internal fun LocalLibraryContent(
                 }
             }
         }
-    }
     PlayerGlassDock(
         selected = selectedDestination,
         scrollConnection = dockScroll,
