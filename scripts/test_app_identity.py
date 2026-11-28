@@ -34,8 +34,11 @@ class AppIdentityTest(unittest.TestCase):
         self.assertEqual("brrPlayer", app_name.text)
         schema_dir = ROOT / "app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase"
         schemas = {p.name for p in schema_dir.glob("*.json")}
-        self.assertTrue({"1.json", "2.json", "3.json", "4.json"} <= schemas)
-        self.assertLessEqual(schemas, {"1.json", "2.json", "3.json", "4.json", "5.json"})
+        self.assertEqual(
+            {"1.json", "2.json", "3.json", "4.json", "5.json"},
+            schemas,
+            "checked-in Room history must include exactly schemas v1 through v5",
+        )
 
     def test_app_source_no_longer_declares_legacy_package(self):
         for root in (ROOT / "app/src/main", ROOT / "app/src/debug", ROOT / "app/src/test", ROOT / "app/src/androidTest"):

@@ -776,9 +776,9 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Reproduction/status:** source inspection confirmed dormant implementation in `ui/metadata`, Room v4 match/cache entities and old private paths. Not a reported runtime incident.
 - **Root cause confidence:** high; the feature was removed from reachability before its implementation, persistence and assets were deleted.
 - **Fix in progress:** remove provider source/tests/resources/build configuration; Room 4→5 drops only retired provider tables while retaining indexed media; retryable app-private startup cleanup targets exact former settings/cache/key names.
-- **Regression coverage:** synthetic real-schema upgrades from v1/v4, cleanup tests for unrelated-file preservation, symlink escape refusal and retry markers, offline source/static boundary and Room v1-v5 schema CI checks. Python suite 25/25 passes locally. CI #292 compiled production but stopped at Android-test compilation because the migration fixture called a suspend DAO outside a coroutine; no Android test ran.
-- **Status:** source is on `main` as `bd6b193d2db11d16ce98abf90d2316d0567beb72`; CI #292 (`46185956662`) failed at Android-test compilation. The local test correction wraps suspend DAO assertions in `runBlocking`; no APK.
-- **Next:** commit the test fix and verify Android instrumentation and full Room schema gates before extracting schema v5. No APK or physical-device claim.
+- **Regression coverage:** CI #293 passed 36/36 Android 15 tests for v1/v4 upgrades, unrelated-file preservation, symlink refusal and cleanup retry behavior, plus offline source/privacy and Room v1–v5 schema gates.
+- **Status:** cleanup is verified in synthetic CI (`bd6b193`, test correction `7f9f00d`); the exact CI-generated v5 schema is checked in by the current follow-up. No APK or physical-device claim.
+- **Next:** verify the checked-in schema regression in its own CI run, then continue local player/caption feature work.
 
 
 ## H-043 — Room v1/v4 migration instrumentation did not compile (2026-11-28)
@@ -786,5 +786,5 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Affected versions:** current un-released cleanup source only; no APK or user data affected.
 - **Root cause confidence:** high; test helper signature and JUnit entry methods lacked a coroutine boundary.
 - **Fix:** both JUnit methods now enter with `runBlocking`, and `verifyUpgrade` is suspend.
-- **Regression coverage:** the full Android test compile/instrumentation plus actual v1→v5 and v4→v5 Room upgrades in the next CI run. Local static suite remains 25/25; no Gradle/Android SDK is available here.
-- **Next:** commit the test-only fix with AGENTS/development context, then inspect all jobs before continuing; no APK.
+- **Regression coverage:** CI #293 (`46186833211`) passed Android-test compilation and 36/36 Android 15 tests, including actual v1→v5 and v4→v5 synthetic Room upgrades. JVM tests, debug assembly, schema v1–v5 and privacy checks passed.
+- **Status:** resolved by `7f9f00d031928e8d63350921493dcc791e9e8805`. CI exported the exact v5 schema; repository snapshot verification follows. No APK.
