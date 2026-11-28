@@ -15,12 +15,48 @@ class LocalArtworkMatcherTest {
         assertEquals("art-Example.Film.2020", LocalArtworkMatcher.choose(title, title.files.single(), candidates))
     }
 
+    @Test fun backdropRequiresAnExplicitWideArtNameAndPrefersExactTitle() {
+        val title = movie("Example Film", 2020, "Example.Film.2020.mkv")
+        val candidates = listOf(
+            image("poster.jpg"),
+            image("Another Film-fanart.jpg"),
+            image("Example.Film.2020-backdrop.webp"),
+            image("fanart.jpg"),
+        )
+        assertEquals(
+            "art-Example.Film.2020-backdrop",
+            LocalArtworkMatcher.choose(title, title.files.single(), candidates, LocalArtworkRole.BACKDROP),
+        )
+        assertNull(LocalArtworkMatcher.choose(title, title.files.single(), listOf(image("poster.jpg")), LocalArtworkRole.BACKDROP))
+    }
+
+    @Test fun genericBackdropIsOnlySafeForAnUnambiguousSingleMovieFolder() {
+        val oneMovie = movie("Solo Film", 2021, "Solo.Film.2021.mkv")
+        assertEquals(
+            "art-fanart",
+            LocalArtworkMatcher.choose(
+                oneMovie, oneMovie.files.single(),
+                listOf(videoCandidate(oneMovie.files.single()), image("fanart.jpg")),
+                LocalArtworkRole.BACKDROP,
+            ),
+        )
+        val pair = LocalTitle("pair", "Collection", null, false, listOf(video("One.mkv"), video("Two.mkv")))
+        assertNull(
+            LocalArtworkMatcher.choose(
+                pair, pair.files.first(),
+                pair.files.map(::videoCandidate) + image("fanart.jpg"),
+                LocalArtworkRole.BACKDROP,
+            ),
+        )
+    }
+
     @Test fun doesNotApplyAnAmbiguousGenericPosterToMultipleMovies() {
         val title = LocalTitle(
             "pair", "Collection", null, false,
             listOf(video("One.mkv"), video("Two.mkv")),
         )
-        assertNull(LocalArtworkMatcher.choose(title, title.files.first(), listOf(image("poster.jpg"), image("cover.png"))))
+        val siblings = title.files.map(::videoCandidate) + listOf(image("poster.jpg"), image("cover.png"))
+        assertNull(LocalArtworkMatcher.choose(title, title.files.first(), siblings))
     }
 
     @Test fun seriesCanUseOneFolderPosterAndImageMustBeSupported() {
@@ -35,6 +71,18 @@ class LocalArtworkMatcherTest {
         val otherShow = videoCandidate(video("Another.Show.S01E01.mkv"))
         val title = LocalTitle("series:example", "Example Show", null, true, listOf(episode))
         assertNull(LocalArtworkMatcher.choose(title, episode, listOf(otherShow, image("poster.jpg"))))
+    }
+
+    @Test fun seriesDoesNotUseGenericBackdropWhenSiblingEpisodesCannotBeIdentified() {
+        val episode = video("Example.Show.S01E01.mkv")
+        val title = LocalTitle("series:example", "Example Show", null, true, listOf(episode))
+        assertNull(
+            LocalArtworkMatcher.choose(
+                title, episode,
+                listOf(videoCandidate(video("unrecognized-video.mp4")), image("fanart.jpg")),
+                LocalArtworkRole.BACKDROP,
+            ),
+        )
     }
 
     private fun movie(title: String, year: Int, name: String) = LocalTitle(

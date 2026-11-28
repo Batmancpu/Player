@@ -72,3 +72,16 @@ CI #275 compile correction: Kotlin permits one companion object per class; merge
 
 ### CI #276 local artwork update
 All Android 15 tests passed under CI #276; JVM unit tests failed only the new poster test's expected document ID (`art-poster`). The test is corrected. Matcher now also refuses a generic TV poster when sibling episodes belong to multiple series, with a regression test. Local Python checks/diff pass; rerun CI #277. No candidate APK.
+
+CI #277 unit tests found/fixed a real matcher bug: a one-episode series could inherit the generic movie poster. The generic one-video cover rule now applies to movies only; series generic art is separately constrained to a single matching sibling show. CI #278 must verify JVM and Android suites. No release APK.
+
+### Current continuation — Apple TV audit and local hero art (2026-11-22)
+User asked for direct visual research of Apple TV on iOS 27, including Reddit feedback, and for the next release to follow that intent. Browsed Apple's iPhone TV-app screenshots, HIG/WWDC Liquid Glass and playback/focus guidance, iOS 27 update reporting, and several Reddit threads. The practical evidence and itemized acceptance mapping are in `docs/APPLE_TV_REFERENCE_AUDIT.md`; Reddit reports are anecdotal regression risks, not design authority. Updated the current design contract/roadmap for the user's strict no-network/no-provider decision.
+
+The offline artwork batch now distinguishes portrait poster matching from wide hero backdrop matching. The hero queries only locally adjacent image names explicitly suffixed `backdrop`, `background`, `fanart`, `banner`, `wide` or `landscape`, with exact-title-first matching and safe generic use. It no longer crops a portrait poster into the feature-wide hero. New JVM edge cases and Python source-contract tests were added. Local verification: 20 Python tests, diff whitespace and Android XML parse pass; Kotlin/Android tests/screenshots are pending CI. No APK yet. Next: apply the audit's remaining high-impact visual/accessibility items in the existing batch, synchronize with current GitHub main, run full CI, repair all failures, then publish only one signed higher-version APK at this batch boundary. No performance/OPPO acceptance claim.
+
+## 2026-11-28 — Reconnected planning state
+- Added the source-backed component selection and five-batch roadmap in docs/REFERENCE_PROJECTS_AND_IMPLEMENTATION_PLAN.md.
+- Current user decision remains local-only metadata/artwork, no online poster source or API credentials. Media3 stays primary; LibVLC is only a measured fallback.
+- Live GitHub main was checked at 76512fc; CI #277 passed Android instrumentation but failed a JVM matcher case. Proposed fix is pending locally. Multiple old/new checkout directories exist; reconcile the brrPlayer com.mangoloads.player tree before committing.
+- No Android verification or new APK for pending work. Next: verify the artwork correction in CI, then resume-shelf/player-overlay tasks; one installable APK only at an integrated batch boundary.

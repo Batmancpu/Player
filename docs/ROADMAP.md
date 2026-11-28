@@ -32,7 +32,7 @@ Main now has exact Room v1/v2 schema history, the default-off normalized metadat
 
 # Player — six implementation phases
 
-Status: implementation order approved 2026-11-14 and testing cadence updated 2026-11-21. This document supersedes the older ten-phase breakdown and remains the engineering sequence. The user now wants one integrated APK after the complete app is ready, not separate test releases or phone pauses after each phase. Historical details and technical rationale remain in PROJECT_CONTEXT.md, CHAT_HISTORY.md, docs/ARCHITECTURE.md and docs/DECISIONS.md.
+Status: implementation order approved 2026-11-14. This document supersedes the older ten-phase breakdown and remains the engineering sequence. Work is grouped into no more than five substantial batches; finish and debug a batch, then publish at most one signed APK for it. Do not create an APK for individual commits or wait for routine phone checks before continuing independent work. Historical details and technical rationale remain in PROJECT_CONTEXT.md, CHAT_HISTORY.md, docs/ARCHITECTURE.md and docs/DECISIONS.md.
 
 ## Current progress — 2026-11-21
 
@@ -60,15 +60,14 @@ Implementation steps in small commits:
 
 **Phone test gate:** choose one local Movies folder with nested show folders; scan shows only selected descendants; close/reopen app offline and still see library; rescan reflects additions/removals after success; permission loss recovers; switching folders replaces library without scanning the old tree. Install signed APK from GitHub Release; track subsequent releases in Obtainium. Until the user confirms, phase 1 remains in progress.
 
-## Phase 2 — TMDB identification, artwork and offline metadata
+## Phase 2 — Local identification, artwork and metadata (ACTIVE DIRECTION: OFFLINE ONLY)
 
-**User-visible outcome:** recognizable posters/backdrops/details for local titles; pending/ambiguous matching states and manual correction; previously indexed media/metadata/artwork browsable offline.
-- Use a publisher-configured Player-wide TMDB application credential so users do not configure individual accounts. This is an extractable public client identifier in a no-backend APK, never a secret; keep it out of source/logs. Require one explicit local metadata opt-in; no credential or opt-in means no metadata request. No Player server/proxy.
-- Send only normalized title/year/type to the approved TMDB API; do not send local path, document URI, full filename or video bytes. Deduplicate/throttle safely; auto-apply only strong, unambiguous title/year matches; preserve manual corrections and resolve episode identity locally.
-- Rate limits, timeouts, conservative candidate ranking, retries/cancellation, no ambiguous automatic overwrite, persistent user overrides.
-- Download validated TMDB image URLs to bounded app-private cache, use maintained image loader and preserve downloaded offline metadata.
-- Verify TMDB credits/approved logo, privacy requests and all failure/offline modes.
-**Phone gate:** correct 10 mixed movies/series including remakes and Unicode; wrong matches manually fixed and retained; offline detail/posters remain.
+**User-visible outcome:** clear local titles, years, seasons/episodes and nearby artwork without remote lookups, credentials, fees, or inaccurate provider listings.
+- Parse supported movie/episode naming patterns on device. Keep the original SAF document identity separate from the displayed title and preserve the filename for the user to inspect.
+- Match only supported adjacent image files within the selected tree; prefer exact normalized media/title names and explicit poster/backdrop suffixes. Generic covers are used only when a sibling listing is unambiguous. Never scan outside the granted tree or read video bytes for image matching.
+- Use local NFO/artwork sidecars only when their parser and size bounds are reviewed. Keep invalid/absent art as a stable designed placeholder; never fabricate descriptions, cast or ratings.
+- Do not call TMDB, Wikidata, Commons or any other remote metadata/image provider. Do not request, inject or store provider credentials. The production APK must remain without `INTERNET` permission. This supersedes older online-metadata steps below and D-037; D-039 is current.
+**Phone gate:** test exact local poster/backdrop association, ambiguous shared-folder fallback, no-art cases, airplane-mode operation and persisted library on CPH2531.
 
 ## Phase 3 — Cinematic catalogue and navigation
 
@@ -97,10 +96,10 @@ The Apple-inspired original design system, quality states and high-contrast/fall
 
 ## Phase 6 — Liquid Glass, accessibility, performance and launch
 
-Apply the exact screen-by-screen Glass surfaces and interactive seek/volume/subtitle slider thumb spec in `docs/DESIGN_SYSTEM_AND_PERFORMANCE.md`. Benchmark Haze source-backed chrome against fallback on CPH2531, including frame overruns and thermal behavior. Do not promise 60/120 FPS until physically measured.
+Apply the screen-by-screen brrMusic Glass renderer specification in `docs/DESIGN_SYSTEM_AND_PERFORMANCE.md` and `docs/GLASS_ENGINE_REVIEW.md`. Benchmark its bounded source-backed chrome against fallback on CPH2531, including frame overruns and thermal behavior. Do not promise 60/120 FPS until physically measured.
 
 **User-visible outcome:** polished Apple TV-inspired cinematic presentation with restrained iOS-inspired Liquid Glass on functional controls; reliable fallbacks and verified stable release.
-- Validate isolated Haze 2.1.0 Glass Lab first; no experimental native window backdrop on Android 15.
+- Validate the vendored brrMusic dock/renderer and licence notices; Glass remains bounded to functional chrome and is not Apple code.
 - Glass limited to navigation, sheets and controls, not posters/video; reduced-motion/transparency and unsupported GPU fallbacks.
 - Accessibility, battery, cold start, scrolling, offline, caches, source privacy and licences verified on handset.
 **Phone gate:** all earlier journeys function with Glass on/off; 60-Hz target and no confirmed instability; final signed APK update and licence/privacy checks pass.

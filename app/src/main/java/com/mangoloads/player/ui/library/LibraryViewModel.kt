@@ -19,10 +19,6 @@ import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
-import com.mangoloads.player.ui.metadata.MetadataLookupController
-import com.mangoloads.player.ui.metadata.MetadataSettingsStore
-import com.mangoloads.player.ui.metadata.TmdbCandidate
-import com.mangoloads.player.ui.metadata.TmdbClient
 
 internal data class FolderUiState(
     val folder: LocalFolder? = null,
@@ -51,27 +47,6 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     val catalogue = session.state.map { it.tree to it.media }.distinctUntilChanged().map { (tree, media) ->
         withContext(Dispatchers.Default) { CatalogueSnapshot(tree, LocalCatalogue.build(media)) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CatalogueSnapshot())
-    private val metadataSettings = MetadataSettingsStore(application)
-    private val metadataLookupController = MetadataLookupController(
-        context = application,
-        scope = viewModelScope,
-        settings = metadataSettings,
-        client = TmdbClient(metadataSettings),
-        currentTree = { folder.value.folder?.tree },
-        isCurrentTitle = ::isCurrentTitle,
-    )
-    val metadataLookup = metadataLookupController.state
-    val catalogueMetadataRevision = metadataLookupController.catalogueRevision
-    fun prepareMetadata(title: LocalTitle) = metadataLookupController.prepare(title)
-    fun catalogueTitleVisible(tree: String, title: LocalTitle) = metadataLookupController.catalogueTitleVisible(tree, title)
-    fun catalogueTitleHidden(tree: String, titleKey: String) = metadataLookupController.catalogueTitleHidden(tree, titleKey)
-    fun pauseCatalogueMetadata() = metadataLookupController.pauseCatalogueEnrichment()
-    fun resumeCatalogueMetadata() = metadataLookupController.resumeCatalogueEnrichment()
-    fun searchMetadata(title: LocalTitle) = metadataLookupController.search(title)
-    fun confirmMetadata(title: LocalTitle, candidate: TmdbCandidate) = metadataLookupController.confirm(title, candidate)
-    fun removeMetadata(title: LocalTitle) = metadataLookupController.remove(title)
-    fun clearMetadata() = metadataLookupController.clear()
-
     private val mutablePlayback = MutableStateFlow(LocalPlaybackState())
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
@@ -150,15 +125,6 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                     FolderUiState(busy = false, error = true, forgetFailed = true)
             }
         }
-    }
-
-    private fun isCurrentTitle(tree: String, title: LocalTitle): Boolean {
-        if (folder.value.folder?.tree != tree) return false
-        val current = session.state.value
-        if (current.tree != tree) return false
-        val activeTitle = LocalCatalogue.build(current.media).firstOrNull { it.key == title.key } ?: return false
-        return activeTitle.files.map { it.documentId to it.displayName } ==
-            title.files.map { it.documentId to it.displayName }
     }
 
     private fun updateFolder(action: suspend () -> LocalFolder?) {

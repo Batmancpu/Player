@@ -24,9 +24,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.mangoloads.player.ui.library.LibraryViewModel
-import com.mangoloads.player.ui.metadata.MetadataCreditsScreen
-import com.mangoloads.player.ui.metadata.MetadataSettingsScreen
-import com.mangoloads.player.ui.metadata.MetadataSettingsViewModel
 import com.mangoloads.player.ui.theme.PlayerTheme
 
 class MainActivity : ComponentActivity() {
@@ -44,19 +41,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val libraryModel = ViewModelProvider(this)[LibraryViewModel::class.java]
-        val metadataModel = ViewModelProvider(this)[MetadataSettingsViewModel::class.java]
         setContent {
             var showGlassLab by rememberSaveable { mutableStateOf(false) }
             var immersivePlayback by rememberSaveable { mutableStateOf(false) }
-            var showMetadataSettings by rememberSaveable { mutableStateOf(false) }
-            var showMetadataCredits by rememberSaveable { mutableStateOf(false) }
-            BackHandler(enabled = showMetadataCredits || showMetadataSettings || showGlassLab) {
-                when {
-                    showMetadataCredits -> showMetadataCredits = false
-                    showMetadataSettings -> showMetadataSettings = false
-                    showGlassLab -> showGlassLab = false
-                }
-            }
+            BackHandler(enabled = showGlassLab) { showGlassLab = false }
 
             val playback by libraryModel.playback.collectAsState()
             LaunchedEffect(playback.target?.uri) { immersivePlayback = false }
@@ -82,17 +70,10 @@ class MainActivity : ComponentActivity() {
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
                     )
-                    showMetadataCredits -> MetadataCreditsScreen(onBack = { showMetadataCredits = false })
-                    showMetadataSettings -> MetadataSettingsScreen(
-                        metadataModel,
-                        onBack = { showMetadataSettings = false },
-                        onOpenCredits = { showMetadataCredits = true },
-                    )
                     showGlassLab -> GlassLabScreen(onBack = { showGlassLab = false })
                     else -> LocalLibraryScreen(
                         libraryModel,
                         onOpenGlassLab = { showGlassLab = true },
-                        onOpenMetadataSettings = { showMetadataSettings = true },
                     )
                 }
                 if (playback.loading) AlertDialog(

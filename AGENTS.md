@@ -12,7 +12,7 @@ The active six phone-testable phases and release criteria are in docs/ROADMAP.md
 
 **Target hardware:** OPPO Reno10 5G CPH2531 / Android 15 / Dimensity 7050 / **Mali-G68 MC4** / 8 GB / 2412×1080 AMOLED / up to **120 Hz**. Measure 60-Hz (~16.67-ms frame) baseline on real handset with Android Macrobenchmark FrameTimingMetric/Perfetto and Glass enabled/disabled; optional 120-Hz (~8.33-ms) stretch. **Never promise constant FPS without traces.** Use the user-authorized brrMusic Glass renderer (D-038) only on bounded functional chrome; never Glass-blur every poster/video. Haze was removed in the 2026-11-22 integration. Real accessible slider with interactive Glass thumb, opaque/reduced-motion fallback, no native Android 17 backdrop on Android 15. Details and per-screen phase mapping are in the design spec.
 
-**Strict privacy:** exactly one local SAF folder, persisted **read-only** grant, no files outside its descendants or broad storage permission. No original media writes, upload, cloud media, analytics, telemetry or app backup; no INTERNET permission required in Phase 1. Metadata is disabled until a deliberate user opt-in; the user requested no per-user setup, so the planned direct TMDB integration uses a publisher-configured app credential (extractable/public, never called a secret) and sends only normalized title/year/type. Preserve an offline, no-key no-network fallback. Online subtitles are separately reviewed and opted in. See D-037 and the upstream/privacy spec.
+**Strict privacy:** exactly one local SAF folder, persisted **read-only** grant, no files outside its descendants or broad storage permission. No original media writes, upload, cloud media, analytics, telemetry, app backup or network access. The user explicitly rejected online metadata because listings can mislead and may create fees; never send catalogue titles to TMDB, Wikidata, Commons, or another metadata service; never ask for address or credentials. Metadata/artwork shown in brrPlayer must come from local filenames, embedded/local files or a local cache. Keep the release manifest free of `INTERNET`; any future network proposal requires a new explicit decision. See D-039 and the upstream/privacy spec.
 
 **Legacy install chain and requested identity migration:** The user verified Obtainium updated legacy `com.batmancpu.player` from signed v0.1.51 to v0.1.53 in place. The user later explicitly requested new brand `brrPlayer` and applicationId `com.mangoloads.player`; this is a separate Android app, cannot update legacy Player in place, and does not inherit its Room data or SAF grant. Preserve the existing permanent release certificate and monotonically increasing `versionCode`.
 
@@ -35,7 +35,7 @@ The active six phone-testable phases and release criteria are in docs/ROADMAP.md
 
 Build a beautiful, stable, local-first Android media-library application with Apple TV-like cinematic catalogue presentation, a capable local video player, and an Apple Liquid Glass-inspired Liquid Glass control layer. Build and verify the catalogue and playback foundations before applying production Glass polish.
 
-The user selects **exactly one local folder**. The app recursively discovers video and relevant sidecar subtitle files within that folder and its descendants, matches movies and TV episodes, retrieves posters/backdrops/descriptions/metadata from TMDB, stores the library locally, and presents it in a polished interface. Tapping a matched local title opens the built-in player using that local document; the player aims for broad practical container/codec support and exposes audio/subtitle selection, external subtitle loading/download, and subtitle delay.
+The user selects **exactly one local folder**. The app recursively discovers video and relevant sidecar subtitle files within that folder and its descendants, parses movies/TV episodes locally, resolves only adjacent local artwork/sidecars, stores the library locally, and presents it in a polished interface. Tapping a local title opens the built-in player using that document; the player aims for broad practical container/codec support and exposes audio/subtitle selection, local subtitle loading, and subtitle delay.
 
 Hard boundaries:
 
@@ -44,8 +44,8 @@ Hard boundaries:
 - Never scan outside the single folder explicitly selected by the user.
 - Never write to, rename, move, or delete source media.
 - Never add advertising, analytics, telemetry, cloud AI, crash-upload services, subscriptions, or unnecessary permissions.
-- Network access is limited to TMDB metadata/artwork and, after a separately reviewed provider decision, online subtitle search/download. Send only normalized title/year/type data to TMDB and the minimum normalized title/year/media/season/episode identifiers needed for subtitle lookup. Never send file paths, folder names, SAF URIs, complete filenames, directory listings, subtitle contents, or video contents.
-- Previously indexed metadata and downloaded artwork must remain available offline.
+- Do not add network clients, endpoints, online metadata, online artwork, subtitle services or credentials. The production APK must not request `INTERNET`.
+- Previously indexed local metadata and artwork remain available offline; only local sidecar art may be associated by bounded filename matching within the granted SAF tree.
 - Local playback is now explicitly approved product scope (2026-11-14; see D-017). Keep it strictly local; external subtitle lookup is the only newly approved media-adjacent network feature and must use a reviewed provider.
 
 ## Visual quality bar
@@ -112,12 +112,11 @@ Keep expensive effects to a small number of important controls. Do not put a gla
 
 ## Privacy, API and credentials
 
-- Use HTTPS only.
-- Never commit a TMDB credential or print it in CI logs. Per D-037, the user chose no per-user setup and approved a publisher-configured app credential; it is extractable from the APK and must be treated as a public client identifier, never as a secret. Keep the value out of source and logs and require an explicit local metadata opt-in. If no credential is configured, remain offline with no TMDB request.
+- No network access or remote metadata credentials are approved. Do not add API keys, endpoints, provider toggles or requests. The current user decision explicitly supersedes D-037; see D-039.
 - **Updated signing instruction (2026-11-14):** the user explicitly approved REPLACING the earlier unreleased signing key before the first GitHub Release. A NEW keystore was generated and delivered privately in the CURRENT chat. The historical key and certificate fingerprint are superseded. Follow docs/ANDROID_SIGNING.md for the NEW public certificate and four GitHub Actions secrets. Do not create yet another replacement after the first signed install, and never ask the user to share JKS, Base64 or passwords in chat. Refer to the user's saved backup and Proton Pass entry. The keystore, private key and passwords must never be committed, posted in issues or printed in CI logs; GitHub Actions receives them only through encrypted repository secrets.
 - Do not add a proxy/backend merely to hide an API key. Explain the trade-off honestly.
 - Do not silently add any other host, SDK, API, crash-report endpoint, or permission. Document and justify it first.
-- Include required TMDB attribution and approved logo treatment in the About/Credits area before release.
+- Remove unused provider branding/credential UI from user-facing screens; do not imply that online metadata is available.
 - Preserve all third-party notices and copyleft obligations.
 
 ## Android signing and update policy
@@ -703,3 +702,17 @@ CI #275 (`45004500275`, commit `9c833d1`) stopped at Kotlin compilation: the gua
 
 ## 2026-11-22 — CI #276 matcher assertion and mixed-series guard
 CI #276 (`45010374889`, commit `d6934c5`) passed all 59 Android 15 integration tests, but the JVM job found one new matcher test expected a display filename rather than its actual document ID (`art-poster`). Corrected the assertion. Also tightened generic series-art matching: when a sibling listing contains episode files, a generic poster is accepted only if they all identify the same series; mixed-show folders now fall back. Added that regression. Local Python checks (19) and `git diff --check` pass; Kotlin/JVM revalidation awaits CI #277. No APK.
+
+## 2026-11-22 — CI #277 caught cross-kind generic artwork fallback
+CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation tests but a new JVM test caught that the one-video generic-cover rule also matched one-episode series folders, overriding the mixed-show safety check. Restricted this rule to movie titles only; series generic art now requires the sibling episode names to identify exactly that series. Updated the multi-movie fixture to include its video siblings and strengthened the Python source contract. Local 19 Python checks and diff whitespace pass; rerun JVM/Android CI #278. No APK.
+
+## 2026-11-22 — Apple TV reference audit and landscape local artwork
+- Browsed Apple's current iPhone Apple TV screenshots, HIG/WWDC Liquid Glass guidance, iOS 27 update reporting and Reddit usability feedback. Added `docs/APPLE_TV_REFERENCE_AUDIT.md` with source links, a screen/motion/accessibility checklist and a brrPlayer acceptance mapping; Reddit reports are explicitly anecdotal.
+- Added filename-only `BACKDROP` matching for explicit local `backdrop/background/fanart/banner/wide/landscape` suffixes and safe generic names; Home's wide hero now asks for landscape art instead of cropping a portrait poster. Added exact-title/ambiguous-folder JVM cases and Python source checks. The user's no-network/no-provider decision remains binding.
+- Verification: 20 Python checks, `git diff --check`, and Android XML parsing pass. Kotlin/Android UI tests and screenshots still need CI; no APK. Next: finish the Apple-reference visual batch from the audit, run full CI, fix all failures, and publish only one signed APK at the batch boundary.
+
+## 2026-11-28 — Open-source selection audit and five-batch plan
+- Added docs/REFERENCE_PROJECTS_AND_IMPLEMENTATION_PLAN.md after online review of AndroidX Media3, VLC/LibVLC, Next Player/NextLib, Coil, Findroid/Jellyfin, brrMusic and Apple references. Recorded fit, license caveats, rejected server-backed poster fetching and the one-folder/offline architecture.
+- Confirmed no online poster provider under the user's current privacy decision. Existing brrMusic Glass, Media3, Coil and local sidecar-art path remain selected; do not expand dependencies without measured need.
+- Verification: research/document review only; no Android compile or APK in this entry. Existing local suite had 22 Python checks passing on 2026-11-28; pending Kotlin/Android changes still need CI.
+- Next exact action: reconcile pending com.mangoloads.player worktree with live main, run CI for local-art matcher fix, then continue catalogue resume and player-overlay work from the five-batch plan.

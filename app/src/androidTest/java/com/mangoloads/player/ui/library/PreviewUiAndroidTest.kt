@@ -10,14 +10,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.GlassLabScreen
-import com.mangoloads.player.ui.metadata.MetadataLookupUiState
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
 import com.mangoloads.player.ui.player.PlayerResizeButton
 import com.mangoloads.player.ui.player.PlayerSpeedButton
 import com.mangoloads.player.ui.player.nextPlayerResizeMode
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.mangoloads.player.ui.metadata.TmdbCandidate
-import com.mangoloads.player.ui.library.TmdbMediaType
 import com.mangoloads.player.ui.theme.PlayerTheme
 import android.os.ParcelFileDescriptor
 import java.util.concurrent.atomic.AtomicInteger
@@ -612,62 +609,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 30_000) fun titleMetadataSearchIsManualAndMatchRequiresASecondConfirmation() {
-        val activity = launch()
-        val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
-        val lookup = mutableStateOf(
-            MetadataLookupUiState(
-                tree = "synthetic-tree",
-                titleKey = "file:movie-A",
-                settingsEnabled = true,
-                credentialConfigured = true,
-                searchable = true,
-            ),
-        )
-        val searches = AtomicInteger()
-        val confirmations = AtomicInteger()
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        LocalLibraryContent(
-                            LocalFolder("synthetic-tree", "Synthetic local folder"),
-                            LibrarySessionState(tree = "synthetic-tree", media = listOf(file), hasCompletedScan = true),
-                            CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(listOf(file))),
-                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {}, onOpenGlassLab = {}, metadataState = lookup.value,
-                            onPrepareMetadata = {},
-                            onSearchMetadata = {
-                                searches.incrementAndGet()
-                                lookup.value = lookup.value.copy(
-                                    candidates = listOf(
-                                        TmdbCandidate(42, TmdbMediaType.MOVIE, "Aurora", 2022, "Synthetic result description", "/poster.jpg", null),
-                                    ),
-                                )
-                            },
-                            onConfirmMetadata = { _, _ -> confirmations.incrementAndGet() },
-                        )
-                    }
-                }
-            }
-            clickTitleCard("Aurora")
-            // Capture also provides a finite transition settle before inspecting sheet actions.
-            screenshot("metadata-details")
-            assertEquals("Opening details must not initiate an external lookup", 0, searches.get())
-            click(revealByScrolling("Search TMDB"))
-            assertEquals(1, searches.get())
-            click(revealByScrolling("Synthetic result description"))
-            assertEquals("Selecting a candidate is not confirmation", 0, confirmations.get())
-            val confirmMatch = revealByScrolling("Confirm movie match")
-            assertTrue("Confirmation is inside the visible detail sheet", isInsideVisibleAppBounds(confirmMatch))
-            click(confirmMatch)
-            assertEquals("The selected provider result needs a separate confirmation tap", 1, confirmations.get())
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 25_000) fun keylessTitleDetailsDoNotAskViewerToConnectPersonalTmdbAccount() {
+    @Test(timeout = 25_000) fun localTitleDetailsDoNotOfferRemoteMetadataActions() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         try {
@@ -680,80 +622,19 @@ class PreviewUiAndroidTest {
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(listOf(file))),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
                             onPlay = {}, onOpenGlassLab = {},
-                            metadataState = MetadataLookupUiState(
-                                tree = "synthetic-tree", titleKey = "file:movie-A", searchable = true,
-                            ),
                         )
                     }
                 }
             }
             clickTitleCard("Aurora")
-            // Wait for the modal entrance to finish before querying its lazy content.
-            screenshot("metadata-keyless-details")
-            revealByScrolling("brrPlayer’s shared TMDB access is not included in this build yet. You do not need to connect a personal account or add a key; your library remains available offline.")
-            assertNull("A keyless release cannot be repaired through a personal token screen", find {
-                it.text?.toString() == "Metadata privacy settings"
+            screenshot("offline-details")
+            text("Aurora")
+            text("2022")
+            text("Play video")
+            assertNull("Details must not expose network lookup or metadata settings", find {
+                val label = (it.text?.toString().orEmpty() + " " + it.contentDescription?.toString().orEmpty())
+                label.contains("TMDB", ignoreCase = true) || label.contains("metadata", ignoreCase = true)
             })
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 25_000) fun metadataSettingsOpenCreditsAndShowTheRequiredAttribution() {
-        var activity = launch()
-        val opened = AtomicInteger(0)
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        com.mangoloads.player.ui.metadata.MetadataSettingsContent(
-                            state = com.mangoloads.player.ui.metadata.MetadataSettingsUiState(
-                                settings = com.mangoloads.player.ui.metadata.MetadataSettingsState(),
-                                loading = false,
-                            ),
-                            onSave = { _ -> },
-                            onDisable = {},
-                            onClear = {},
-                            onBack = {},
-                            onOpenCredits = { opened.incrementAndGet() },
-                        )
-                    }
-                }
-            }
-            revealByScrolling("Shared TMDB access is not included in this build yet. You do not need your own key; your library and playback continue to work offline.")
-            assertNull("Settings must not request a per-user API token", find { it.text?.toString() == "API Read Access Token" })
-            instrumentation.runOnMainSync { activity.finish() }
-            activity = launch()
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        com.mangoloads.player.ui.metadata.MetadataSettingsContent(
-                            state = com.mangoloads.player.ui.metadata.MetadataSettingsUiState(
-                                settings = com.mangoloads.player.ui.metadata.MetadataSettingsState(
-                                    credentialConfigured = true,
-                                    appCredentialAvailable = true,
-                                ),
-                                loading = false,
-                            ),
-                            onSave = { _ -> },
-                            onDisable = {},
-                            onClear = {},
-                            onBack = {},
-                            onOpenCredits = { opened.incrementAndGet() },
-                        )
-                    }
-                }
-            }
-            click(text("About and credits"))
-            assertEquals(1, opened.get())
-            revealByScrolling("brrPlayer’s shared TMDB access is included in this build. It is a public app credential and can be extracted from the APK. Requests start only after you allow metadata.")
-            assertNull("The shared credential is never shown or requested in settings", find { it.text?.toString() == "API Read Access Token" })
-            instrumentation.runOnMainSync {
-                activity.setContent { PlayerTheme { com.mangoloads.player.ui.metadata.MetadataCreditsScreen(onBack = {}) } }
-            }
-            text("brrPlayer")
-            text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
-            assertNotNull(awaitNode { it.contentDescription?.toString() == "The Movie Database (TMDB) logo" })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

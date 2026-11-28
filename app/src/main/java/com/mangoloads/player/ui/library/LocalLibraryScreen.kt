@@ -1,10 +1,6 @@
 package com.mangoloads.player.ui.library
 
 import android.net.Uri
-import java.io.File
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,8 +40,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,12 +59,6 @@ import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.theme.PlayerPalette
-import com.mangoloads.player.ui.metadata.MetadataLookupIssue
-import com.mangoloads.player.ui.metadata.MetadataLookupUiState
-import com.mangoloads.player.ui.metadata.TmdbCandidate
-import com.mangoloads.player.ui.metadata.MetadataSettingsStore
-import com.mangoloads.player.ui.metadata.TmdbArtworkCache
-import com.mangoloads.player.ui.metadata.TmdbImageSize
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,39 +66,12 @@ import kotlinx.coroutines.launch
 internal fun LocalLibraryScreen(
     model: LibraryViewModel,
     onOpenGlassLab: () -> Unit,
-    onOpenMetadataSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val appContext = remember(context) { context.applicationContext }
-    val activity = context.activity()
-    DisposableEffect(activity, model) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> model.resumeCatalogueMetadata()
-                Lifecycle.Event.ON_STOP -> {
-                    model.clearMetadata()
-                    model.pauseCatalogueMetadata()
-                }
-                else -> Unit
-            }
-        }
-        activity?.lifecycle?.addObserver(observer)
-        onDispose { activity?.lifecycle?.removeObserver(observer) }
-    }
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
     val snapshot by model.catalogue.collectAsState()
-    val metadataState by model.metadataLookup.collectAsState()
-    val catalogueMetadataRevision by model.catalogueMetadataRevision.collectAsState()
-    val artworkCache = remember(appContext) { TmdbArtworkCache(appContext, MetadataSettingsStore(appContext)) }
     val folder = folderState.folder
-    var cachedMetadataByDocumentId by remember(folderState.folder?.tree) { mutableStateOf(emptyMap<String, CachedTmdbMetadata>()) }
-    LaunchedEffect(folder?.tree, snapshot, metadataState.cached?.tmdbId, metadataState.cached?.cachedAtEpochMs, metadataState.posterFile, catalogueMetadataRevision) {
-        val tree = folder?.tree
-        cachedMetadataByDocumentId = if (tree != null && snapshot.tree == tree) {
-            OfflineMetadataCache.load(appContext, tree)
-        } else emptyMap()
-    }
     if (folder == null || folderState.busy) {
         FolderSetupScreen(model, onOpenGlassLab)
         return
@@ -126,20 +87,7 @@ internal fun LocalLibraryScreen(
         onChooseFolder = { picker.launch(Uri.parse(folder.tree)) },
         onPlay = model::play,
         onOpenGlassLab = onOpenGlassLab,
-        onOpenMetadataSettings = onOpenMetadataSettings,
         onForgetFolder = model::forgetFolder,
-        metadataState = metadataState,
-        cachedMetadataByDocumentId = cachedMetadataByDocumentId,
-        artworkCache = artworkCache,
-        posterRefreshKey = metadataState.posterFile,
-        catalogueMetadataRevision = catalogueMetadataRevision,
-        onCatalogueTitleVisible = model::catalogueTitleVisible,
-        onCatalogueTitleHidden = model::catalogueTitleHidden,
-        onPrepareMetadata = model::prepareMetadata,
-        onSearchMetadata = model::searchMetadata,
-        onConfirmMetadata = model::confirmMetadata,
-        onRemoveMetadata = model::removeMetadata,
-        onClearMetadata = model::clearMetadata,
     )
 }
 
@@ -155,20 +103,7 @@ internal fun LocalLibraryContent(
     onChooseFolder: () -> Unit,
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onOpenGlassLab: () -> Unit,
-    onOpenMetadataSettings: () -> Unit = {},
     onForgetFolder: () -> Unit = {},
-    metadataState: MetadataLookupUiState = MetadataLookupUiState(),
-    onPrepareMetadata: (LocalTitle) -> Unit = {},
-    onSearchMetadata: (LocalTitle) -> Unit = {},
-    onConfirmMetadata: (LocalTitle, TmdbCandidate) -> Unit = { _, _ -> },
-    onRemoveMetadata: (LocalTitle) -> Unit = {},
-    onClearMetadata: () -> Unit = {},
-    cachedMetadataByDocumentId: Map<String, CachedTmdbMetadata> = emptyMap(),
-    artworkCache: TmdbArtworkCache? = null,
-    posterRefreshKey: File? = null,
-    catalogueMetadataRevision: Long = 0L,
-    onCatalogueTitleVisible: (String, LocalTitle) -> Unit = { _, _ -> },
-    onCatalogueTitleHidden: (String, String) -> Unit = { _, _ -> },
 ) {
     val titles = snapshot.takeIf { it.tree == folder.tree }?.titles.orEmpty()
     val matchingLibrary = library.takeIf { it.tree == folder.tree }
@@ -194,12 +129,6 @@ internal fun LocalLibraryContent(
     }
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
     var glassEnabled by rememberSaveable { mutableStateOf(uiSettings.glassEnabled()) }
-    var selectedCandidateId by rememberSaveable(selectedKey) { mutableStateOf<Long?>(null) }
-    LaunchedEffect(folder.tree, selected?.key) {
-        selectedCandidateId = null
-        if (selected == null) onClearMetadata() else onPrepareMetadata(selected)
-    }
-    DisposableEffect(Unit) { onDispose { onClearMetadata() } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -301,10 +230,7 @@ internal fun LocalLibraryContent(
                         item(key = "catalogue-featured") {
                             CatalogueFeatureHero(
                                 title = featuredTitle,
-                                cachedMetadataByDocumentId = cachedMetadataByDocumentId,
-                                artworkCache = artworkCache,
                                 localArtworkResolver = localArtworkResolver,
-                                posterRefreshKey = posterRefreshKey,
                                 onPlay = { onPlay(featuredTitle.files.first()); selectedKey = null },
                                 onDetails = { focus.clearFocus(); selectedKey = featuredTitle.key },
                             )
@@ -316,12 +242,7 @@ internal fun LocalLibraryContent(
                                 tree = folder.tree,
                                 title = R.string.nav_movies,
                                 titles = movieShelf,
-                                cachedMetadataByDocumentId = cachedMetadataByDocumentId,
-                                artworkCache = artworkCache,
                                 localArtworkResolver = localArtworkResolver,
-                                posterRefreshKey = posterRefreshKey,
-                                onCatalogueTitleVisible = onCatalogueTitleVisible,
-                                onCatalogueTitleHidden = onCatalogueTitleHidden,
                                 onSelect = { focus.clearFocus(); selectedKey = it.key },
                             )
                         }
@@ -332,12 +253,7 @@ internal fun LocalLibraryContent(
                                 tree = folder.tree,
                                 title = R.string.catalogue_shelf_series,
                                 titles = seriesShelf,
-                                cachedMetadataByDocumentId = cachedMetadataByDocumentId,
-                                artworkCache = artworkCache,
                                 localArtworkResolver = localArtworkResolver,
-                                posterRefreshKey = posterRefreshKey,
-                                onCatalogueTitleVisible = onCatalogueTitleVisible,
-                                onCatalogueTitleHidden = onCatalogueTitleHidden,
                                 onSelect = { focus.clearFocus(); selectedKey = it.key },
                             )
                         }
@@ -354,8 +270,7 @@ internal fun LocalLibraryContent(
                 ) {
                     items(results, key = { it.key }) { title ->
                         LocalTitleCard(
-                            folder.tree, title, cachedMetadataByDocumentId, artworkCache, localArtworkResolver, posterRefreshKey,
-                            onCatalogueTitleVisible, onCatalogueTitleHidden,
+                            folder.tree, title, localArtworkResolver,
                         ) { focus.clearFocus(); selectedKey = title.key }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -371,8 +286,10 @@ internal fun LocalLibraryContent(
                 (MediaNameParser.parse(file.displayName) as? ParsedMediaName.Episode)?.let { file to it }
             }.groupBy(keySelector = { it.second.season }, valueTransform = { it }).toSortedMap()
         }
-        val lookup = metadataState.takeIf { it.tree == folder.tree && it.titleKey == selected.key }
-        val chosenCandidate = lookup?.candidates?.firstOrNull { it.id == selectedCandidateId }
+        var detailBackdrop by remember(folder.tree, selected.key) { mutableStateOf<Uri?>(null) }
+        LaunchedEffect(folder.tree, selected.key) {
+            detailBackdrop = localArtworkResolver?.findBackdrop(selected)
+        }
         val detailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { selectedKey = null },
@@ -386,7 +303,7 @@ internal fun LocalLibraryContent(
             ) {
                 item(key = "hero") {
                     val artworkDescription = stringResource(
-                        if (lookup?.backdropFile == null) R.string.catalogue_detail_placeholder_description
+                        if (detailBackdrop == null) R.string.catalogue_detail_placeholder_description
                         else R.string.catalogue_detail_artwork_description,
                         selected.title,
                     )
@@ -395,9 +312,9 @@ internal fun LocalLibraryContent(
                     Box(
                         Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(26.dp)),
                     ) {
-                        if (lookup?.backdropFile != null) {
+                        if (detailBackdrop != null) {
                             AsyncImage(
-                                model = lookup.backdropFile,
+                                model = detailBackdrop,
                                 contentDescription = artworkDescription,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -428,7 +345,7 @@ internal fun LocalLibraryContent(
                         ) {
                             Text(selected.title, style = MaterialTheme.typography.headlineLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                selected.year?.toString() ?: lookup?.cached?.year?.toString() ?: stringResource(R.string.catalogue_on_device),
+                                selected.year?.toString() ?: stringResource(R.string.catalogue_on_device),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White.copy(alpha = .82f),
                             )
@@ -468,121 +385,7 @@ internal fun LocalLibraryContent(
                         }
                     }
                 }
-                item(key = "metadata") {
-                Surface(color = PlayerPalette.background, shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.metadata_lookup_heading), style = MaterialTheme.typography.labelLarge, color = PlayerPalette.accentMuted)
-                        Text(stringResource(R.string.metadata_lookup_explanation), style = MaterialTheme.typography.bodySmall, color = PlayerPalette.textSecondary)
-                        when {
-                            lookup == null || lookup.preparing -> {
-                                CircularProgressIndicator()
-                            }
-                            lookup.cached != null -> {
-                                Text(stringResource(R.string.metadata_lookup_matched), style = MaterialTheme.typography.titleMedium, color = PlayerPalette.textPrimary)
-                                Text(
-                                    lookup.cached.title + (lookup.cached.year?.let { " ($it)" } ?: ""),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = PlayerPalette.textPrimary,
-                                )
-                                lookup.posterFile?.let { poster ->
-                                    AsyncImage(
-                                        model = poster,
-                                        contentDescription = stringResource(R.string.metadata_lookup_poster_description, lookup.cached.title),
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.width(144.dp).height(216.dp),
-                                    )
-                                }
-                                if (lookup.cached.overview.isNotBlank()) {
-                                    Text(lookup.cached.overview, style = MaterialTheme.typography.bodyMedium, color = PlayerPalette.textSecondary)
-                                }
-                                Text(
-                                    stringResource(R.string.metadata_lookup_matched_files, lookup.matchedFiles, selected.files.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = PlayerPalette.textTertiary,
-                                )
-                                OutlinedButton(
-                                    onClick = { onRemoveMetadata(selected) },
-                                    enabled = !lookup.confirming && !lookup.preparing,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(stringResource(R.string.metadata_lookup_remove)) }
-                            }
-                            !lookup.searchable -> Text(
-                                stringResource(R.string.metadata_lookup_unsafe_title),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PlayerPalette.textSecondary,
-                            )
-                            !lookup.credentialConfigured -> {
-                                Text(stringResource(R.string.metadata_lookup_shared_key_missing), color = PlayerPalette.textSecondary)
-                            }
-                            !lookup.settingsEnabled -> {
-                                Text(stringResource(R.string.metadata_lookup_consent_required), color = PlayerPalette.textSecondary)
-                                OutlinedButton(
-                                    onClick = { selectedKey = null; onOpenMetadataSettings() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(stringResource(R.string.metadata_lookup_open_settings)) }
-                            }
-                            else -> {
-                                Button(
-                                    onClick = { selectedCandidateId = null; onSearchMetadata(selected) },
-                                    enabled = !lookup.searching && !lookup.confirming,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(stringResource(if (lookup.searching) R.string.metadata_lookup_searching else R.string.metadata_lookup_search)) }
-                                if (lookup.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                val issueText = when (lookup.issue) {
-                                    MetadataLookupIssue.NO_RESULTS -> R.string.metadata_lookup_no_results
-                                    MetadataLookupIssue.UNAUTHORIZED -> R.string.metadata_lookup_unauthorized
-                                    MetadataLookupIssue.RATE_LIMITED -> R.string.metadata_lookup_rate_limited
-                                    MetadataLookupIssue.UNAVAILABLE -> R.string.metadata_lookup_unavailable
-                                    MetadataLookupIssue.INVALID_RESPONSE -> R.string.metadata_lookup_invalid_response
-                                    MetadataLookupIssue.NEEDS_SETUP -> if (lookup.credentialConfigured) {
-                                        R.string.metadata_lookup_consent_required
-                                    } else R.string.metadata_lookup_shared_key_missing
-                                    MetadataLookupIssue.STALE_LIBRARY -> R.string.metadata_lookup_stale
-                                    MetadataLookupIssue.LOCAL_ERROR -> R.string.metadata_lookup_local_error
-                                    MetadataLookupIssue.NO_SAFE_TITLE, null -> null
-                                }
-                                issueText?.let { Text(stringResource(it), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall) }
-                                lookup.candidates.forEach { candidate ->
-                                    Surface(color = PlayerPalette.surface, shape = RoundedCornerShape(16.dp)) {
-                                        Row(
-                                            Modifier.fillMaxWidth().clickable { selectedCandidateId = candidate.id }.padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            RadioButton(
-                                                selected = selectedCandidateId == candidate.id,
-                                                onClick = { selectedCandidateId = candidate.id },
-                                            )
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Text(
-                                                    candidate.title + (candidate.year?.let { " ($it)" } ?: ""),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = PlayerPalette.textPrimary,
-                                                )
-                                                if (candidate.overview.isNotBlank()) {
-                                                    Text(candidate.overview, style = MaterialTheme.typography.bodySmall, color = PlayerPalette.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if (chosenCandidate != null) {
-                                    Button(
-                                        onClick = { onConfirmMetadata(selected, chosenCandidate) },
-                                        enabled = !lookup.confirming,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Text(if (selected.isSeries) {
-                                            stringResource(R.string.metadata_lookup_confirm_series, selected.files.size)
-                                        } else {
-                                            stringResource(R.string.metadata_lookup_confirm_movie)
-                                        })
-                                    }
-                                }
-                                if (lookup.confirming) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
-                        }
-                    }
-                }
+
                 }
             }
         }
@@ -631,9 +434,6 @@ internal fun LocalLibraryContent(
                 }
                 OutlinedButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.catalogue_forget_folder))
-                }
-                OutlinedButton(onClick = { settings = false; onOpenMetadataSettings() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.metadata_open_settings))
                 }
                 TextButton(onClick = { settings = false; onOpenGlassLab() }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.catalogue_glass_preview))
@@ -696,18 +496,9 @@ internal fun LocalLibraryContent(
 private fun LocalTitleCard(
     tree: String,
     title: LocalTitle,
-    cachedMetadataByDocumentId: Map<String, CachedTmdbMetadata>,
-    artworkCache: TmdbArtworkCache?,
     localArtworkResolver: LocalArtworkResolver?,
-    posterRefreshKey: File?,
-    onVisible: (String, LocalTitle) -> Unit,
-    onHidden: (String, String) -> Unit,
     onClick: () -> Unit,
 ) {
-    DisposableEffect(tree, title.key) {
-        onVisible(tree, title)
-        onDispose { onHidden(tree, title.key) }
-    }
     val palettes = listOf(Color(0xFF3B465C), Color(0xFF514350), Color(0xFF294D47), Color(0xFF5A4835))
     val color = palettes[title.key.hashCode().ushr(1) % palettes.size]
     val titleKind = stringResource(if (title.isSeries) R.string.catalogue_card_series else R.string.catalogue_card_movie)
@@ -722,18 +513,8 @@ private fun LocalTitleCard(
         titleKind,
         titleContext,
     )
-    val metadata = remember(title.key, cachedMetadataByDocumentId) {
-        title.files.mapNotNull { cachedMetadataByDocumentId[it.documentId] }
-            .distinctBy { it.tmdbId to it.mediaType }.singleOrNull()
-    }
     var localArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(tree, title.key) { localArtwork = localArtworkResolver?.find(title) }
-    var posterFile by remember(title.key, metadata?.posterPath) { mutableStateOf<File?>(null) }
-    LaunchedEffect(metadata?.posterPath, posterRefreshKey) {
-        posterFile = if (metadata?.posterPath != null && artworkCache != null) {
-            artworkCache.cached(metadata.posterPath, TmdbImageSize.POSTER)
-        } else null
-    }
     Card(
         onClick = onClick,
         modifier = Modifier.semantics(mergeDescendants = true) {
@@ -743,9 +524,9 @@ private fun LocalTitleCard(
         colors = CardDefaults.cardColors(containerColor = PlayerPalette.surface),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            if (localArtwork != null || posterFile != null) {
+            if (localArtwork != null) {
                 AsyncImage(
-                    model = localArtwork ?: posterFile,
+                    model = localArtwork,
                     // The clickable card's title/year provide its accessible name. Artwork is
                     // decorative here; a child contentDescription would replace that name.
                     contentDescription = null,
@@ -789,23 +570,12 @@ private fun LocalTitleCard(
 @Composable
 private fun CatalogueFeatureHero(
     title: LocalTitle,
-    cachedMetadataByDocumentId: Map<String, CachedTmdbMetadata>,
-    artworkCache: TmdbArtworkCache?,
     localArtworkResolver: LocalArtworkResolver?,
-    posterRefreshKey: File?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
 ) {
-    val metadata = remember(title.key, cachedMetadataByDocumentId) {
-        title.files.mapNotNull { cachedMetadataByDocumentId[it.documentId] }
-            .distinctBy { it.tmdbId to it.mediaType }.singleOrNull()
-    }
-    var localArtwork by remember(title.key) { mutableStateOf<Uri?>(null) }
-    LaunchedEffect(title.key) { localArtwork = localArtworkResolver?.find(title) }
-    var backdrop by remember(title.key, metadata?.backdropPath) { mutableStateOf<File?>(null) }
-    LaunchedEffect(metadata?.backdropPath, posterRefreshKey) {
-        backdrop = metadata?.backdropPath?.let { path -> artworkCache?.cached(path, TmdbImageSize.BACKDROP) }
-    }
+    var localBackdrop by remember(title.key) { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
     val yearOrCount = if (title.isSeries) {
         pluralStringResource(R.plurals.catalogue_episodes, title.files.size, title.files.size)
     } else title.year?.toString() ?: stringResource(R.string.catalogue_local_video)
@@ -815,9 +585,9 @@ private fun CatalogueFeatureHero(
         Modifier.fillMaxWidth().heightIn(min = 188.dp).clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated))),
     ) {
-        if (localArtwork != null || backdrop != null) {
+        if (localBackdrop != null) {
             AsyncImage(
-                model = localArtwork ?: backdrop,
+                model = localBackdrop,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -865,24 +635,12 @@ private fun CatalogueFeatureHero(
     }
 }
 
-private tailrec fun Context.activity(): ComponentActivity? = when (this) {
-    is ComponentActivity -> this
-    is ContextWrapper -> if (baseContext === this) null else baseContext.activity()
-    else -> null
-}
-
-
 @Composable
 private fun CatalogueShelf(
     tree: String,
     title: Int,
     titles: List<LocalTitle>,
-    cachedMetadataByDocumentId: Map<String, CachedTmdbMetadata>,
-    artworkCache: TmdbArtworkCache?,
     localArtworkResolver: LocalArtworkResolver?,
-    posterRefreshKey: File?,
-    onCatalogueTitleVisible: (String, LocalTitle) -> Unit,
-    onCatalogueTitleHidden: (String, String) -> Unit,
     onSelect: (LocalTitle) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -891,8 +649,7 @@ private fun CatalogueShelf(
             items(titles, key = { it.key }) { item ->
                 Box(Modifier.width(156.dp)) {
                     LocalTitleCard(
-                        tree, item, cachedMetadataByDocumentId, artworkCache, localArtworkResolver, posterRefreshKey,
-                        onCatalogueTitleVisible, onCatalogueTitleHidden,
+                        tree, item, localArtworkResolver,
                     ) { onSelect(item) }
                 }
             }

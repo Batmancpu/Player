@@ -59,6 +59,7 @@ Implementation continues between checkpoints. A phone acceptance report is still
 - [Product roadmap](docs/ROADMAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design and device-performance requirements](docs/DESIGN_SYSTEM_AND_PERFORMANCE.md)
+- [Apple TV visual and interaction reference audit](docs/APPLE_TV_REFERENCE_AUDIT.md)
 - [Storage, network and privacy rules](docs/UPSTREAM_AND_PRIVACY.md)
 - [Glass engine review](docs/GLASS_ENGINE_REVIEW.md)
 - [Phone-test checklist](docs/PHASE1_PHONE_TEST.md)
@@ -70,9 +71,9 @@ Implementation continues between checkpoints. A phone acceptance report is still
 ## Design references
 
 - [Apple Human Interface Guidelines — Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
+- [Apple TV iPhone interaction reference](https://support.apple.com/guide/iphone/iph1120cb3aa/ios)
 - [brrMusic](https://github.com/Batmancpu/brrMusic) — source for the adapted Liquid Glass renderer integration and collapsing dock only; GPL-3.0 notices are retained. Its music screens are not reused.
 - brrrBoard is consulted only for broad launcher-icon identity inspiration; no keyboard-app code or artwork is included.
 - [brrrBoard](https://github.com/Batmancpu/brrrBoard) — icon-design inspiration only; no keyboard UI, artwork or code is included.
-- [TMDB API documentation](https://developer.themoviedb.org/docs/getting-started)
 
 The launcher mark and banner are original generated assets. No Apple logo, SF Symbols artwork, Apple font or recognizable film poster is bundled.

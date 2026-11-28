@@ -14,13 +14,22 @@ internal data class LocalArtworkCandidate(
     val mimeType: String,
 )
 
+internal enum class LocalArtworkRole { POSTER, BACKDROP }
+
 /** Filename-only association. No media bytes, network lookup or fuzzy remote match. */
 internal object LocalArtworkMatcher {
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp")
-    private val suffixes = listOf("poster", "cover", "thumb", "thumbnail")
+    private val posterSuffixes = listOf("poster", "cover", "thumb", "thumbnail")
+    private val backdropSuffixes = listOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
     private val genericNames = setOf("poster", "cover", "folder", "movie", "series", "season")
+    private val genericBackdropNames = setOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
 
-    fun choose(title: LocalTitle, video: DiscoveredLocalMedia, siblings: List<LocalArtworkCandidate>): String? {
+    fun choose(
+        title: LocalTitle,
+        video: DiscoveredLocalMedia,
+        siblings: List<LocalArtworkCandidate>,
+        role: LocalArtworkRole = LocalArtworkRole.POSTER,
+    ): String? {
         val videoStem = normalized(video.displayName)
         val titleStem = normalized(title.title + (title.year?.toString().orEmpty()))
         val videoCount = siblings.count { isVideo(it.displayName, it.mimeType) }
@@ -30,21 +39,40 @@ internal object LocalArtworkMatcher {
             .map(::normalized)
             .toSet()
         val genericSeriesAllowed = title.isSeries &&
-            (siblingSeries.isEmpty() || siblingSeries == setOf(normalized(title.title)))
+            siblingSeries == setOf(normalized(title.title))
+        val roleSuffixes = when (role) {
+            LocalArtworkRole.POSTER -> posterSuffixes
+            LocalArtworkRole.BACKDROP -> backdropSuffixes
+        }
+        val roleGenericNames = when (role) {
+            LocalArtworkRole.POSTER -> genericNames
+            LocalArtworkRole.BACKDROP -> genericBackdropNames
+        }
         return siblings.asSequence()
             .filter(::isImage)
             .mapNotNull { image ->
                 val imageStem = normalized(image.displayName)
-                val stripped = suffixes.firstOrNull(imageStem::endsWith)?.let(imageStem::removeSuffix) ?: imageStem
-                val score = when {
-                    imageStem == videoStem -> 500
-                    stripped == videoStem -> 450
-                    imageStem == titleStem -> 400
-                    stripped == titleStem -> 350
-                    title.isSeries && stripped == normalized(title.title) -> 300
-                    genericSeriesAllowed && imageStem in genericNames -> 200
-                    videoCount == 1 && imageStem in genericNames -> 150
-                    else -> return@mapNotNull null
+                val stripped = roleSuffixes.firstOrNull(imageStem::endsWith)?.let(imageStem::removeSuffix)
+                val score = if (role == LocalArtworkRole.BACKDROP) {
+                    when {
+                        stripped == videoStem -> 500
+                        stripped == titleStem -> 400
+                        title.isSeries && stripped == normalized(title.title) -> 300
+                        genericSeriesAllowed && imageStem in roleGenericNames -> 200
+                        !title.isSeries && videoCount == 1 && imageStem in roleGenericNames -> 150
+                        else -> return@mapNotNull null
+                    }
+                } else {
+                    when {
+                        imageStem == videoStem -> 500
+                        stripped != null && stripped == videoStem -> 450
+                        imageStem == titleStem -> 400
+                        stripped != null && stripped == titleStem -> 350
+                        title.isSeries && stripped == normalized(title.title) -> 300
+                        genericSeriesAllowed && imageStem in roleGenericNames -> 200
+                        !title.isSeries && videoCount == 1 && imageStem in roleGenericNames -> 150
+                        else -> return@mapNotNull null
+                    }
                 }
                 score to image
             }
@@ -94,6 +122,12 @@ internal class LocalArtworkResolver private constructor(
     }
 
     suspend fun find(title: LocalTitle): Uri? {
+        return find(title, LocalArtworkRole.POSTER)
+    }
+
+    suspend fun findBackdrop(title: LocalTitle): Uri? = find(title, LocalArtworkRole.BACKDROP)
+
+    private suspend fun find(title: LocalTitle, role: LocalArtworkRole): Uri? {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
 
@@ -102,7 +136,7 @@ internal class LocalArtworkResolver private constructor(
             if (!isGrantedParent(parentId)) continue
             try {
                 val siblings = siblings(parentId)
-                val chosenId = LocalArtworkMatcher.choose(title, video, siblings) ?: continue
+                val chosenId = LocalArtworkMatcher.choose(title, video, siblings, role) ?: continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, chosenId)
                 if (DocumentsContract.isChildDocument(resolver, rootUri, uri)) return uri
             } catch (cancelled: CancellationException) {
