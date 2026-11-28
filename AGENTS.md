@@ -721,3 +721,8 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - Commit b405f1a is on main. CI #278 compiled and exposed one extra closing brace in LocalLibraryScreen after the remote metadata section was removed. It moved PlayerGlassDock outside BoxScope, causing the unresolved align error and cascading top-level parse errors.
 - Removed the extra closure so dock alignment stays inside the screen Box and the settings sheet remains inside LocalLibraryContent. Local source contract tests and diff check pending; Android CI must verify the repair.
 - Next: push the brace fix and inspect all Android/JVM/privacy jobs before further feature work; no APK.
+
+## 2026-11-28 — CI #279 Glass settings test synchronization
+- Brace repair compiled; first Android 15 attempt was contaminated by Pixel Launcher ANR dialogs. Retried only the failed job; attempt 2 passed 56/57 tests.
+- The sole failure was the Glass preference helper waiting for the sheet heading at a hard-coded top threshold. In the 320x640 emulator the heading was at y144 while the Glass switch was already fully visible and checked. Replaced the heading threshold with a bounded wait for the actual accessible switch to remain in stable bounds for three samples; scroll only if the switch is not visible.
+- Next: push and inspect CI #280. The switch change/persistence assertions remain intact. No APK.

@@ -88,3 +88,6 @@ The offline artwork batch now distinguishes portrait poster matching from wide h
 
 ### CI #278 correction
 Commit b405f1a triggered CI #278. Compose compilation found one extra close brace in LocalLibraryScreen after the metadata UI removal, which moved the dock outside BoxScope and caused cascading syntax failures. The brace is fixed locally. Push and verify CI before starting the next feature; no Android tests or APK for this run.
+
+### CI #279 result and correction
+Commit 6b3bd5d compiled; Android attempt 1 hit Pixel Launcher ANR dialogs and attempt 2 passed 56/57 tests. The only test failure came from an obsolete settings-heading screen-position threshold; the accessibility dump showed the actual Glass switch already visible and checked. Test helper now waits for its bounds to stabilize and scrolls only when the switch is not visible. CI #280 pending. No APK.

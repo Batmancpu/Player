@@ -165,24 +165,24 @@ class PreviewUiAndroidTest {
     }
 
     private fun visibleGlassSetting(): AccessibilityNodeInfo {
-        val settingsHeading = context.getString(com.mangoloads.player.R.string.catalogue_settings)
-        val metrics = context.resources.displayMetrics
-        awaitNode {
-            if (it.text?.toString() != settingsHeading || !isInsideVisibleAppBounds(it)) return@awaitNode false
-            val bounds = Rect()
-            it.getBoundsInScreen(bounds)
-            // Accessibility screen bounds and displayMetrics.heightPixels can use different
-            // scales on the emulator. Compare against a dp-sized top band instead: a title
-            // still near the bottom during entrance cannot be mistaken for a settled sheet.
-            bounds.top < (100 * metrics.density).toInt()
-        }
+        var previousBounds: Rect? = null
+        var stableSamples = 0
         repeat(12) {
-            find {
+            val switch = find {
                 it.contentDescription?.toString()?.startsWith("Liquid Glass effects,") == true &&
                     isInsideVisibleAppBounds(it)
-            }?.let { return it }
-            if (!scrollForwardOnSmallestScrollable()) {
-                assertTrue("Could not scroll settings to the Glass switch; ${activeWindowSummary()}", swipeUpFromVisibleSheetText())
+            }
+            if (switch != null) {
+                val bounds = Rect().also(switch::getBoundsInScreen)
+                if (bounds == previousBounds) stableSamples++ else stableSamples = 0
+                previousBounds = bounds
+                if (stableSamples >= 2) return switch
+            } else {
+                previousBounds = null
+                stableSamples = 0
+                if (!scrollForwardOnSmallestScrollable()) {
+                    assertTrue("Could not scroll settings to the Glass switch; ${activeWindowSummary()}", swipeUpFromVisibleSheetText())
+                }
             }
             SystemClock.sleep(150)
         }
