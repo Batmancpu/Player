@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-11-28 — CI #288 found and corrected resume-test import
+- Continue Watching source/docs are on remote `main` at `723f23d4f0464e50a084cf31d194f6d95f311196`. CI #288 (`46181059135`) compiled production/KSP and stopped at Android-test compilation: the new completion-key removal assertion referenced `Context.MODE_PRIVATE` without importing `android.content.Context`. No Android tests or screenshots ran; dependent unit/build/privacy gate was skipped.
+- Added the missing import and recorded the exact failure in `DEVELOPMENT_LOG.md`/H-039. Python 24/24 and `git diff --check` pass. Next: publish the correction/context to main and inspect full CI #289. No APK.
+
 ## 2026-11-28 — CI #287 verified episode navigation; Continue Watching integrated
 - CI #287 (`46178960135`, main `e501bf85367e64e527e96f4fd27d22bcc2b53876`) passed both jobs, all 57 Android 15 instrumentation tests and unit/build/Room v1–v4/privacy gates. H-038 series navigation is synthetically verified; no APK or handset claim.
 - Current working batch adds last-played timestamps and duration to app-private hashed resume state; a selected-tree-only Continue Watching shelf with one latest episode per title; local backdrop/progress cards; accessible card labels and resume activation; tests for latest/legacy/completed state and preference clearing. Resume/forget writes serialize. User-facing artwork copy now reflects local-only scope.
