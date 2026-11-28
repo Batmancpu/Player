@@ -802,3 +802,6 @@ User asked to identify proven GitHub projects for presentation, navigation, post
 
 ## 2026-11-28 — CI #289 shelf-navigation assertion diagnosed
 CI #289 (`46181858335`, `9a234e1`) compiled the resume shelf and all instrumentation sources; 56/57 Android 15 tests passed. The lone failure was not a product crash: the test looked for the Movies card while its lazy row was offscreen below the new Continue Watching shelf. The Home-selected assertion and the later Movies-filtered card assertions already verify navigation. Removed that invalid initial query; the full CI result is pending. Next: publish the test-only correction and verify every job, then perform the focused offline provider source/Room/cache cleanup. No APK was generated.
+
+## 2026-11-28 — CI #290 found a modal-scroll test regression
+CI #290 (`46182772558`, `58d729c`) compiled the Continue Watching change and passed 56/57 synthetic Android 15 cases. The corrected Home test passed. A separate series-details test returned to Home before it could reveal Season 2 Episode 1 because its test helper searched all scrollable content and could fall back to a broad swipe. Updated the test to enter Shows first and only scroll the modal content below its drag handle. This is a test-only correction; full CI remains required. No APK.

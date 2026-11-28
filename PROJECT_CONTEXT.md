@@ -570,3 +570,6 @@ The user requested deeper research of Apple TV in iOS 27 and Reddit feedback and
 
 ### CI #289 result (2026-11-28)
 The Continue Watching implementation and instrumentation compile. CI #289 passed 56 of 57 synthetic Android 15 tests; the sole failure was an outdated test expecting an offscreen lazy Movies row to expose its card before scrolling. Removed that assertion; Home selection and the filtered Movies card remain covered. This test correction is pending full CI. No APK or handset acceptance. Next: integrate this correction, verify green CI, then remove obsolete online-provider implementation and private credentials/cache with an explicit Room migration that preserves indexed media and resume state.
+
+### CI #290 follow-up — modal episode scrolling (2026-11-28)
+CI #290 passed the corrected Home-shelf navigation test and 55 other Android 15 cases, but the series-details test's generic scroll helper dismissed the modal before `S02 · E01` appeared (56/57 passed overall). The regression test now opens the series from the Shows grid and requests forward scrolling only from the accessibility list below the sheet drag handle; it reports the modal tree if unavailable. No production UI change and no APK. Corrective CI pending.

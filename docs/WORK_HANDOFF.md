@@ -101,3 +101,6 @@ Run #280 compiled and 56/57 Android tests passed. The lone settings test raced s
 
 ### CI #289 follow-up — lazy shelf visibility
 CI #289 (`46181858335`, `9a234e1`) compiled and passed 56/57 Android 15 tests; the single failing preview test looked for a Movies shelf card before the lazy row was onscreen. Continue Watching adds a preceding Home shelf, so the old assertion was invalid. It has been removed; Home selection and the later filtered Movies card/accessibility/portrait assertions remain. The corrected run is pending. No APK. Next: publish and verify the correction; only then remove obsolete online provider/cache/credential implementation and migrate Room without losing indexed media or playback checkpoints.
+
+### CI #290 follow-up — series sheet scrolling
+The corrected Home test passed in CI #290 (`46182772558`, `58d729c`), but one series-details test still failed: a broad test swipe dismissed its modal before Season 2 Episode 1 appeared; 56/57 Android 15 tests passed. The test now enters Shows first and scrolls only the modal accessibility list under the drag handle. This changes test behavior only. Run full CI after publishing it. No APK. Then continue provider/code/Room residue removal without affecting indexed local files or resume state.

@@ -301,15 +301,33 @@ class PreviewUiAndroidTest {
     private fun revealByScrolling(value: String): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
-            if (!scrollForwardOnSmallestScrollable()) {
-                assertTrue(
-                    "No visible sheet content could reveal $value; ${activeWindowSummary()}",
-                    swipeUpFromVisibleSheetText(),
-                )
-            }
+            assertTrue(
+                "The details sheet must expose a forward-scroll action to reveal $value; ${activeWindowSummary()}",
+                scrollForwardWithinModalSheet(),
+            )
             SystemClock.sleep(150)
         }
         return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
+    }
+
+    private fun scrollForwardWithinModalSheet(): Boolean {
+        val handleBounds = Rect()
+        find { it.contentDescription?.toString() == "Drag handle" }?.getBoundsInScreen(handleBounds)
+        if (handleBounds.isEmpty) return false
+        val root = automation.rootInActiveWindow ?: return false
+        val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            val bounds = Rect().also(node::getBoundsInScreen)
+            if (node.isScrollable && bounds.height() > 0 && bounds.top >= handleBounds.top &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id }
+            ) {
+                scrollableNodes += bounds.width() * bounds.height() to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        return scrollableNodes.minByOrNull { it.first }?.second
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
     private fun revealAboveFloatingDock(value: String, dockTop: Int): AccessibilityNodeInfo {
@@ -599,6 +617,10 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
+            clickLastClickableLabel("Shows")
+            assertTrue("Shows destination is selected", awaitCondition(3_000) {
+                hasSelectedSemanticsOnLabelOrParent("Shows")
+            })
             clickTitleCard("North Star")
             text("Season 1")
             text("S01 · E01")

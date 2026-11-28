@@ -761,3 +761,10 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Fix:** removed the premature offscreen-node assertion. The test still checks that Home remains selected, then selects Movies and verifies the movie card there; its portrait bounds and accessibility are asserted in the filtered destination.
 - **Regression coverage:** the corrected navigation test covers feature playback callback, Home selected state, Movies/Shows filtering and Search focus. Full CI is pending; no UI code changed.
 - **Status:** diagnosed and corrected in source. Next run must pass before the obsolete provider cleanup starts. No APK or device claim.
+
+## H-041 — Series details instrumentation dismissed its modal while scrolling (2026-11-28)
+- **Symptom:** CI #290 (`46182772558`, `58d729c`) passed 56/57 Android 15 tests. `seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode` could not find Season 2 Episode 1; the accessibility dump showed the app back on Home with no details sheet.
+- **Root cause confidence: medium.** The test opened a series card from the lazy Home shelf, then its general-purpose scroll helper selected any smallest scrollable node and fell back to a shell swipe anchored on whichever visible text was lowest. The sheet was dismissed before the target episode appeared.
+- **Fix:** enter the Shows destination first, wait for selected semantics, then open the unique series card in its filtered grid. Replace the broad fallback for this details assertion with a scroll action constrained to a scrollable node below the modal drag handle. If that action is unavailable, fail with a live accessibility snapshot instead of dragging an ambiguous surface.
+- **Regression coverage:** the same test still checks season grouping, visible episodes and that selecting `S02 · E01` plays `episode-s2e1`. Corrected test is pending full CI; no product UI code changed.
+- **Next:** publish the repair to `main`, inspect every CI job and screenshot, fix any remaining failure, then start the offline provider cleanup. No APK or physical-device claim.
