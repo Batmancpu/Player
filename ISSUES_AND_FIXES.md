@@ -797,3 +797,6 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Verification:** local Python 26/26, 23 Android XML resources parse and `git diff --check` pass. Kotlin compile, JVM test, Android 15 instrumentation and screenshot review are pending CI. No APK.
 - **Status:** implementation is in the local main worktree, not yet committed or CI-verified.
 - **Next:** push the source, tests and context to `main`; inspect/fix all CI jobs, then continue local subtitle timing and player polish. No CPH2531 claim.
+
+### H-044 CI #295 compile finding
+CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtworkResolver.kt:173`: a block-bodied suspend function was missing an explicit return for the cache result. Added the return and a source-contract assertion. No Android frame/cache tests ran; full CI is still pending. No release APK.

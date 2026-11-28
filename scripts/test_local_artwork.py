@@ -41,7 +41,7 @@ class LocalArtworkContractTest(unittest.TestCase):
     def test_video_frame_fallback_is_read_only_private_and_bounded(self):
         resolver = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalArtworkResolver.kt").read_text()
         cache = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalVideoArtworkCache.kt").read_text()
-        self.assertIn("LocalVideoArtworkCache.getOrCreate", resolver)
+        self.assertIn("return LocalVideoArtworkCache.getOrCreate", resolver)
         self.assertIn("isChildDocument(resolver, parentUri, videoUri)", resolver)
         self.assertIn('openAssetFileDescriptor(source, "r")', cache)
         self.assertIn("getScaledFrameAtTime", cache)

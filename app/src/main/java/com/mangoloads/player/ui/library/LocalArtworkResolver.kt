@@ -162,7 +162,7 @@ internal class LocalArtworkResolver private constructor(
         val videoUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, video.documentId)
         if (!DocumentsContract.isChildDocument(resolver, parentUri, videoUri) ||
             !DocumentsContract.isChildDocument(resolver, rootUri, videoUri)) return null
-        LocalVideoArtworkCache.getOrCreate(
+        return LocalVideoArtworkCache.getOrCreate(
             appContext,
             videoUri,
             treeIdentity = treeUri.toString(),
