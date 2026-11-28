@@ -1,6 +1,6 @@
 # brrPlayer real-device Macrobenchmark guide
 
-**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are implemented. CI #303 verified the benchmark app manifest merger and compiled both target and test Kotlin sources; benchmark APK packaging and full secondary checks remain pending because an unrelated JVM subtitle fixture assertion stopped the Gradle command. CI deliberately does not run timing tests on its emulator. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
+**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are implemented. CI #306 (`46202401531`) passed JVM/unit checks and assembled the app plus benchmark APKs; Room v1–v5 schema and offline privacy gates also passed. CI deliberately does not run timing tests on its emulator. The existing harness measures cold/warm launch and library scroll with Glass enabled/disabled; player seeking, caption sheets, long-session thermal and battery journeys remain to be added or measured where appropriate. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
 
 ## What is measured
 

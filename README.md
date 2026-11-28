@@ -43,13 +43,13 @@ The user reported that v0.1.79 found four local videos, displayed their names an
 
 ## Project checkpoints
 
-Work is grouped into substantial checkpoints rather than producing an APK for each small fix:
+Work is grouped into five substantial engineering batches. Commits and CI verify each batch; no interim installable APKs are made. One signed APK will be produced only after the integrated app and final quality audit are complete:
 
 1. **Identity foundation** — brrPlayer name and package migration, original launcher mark, concept-art README and corrected installation expectations.
 2. **Library and playback** — remaining folder recovery, scan cancellation and bounds, local playback, captions and persistence edge cases.
 3. **Glass and catalogue experience** — use only the inspected music app’s licensed Glass engine and collapse motion; adapt them to an original film and series interface with accessible opaque/reduced-motion fallbacks. v0.1.272 includes the dock; actual OPPO visual acceptance is pending.
-4. **Release readiness** — regression coverage, licensing/privacy audit, one signed APK at the completed batch boundary, followed by the user’s phone checklist.
-5. **Measured polish** — release-like frame timing, memory, thermal and battery investigation on the actual Reno10; tune only from recorded evidence.
+4. **Integrated release readiness** — regression coverage, licensing/privacy/permissions audit, size and efficiency review, signer continuity, and one final signed APK after batches 1–4 are integrated.
+5. **Measured polish and acceptance** — use the final APK for actual Reno10 frame timing, memory, thermal and battery investigation; tune only from recorded evidence and report the user's phone-test results without inventing acceptance.
 
 Implementation continues between checkpoints. A phone acceptance report is still needed for final phase acceptance, and it will not be invented from emulator results.
 

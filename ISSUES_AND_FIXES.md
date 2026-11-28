@@ -888,33 +888,33 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Affected scope:** Caption appearance and subtitle-delay sheet in source. The latest public APK is v0.1.272 and predates this UI state; no claim is made about its rendering.
 - **Root cause confidence:** High. The sheet uses a transparent Material3 container, then draws a custom dark Glass/fallback surface without setting `LocalContentColor`; Compose defaults it to black when none is supplied.
 - **Fix:** Set the app's `PlayerPalette.textPrimary` on headings/value/reset text and `textSecondary` on explanatory copy, retaining scroll/inset behavior, reset and accessibility range semantics.
-- **Regression verification:** Source change and static regression assertion are present; all 37 Python contract cases and 25 Android XML parse checks pass. Inspect the next CI `caption-settings.png` and rerun the existing accessibility test. CI #304 is a green baseline but predates the fix; no OPPO legibility report exists.
-- **Status:** Fix committed locally as `3bc9022`, pending CI and screenshot verification.
-- **Next:** Run local contracts and full Android 15 build/screenshot gate; inspect the caption capture before the final APK.
+- **Regression verification:** CI #306 (`46202401531`) passed all 37 Android 15 instrumentation cases and JVM checks; inspected the synthetic `caption-settings.png`, and the custom sheet labels/value/reset copy are readable against the dark surface. All 37 Python contracts and 25 XML parses pass. OPPO legibility remains unverified.
+- **Status:** Verified by source, CI and synthetic screenshot at `578a5a4`; handset appearance remains unverified.
+- **Next:** Continue whole-app UI/accessibility work; inspect this surface again on the final candidate/CPH2531.
 
 ## H-056 — Production dock tint and Glass Lab preview concealed the backdrop (2026-11-28)
 - **Symptom:** CI #300's synthetic Glass-on screenshot showed a very dark, nearly solid navigation capsule, making source sampling hard to perceive. Glass Lab also drew a 176dp fade to 98% background opacity directly behind the dock.
 - **Affected scope:** brrPlayer navigation dock and Glass Lab; synthetic screenshots only. The latest public APK predates current source and this is not a Reno10 measurement.
 - **Root cause confidence:** High. The explicit tint used alpha `0xC6` (~78%); the preview bottom overlay reached `.98`, obscuring the layer sampled by the backdrop renderer. Seek/caption sliders still used default Material3 thumbs instead of the specified active-only Glass thumb.
 - **Fix:** Reduce the dark dock tint to `.52`, remove the masking fade while retaining reserved scroll clearance, restore a restrained tab-specific preview gradient, and use a shared monochrome slider track with an accessible pressed/dragged/focused Glass thumb and animator-scale reduced-motion fallback. H-055 covers caption text color.
-- **Regression verification:** Added a static contract for slider interaction states/fallback, dock tint and Glass Lab source visibility. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. Existing accessibility, dock-collapse and player tests remain; CI and screenshot inspection are pending.
-- **Status:** Source is committed locally as `3bc9022`, pending CI; visual balance and performance remain unverified on CPH2531.
-- **Next:** Verify compilation, slider semantics/interactions, caption legibility, dock collapse and new screenshots; correct defects, then continue the offline/player audit. No FPS/acceptance claim without the handset.
+- **Regression verification:** Added a static contract for slider interaction states/fallback, dock tint and Glass Lab source visibility. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. CI #306 passed 37/37 Android 15 tests plus JVM/build/benchmark/schema/privacy gates. Inspected synthetic Glass-on/off and player screenshots; active seek thumb and dock placement are visible with no system-navigation overlap. Performance/appearance on CPH2531 remain unverified.
+- **Status:** Verified by source, CI and synthetic screenshot at `578a5a4`; target-device visual balance and performance remain unmeasured.
+- **Next:** Continue offline/player quality work and include Glass on/off, reduced-motion and safe-area checks in final candidate/device checklist. No FPS/acceptance claim without handset evidence.
 
 ## H-057 — Seek slider ignored the in-progress scrub value (2026-11-28)
 - **Symptom:** Source review found the seek callback updated `scrubPositionMs`, while the controlled Slider and visible elapsed-time label kept reading `positionMs` until `onValueChangeFinished`. The slider could appear stuck during a drag, and its accessible value could stay stale.
 - **Affected scope:** Local player seek control. This was found in source at `c57ba2d`; no claim is made about a published release or a physical-device reproduction.
 - **Root cause confidence:** High. The slider's rendered `value` and state description were bound to playback polling state instead of choosing the active scrub position while dragging.
 - **Fix:** Added a pure `playbackSliderPositionMs` policy to select the scrub value while active, clamp it to the known duration, and use it consistently for thumb, elapsed text and accessibility description. The confirmed seek still occurs at gesture completion.
-- **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases and 25 Android XML parses pass. The existing Android synthetic player flow still verifies seek accessibility. New JVM/Android CI remains pending.
-- **Status:** Code/test change is committed locally as `3bc9022` and unverified pending CI.
-- **Next:** Run Python/XML/diff checks, push with the Glass/contrast slice, and inspect the JVM suite, player tests and screenshots in full CI.
+- **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. CI #306 passed the JVM suite and all 37 Android 15 integration cases; synthetic player-controls screenshot shows the active thumb and time row.
+- **Status:** Verified at `578a5a4` by source, JVM/Android CI and synthetic screenshot; no current handset reproduction/evidence.
+- **Next:** Continue player interaction/accessibility audit and verify live scrubbing on the final candidate/CPH2531.
 
 ## H-058 — Glass Lab backdrop interpolation did not compile (2026-11-28)
 - **Symptom:** CI #305 (`46201664062`, source `89985d3`) failed Kotlin compilation at `GlassLabScreen.kt:286-287` with unresolved `Color.lerp`; Android tests and screenshots did not run.
 - **Affected scope:** Glass Lab's local-only tab-specific backdrop gradient. No installable APK or release was produced.
 - **Root cause confidence:** High. The implementation used `Color.lerp(...)`, while Compose exposes color interpolation as the top-level `androidx.compose.ui.graphics.lerp(...)` function.
 - **Fix:** Import the supported graphics `lerp` function and invoke it directly for the two gradient stops. No dependency, runtime network, storage, player or signing changes.
-- **Verification:** The first Python rerun caught its stale contract requiring `Color.lerp`; updated it to assert the supported Compose import/call. All 37 Python contract tests, 25 Android XML parses and `git diff --check` now pass. Kotlin/Android CI and screenshots remain pending.
-- **Status:** Fixed in working tree; verification pending.
-- **Next:** Commit the correction with mandatory context updates, push on `main`, inspect the complete workflow, then continue remaining app work.
+- **Verification:** CI #306 (`46202401531`, source `578a5a4`) passed Kotlin compilation and full verification: 37/37 Android 15 tests, JVM/unit tests, CI-only app/benchmark assembly and exact Room v1–v5 schema. The fixed Glass Lab appears in the inspected screenshot set. All 37 Python contracts, 25 XML parses and `git diff --check` pass.
+- **Status:** Fixed and verified at `578a5a4`; no runtime/device appearance or performance claim.
+- **Next:** Continue remaining app work; keep Glass Lab as a local visual test surface, not a product screen.
