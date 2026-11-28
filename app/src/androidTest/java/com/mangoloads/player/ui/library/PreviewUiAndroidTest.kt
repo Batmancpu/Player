@@ -761,7 +761,8 @@ class PreviewUiAndroidTest {
             val featurePlay = text("Play")
             click(featurePlay)
             assertEquals("movie-A", playedDocument.get())
-            assertTrue(awaitCondition(3_000) { find { it.contentDescription?.toString()?.startsWith("Aurora,") == true } != null })
+            // Home is lazy: the Continue Watching shelf can keep the Movies row offscreen.
+            // The filtered Movies screen below owns the card visibility assertion.
             assertTrue("Home is selected initially", hasSelectedSemanticsOnLabelOrParent("Home"))
 
             val continueHeading = context.getString(com.mangoloads.player.R.string.catalogue_shelf_continue_watching)

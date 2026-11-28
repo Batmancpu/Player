@@ -98,3 +98,6 @@ Commit 6b3bd5d compiled; Android attempt 1 hit Pixel Launcher ANR dialogs and at
 
 ### CI #280 result and correction
 Run #280 compiled and 56/57 Android tests passed. The lone settings test raced sheet entrance: its accessibility tree briefly contained only Close sheet, so no safe scroll target existed. Helper now waits for the Library settings heading to appear and stabilize without assuming screen coordinates, then resolves the switch. CI #281 pending.
+
+### CI #289 follow-up — lazy shelf visibility
+CI #289 (`46181858335`, `9a234e1`) compiled and passed 56/57 Android 15 tests; the single failing preview test looked for a Movies shelf card before the lazy row was onscreen. Continue Watching adds a preceding Home shelf, so the old assertion was invalid. It has been removed; Home selection and the later filtered Movies card/accessibility/portrait assertions remain. The corrected run is pending. No APK. Next: publish and verify the correction; only then remove obsolete online provider/cache/credential implementation and migrate Room without losing indexed media or playback checkpoints.
