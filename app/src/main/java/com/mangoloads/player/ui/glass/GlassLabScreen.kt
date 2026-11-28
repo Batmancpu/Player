@@ -44,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -283,8 +284,8 @@ private fun GlassLabBackdrop(selectedTab: Int) {
                 Brush.verticalGradient(colorStops = arrayOf(
                     0f to glowColors.first(),
                     .46f to Color(0xFF11131A),
-                    .82f to Color.lerp(PlayerPalette.background, glowColors.first(), .36f),
-                    1f to Color.lerp(PlayerPalette.background, glowColors.first(), .16f),
+                    .82f to lerp(PlayerPalette.background, glowColors.first(), .36f),
+                    1f to lerp(PlayerPalette.background, glowColors.first(), .16f),
                 )),
             ),
     )

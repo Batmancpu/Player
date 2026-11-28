@@ -92,7 +92,8 @@ class GlassIntegrationTest(unittest.TestCase):
         dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassDock.kt").read_text()
         captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
         self.assertNotIn(".height(176.dp)", lab)
-        self.assertIn("Color.lerp(PlayerPalette.background, glowColors.first(), .36f)", lab)
+        self.assertIn("import androidx.compose.ui.graphics.lerp", lab)
+        self.assertIn(".82f to lerp(PlayerPalette.background, glowColors.first(), .36f)", lab)
         self.assertIn("copy(alpha = .52f)", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 

@@ -909,3 +909,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases and 25 Android XML parses pass. The existing Android synthetic player flow still verifies seek accessibility. New JVM/Android CI remains pending.
 - **Status:** Code/test change is committed locally as `3bc9022` and unverified pending CI.
 - **Next:** Run Python/XML/diff checks, push with the Glass/contrast slice, and inspect the JVM suite, player tests and screenshots in full CI.
+
+## H-058 — Glass Lab backdrop interpolation did not compile (2026-11-28)
+- **Symptom:** CI #305 (`46201664062`, source `89985d3`) failed Kotlin compilation at `GlassLabScreen.kt:286-287` with unresolved `Color.lerp`; Android tests and screenshots did not run.
+- **Affected scope:** Glass Lab's local-only tab-specific backdrop gradient. No installable APK or release was produced.
+- **Root cause confidence:** High. The implementation used `Color.lerp(...)`, while Compose exposes color interpolation as the top-level `androidx.compose.ui.graphics.lerp(...)` function.
+- **Fix:** Import the supported graphics `lerp` function and invoke it directly for the two gradient stops. No dependency, runtime network, storage, player or signing changes.
+- **Verification:** The first Python rerun caught its stale contract requiring `Color.lerp`; updated it to assert the supported Compose import/call. All 37 Python contract tests, 25 Android XML parses and `git diff --check` now pass. Kotlin/Android CI and screenshots remain pending.
+- **Status:** Fixed in working tree; verification pending.
+- **Next:** Commit the correction with mandatory context updates, push on `main`, inspect the complete workflow, then continue remaining app work.
