@@ -4,7 +4,7 @@
 
 This section supersedes older forward-looking TMDB/provider statements later in this historical file. User's current goal is one complete, polished, offline-first brrPlayer release before the next installable APK: Apple TV-inspired cinematic local catalogue, reliable SAF/Media3 playback, independent local/embedded subtitles, accessible playback controls and restrained brrMusic-derived Glass, followed by final security/privacy/size/performance review. No routine phone-check pauses during implementation. Do not publish an interim APK after each edit or feature slice.
 
-Current release is signed v0.1.272 (`com.mangoloads.player`); main `836e057` fixed the CI #282 palette import and passed compile in #283. CI #283 then crashed in the Android 15 player-overlay test: `libhwui` RenderThread stack overflow with recursive transform frames. A local repair moves the backdrop source onto the PlayerView node alone; CI #284 must confirm it. The Glass slice adds bounded chrome, reveal/hide motion and glass track/caption sheets. Do not claim current OPPO appearance, smoothness, thermal/battery metrics or broad codec support.
+Current release is signed v0.1.272 (`com.mangoloads.player`). Main `a434b6e` passed CI #284 (57/57 Android 15 tests plus unit/build/schema/privacy gates) after resolving the player Glass capture recursion. Its synthetic player screenshot remains black although Media3 reports a decoded blue test frame, exposing that SurfaceView pixels are not available through Compose's ordinary graphics-layer capture. A local unverified correction uses a one-shot quarter-resolution PixelCopy still while player Glass is visible, removes opaque fills beneath active glass, and rebinds PlayerView when playback target changes. Python checks pass 24/24; CI #285 is the next gate. Do not claim current OPPO appearance, smoothness, thermal/battery metrics or broad codec support.
 
 Current privacy decision: no remote metadata or artwork, no TMDB/Wikidata/Commons calls, no network subtitle provider, no credentials or `INTERNET` permission. The app reads only the one persisted read-only SAF tree, keeps app backup disabled and never changes source media. Local filename parsing, embedded tracks and same-tree artwork/subtitles remain in scope. Older metadata design notes below describe superseded history only.
 
@@ -36,7 +36,7 @@ Current main adds explicit Android backup exclusions for the legacy mode and And
 
 # Canonical project context and handoff
 
-Last reviewed: 2026-11-21 (UTC)
+Last reviewed: 2026-11-28 (UTC)
 Repository: [Batmancpu/Player](https://github.com/Batmancpu/Player)
 Working title: **Player** (temporary; the user will rename it later)
 Current branch: `main` (only branch; no open PRs)

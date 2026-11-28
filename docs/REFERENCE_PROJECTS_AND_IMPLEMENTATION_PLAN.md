@@ -66,7 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-Reference-project selection is complete for the current architecture: AndroidX Media3 + Coil + the pinned brrMusic-derived Glass renderer, with local SAF artwork and no network providers. CI #282's palette import fix compiles in #283, but the live playback-overlay test then crashed Android 15's `libhwui` RenderThread with recursive transform stack overflow (H-036). A local correction isolates the backdrop source from its Glass consumers; CI #284 and actual player screenshot review are required. No intermediate APK. After green CI and visual artifact review, continue catalogue/player features and produce one final signed APK only after integration and end-to-end checks. Real CPH2531 performance/acceptance remains unmeasured.
+Reference-project selection is complete for the current architecture: AndroidX Media3 + Coil + the pinned brrMusic-derived Glass renderer, with local SAF artwork and no network providers. CI #284 passed 57/57 Android 15 tests plus build/schema/privacy checks after isolating Glass capture from its consumers. Its synthetic player screenshot remains black even though the blue fixture decodes, so native SurfaceView sampling is not verified. A local H-037 correction captures one quarter-resolution PixelCopy still only on player/control events while Glass is visible; CI #285 is pending. No intermediate APK. Continue catalogue/player features after this visual-sampling fix, then run integrated end-to-end and final efficiency/privacy checks before one signed APK. Real CPH2531 performance/acceptance remains unmeasured.
 
 ## Sources
 

@@ -15,6 +15,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
+import androidx.compose.ui.graphics.toPixelMap
+import android.view.SurfaceView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.player.*
 import com.mangoloads.player.ui.theme.PlayerTheme
@@ -94,13 +96,17 @@ class LocalPlaybackAndroidTest {
         val subtitleCue = CountDownLatch(1)
         val failure = AtomicReference<String?>()
         val reference = AtomicReference<ExoPlayer>()
+        val renderedView = AtomicReference<PlayerView>()
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
             instrumentation.runOnMainSync {
                 val player = createLocalPlayer(context)
                 reference.set(player)
                 player.volume = 0f
-                activity.setContentView(PlayerView(activity).apply { this.player = player })
+                activity.setContentView(PlayerView(activity).apply {
+                    this.player = player
+                    renderedView.set(this)
+                })
                 player.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { frame.countDown() }
                     override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
@@ -121,6 +127,13 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("No synthetic first frame", frame.await(20, TimeUnit.SECONDS))
             assertNull(failure.get())
+            val videoSurface = renderedView.get().findViewById<SurfaceView>(androidx.media3.ui.R.id.exo_surface)
+            assertNotNull("Media3 exposes its local video SurfaceView", videoSurface)
+            val glassFrame = runBlocking { copyVideoFrameForGlass(checkNotNull(videoSurface)) }
+            assertNotNull("A reduced-size still is available for playback Glass", glassFrame)
+            val capturedFrame = checkNotNull(glassFrame)
+            val sampledColor = capturedFrame.toPixelMap()[1, 1]
+            assertTrue("Glass still contains the rendered blue test frame", sampledColor.blue > sampledColor.red)
             instrumentation.runOnMainSync {
                 val player = reference.get()
                 val subtitleGroup = player.currentTracks.groups.firstOrNull {

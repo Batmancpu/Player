@@ -77,6 +77,18 @@ fun Modifier.lightweightLiquidGlass(shape: CornerBasedShape, fallbackColor: Colo
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
+/** Applies a translucent source-backed surface with a readable solid fallback. */
+@Composable
+fun Modifier.liquidGlassOrFallback(
+    shape: CornerBasedShape,
+    surfaceTint: Color,
+    fallbackColor: Color,
+): Modifier = if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
+    liquidGlass(shape, surfaceTint)
+} else {
+    background(fallbackColor, shape)
+}
+
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this

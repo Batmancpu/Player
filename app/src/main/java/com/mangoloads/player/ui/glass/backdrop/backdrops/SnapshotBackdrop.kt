@@ -61,6 +61,12 @@ class SnapshotBackdrop internal constructor() : Backdrop {
         requests++
     }
 
+    /** Installs a still captured directly from a native video surface. */
+    internal fun showStill(still: ImageBitmap) {
+        image = still
+        generation++
+    }
+
     /** Whether a still is in — for a panel that would rather not open on none. */
     val hasStill: Boolean get() = image != null
 

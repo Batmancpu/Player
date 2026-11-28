@@ -40,7 +40,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.glass.liquidGlass
+import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.theme.PlayerPalette
 import java.util.Locale
 
@@ -95,8 +95,11 @@ internal fun PlayerTrackSelectionSheet(
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .background(Color.Black.copy(alpha = .78f), sheetShape)
-                .liquidGlass(sheetShape, surfaceTint = Color.Black.copy(alpha = .38f))
+                .liquidGlassOrFallback(
+                    sheetShape,
+                    surfaceTint = Color.Black.copy(alpha = .28f),
+                    fallbackColor = Color.Black.copy(alpha = .78f),
+                )
                 .selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

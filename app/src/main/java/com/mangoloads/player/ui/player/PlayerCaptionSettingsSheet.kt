@@ -33,7 +33,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.glass.liquidGlass
+import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import kotlin.math.roundToInt
 
@@ -61,8 +61,11 @@ internal fun PlayerCaptionSettingsSheet(
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .background(Color.Black.copy(alpha = .78f), sheetShape)
-                .liquidGlass(sheetShape, surfaceTint = Color.Black.copy(alpha = .38f))
+                .liquidGlassOrFallback(
+                    sheetShape,
+                    surfaceTint = Color.Black.copy(alpha = .28f),
+                    fallbackColor = Color.Black.copy(alpha = .78f),
+                )
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)

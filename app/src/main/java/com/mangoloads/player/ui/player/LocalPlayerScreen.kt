@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.view.SurfaceView
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
@@ -31,9 +32,9 @@ import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.liquidGlass
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.ui.glass.liquidGlassOrFallback
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.snapshotBackdropSource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.PlaybackException
@@ -47,6 +48,7 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R as Media3R
 import androidx.media3.ui.AspectRatioFrameLayout
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicReference
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -62,7 +64,8 @@ internal fun LocalPlayerScreen(
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
     val glassEnabled = remember(context) { uiSettings.glassEnabled() }
-    val playerBackdrop = rememberLayerBackdrop()
+    val playerBackdrop = rememberSnapshotBackdrop()
+    val playerViewReference = remember { AtomicReference<PlayerView?>(null) }
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
@@ -74,8 +77,9 @@ internal fun LocalPlayerScreen(
     var trackPickerType by remember(target.uri) { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
     var playbackSpeed by remember(target.uri) { mutableFloatStateOf(1f) }
     var controlsVisible by remember(target.uri) { mutableStateOf(true) }
+    var hasRenderedFirstFrame by remember(target.uri) { mutableStateOf(false) }
     val glassSource = if (glassEnabled && controlsVisible && isGlassSupported()) {
-        Modifier.layerBackdrop(playerBackdrop)
+        Modifier.snapshotBackdropSource(playerBackdrop)
     } else Modifier
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var resizeMode by remember(target.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
@@ -113,6 +117,10 @@ internal fun LocalPlayerScreen(
         }
         val listener = object : Player.Listener {
             override fun onPlayerError(failure: PlaybackException) { error = true }
+            override fun onRenderedFirstFrame() {
+                hasRenderedFirstFrame = true
+                chromeInteractionEpoch++
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     // A completed item should start from the beginning when opened again.
@@ -154,6 +162,8 @@ internal fun LocalPlayerScreen(
         }
         onDispose {
             saveCurrentCheckpoint(savedPlayIntent)
+            playerBackdrop.release()
+            playerViewReference.set(null)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
             player.release()
@@ -166,6 +176,19 @@ internal fun LocalPlayerScreen(
                 saveCurrentCheckpoint()
             }
         }
+    }
+    LaunchedEffect(player, controlsVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled) {
+        if (!controlsVisible || !glassEnabled || !isGlassSupported()) {
+            playerBackdrop.release()
+            return@LaunchedEffect
+        }
+        if (!hasRenderedFirstFrame) return@LaunchedEffect
+        // This is event-driven. We copy once after a reveal, seek or track change,
+        // never once per decoded video frame.
+        delay(48)
+        val surface = playerViewReference.get()?.findViewById<SurfaceView>(Media3R.id.exo_surface)
+            ?: return@LaunchedEffect
+        copyVideoFrameForGlass(surface)?.let(playerBackdrop::showStill)
     }
     LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing, captionSettingsVisible, trackPickerType, chromeInteractionEpoch) {
         if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible && trackPickerType == C.TRACK_TYPE_UNKNOWN) {
@@ -183,9 +206,12 @@ internal fun LocalPlayerScreen(
                     PlayerView(viewContext).apply {
                         this.player = player
                         setUseController(false)
+                        playerViewReference.set(this)
                     }
                 },
                 update = {
+                    playerViewReference.set(it)
+                    it.player = player
                     it.keepScreenOn = isPlaying
                     it.setResizeMode(resizeMode)
                     it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
@@ -222,8 +248,11 @@ internal fun LocalPlayerScreen(
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .background(Color.Black.copy(alpha = .76f), topChromeShape)
-                        .liquidGlass(topChromeShape, surfaceTint = Color.Black.copy(alpha = .42f))
+                        .liquidGlassOrFallback(
+                            topChromeShape,
+                            surfaceTint = Color.Black.copy(alpha = .24f),
+                            fallbackColor = Color.Black.copy(alpha = .76f),
+                        )
                         .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -363,8 +392,11 @@ private fun PlayerTransportControls(
     val playbackStateLabel = stringResource(if (isPlaying) R.string.player_playing else R.string.player_paused)
     val transportShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     Column(modifier
-        .background(Color.Black.copy(alpha = .82f), transportShape)
-        .liquidGlass(transportShape, surfaceTint = Color.Black.copy(alpha = .48f))
+        .liquidGlassOrFallback(
+            transportShape,
+            surfaceTint = Color.Black.copy(alpha = .30f),
+            fallbackColor = Color.Black.copy(alpha = .82f),
+        )
         .windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 24.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(formatPlaybackTime(safePosition), color = Color.White, style = MaterialTheme.typography.labelMedium)
