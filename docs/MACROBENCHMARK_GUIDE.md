@@ -1,6 +1,6 @@
 # brrPlayer real-device Macrobenchmark guide
 
-**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are implemented. Android integration tests passed CI #302, and the module aggregate assemble selector worked. The secondary job then exposed a benchmark application-label manifest conflict; an explicit `tools:replace` fix is pending fresh CI. Benchmark APK compilation is not yet verified. CI deliberately does not run timing tests on its emulator. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
+**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are implemented. CI #303 verified the benchmark app manifest merger and compiled both target and test Kotlin sources; benchmark APK packaging and full secondary checks remain pending because an unrelated JVM subtitle fixture assertion stopped the Gradle command. CI deliberately does not run timing tests on its emulator. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
 
 ## What is measured
 

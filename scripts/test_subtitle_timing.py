@@ -50,7 +50,10 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
         self.assertIn("subtitleCue.await(5, TimeUnit.SECONDS)", test)
         self.assertIn("negativeDelayRetainsPreSeekCuesThatMayStillBeVisibleAtTheSeekPosition", (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text())
         unit_tests = (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text()
-        self.assertIn("LocalSubtitleParserFactory(delay::delayUs, FixedCueParserFactory())", unit_tests)
+        self.assertIn("val parserFactory = FixedCueParserFactory()", unit_tests)
+        self.assertIn("LocalSubtitleParserFactory(delay::delayUs, parserFactory)", unit_tests)
+        self.assertIn("parserFactory.fixtureCue, results[0].cues.single()", unit_tests)
+        self.assertIn("parserFactory.fixtureCue, results[1].cues.single()", unit_tests)
         self.assertNotIn("LocalSubtitleParserFactory(delay::delayUs)\n", unit_tests)
 
 

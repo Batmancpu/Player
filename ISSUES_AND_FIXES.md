@@ -853,23 +853,32 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Affected scope:** Performance evidence is unavailable; this is not a measured product defect.
 - **Change under test:** Add an isolated release-like `benchmark` variant and AndroidX Macrobenchmark journeys for cold/warm startup and repeated library scroll with the local Glass preference enabled/disabled; document physical CPH2531 execution and trace review. The setting is restored after comparisons.
 - **Privacy/build risk:** Benchmark-only profileability and ProfileInstaller; no additional network or broad-storage permission. The benchmark test manifest only queries `com.mangoloads.player.benchmark`; that debug-signed app installs alongside the release. CI assembles but does not execute emulator timings.
-- **Coverage/status:** Static configuration contracts are added. Kotlin/Gradle module assembly is pending CI; no Reno10 timing, FPS, battery or thermal result exists.
-- **Next:** push and inspect both benchmark target/test APK assembly tasks in CI, fix compiler/configuration issues, then use physical-device traces before tuning effects.
+- **Coverage/status:** Static configuration contracts are added. CI #303 compiled both benchmark Kotlin source sets and verified manifest merging, but benchmark APK packaging has not completed; the JVM fixture assertion is separately fixed pending CI. No Reno10 timing, FPS, battery or thermal result exists.
+- **Next:** complete benchmark target/test APK assembly and all privacy/schema gates, then collect physical-device traces before tuning effects.
 
 ## H-052 — Macrobenchmark module assemble task selector (2026-11-28)
 - **Symptom:** CI #301 (`46196731822`, source `d900b505c0744f4dc2edddb7699bbf0645f0e132`) passed Android 15 instrumentation 59/59, then the JVM/build job failed immediately with `Cannot locate tasks that match ':macrobenchmark:assembleBenchmark' ... task 'assembleBenchmark' not found in project ':macrobenchmark'`.
 - **Affected scope:** The new release-like Macrobenchmark module was not compiled; JVM, Room schema, production privacy, and release-certificate checks did not run. No install APK was produced.
 - **Root cause confidence:** High. Gradle's task selector error names the unsupported task. `com.android.test` does not expose the app's named `assembleBenchmark` task.
 - **Fix:** Changed the workflow to invoke the module aggregate assemble target, `:macrobenchmark:assemble`, which requests available test-module variants along with the app's explicit `:app:assembleBenchmark` target.
-- **Regression verification:** Pending new full CI; this workspace has no Gradle executable/wrapper or Android SDK. CI #301 Android instrumentation remains green; the next run must show the aggregate task compiles/packages the benchmark target and test APKs and reaches all JVM/schema/privacy checks.
-- **Status:** Workflow correction is local/unverified. No APK or handset/performance evidence.
-- **Next:** Run local Python/XML/diff checks, commit to main, and inspect the complete CI run and artifacts.
+- **Regression verification:** CI #302 accepted the aggregate selector; CI #303 invoked it and reached benchmark app/test Kotlin compilation. APK packaging and full gates remain unverified because a later JVM test failure stopped the task.
+- **Status:** Selector correction is verified; benchmark APK packaging, schemas/privacy and device/performance evidence remain pending.
+- **Next:** Fix the independent JVM subtitle assertion, then inspect benchmark APK assembly and the complete CI gates.
 
 ## H-053 — Benchmark-only app label manifest merge conflict (2026-11-28)
 - **Symptom:** CI #302 (`46197802572`, source `bb174c4883794de1dcb66196b1442d27b17cc8a0`) passed Android instrumentation 59/59 and validated the benchmark module assemble task, then failed during `:app:processBenchmarkMainManifest`: the benchmark variant declared `android:label="brrPlayer Benchmark"` while the main app declares `@string/app_name`; the merge tool required an explicit replacement directive.
 - **Affected scope:** Benchmark target APK assembly stopped before Kotlin/JVM tests and the benchmark test APK; Room/privacy/signature checks did not run. No installable release APK was produced.
 - **Root cause confidence:** High. Android manifest merger identifies the conflicting `application@label` attribute and variant source.
 - **Fix:** Added `tools:replace="android:label"` with the tools namespace to the benchmark-only manifest; added a Python contract ensuring the explicit label override stays in place. Normal release manifest is untouched.
-- **Regression verification:** Pending full CI; local workspace has no Gradle executable/wrapper or SDK. Next run must prove benchmark variant assembly and continue through JVM, schemas and privacy gates.
-- **Status:** Fix is local/unverified. No APK or handset evidence.
-- **Next:** Run Python/XML/diff checks, commit/push with current context, then inspect CI.
+- **Regression verification:** CI #303 passed `:app:processBenchmarkMainManifest` after the override. Full target APK packaging remains pending because the JVM task failure stopped the command; the regression contract passes locally.
+- **Status:** Manifest merge fix is verified in CI. No install APK or handset evidence.
+- **Next:** Verify benchmark package assembly, JVM tests, schemas and privacy gates after the current subtitle-test fix.
+
+## H-054 — Subtitle cue identity assertion used an unstable test fixture (2026-11-28)
+- **Symptom:** CI #303 (`46198470915`, source `c0412f80a7ff6cd14f5fd274e6e92f5cae23f178`) passed Android 15 instrumentation 59/59, merged the benchmark manifest and compiled benchmark Kotlin, then 1/68 JVM tests failed at `LocalSubtitleTimingTest.kt:71`.
+- **Affected scope:** The test `parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched` stopped the build before benchmark APK packaging, Room schema, privacy and release-signature checks. No production failure or user APK was involved.
+- **Root cause confidence:** High. `FixedCueParserFactory.parse` constructed a new `Cue` on every call, while the assertion incorrectly required the first and second parse outputs to share object identity.
+- **Fix:** The fixture now owns one stable `fixtureCue`; each parse outputs that object and the test asserts both shifted outputs preserve it. Cue timing assertions remain +700 ms and duration/payload are unchanged.
+- **Regression verification:** Source correction and Python source-contract update are pending a new full CI. The first local Python run caught a stale assertion hard-coded to the prior fixture construction; changed it to require the stable shared cue. Actual JVM test and downstream build/schema/privacy gate must pass in GitHub Actions.
+- **Status:** Test-only repair is unverified. No APK or CPH2531 evidence.
+- **Next:** Run static checks, commit/push the test/context correction, then inspect the complete CI run and benchmark APK outputs.

@@ -55,7 +55,8 @@ class LocalSubtitleTimingTest {
     @Test fun parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched() {
         val delay = LocalSubtitleDelay()
         val format = Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build()
-        val parser = LocalSubtitleParserFactory(delay::delayUs, FixedCueParserFactory()).create(format)
+        val parserFactory = FixedCueParserFactory()
+        val parser = LocalSubtitleParserFactory(delay::delayUs, parserFactory).create(format)
         val results = mutableListOf<CuesWithTiming>()
 
         parser.parse(byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.allCues(), Consumer { cues -> results += cues })
@@ -68,7 +69,8 @@ class LocalSubtitleTimingTest {
         assertEquals(2_700_000L, results[1].startTimeUs)
         assertEquals(1_000_000L, results[1].durationUs)
         assertTrue(results[0].cues.single().text!!.contains("fixture cue"))
-        assertSame("Cue objects are preserved; only their timing changes", results[0].cues.single(), results[1].cues.single())
+        assertSame("First parser cue passes through unchanged", parserFactory.fixtureCue, results[0].cues.single())
+        assertSame("Later parser cue passes through unchanged", parserFactory.fixtureCue, results[1].cues.single())
     }
 
     @Test fun seekParserWindowIsMovedBackByDelaySoCuesDoNotDisappearAtSeekBoundaries() {
@@ -102,6 +104,7 @@ class LocalSubtitleTimingTest {
     private class FixedCueParserFactory : SubtitleParser.Factory {
         var lastParserStartUs: Long? = null
         var lastOutputAllCues: Boolean? = null
+        val fixtureCue = Cue.Builder().setText("fixture cue").build()
 
         override fun supportsFormat(format: Format): Boolean = true
 
@@ -119,7 +122,7 @@ class LocalSubtitleTimingTest {
                 lastOutputAllCues = outputOptions.outputAllCues
                 output.accept(
                     CuesWithTiming(
-                        listOf(Cue.Builder().setText("fixture cue").build()),
+                        listOf(fixtureCue),
                         2_000_000L,
                         1_000_000L,
                     ),
