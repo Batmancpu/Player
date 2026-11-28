@@ -40,6 +40,7 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
         self.assertIn("onSubtitleDelayChangeFinished(DEFAULT_CAPTION_DELAY_MS)", sheet)
         self.assertIn("Subtitle timing exposes an adjustable range", test)
         self.assertIn("committedDelay.get()", test)
+        self.assertIn("import androidx.compose.runtime.mutableIntStateOf", test)
 
     def test_android_playback_fixture_asserts_delayed_local_sidecar_cue(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()

@@ -784,3 +784,8 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 ## 2026-11-28 — CI #298 accessibility compile repair
 - CI #298 stopped before tests because `PlayerCaptionSettingsSheet.kt` lacked the Compose `stateDescription` semantics import; added the import. Detailed failure and impact: H-048 / DEVELOPMENT_LOG.
 - Verification: pending new full CI after local Python/XML/diff checks. No APK. Next: push on `main`, inspect every job/screenshots and fix genuine findings; keep final APK deferred until integration/final review.
+
+
+## 2026-11-28 — CI #299 Android-test compile repair
+- Added the missing `mutableIntStateOf` import to the caption UI instrumentation test and a static regression assertion. CI #299 compiled production but did not run instrumentation or secondary gates. See H-049 / DEVELOPMENT_LOG.
+- Verification: local source/XML/diff checks pending; next push triggers complete CI. No APK. Then inspect screenshots and proceed to benchmark harness; do not claim CPH2531 performance.

@@ -836,3 +836,7 @@ CI #297 (`46192469798`, main `97677a3`) stopped before tests at Kotlin compile: 
 
 ## 2026-11-28 — Caption delay compile repair in progress
 The integrated local artwork/subtitle batch reached CI #298, where Kotlin compilation found a missing `androidx.compose.ui.semantics.stateDescription` import in the caption-delay slider. Added the import; Android tests and the secondary gate did not execute in that run. Current action is to run source/XML/privacy contracts, push the corrected batch and inspect/fix a fresh full CI run. No interim APK or phone/performance claim.
+
+
+## 2026-11-28 — CI #299 Android-test compile repair
+CI #299 successfully compiled the production app but stopped compiling Android instrumentation because the new caption-delay UI test used `mutableIntStateOf` without an import. Added that Compose runtime import and a Python contract assertion. No Android/JVM/privacy test ran in the failed job; a new full CI is required. The current plan is to verify the complete caption/artwork batch, inspect its screenshots, then prepare reproducible Macrobenchmark/Perfetto coverage. No APK is being produced at this edit.

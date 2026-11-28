@@ -79,9 +79,9 @@ The previous Haze experiment was source-backed and did not use Android 17 native
 The lab is now intended to exercise the same brrMusic-backed renderer and dock as the library using generated local artwork only.
 
 ### D-017 — Local playback and subtitle controls are approved product scope
-**Status:** Accepted (user instruction, 2026-11-14)  
-**Decision:** Tapping a movie or episode in the catalogue opens a built-in player for the local media document. Aim for broad practical format compatibility, but never promise literal “every format”: container support, codecs, decoder availability and hardware capability all matter. Include basic playback, embedded audio/subtitle track selection, external subtitle loading, online subtitle search/download from a provider selected after review, and adjustable subtitle delay. Downloaded subtitles stay in app-private storage by default; never modify source media. The player UI must remain minimal and uncluttered. Audio/subtitle sheets and delay controls may use restrained iOS-inspired Liquid Glass after the functional player is stable.  
-**Boundaries:** No media upload, remote playback, streaming service, server, account system or transmission of local file identifiers/content. Subtitle lookup may send only normalized media identifiers to a separately reviewed provider.  
+**Status:** Accepted (user instruction, 2026-11-14); online subtitle search/download clauses superseded by D-039.
+**Decision:** Tapping a movie or episode in the catalogue opens a built-in player for the local media document. Aim for broad practical format compatibility, but never promise literal “every format”: container support, codecs, decoder availability and hardware capability all matter. Include basic playback, embedded audio/subtitle track selection, same-tree or explicitly chosen local external subtitle loading, and adjustable subtitle delay. Never modify source media. The player UI must remain minimal and uncluttered. Audio/subtitle sheets and delay controls may use restrained iOS-inspired Liquid Glass after the functional player is stable.
+**Boundaries:** No media upload, remote playback, streaming service, server, account system or transmission of local file identifiers/content. Online subtitle search/download and any provider request are out of scope under D-039.
 **Reason:** The user explicitly expanded the original catalogue-only scope. This entry supersedes D-010 and the earlier playback-deferred roadmap.
 
 ### D-018 — Functional catalogue precedes production Glass integration

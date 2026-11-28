@@ -66,7 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-Main is `97677a3` with the offline provider cleanup, checked-in Room v5 schema and local video-frame artwork plus its JUnit test signature correction. CI #297 (`46192469798`) stopped at Kotlin compile because the subtitle batch imported `CuesWithTiming` from the wrong Media3 1.11.1 package. The implementation/test import correction is local. The same batch adds accessible/persisted subtitle delay and reset, parser/seek tests and synthetic SRT playback coverage; none ran in #297. Local checks must be rerun; no Gradle executable/Android SDK is available here. Commit/push the compile correction and context directly to `main`, inspect all CI jobs/artifacts, fix every actual failure, then continue production Glass/accessibility and Macrobenchmark/Perfetto preparation. No APK until integrated privacy/efficiency review; CPH2531 appearance/performance remains unmeasured.
+Main `23fcac8` includes the offline provider cleanup, checked-in Room v5 schema and bounded local video-frame artwork. CI #299 (`46193872012`) compiled production but stopped at Android-test compilation because the new caption UI test lacked the `mutableIntStateOf` import; that import and a Python source contract are ready locally. The Android/JVM/schema/privacy gates and synthetic SRT/artwork playback coverage still need a complete green run. This workspace has no Gradle executable/Android SDK. Commit/push the test correction and context on `main`, inspect all CI reports/screenshots, then prepare a separate Macrobenchmark/Perfetto module for startup and Glass-on/off library scrolling. No emulator-based FPS claims and no APK until integrated privacy/efficiency review; CPH2531 appearance/performance remains unmeasured.
 
 ## Sources
 
@@ -77,4 +77,5 @@ Main is `97677a3` with the offline provider cleanup, checked-in Room v5 schema a
 - [Findroid](https://github.com/jarnedemeulemeester/findroid) and [Jellyfin Android](https://github.com/jellyfin/jellyfin-android)
 - [brrMusic](https://github.com/Batmancpu/brrMusic) and [local third-party notices](../THIRD_PARTY_NOTICES.md)
 - [Apple TV iPhone guide](https://support.apple.com/en-ph/guide/iphone/iph1120cb3aa/ios), [Apple HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials), [WWDC Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/)
+- [Android Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview), [FrameTimingMetric](https://developer.android.com/reference/androidx/benchmark/macro/FrameTimingMetric), [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark)
 

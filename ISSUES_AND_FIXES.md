@@ -829,3 +829,11 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Fix:** Added `androidx.compose.ui.semantics.stateDescription`, matching the imports in adjacent player and library components.
 - **Verification:** The failing run did not reach Android/JVM tests or privacy/build verification. The source correction awaits a new full CI run; no APK or handset evidence.
 - **Next:** Run local source/XML/diff checks, push with current context, then inspect Android 15 instrumentation, screenshots and all secondary checks.
+
+
+## H-049 — Caption UI test missing Compose integer state import (2026-11-28)
+- **Symptom:** CI #299 (`46193872012`, commit `23fcac8`) compiled production but failed `compileDebugAndroidTestKotlin` in `PreviewUiAndroidTest.kt:426` with `Unresolved reference 'mutableIntStateOf'`.
+- **Root cause:** The new caption-delay UI regression test used Compose's integer state helper without importing it.
+- **Fix:** Added `androidx.compose.runtime.mutableIntStateOf` and a Python contract assertion for the instrumentation import.
+- **Verification:** Instrumentation, local artwork decode/cue-delay tests and the secondary JVM/schema/privacy job did not run in #299. The correction awaits a new full CI run; no APK or handset result.
+- **Next:** Run local tests/XML/diff checks, push with current docs, then inspect Android 15 tests, screenshot artifacts and all secondary gates.
