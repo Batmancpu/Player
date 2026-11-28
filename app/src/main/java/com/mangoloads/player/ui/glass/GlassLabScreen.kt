@@ -254,25 +254,12 @@ internal fun GlassLabScreen(
             }
         }
 
-        // Give the floating control plane a calm lower edge and keep demo copy from
-        // competing visually with its labels while content scrolls beneath it.
-        Box(
-            Modifier.align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(176.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, PlayerPalette.background.copy(alpha = .98f)),
-                    ),
-                ),
-        )
-
         PlayerGlassDock(
             selected = selectedTab, scrollConnection = dockScroll,
             onSelected = { selectedTab = it },
             modifier = Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 18.dp).padding(bottom = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
         )
     }
     }
@@ -293,9 +280,12 @@ private fun GlassLabBackdrop(selectedTab: Int) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    colors = listOf(glowColors.first(), Color(0xFF11131A), PlayerPalette.background),
-                ),
+                Brush.verticalGradient(colorStops = arrayOf(
+                    0f to glowColors.first(),
+                    .46f to Color(0xFF11131A),
+                    .82f to Color.lerp(PlayerPalette.background, glowColors.first(), .36f),
+                    1f to Color.lerp(PlayerPalette.background, glowColors.first(), .16f),
+                )),
             ),
     )
 }

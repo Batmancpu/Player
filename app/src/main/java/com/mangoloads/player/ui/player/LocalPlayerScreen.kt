@@ -31,8 +31,12 @@ import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.LocalReduceMotion
+import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.isGlassSupported
 import com.mangoloads.player.ui.glass.liquidGlassOrFallback
+import com.mangoloads.player.ui.glass.playerSliderColors
+import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.snapshotBackdropSource
 import androidx.lifecycle.Lifecycle
@@ -82,6 +86,7 @@ internal fun LocalPlayerScreen(
     val glassSource = if (glassEnabled && controlsVisible && isGlassSupported()) {
         Modifier.snapshotBackdropSource(playerBackdrop)
     } else Modifier
+    val reduceMotion = rememberSystemReduceMotion()
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var resizeMode by remember(target.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
@@ -202,6 +207,7 @@ internal fun LocalPlayerScreen(
     CompositionLocalProvider(
         LocalLiquidGlassEnabled provides glassEnabled,
         LocalAppBackdrop provides playerBackdrop,
+        LocalReduceMotion provides reduceMotion,
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
@@ -378,6 +384,7 @@ internal fun LocalPlayerScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerTransportControls(
     modifier: Modifier,
@@ -411,15 +418,16 @@ private fun PlayerTransportControls(
     val previousLabel = stringResource(R.string.player_previous)
     val nextLabel = stringResource(R.string.player_next)
     val duration = durationMs.coerceAtLeast(0L)
-    val safePosition = positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
+    val displayedPositionMs = playbackSliderPositionMs(positionMs, scrubPositionMs, isScrubbing, duration)
     val positionLabel = stringResource(R.string.player_position)
     val positionValue = stringResource(
         R.string.player_position_value,
-        formatPlaybackTime(safePosition),
+        formatPlaybackTime(displayedPositionMs),
         formatPlaybackTime(duration),
     )
     val playbackStateLabel = stringResource(if (isPlaying) R.string.player_playing else R.string.player_paused)
     val transportShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val seekInteractionSource = remember(player) { MutableInteractionSource() }
     Column(modifier
         .liquidGlassOrFallback(
             transportShape,
@@ -428,9 +436,9 @@ private fun PlayerTransportControls(
         )
         .windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 24.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(formatPlaybackTime(safePosition), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
             Slider(
-                value = safePosition.toFloat(),
+                value = displayedPositionMs.toFloat(),
                 onValueChange = {
                     if (!isScrubbing) onScrubbingChanged(true)
                     isScrubbing = true
@@ -445,6 +453,9 @@ private fun PlayerTransportControls(
                 },
                 valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                 enabled = duration > 0L,
+                colors = playerSliderColors(),
+                interactionSource = seekInteractionSource,
+                thumb = { PlayerGlassSliderThumb(seekInteractionSource, duration > 0L) },
                 modifier = Modifier.weight(1f).semantics {
                     contentDescription = positionLabel
                     stateDescription = positionValue

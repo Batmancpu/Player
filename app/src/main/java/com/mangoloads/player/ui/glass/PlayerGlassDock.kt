@@ -42,7 +42,9 @@ internal fun PlayerGlassDock(
         scrollConnection = scrollConnection,
         modifier = modifier,
         tabBarContentModifier = {
-            Modifier.liquidGlass(shape = shape, surfaceTint = Color(0xC611141C))
+            // Keep enough of the source artwork visible to read as glass while retaining a
+            // darkened surface behind white navigation labels.
+            Modifier.liquidGlass(shape = shape, surfaceTint = Color(0xFF11141C).copy(alpha = .52f))
         },
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color(0xFF171A22),

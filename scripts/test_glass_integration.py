@@ -72,6 +72,30 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn(".background(Color.Black.copy(alpha = .82f), transportShape)\n        .liquidGlass", player)
         self.assertIn('captureSyntheticScreenshot("player-subtitle-picker")', (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text())
 
+    def test_player_sliders_use_accessible_active_glass_thumbs_and_motion_fallback(self):
+        thumb = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassSliderThumb.kt").read_text()
+        player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        seek_value = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlaybackSliderValue.kt").read_text()
+        captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
+        for interaction in ("collectIsPressedAsState", "collectIsDraggedAsState", "collectIsFocusedAsState"):
+            self.assertIn(interaction, thumb)
+        self.assertIn("LocalReduceMotion.current", thumb)
+        self.assertIn("liquidGlassOrFallback(", thumb)
+        self.assertIn("playerSliderColors()", player)
+        self.assertIn("Slider(\n                value = displayedPositionMs.toFloat()", player)
+        self.assertIn("if (isScrubbing) scrubPositionMs else positionMs", seek_value)
+        self.assertEqual(3, captions.count("PlayerGlassSliderThumb("))
+        self.assertIn("colors = sliderColors", captions)
+
+    def test_glass_lab_keeps_its_preview_source_visible_and_caption_copy_contrasted(self):
+        lab = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/GlassLabScreen.kt").read_text()
+        dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassDock.kt").read_text()
+        captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
+        self.assertNotIn(".height(176.dp)", lab)
+        self.assertIn("Color.lerp(PlayerPalette.background, glowColors.first(), .36f)", lab)
+        self.assertIn("copy(alpha = .52f)", dock)
+        self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -879,6 +879,33 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Affected scope:** The test `parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched` stopped the build before benchmark APK packaging, Room schema, privacy and release-signature checks. No production failure or user APK was involved.
 - **Root cause confidence:** High. `FixedCueParserFactory.parse` constructed a new `Cue` on every call, while the assertion incorrectly required the first and second parse outputs to share object identity.
 - **Fix:** The fixture now owns one stable `fixtureCue`; each parse outputs that object and the test asserts both shifted outputs preserve it. Cue timing assertions remain +700 ms and duration/payload are unchanged.
-- **Regression verification:** Source correction and Python source-contract update are pending a new full CI. The first local Python run caught a stale assertion hard-coded to the prior fixture construction; changed it to require the stable shared cue. Actual JVM test and downstream build/schema/privacy gate must pass in GitHub Actions.
-- **Status:** Test-only repair is unverified. No APK or CPH2531 evidence.
-- **Next:** Run static checks, commit/push the test/context correction, then inspect the complete CI run and benchmark APK outputs.
+- **Regression verification:** CI #304 passed the JVM suite, CI-only app/benchmark assembly and exact Room v1–v5 schema verification; Android 15 passed 37/37. Release-signature and release-manifest shell gates were skipped because no release was requested. No APK was produced.
+- **Status:** Test-only correction is verified in CI. No release APK or CPH2531 evidence.
+- **Next:** Continue the player Glass/contrast correction and later run release-only manifest, signer-continuity and privacy checks on the single final candidate.
+
+## H-055 — Caption sheet text contrast was not explicitly set (2026-11-28)
+- **Symptom:** CI #300's synthetic caption-settings screenshot displayed most labels in near-black against a dark translucent sheet. The accessibility test verified controls could be found and adjusted, but not that explanatory copy could be read.
+- **Affected scope:** Caption appearance and subtitle-delay sheet in source. The latest public APK is v0.1.272 and predates this UI state; no claim is made about its rendering.
+- **Root cause confidence:** High. The sheet uses a transparent Material3 container, then draws a custom dark Glass/fallback surface without setting `LocalContentColor`; Compose defaults it to black when none is supplied.
+- **Fix:** Set the app's `PlayerPalette.textPrimary` on headings/value/reset text and `textSecondary` on explanatory copy, retaining scroll/inset behavior, reset and accessibility range semantics.
+- **Regression verification:** Source change and static regression assertion are present; all 37 Python contract cases and 25 Android XML parse checks pass. Inspect the next CI `caption-settings.png` and rerun the existing accessibility test. CI #304 is a green baseline but predates the fix; no OPPO legibility report exists.
+- **Status:** Fix uncommitted and unverified.
+- **Next:** Run local contracts and full Android 15 build/screenshot gate; inspect the caption capture before the final APK.
+
+## H-056 — Production dock tint and Glass Lab preview concealed the backdrop (2026-11-28)
+- **Symptom:** CI #300's synthetic Glass-on screenshot showed a very dark, nearly solid navigation capsule, making source sampling hard to perceive. Glass Lab also drew a 176dp fade to 98% background opacity directly behind the dock.
+- **Affected scope:** brrPlayer navigation dock and Glass Lab; synthetic screenshots only. The latest public APK predates current source and this is not a Reno10 measurement.
+- **Root cause confidence:** High. The explicit tint used alpha `0xC6` (~78%); the preview bottom overlay reached `.98`, obscuring the layer sampled by the backdrop renderer. Seek/caption sliders still used default Material3 thumbs instead of the specified active-only Glass thumb.
+- **Fix:** Reduce the dark dock tint to `.52`, remove the masking fade while retaining reserved scroll clearance, restore a restrained tab-specific preview gradient, and use a shared monochrome slider track with an accessible pressed/dragged/focused Glass thumb and animator-scale reduced-motion fallback. H-055 covers caption text color.
+- **Regression verification:** Added a static contract for slider interaction states/fallback, dock tint and Glass Lab source visibility. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. Existing accessibility, dock-collapse and player tests remain; CI and screenshot inspection are pending.
+- **Status:** Source changes are uncommitted; visual balance and performance remain unverified on CPH2531.
+- **Next:** Verify compilation, slider semantics/interactions, caption legibility, dock collapse and new screenshots; correct defects, then continue the offline/player audit. No FPS/acceptance claim without the handset.
+
+## H-057 — Seek slider ignored the in-progress scrub value (2026-11-28)
+- **Symptom:** Source review found the seek callback updated `scrubPositionMs`, while the controlled Slider and visible elapsed-time label kept reading `positionMs` until `onValueChangeFinished`. The slider could appear stuck during a drag, and its accessible value could stay stale.
+- **Affected scope:** Local player seek control. This was found in source at `c57ba2d`; no claim is made about a published release or a physical-device reproduction.
+- **Root cause confidence:** High. The slider's rendered `value` and state description were bound to playback polling state instead of choosing the active scrub position while dragging.
+- **Fix:** Added a pure `playbackSliderPositionMs` policy to select the scrub value while active, clamp it to the known duration, and use it consistently for thumb, elapsed text and accessibility description. The confirmed seek still occurs at gesture completion.
+- **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases and 25 Android XML parses pass. The existing Android synthetic player flow still verifies seek accessibility. New JVM/Android CI remains pending.
+- **Status:** Code/test change uncommitted and unverified.
+- **Next:** Run Python/XML/diff checks, push with the Glass/contrast slice, and inspect the JVM suite, player tests and screenshots in full CI.

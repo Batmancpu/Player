@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -36,7 +37,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.liquidGlassOrFallback
+import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
+import com.mangoloads.player.ui.glass.playerSliderColors
+import com.mangoloads.player.ui.theme.PlayerPalette
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +64,10 @@ internal fun PlayerCaptionSettingsSheet(
     val positionLabel = stringResource(R.string.player_caption_position)
     val delayLabel = stringResource(R.string.player_caption_delay)
     val delayValueLabel = stringResource(R.string.player_caption_delay_value, formatSubtitleDelay(currentDelayMs))
+    val sliderColors = playerSliderColors()
+    val textSizeInteractionSource = remember { MutableInteractionSource() }
+    val positionInteractionSource = remember { MutableInteractionSource() }
+    val delayInteractionSource = remember { MutableInteractionSource() }
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -80,10 +88,10 @@ internal fun PlayerCaptionSettingsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.player_caption_appearance), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.player_caption_appearance_description), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.player_caption_appearance), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.player_caption_appearance_description), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium)
 
-            Text(stringResource(R.string.player_caption_size_value, (textSize * 100).roundToInt()), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_size_value, (textSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(
                 value = currentTextSize,
                 onValueChange = {
@@ -92,6 +100,9 @@ internal fun PlayerCaptionSettingsSheet(
                 },
                 onValueChangeFinished = { onTextSizeChangeFinished(currentTextSize) },
                 valueRange = CAPTION_TEXT_SIZE_RANGE,
+                colors = sliderColors,
+                interactionSource = textSizeInteractionSource,
+                thumb = { PlayerGlassSliderThumb(textSizeInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = textSizeLabel
                     progressBarRangeInfo = ProgressBarRangeInfo(currentTextSize, CAPTION_TEXT_SIZE_RANGE)
@@ -105,7 +116,7 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
 
-            Text(stringResource(R.string.player_caption_position_value, (bottomPadding * 100).roundToInt()), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_position_value, (bottomPadding * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(
                 value = currentBottomPadding,
                 onValueChange = {
@@ -114,6 +125,9 @@ internal fun PlayerCaptionSettingsSheet(
                 },
                 onValueChangeFinished = { onBottomPaddingChangeFinished(currentBottomPadding) },
                 valueRange = CAPTION_BOTTOM_PADDING_RANGE,
+                colors = sliderColors,
+                interactionSource = positionInteractionSource,
+                thumb = { PlayerGlassSliderThumb(positionInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = positionLabel
                     progressBarRangeInfo = ProgressBarRangeInfo(currentBottomPadding, CAPTION_BOTTOM_PADDING_RANGE)
@@ -127,8 +141,8 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
 
-            Text(delayValueLabel, style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.player_caption_delay_help), style = MaterialTheme.typography.bodySmall)
+            Text(delayValueLabel, color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_delay_help), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
             Slider(
                 value = currentDelayMs / 1_000f,
                 onValueChange = { seconds ->
@@ -139,6 +153,9 @@ internal fun PlayerCaptionSettingsSheet(
                 onValueChangeFinished = { onSubtitleDelayChangeFinished(currentDelayMs) },
                 valueRange = CAPTION_DELAY_SECONDS_RANGE,
                 steps = SubtitleDelayPolicy.SLIDER_STEPS,
+                colors = sliderColors,
+                interactionSource = delayInteractionSource,
+                thumb = { PlayerGlassSliderThumb(delayInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = delayLabel
                     stateDescription = delayValueLabel
@@ -170,7 +187,7 @@ internal fun PlayerCaptionSettingsSheet(
                 onSubtitleDelayChange(DEFAULT_CAPTION_DELAY_MS)
                 onSubtitleDelayChangeFinished(DEFAULT_CAPTION_DELAY_MS)
             }) {
-                Text(stringResource(R.string.player_caption_reset))
+                Text(stringResource(R.string.player_caption_reset), color = PlayerPalette.textPrimary)
             }
         }
     }
