@@ -821,3 +821,11 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Fix:** Correct the implementation and JVM test imports and assert the expected package in the source contract.
 - **Verification:** CI stopped before instrumentation/JVM/privacy jobs. Local correction is pending checks and a complete new CI run. No subtitle or artwork runtime result and no APK.
 - **Next:** Push the import fix and context to `main`; inspect full CI and screenshots.
+
+
+## H-048 — Caption delay semantics import blocked Kotlin compilation (2026-11-28)
+- **Symptom:** CI #298 (`46193019025`, commit `7d039e7`) stopped at `PlayerCaptionSettingsSheet.kt:143` with `Unresolved reference 'stateDescription'`.
+- **Root cause:** The slider's accessibility state text used a Compose semantics extension that was not imported into this file.
+- **Fix:** Added `androidx.compose.ui.semantics.stateDescription`, matching the imports in adjacent player and library components.
+- **Verification:** The failing run did not reach Android/JVM tests or privacy/build verification. The source correction awaits a new full CI run; no APK or handset evidence.
+- **Next:** Run local source/XML/diff checks, push with current context, then inspect Android 15 instrumentation, screenshots and all secondary checks.

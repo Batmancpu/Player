@@ -779,3 +779,8 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - CI #296's JUnit Boolean discovery defect is corrected to `runBlocking<Unit>` in `97677a3`, but no instrumentation has yet exercised it.
 - Reconciled the active roadmap/handoff/architecture/reference plan with D-039 and replaced stale online-provider phone steps with offline privacy checks. Current Android/Kotlin verification remains pending.
 - Next: rerun 30 Python checks, all resource XML and diff checks; push this correction/context on `main`; inspect complete CI/screenshots and fix findings. No APK, CPH2531 claim or phase acceptance.
+
+
+## 2026-11-28 — CI #298 accessibility compile repair
+- CI #298 stopped before tests because `PlayerCaptionSettingsSheet.kt` lacked the Compose `stateDescription` semantics import; added the import. Detailed failure and impact: H-048 / DEVELOPMENT_LOG.
+- Verification: pending new full CI after local Python/XML/diff checks. No APK. Next: push on `main`, inspect every job/screenshots and fix genuine findings; keep final APK deferred until integration/final review.

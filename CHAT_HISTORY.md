@@ -832,3 +832,7 @@ CI #296 compiled production at `687ed71` but Android test discovery failed becau
 
 ## 2026-11-28 — CI #297 Media3 type correction
 CI #297 (`46192469798`, main `97677a3`) stopped before tests at Kotlin compile: `CuesWithTiming` is in the pinned Media3 `androidx.media3.extractor.text` package, not `androidx.media3.common.text`. Corrected the production/test imports and added a source contract. CI #296's thumbnail-test JUnit return fix is included in `97677a3`, but instrumentation has yet to reach that test. Reconciled the active handoff/roadmap/architecture/reference/phone-test documents to D-039 offline-only scope and current CI. Next: rerun local Python/XML/diff, commit/push this correction/context, inspect all CI jobs/screenshots, and continue. No APK/device claim.
+
+
+## 2026-11-28 — Caption delay compile repair in progress
+The integrated local artwork/subtitle batch reached CI #298, where Kotlin compilation found a missing `androidx.compose.ui.semantics.stateDescription` import in the caption-delay slider. Added the import; Android tests and the secondary gate did not execute in that run. Current action is to run source/XML/privacy contracts, push the corrected batch and inspect/fix a fresh full CI run. No interim APK or phone/performance claim.
