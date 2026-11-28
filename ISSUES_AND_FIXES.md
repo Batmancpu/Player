@@ -716,3 +716,18 @@ CI #270 (`45000255823`) passed 58/59 Android tests; the sole failure measured th
 
 ## R-053 — Offline Glass batch published
 Resolved the brrMusic integration compiler failures and dock-collapse test timing issue; CI #271 and release run #272 passed. v0.1.272 is signed/published with no Internet permission, permanent certificate and verified APK hash. Remaining: actual Reno10 Glass placement/readability/player behavior; collect user evidence, do not infer it from CI. Continue offline local artwork/sidecar support and release-quality player work.
+
+## H-035 — Player track-sheet palette import removed during Glass integration (2026-11-28)
+- **Symptom:** CI #282 stopped at `:app:compileDebugKotlin` with two unresolved references to `PlayerPalette` in `PlayerTrackSelectionSheet.kt`; Android instrumentation did not run.
+- **Root cause:** the new Glass surface retained palette-based fallback/content colors, but an import cleanup removed the required theme import.
+- **Fix:** restored `com.mangoloads.player.ui.theme.PlayerPalette`. The Glass/fallback rendering code remains unchanged.
+- **Regression coverage:** the affected file compiles with the full app/test module; existing audio/subtitle picker instrumentation now captures the styled sheet after opening. CI #283 must verify compilation and behavior.
+- **Status:** fix committed as `836e057`; CI #283 compiled production and Android tests successfully before a separate RenderThread crash (H-036) aborted instrumentation. Local Python suite 23/23 and `git diff --check` pass; no APK.
+- **Next:** complete and rerun CI #284 after the H-036 graphics-layer correction.
+
+## H-036 — Player glass backdrop and overlay formed a cyclic graphics layer (2026-11-28)
+- **Symptom:** CI #283 (`46173715046`, commit `836e057`) compiled the app, then `playerOverlayFollowsTransportControllerVisibility` crashed the app on Android 15. Logcat reports `SIGSEGV` in `libhwui.so` `computeTransformImpl` with 512 repeated frames and a RenderThread stack overflow. Instrumentation stopped at 8/57 tests; no screenshots from this player-screen test were produced. Subtitle/audio sheet screenshots came from isolated fallback-only tests and do not exercise this path.
+- **Root cause confidence: medium-high.** `layerBackdrop` wrapped the whole player Box, including Glass surfaces that read that same `LayerBackdrop` as their source. The RenderNode transform recursion is consistent with this source layer sampling itself; the video PlayerView/SurfaceView also sat inside that capture boundary.
+- **Fix under test:** moved `layerBackdrop` from the parent containing the Glass controls to the AndroidView/video node alone, leaving top/bottom controls and modal sheets outside the recorded source layer. Added a Python source-contract regression asserting the scope boundary. This keeps source recording gated by Glass preference, platform support and visible chrome.
+- **Verification:** local Python and whitespace checks pending for this correction; full Compose/Android CI #284 is required to confirm the native crash is gone and capture actual screenshots. No installable APK.
+- **Next:** run local checks, push focused source/test/doc correction on main, inspect all #284 jobs and player/track/caption screenshots. If the crash remains, remove continuous SurfaceView backdrop capture and use a bounded safe frame/artwork snapshot instead.

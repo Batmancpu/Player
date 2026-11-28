@@ -66,7 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-Reference-project selection is complete for the current architecture: AndroidX Media3 + Coil + the pinned brrMusic-derived Glass renderer, with local SAF artwork and no network providers. Main `bbbd88c` passed CI #281. Its follow-up Glass player change failed the Kotlin compile in CI #282 because the track sheet still needed its removed `PlayerPalette` import; Android tests/screenshots did not run. The local correction restores that import; rerun source checks and CI #283. No intermediate installable APK is planned. After green CI and synthetic screenshot review, continue remaining catalogue/player features, then produce one final signed APK after integrated and end-to-end checks. Real CPH2531 performance and acceptance remain unmeasured.
+Reference-project selection is complete for the current architecture: AndroidX Media3 + Coil + the pinned brrMusic-derived Glass renderer, with local SAF artwork and no network providers. CI #282's palette import fix compiles in #283, but the live playback-overlay test then crashed Android 15's `libhwui` RenderThread with recursive transform stack overflow (H-036). A local correction isolates the backdrop source from its Glass consumers; CI #284 and actual player screenshot review are required. No intermediate APK. After green CI and visual artifact review, continue catalogue/player features and produce one final signed APK only after integration and end-to-end checks. Real CPH2531 performance/acceptance remains unmeasured.
 
 ## Sources
 

@@ -177,7 +177,7 @@ internal fun LocalPlayerScreen(
         LocalLiquidGlassEnabled provides glassEnabled,
         LocalAppBackdrop provides playerBackdrop,
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black).then(glassSource)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { viewContext ->
                     PlayerView(viewContext).apply {
@@ -193,7 +193,9 @@ internal fun LocalPlayerScreen(
                         setBottomPaddingFraction(captionBottomPadding)
                     }
                 },
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                modifier = Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .then(glassSource),
             )
             Box(
                 Modifier.fillMaxSize()

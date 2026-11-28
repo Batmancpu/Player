@@ -741,3 +741,9 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 ## 2026-11-28 — CI #282 compile correction
 - CI #282 (`46173207985`, commit `bbbd88c`) stopped at Kotlin compilation in `PlayerTrackSelectionSheet.kt`: the Glass patch still uses `PlayerPalette` for readable option text, but its import was removed during cleanup. Android instrumentation did not run, so there are no new player screenshots or runtime evidence from this attempt.
 - Restored the required palette import. Next: run local source checks, commit/push the focused correction with this log, and inspect full CI #283 plus its player/caption screenshots. No installable APK.
+
+## 2026-11-28 — CI #283 player RenderThread crash and backdrop-scope repair
+- The palette-import correction compiled in CI #283 (`46173715046`), but Android instrumentation crashed after 8/57 tests when the player Glass test ran. Logcat shows SIGSEGV/stack overflow in Android `libhwui` `computeTransformImpl` with 512 recursive frames; CI did not collect that test's screenshots. The isolated subtitle/audio picker captures show the solid fallback only and do not validate Glass.
+- The likely cycle was `layerBackdrop` wrapping the same playback controls that use that backdrop as their own Glass source, compounded by recording the native PlayerView in that capture. Moved backdrop recording to the PlayerView/AndroidView modifier alone, outside sibling Glass surfaces, and added a source-contract assertion for that scope. See H-036 in ISSUES_AND_FIXES.md.
+- Verification: correction is local; rerun Python source tests and `git diff --check`, then run complete Android CI #284. No APK and no claim that the RenderThread issue is resolved until green instrumentation/screenshots.
+- Next: push the focused repair and inspect CI #284 plus its player/track/caption artifacts; if the crash remains, replace SurfaceView capture with a bounded snapshot source.

@@ -48,6 +48,8 @@ class GlassIntegrationTest(unittest.TestCase):
         caption_sheet = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
         self.assertIn("uiSettings.glassEnabled()", player)
         self.assertIn("glassEnabled && controlsVisible && isGlassSupported()", player)
+        self.assertIn(".windowInsetsPadding(WindowInsets.safeDrawing)\n                    .then(glassSource)", player)
+        self.assertIn("Box(Modifier.fillMaxSize().background(Color.Black))", player)
         self.assertIn(".liquidGlass(transportShape", player)
         self.assertIn(".liquidGlass(topChromeShape", player)
         self.assertIn("LocalLiquidGlassEnabled provides glassEnabled", player)
