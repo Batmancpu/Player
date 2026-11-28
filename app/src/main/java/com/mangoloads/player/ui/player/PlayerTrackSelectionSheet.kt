@@ -41,6 +41,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.liquidGlass
+import com.mangoloads.player.ui.theme.PlayerPalette
 import java.util.Locale
 
 /** Compact, accessible in-app picker for the decoder-supported audio or subtitle tracks. */

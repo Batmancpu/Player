@@ -737,3 +737,7 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - Updated current handoff, roadmap, project context, chat history, reference plan, privacy and decisions so the no-network ruling and single-final-APK request supersede old TMDB plans.
 - Verification: Python source/privacy suite 23/23 passes; `git diff --check` passes. Android compile/instrumentation and Glass screenshot visual review remain pending CI #282. No interim installable APK.
 - Next exact action: commit and push this focused change on `main`, inspect all CI jobs and the player/subtitle/caption screenshots, fix findings, then continue complete catalogue and player work. Keep CPH2531 acceptance and performance metrics pending until actual evidence arrives.
+
+## 2026-11-28 — CI #282 compile correction
+- CI #282 (`46173207985`, commit `bbbd88c`) stopped at Kotlin compilation in `PlayerTrackSelectionSheet.kt`: the Glass patch still uses `PlayerPalette` for readable option text, but its import was removed during cleanup. Android instrumentation did not run, so there are no new player screenshots or runtime evidence from this attempt.
+- Restored the required palette import. Next: run local source checks, commit/push the focused correction with this log, and inspect full CI #283 plus its player/caption screenshots. No installable APK.
