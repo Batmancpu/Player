@@ -889,7 +889,7 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Root cause confidence:** High. The sheet uses a transparent Material3 container, then draws a custom dark Glass/fallback surface without setting `LocalContentColor`; Compose defaults it to black when none is supplied.
 - **Fix:** Set the app's `PlayerPalette.textPrimary` on headings/value/reset text and `textSecondary` on explanatory copy, retaining scroll/inset behavior, reset and accessibility range semantics.
 - **Regression verification:** Source change and static regression assertion are present; all 37 Python contract cases and 25 Android XML parse checks pass. Inspect the next CI `caption-settings.png` and rerun the existing accessibility test. CI #304 is a green baseline but predates the fix; no OPPO legibility report exists.
-- **Status:** Fix uncommitted and unverified.
+- **Status:** Fix committed locally as `3bc9022`, pending CI and screenshot verification.
 - **Next:** Run local contracts and full Android 15 build/screenshot gate; inspect the caption capture before the final APK.
 
 ## H-056 — Production dock tint and Glass Lab preview concealed the backdrop (2026-11-28)
@@ -898,7 +898,7 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Root cause confidence:** High. The explicit tint used alpha `0xC6` (~78%); the preview bottom overlay reached `.98`, obscuring the layer sampled by the backdrop renderer. Seek/caption sliders still used default Material3 thumbs instead of the specified active-only Glass thumb.
 - **Fix:** Reduce the dark dock tint to `.52`, remove the masking fade while retaining reserved scroll clearance, restore a restrained tab-specific preview gradient, and use a shared monochrome slider track with an accessible pressed/dragged/focused Glass thumb and animator-scale reduced-motion fallback. H-055 covers caption text color.
 - **Regression verification:** Added a static contract for slider interaction states/fallback, dock tint and Glass Lab source visibility. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. Existing accessibility, dock-collapse and player tests remain; CI and screenshot inspection are pending.
-- **Status:** Source changes are uncommitted; visual balance and performance remain unverified on CPH2531.
+- **Status:** Source is committed locally as `3bc9022`, pending CI; visual balance and performance remain unverified on CPH2531.
 - **Next:** Verify compilation, slider semantics/interactions, caption legibility, dock collapse and new screenshots; correct defects, then continue the offline/player audit. No FPS/acceptance claim without the handset.
 
 ## H-057 — Seek slider ignored the in-progress scrub value (2026-11-28)
@@ -907,5 +907,5 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Root cause confidence:** High. The slider's rendered `value` and state description were bound to playback polling state instead of choosing the active scrub position while dragging.
 - **Fix:** Added a pure `playbackSliderPositionMs` policy to select the scrub value while active, clamp it to the known duration, and use it consistently for thumb, elapsed text and accessibility description. The confirmed seek still occurs at gesture completion.
 - **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases and 25 Android XML parses pass. The existing Android synthetic player flow still verifies seek accessibility. New JVM/Android CI remains pending.
-- **Status:** Code/test change uncommitted and unverified.
+- **Status:** Code/test change is committed locally as `3bc9022` and unverified pending CI.
 - **Next:** Run Python/XML/diff checks, push with the Glass/contrast slice, and inspect the JVM suite, player tests and screenshots in full CI.
