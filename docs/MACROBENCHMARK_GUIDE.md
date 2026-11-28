@@ -1,6 +1,6 @@
 # brrPlayer real-device Macrobenchmark guide
 
-**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are being added. CI compiles both APKs but deliberately does not run timing tests on its emulator. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
+**Status (2026-11-28):** The isolated release-like benchmark variant and Macrobenchmark module are implemented. Android integration tests passed CI #301; the second job exposed an invalid Gradle task selector before it compiled the new benchmark module. CI now requests the module aggregate assemble task, and full benchmark APK compilation is pending. CI deliberately does not run timing tests on its emulator. First timing evidence must come from the OPPO Reno10 5G CPH2531 or another clearly identified physical device.
 
 ## What is measured
 

@@ -130,7 +130,7 @@ jobs:
         run: python -m unittest discover -s scripts -p 'test_*.py'
 
       - name: Run unit tests and assemble CI-only app and benchmark APKs
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark :macrobenchmark:assembleBenchmark
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark :macrobenchmark:assemble
 
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin

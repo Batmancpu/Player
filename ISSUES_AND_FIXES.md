@@ -855,3 +855,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Privacy/build risk:** Benchmark-only profileability and ProfileInstaller; no additional network or broad-storage permission. The benchmark test manifest only queries `com.mangoloads.player.benchmark`; that debug-signed app installs alongside the release. CI assembles but does not execute emulator timings.
 - **Coverage/status:** Static configuration contracts are added. Kotlin/Gradle module assembly is pending CI; no Reno10 timing, FPS, battery or thermal result exists.
 - **Next:** push and inspect both benchmark target/test APK assembly tasks in CI, fix compiler/configuration issues, then use physical-device traces before tuning effects.
+
+## H-052 — Macrobenchmark module assemble task selector (2026-11-28)
+- **Symptom:** CI #301 (`46196731822`, source `d900b505c0744f4dc2edddb7699bbf0645f0e132`) passed Android 15 instrumentation 59/59, then the JVM/build job failed immediately with `Cannot locate tasks that match ':macrobenchmark:assembleBenchmark' ... task 'assembleBenchmark' not found in project ':macrobenchmark'`.
+- **Affected scope:** The new release-like Macrobenchmark module was not compiled; JVM, Room schema, production privacy, and release-certificate checks did not run. No install APK was produced.
+- **Root cause confidence:** High. Gradle's task selector error names the unsupported task. `com.android.test` does not expose the app's named `assembleBenchmark` task.
+- **Fix:** Changed the workflow to invoke the module aggregate assemble target, `:macrobenchmark:assemble`, which requests available test-module variants along with the app's explicit `:app:assembleBenchmark` target.
+- **Regression verification:** Pending new full CI; this workspace has no Gradle executable/wrapper or Android SDK. CI #301 Android instrumentation remains green; the next run must show the aggregate task compiles/packages the benchmark target and test APKs and reaches all JVM/schema/privacy checks.
+- **Status:** Workflow correction is local/unverified. No APK or handset/performance evidence.
+- **Next:** Run local Python/XML/diff checks, commit to main, and inspect the complete CI run and artifacts.
