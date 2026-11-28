@@ -423,8 +423,10 @@ class PreviewUiAndroidTest {
         val activity = launch()
         val textSize = mutableFloatStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_TEXT_SIZE)
         val position = mutableFloatStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_BOTTOM_PADDING)
+        val delay = mutableIntStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS)
         val committedSize = AtomicReference(0f)
         val committedPosition = AtomicReference(0f)
+        val committedDelay = AtomicReference(Int.MIN_VALUE)
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
@@ -436,6 +438,9 @@ class PreviewUiAndroidTest {
                             onTextSizeChangeFinished = { committedSize.set(it) },
                             onBottomPaddingChange = { position.floatValue = it },
                             onBottomPaddingChangeFinished = { committedPosition.set(it) },
+                            subtitleDelayMs = delay.intValue,
+                            onSubtitleDelayChange = { delay.intValue = it },
+                            onSubtitleDelayChangeFinished = { committedDelay.set(it) },
                             onDismiss = {},
                         )
                     }
@@ -451,21 +456,30 @@ class PreviewUiAndroidTest {
             val positionControl = awaitNode {
                 it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_position)
             }
+            val delayControl = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_delay)
+            }
             assertNotNull("Subtitle size exposes an adjustable range", sizeControl.rangeInfo)
             assertNotNull("Subtitle height exposes an independent adjustable range", positionControl.rangeInfo)
+            assertNotNull("Subtitle timing exposes an adjustable range", delayControl.rangeInfo)
             val args = Bundle().apply {
                 putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 0.075f)
             }
             val setProgressAction = AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id
             assertTrue("Subtitle size slider accepts accessible progress", sizeControl.performAction(setProgressAction, args))
             assertTrue("Subtitle height slider accepts accessible progress", positionControl.performAction(setProgressAction, args))
+            args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 1.25f)
+            assertTrue("Subtitle timing slider accepts accessible progress", delayControl.performAction(setProgressAction, args))
             assertEquals(0.075f, committedSize.get(), 0.001f)
             assertEquals(0.075f, committedPosition.get(), 0.001f)
+            assertEquals(1_300, committedDelay.get())
             val reset = text(context.getString(com.mangoloads.player.R.string.player_caption_reset))
             assertTrue("Caption reset remains reachable above the navigation area", isInsideVisibleAppBounds(reset))
             click(reset)
             assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_TEXT_SIZE, textSize.floatValue, 0.0001f)
             assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_BOTTOM_PADDING, position.floatValue, 0.0001f)
+            assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS, delay.intValue)
+            assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS, committedDelay.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

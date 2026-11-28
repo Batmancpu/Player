@@ -21,6 +21,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -46,12 +47,18 @@ internal fun PlayerCaptionSettingsSheet(
     onTextSizeChangeFinished: (Float) -> Unit,
     onBottomPaddingChange: (Float) -> Unit,
     onBottomPaddingChangeFinished: (Float) -> Unit,
+    subtitleDelayMs: Int,
+    onSubtitleDelayChange: (Int) -> Unit,
+    onSubtitleDelayChangeFinished: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var currentTextSize by remember(textSize) { mutableFloatStateOf(textSize) }
     var currentBottomPadding by remember(bottomPadding) { mutableFloatStateOf(bottomPadding) }
+    var currentDelayMs by remember(subtitleDelayMs) { mutableIntStateOf(subtitleDelayMs) }
     val textSizeLabel = stringResource(R.string.player_caption_size)
     val positionLabel = stringResource(R.string.player_caption_position)
+    val delayLabel = stringResource(R.string.player_caption_delay)
+    val delayValueLabel = stringResource(R.string.player_caption_delay_value, formatSubtitleDelay(currentDelayMs))
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -119,6 +126,38 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
 
+            Text(delayValueLabel, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_delay_help), style = MaterialTheme.typography.bodySmall)
+            Slider(
+                value = currentDelayMs / 1_000f,
+                onValueChange = { seconds ->
+                    val delayMs = SubtitleDelayPolicy.normalizeDelayMs((seconds * 1_000f).roundToInt())
+                    currentDelayMs = delayMs
+                    onSubtitleDelayChange(delayMs)
+                },
+                onValueChangeFinished = { onSubtitleDelayChangeFinished(currentDelayMs) },
+                valueRange = CAPTION_DELAY_SECONDS_RANGE,
+                steps = SubtitleDelayPolicy.SLIDER_STEPS,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = delayLabel
+                    stateDescription = delayValueLabel
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        currentDelayMs / 1_000f,
+                        CAPTION_DELAY_SECONDS_RANGE,
+                        SubtitleDelayPolicy.SLIDER_STEPS,
+                    )
+                    setProgress { requested ->
+                        val delayMs = SubtitleDelayPolicy.normalizeDelayMs((
+                            requested.coerceIn(CAPTION_DELAY_SECONDS_RANGE.start, CAPTION_DELAY_SECONDS_RANGE.endInclusive) * 1_000f
+                        ).roundToInt())
+                        currentDelayMs = delayMs
+                        onSubtitleDelayChange(delayMs)
+                        onSubtitleDelayChangeFinished(delayMs)
+                        true
+                    }
+                },
+            )
+
             TextButton(onClick = {
                 currentTextSize = DEFAULT_CAPTION_TEXT_SIZE
                 onTextSizeChange(DEFAULT_CAPTION_TEXT_SIZE)
@@ -126,6 +165,9 @@ internal fun PlayerCaptionSettingsSheet(
                 currentBottomPadding = DEFAULT_CAPTION_BOTTOM_PADDING
                 onBottomPaddingChange(DEFAULT_CAPTION_BOTTOM_PADDING)
                 onBottomPaddingChangeFinished(DEFAULT_CAPTION_BOTTOM_PADDING)
+                currentDelayMs = DEFAULT_CAPTION_DELAY_MS
+                onSubtitleDelayChange(DEFAULT_CAPTION_DELAY_MS)
+                onSubtitleDelayChangeFinished(DEFAULT_CAPTION_DELAY_MS)
             }) {
                 Text(stringResource(R.string.player_caption_reset))
             }
@@ -135,5 +177,22 @@ internal fun PlayerCaptionSettingsSheet(
 
 internal const val DEFAULT_CAPTION_TEXT_SIZE = PlayerUiSettingsStore.DEFAULT_CAPTION_TEXT_SIZE
 internal const val DEFAULT_CAPTION_BOTTOM_PADDING = PlayerUiSettingsStore.DEFAULT_CAPTION_BOTTOM_PADDING
+internal const val DEFAULT_CAPTION_DELAY_MS = PlayerUiSettingsStore.DEFAULT_CAPTION_DELAY_MS
 internal val CAPTION_TEXT_SIZE_RANGE = PlayerUiSettingsStore.MIN_CAPTION_TEXT_SIZE..PlayerUiSettingsStore.MAX_CAPTION_TEXT_SIZE
 internal val CAPTION_BOTTOM_PADDING_RANGE = PlayerUiSettingsStore.MIN_CAPTION_BOTTOM_PADDING..PlayerUiSettingsStore.MAX_CAPTION_BOTTOM_PADDING
+internal val CAPTION_DELAY_SECONDS_RANGE = (SubtitleDelayPolicy.MIN_DELAY_MS / 1_000f)..(SubtitleDelayPolicy.MAX_DELAY_MS / 1_000f)
+
+internal fun formatSubtitleDelay(delayMs: Int): String {
+    val normalized = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
+    val number = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
+        isGroupingUsed = false
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }.format(kotlin.math.abs(normalized) / 1_000.0)
+    val sign = when {
+        normalized > 0 -> "+"
+        normalized < 0 -> "−"
+        else -> ""
+    }
+    return "$sign${number}s"
+}

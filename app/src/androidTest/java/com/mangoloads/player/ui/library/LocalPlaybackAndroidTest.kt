@@ -88,7 +88,7 @@ class LocalPlaybackAndroidTest {
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
     }
 
-    @Test(timeout = 30_000) fun localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged() = runBlocking {
+    @Test(timeout = 30_000) fun localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged() = runBlocking<Unit> {
         val fixture = File(context.cacheDir, "synthetic-local-artwork.mp4")
         instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
             fixture.outputStream().use { output -> input.copyTo(output) }
@@ -161,13 +161,14 @@ class LocalPlaybackAndroidTest {
         SyntheticSafProvider.subtitleContents = "1\n00:00:00,000 --> 00:00:02,000\nSynthetic local subtitle\n".toByteArray()
         val frame = CountDownLatch(1)
         val subtitleCue = CountDownLatch(1)
+        val subtitleCuePositionMs = AtomicReference<Long?>()
         val failure = AtomicReference<String?>()
         val reference = AtomicReference<ExoPlayer>()
         val renderedView = AtomicReference<PlayerView>()
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
             instrumentation.runOnMainSync {
-                val player = createLocalPlayer(context)
+                val player = createLocalPlayer(context, LocalSubtitleDelay(500))
                 reference.set(player)
                 player.volume = 0f
                 activity.setContentView(PlayerView(activity).apply {
@@ -177,7 +178,10 @@ class LocalPlaybackAndroidTest {
                 player.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { frame.countDown() }
                     override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                        if (cueGroup.cues.any { it.text?.contains("Synthetic local subtitle") == true }) subtitleCue.countDown()
+                        if (cueGroup.cues.any { it.text?.contains("Synthetic local subtitle") == true }) {
+                            subtitleCuePositionMs.compareAndSet(null, reference.get()?.currentPosition ?: 0L)
+                            subtitleCue.countDown()
+                        }
                     }
                     override fun onPlayerError(error: PlaybackException) { failure.set(error.errorCodeName); frame.countDown() }
                 })
@@ -215,6 +219,10 @@ class LocalPlaybackAndroidTest {
                 player.play()
             }
             assertTrue("Local sidecar cue reaches Media3's subtitle renderer", subtitleCue.await(5, TimeUnit.SECONDS))
+            assertTrue(
+                "The +0.5-second subtitle adjustment must delay the sidecar cue",
+                checkNotNull(subtitleCuePositionMs.get()) in 350L..2_500L,
+            )
             instrumentation.runOnMainSync {
                 val player = reference.get()
                 assertTrue(player.duration > 0)
@@ -318,16 +326,23 @@ class LocalPlaybackAndroidTest {
             val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
             assertEquals(0.0533f, store.captionTextSize(), 0.0001f)
             assertEquals(0.08f, store.captionBottomPadding(), 0.0001f)
+            assertEquals(0, store.captionDelayMs())
             store.setCaptionTextSize(0.072f)
             store.setCaptionBottomPadding(0.16f)
+            store.setCaptionDelayMs(1_250)
             store.setCaptionTextSize(0.4f)
             val reopened = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
             assertEquals(0.09f, reopened.captionTextSize(), 0.0001f)
+            assertEquals(1_300, reopened.captionDelayMs())
             reopened.setCaptionTextSize(0.072f)
             assertEquals(0.072f, reopened.captionTextSize(), 0.0001f)
             assertEquals(0.16f, reopened.captionBottomPadding(), 0.0001f)
             reopened.setCaptionBottomPadding(-0.5f)
             assertEquals(0f, com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context).captionBottomPadding(), 0.0001f)
+            reopened.setCaptionDelayMs(-1_250)
+            assertEquals(-1_300, reopened.captionDelayMs())
+            reopened.setCaptionDelayMs(Int.MAX_VALUE)
+            assertEquals(10_000, reopened.captionDelayMs())
         } finally {
             preferences.edit().clear().commit()
         }

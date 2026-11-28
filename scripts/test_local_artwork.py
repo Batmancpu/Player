@@ -39,6 +39,8 @@ class LocalArtworkContractTest(unittest.TestCase):
         self.assertIn("genericBackdropIsOnlySafeForAnUnambiguousSingleMovieFolder", test)
 
     def test_video_frame_fallback_is_read_only_private_and_bounded(self):
+        android_test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        self.assertIn("localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged() = runBlocking<Unit>", android_test)
         resolver = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalArtworkResolver.kt").read_text()
         cache = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalVideoArtworkCache.kt").read_text()
         self.assertIn("return LocalVideoArtworkCache.getOrCreate", resolver)

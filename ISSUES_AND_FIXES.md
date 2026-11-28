@@ -791,12 +791,26 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 
 ## H-044 — Local catalogue had no artwork when folders lacked sidecar images (2026-11-28)
 - **Symptom:** titles without a matching local poster/backdrop only showed the designed placeholder even when their selected-folder video could provide an offline preview frame.
-- **Change under test:** after checking exact adjacent artwork, use Android `MediaMetadataRetriever` to decode one scaled frame from the verified video document. Store it in an opaque, bounded app-private cache, scoped by selected tree and document metadata. Remove that tree's generated frames on folder switch or Forget. Never write into the SAF tree or package/use a network transport.
+- **Change:** after checking exact adjacent artwork, use Android `MediaMetadataRetriever` to decode one scaled frame from the verified video document. Store it in an opaque, bounded app-private cache, scoped by selected tree and document metadata. Remove that tree's generated frames on folder switch or Forget. Never write into the SAF tree or package/use a network transport.
 - **Risk review:** SAF size/last-modified columns are optional; cache identity degrades safely when absent. Asset descriptor offset/length is honored. Extraction is lazy and serialized off the UI thread; each output is at most 480×720 and cache limits are 48 MiB/512 entries. Actual playback competition/thermal cost remains unmeasured.
 - **Coverage added:** JVM cache key/time/LRU/clear tests; Android synthetic SAF frame decode, source byte/mtime immutability, cache reuse and per-tree Forget tests; Python offline/read-only contracts.
-- **Verification:** local Python 26/26, 23 Android XML resources parse and `git diff --check` pass. Kotlin compile, JVM test, Android 15 instrumentation and screenshot review are pending CI. No APK.
-- **Status:** implementation is in the local main worktree, not yet committed or CI-verified.
-- **Next:** push the source, tests and context to `main`; inspect/fix all CI jobs, then continue local subtitle timing and player polish. No CPH2531 claim.
+- **Verification:** resolver correction is committed in `687ed71`, and that CI compiled production. CI #296 stopped during JUnit test discovery because the new Android test returned Boolean; its pixel-frame/cache scenario therefore remains unverified. Local source fix and Python signature contract are part of the pending combined subtitle/accessibility batch. No APK.
+- **Status:** generated artwork remains unverified until a clean Android 15 instrumentation run. No CPH2531 quality or thermal claim.
+- **Next:** push the JUnit correction with the integrated subtitle-delay slice, inspect all CI jobs/screenshots and repair genuine failures. No APK.
 
 ### H-044 CI #295 compile finding
-CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtworkResolver.kt:173`: a block-bodied suspend function was missing an explicit return for the cache result. Added the return and a source-contract assertion. No Android frame/cache tests ran; full CI is still pending. No release APK.
+CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtworkResolver.kt:173`: a block-bodied suspend function was missing an explicit return for the cache result. Added the return and a source-contract assertion in `687ed71`; CI #296 confirms production compilation passed. No Android frame/cache tests ran in #295 or #296.
+
+## H-045 — Local artwork Android fixture returned the wrong JUnit signature (2026-11-28)
+- **Symptom:** CI #296 (`46190605360`, commit `687ed71`) compiled production but rejected `LocalPlaybackAndroidTest` at test discovery because `localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged` inferred `Boolean` from the last `File.delete()` expression inside `runBlocking`.
+- **Impact:** The artwork fixture did not execute. A subsequent Pixel Launcher ANR dialog contaminated several UI cases; those repeated dialog lookups are not independent product findings and require a clean rerun.
+- **Fix:** Use `runBlocking<Unit>` and assert the JUnit method signature through the source-contract suite.
+- **Verification:** Locally pending; no Android test, cache decode or source-immutability result from #296. No APK.
+- **Next:** Commit the focused correction and context to `main`; inspect complete fresh CI. Preserve actual CPH2531 review/performance as pending.
+
+## H-046 — Captions could not be synchronized independently of playback (2026-11-28)
+- **Symptom:** Users could select local embedded/sidecar subtitles and change their appearance, but had no delay adjustment for imperfectly synchronized text.
+- **Change under test:** add a bounded local delay setting (±10 s, 100 ms), apply cue-time offsets through Media3's maintained `SubtitleParser.Factory`, preserve current item/position/play intent after reparsing, and reset timing with caption appearance controls. Negative offsets retain pre-seek cues to support captions that span the seek position. All changes stay in memory/private app preferences; source subtitle files remain read-only.
+- **Coverage:** JVM bounds/sentinel/parser/SubRip/seek-window checks; synthetic SAF SRT playback cue timing; accessible adjustable range/reset; private preference persistence; Python source and privacy contracts.
+- **Verification:** Python 30/30, 21 XML files and whitespace check pass locally. Kotlin/Android verification is pending CI. No APK or handset evidence.
+- **Next:** run complete CI with the `runBlocking<Unit>` thumbnail test-discovery fix. Treat Pixel Launcher dialog failures from CI #296 as contaminated; only respond to clean-run findings.

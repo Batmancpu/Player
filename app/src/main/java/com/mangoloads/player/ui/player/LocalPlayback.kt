@@ -224,13 +224,19 @@ internal object ResumePositions {
 
 /** No HTTP data source, connectivity observer, wake lock or platform metrics listener. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun createLocalPlayer(context: Context): ExoPlayer = ExoPlayer.Builder(context)
-    .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(context) }))
-    .setBandwidthMeter(LocalBandwidthEstimate)
-    .setUsePlatformDiagnostics(false)
-    .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-    .setHandleAudioBecomingNoisy(true)
-    .build()
+internal fun createLocalPlayer(context: Context, subtitleDelay: LocalSubtitleDelay? = null): ExoPlayer {
+    val sourceFactory = DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(context) })
+    if (subtitleDelay != null) {
+        sourceFactory.setSubtitleParserFactory(LocalSubtitleParserFactory(subtitleDelay::delayUs))
+    }
+    return ExoPlayer.Builder(context)
+        .setMediaSourceFactory(sourceFactory)
+        .setBandwidthMeter(LocalBandwidthEstimate)
+        .setUsePlatformDiagnostics(false)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+}
 
 /** A fixed positive estimate for local tracks; never observes connectivity or transfers. */
 @androidx.annotation.OptIn(UnstableApi::class)

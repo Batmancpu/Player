@@ -88,8 +88,10 @@ internal fun LocalPlayerScreen(
     var captionSettingsVisible by remember(target.uri) { mutableStateOf(false) }
     var captionTextSize by remember(target.uri) { mutableFloatStateOf(uiSettings.captionTextSize()) }
     var captionBottomPadding by remember(target.uri) { mutableFloatStateOf(uiSettings.captionBottomPadding()) }
+    var captionDelayMs by remember(target.uri) { mutableIntStateOf(uiSettings.captionDelayMs()) }
+    val subtitleDelay = remember(target.uri) { LocalSubtitleDelay(uiSettings.captionDelayMs()) }
     val player = remember(target.uri) {
-        createLocalPlayer(context).apply {
+        createLocalPlayer(context, subtitleDelay).apply {
             setMediaItem(createLocalMediaItem(target))
             seekTo(target.positionMs)
             prepare()
@@ -351,6 +353,21 @@ internal fun LocalPlayerScreen(
                     onTextSizeChangeFinished = uiSettings::setCaptionTextSize,
                     onBottomPaddingChange = { captionBottomPadding = it },
                     onBottomPaddingChangeFinished = uiSettings::setCaptionBottomPadding,
+                    subtitleDelayMs = captionDelayMs,
+                    onSubtitleDelayChange = { captionDelayMs = it },
+                    onSubtitleDelayChangeFinished = { delayMs ->
+                        uiSettings.setCaptionDelayMs(delayMs)
+                        val nextDelayUs = SubtitleDelayPolicy.delayMsToUs(delayMs)
+                        if (subtitleDelay.delayUs() != nextDelayUs) {
+                            val resumePositionMs = player.currentPosition.coerceAtLeast(0L)
+                            val playWhenReady = player.playWhenReady
+                            subtitleDelay.setDelayMs(delayMs)
+                            player.setMediaItem(createLocalMediaItem(target), resumePositionMs)
+                            player.prepare()
+                            player.playWhenReady = playWhenReady
+                        }
+                        chromeInteractionEpoch++
+                    },
                     onDismiss = {
                         captionSettingsVisible = false
                         chromeInteractionEpoch++

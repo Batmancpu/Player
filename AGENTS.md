@@ -762,3 +762,14 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 ### CI #295 compile correction
 - CI #295 (`46190052292`, commit `859b6d7`) failed at Kotlin compilation before instrumentation: the final `LocalVideoArtworkCache.getOrCreate` expression in block-bodied `LocalArtworkResolver.find` was missing `return`. The video-artwork tests did not run.
 - Added the explicit return and strengthened the source contract to require it. Local Python/XML/diff checks must be rerun before pushing the correction and full CI. No APK or device evidence.
+
+## 2026-11-28 — CI #296 Android test harness correction
+- CI #296 (`46190605360`, `687ed71`) compiled production, but JUnit rejected `LocalPlaybackAndroidTest` because the new artwork fixture test returned `Boolean` from `runBlocking` instead of `void`/`Unit`. The ensuing Pixel Launcher ANR dialog contaminated later UI cases; these are not treated as independent product failures until rerun.
+- Changed the coroutine block to `runBlocking<Unit>` and added a Python source contract guarding its JUnit signature. Local suite and next full CI are pending. No APK or handset evidence.
+- Next: run local Python/XML/diff checks, commit only this repair plus its context, inspect the fresh full CI and thumbnail screenshots, then complete subtitle-delay integration from the working tree.
+
+## 2026-11-28 — Subtitle delay and artwork test repair (pending CI)
+- Added a local ±10-second subtitle timing preference in 100-ms increments, persisted with the existing app-private UI settings. Media3 1.11.1's parser factory is wrapped to shift cue times only; applying on slider release reparses the same local item at its current position and restores play intent. Negative delay includes pre-seek cues which can overlap the seek point. Reset and range accessibility are integrated with caption size/position.
+- Added JVM policy/maintained-SubRip/parser-window tests, Android subtitle delay/store/semantics checks, synthetic SAF playback cue timing and Python contracts. Corrected CI #296's test discovery issue with explicit `runBlocking<Unit>` after JUnit rejected Boolean-returning fixture.
+- Verification: Python 30/30, 21 Android resource XML parses, `git diff --check` passes. Kotlin/JVM and Android instrumentation are pending GitHub CI; no APK. The workspace has no Gradle or Android SDK.
+- Next: commit/push this focused integrated batch to `main`, inspect/fix every CI job and screenshot, then continue remaining Glass/accessibility and benchmark work. OPPO CPH2531 performance and acceptance remain unverified.
