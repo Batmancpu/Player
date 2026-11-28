@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-28 — CI #287 verified episode navigation; Continue Watching integrated
+- CI #287 (`46178960135`, main `e501bf85367e64e527e96f4fd27d22bcc2b53876`) passed both jobs, all 57 Android 15 instrumentation tests and unit/build/Room v1–v4/privacy gates. H-038 series navigation is synthetically verified; no APK or handset claim.
+- Current working batch adds last-played timestamps and duration to app-private hashed resume state; a selected-tree-only Continue Watching shelf with one latest episode per title; local backdrop/progress cards; accessible card labels and resume activation; tests for latest/legacy/completed state and preference clearing. Resume/forget writes serialize. User-facing artwork copy now reflects local-only scope.
+- Python source/privacy tests 24/24, 22 Android XML resources and whitespace checks pass locally. Kotlin, Android UI and screenshot remain pending CI #288. Next exact action: update all canonical context, commit this integrated feature/test slice on `main`, inspect all #288 jobs and screenshots, fix all failures, then audit/remove dormant network metadata code and tables without breaking historic Room migrations. No intermediate APK.
+
 ## 2026-11-28 — Current continuation and APK cadence
 - User asks for the full integrated app and final optimization pass before one installable APK; do not publish APKs after small edits or intermediate slices, and do not pause for routine phone checks. Keep making focused main-only commits and use CI/debug screenshots to resolve issues autonomously.
 - Latest user product scope: original Apple TV-inspired cinematic catalogue; brrMusic-derived Liquid Glass engine only for the app's glass/control behavior; Media3 local player with seek, audio/subtitle selection and independent caption sizing/placement; preserve offline local-first behavior. Keyboard app is only icon-design inspiration.

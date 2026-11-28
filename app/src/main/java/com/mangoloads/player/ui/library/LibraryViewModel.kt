@@ -19,6 +19,7 @@ import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
+import com.mangoloads.player.ui.player.PlaybackResumePoint
 
 internal data class FolderUiState(
     val folder: LocalFolder? = null,
@@ -26,6 +27,10 @@ internal data class FolderUiState(
     val error: Boolean = false,
     val unsupported: Boolean = false,
     val forgetFailed: Boolean = false,
+)
+internal data class ResumeCatalogueSnapshot(
+    val tree: String? = null,
+    val positions: Map<String, PlaybackResumePoint> = emptyMap(),
 )
 
 /** Application context only: never retain an Activity or its composition. */
@@ -50,6 +55,31 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private val mutablePlayback = MutableStateFlow(LocalPlaybackState())
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
+    private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
+    val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
+    private var resumeLoadTree: String? = null
+    private var resumeLoadMedia: List<DiscoveredLocalMedia>? = null
+    private var resumeLoadGeneration = 0L
+
+    fun loadResumePositions(tree: String, media: List<DiscoveredLocalMedia>) {
+        if (tree == resumeLoadTree && media === resumeLoadMedia) return
+        resumeLoadTree = tree
+        resumeLoadMedia = media
+        val ticket = ++resumeLoadGeneration
+        mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree)
+        viewModelScope.launch {
+            val documentIds = withContext(Dispatchers.Default) {
+                media.asSequence().filter { it.kind == LocalMediaKind.VIDEO }
+                    .map { it.documentId }.distinct().toList()
+            }
+            val positions = ResumePositions.loadForDocuments(getApplication(), tree, documentIds)
+            if (ticket == resumeLoadGeneration && folder.value.folder?.tree == tree &&
+                session.state.value.tree == tree
+            ) {
+                mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree, positions)
+            }
+        }
+    }
 
     fun play(media: DiscoveredLocalMedia) {
         val selected = folder.value.folder ?: return
@@ -95,12 +125,29 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         play(media)
     }
 
-    fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean) {
+    fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {
         val current = mutablePlayback.value.target
         if (current?.uri == target.uri) mutablePlayback.value = LocalPlaybackState(
             target = current.copy(positionMs = position.coerceAtLeast(0), playWhenReady = playWhenReady),
         )
-        viewModelScope.launch { ResumePositions.save(getApplication(), target, position) }
+        if (pendingForgetTree == target.tree) return
+        viewModelScope.launch {
+            ResumePositions.save(getApplication(), target, position, duration)
+            val existing = mutableResumeCatalogue.value
+            if (existing.tree == target.tree && folder.value.folder?.tree == target.tree) {
+                val positions = existing.positions.toMutableMap()
+                if (position > 0L) {
+                    positions[target.documentId] = PlaybackResumePoint(
+                        positionMs = position,
+                        durationMs = duration.coerceAtLeast(0L),
+                        updatedAtEpochMs = System.currentTimeMillis().coerceAtLeast(0L),
+                    )
+                } else {
+                    positions.remove(target.documentId)
+                }
+                mutableResumeCatalogue.value = existing.copy(positions = positions)
+            }
+        }
     }
 
     fun closePlayback() {
@@ -119,6 +166,10 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         pendingForgetTree = tree
         val ticket = ++folderGeneration
         closePlayback()
+        resumeLoadGeneration++
+        resumeLoadTree = null
+        resumeLoadMedia = null
+        mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
         session.select(null)
         mutableFolder.value = FolderUiState()
         viewModelScope.launch {
@@ -142,6 +193,10 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private fun updateFolder(action: suspend () -> LocalFolder?) {
         val ticket = ++folderGeneration
         closePlayback()
+        resumeLoadGeneration++
+        resumeLoadTree = null
+        resumeLoadMedia = null
+        mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
         session.select(null)
         mutableFolder.value = FolderUiState()
         viewModelScope.launch {

@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.player.PlaybackResumePoint
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -55,5 +56,42 @@ class LocalCatalogueTest {
         assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(movie, listOf(episode)))
         assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(episode.copy(documentId = "missing"), listOf(episode)))
         assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(episode, listOf(duplicate, subtitle)))
+    }
+
+    @Test fun continueWatchingKeepsTheMostRecentEpisodePerSeriesAndOmitsClearedPoints() {
+        val first = video("e1", "The.Show.S01E01.mkv")
+        val second = video("e2", "The.Show.S01E02.mkv")
+        val movie = video("m1", "Other.Movie.2022.mp4")
+        val completed = video("done", "Completed.Movie.2020.mp4")
+        val titles = LocalCatalogue.build(listOf(first, second, movie, completed))
+        val entries = LocalCatalogue.continueWatching(
+            titles,
+            mapOf(
+                "e1" to PlaybackResumePoint(4_000, 30_000, 100),
+                "e2" to PlaybackResumePoint(2_000, 30_000, 200),
+                "m1" to PlaybackResumePoint(1_000, 120_000, 150),
+                "done" to PlaybackResumePoint(0, 120_000, 300),
+                "missing" to PlaybackResumePoint(1_000, 20_000, 400),
+            ),
+        )
+
+        assertEquals(listOf("e2"), entries.filter { it.title.isSeries }.map { it.media.documentId })
+        assertEquals(listOf("e2", "m1"), entries.map { it.media.documentId })
+        assertFalse("Zero/completed resume positions are not shown", entries.any { it.media.documentId == "done" })
+        assertEquals(setOf("e2", "m1"), entries.map { it.media.documentId }.toSet())
+    }
+
+    @Test fun continueWatchingUsesSeasonOrderWhenLegacyPositionsHaveNoTimestamp() {
+        val first = video("e1", "The.Show.S01E01.mkv")
+        val second = video("e2", "The.Show.S02E01.mkv")
+        val title = LocalCatalogue.build(listOf(first, second)).single()
+        val entry = LocalCatalogue.continueWatching(
+            listOf(title),
+            mapOf(
+                "e1" to PlaybackResumePoint(4_000),
+                "e2" to PlaybackResumePoint(2_000),
+            ),
+        ).single()
+        assertEquals("e2", entry.media.documentId)
     }
 }

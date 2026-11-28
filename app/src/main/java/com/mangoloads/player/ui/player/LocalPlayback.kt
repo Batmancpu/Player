@@ -17,6 +17,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -42,6 +44,11 @@ internal data class LocalPlaybackState(
     val target: LocalPlaybackTarget? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
+)
+internal data class PlaybackResumePoint(
+    val positionMs: Long,
+    val durationMs: Long = 0L,
+    val updatedAtEpochMs: Long = 0L,
 )
 
 internal object LocalPlaybackAccess {
@@ -158,20 +165,59 @@ internal fun createLocalMediaItem(target: LocalPlaybackTarget): MediaItem =
         .build()
 
 internal object ResumePositions {
+    private val writes = Mutex()
+
     private fun key(tree: String, id: String): String = MessageDigest.getInstance("SHA-256")
         .digest((tree + "\u0000" + id).toByteArray()).joinToString("") { "%02x".format(it) }
+
     suspend fun load(context: Context, tree: String, id: String): Long = withContext(Dispatchers.IO) {
         context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).getLong(key(tree, id), 0).coerceAtLeast(0)
     }
-    suspend fun save(context: Context, target: LocalPlaybackTarget, position: Long) = withContext(Dispatchers.IO) {
-        context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).edit()
-            .putLong(key(target.tree, target.documentId), position.coerceAtLeast(0)).apply()
+
+    suspend fun loadForDocuments(
+        context: Context,
+        tree: String,
+        documentIds: List<String>,
+    ): Map<String, PlaybackResumePoint> = withContext(Dispatchers.IO) {
+        val preferences = context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE)
+        documentIds.distinct().mapNotNull { documentId ->
+            val entryKey = key(tree, documentId)
+            val position = preferences.getLong(entryKey, 0L).coerceAtLeast(0L)
+            if (position <= 0L) null else documentId to PlaybackResumePoint(
+                positionMs = position,
+                durationMs = preferences.getLong("$entryKey:duration", 0L).coerceAtLeast(0L),
+                updatedAtEpochMs = preferences.getLong("$entryKey:updated", 0L).coerceAtLeast(0L),
+            )
+        }.toMap()
+    }
+
+    suspend fun save(
+        context: Context,
+        target: LocalPlaybackTarget,
+        position: Long,
+        duration: Long = 0L,
+    ) = withContext(Dispatchers.IO) {
+        writes.withLock {
+            val entryKey = key(target.tree, target.documentId)
+            val safePosition = position.coerceAtLeast(0L)
+            val editor = context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).edit()
+            if (safePosition > 0L) {
+                editor.putLong(entryKey, safePosition)
+                    .putLong("$entryKey:duration", duration.coerceAtLeast(0L))
+                    .putLong("$entryKey:updated", System.currentTimeMillis().coerceAtLeast(0L))
+            } else {
+                editor.remove(entryKey).remove("$entryKey:duration").remove("$entryKey:updated")
+            }
+            editor.apply()
+        }
     }
 
     /** The selected tree is the app's only library, so forgetting it clears all old checkpoints too. */
     suspend fun clearAll(context: Context) = withContext(Dispatchers.IO) {
-        check(context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).edit().clear().commit()) {
-            "Playback resume state could not be cleared"
+        writes.withLock {
+            check(context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).edit().clear().commit()) {
+                "Playback resume state could not be cleared"
+            }
         }
     }
 }

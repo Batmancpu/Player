@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal fun LocalPlayerScreen(
     target: LocalPlaybackTarget,
     lifecycle: Lifecycle,
-    onCheckpoint: (Long, Boolean) -> Unit,
+    onCheckpoint: (Long, Boolean, Long) -> Unit,
     onClose: () -> Unit,
     onPlayAdjacentEpisode: (String) -> Unit = {},
     isFullScreen: Boolean,
@@ -102,7 +102,7 @@ internal fun LocalPlayerScreen(
             player.playbackState, player.currentPosition, playIntent,
         )
         if (player.playbackState == Player.STATE_ENDED) savedPlayIntent = false
-        checkpoint(position, effectivePlayIntent)
+        checkpoint(position, effectivePlayIntent, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
     }
     DisposableEffect(player, lifecycle) {
         var firstResume = true
@@ -126,7 +126,7 @@ internal fun LocalPlayerScreen(
                 if (playbackState == Player.STATE_ENDED) {
                     // A completed item should start from the beginning when opened again.
                     savedPlayIntent = false
-                    checkpoint(0L, false)
+                    checkpoint(0L, false, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
                     controlsVisible = true
                     chromeInteractionEpoch++
                 }

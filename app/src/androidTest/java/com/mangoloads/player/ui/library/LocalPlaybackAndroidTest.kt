@@ -287,7 +287,7 @@ class LocalPlaybackAndroidTest {
                                 nextEpisodeDocumentId = "next-episode",
                             ),
                             activity.lifecycle,
-                            onCheckpoint = { _, _ -> },
+                            onCheckpoint = { _, _, _ -> },
                             onClose = {},
                             onPlayAdjacentEpisode = selectedAdjacentEpisode::set,
                             isFullScreen = fullScreen.value,
@@ -355,10 +355,18 @@ class LocalPlaybackAndroidTest {
 
     @Test fun resumePositionsAreScopedToFolderAndDocument() = runBlocking {
         val target = LocalPlaybackTarget("synthetic-A", "document", "content://synthetic/video", "Synthetic")
-        ResumePositions.save(context, target, 1234)
+        ResumePositions.save(context, target, 1234, 10_000)
         assertEquals(1234L, ResumePositions.load(context, target.tree, target.documentId))
         assertEquals(0L, ResumePositions.load(context, "synthetic-B", target.documentId))
         assertEquals(0L, ResumePositions.load(context, target.tree, "different"))
+        val point = ResumePositions.loadForDocuments(context, target.tree, listOf(target.documentId)).getValue(target.documentId)
+        assertEquals(1234L, point.positionMs)
+        assertEquals(10_000L, point.durationMs)
+        assertTrue("A persisted play date is available for ordering", point.updatedAtEpochMs > 0L)
+        assertTrue(ResumePositions.loadForDocuments(context, "synthetic-B", listOf(target.documentId)).isEmpty())
+        ResumePositions.save(context, target, 0L, 10_000)
+        assertTrue("Completed playback is removed from Continue Watching", ResumePositions.loadForDocuments(context, target.tree, listOf(target.documentId)).isEmpty())
+        assertTrue("Completed playback removes its private preference keys", context.getSharedPreferences("player_resume_positions", Context.MODE_PRIVATE).all.isEmpty())
     }
 
     @Test fun forgettingLibraryClearsAppPrivateResumeCheckpoints() = runBlocking {
@@ -398,7 +406,7 @@ class LocalPlaybackAndroidTest {
                                 playWhenReady = true,
                             ),
                             activity.lifecycle,
-                            onCheckpoint = { position, playing ->
+                            onCheckpoint = { position, playing, _ ->
                                 if (!playing && position == 0L) {
                                     checkpoint.set(position to playing)
                                     finished.countDown()

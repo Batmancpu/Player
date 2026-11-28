@@ -13,6 +13,7 @@ import com.mangoloads.player.ui.glass.GlassLabScreen
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
 import com.mangoloads.player.ui.player.PlayerResizeButton
 import com.mangoloads.player.ui.player.PlayerSpeedButton
+import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.nextPlayerResizeMode
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.mangoloads.player.ui.theme.PlayerTheme
@@ -227,6 +228,24 @@ class PreviewUiAndroidTest {
         visit(root)
         // Prefer the innermost list/sheet so test scrolling cannot move the background catalogue.
         return scrollableNodes.minByOrNull { it.first }?.second
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+    }
+
+    private fun scrollLargestVerticalCatalogueForward(): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScrollable && node.actionList.any {
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                }) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        return candidates.maxByOrNull { it.first }?.second
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
@@ -733,6 +752,7 @@ class PreviewUiAndroidTest {
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
                             onPlay = { playedDocument.set(it.documentId) }, onOpenGlassLab = {},
+                            resumePositions = mapOf("episode-A" to PlaybackResumePoint(10_000L, 60_000L, 123L)),
                         )
                     }
                 }
@@ -743,6 +763,25 @@ class PreviewUiAndroidTest {
             assertEquals("movie-A", playedDocument.get())
             assertTrue(awaitCondition(3_000) { find { it.contentDescription?.toString()?.startsWith("Aurora,") == true } != null })
             assertTrue("Home is selected initially", hasSelectedSemanticsOnLabelOrParent("Home"))
+
+            val continueHeading = context.getString(com.mangoloads.player.R.string.catalogue_shelf_continue_watching)
+            for (attempt in 0 until 10) {
+                if (find { it.text?.toString() == continueHeading } != null) break
+                assertTrue("Home list should scroll vertically to Continue Watching; ${activeWindowSummary()}", scrollLargestVerticalCatalogueForward())
+                SystemClock.sleep(100)
+            }
+            val continueCardDescription = "Continue watching North Star, S01 · E01 · 0:10"
+            for (attempt in 0 until 8) {
+                if (find { it.contentDescription?.toString() == continueCardDescription } != null) break
+                assertTrue("Home list should scroll the resume card into view; ${activeWindowSummary()}", scrollLargestVerticalCatalogueForward())
+                SystemClock.sleep(100)
+            }
+            assertTrue("Continue card describes the resumed episode and play position", awaitCondition(3_000) {
+                find { it.contentDescription?.toString() == continueCardDescription } != null
+            })
+            screenshot("continue-watching")
+            clickLastClickableLabel(continueCardDescription)
+            assertEquals("episode-A", playedDocument.get())
 
             clickLastClickableLabel("Movies")
             assertTrue("Movies selection filters the catalogue", awaitCondition(3_000) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +59,8 @@ import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
+import com.mangoloads.player.ui.player.PlaybackResumePoint
+import com.mangoloads.player.ui.player.formatPlaybackTime
 import com.mangoloads.player.ui.theme.PlayerPalette
 import kotlinx.coroutines.launch
 
@@ -71,10 +74,19 @@ internal fun LocalLibraryScreen(
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
     val snapshot by model.catalogue.collectAsState()
+    val resumeSnapshot by model.resumeCatalogue.collectAsState()
     val folder = folderState.folder
     if (folder == null || folderState.busy) {
         FolderSetupScreen(model, onOpenGlassLab)
         return
+    }
+    LaunchedEffect(folder.tree, library.tree, library.media, library.isLoading) {
+        if (library.tree == folder.tree && !library.isLoading) {
+            model.loadResumePositions(
+                folder.tree,
+                library.media,
+            )
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) model.connectFolder(uri.toString())
@@ -88,6 +100,7 @@ internal fun LocalLibraryScreen(
         onPlay = model::play,
         onOpenGlassLab = onOpenGlassLab,
         onForgetFolder = model::forgetFolder,
+        resumePositions = resumeSnapshot.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
     )
 }
 
@@ -104,6 +117,7 @@ internal fun LocalLibraryContent(
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onOpenGlassLab: () -> Unit,
     onForgetFolder: () -> Unit = {},
+    resumePositions: Map<String, PlaybackResumePoint> = emptyMap(),
 ) {
     val titles = snapshot.takeIf { it.tree == folder.tree }?.titles.orEmpty()
     val matchingLibrary = library.takeIf { it.tree == folder.tree }
@@ -122,6 +136,9 @@ internal fun LocalLibraryContent(
     val results = remember(titles, query, filter) { LocalCatalogue.search(titles, query, filter) }
     val movieShelf = remember(results) { results.filterNot(LocalTitle::isSeries) }
     val seriesShelf = remember(results) { results.filter(LocalTitle::isSeries) }
+    val continueWatching = remember(titles, resumePositions) {
+        LocalCatalogue.continueWatching(titles, resumePositions).take(MAX_CONTINUE_WATCHING_ITEMS)
+    }
     val selected = titles.firstOrNull { it.key == selectedKey }
     val context = LocalContext.current
     val localArtworkResolver = remember(context, folder.tree) {
@@ -233,6 +250,16 @@ internal fun LocalLibraryContent(
                                 localArtworkResolver = localArtworkResolver,
                                 onPlay = { onPlay(featuredTitle.files.first()); selectedKey = null },
                                 onDetails = { focus.clearFocus(); selectedKey = featuredTitle.key },
+                            )
+                        }
+                    }
+                    if (continueWatching.isNotEmpty()) {
+                        item(key = "shelf-continue-watching") {
+                            ContinueWatchingShelf(
+                                tree = folder.tree,
+                                entries = continueWatching,
+                                localArtworkResolver = localArtworkResolver,
+                                onPlay = { onPlay(it.media) },
                             )
                         }
                     }
@@ -567,6 +594,100 @@ private fun LocalTitleCard(
 }
 
 @Composable
+private fun ContinueWatchingShelf(
+    tree: String,
+    entries: List<ContinueWatchingEntry>,
+    localArtworkResolver: LocalArtworkResolver?,
+    onPlay: (ContinueWatchingEntry) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.catalogue_shelf_continue_watching), style = MaterialTheme.typography.titleLarge, color = PlayerPalette.textPrimary)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(entries, key = { "resume:${it.media.documentId}" }) { entry ->
+                ContinueWatchingCard(tree, entry, localArtworkResolver) { onPlay(entry) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingCard(
+    tree: String,
+    entry: ContinueWatchingEntry,
+    localArtworkResolver: LocalArtworkResolver?,
+    onClick: () -> Unit,
+) {
+    val title = entry.title
+    val seconds = formatPlaybackTime(entry.resume.positionMs)
+    val episode = MediaNameParser.parse(entry.media.displayName) as? ParsedMediaName.Episode
+    val resumeLabel = if (title.isSeries && episode != null) {
+        stringResource(R.string.catalogue_resume_episode, episode.season, episode.episode, seconds)
+    } else {
+        stringResource(R.string.catalogue_resume_at, seconds)
+    }
+    val description = stringResource(R.string.catalogue_continue_accessibility, title.title, resumeLabel)
+    val palette = listOf(Color(0xFF3B465C), Color(0xFF514350), Color(0xFF294D47), Color(0xFF5A4835))
+    val accent = palette[title.key.hashCode().ushr(1) % palette.size]
+    var localBackdrop by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(tree, title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.width(204.dp).semantics(mergeDescendants = true) {
+            contentDescription = description
+        },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = PlayerPalette.surface),
+    ) {
+        Column {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated))),
+            ) {
+                if (localBackdrop != null) {
+                    AsyncImage(
+                        model = localBackdrop,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = .08f), Color.Black.copy(alpha = .46f))),
+                    ),
+                )
+                Box(
+                    Modifier.align(Alignment.Center).size(42.dp).clip(CircleShape)
+                        .background(Color.Black.copy(alpha = .48f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("▶", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+                if (entry.resume.durationMs > 0L) {
+                    val progress = (entry.resume.positionMs.toDouble() / entry.resume.durationMs.toDouble())
+                        .coerceIn(0.0, 1.0).toFloat()
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp)
+                            .background(Color.White.copy(alpha = .44f)),
+                    ) {
+                        Box(
+                            Modifier.fillMaxHeight().fillMaxWidth(progress)
+                                .background(PlayerPalette.accentMuted),
+                        )
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(title.title, color = PlayerPalette.textPrimary, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(resumeLabel, color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
 private fun CatalogueFeatureHero(
     title: LocalTitle,
     localArtworkResolver: LocalArtworkResolver?,
@@ -655,3 +776,5 @@ private fun CatalogueShelf(
         }
     }
 }
+
+private const val MAX_CONTINUE_WATCHING_ITEMS = 12

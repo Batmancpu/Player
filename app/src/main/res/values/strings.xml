@@ -62,7 +62,7 @@
     <string name="catalogue_refresh">Rescan</string>
     <string name="catalogue_no_matches">No titles match this search.</string>
     <string name="catalogue_clear_search">Clear search and filters</string>
-    <string name="catalogue_local_note">Titles come from your filenames. Optional TMDB artwork and matching do not affect your offline library or playback.</string>
+    <string name="catalogue_local_note">Titles, posters and backgrounds come only from your selected folder.</string>
     <string name="catalogue_on_device">On this device</string>
     <string name="catalogue_detail_artwork_description">Backdrop artwork for %1$s</string>
     <string name="catalogue_detail_placeholder_description">Title artwork for %1$s</string>
@@ -77,6 +77,10 @@
     <string name="catalogue_season">Season %1$d</string>
     <string name="catalogue_episode_label">S%1$02d · E%2$02d</string>
     <string name="catalogue_shelf_series">TV Shows</string>
+    <string name="catalogue_shelf_continue_watching">Continue Watching</string>
+    <string name="catalogue_resume_at">Resume at %1$s</string>
+    <string name="catalogue_resume_episode">S%1$02d · E%2$02d · %3$s</string>
+    <string name="catalogue_continue_accessibility">Continue watching %1$s, %2$s</string>
     <string name="catalogue_settings">Library settings</string>
     <string name="catalogue_forget_folder">Remove folder from brrPlayer</string>
     <string name="catalogue_forget_title">Remove this library?</string>

@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.player.PlaybackResumePoint
+
 internal enum class CatalogueFilter { ALL, MOVIES, SERIES }
 internal data class LocalTitle(
     val key: String,
@@ -10,6 +12,11 @@ internal data class LocalTitle(
 )
 internal data class CatalogueSnapshot(val tree: String? = null, val titles: List<LocalTitle> = emptyList())
 internal data class EpisodeNeighbours(val previousDocumentId: String?, val nextDocumentId: String?)
+internal data class ContinueWatchingEntry(
+    val title: LocalTitle,
+    val media: DiscoveredLocalMedia,
+    val resume: PlaybackResumePoint,
+)
 
 /** Local filename interpretation only, never a TMDB identification claim. */
 internal object LocalCatalogue {
@@ -69,4 +76,28 @@ internal object LocalCatalogue {
             nextDocumentId = ordered.getOrNull(index + 1)?.first?.documentId,
         )
     }
+
+    /** One resumable item per title; legacy positions without dates use latest parsed episode order. */
+    fun continueWatching(
+        titles: List<LocalTitle>,
+        positions: Map<String, PlaybackResumePoint>,
+    ): List<ContinueWatchingEntry> = titles.mapNotNull { title ->
+        val entry = title.files.mapNotNull { media ->
+            positions[media.documentId]
+                ?.takeIf { it.positionMs > 0L }
+                ?.let { media to it }
+        }.maxWithOrNull(
+            compareBy<Pair<DiscoveredLocalMedia, PlaybackResumePoint>>(
+                { it.second.updatedAtEpochMs },
+                { (MediaNameParser.parse(it.first.displayName) as? ParsedMediaName.Episode)?.season ?: 0 },
+                { (MediaNameParser.parse(it.first.displayName) as? ParsedMediaName.Episode)?.episode ?: 0 },
+                { it.first.documentId },
+            ),
+        ) ?: return@mapNotNull null
+        ContinueWatchingEntry(title, entry.first, entry.second)
+    }.sortedWith(
+        compareByDescending<ContinueWatchingEntry> { it.resume.updatedAtEpochMs }
+            .thenBy { it.title.title.lowercase() }
+            .thenBy { it.media.documentId },
+    )
 }

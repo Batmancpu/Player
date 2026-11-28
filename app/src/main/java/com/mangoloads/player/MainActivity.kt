@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                     target != null -> LocalPlayerScreen(
                         target = target,
                         lifecycle = lifecycle,
-                        onCheckpoint = { position, play -> libraryModel.checkpoint(target, position, play) },
+                        onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
                         onClose = libraryModel::closePlayback,
                         onPlayAdjacentEpisode = libraryModel::playDocument,
                         isFullScreen = immersivePlayback,
