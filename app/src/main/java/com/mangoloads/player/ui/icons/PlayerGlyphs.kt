@@ -23,6 +23,8 @@ internal enum class PlayerGlyph(@DrawableRes val drawableRes: Int) {
     FULLSCREEN(R.drawable.ic_player_fullscreen),
     FULLSCREEN_EXIT(R.drawable.ic_player_fullscreen_exit),
     CAPTIONS(R.drawable.ic_player_captions),
+    SKIP_PREVIOUS(R.drawable.ic_player_skip_previous),
+    SKIP_NEXT(R.drawable.ic_player_skip_next),
 }
 
 @Composable

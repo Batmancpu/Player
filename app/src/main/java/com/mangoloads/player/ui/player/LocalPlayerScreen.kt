@@ -57,6 +57,7 @@ internal fun LocalPlayerScreen(
     lifecycle: Lifecycle,
     onCheckpoint: (Long, Boolean) -> Unit,
     onClose: () -> Unit,
+    onPlayAdjacentEpisode: (String) -> Unit = {},
     isFullScreen: Boolean,
     onToggleFullScreen: () -> Unit,
     onIsPlayingChanged: (Boolean) -> Unit = {},
@@ -305,6 +306,7 @@ internal fun LocalPlayerScreen(
                 PlayerTransportControls(
                     modifier = Modifier.fillMaxWidth(),
                     player = player,
+                    target = target,
                     controlsVisible = controlsVisible,
                     isPlaying = isPlaying,
                     onScrubbingChanged = { isScrubbing = it },
@@ -315,6 +317,10 @@ internal fun LocalPlayerScreen(
                     onSeekBy = { delta ->
                         val end = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: Long.MAX_VALUE
                         player.seekTo((player.currentPosition + delta).coerceIn(0L, end))
+                        chromeInteractionEpoch++
+                    },
+                    onPlayAdjacentEpisode = { documentId ->
+                        onPlayAdjacentEpisode(documentId)
                         chromeInteractionEpoch++
                     },
                 )
@@ -359,11 +365,13 @@ internal fun LocalPlayerScreen(
 private fun PlayerTransportControls(
     modifier: Modifier,
     player: Player,
+    target: LocalPlaybackTarget,
     controlsVisible: Boolean,
     isPlaying: Boolean,
     onScrubbingChanged: (Boolean) -> Unit,
     onPlayPause: () -> Unit,
     onSeekBy: (Long) -> Unit,
+    onPlayAdjacentEpisode: (String) -> Unit,
 ) {
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var durationMs by remember(player) {
@@ -381,6 +389,10 @@ private fun PlayerTransportControls(
     val playLabel = stringResource(if (isPlaying) R.string.player_pause else R.string.player_play)
     val seekBack = stringResource(R.string.player_seek_back)
     val seekForward = stringResource(R.string.player_seek_forward)
+    val previousEpisode = stringResource(R.string.player_previous_episode)
+    val nextEpisode = stringResource(R.string.player_next_episode)
+    val previousLabel = stringResource(R.string.player_previous)
+    val nextLabel = stringResource(R.string.player_next)
     val duration = durationMs.coerceAtLeast(0L)
     val safePosition = positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
     val positionLabel = stringResource(R.string.player_position)
@@ -422,6 +434,30 @@ private fun PlayerTransportControls(
                 },
             )
             Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        }
+        if (target.previousEpisodeDocumentId != null || target.nextEpisodeDocumentId != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                target.previousEpisodeDocumentId?.let { documentId ->
+                    TextButton(
+                        onClick = { onPlayAdjacentEpisode(documentId) },
+                        modifier = Modifier.semantics { contentDescription = previousEpisode },
+                    ) {
+                        PlayerGlyphIcon(PlayerGlyph.SKIP_PREVIOUS, null, tint = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        Text(previousLabel, color = Color.White)
+                    }
+                } ?: Spacer(Modifier.width(48.dp))
+                target.nextEpisodeDocumentId?.let { documentId ->
+                    TextButton(
+                        onClick = { onPlayAdjacentEpisode(documentId) },
+                        modifier = Modifier.semantics { contentDescription = nextEpisode },
+                    ) {
+                        Text(nextLabel, color = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        PlayerGlyphIcon(PlayerGlyph.SKIP_NEXT, null, tint = Color.White)
+                    }
+                } ?: Spacer(Modifier.width(48.dp))
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             TextButton(onClick = { onSeekBy(-10_000L) }, modifier = Modifier.semantics { contentDescription = seekBack }) { Text("−10", color = Color.White) }

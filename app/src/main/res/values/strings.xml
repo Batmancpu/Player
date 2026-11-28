@@ -122,6 +122,10 @@
     <string name="player_pause">Pause</string>
     <string name="player_seek_back">Seek back 10 seconds</string>
     <string name="player_seek_forward">Seek forward 10 seconds</string>
+    <string name="player_previous_episode">Previous episode</string>
+    <string name="player_next_episode">Next episode</string>
+    <string name="player_previous">Previous</string>
+    <string name="player_next">Next</string>
     <string name="player_position">Playback position</string>
     <string name="player_position_value">%1$s of %2$s</string>
     <string name="player_playing">Playing</string>

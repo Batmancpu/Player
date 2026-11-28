@@ -9,6 +9,7 @@ internal data class LocalTitle(
     val files: List<DiscoveredLocalMedia>,
 )
 internal data class CatalogueSnapshot(val tree: String? = null, val titles: List<LocalTitle> = emptyList())
+internal data class EpisodeNeighbours(val previousDocumentId: String?, val nextDocumentId: String?)
 
 /** Local filename interpretation only, never a TMDB identification claim. */
 internal object LocalCatalogue {
@@ -39,5 +40,33 @@ internal object LocalCatalogue {
                     title.files.any { it.displayName.contains(token, true) }
             }
         }
+    }
+
+    /** Adjacent recognized episodes in the same locally parsed series; edges never wrap. */
+    fun episodeNeighbours(
+        current: DiscoveredLocalMedia,
+        library: List<DiscoveredLocalMedia>,
+    ): EpisodeNeighbours {
+        if (current.kind != LocalMediaKind.VIDEO) return EpisodeNeighbours(null, null)
+        val currentEpisode = MediaNameParser.parse(current.displayName) as? ParsedMediaName.Episode
+            ?: return EpisodeNeighbours(null, null)
+        val ordered = library.asSequence()
+            .filter { it.kind == LocalMediaKind.VIDEO }
+            .mapNotNull { media ->
+                (MediaNameParser.parse(media.displayName) as? ParsedMediaName.Episode)
+                    ?.takeIf { it.series.equals(currentEpisode.series, ignoreCase = true) }
+                    ?.let { media to it }
+            }
+            .distinctBy { it.first.documentId }
+            .sortedWith(compareBy<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>(
+                { it.second.season }, { it.second.episode }, { it.first.displayName.lowercase() }, { it.first.documentId },
+            ))
+            .toList()
+        val index = ordered.indexOfFirst { it.first.documentId == current.documentId }
+        if (index < 0) return EpisodeNeighbours(null, null)
+        return EpisodeNeighbours(
+            previousDocumentId = ordered.getOrNull(index - 1)?.first?.documentId,
+            nextDocumentId = ordered.getOrNull(index + 1)?.first?.documentId,
+        )
     }
 }

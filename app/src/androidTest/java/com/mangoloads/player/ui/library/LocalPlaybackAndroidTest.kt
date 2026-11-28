@@ -273,6 +273,7 @@ class LocalPlaybackAndroidTest {
         SyntheticSafProvider.playbackFile = fixture
         val fullScreen = mutableStateOf(false)
         val playbackStarted = CountDownLatch(1)
+        val selectedAdjacentEpisode = AtomicReference<String?>()
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         try {
             instrumentation.runOnMainSync {
@@ -282,10 +283,13 @@ class LocalPlaybackAndroidTest {
                             LocalPlaybackTarget(
                                 tree = "synthetic-tree", documentId = "synthetic-video",
                                 uri = "content://com.mangoloads.player.synthetic/video", label = "Synthetic feature",
+                                previousEpisodeDocumentId = "previous-episode",
+                                nextEpisodeDocumentId = "next-episode",
                             ),
                             activity.lifecycle,
                             onCheckpoint = { _, _ -> },
                             onClose = {},
+                            onPlayAdjacentEpisode = selectedAdjacentEpisode::set,
                             isFullScreen = fullScreen.value,
                             onToggleFullScreen = { fullScreen.value = !fullScreen.value },
                             onIsPlayingChanged = { if (it) playbackStarted.countDown() },
@@ -297,6 +301,12 @@ class LocalPlaybackAndroidTest {
             assertTrue("Compose transport should expose play/pause", awaitText("Pause", true))
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
             assertTrue("Compose transport should expose a forward seek", awaitText("Seek forward 10 seconds", true))
+            assertTrue("Recognized series playback exposes its previous episode", awaitText("Previous episode", true))
+            assertTrue("Recognized series playback exposes its next episode", awaitText("Next episode", true))
+            var nextButton: AccessibilityNodeInfo? = awaitNode { it.contentDescription?.toString() == "Next episode" }
+            while (nextButton != null && !nextButton.isClickable) nextButton = nextButton.parent
+            assertTrue("Next episode is an accessible action", nextButton?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            assertEquals("next-episode", selectedAdjacentEpisode.get())
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
             assertTrue("Header should auto-hide during active playback", awaitText("Synthetic feature", false, 8_000))

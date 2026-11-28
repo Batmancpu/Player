@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         lifecycle = lifecycle,
                         onCheckpoint = { position, play -> libraryModel.checkpoint(target, position, play) },
                         onClose = libraryModel::closePlayback,
+                        onPlayAdjacentEpisode = libraryModel::playDocument,
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
                     )

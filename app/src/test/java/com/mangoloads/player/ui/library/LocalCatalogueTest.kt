@@ -33,4 +33,27 @@ class LocalCatalogueTest {
         val titles = LocalCatalogue.build(input)
         assertEquals(input.map { it.documentId }.toSet(), titles.flatMap { it.files }.map { it.documentId }.toSet())
     }
+
+    @Test fun episodeNeighboursFollowSeasonOrderAndStopAtSeriesEdges() {
+        val first = video("e1", "The.Show.S01E01.mkv")
+        val second = video("e2", "The.Show.S01E02.mkv")
+        val third = video("e3", "The.Show.S02E01.mkv")
+        val unrelated = video("other", "Another.Show.S01E01.mkv")
+        val library = listOf(third, unrelated, second, first)
+
+        assertEquals(EpisodeNeighbours(null, "e2"), LocalCatalogue.episodeNeighbours(first, library))
+        assertEquals(EpisodeNeighbours("e1", "e3"), LocalCatalogue.episodeNeighbours(second, library))
+        assertEquals(EpisodeNeighbours("e2", null), LocalCatalogue.episodeNeighbours(third, library))
+    }
+
+    @Test fun episodeNeighboursRequireCurrentVideoInSelectedSeries() {
+        val episode = video("e1", "The.Show.S01E01.mkv")
+        val duplicate = episode.copy(displayName = "the.show.s01e01.mp4")
+        val movie = video("movie", "The.Show.2024.mp4")
+        val subtitle = DiscoveredLocalMedia("sub", "The.Show.S01E02.srt", LocalMediaKind.SUBTITLE)
+
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(movie, listOf(episode)))
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(episode.copy(documentId = "missing"), listOf(episode)))
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(episode, listOf(duplicate, subtitle)))
+    }
 }

@@ -53,14 +53,16 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
 
     fun play(media: DiscoveredLocalMedia) {
         val selected = folder.value.folder ?: return
-        val canonical = session.state.value.media.firstOrNull { it.documentId == media.documentId && it.kind == LocalMediaKind.VIDEO }
+        val libraryMedia = session.state.value.media
+        val canonical = libraryMedia.firstOrNull { it.documentId == media.documentId && it.kind == LocalMediaKind.VIDEO }
             ?: return
         if (session.state.value.tree != selected.tree) return
+        val neighbours = LocalCatalogue.episodeNeighbours(canonical, libraryMedia)
         val ticket = ++playbackGeneration
         mutablePlayback.value = LocalPlaybackState(loading = true)
         viewModelScope.launch {
             try {
-                val siblings = LocalSubtitleMatcher.forVideo(canonical, session.state.value.media).map {
+                val siblings = LocalSubtitleMatcher.forVideo(canonical, libraryMedia).map {
                     LocalPlaybackSubtitle(
                         documentId = it.documentId,
                         parentDocumentId = it.parentDocumentId,
@@ -72,6 +74,9 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                 val target = LocalPlaybackAccess.resolve(
                     getApplication(), selected.tree, canonical.documentId, canonical.displayName,
                     canonical.parentDocumentId, siblings,
+                ).copy(
+                    previousEpisodeDocumentId = neighbours.previousDocumentId,
+                    nextEpisodeDocumentId = neighbours.nextDocumentId,
                 )
                 if (ticket == playbackGeneration && folder.value.folder?.tree == selected.tree) {
                     mutablePlayback.value = LocalPlaybackState(target = target)
@@ -81,6 +86,13 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                 if (ticket == playbackGeneration) mutablePlayback.value = LocalPlaybackState(failed = true)
             }
         }
+    }
+
+    fun playDocument(documentId: String) {
+        val media = session.state.value.media.firstOrNull {
+            it.documentId == documentId && it.kind == LocalMediaKind.VIDEO
+        } ?: return
+        play(media)
     }
 
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean) {
