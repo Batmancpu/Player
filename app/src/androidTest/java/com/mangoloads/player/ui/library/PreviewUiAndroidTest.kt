@@ -165,6 +165,25 @@ class PreviewUiAndroidTest {
     }
 
     private fun visibleGlassSetting(): AccessibilityNodeInfo {
+        val headingLabel = context.getString(com.mangoloads.player.R.string.catalogue_settings)
+        var previousHeadingBounds: Rect? = null
+        var stableHeadingSamples = 0
+        for (attempt in 0 until 30) {
+            val heading = find {
+                it.text?.toString() == headingLabel && isInsideVisibleAppBounds(it)
+            }
+            if (heading != null) {
+                val bounds = Rect().also(heading::getBoundsInScreen)
+                if (bounds == previousHeadingBounds) stableHeadingSamples++ else stableHeadingSamples = 0
+                previousHeadingBounds = bounds
+                if (stableHeadingSamples >= 2) break
+            }
+            SystemClock.sleep(100)
+        }
+        assertTrue(
+            "Settings sheet did not expose its heading; ${activeWindowSummary()}",
+            stableHeadingSamples >= 2,
+        )
         var previousBounds: Rect? = null
         var stableSamples = 0
         repeat(12) {

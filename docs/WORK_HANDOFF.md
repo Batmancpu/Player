@@ -91,3 +91,6 @@ Commit b405f1a triggered CI #278. Compose compilation found one extra close brac
 
 ### CI #279 result and correction
 Commit 6b3bd5d compiled; Android attempt 1 hit Pixel Launcher ANR dialogs and attempt 2 passed 56/57 tests. The only test failure came from an obsolete settings-heading screen-position threshold; the accessibility dump showed the actual Glass switch already visible and checked. Test helper now waits for its bounds to stabilize and scrolls only when the switch is not visible. CI #280 pending. No APK.
+
+### CI #280 result and correction
+Run #280 compiled and 56/57 Android tests passed. The lone settings test raced sheet entrance: its accessibility tree briefly contained only Close sheet, so no safe scroll target existed. Helper now waits for the Library settings heading to appear and stabilize without assuming screen coordinates, then resolves the switch. CI #281 pending.

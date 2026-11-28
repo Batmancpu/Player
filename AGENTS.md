@@ -726,3 +726,8 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - Brace repair compiled; first Android 15 attempt was contaminated by Pixel Launcher ANR dialogs. Retried only the failed job; attempt 2 passed 56/57 tests.
 - The sole failure was the Glass preference helper waiting for the sheet heading at a hard-coded top threshold. In the 320x640 emulator the heading was at y144 while the Glass switch was already fully visible and checked. Replaced the heading threshold with a bounded wait for the actual accessible switch to remain in stable bounds for three samples; scroll only if the switch is not visible.
 - Next: push and inspect CI #280. The switch change/persistence assertions remain intact. No APK.
+
+## 2026-11-28 — CI #280 modal entrance race
+- CI #280 compiled and ran 57 Android tests; 56 passed. The settings test sometimes read only “Close sheet” during modal entrance, before heading/control semantics were added. Its fallback then tried to scroll a window with no scrollable node.
+- Added a bounded wait for the visible Library settings heading to hold stable bounds for three samples, without a fixed y-coordinate. The test then waits for the visible Glass control and scrolls only when it exists off-screen.
+- Next: push this entrance synchronization and inspect full CI; no APK.
