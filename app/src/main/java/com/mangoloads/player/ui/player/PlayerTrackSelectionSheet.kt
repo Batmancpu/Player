@@ -1,11 +1,13 @@
 package com.mangoloads.player.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,7 +40,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.theme.PlayerPalette
+import com.mangoloads.player.ui.glass.liquidGlass
 import java.util.Locale
 
 /** Compact, accessible in-app picker for the decoder-supported audio or subtitle tracks. */
@@ -80,15 +83,20 @@ internal fun PlayerTrackSelectionSheet(
     }
     val automaticSelected = !isTrackTypeDisabled && !hasOverride
     val offSelected = isSubtitle && isTrackTypeDisabled
+    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = PlayerPalette.surface,
+        containerColor = Color.Transparent,
+        shape = sheetShape,
         contentColor = PlayerPalette.textPrimary,
     ) {
         Column(
-            Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            Modifier.fillMaxWidth()
+                .background(Color.Black.copy(alpha = .78f), sheetShape)
+                .liquidGlass(sheetShape, surfaceTint = Color.Black.copy(alpha = .38f))
+                .selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))

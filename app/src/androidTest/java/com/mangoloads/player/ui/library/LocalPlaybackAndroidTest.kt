@@ -167,6 +167,7 @@ class LocalPlaybackAndroidTest {
                 }
             }
             assertTrue("Custom subtitle picker opens", awaitText("Subtitles", true))
+            captureSyntheticScreenshot("player-subtitle-picker")
             val offOption = awaitNode { it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_subtitles_off) }
             assertTrue("Subtitles-off row is accessible", offOption.isClickable)
             assertTrue("Subtitles-off row activates", offOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -191,6 +192,7 @@ class LocalPlaybackAndroidTest {
             assertTrue("Selecting a supported sidecar marks its row selected", sidecarSelected.isSelected || sidecarSelected.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected))
             instrumentation.runOnMainSync { selectedTrackType.value = C.TRACK_TYPE_AUDIO }
             assertTrue("Audio picker replaces the subtitle picker", awaitText("Audio", true))
+            captureSyntheticScreenshot("player-audio-picker")
             val audioOption = awaitNode {
                 it.isCheckable && it.contentDescription?.toString() != context.getString(com.mangoloads.player.R.string.player_tracks_automatic)
             }

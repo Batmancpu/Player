@@ -1,5 +1,11 @@
 # Player — chronological chat and session history
 
+## 2026-11-28 — Current continuation and APK cadence
+- User asks for the full integrated app and final optimization pass before one installable APK; do not publish APKs after small edits or intermediate slices, and do not pause for routine phone checks. Keep making focused main-only commits and use CI/debug screenshots to resolve issues autonomously.
+- Latest user product scope: original Apple TV-inspired cinematic catalogue; brrMusic-derived Liquid Glass engine only for the app's glass/control behavior; Media3 local player with seek, audio/subtitle selection and independent caption sizing/placement; preserve offline local-first behavior. Keyboard app is only icon-design inspiration.
+- User rejected online poster/metadata lookups because results may mislead or create fees and does not want to share an address or credentials. D-039 is authoritative: no TMDB/Wikidata/Commons or network subtitle provider, no API credentials, no `INTERNET`; local SAF artwork/metadata, embedded tracks and local sidecar subtitles only.
+- Current live main is `724383d`; CI #281 passed Android 15, JVM/build, Room and privacy jobs. A local player Glass slice applies the bounded brrMusic renderer to chrome and track/caption sheets, adds short reveal/hide motion, and requests subtitle/audio sheet screenshots. Python checks 23/23 pass; CI #282 and its screenshots are pending. Do not publish an installable APK for this interim work.
+
 ## 2026-11-22 — Caption controls, batch APK cadence and private metadata request
 - User clarified that APKs must not be generated/published for individual edits: finish a substantial batch and all its automated fixes, then make one installable APK for that batch. GitHub push CI includes an unpublished debug/test build, not an Obtainium Release APK; no signed Release has been created during the current fix sequence. Continue without phone-check pauses.
 - CI #240 / 44978138086 passed 53 Android 15 tests plus unit/build/Room/privacy gates after fixing the settings inset and modal readiness. Started a caption presentation batch: subtitle size and independent vertical position controls are kept in the separate SubtitleView viewport, and preferences persist locally. Instrumentation/resource/privacy checker evidence is pending CI; no signed APK yet.

@@ -11,7 +11,7 @@ Batmancpu/InfuseKt-release is a release-only fork. New source lives in Batmancpu
 One SAF folder tree is the only source. Recursive scanning is limited to its descendants.
 
 ### D-003 — No backend or media upload
-No Player server, proxy, account, streaming, cloud integration or video upload. Metadata and artwork are fetched directly from TMDB.
+No Player server, proxy, account, streaming, cloud integration or video upload. Metadata and artwork come from the device and the selected SAF tree. D-039 rejects remote metadata and requires no production network permission.
 
 ### D-004 — Offline-first library
 Persist indexed files, matches, metadata and artwork locally. Previously indexed content remains browsable offline.
@@ -41,13 +41,13 @@ One main branch, focused commits, CI gate after meaningful changes, corrective c
 CI build/test success and OPPO handset validation must be reported separately.
 
 ## Open decisions
-- **O-001 TMDB credential UX — resolved by D-037:** no per-user credential. Use a publisher-configured app-wide TMDB credential only after explicit local opt-in; it is extractable/public in a direct-client APK. Do not claim it is secret; no key means no network calls. Publisher configuration is still pending.
+- **O-001 TMDB credential UX — rejected by D-039:** no credential or remote metadata feature is permitted under the current product decision. Do not ask for credentials or wire a provider.
 - **O-002 Local provider support:** initially support Android external-storage DocumentsProvider; add OPPO/OEM authorities only after testing; unknown providers default-deny.
 - **O-003 SDK floor:** choose minSdk/targetSdk after the project skeleton and SAF capability check; do not inherit Flux's values blindly.
 - **O-004 Brand/package/signing:** Player is temporary. Do not change package identity or signing after release without a migration plan.
 - **O-005 Glass engine:** resolved by D-038. Integrate the inspected brrMusic renderer; OPPO performance and visual acceptance remain open device checks.
 - **O-006 Playback engine:** compare current AndroidX Media3 with LibVLC for local SAF URIs, real container/codec coverage, embedded track selection, external subtitles, hardware decoding, smoothness on CPH2531, APK/ABI footprint and full licence obligations. Media3 is the first candidate, not a final selection. Reassess the current stable release at implementation time; 1.11.1 was the official stable release shown on 2026-11-14.
-- **O-007 Subtitle search/download provider:** evaluate provider API terms, supported languages/releases, account/key requirements, rate limits, privacy, availability and file licensing before selecting one. Send only normalized media identifiers; never send local paths, full filenames, SAF URIs or video/subtitle contents.
+- **O-007 Subtitle search/download provider — deferred:** only embedded tracks and local sidecar subtitles are in current scope. No external subtitle request can be added while the app remains network-free; a future change would require a new explicit user decision and privacy/license review.
 
 ## Rejected
 - Implementing inside the release-only InfuseKt-release repository.
@@ -230,3 +230,8 @@ A missing app-level credential is a release-publisher condition, not a user setu
 **Decision:** brrPlayer is local-only. Do not send titles to TMDB, Wikidata, Commons, or another remote provider; do not ask for address or credentials; do not inject API keys. Remove Android INTERNET permission from the app and fail the production APK verifier if any network permission is merged. Keep selected-folder scanning/playback and local metadata/artwork. Existing migration-era provider/cache source must not be able to make requests; future removal can reduce dead code without changing this invariant.
 **Reason:** The user says remote listings/details are misleading and could create fees; online metadata must not be opted in.
 **Verification:** offline-only source changes are local and require full Android/manifest CI before release. No actual-device network capture has been performed.
+
+### D-040 — Keep release delivery to integrated batches (2026-11-28)
+**Status:** Accepted by the user's latest instruction.
+**Decision:** CI may build its unpublished debug/test artifacts on each push, but do not request or publish a signed installable APK at every edit or intermediate feature batch. Finish the intended integrated app scope, resolve its automated/screenshot findings, complete the final efficiency/privacy/signing checks, and then produce one higher-version signed GitHub Release APK for the user's broad test. Continue implementation without pausing for routine phone verification; real-device acceptance and device-only performance evidence remain unclaimed until the user provides them.
+**Reason:** Repeated intermediate APKs consume time and user quota. The user wants one coherent app candidate after integration and final checks.

@@ -731,3 +731,9 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - CI #280 compiled and ran 57 Android tests; 56 passed. The settings test sometimes read only “Close sheet” during modal entrance, before heading/control semantics were added. Its fallback then tried to scroll a window with no scrollable node.
 - Added a bounded wait for the visible Library settings heading to hold stable bounds for three samples, without a fixed y-coordinate. The test then waits for the visible Glass control and scrolls only when it exists off-screen.
 - Next: push this entrance synchronization and inspect full CI; no APK.
+
+## 2026-11-28 — Player Glass controls and current handoff
+- CI #281 (`46171461177`, commit `724383d`) passed the Android 15 integration screenshots, JVM/unit/build, Room v1–v4 and privacy jobs. The synthetic player screenshot showed the pre-change transport with an overly opaque panel; the new patch uses the pinned brrMusic Glass renderer on compact top/bottom playback chrome, with preference/platform gating and backdrop capture disabled while controls are hidden. Added short slide/fade reveal/hide motion and Glass treatment for audio/subtitle and caption sheets, plus subtitle/audio screenshot capture requests.
+- Updated current handoff, roadmap, project context, chat history, reference plan, privacy and decisions so the no-network ruling and single-final-APK request supersede old TMDB plans.
+- Verification: Python source/privacy suite 23/23 passes; `git diff --check` passes. Android compile/instrumentation and Glass screenshot visual review remain pending CI #282. No interim installable APK.
+- Next exact action: commit and push this focused change on `main`, inspect all CI jobs and the player/subtitle/caption screenshots, fix findings, then continue complete catalogue and player work. Keep CPH2531 acceptance and performance metrics pending until actual evidence arrives.

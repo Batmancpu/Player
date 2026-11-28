@@ -42,6 +42,22 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("glassEnabled && isGlassSupported()", lab)
         self.assertIn("expandedHomeBounds.height()", test)
 
+    def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
+        player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        track_sheet = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerTrackSelectionSheet.kt").read_text()
+        caption_sheet = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
+        self.assertIn("uiSettings.glassEnabled()", player)
+        self.assertIn("glassEnabled && controlsVisible && isGlassSupported()", player)
+        self.assertIn(".liquidGlass(transportShape", player)
+        self.assertIn(".liquidGlass(topChromeShape", player)
+        self.assertIn("LocalLiquidGlassEnabled provides glassEnabled", player)
+        self.assertIn("AnimatedVisibility(", player)
+        self.assertIn("slideInVertically", player)
+        self.assertIn("slideOutVertically", player)
+        self.assertIn(".liquidGlass(sheetShape", track_sheet)
+        self.assertIn(".liquidGlass(sheetShape", caption_sheet)
+        self.assertIn('captureSyntheticScreenshot("player-subtitle-picker")', (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

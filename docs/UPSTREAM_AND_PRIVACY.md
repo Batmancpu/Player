@@ -1,4 +1,11 @@
 # Player — Upstream reuse, licensing and privacy rules
+
+## Current privacy ruling — 2026-11-28
+
+The user rejected online metadata/artwork because results can be misleading or incur fees. D-039 is binding: no TMDB/Wikidata/Commons or other remote metadata/image calls, no online subtitle service, no credentials or `INTERNET` permission. Older sections and history below documenting proposed/implemented provider experiments are not current implementation instructions. Keep the app offline with one persisted read-only SAF tree, local sidecar/embedded data, backup disabled and no source-media writes. Local-only images and captions may be used; no metadata leaves the device.
+
+The user wants the full integrated app and final optimization/privacy checks before the next installable APK. Do not publish intermediate APKs or pause for routine phone verification.
+
 **2026-11-14.** Codex may use online research/official docs/GitHub to avoid reinventing wheels. **Publicly readable GitHub code is not automatically licensed to copy.** Read AGENTS.md, docs/ARCHITECTURE.md and docs/DESIGN_SYSTEM_AND_PERFORMANCE.md too.
 
 ## Research/reuse process

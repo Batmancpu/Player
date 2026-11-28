@@ -1,6 +1,13 @@
 > **Identity update (2026-11-22):** Product name/package are now requested as brrPlayer / `com.mangoloads.player`; the published `com.batmancpu.player` app remains a separate legacy installation. Identity migration, README/icon and new Glass integration are being completed as substantial batches. The music app is the only Glass/collapse reference; keyboard app is icon inspiration only.
 
-## 2026-11-22 current batch direction
+## Authoritative current state — 2026-11-28
+
+- The user wants the full integrated app completed before one installable signed APK, followed by a final privacy/security/size/performance review. Do not publish intermediate APKs for edits or individual feature slices. Continue coding and automated verification without routine phone-check pauses.
+- Online metadata and artwork are rejected. Keep the production app network-free with no `INTERNET`, credentials, online subtitle provider, Player backend, upload or telemetry; D-039 supersedes all prior provider plans below. Use filenames, local SAF sidecars and embedded metadata only.
+- Current remote `main` is `724383d`; CI #281 passed Android 15 integration plus JVM/build/Room/privacy checks. Local continuation applies gated brrMusic Glass, reveal/hide motion, and frosted audio/subtitle/caption controls to the Media3 playback UI. Local Python suite is 23/23; full Android CI/screenshot inspection remains next.
+- Next: synchronize the current patch with AGENTS/DEVELOPMENT_LOG, push one focused `main` commit, fix CI #282, inspect player controls and track/caption-sheet screenshots, then continue catalogue completeness, playlist/resume behavior, subtitles and final polish. Do not claim phone appearance/performance/acceptance or publish the final APK until the integrated scope and checks are complete.
+
+## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.
 - Active batch: independent subtitle appearance controls (size and vertical position) with local persistence/accessibility; CI is pending. The user clarified one signed APK per substantial, green batch, not per edit; continue between batches without routine phone-check pauses.
 - Metadata direction changed per user: automatic matching/poster retrieval without per-user credentials, with only normalized title/year/type in application request fields. User says currently non-commercial and prefers an app-wide API key. TMDB officially requires a credential; none is available in repository config. Implement the app-level build path and deduplicated title-only matching, but do not make external requests until the credential is configured. Direct TMDB only; no Player backend or unreviewed provider.

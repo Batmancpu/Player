@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
+import com.mangoloads.player.ui.glass.liquidGlass
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import kotlin.math.roundToInt
 
@@ -48,13 +52,17 @@ internal fun PlayerCaptionSettingsSheet(
     var currentBottomPadding by remember(bottomPadding) { mutableFloatStateOf(bottomPadding) }
     val textSizeLabel = stringResource(R.string.player_caption_size)
     val positionLabel = stringResource(R.string.player_caption_position)
+    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
+        shape = sheetShape,
     ) {
         Column(
             Modifier.fillMaxWidth()
+                .background(Color.Black.copy(alpha = .78f), sheetShape)
+                .liquidGlass(sheetShape, surfaceTint = Color.Black.copy(alpha = .38f))
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
