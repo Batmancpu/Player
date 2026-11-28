@@ -229,7 +229,7 @@ A missing app-level credential is a release-publisher condition, not a user setu
 **Status:** Accepted at the user's latest direction; supersedes D-037 and all publisher-key/Wikidata proposals.
 **Decision:** brrPlayer is local-only. Do not send titles to TMDB, Wikidata, Commons, or another remote provider; do not ask for address or credentials; do not inject API keys. Remove Android INTERNET permission from the app and fail the production APK verifier if any network permission is merged. Keep selected-folder scanning/playback and local metadata/artwork. Existing migration-era provider/cache source must not be able to make requests; future removal can reduce dead code without changing this invariant.
 **Reason:** The user says remote listings/details are misleading and could create fees; online metadata must not be opted in.
-**Verification:** the current removal batch preserves the no-INTERNET boundary, deletes dormant provider source/credential paths, and migrates Room v4 provider tables out while retaining indexed media. CI and generated Room v5 schema are pending. No actual-device packet capture has been performed.
+**Verification:** the current removal batch preserves the no-INTERNET boundary, deletes dormant provider source/credential paths, and migrates Room v4 provider tables out while retaining indexed media. CI #292 (`46185956662`) compiled production but failed Android-test compilation because the new migration helper called a suspend DAO outside a coroutine. Its `runBlocking` fix is local; Room/runtime verification and generated v5 schema remain pending. No actual-device packet capture has been performed.
 
 ### D-040 — Keep release delivery to integrated batches (2026-11-28)
 **Status:** Accepted by the user's latest instruction.

@@ -776,5 +776,15 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Reproduction/status:** source inspection confirmed dormant implementation in `ui/metadata`, Room v4 match/cache entities and old private paths. Not a reported runtime incident.
 - **Root cause confidence:** high; the feature was removed from reachability before its implementation, persistence and assets were deleted.
 - **Fix in progress:** remove provider source/tests/resources/build configuration; Room 4→5 drops only retired provider tables while retaining indexed media; retryable app-private startup cleanup targets exact former settings/cache/key names.
-- **Regression coverage:** synthetic real-schema upgrades from v1/v4, cleanup tests for unrelated-file preservation, symlink escape refusal and retry markers, offline source/static boundary and Room v1-v5 schema CI checks. Python suite 25/25 passes locally; Android/Kotlin/Room verification awaits CI.
-- **Next:** push and inspect Android Actions; commit generated Room v5 JSON from the successful schema artifact. No APK or physical-device claim.
+- **Regression coverage:** synthetic real-schema upgrades from v1/v4, cleanup tests for unrelated-file preservation, symlink escape refusal and retry markers, offline source/static boundary and Room v1-v5 schema CI checks. Python suite 25/25 passes locally. CI #292 compiled production but stopped at Android-test compilation because the migration fixture called a suspend DAO outside a coroutine; no Android test ran.
+- **Status:** source is on `main` as `bd6b193d2db11d16ce98abf90d2316d0567beb72`; CI #292 (`46185956662`) failed at Android-test compilation. The local test correction wraps suspend DAO assertions in `runBlocking`; no APK.
+- **Next:** commit the test fix and verify Android instrumentation and full Room schema gates before extracting schema v5. No APK or physical-device claim.
+
+
+## H-043 — Room v1/v4 migration instrumentation did not compile (2026-11-28)
+- **Symptom:** CI #292 (`46185956662`, commit `bd6b193`) failed `compileDebugAndroidTestKotlin` at `LibraryDatabaseMigrationAndroidTest.kt:53`; suspend `IndexedMediaDao.forTree` was invoked from a non-suspend helper. Production compiled, but instrumentation did not run.
+- **Affected versions:** current un-released cleanup source only; no APK or user data affected.
+- **Root cause confidence:** high; test helper signature and JUnit entry methods lacked a coroutine boundary.
+- **Fix:** both JUnit methods now enter with `runBlocking`, and `verifyUpgrade` is suspend.
+- **Regression coverage:** the full Android test compile/instrumentation plus actual v1→v5 and v4→v5 Room upgrades in the next CI run. Local static suite remains 25/25; no Gradle/Android SDK is available here.
+- **Next:** commit the test-only fix with AGENTS/development context, then inspect all jobs before continuing; no APK.

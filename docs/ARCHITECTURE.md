@@ -1,6 +1,6 @@
 # brrPlayer architecture — current local-only design
 
-**Current source status (2026-11-28):** brrPlayer uses one persisted, read-only Storage Access Framework tree; a local Room media index; a Compose catalogue; Media3 local playback; same-tree artwork/subtitles; the brrMusic-derived functional Glass dock; and local playback checkpoints. No online title, image, subtitle, server or account integration is approved. The dormant provider source and tables are being removed in the current batch. The Room v4-to-v5 migration is being added to delete only obsolete provider match/cache rows and preserve `indexed_media`. CI and generated Room v5 schema are pending; no installable APK is part of this source change.
+**Current source status (2026-11-28):** brrPlayer uses one persisted, read-only Storage Access Framework tree; a local Room media index; a Compose catalogue; Media3 local playback; same-tree artwork/subtitles; the brrMusic-derived functional Glass dock; and local playback checkpoints. No online title, image, subtitle, server or account integration is approved. Dormant provider source and tables were removed in main commit `bd6b193d2db11d16ce98abf90d2316d0567beb72`. The Room v4-to-v5 migration deletes only obsolete provider match/cache rows and preserves `indexed_media`. CI #292 (`46185956662`) compiled production but failed Android-test compilation at a suspend DAO call; a `runBlocking` correction is local. Room/runtime/cleanup instrumentation and generated schema v5 are still unverified; no installable APK is part of this change.
 
 ## Boundaries
 
@@ -25,7 +25,7 @@
 
 - v1 is the original `indexed_media` table. v2/v3 historically added provider matches and cached provider metadata; v4 added the opaque `parentDocumentId` needed for safe sibling subtitle/artwork lookup. The v1–v4 schema JSON snapshots are immutable migration history.
 - Room v5 retains the v4 `indexed_media` columns exactly and removes `manual_tmdb_matches` plus `cached_tmdb_metadata` using an explicit 4→5 migration. v1→v5 and v4→v5 instrumentation must prove indexed files survive and provider tables disappear. Resume checkpoints live outside Room and must remain unaffected.
-- A one-time startup cleanup removes only the old app-private `metadata-settings.bin` and AtomicFile sidecars, `tmdb-artwork/` cache and the exact AndroidKeyStore alias used by the discontinued provider code. The cleanup uses a private completion marker, retries after failures, and never visits the SAF tree or other app-private paths. The actual cleanup implementation/tests and generated v5 schema are pending CI in the current batch.
+- A one-time startup cleanup removes only the old app-private `metadata-settings.bin` and AtomicFile sidecars, `tmdb-artwork/` cache and the exact AndroidKeyStore alias used by the discontinued provider code. The cleanup uses a private completion marker, retries after failures, and never visits the SAF tree or other app-private paths. The cleanup implementation and synthetic tests are committed in `bd6b193`; CI #292 stopped before cleanup/runtime tests because the migration test helper called a suspend DAO outside a coroutine. The helper is corrected locally; runtime verification and generated v5 schema remain pending the next run.
 
 ## Privacy, build and evidence
 

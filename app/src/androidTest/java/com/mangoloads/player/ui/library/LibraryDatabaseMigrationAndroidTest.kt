@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,24 +24,16 @@ class LibraryDatabaseMigrationAndroidTest {
     )
 
     @Test
-    fun v1LibrarySurvivesAllMigrationsAndLegacyProviderTablesAreAbsent() {
-        verifyUpgrade(
-            version = 1,
-            databaseName = "player-library-v1-to-v5-test.db",
-            expectedParentId = "",
-        )
+    fun v1LibrarySurvivesAllMigrationsAndLegacyProviderTablesAreAbsent() = runBlocking {
+        verifyUpgrade(1, "player-library-v1-to-v5-test.db", "")
     }
 
     @Test
-    fun v4UpgradeDropsOnlyProviderTablesAndKeepsSelectedMedia() {
-        verifyUpgrade(
-            version = 4,
-            databaseName = "player-library-v4-to-v5-test.db",
-            expectedParentId = "synthetic-parent",
-        )
+    fun v4UpgradeDropsOnlyProviderTablesAndKeepsSelectedMedia() = runBlocking {
+        verifyUpgrade(4, "player-library-v4-to-v5-test.db", "synthetic-parent")
     }
 
-    private fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {
+    private suspend fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {
         context.deleteDatabase(databaseName)
         val file = context.getDatabasePath(databaseName)
         file.parentFile?.mkdirs()
