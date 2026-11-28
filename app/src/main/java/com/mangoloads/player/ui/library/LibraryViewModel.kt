@@ -176,6 +176,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
             try {
                 OfflineLibraryIndex.forgetTree(getApplication(), Uri.parse(tree))
                 ResumePositions.clearAll(getApplication())
+                LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 if (ticket == folderGeneration) {
                     pendingForgetTree = null
@@ -191,6 +192,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     }
 
     private fun updateFolder(action: suspend () -> LocalFolder?) {
+        val previousTree = folder.value.folder?.tree
         val ticket = ++folderGeneration
         closePlayback()
         resumeLoadGeneration++
@@ -203,6 +205,9 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
             try {
                 val selected = action()
                 if (ticket == folderGeneration) {
+                    if (previousTree != null && selected?.tree != previousTree) {
+                        LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
+                    }
                     session.select(selected?.tree)
                     mutableFolder.value = FolderUiState(folder = selected, busy = false)
                 }

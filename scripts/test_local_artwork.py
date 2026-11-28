@@ -38,6 +38,29 @@ class LocalArtworkContractTest(unittest.TestCase):
         self.assertIn("backdropRequiresAnExplicitWideArtNameAndPrefersExactTitle", test)
         self.assertIn("genericBackdropIsOnlySafeForAnUnambiguousSingleMovieFolder", test)
 
+    def test_video_frame_fallback_is_read_only_private_and_bounded(self):
+        resolver = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalArtworkResolver.kt").read_text()
+        cache = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalVideoArtworkCache.kt").read_text()
+        self.assertIn("LocalVideoArtworkCache.getOrCreate", resolver)
+        self.assertIn("isChildDocument(resolver, parentUri, videoUri)", resolver)
+        self.assertIn('openAssetFileDescriptor(source, "r")', cache)
+        self.assertIn("getScaledFrameAtTime", cache)
+        self.assertIn("context.applicationContext.cacheDir", cache)
+        self.assertIn("MAX_FRAME_WIDTH_PX = 480", cache)
+        self.assertIn("MAX_FRAME_HEIGHT_PX = 720", cache)
+        self.assertIn("MAX_CACHE_BYTES = 48L * 1024L * 1024L", cache)
+        self.assertIn("MAX_CACHE_ENTRIES = 512", cache)
+        self.assertIn("isCacheTemporary(temporary, expectedParent)", cache)
+        self.assertIn("clearCacheEntriesForTree(expectedParent, treeIdentity)", cache)
+        view_model = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LibraryViewModel.kt").read_text()
+        self.assertIn("LocalVideoArtworkCache.clearForTree(getApplication(), tree)", view_model)
+        self.assertIn("LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)", view_model)
+        self.assertNotIn("INTERNET", cache)
+        self.assertNotIn("openOutputStream", cache)
+        self.assertNotIn("deleteDocument", cache)
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        self.assertIn("localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged", test)
+
 
 if __name__ == "__main__":
     unittest.main()

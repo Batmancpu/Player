@@ -1798,3 +1798,20 @@ CI #290 (`46182772558`, commit `58d729c91a9edf3fc0edd063f0f9e54ffe2c05db`) verif
 - Reviewed CI catalogue, details, Glass on/off, caption settings, player controls and Continue Watching screenshots. They are synthetic emulator previews only, not CPH2531 appearance/performance evidence.
 - Retrieved the exact KSP-generated v5 JSON from artifact `brrPlayer-Room-Schema-7f9f00d031928e8d63350921493dcc791e9e8805`; added it without hand-editing. Strengthened `test_app_identity.py` to require exactly schema snapshots v1–v5.
 - Next: run Python/XML/diff checks and the follow-up main CI; then resume local subtitle-delay and integrated player quality work. Keep the single signed APK deferred until the integrated app and final privacy/efficiency review are ready.
+
+
+## 2026-11-28 — CI #294 verifies checked-in Room v5 history
+
+- Main commit `25e50aed2a8128102003a2633d065e68e2eab288` checks in the exact v5 schema emitted by CI #293 and makes the Python source test require exactly snapshots 1–5. The local suite passed 25/25 Python tests, 22 Android XML parses and `git diff --check`.
+- CI #294 (`46187829152`) passed 36/36 Android 15 instrumentation tests, JVM tests, debug assembly, checked-in/generated Room schema checks and offline privacy gates. No signing/publication steps ran; v0.1.272 remains the latest installable release.
+- Next batch: locally generate bounded private video-frame artwork when a title has no matched sidecar image, preserving offline-only operation and the read-only SAF boundary. Add cache identity/bounds tests and a synthetic SAF decode test before continuing subtitle timing/player polish.
+
+## 2026-11-28 — Local video-frame artwork fallback (CI pending)
+
+Implemented the next substantial offline-artwork improvement. When no safe adjacent poster/backdrop matches, `LocalArtworkResolver` uses `MediaMetadataRetriever` on the already-authorized local video and requests a scaled frame no larger than 480×720. SAF size and modified-time columns are optional; when present they participate in cache identity, and unknown metadata remains safe. `AssetFileDescriptor` ranges are respected, including deriving the remaining length from the backing descriptor size and start offset. Decode and disk work run on IO and are serialized; the source URI is validated as a descendant of the selected tree before opening.
+
+Generated JPEGs are stored only under `cacheDir/brr-local-video-art`, with opaque SHA-256 names scoped to both the tree and document revision. The LRU cap is 48 MiB/512 entries. Temporary files are atomic-rename intermediates and are accepted/removed only when they match the cache's strict filename format. Folder switching and Forget clear only entries for the retired tree; unrelated cache files and other tree entries are preserved. Existing sidecar artwork retains precedence. No network, dependency, manifest permission or backup changes were made.
+
+Added JVM tests for frame timestamp bounds, opaque revision/tree cache keys, LRU eviction, temporary-file ownership, and per-tree cleanup. Added an Android 15 synthetic SAF test that decodes a real bundled H.264 fixture, checks dimensions/aspect/size and cache reuse, verifies original bytes/mtime stay unchanged, then verifies Forget removes that tree's frame/partial while retaining a second tree's entry. Python contracts assert the read-only boundary and folder-switch/Forget wiring. Review found and fixed a validator mismatch that initially caused hashed `.tmp` intermediates to be rejected before rename.
+
+Local verification: 26/26 Python checks pass, all 23 Android XML resources parse, and `git diff --check` passes. Kotlin/JVM, Android instrumentation, screenshot, debug assembly, schema and release privacy checks await full GitHub CI because this workspace has Java but no Gradle wrapper/executable or Android SDK. No APK was built. This feature is not yet CI-verified or phone-tested. Next: commit/push this batch directly to `main`, inspect all CI jobs, fix every failure, then continue subtitle delay/player accessibility and final integrated review. Do not claim Reno10 image quality, performance, battery or acceptance.

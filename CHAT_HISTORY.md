@@ -813,3 +813,10 @@ User asked to continue the full app without stopping for routine install checks 
 
 ## 2026-11-28 — Offline metadata removal passes CI
 The CI run after the Room migration-test coroutine fix passed 36/36 Android 15 instrumentation tests, JVM/debug, Room v1–v5 and offline privacy gates. Both v1→v5 and v4→v5 synthetic upgrades preserve indexed media; cleanup tests preserve unrelated private data and refuse artwork symlink escapes. Retrieved the exact CI-generated Room v5 schema and added it to the main-based follow-up; the Python identity fixture now requires exactly schemas v1–v5. No signed APK was produced. Next: verify this schema-recording change and continue local caption/player plus visual quality work.
+
+
+## 2026-11-28 — Checked-in Room v5 schema verified
+CI #294 (`46187829152`, commit `25e50ae`) passed 36/36 Android 15 tests, JVM/debug, schema and privacy gates. The exact KSP-generated Room v5 snapshot is checked in, and Python now requires exactly v1–v5. No installable APK was made. Next substantial change: derive privacy-safe poster/backdrop thumbnails from local videos when no exact neighboring image exists, then continue captions/player and final optimization work.
+
+## 2026-11-28 — Local video artwork continuation
+Implemented lazy read-only frame artwork from a locally selected video only when no matching sidecar image exists. Frames are scaled to at most 480×720, cached privately under opaque tree/document-revision hashes with 48 MiB/512-entry limits, and removed for a tree on folder switch or Forget. Added unit, synthetic SAF and source-immutability coverage. The fallback does not add network, metadata access, or source writes. Local Python tests pass 26/26, 23 XML files parse and whitespace checks pass. Android/Kotlin CI is pending; no APK. Continue with CI, fix issues, then subtitle timing/player polish; the one integrated signed APK remains deferred until the full app and final review are ready. Reno10 evidence is still required for visual/performance acceptance.

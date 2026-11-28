@@ -777,8 +777,8 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Root cause confidence:** high; the feature was removed from reachability before its implementation, persistence and assets were deleted.
 - **Fix in progress:** remove provider source/tests/resources/build configuration; Room 4→5 drops only retired provider tables while retaining indexed media; retryable app-private startup cleanup targets exact former settings/cache/key names.
 - **Regression coverage:** CI #293 passed 36/36 Android 15 tests for v1/v4 upgrades, unrelated-file preservation, symlink refusal and cleanup retry behavior, plus offline source/privacy and Room v1–v5 schema gates.
-- **Status:** cleanup is verified in synthetic CI (`bd6b193`, test correction `7f9f00d`); the exact CI-generated v5 schema is checked in by the current follow-up. No APK or physical-device claim.
-- **Next:** verify the checked-in schema regression in its own CI run, then continue local player/caption feature work.
+- **Status:** cleanup and the checked-in exact v5 schema are verified in CI #294 (`46187829152`, commits `bd6b193`, `7f9f00d`, `25e50ae`). No APK or physical-device claim.
+- **Next:** continue local-only artwork/player work; no provider request is permitted.
 
 
 ## H-043 — Room v1/v4 migration instrumentation did not compile (2026-11-28)
@@ -788,3 +788,12 @@ Resolved the brrMusic integration compiler failures and dock-collapse test timin
 - **Fix:** both JUnit methods now enter with `runBlocking`, and `verifyUpgrade` is suspend.
 - **Regression coverage:** CI #293 (`46186833211`) passed Android-test compilation and 36/36 Android 15 tests, including actual v1→v5 and v4→v5 synthetic Room upgrades. JVM tests, debug assembly, schema v1–v5 and privacy checks passed.
 - **Status:** resolved by `7f9f00d031928e8d63350921493dcc791e9e8805`. CI exported the exact v5 schema; repository snapshot verification follows. No APK.
+
+## H-044 — Local catalogue had no artwork when folders lacked sidecar images (2026-11-28)
+- **Symptom:** titles without a matching local poster/backdrop only showed the designed placeholder even when their selected-folder video could provide an offline preview frame.
+- **Change under test:** after checking exact adjacent artwork, use Android `MediaMetadataRetriever` to decode one scaled frame from the verified video document. Store it in an opaque, bounded app-private cache, scoped by selected tree and document metadata. Remove that tree's generated frames on folder switch or Forget. Never write into the SAF tree or package/use a network transport.
+- **Risk review:** SAF size/last-modified columns are optional; cache identity degrades safely when absent. Asset descriptor offset/length is honored. Extraction is lazy and serialized off the UI thread; each output is at most 480×720 and cache limits are 48 MiB/512 entries. Actual playback competition/thermal cost remains unmeasured.
+- **Coverage added:** JVM cache key/time/LRU/clear tests; Android synthetic SAF frame decode, source byte/mtime immutability, cache reuse and per-tree Forget tests; Python offline/read-only contracts.
+- **Verification:** local Python 26/26, 23 Android XML resources parse and `git diff --check` pass. Kotlin compile, JVM test, Android 15 instrumentation and screenshot review are pending CI. No APK.
+- **Status:** implementation is in the local main worktree, not yet committed or CI-verified.
+- **Next:** push the source, tests and context to `main`; inspect/fix all CI jobs, then continue local subtitle timing and player polish. No CPH2531 claim.

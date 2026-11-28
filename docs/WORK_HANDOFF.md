@@ -4,10 +4,10 @@
 
 ## Live GitHub and verified baseline
 
-- Remote `main`: `7f9f00d031928e8d63350921493dcc791e9e8805`. CI #293 (`46186833211`) is green: 36/36 Android 15 integration tests, JVM unit tests, debug assembly, KSP-generated Room v1–v5 schema checks, and offline privacy gates passed. Migration tests prove indexed media survives v1→v5 and v4→v5; cleanup tests preserve unrelated private files and refuse artwork symlink escape. The earlier CI #292 failure was the Android test calling a suspend DAO outside a coroutine; `runBlocking` correction is verified. Run #293 artifacts contain Android test logs/screenshots and the schema; no release APK was produced.
+- Remote `main`: `25e50aed2a8128102003a2633d065e68e2eab288`. CI #294 (`46187829152`) is green: 36/36 Android 15 integration tests, JVM unit tests, debug assembly, KSP-generated Room v1–v5 schema checks, and offline privacy gates passed. Migration tests prove indexed media survives v1→v5 and v4→v5; cleanup tests preserve unrelated private files and refuse artwork symlink escape. The earlier CI #292 failure was the Android test calling a suspend DAO outside a coroutine; the `runBlocking` correction is verified. Run #293 supplied the exact v5 schema, committed in `25e50ae`; CI #294 verified the checked-in snapshot. Runs produced Android test logs/screenshots and no release APK.
 - Signed release remains brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not make interim install APKs.
 - Continue Watching, local episode previous/next, local matching artwork/sidecars, separate caption viewport, playback controls, full-screen, speed selection, and the brrMusic-derived Glass dock are implemented and have synthetic Android CI coverage. These results do not establish OPPO visual quality, frame rate, thermal/battery behavior, codec coverage or acceptance.
-- Offline provider removal/cleanup is in `bd6b193`; Room test fix is in `7f9f00d`. The exact CI-generated Room v5 snapshot is checked in by the current follow-up, and the Python identity test now requires exactly the historical v1–v5 schema set.
+- Offline provider removal/cleanup is in `bd6b193`; Room test fix is in `7f9f00d`; exact generated v5 schema and strict v1–v5 Python check are in `25e50ae`.
 
 ## Product and release constraints
 
@@ -19,7 +19,9 @@
 
 ## Next exact action
 
-Run the source privacy/Python/XML/diff suite against the checked-in schema follow-up, commit it directly to `main`, and inspect all jobs in the resulting CI. Then continue the integrated player batch with a correct local subtitle-delay implementation and regression coverage, followed by the remaining design/accessibility and release-size/security review. Do not publish an APK until the integrated app is complete and the final release-like review is green; then use the existing signing workflow once for a higher versionCode. Keep the handset acceptance checklist for that single final candidate.
+The local media-art fallback is now implemented in the working tree: a local video frame is decoded lazily only after bounded same-tree sidecar matching finds no image; the scaled thumbnail is held in a bounded app-private cache, keyed without readable tree/title values and cleared on folder switch/Forget. The SAF asset range is respected and source bytes remain read-only. Added cache unit tests, a synthetic SAF decode/source-immutability/forget integration test, and Python contracts. The first local review caught a temporary-file validator mismatch and fixed it before CI.
+
+Local checks currently pass: 26/26 Python tests, 23 XML parses, `git diff --check`. This environment has no Gradle wrapper/executable or Android SDK, so all Kotlin/Android tests, Room/build and privacy CI remain outstanding. This batch is not committed or handset-tested, and no APK was produced. Exact next action: commit/push source, tests, and context to `main`; inspect every CI job and screenshot, fix failures, then continue local subtitle timing/player work. Do not produce an installable APK until the integrated app and final security/privacy/size/efficiency review are complete. Keep OPPO visual/performance acceptance pending real device evidence.
 
 ## Historical CI chronology
 ## CI #255–#258 history

@@ -12,6 +12,8 @@ internal data class LocalArtworkCandidate(
     val documentId: String,
     val displayName: String,
     val mimeType: String,
+    val sizeBytes: Long? = null,
+    val modifiedAtEpochMs: Long? = null,
 )
 
 internal enum class LocalArtworkRole { POSTER, BACKDROP }
@@ -131,11 +133,15 @@ internal class LocalArtworkResolver private constructor(
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
 
+        var thumbnailSource: Pair<DiscoveredLocalMedia, LocalArtworkCandidate?>? = null
         for (video in title.files.filter { it.kind == LocalMediaKind.VIDEO }) {
             val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
             if (!isGrantedParent(parentId)) continue
             try {
                 val siblings = siblings(parentId)
+                if (thumbnailSource == null) {
+                    thumbnailSource = video to siblings.firstOrNull { it.documentId == video.documentId }
+                }
                 val chosenId = LocalArtworkMatcher.choose(title, video, siblings, role) ?: continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, chosenId)
                 if (DocumentsContract.isChildDocument(resolver, rootUri, uri)) return uri
@@ -145,7 +151,25 @@ internal class LocalArtworkResolver private constructor(
                 // Unavailable image providers fall back to the library's local artwork placeholder.
             }
         }
-        return null
+        val (video, metadata) = thumbnailSource ?: run {
+            // No sibling art was matched. Reuse an already cached video frame even when a
+            // provider cannot enumerate that video's parent directory.
+            title.files.firstOrNull { it.kind == LocalMediaKind.VIDEO }?.let { it to null } ?: return null
+        }
+        val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
+        if (!isGrantedParent(parentId)) return null
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+        val videoUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, video.documentId)
+        if (!DocumentsContract.isChildDocument(resolver, parentUri, videoUri) ||
+            !DocumentsContract.isChildDocument(resolver, rootUri, videoUri)) return null
+        LocalVideoArtworkCache.getOrCreate(
+            appContext,
+            videoUri,
+            treeIdentity = treeUri.toString(),
+            documentId = video.documentId,
+            sizeBytes = metadata?.sizeBytes,
+            modifiedAtEpochMs = metadata?.modifiedAtEpochMs,
+        )
     }
 
     private suspend fun isGrantedParent(parentId: String): Boolean {
@@ -161,11 +185,15 @@ internal class LocalArtworkResolver private constructor(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
         val children = resolver.readSafCursor(uri, projection) { cursor, checkActive ->
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val modifiedColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
             val found = ArrayList<LocalArtworkCandidate>()
             var entriesSeen = 0
             while (cursor.moveToNext()) {
@@ -175,7 +203,9 @@ internal class LocalArtworkResolver private constructor(
                 val name = cursor.getString(nameColumn)?.takeIf(String::isNotBlank) ?: continue
                 val mime = cursor.getString(mimeColumn)?.takeIf(String::isNotBlank) ?: continue
                 if (!name.startsWith(".") && mime != DocumentsContract.Document.MIME_TYPE_DIR) {
-                    found += LocalArtworkCandidate(id, name, mime)
+                    val size = if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) cursor.getLong(sizeColumn).takeIf { it >= 0L } else null
+                    val modified = if (modifiedColumn >= 0 && !cursor.isNull(modifiedColumn)) cursor.getLong(modifiedColumn).takeIf { it >= 0L } else null
+                    found += LocalArtworkCandidate(id, name, mime, size, modified)
                 }
             }
             found

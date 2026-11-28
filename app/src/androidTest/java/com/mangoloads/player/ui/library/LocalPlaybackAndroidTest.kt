@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.library
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -85,6 +86,71 @@ class LocalPlaybackAndroidTest {
         }
         shell("mkdir -p /sdcard/Download/player-preview-screens")
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
+    }
+
+    @Test(timeout = 30_000) fun localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged() = runBlocking {
+        val fixture = File(context.cacheDir, "synthetic-local-artwork.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        val initialLength = fixture.length()
+        val initialModified = fixture.lastModified()
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        try {
+            val source = Uri.parse("content://com.mangoloads.player.synthetic/video")
+            val thumbnailUri = LocalVideoArtworkCache.getOrCreate(
+                context,
+                source,
+                treeIdentity = "synthetic-local-tree",
+                documentId = "synthetic-video",
+                sizeBytes = initialLength,
+                modifiedAtEpochMs = initialModified,
+            )
+            assertNotNull("A frame from the selected local video should be generated", thumbnailUri)
+            val thumbnail = File(checkNotNull(thumbnailUri).path!!)
+            val cacheRoot = File(context.cacheDir, "brr-local-video-art").canonicalFile
+            assertEquals("Thumbnail stays inside app-private cache", cacheRoot, thumbnail.canonicalFile.parentFile)
+            assertTrue("Generated JPEG stays small", thumbnail.length() in 1L..200_000L)
+            val bitmap = BitmapFactory.decodeFile(thumbnail.path)
+            assertNotNull("Generated thumbnail is a decodable image", bitmap)
+            checkNotNull(bitmap).also {
+                assertTrue(it.width <= 480)
+                assertTrue(it.height <= 720)
+                assertEquals("Video frame keeps its source aspect ratio", 16f / 9f, it.width.toFloat() / it.height, 0.04f)
+                it.recycle()
+            }
+            val cachedAgain = LocalVideoArtworkCache.getOrCreate(
+                context,
+                source,
+                treeIdentity = "synthetic-local-tree",
+                documentId = "synthetic-video",
+                sizeBytes = initialLength,
+                modifiedAtEpochMs = initialModified,
+            )
+            assertEquals("Repeated card composition reuses the same private frame", thumbnailUri, cachedAgain)
+            assertEquals("Thumbnail generation never changes source video bytes", initialLength, fixture.length())
+            assertEquals("Thumbnail generation never changes source timestamps", initialModified, fixture.lastModified())
+
+            val otherTreeIdentity = "other-synthetic-local-tree"
+            val otherTreeFrame = File(
+                cacheRoot,
+                "${LocalVideoArtworkCache.treeCachePrefix(otherTreeIdentity)}-${LocalVideoArtworkCache.cacheKey(otherTreeIdentity, "other-video", 10L, 20L)}.jpg",
+            ).apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val selectedPartial = File(
+                cacheRoot,
+                "${LocalVideoArtworkCache.treeCachePrefix("synthetic-local-tree")}-${LocalVideoArtworkCache.cacheKey("synthetic-local-tree", "partial", 10L, 20L)}.tmp",
+            ).apply { writeText("partial") }
+            LocalVideoArtworkCache.clearForTree(context, "synthetic-local-tree")
+            assertFalse("Forgetting a tree removes its generated frame", thumbnail.exists())
+            assertFalse("Forgetting a tree removes its interrupted frame", selectedPartial.exists())
+            assertTrue("Forgetting one tree preserves another tree's frames", otherTreeFrame.exists())
+            otherTreeFrame.delete()
+        } finally {
+            LocalVideoArtworkCache.clearForTree(context, "synthetic-local-tree")
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
     }
 
     @Test(timeout = 30_000) fun contentOnlyEngineRendersOwnedH264Fixture() {
