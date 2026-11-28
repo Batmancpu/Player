@@ -74,6 +74,13 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            // Keep debug-signed profiling builds installable alongside the permanent signed app.
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -112,5 +119,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("junit:junit:4.13.2")
+
+    // Profiling support is present only in the release-like benchmark variant, not user APKs.
+    add("benchmarkImplementation", "androidx.profileinstaller:profileinstaller:1.4.1")
 }
 

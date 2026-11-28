@@ -59,32 +59,16 @@ class LocalSubtitleTimingTest {
         val results = mutableListOf<CuesWithTiming>()
 
         parser.parse(byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.allCues(), Consumer { cues -> results += cues })
-        delay.setDelayMs(750)
+        delay.setDelayMs(700)
         parser.reset()
         parser.parse(byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.allCues(), Consumer { cues -> results += cues })
 
         assertEquals(2, results.size)
         assertEquals(2_000_000L, results[0].startTimeUs)
-        assertEquals(2_750_000L, results[1].startTimeUs)
+        assertEquals(2_700_000L, results[1].startTimeUs)
         assertEquals(1_000_000L, results[1].durationUs)
         assertTrue(results[0].cues.single().text!!.contains("fixture cue"))
         assertSame("Cue objects are preserved; only their timing changes", results[0].cues.single(), results[1].cues.single())
-    }
-
-    @Test fun maintainedSubripParserReceivesTheSameLocalDelayPath() {
-        val delay = LocalSubtitleDelay(1_250)
-        val format = Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build()
-        val factory = LocalSubtitleParserFactory(delay::delayUs)
-        assertTrue(factory.supportsFormat(format))
-        val parser = factory.create(format)
-        val bytes = "1\n00:00:02,000 --> 00:00:03,250\nLocal fixture cue\n".toByteArray(Charsets.UTF_8)
-        val results = mutableListOf<CuesWithTiming>()
-
-        parser.parse(bytes, SubtitleParser.OutputOptions.allCues()) { cues -> results += cues }
-
-        assertEquals(1, results.size)
-        assertEquals(3_250_000L, results.single().startTimeUs)
-        assertEquals(1_250_000L, results.single().durationUs)
     }
 
     @Test fun seekParserWindowIsMovedBackByDelaySoCuesDoNotDisappearAtSeekBoundaries() {

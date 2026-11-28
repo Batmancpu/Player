@@ -8,7 +8,7 @@ A source audit pinned brrMusic at `654aecdb7b2777363db3585d1f59f3952aabb603`. It
 
 Current source imports the Backdrop renderer and reusable FloatingTabBar, removes the Haze dependencies, adapts menu/music-only callbacks out, and provides brrPlayer-owned composition settings. `PlayerGlassDock` maps the same collapse/expand dock to Home, Movies, Shows and Search. The library and Glass Lab record generated/local UI for the dock's source-backed surface. Android's animator-scale setting is observed for reduced-motion behavior. Blur work is limited to the dock/selection treatment and uses a 0.55 resolution scale; posters and the video surface are not blurred. Glass disable and API<31 paths stay available. Lens rendering is API 33+; API 31/32 retain source blur/rim/tint without refraction.
 
-This work is still unverified until Android source and instrumentation CI passes. The 320x640 CI emulator and earlier Haze screenshots do not prove brrMusic engine output, CPH2531 appearance, constant 60/120 Hz, battery use, memory or thermal behavior. Do not claim any Reno10 frame result before release-like Macrobenchmark/Perfetto traces on the user's device.
+Current source passed Android 15 instrumentation in CI #300, including Glass/navigation journeys. The synthetic emulator and earlier Haze screenshots do not prove CPH2531 appearance, constant 60/120 Hz, battery use, memory or thermal behavior. A release-like Macrobenchmark harness is being added; do not claim Reno10 results until its traces are collected on the physical device.
 
 ## Design and performance principles
 

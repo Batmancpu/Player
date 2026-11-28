@@ -235,3 +235,10 @@ A missing app-level credential is a release-publisher condition, not a user setu
 **Status:** Accepted by the user's latest instruction.
 **Decision:** CI may build its unpublished debug/test artifacts on each push, but do not request or publish a signed installable APK at every edit or intermediate feature batch. Finish the intended integrated app scope, resolve its automated/screenshot findings, complete the final efficiency/privacy/signing checks, and then produce one higher-version signed GitHub Release APK for the user's broad test. Continue implementation without pausing for routine phone verification; real-device acceptance and device-only performance evidence remain unclaimed until the user provides them.
 **Reason:** Repeated intermediate APKs consume time and user quota. The user wants one coherent app candidate after integration and final checks.
+
+
+### D-041 — Keep performance measurement builds isolated and device-backed (2026-11-28)
+**Status:** Accepted engineering policy under D-031/D-040.
+**Decision:** Use a separate AndroidX `com.android.test` Macrobenchmark module and a release-like, non-debuggable app `benchmark` build type. Add `<profileable>` and ProfileInstaller only in that variant. CI compiles the benchmark target/tests but never reports its emulator timings. Report CPH2531 performance only from physical-device Macrobenchmark JSON and Perfetto traces with device/build/thermal/refresh context.
+**Reason:** Production should not carry benchmark-only profileability or dependencies, and emulator frame timings are not evidence for the user's Mali-G68 device. Official Android setup and run steps: [Macrobenchmark guide](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview); repository instructions: `docs/MACROBENCHMARK_GUIDE.md`.
+**Verification:** Harness compile is pending its first CI run; no performance measurements exist.

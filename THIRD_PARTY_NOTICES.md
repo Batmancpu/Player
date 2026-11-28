@@ -19,6 +19,7 @@ This file records code and assets shipped with brrPlayer. Each imported componen
 ## Other bundled components
 - AndroidX/Jetpack, Kotlin/kotlinx.coroutines and Media3 1.11.1: Apache-2.0; full text in `APACHE_2_0.txt`.
 - Coil Compose 3.6.3: Apache-2.0; used for local app-private artwork files only; no Coil network module.
+- AndroidX Macrobenchmark 1.5.0 and AndroidX ProfileInstaller 1.4.1 are included only in the non-release benchmark/test variant and benchmark test APK; both are Apache-2.0. They are not application runtime dependencies in the signed user Release APK.
 - Lucide vectors: ISC/MIT-derived notices in `LUCIDE_ICONS_LICENSE.md`.
 - Material `closed_caption` vector: Apache-2.0.
 

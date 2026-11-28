@@ -38,7 +38,7 @@ Reconfirm device and OS before interpreting a later incident.
 - Test full Glass over bright/dark artwork and reduced-transparency/reduced-motion fallback.
 - Open/close Glass lab repeatedly, resize/rotate if supported, background during transitions.
 - Compare full Glass, frosted and no-glass paths.
-- Measure frame timing, memory and thermal behaviour where possible. CI emulator tests do not replace handset tests.
+- Measure frame timing, memory and thermal behaviour where possible. CI emulator tests do not replace handset tests. The release-like startup and Glass-on/off scroll Macrobenchmark runbook is `docs/MACROBENCHMARK_GUIDE.md`; performance claims require real-device JSON/Perfetto evidence.
 
 ## Playback format matrix and subtitle checks
 

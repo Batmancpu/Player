@@ -46,7 +46,12 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
         self.assertIn("createLocalPlayer(context, LocalSubtitleDelay(500))", test)
         self.assertIn("The +0.5-second subtitle adjustment must delay the sidecar cue", test)
+        self.assertIn("reference.get()?.currentPosition ?: 0L", test)
+        self.assertIn("subtitleCue.await(5, TimeUnit.SECONDS)", test)
         self.assertIn("negativeDelayRetainsPreSeekCuesThatMayStillBeVisibleAtTheSeekPosition", (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text())
+        unit_tests = (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text()
+        self.assertIn("LocalSubtitleParserFactory(delay::delayUs, FixedCueParserFactory())", unit_tests)
+        self.assertNotIn("LocalSubtitleParserFactory(delay::delayUs)\n", unit_tests)
 
 
 if __name__ == "__main__":

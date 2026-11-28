@@ -837,3 +837,21 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Fix:** Added `androidx.compose.runtime.mutableIntStateOf` and a Python contract assertion for the instrumentation import.
 - **Verification:** Instrumentation, local artwork decode/cue-delay tests and the secondary JVM/schema/privacy job did not run in #299. The correction awaits a new full CI run; no APK or handset result.
 - **Next:** Run local tests/XML/diff checks, push with current docs, then inspect Android 15 tests, screenshot artifacts and all secondary gates.
+
+
+## H-050 — Subtitle JVM regression cases failed CI #300 (2026-11-28)
+- **Symptom:** CI #300 (`46194515168`, source `269b22e`) passed all 59 Android 15 tests but failed two of 69 JVM tests: `parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched` expected 750 ms after the delay policy normalized to a 100 ms increment, and `maintainedSubripParserReceivesTheSameLocalDelayPath` triggered a `NullPointerException` during Media3 parser initialization on plain JVM.
+- **Affected code:** New local caption-delay behavior in the unreleased integrated source; no release APK or user data affected.
+- **Root cause confidence:** High. The settings policy intentionally normalizes offsets to 100 ms. Media3's production subtitle parser requires Android runtime; a JVM test cannot prove it by invoking Android platform-dependent internals.
+- **Fix:** Use a valid 700 ms unit-test fixture. Remove the Android-dependent parser invocation from the JVM suite; retain actual SubRip parse and delayed cue delivery in the existing synthetic Android playback instrumentation test.
+- **Regression coverage:** Static Python contract now checks the valid-path Android fixture and that JVM tests inject their fake parser. Full JVM + Android CI after the correction is pending.
+- **Status:** source corrected locally; not CI-verified. No APK or CPH2531 report.
+- **Next:** push on `main`; inspect JVM, Android, schema/privacy and benchmark assembly results.
+
+## H-051 — No repeatable Reno10 performance baseline in the repository (2026-11-28)
+- **Symptom:** Performance goals specify Macrobenchmark/Perfetto, but no maintained, runnable release-like Android harness existed for startup or comparing the production Glass dock on/off.
+- **Affected scope:** Performance evidence is unavailable; this is not a measured product defect.
+- **Change under test:** Add an isolated release-like `benchmark` variant and AndroidX Macrobenchmark journeys for cold/warm startup and repeated library scroll with the local Glass preference enabled/disabled; document physical CPH2531 execution and trace review. The setting is restored after comparisons.
+- **Privacy/build risk:** Benchmark-only profileability and ProfileInstaller; no additional network or broad-storage permission. The benchmark test manifest only queries `com.mangoloads.player.benchmark`; that debug-signed app installs alongside the release. CI assembles but does not execute emulator timings.
+- **Coverage/status:** Static configuration contracts are added. Kotlin/Gradle module assembly is pending CI; no Reno10 timing, FPS, battery or thermal result exists.
+- **Next:** push and inspect both benchmark target/test APK assembly tasks in CI, fix compiler/configuration issues, then use physical-device traces before tuning effects.
