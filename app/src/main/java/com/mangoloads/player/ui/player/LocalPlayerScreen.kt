@@ -186,7 +186,7 @@ internal fun LocalPlayerScreen(
         // This is event-driven. We copy once after a reveal, seek or track change,
         // never once per decoded video frame.
         delay(48)
-        val surface = playerViewReference.get()?.findViewById<SurfaceView>(Media3R.id.exo_surface)
+        val surface = playerViewReference.get()?.videoSurfaceView as? SurfaceView
             ?: return@LaunchedEffect
         copyVideoFrameForGlass(surface)?.let(playerBackdrop::showStill)
     }

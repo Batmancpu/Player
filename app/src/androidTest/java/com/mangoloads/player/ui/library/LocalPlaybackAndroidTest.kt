@@ -127,7 +127,7 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("No synthetic first frame", frame.await(20, TimeUnit.SECONDS))
             assertNull(failure.get())
-            val videoSurface = renderedView.get().findViewById<SurfaceView>(androidx.media3.ui.R.id.exo_surface)
+            val videoSurface = renderedView.get().videoSurfaceView as? SurfaceView
             assertNotNull("Media3 exposes its local video SurfaceView", videoSurface)
             val glassFrame = runBlocking { copyVideoFrameForGlass(checkNotNull(videoSurface)) }
             assertNotNull("A reduced-size still is available for playback Glass", glassFrame)
