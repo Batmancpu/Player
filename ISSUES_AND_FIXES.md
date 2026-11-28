@@ -812,5 +812,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Symptom:** Users could select local embedded/sidecar subtitles and change their appearance, but had no delay adjustment for imperfectly synchronized text.
 - **Change under test:** add a bounded local delay setting (±10 s, 100 ms), apply cue-time offsets through Media3's maintained `SubtitleParser.Factory`, preserve current item/position/play intent after reparsing, and reset timing with caption appearance controls. Negative offsets retain pre-seek cues to support captions that span the seek position. All changes stay in memory/private app preferences; source subtitle files remain read-only.
 - **Coverage:** JVM bounds/sentinel/parser/SubRip/seek-window checks; synthetic SAF SRT playback cue timing; accessible adjustable range/reset; private preference persistence; Python source and privacy contracts.
-- **Verification:** Python 30/30, 21 XML files and whitespace check pass locally. Kotlin/Android verification is pending CI. No APK or handset evidence.
-- **Next:** run complete CI with the `runBlocking<Unit>` thumbnail test-discovery fix. Treat Pixel Launcher dialog failures from CI #296 as contaminated; only respond to clean-run findings.
+- **Verification:** Python source checks were 30/30 before the import repair; CI #297 stopped at Kotlin compilation on the incorrect `CuesWithTiming` package, so no Kotlin or Android behavior was verified. No APK or handset evidence.
+- **Next:** run local source/XML/diff checks, push the package fix and rerun complete CI. Thumbnail JUnit discovery and subtitle playback remain untested in Actions.
+
+## H-047 — Subtitle timing wrapper imported the wrong Media3 type (2026-11-28)
+- **Symptom:** CI #297 (`46192469798`, commit `97677a3`) failed `compileDebugKotlin` on `Unresolved reference 'CuesWithTiming'` and then reported that `OffsetSubtitleParser.parse` did not implement the Media3 interface.
+- **Root cause:** The pinned Media3 1.11.1 `SubtitleParser` API uses `androidx.media3.extractor.text.CuesWithTiming`, not `androidx.media3.common.text.CuesWithTiming`.
+- **Fix:** Correct the implementation and JVM test imports and assert the expected package in the source contract.
+- **Verification:** CI stopped before instrumentation/JVM/privacy jobs. Local correction is pending checks and a complete new CI run. No subtitle or artwork runtime result and no APK.
+- **Next:** Push the import fix and context to `main`; inspect full CI and screenshots.

@@ -25,12 +25,12 @@ Reconfirm device and OS before interpreting a later incident.
 - Test empty folder, unsupported files, large folders and provider errors.
 - Confirm source files are unchanged.
 
-## Metadata and privacy
-- Test known movies, same-title remakes, years, anime, Unicode and series episode patterns.
-- Test offline, slow network, timeout, credential errors, 404, rate limiting and API response changes.
-- Cached details/posters must remain available offline.
-- Inspect requests: normalized title/year/type and TMDB image fetch only. No file URI, full path, directory name or media bytes.
-- Verify no Firebase, ACRA upload, analytics, telemetry, crash endpoint or unrelated host.
+## Offline privacy and local artwork
+- Verify the signed Release has no `INTERNET`, broad media/all-files permission, cloud backup, telemetry, advertising, crash upload or account flow.
+- Test in airplane mode: local title/year parsing, adjacent artwork, generated frame thumbnails, catalogue search/details and playback work without provider setup or fees.
+- Confirm every artwork/subtitle read stays under the single persisted SAF tree and generated artwork stays under app-private cache. Folder switch/Forget clears only Player-generated state, never source files.
+- Check exact local poster/backdrop association, ambiguous shared folders, corrupt/oversized images, video-only folders and absent metadata. Confirm portrait posters are not stretched into landscape hero crops and fallback geometry stays stable.
+- Verify no network request is attempted; never supply TMDB or other provider credentials for this app.
 
 ## Visual/performance
 - Capture cold start, home, poster grid, detail, sheet and navigation.
@@ -44,7 +44,7 @@ Reconfirm device and OS before interpreting a later incident.
 
 Do not infer codec support from filename extension. For each local test asset record container, video codec/profile/level, audio codec, subtitle type, resolution, HDR mode, file size, engine version, decoder selected and pass/fail. Include common MP4/H.264/AAC and Matroska/MKV with H.264 or HEVC, WebM/VP9 and AV1 only where the target device reports support, multiple audio streams, embedded subtitles and sidecar SRT/ASS/VTT/TTML.
 
-Exercise play/pause, seeking, progress, resume after process death, full-screen/orientation, audio selection, embedded subtitle selection, local external subtitle import, online subtitle search/download, subtitle delay adjustment/reset, and unsupported-track recovery. Verify no crash on malformed/unsupported media, no write/move/delete of source media, and app-private subtitle cache behaviour. Capture device logs for native decoder failures; CI compilation is not proof of codec compatibility.
+Exercise play/pause, seeking, progress, resume after process death, full-screen/orientation, audio selection, embedded subtitle selection, same-folder local sidecar subtitle selection, subtitle delay adjustment/reset, and unsupported-track recovery. Verify no crash on malformed/unsupported media, no write/move/delete of source media, and app-private subtitle cache behaviour. Capture device logs for native decoder failures; CI compilation is not proof of codec compatibility.
 
 ## CurrentLens historical incident
 

@@ -773,3 +773,9 @@ CI #277 (`45011122372`, commit `76512fc`) passed all 59 Android instrumentation 
 - Added JVM policy/maintained-SubRip/parser-window tests, Android subtitle delay/store/semantics checks, synthetic SAF playback cue timing and Python contracts. Corrected CI #296's test discovery issue with explicit `runBlocking<Unit>` after JUnit rejected Boolean-returning fixture.
 - Verification: Python 30/30, 21 Android resource XML parses, `git diff --check` passes. Kotlin/JVM and Android instrumentation are pending GitHub CI; no APK. The workspace has no Gradle or Android SDK.
 - Next: commit/push this focused integrated batch to `main`, inspect/fix every CI job and screenshot, then continue remaining Glass/accessibility and benchmark work. OPPO CPH2531 performance and acceptance remain unverified.
+
+## 2026-11-28 — CI #297 Media3 package correction and offline QA records
+- CI #297 (`46192469798`, `97677a3`) stopped at `compileDebugKotlin`: the new adapter imported `CuesWithTiming` from `androidx.media3.common.text`; Media3 1.11.1's `SubtitleParser` source establishes the type in `androidx.media3.extractor.text`. Corrected production and test imports and added a Python contract. No Android/JVM tests ran.
+- CI #296's JUnit Boolean discovery defect is corrected to `runBlocking<Unit>` in `97677a3`, but no instrumentation has yet exercised it.
+- Reconciled the active roadmap/handoff/architecture/reference plan with D-039 and replaced stale online-provider phone steps with offline privacy checks. Current Android/Kotlin verification remains pending.
+- Next: rerun 30 Python checks, all resource XML and diff checks; push this correction/context on `main`; inspect complete CI/screenshots and fix findings. No APK, CPH2531 claim or phase acceptance.

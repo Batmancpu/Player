@@ -30,7 +30,7 @@ An offline, single-folder Android movie and episodic-video library with reliable
 
 ### Poster-source decision
 
-Jellyfin/Findroid have recognizable posters because they identify the library through an account/server. That adds architecture and data flow outside this product’s privacy boundary. TMDB also requires credentials and sends request data. Therefore this version gets posters/backdrops only from safe local sidecar art (and a designed fallback). A future online-provider proposal requires a separate explicit privacy decision; never enable it silently.
+Jellyfin/Findroid have recognizable posters because they identify the library through an account/server. That adds architecture and data flow outside this product’s privacy boundary. TMDB also requires credentials and sends request data. Therefore posters/backdrops come only from safe local sidecar art, lazy frame extraction from an authorized local video into a bounded private cache, or the designed fallback. The online-provider decision is closed under D-039; do not reopen or silently enable any external source.
 
 ## Existing work to preserve
 
@@ -66,7 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-Reference-project selection is complete for the current architecture: AndroidX Media3 + Coil + the pinned brrMusic-derived Glass renderer, with local SAF artwork and no network providers. Main commit `bd6b193d2db11d16ce98abf90d2316d0567beb72` removes the dormant provider stack, migrates Room to an index-only v5 and adds bounded private residue cleanup. CI #292 (`46185956662`) compiled production but stopped during Android-test compilation because the Room migration helper called a suspend DAO outside a coroutine. A `runBlocking` test correction is prepared locally; Room/runtime instrumentation and generated schema remain pending. The prior CI #291 baseline passed 57/57 Android 15 tests; the synthetic SurfaceView PixelCopy result does not establish Reno10 Glass appearance or performance. No interim APK. Next: commit the coroutine fix, rerun and inspect all CI jobs, then commit the exact generated v5 schema artifact after migration tests pass; continue integrated end-to-end and final efficiency/privacy checks before one signed APK. CPH2531 performance/acceptance remains unmeasured.
+Main is `97677a3` with the offline provider cleanup, checked-in Room v5 schema and local video-frame artwork plus its JUnit test signature correction. CI #297 (`46192469798`) stopped at Kotlin compile because the subtitle batch imported `CuesWithTiming` from the wrong Media3 1.11.1 package. The implementation/test import correction is local. The same batch adds accessible/persisted subtitle delay and reset, parser/seek tests and synthetic SRT playback coverage; none ran in #297. Local checks must be rerun; no Gradle executable/Android SDK is available here. Commit/push the compile correction and context directly to `main`, inspect all CI jobs/artifacts, fix every actual failure, then continue production Glass/accessibility and Macrobenchmark/Perfetto preparation. No APK until integrated privacy/efficiency review; CPH2531 appearance/performance remains unmeasured.
 
 ## Sources
 

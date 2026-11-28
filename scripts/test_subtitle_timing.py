@@ -8,6 +8,7 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
     def test_media3_parser_offsets_cues_without_mutating_cue_payload_or_duration(self):
         source = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalSubtitleTiming.kt").read_text()
         self.assertIn("DefaultSubtitleParserFactory()", source)
+        self.assertIn("androidx.media3.extractor.text.CuesWithTiming", source)
         self.assertIn("cues.cues,", source)
         self.assertIn("cues.durationUs", source)
         self.assertIn("SubtitleDelayPolicy.shiftStartTimeUs(cues.startTimeUs, offsetUs)", source)
