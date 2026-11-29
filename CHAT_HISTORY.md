@@ -886,3 +886,10 @@ CI #308 (`46204365195`) fully passed: Android 15 37/37, JVM/unit tests, CI-only 
 ## 2026-11-29 — CI #309 found one benchmark selector API error
 
 CI #309 (`46205088616`) passed Android instrumentation and unit tests but failed while compiling Macrobenchmark: `UiObject2.bounds` is not available. AndroidX documents `getVisibleBounds()` on `UiObject2`; the code and Python regression contract now use that official method. The run did not reach APK assembly, Room or privacy gates. Static verification passes 38 Python tests, 25 XML parses and `git diff --check`. Next commit/push the repair with context and inspect full CI #310. No APK or device performance result.
+
+
+## 2026-11-29 — Continue integrated brrPlayer work
+
+The user reiterated that the goal is one complete, high-quality offline brrPlayer app, not repeated small APK checkpoints. Their desired design remains Apple TV-inspired with a restrained Liquid Glass layer based on their brrMusic project, local catalogue/artwork, polished video overlay and independent subtitles. The user expects autonomous implementation/debugging and a single installable APK after the complete feature batch and final efficiency/security review. This request does not authorize online metadata: D-039 remains offline-only.
+
+H-060's Macrobenchmark fix `975c831` is on `main`; CI #310 (`46206128266`) fully passed Android 15 37/37, JVM/build/benchmark assembly, Room v1–v5 and privacy gates. The broken `UiObject2.bounds` use was corrected to `getVisibleBounds()`. The run compiles the timing harness but does not measure a device or produce a release APK. The newest signed release remains v0.1.272. Continue focused source-backed improvements on `main`; no APK until integrated completion. User acceptance and OPPO appearance/performance remain pending handset evidence.

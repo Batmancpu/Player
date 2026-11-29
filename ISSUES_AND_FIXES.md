@@ -35,10 +35,10 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 ## Design-time risks
 
 ### R-011 — Glass Lab dock can appear detached or visually weak
-- **Status:** User-reported on the older installed preview; current-source dock refinement and semantics checks pass Android 15 CI. Actual OPPO visual quality remains unverified.
-- **Evidence:** User said the Glass Lab bottom navigation looked broken/floating. No current v0.1.91 screenshot/device reproduction supplied.
-- **Mitigation in current source:** A restrained source-backed surface edge, selected pill and shadow are added. CI #136 passed all 41 Android 15 tests including dock bounds/safe-area, both Glass modes and selected semantics through the accessibility parent chain. This does not establish target-device visual quality or performance.
-- **Next:** review the CI screenshot and obtain actual OPPO visual feedback with the eventual integrated APK.
+- **Status:** User-reported on an older installed build. Current code has the documented brrMusic-derived edge/pill/shadow, dock collapse and reduced-opacity Glass treatment; current Android UI tests and screenshots pass. OPPO appearance remains unverified.
+- **Evidence:** The user reported a floating/broken bottom dock in the Glass Lab. CI #308's synthetic screenshot places the dock above Android gesture navigation; instrumentation also exercises dock bounds, selection and scroll-collapse. Emulator layout cannot prove Reno10 placement or premium visual quality.
+- **Mitigation:** Keep dock anchors inset-aware, expose its selected state, preserve an opaque effects-off fallback and avoid a full-screen fade that masks the dock. The earlier 176dp fade was removed; scroll content reserves clearance and continues to scroll above the dock.
+- **Next:** Include the real library dock in the final signed APK test. Revisit only if the user provides current Reno10 evidence; no device appearance claim is made.
 
 
 ### R-010 — Persisted subtitle sibling identity can become stale

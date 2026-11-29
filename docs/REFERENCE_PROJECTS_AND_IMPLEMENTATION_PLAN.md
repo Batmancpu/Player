@@ -66,8 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-Main `6bcbac7` contains H-059's bounded modal-scroll fallback and H-060's Glass-on/off local-player seek Macrobenchmarks with peak app-memory capture. CI #308 is fully green (37/37 synthetic Android 15 tests, JVM/build/benchmark assembly, Room v1–v5, privacy); its screenshots were reviewed. CI #309 passed Android instrumentation but failed secondary Kotlin compilation because `UiObject2.bounds` was unavailable; the local correction uses the official `getVisibleBounds()` API and awaits full CI retry. This workspace has no Gradle executable or Android SDK. Next: static verification, push the correction on `main`, inspect #310, then continue offline-library/player correctness and final privacy/size/efficiency review before one integrated signed APK. CPH2531 appearance, performance and acceptance remain unverified.
-
+Main is `975c831`. CI #310 (`46206128266`) fully passed Android 15 instrumentation 37/37, JVM/unit verification, CI-only app/Macrobenchmark assembly, exact Room v1–v5 schemas and offline/privacy gates. The H-060 repair replaces unsupported `UiObject2.bounds` with the official `getVisibleBounds()` API and has a source regression contract. H-060 now covers cold/warm startup, Glass-on/off library scroll and video-seek journeys with frame timing and peak process memory. CI compiles but does not run timings; no candidate APK was requested. Static checks pass 38 Python tests, 22 app XML parses and `git diff --check`. Continue the product/accessibility and offline SAF edge-case review, implement the next focused correction, then finish privacy/security/license/size/efficiency review before one integrated signed APK. The CPH2531 appearance, frame times, thermal/battery behavior and user acceptance remain unverified.
 ## Sources
 
 - [AndroidX Media3](https://github.com/androidx/media)
