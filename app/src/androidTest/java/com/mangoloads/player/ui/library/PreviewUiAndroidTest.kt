@@ -418,10 +418,18 @@ class PreviewUiAndroidTest {
     @Test(timeout = 30_000) fun playbackSpeedMenuOffersAccessibleCommonRates() {
         val activity = launch()
         val speed = mutableStateOf(1f)
+        val expanded = mutableStateOf(false)
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme { PlayerSpeedButton(speed.value) { speed.value = it } }
+                    PlayerTheme {
+                        PlayerSpeedButton(
+                            speed = speed.value,
+                            expanded = expanded.value,
+                            onMenuExpandedChange = { expanded.value = it },
+                            onSpeedSelected = { speed.value = it },
+                        )
+                    }
                 }
             }
             click(text("1×"))

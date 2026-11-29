@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — CI #318 exposed speed-popup auto-hide regression
+- CI #318 (`46214655320`, commit `a9d61e7d8ba657faf01ba2ec116b5742ee9e5c3a`) compiled production and ran 36 Android 15 tests; 35 passed. Its real playback journey showed that opening speed did not stop chrome from hiding after the 2.5-second idle timeout. The existing callback/state approach was insufficient.
+- Local fix makes `PlayerSpeedButton` controlled by its parent's expansion state, restores/pins chrome when opened, and rechecks current conditions after the timer to cover a timeout/open race. Updated component preview test to provide the controlled state; added a post-idle screenshot and changed regression assertion order to identify popup dismissal distinctly.
+- Local verification: Python 40/40, Android XML 22/22, `git diff --check`. No Kotlin/Android rerun yet; no APK. Next: push focused fix and handoff records to `main`, inspect CI #319 and after-idle screenshot, repair any failure, then continue offline codec engine and final efficiency/privacy review. Latest signed release remains v0.1.272. CPH2531 performance, appearance and acceptance are still pending.
+
 ## 2026-11-28 — CI #288 found and corrected resume-test import
 - Continue Watching source/docs are on remote `main` at `723f23d4f0464e50a084cf31d194f6d95f311196`. CI #288 (`46181059135`) compiled production/KSP and stopped at Android-test compilation: the new completion-key removal assertion referenced `Context.MODE_PRIVATE` without importing `android.content.Context`. No Android tests or screenshots ran; dependent unit/build/privacy gate was skipped.
 - Added the missing import and recorded the exact failure in `DEVELOPMENT_LOG.md`/H-039. Python 24/24 and `git diff --check` pass. Next: publish the correction/context to main and inspect full CI #289. No APK.

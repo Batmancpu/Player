@@ -411,8 +411,9 @@ class LocalPlaybackAndroidTest {
             assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
             captureSyntheticScreenshot("player-speed-menu-glass")
             SystemClock.sleep(3_000)
-            assertTrue("Open speed menu prevents player chrome from auto-hiding", awaitText("Synthetic feature", true, 1_000))
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
+            captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
+            assertTrue("Open speed menu prevents player chrome from auto-hiding", awaitText("Synthetic feature", true, 1_000))
             var speedOption = awaitNode { it.text?.toString() == "1.25×" }
             while (!speedOption.isClickable && speedOption.parent != null) speedOption = checkNotNull(speedOption.parent)
             assertTrue("Playback speed can be selected after the idle interval", speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))

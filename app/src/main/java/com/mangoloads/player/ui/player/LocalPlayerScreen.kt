@@ -205,7 +205,14 @@ internal fun LocalPlayerScreen(
             !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN
         ) {
             delay(PLAYER_CHROME_AUTO_HIDE_MS)
-            controlsVisible = false
+            // Recheck current state after the delay. A popup can open at the same
+            // time the previous idle timer expires, before its cancellation is
+            // observed by the composition.
+            if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
+                !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN
+            ) {
+                controlsVisible = false
+            }
         }
     }
     CompositionLocalProvider(
@@ -304,11 +311,18 @@ internal fun LocalPlayerScreen(
                         Spacer(Modifier.weight(1f))
                         PlayerSpeedButton(
                             speed = playbackSpeed,
+                            expanded = speedMenuExpanded,
                             onSpeedSelected = { speed ->
                                 player.setPlaybackParameters(PlaybackParameters(speed))
                                 chromeInteractionEpoch++
                             },
-                            onMenuExpandedChange = { speedMenuExpanded = it },
+                            onMenuExpandedChange = { expanded ->
+                                speedMenuExpanded = expanded
+                                if (expanded) {
+                                    controlsVisible = true
+                                    chromeInteractionEpoch++
+                                }
+                            },
                         )
                     }
                 }
@@ -571,24 +585,20 @@ internal fun playbackResumeCheckpoint(
 @Composable
 internal fun PlayerSpeedButton(
     speed: Float,
+    expanded: Boolean = false,
     onMenuExpandedChange: (Boolean) -> Unit = {},
     onSpeedSelected: (Float) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
     val currentSpeed = formatPlayerSpeed(speed)
     val description = stringResource(R.string.player_speed_accessibility, currentSpeed)
     Box {
-        TextButton(onClick = {
-            expanded = true
-            onMenuExpandedChange(true)
-        }, modifier = Modifier.semantics { contentDescription = description }) {
+        TextButton(onClick = { onMenuExpandedChange(true) }, modifier = Modifier.semantics { contentDescription = description }) {
             Text(currentSpeed, color = Color.White)
         }
         val menuShape = RoundedCornerShape(18.dp)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = {
-                expanded = false
                 onMenuExpandedChange(false)
             },
             modifier = Modifier.liquidGlassOrFallback(
@@ -614,7 +624,6 @@ internal fun PlayerSpeedButton(
                         )
                     },
                     onClick = {
-                        expanded = false
                         onMenuExpandedChange(false)
                         onSpeedSelected(option)
                     },

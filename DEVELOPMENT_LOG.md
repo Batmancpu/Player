@@ -2,6 +2,12 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — CI #318 found active-player speed popup auto-hide bug
+
+CI #318 (`46214655320`, source `a9d61e7d8ba657faf01ba2ec116b5742ee9e5c3a`) compiled production and ran 36 Android 15 tests; 35 passed. `playerOverlayFollowsTransportControllerVisibility` failed after opening the playback-speed menu, waiting three seconds and finding the title chrome hidden. This confirms H-064 was a real behavior defect. The uploaded screenshot shows the popup at opening; no after-idle capture existed, and the R8/JVM/schema/privacy job was skipped.
+
+The local repair makes speed-menu expansion controlled by the parent player screen so auto-hide and popup visibility share one source of truth. Opening explicitly restores and pins chrome; the timeout rechecks current state after its delay to avoid a stale timeout racing a popup click. Preview coverage now supplies controlled menu state, and the playback regression checks menu visibility before title chrome and captures an after-idle synthetic screenshot. Local verification passes 40/40 Python contracts, 22 Android XML parses and `git diff --check`. Android/Kotlin behavior is unverified until CI #319. Next: push the focused repair/context to `main`, inspect CI #319 logs and after-idle screenshot, correct remaining findings, then continue the offline playback-engine/license/size review. No APK; latest signed release remains v0.1.272.
+
 ## 2026-11-14 — Project bootstrap and source reconnaissance
 
 ### User goal captured
