@@ -349,6 +349,8 @@ class LocalPlaybackAndroidTest {
     }
 
     @Test(timeout = 45_000) fun playerOverlayFollowsTransportControllerVisibility() {
+        val uiSettings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val originalGlassEnabled = uiSettings.glassEnabled()
         val fixture = File(context.cacheDir, "synthetic-player-overlay.mp4")
         instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use { output -> input.copyTo(output) } }
         SyntheticSafProvider.reset()
@@ -359,6 +361,7 @@ class LocalPlaybackAndroidTest {
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         try {
             instrumentation.runOnMainSync {
+                uiSettings.setGlassEnabled(true)
                 activity.setContent {
                     PlayerTheme {
                         LocalPlayerScreen(
@@ -398,6 +401,21 @@ class LocalPlaybackAndroidTest {
             assertTrue("Video surface exposes an accessible tap action", videoSurface.isClickable)
             assertTrue("Activating the video surface restores player controls", videoSurface.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Touching the video restores the header", awaitText("Synthetic feature", true, 4_000))
+            val speedDescription = context.getString(
+                com.mangoloads.player.R.string.player_speed_accessibility,
+                "1×",
+            )
+            var speedControl = awaitNode { it.contentDescription?.toString() == speedDescription }
+            while (!speedControl.isClickable && speedControl.parent != null) speedControl = checkNotNull(speedControl.parent)
+            assertTrue("Playback speed menu opens accessibly", speedControl.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
+            captureSyntheticScreenshot("player-speed-menu-glass")
+            SystemClock.sleep(3_000)
+            assertTrue("Open speed menu prevents player chrome from auto-hiding", awaitText("Synthetic feature", true, 1_000))
+            assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
+            var speedOption = awaitNode { it.text?.toString() == "1.25×" }
+            while (!speedOption.isClickable && speedOption.parent != null) speedOption = checkNotNull(speedOption.parent)
+            assertTrue("Playback speed can be selected after the idle interval", speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Full-screen action is reachable", awaitText("Full screen", true, 2_000))
             fun findLabel(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                 if (current == null) return null
@@ -412,6 +430,7 @@ class LocalPlaybackAndroidTest {
             assertTrue("Full-screen state changes after activating the player control", fullScreen.value)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+            uiSettings.setGlassEnabled(originalGlassEnabled)
             SyntheticSafProvider.playbackFile = null
             fixture.delete()
         }

@@ -120,11 +120,12 @@ class PreviewUiAndroidTest {
 
     private fun hasSelectedSemanticsOnLabelOrParent(value: String): Boolean {
         var selected = false
+        val selectedState = context.getString(com.mangoloads.player.R.string.nav_item_selected)
         fun visit(node: AccessibilityNodeInfo) {
             if (node.text?.toString() == value || node.contentDescription?.toString() == value) {
                 var ancestor: AccessibilityNodeInfo? = node
                 repeat(8) {
-                    if (ancestor?.isSelected == true || ancestor?.stateDescription?.toString() == "Selected") selected = true
+                    if (ancestor?.isSelected == true || ancestor?.stateDescription?.toString() == selectedState) selected = true
                     ancestor = ancestor?.parent
                 }
             }
@@ -424,12 +425,10 @@ class PreviewUiAndroidTest {
                 }
             }
             click(text("1×"))
-            val selectedDefault = awaitNode {
-                it.text?.toString() == "1×" &&
-                    (it.isSelected || it.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected))
-            }
-            assertTrue("Current speed is announced as selected", selectedDefault.isSelected ||
-                selectedDefault.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected))
+            assertTrue(
+                "Current speed is announced as selected on the menu item or its merged accessibility node",
+                awaitCondition(2_000) { hasSelectedSemanticsOnLabelOrParent("1×") },
+            )
             assertNotNull("Speed options appear after opening the control", awaitNode { it.text?.toString() == "1.25×" })
             captureSyntheticScreenshot("player-speed-menu")
             click(text("1.5×"))

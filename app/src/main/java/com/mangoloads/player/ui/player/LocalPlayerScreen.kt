@@ -83,6 +83,7 @@ internal fun LocalPlayerScreen(
     var trackPickerType by remember(target.uri) { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
     var playbackSpeed by remember(target.uri) { mutableFloatStateOf(1f) }
     var controlsVisible by remember(target.uri) { mutableStateOf(true) }
+    var speedMenuExpanded by remember(target.uri) { mutableStateOf(false) }
     var hasRenderedFirstFrame by remember(target.uri) { mutableStateOf(false) }
     val glassSource = if (glassEnabled && controlsVisible && isGlassSupported()) {
         Modifier.snapshotBackdropSource(playerBackdrop)
@@ -199,8 +200,10 @@ internal fun LocalPlayerScreen(
             ?: return@LaunchedEffect
         copyVideoFrameForGlass(surface)?.let(playerBackdrop::showStill)
     }
-    LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing, captionSettingsVisible, trackPickerType, chromeInteractionEpoch) {
-        if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible && trackPickerType == C.TRACK_TYPE_UNKNOWN) {
+    LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing, captionSettingsVisible, trackPickerType, speedMenuExpanded, chromeInteractionEpoch) {
+        if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
+            !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN
+        ) {
             delay(PLAYER_CHROME_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -299,10 +302,14 @@ internal fun LocalPlayerScreen(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        PlayerSpeedButton(playbackSpeed) { speed ->
-                            player.setPlaybackParameters(PlaybackParameters(speed))
-                            chromeInteractionEpoch++
-                        }
+                        PlayerSpeedButton(
+                            speed = playbackSpeed,
+                            onSpeedSelected = { speed ->
+                                player.setPlaybackParameters(PlaybackParameters(speed))
+                                chromeInteractionEpoch++
+                            },
+                            onMenuExpandedChange = { speedMenuExpanded = it },
+                        )
                     }
                 }
             }
@@ -562,18 +569,28 @@ internal fun playbackResumeCheckpoint(
 
 
 @Composable
-internal fun PlayerSpeedButton(speed: Float, onSpeedSelected: (Float) -> Unit) {
+internal fun PlayerSpeedButton(
+    speed: Float,
+    onSpeedSelected: (Float) -> Unit,
+    onMenuExpandedChange: (Boolean) -> Unit = {},
+) {
     var expanded by remember { mutableStateOf(false) }
     val currentSpeed = formatPlayerSpeed(speed)
     val description = stringResource(R.string.player_speed_accessibility, currentSpeed)
     Box {
-        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
+        TextButton(onClick = {
+            expanded = true
+            onMenuExpandedChange(true)
+        }, modifier = Modifier.semantics { contentDescription = description }) {
             Text(currentSpeed, color = Color.White)
         }
         val menuShape = RoundedCornerShape(18.dp)
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = {
+                expanded = false
+                onMenuExpandedChange(false)
+            },
             modifier = Modifier.liquidGlassOrFallback(
                 menuShape,
                 surfaceTint = Color.Black.copy(alpha = .30f),
@@ -596,7 +613,11 @@ internal fun PlayerSpeedButton(speed: Float, onSpeedSelected: (Float) -> Unit) {
                             color = if (isSelected) Color.White else Color.White.copy(alpha = .82f),
                         )
                     },
-                    onClick = { expanded = false; onSpeedSelected(option) },
+                    onClick = {
+                        expanded = false
+                        onMenuExpandedChange(false)
+                        onSpeedSelected(option)
+                    },
                     modifier = Modifier.semantics {
                         selected = isSelected
                         stateDescription = if (isSelected) selectedState else unselectedState

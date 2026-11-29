@@ -27,7 +27,7 @@
 
 ## Current local batch and next exact action
 
-CI #315 is fully green across Android instrumentation, R8 startup, JVM/build/benchmark assembly, Room v1–v5 and privacy. The current uncommitted player-menu change applies the bounded Glass treatment with a readable solid fallback to playback-speed options, announces the selected rate, and captures a synthetic menu screenshot. Its Android/Kotlin behavior is pending CI. Next: commit the player-menu batch and context on `main`, inspect the full CI result/artifact, and continue the remaining integrated polish/security/efficiency review. No new APK; signed v0.1.272 remains current. Actual CPH2531 testing is intentionally deferred until the final integrated APK.
+CI #315 is fully green across Android instrumentation, R8 startup, JVM/build/benchmark assembly, Room v1–v5 and privacy. CI #316 compiled `a55036d` but failed one test assertion because it searched for selected state on the speed-label Text node rather than the menu item's merged semantics/ancestor. The test now uses the existing ancestor-aware helper. A local H-064 change pauses the 2.5-second player idle timer while the speed popup is open; its integration regression waits three seconds, confirms overlay/popup persistence, then selects a rate, and captures a Glass-enabled synthetic screen. This batch is uncommitted and unverified. Next: push the correction plus updated context to `main`, inspect full CI/screenshots, fix failures, and continue the integrated polish/security/efficiency review. No APK; signed v0.1.272 remains current. CPH2531 testing awaits the final integrated APK.
 
 ## Historical CI chronology
 ## CI #255–#258 history
