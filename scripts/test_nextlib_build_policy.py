@@ -136,6 +136,12 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('content://com.mangoloads.player.synthetic/video', android_test)
         self.assertIn("bundledFfmpegDecodesLegacyXvidAndLocalSidecarFromSelectedContentUri", android_test)
         self.assertIn("Synthetic Xvid sidecar caption", android_test)
+        start = android_test.index("fun bundledFfmpegDecodesLegacyXvidAndLocalSidecarFromSelectedContentUri")
+        end = android_test.index("\n    @Test", start)
+        legacy_test = android_test[start:end]
+        self.assertNotIn("engineReference.get().player.playbackState", legacy_test)
+        self.assertIn("onPlaybackStateChanged(state: Int)", legacy_test)
+        self.assertIn("tracksSnapshot.set(tracks)", legacy_test)
 
     def test_network_protocols_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "enable only file and pipe"):

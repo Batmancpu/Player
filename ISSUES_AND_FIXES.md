@@ -1031,3 +1031,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Fix:** `LocalPlayerScreen` now offers an optional internal controller-visibility callback with a no-op default. The Android regression observes the actual `controlsVisible` state when the speed menu is open. Existing accessibility checks continue to cover rendered buttons and header behavior; screenshot captures remain available for visual inspection. The product's visibility logic is unchanged by the callback.
 - **Verification:** New assertion awaits fresh CI; #327 passed 37/39 Android tests and generated screenshots before stopping. No APK/release. Actual Reno10 Glass rendering is unmeasured.
 - **Next:** Check both the callback transition and popup controls in the next full Android run, inspect the synthetic screenshots, and continue remaining integrated QA.
+
+
+## 2026-11-29 — H-075: Legacy AVI test hid playback outcome with a wrong-thread diagnostic
+
+- **Evidence:** CI #328 (46230848226, commit 4810694) ran 39 Android 15 tests; 38 passed. The Xvid test's timeout assertion accessed ExoPlayer.playbackState and currentTracks from the JUnit timeout thread. Media3 threw Player is accessed on the wrong thread, preventing the assertion from showing whether a first frame or decoder error occurred. This is a test-harness failure and is not evidence by itself that production decoding failed.
+- **Scope:** Synthetic local AVI/SRT integration diagnostics only. No production playback, storage, player threading or permission changes.
+- **Fix:** Capture playback state/tracks/decoder mode in callbacks on the player's application looper; read only atomic snapshots from the test thread. Wait for the supported local subtitle track separately from the video first-frame event.
+- **Verification:** CI #329 (46231857466) was already running the earlier version of this test at time of correction and cannot verify the fix. Python 57/57, Android XML 24/24, Python compilation, shell syntax and diff hygiene pass; Android SDK/Gradle are absent from this environment. No APK/release was produced. v0.1.272 remains latest.
+- **Next:** Push the correction, inspect the next complete Android run and its captured failure details, then repair any genuine decoder/SRT issue. Continue downstream optimized build, JVM/Room, manifest, offline, native notices and size gates before final signing.

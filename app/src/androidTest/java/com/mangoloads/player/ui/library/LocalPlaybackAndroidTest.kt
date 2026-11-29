@@ -14,6 +14,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -477,9 +478,13 @@ class LocalPlaybackAndroidTest {
             "1\n00:00:00,000 --> 00:00:03,000\nSynthetic Xvid sidecar caption\n".toByteArray()
         val firstFrame = CountDownLatch(1)
         val videoTrack = CountDownLatch(1)
+        val subtitleTrack = CountDownLatch(1)
         val subtitleCue = AtomicReference<CountDownLatch?>(null)
         val failure = AtomicReference<String?>()
         val engineReference = AtomicReference<LocalPlaybackEngine>()
+        val playbackState = AtomicReference(Player.STATE_IDLE)
+        val tracksSnapshot = AtomicReference(Tracks.EMPTY)
+        val decoderMode = AtomicReference<DecoderMode?>(null)
         val mediaItem = createLocalMediaItem(
             LocalPlaybackTarget(
                 tree = "synthetic-tree",
@@ -509,9 +514,17 @@ class LocalPlaybackAndroidTest {
                 player.volume = 0f
                 activity.setContentView(PlayerView(activity).apply { this.player = player })
                 player.addListener(object : Player.Listener {
-                    override fun onRenderedFirstFrame() { firstFrame.countDown() }
+                    override fun onRenderedFirstFrame() {
+                        playbackState.set(player.playbackState)
+                        tracksSnapshot.set(player.currentTracks)
+                        decoderMode.set(engine.decoderManager.activeVideoMode)
+                        firstFrame.countDown()
+                    }
+                    override fun onPlaybackStateChanged(state: Int) { playbackState.set(state) }
                     override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                        tracksSnapshot.set(tracks)
                         if (hasSupportedTrackType(tracks, C.TRACK_TYPE_VIDEO)) videoTrack.countDown()
+                        if (tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSupported }) subtitleTrack.countDown()
                     }
                     override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                         if (cueGroup.cues.any { it.text?.contains("Synthetic Xvid sidecar caption") == true }) {
@@ -534,21 +547,22 @@ class LocalPlaybackAndroidTest {
             val trackFound = videoTrack.await(1, TimeUnit.SECONDS)
             assertTrue(
                 "Bundled FFmpeg should demux and decode Xvid/MPEG-4 from selected content URI " +
-                    "(track=$trackFound, state=${engineReference.get().player.playbackState}, " +
-                    "tracks=${engineReference.get().player.currentTracks.groups}, error=${failure.get()})",
+                    "(track=$trackFound, state=${playbackState.get()}, " +
+                    "tracks=${tracksSnapshot.get().groups}, error=${failure.get()})",
                 rendered,
             )
             assertNull(failure.get())
-            assertEquals(DecoderMode.FFMPEG, engineReference.get().decoderManager.activeVideoMode)
-            val player = engineReference.get().player
-            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(player.currentTracks, C.TRACK_TYPE_VIDEO))
-            val subtitleGroup = player.currentTracks.groups.firstOrNull {
+            assertEquals(DecoderMode.FFMPEG, decoderMode.get())
+            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(tracksSnapshot.get(), C.TRACK_TYPE_VIDEO))
+            assertTrue("Legacy FFmpeg source should expose its local SRT sidecar track", subtitleTrack.await(5, TimeUnit.SECONDS))
+            val subtitleGroup = tracksSnapshot.get().groups.firstOrNull {
                 it.type == C.TRACK_TYPE_TEXT && it.isSupported
             }
             assertNotNull("Legacy FFmpeg source should merge a local SRT sidecar track", subtitleGroup)
             val cue = CountDownLatch(1)
             subtitleCue.set(cue)
             instrumentation.runOnMainSync {
+                val player = checkNotNull(engineReference.get()).player
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .setOverrideForType(TrackSelectionOverride(checkNotNull(subtitleGroup).mediaTrackGroup, listOf(0)))
@@ -558,7 +572,7 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue(
                 "Legacy FFmpeg source should decode its selected local SRT cue " +
-                    "(state=${player.playbackState}, tracks=${player.currentTracks.groups}, error=${failure.get()})",
+                    "(state=${playbackState.get()}, tracks=${tracksSnapshot.get().groups}, error=${failure.get()})",
                 cue.await(5, TimeUnit.SECONDS),
             )
             assertNull(failure.get())

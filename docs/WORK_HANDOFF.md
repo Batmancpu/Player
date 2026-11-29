@@ -4,11 +4,11 @@
 
 ## Live repository and release state
 
-- `main` currently contains commit `4810694` (`fix(player): demux legacy local containers`). The latest signed Release remains v0.1.272 / versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. The app is a separate package from legacy `com.batmancpu.player`.
-- CI #327 (`46228858353`, commit `70c8a54`) built the native decoder and app, then ran 39 Android 15 tests: 37 passed and two failed. It did **not** run the downstream R8, Room/JVM, privacy, license, size or signing gates and produced no Release APK. CI #328 (`46230848226`) is running against commit `4810694` and does not include the just-added legacy-sidecar-caption assertion.
-- Failure 1 exposed an actual AVI playback gap: the bundled Xvid decoder was present, but legacy AVI still went through Media3's standard extractor. Local changes now label AVI/DIVX/ASF/WMV/FLV items, route only those MIME types through the pinned NextLib `FfmpegMediaSourceFactory`, and keep all reads on `ContentDataSource` with the same SAF URI. Normal MP4/MKV/WebM/MOV continue through Media3. Scanner, artwork and same-parent subtitle matching recognize those extensions. The Xvid synthetic SAF test now asserts that the fixture carries `video/x-msvideo`, reports a supported video track and renders its first frame; it also selects and decodes a synthetic local SRT cue through the legacy source.
-- Failure 2 was H-072's popup-window query false negative. `UiAutomation.windows` also missed the Compose title behind a popup, while the captured image showed the title and transport. The local regression uses an optional callback to assert actual Compose `controlsVisible` state directly; normal UI behavior is unchanged.
-- The Xvid follow-up attaches a local SRT sidecar, selects its supported track and waits for the expected cue; its renamed test is included in the source-contract verifier. Local checks: Python 57/57, 24 Android XML files, Python compilation, smoke script syntax and `git diff --check` pass. CI #328 is still running on its fixed commit; the new SRT assertion awaits a subsequent CI. No signed APK has been produced from this batch.
+- main is at ee4c7cd (test(player): verify captions on legacy AVI). Latest signed Release remains v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. The separate com.batmancpu.player legacy app remains untouched.
+- CI #327 compiled app/native code and passed 37/39 Android 15 tests, exposing a missing AVI demux route and a popup accessibility false negative. Commit 4810694 routes only AVI/DIVX/ASF/WMV/FLV through pinned NextLib's offline FfmpegMediaSourceFactory over the same read-only SAF ContentDataSource; ordinary containers stay on Media3. CI #328 completed with 38/39 tests.
+- CI #328's single remaining failure was in test diagnostics: the Xvid first-frame timeout message read ExoPlayer.playbackState from the JUnit timeout thread, which threw before reporting the actual decoder/error snapshot. The subsequent CI #329 checks the SRT-through-AVI revision but includes that same unsafe read.
+- Local correction now records playback state, current tracks and decoder mode on player callbacks, keeps timeout diagnostics on snapshots, and waits for the local SRT track separately. The SRT fixture verifies track exposure, selection and cue through the legacy extractor; it does not upload or alter any media.
+- Local verification passes Python 57/57, 24 Android XML parses, Python compilation, shell syntax and diff hygiene. No Android compile for it yet, no signed APK from this batch, and #327/#328 stopped before downstream R8/Room/JVM/privacy/license/size/signing gates. Continue until a fresh full CI is green and the integrated audit passes; publish exactly one higher-version signed APK at the end.
 
 ## Fixed product and release boundaries
 
@@ -19,10 +19,10 @@
 
 ## Exact next actions
 
-1. Inspect CI #328 and its screenshots, fix any source/test findings, then record its exact result.
-2. Commit the SRT-over-legacy-source regression and current context directly to `main`; inspect the resulting full Android/native/R8/JVM/Room/manifest/license/size/screenshot gates. Fix every confirmed failure before any signing trigger.
-3. Continue the remaining integrated feature and final privacy/security/dependency/size/efficiency audit. Ordinary commits must not publish an installable APK. Trigger exactly one higher-version signed Release after the integrated app is ready; inspect the package identity, certificate, APK hash, manifest, notices, install and launch gates before sharing the download.
-4. Give the user a short CPH2531 checklist with that Release. Record actual phone acceptance and measurements only if/when the user reports them; do not block independent engineering on routine phone checks.
+1. Run the local source/privacy/XML/workflow/shell checks and push the player-looper snapshot fix directly to main.
+2. Inspect CI #329 and the fresh run from the correction; diagnose playback failures from the new error/state snapshots and fix the actual cause. Inspect screenshots and all downstream R8, Room/JVM, privacy, license and APK-size checks.
+3. Continue the final integrated feature, privacy, dependency, size and efficiency review. Do not publish intermediate install APKs. Trigger exactly one higher-version signed Release after all gates are green; verify package, signer, hash, manifest, notices and launch.
+4. Give the user the Release URL and a concise CPH2531 checklist. Record device acceptance/performance only after the user's real report.
 
 ## Product and release constraints
 

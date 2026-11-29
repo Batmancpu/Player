@@ -2,6 +2,14 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Repair player-thread access in the legacy AVI regression
+
+CI #328 (run 46230848226, commit 4810694) completed 38/39 Android 15 instrumentation tests. The AVI timeout assertion attempted to read ExoPlayer state on JUnit's timeout thread; Media3 rejected the wrong-thread call, hiding the actual first-frame outcome and any decoder error. CI #329 (run 46231857466) is exercising the caption-through-AVI test as it existed before this correction.
+
+The regression now captures playback state, tracks and decoder mode from callbacks on the player's application looper, reports only atomic snapshots from the test thread, and waits independently for the local subtitle track. A Python source-contract test rejects the prior unsafe diagnostic and requires the snapshots. No production playback behavior changed.
+
+Verification: Python 57/57, all 24 Android XML files parsed, Python compilation, shell syntax and git diff hygiene pass. Android/Kotlin compile/runtime is not available locally because this workspace has no Android SDK or Gradle; CI #329 is still in progress on the earlier test source. Next: commit/push this correction, inspect #329, then verify it on a fresh full Android run and repair the actual frame/caption result. No APK or Release has been produced; v0.1.272 remains latest. Reno10 behavior, thermals, battery and acceptance remain unverified.
+
 ## 2026-11-29 — CI #327 decoder-routing and popup-state corrections (pending Android verification)
 
 CI #327 (`46228858353`, source `70c8a54`) proved native build and production compilation, then ran 39 Android 15 instrumentation tests: 37 passed. The Xvid synthetic AVI timed out without an error because brrPlayer had enabled the MPEG-4 Part 2 software decoder but was still using Media3's ordinary container extractor. Codec availability and container demuxing are separate; no first frame means the previous support claim was not yet demonstrated. The other failing test tried both the active accessibility root and `UiAutomation.windows` to confirm the player header underneath a Compose speed popup. The captured image shows the title/transport rendered, while those accessibility roots omit them, so the query still was not a trustworthy oracle.
