@@ -4,8 +4,13 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 
 ## 2026-11-29 — H-067: NextLib requires newer Gradle than CI
 - **Evidence:** CI #322 (`46222647312`, source `030a7d5`) failed during composite-build configuration after the source anchor passed. Pinned NextLib applies Android Gradle Plugin 9.5.1, which rejected CI Gradle 9.5.1 and requires 9.6.0. App code and instrumentation never compiled.
-- **Fix:** Update the Gradle setup in both workflow jobs to 9.6.0 and add a source regression asserting the CI toolchain meets the pinned module AGP minimum.
-- **Status:** Fix in working tree; static suite pending rerun and Android verification pending fresh CI. No APK or runtime result from #322. Next: push and validate complete native/Android pipeline.
+- **Fix:** Both CI jobs now use Gradle 9.6.0, which cleared the minimum-version check in CI #323.
+- **Status:** Gradle compatibility is fixed. The subsequent dependency-resolution step exposed a separate included-build AGP version conflict, tracked in H-068. #323 did not compile app code or run tests; no APK/runtime result.
+
+## 2026-11-29 — H-068: Align included NextLib AGP with the root build
+- **Evidence:** CI #323 (`46223139647`, source `7389291`) failed resolving `nextlib-media3ext`: the root build uses AGP 9.3.1, while the included source build requested 9.5.1. Gradle explicitly disallows both Android Gradle Plugin versions in one build. No Kotlin/NDK compilation, instrumentation, R8 smoke or second verification job ran.
+- **Fix:** Keep the reviewed submodule pin intact and patch only its generated catalog copy to the single AGP version extracted from both root app and benchmark declarations. Bump the generated-copy signature; fail if the exact upstream `agp = "9.5.1"` anchor or root declarations drift. CI now verifies generated catalog/root alignment.
+- **Status:** Local Python 53/53, XML 22/22, Python compilation, YAML parse and diff checks pass. Android/Gradle verification pending a fresh CI run. No APK. Next: commit/push on `main`, inspect full Android/native/privacy/license/size checks, then repair any concrete failure.
 
 ## 2026-11-29 — H-066: exact NextLib TLS-removal patch anchor
 - **Evidence:** CI #321 (`46221788703`, commit `cc5415b`) failed before compilation at `settings.gradle.kts`: the generated-source patch expected the mbedTLS CMake command to use an unquoted directory variable, while pinned upstream quotes it. This is a build integration defect, not a native decoder/runtime failure.

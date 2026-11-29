@@ -2,6 +2,14 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Align the generated NextLib build with the app AGP
+
+CI #323 (`46223139647`, source `7389291`) passed checkout, toolchain setup, synthetic-device startup and fixture generation, then failed while resolving the app's Android-test classpath. Gradle reported two Android Gradle Plugin versions in the same build: app/benchmark root `9.3.1`, versus the included NextLib composite build `9.5.1`. No app Kotlin/native compile, instrumentation, optimized launch, second-job verification or package-size result came from #323.
+
+Keep the pinned upstream submodule unchanged. The content-addressed generated copy now rewrites its single pinned `agp = "9.5.1"` catalog entry to the one version declared identically for the root app and benchmark plugins. The patch signature was bumped, and Gradle fails early if either the root plugin declarations disagree or the pinned catalog anchor drifts. The generated-source CI verifier now checks that the catalog actually matches the root script, with valid/mismatching fixture coverage.
+
+Verification: Python 53/53, Android XML 22/22, Python compilation, CI YAML parse and `git diff --check` pass. Android/Gradle integration is unverified until a fresh CI run. No APK was produced; v0.1.272/versionCode 272 remains latest. Next: update all current handoff records, commit/push this fix directly on `main`, inspect full Android/native/R8/privacy/license/size CI and repair the next concrete failure.
+
 ## 2026-11-29 — Align CI with NextLib Android Gradle Plugin
 
 CI #322 (`46222647312`, commit `030a7d5`) passed source checkout, toolchain setup and synthetic Android 15 startup, then failed at Gradle configuration before app compilation. The pinned NextLib source applies Android Gradle Plugin 9.5.1, whose explicit minimum is Gradle 9.6.0; the workflow installed Gradle 9.5.1. Updated both CI jobs to 9.6.0 and added a Python regression that ties the checked-in upstream AGP version to both workflow toolchain declarations.

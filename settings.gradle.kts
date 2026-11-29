@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v1-ffmpeg-9.0.3-offline"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v2-ffmpeg-9.0.3-offline-agp-alignment"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -98,6 +98,27 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
         "",
         "unused TLS dependency removal",
     )
+
+    val rootBuildScript = file("build.gradle.kts")
+    val rootAgpMatches = Regex(
+        """id\("(com\.android\.(?:application|test))"\)\s+version\s+"([^"]+)"\s+apply false""",
+    ).findAll(rootBuildScript.readText()).toList()
+    val rootAgpDeclarations = rootAgpMatches.associate { it.groupValues[1] to it.groupValues[2] }
+    if (rootAgpMatches.size != 2 ||
+        rootAgpDeclarations.keys != setOf("com.android.application", "com.android.test") ||
+        rootAgpDeclarations.values.distinct().size != 1
+    ) {
+        throw GradleException("Root app and benchmark must declare one matching Android Gradle Plugin version")
+    }
+    val rootAgpVersion = rootAgpDeclarations.getValue("com.android.application")
+    val nextlibVersionsCatalog = File(nextlibBuild, "gradle/libs.versions.toml")
+    var versionsCatalog = nextlibVersionsCatalog.readText()
+    val upstreamAgpLine = "agp = \"9.5.1\""
+    if (versionsCatalog.lineSequence().count { it == upstreamAgpLine } != 1) {
+        throw GradleException("Pinned NextLib Android Gradle Plugin version changed; review its build before patching")
+    }
+    versionsCatalog = versionsCatalog.replace(upstreamAgpLine, "agp = \"$rootAgpVersion\"")
+    nextlibVersionsCatalog.writeText(versionsCatalog)
 
     setupScript.writeText(setup)
     nextlibMarker.writeText(nextlibSignature)

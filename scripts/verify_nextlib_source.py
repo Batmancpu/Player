@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail if the generated NextLib source build can enable network protocols."""
+"""Verify generated NextLib source is offline and shares the root AGP version."""
 
 from pathlib import Path
+import re
 import sys
 
 
@@ -35,16 +36,44 @@ def validate_setup_script(path: Path) -> None:
         raise ValueError("NextLib FFmpeg must enable only file and pipe protocols; found: " + repr(enabled_protocols))
 
 
+def validate_android_plugin_alignment(catalog_path: Path, root_build_path: Path) -> None:
+    if not catalog_path.is_file():
+        raise ValueError(f"Generated NextLib version catalog does not exist: {catalog_path}")
+    if not root_build_path.is_file():
+        raise ValueError(f"Root Gradle build script does not exist: {root_build_path}")
+
+    catalog_versions = re.findall(r'(?m)^agp = "([^"]+)"$', catalog_path.read_text(encoding="utf-8"))
+    root_declarations = re.findall(
+        r'id\("(com\.android\.(?:application|test))"\)\s+version\s+"([^"]+)"\s+apply false',
+        root_build_path.read_text(encoding="utf-8"),
+    )
+    root_versions = dict(root_declarations)
+    if (len(root_declarations) != 2 or
+            set(root_versions) != {"com.android.application", "com.android.test"} or
+            len(set(root_versions.values())) != 1):
+        raise ValueError("Root app and benchmark must declare one matching Android Gradle Plugin version")
+    if len(catalog_versions) != 1 or catalog_versions[0] != root_versions["com.android.application"]:
+        raise ValueError(
+            "Generated NextLib Android Gradle Plugin must match the root build: "
+            f"catalog={catalog_versions!r}, root={root_versions!r}"
+        )
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
-        print(f"Usage: {Path(sys.argv[0]).name} GENERATED_NEXTLIB_FFMPEG_SETUP", file=sys.stderr)
+    if len(sys.argv) != 4:
+        print(
+            f"Usage: {Path(sys.argv[0]).name} GENERATED_NEXTLIB_FFMPEG_SETUP "
+            "GENERATED_NEXTLIB_VERSION_CATALOG ROOT_BUILD_GRADLE_KTS",
+            file=sys.stderr,
+        )
         return 2
     try:
         validate_setup_script(Path(sys.argv[1]))
+        validate_android_plugin_alignment(Path(sys.argv[2]), Path(sys.argv[3]))
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
-    print("Verified generated NextLib source uses FFmpeg 9.0.3 with network protocols disabled")
+    print("Verified generated NextLib source is offline and uses the root Android Gradle Plugin version")
     return 0
 
 

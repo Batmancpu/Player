@@ -1,5 +1,6 @@
 import pathlib
 import subprocess
+import tempfile
 import unittest
 
 from verify_nextlib_source import validate_setup_script
@@ -44,6 +45,9 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             "The patch anchor must match the exact pinned upstream script",
         )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
+        self.assertIn('brrplayer-nextlib-policy-v2-ffmpeg-9.0.3-offline-agp-alignment', settings)
+        self.assertIn('"agp = \\"9.5.1\\""', settings)
+        self.assertIn('versionsCatalog.replace(upstreamAgpLine, "agp = \\"$rootAgpVersion\\"")', settings)
         self.assertIn('implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")', app_build)
         self.assertEqual(workflow.count("submodules: recursive"), 2)
         self.assertEqual(workflow.count("Install Android SDK package CLI required by NextLib's source build"), 2)
@@ -51,6 +55,39 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('agp = "9.5.1"', upstream_versions)
         self.assertIn("Set up Gradle 9.6.0", workflow)
         self.assertEqual(workflow.count("gradle-version: '9.6.0'"), 2)
+        self.assertIn(".gradle/nextlib-patched/gradle/libs.versions.toml", workflow)
+        self.assertIn("build.gradle.kts", workflow)
+
+    def test_generated_catalog_and_root_android_plugins_must_align(self):
+        from verify_nextlib_source import validate_android_plugin_alignment
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = pathlib.Path(temporary_directory) / "build.gradle.kts"
+            catalog = pathlib.Path(temporary_directory) / "libs.versions.toml"
+            root.write_text(
+                'plugins {\n'
+                '    id("com.android.application") version "9.3.1" apply false\n'
+                '    id("com.android.test") version "9.3.1" apply false\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            catalog.write_text('[versions]\nagp = "9.3.1"\n', encoding="utf-8")
+            validate_android_plugin_alignment(catalog, root)
+
+            catalog.write_text('[versions]\nagp = "9.5.1"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must match the root build"):
+                validate_android_plugin_alignment(catalog, root)
+
+            root.write_text(
+                'plugins {\n'
+                '    id("com.android.application") version "9.3.1" apply false\n'
+                '    id("com.android.test") version "9.5.1" apply false\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            catalog.write_text('[versions]\nagp = "9.3.1"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "one matching Android Gradle Plugin version"):
+                validate_android_plugin_alignment(catalog, root)
 
     def test_hardened_source_fixture_is_accepted(self):
         self._validate_fixture(
@@ -85,8 +122,6 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             )
 
     def _validate_fixture(self, text: str) -> None:
-        import tempfile
-
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = pathlib.Path(temporary_directory) / "setup.sh"
             path.write_text(text, encoding="utf-8")

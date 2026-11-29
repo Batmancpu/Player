@@ -149,8 +149,12 @@ jobs:
       - name: Run unit tests and assemble CI-only app and benchmark APKs
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark :macrobenchmark:assemble
 
-      - name: Verify generated NextLib build remains network-free
-        run: python scripts/verify_nextlib_source.py .gradle/nextlib-patched/ffmpeg/setup.sh
+      - name: Verify generated NextLib offline and plugin policy
+        run: >-
+          python scripts/verify_nextlib_source.py
+          .gradle/nextlib-patched/ffmpeg/setup.sh
+          .gradle/nextlib-patched/gradle/libs.versions.toml
+          build.gradle.kts
 
       - name: Report release-like benchmark APK size
         shell: bash
