@@ -51,14 +51,6 @@ class LocalPlaybackAndroidTest {
         return false
     }
 
-    /** Popup menus create a separate active accessibility window from the video chrome underneath. */
-    private fun containsTextAcrossWindows(value: String): Boolean {
-        val visibleWindowContainsText = automation.windows.any { window ->
-            window.root?.let { treeContainsText(it, value) } == true
-        }
-        return visibleWindowContainsText || containsText(value)
-    }
-
     private fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + 10_000
         while (SystemClock.uptimeMillis() < deadline) {
@@ -88,15 +80,6 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(50)
         }
         return containsText(value) == expected
-    }
-
-    private fun awaitTextAcrossWindows(value: String, expected: Boolean, timeoutMs: Long = 8_000): Boolean {
-        val deadline = SystemClock.uptimeMillis() + timeoutMs
-        while (SystemClock.uptimeMillis() < deadline) {
-            if (containsTextAcrossWindows(value) == expected) return true
-            SystemClock.sleep(50)
-        }
-        return containsTextAcrossWindows(value) == expected
     }
 
     private fun captureSyntheticScreenshot(name: String) {
@@ -491,8 +474,18 @@ class LocalPlaybackAndroidTest {
         SyntheticSafProvider.reset()
         SyntheticSafProvider.playbackFile = fixture
         val firstFrame = CountDownLatch(1)
+        val videoTrack = CountDownLatch(1)
         val failure = AtomicReference<String?>()
         val engineReference = AtomicReference<LocalPlaybackEngine>()
+        val mediaItem = createLocalMediaItem(
+            LocalPlaybackTarget(
+                tree = "synthetic-tree",
+                documentId = "synthetic-video",
+                uri = "content://com.mangoloads.player.synthetic/video",
+                label = "Synthetic Xvid.avi",
+            ),
+        )
+        assertEquals("video/x-msvideo", mediaItem.localConfiguration?.mimeType)
         val activity = instrumentation.startActivitySync(
             Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
@@ -505,17 +498,28 @@ class LocalPlaybackAndroidTest {
                 activity.setContentView(PlayerView(activity).apply { this.player = player })
                 player.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { firstFrame.countDown() }
+                    override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                        if (hasSupportedTrackType(tracks, C.TRACK_TYPE_VIDEO)) videoTrack.countDown()
+                    }
                     override fun onPlayerError(error: PlaybackException) {
-                        failure.set(error.errorCodeName)
+                        failure.set("${error.errorCodeName}: ${error.message}")
                         firstFrame.countDown()
+                        videoTrack.countDown()
                     }
                 })
                 engine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
-                player.setMediaItem(MediaItem.fromUri("content://com.mangoloads.player.synthetic/video"))
+                player.setMediaItem(mediaItem)
                 player.prepare()
                 player.play()
             }
-            assertTrue("Bundled FFmpeg should decode Xvid/MPEG-4 from the selected content URI", firstFrame.await(20, TimeUnit.SECONDS))
+            val rendered = firstFrame.await(20, TimeUnit.SECONDS)
+            val trackFound = videoTrack.await(1, TimeUnit.SECONDS)
+            assertTrue(
+                "Bundled FFmpeg should demux and decode Xvid/MPEG-4 from selected content URI " +
+                    "(track=$trackFound, state=${engineReference.get().player.playbackState}, " +
+                    "tracks=${engineReference.get().player.currentTracks.groups}, error=${failure.get()})",
+                rendered,
+            )
             assertNull(failure.get())
             assertEquals(DecoderMode.FFMPEG, engineReference.get().decoderManager.activeVideoMode)
             assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(engineReference.get().player.currentTracks, C.TRACK_TYPE_VIDEO))
@@ -586,6 +590,7 @@ class LocalPlaybackAndroidTest {
         val fullScreen = mutableStateOf(false)
         val playbackStarted = CountDownLatch(1)
         val selectedAdjacentEpisode = AtomicReference<String?>()
+        val controlsVisible = AtomicReference<Boolean?>(null)
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         try {
             instrumentation.runOnMainSync {
@@ -606,6 +611,7 @@ class LocalPlaybackAndroidTest {
                             isFullScreen = fullScreen.value,
                             onToggleFullScreen = { fullScreen.value = !fullScreen.value },
                             onIsPlayingChanged = { if (it) playbackStarted.countDown() },
+                            onControlsVisibilityChanged = controlsVisible::set,
                         )
                     }
                 }
@@ -641,7 +647,7 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
-            assertTrue("Open speed menu keeps player chrome visible across popup windows", awaitTextAcrossWindows("Synthetic feature", true, 1_000))
+            assertEquals("Open speed menu suspends the transport auto-hide timer", true, controlsVisible.get())
             var speedOption = awaitNode { it.text?.toString() == "1.25×" }
             while (!speedOption.isClickable && speedOption.parent != null) speedOption = checkNotNull(speedOption.parent)
             assertTrue("Playback speed can be selected after the idle interval", speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))

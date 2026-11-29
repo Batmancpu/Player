@@ -51,6 +51,18 @@ class MediaTreeScannerTest {
     }
 
     @Test
+    fun recognizesLegacyAviDivxAsfWmvAndFlvFiles() = runBlocking {
+        val names = listOf("Xvid.DIVX", "capture.AVI", "recording.asf", "movie.WMV", "clip.flv")
+        val scanner = MediaTreeScanner(
+            listChildren = { TreeListing(names.mapIndexed { index, name -> file("legacy-$index", name) }) },
+            isWithinSelectedTree = { _, _ -> true },
+        )
+        val results = scanner.scan("root")
+        assertEquals(names, results.map { it.displayName })
+        assertTrue(results.all { it.kind == LocalMediaKind.VIDEO })
+    }
+
+    @Test
     fun doesNotVisitOrCollectOutOfTreeDocuments() = runBlocking {
         val inspected = mutableListOf<String>()
         val scanner = MediaTreeScanner(

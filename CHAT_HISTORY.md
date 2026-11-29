@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — CI #327 exposed AVI demux and popup-query gaps
+
+CI #327 (`46228858353`, commit `70c8a54`) compiled production/native code and passed 37/39 Android 15 tests. The Xvid AVI fixture revealed that a decoder allowlist alone does not provide a matching container extractor. The speed-menu accessibility test also could not query the title behind Compose's popup even after enumerating visible windows; its screenshot showed the chrome remained drawn. The local repair routes only AVI/DIVX/ASF/WMV/FLV through pinned NextLib `FfmpegMediaSourceFactory` with the same read-only SAF `ContentDataSource`; ordinary containers stay on Media3. Scanner/artwork/subtitle suffix matching and unit/Android route assertions were expanded. The UI test observes actual Compose `controlsVisible` state through a default no-op callback. Python 57/57, 24 Android XML files, Python compilation, smoke syntax and `git diff --check` pass. Fresh Android/native and downstream CI are pending; #327 skipped R8/Room/privacy/license/size/signing and created no APK. v0.1.272 remains latest. Next: commit/push source plus context to main, inspect every new CI job and screenshot, repair failures, then continue final integrated privacy/efficiency review before one signed APK. CPH2531 evidence is not available.
+
+
 ## 2026-11-29 — Expand practical offline decoder coverage
 
 - While CI #326 validated the Android-test-import repair, source review found that the pinned FFmpeg fallback did not explicitly include several familiar legacy video decoders. The local patch expands its allowlist for MPEG-1/2/4, Microsoft MPEG-4, VC-1/WMV, MJPEG, H.263/FLV, Cinepak and DV; Android platform decoding remains first.

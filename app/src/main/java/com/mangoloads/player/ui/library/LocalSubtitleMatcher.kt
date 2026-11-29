@@ -22,7 +22,7 @@ internal object LocalSubtitleMatcher {
     ): List<DiscoveredLocalMedia> {
         require(maxResults in 1..32)
         if (video.kind != LocalMediaKind.VIDEO || video.parentDocumentId.isBlank()) return emptyList()
-        val videoStem = normalizedStem(video.displayName, setOf("mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "3g2"))
+        val videoStem = normalizedStem(video.displayName, setOf("mp4", "m4v", "mkv", "avi", "divx", "asf", "mov", "webm", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "3g2"))
             ?: return emptyList()
         return indexedMedia.asSequence()
             .filter { it.kind == LocalMediaKind.SUBTITLE && it.parentDocumentId == video.parentDocumentId }

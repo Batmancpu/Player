@@ -68,6 +68,7 @@ internal fun LocalPlayerScreen(
     isFullScreen: Boolean,
     onToggleFullScreen: () -> Unit,
     onIsPlayingChanged: (Boolean) -> Unit = {},
+    onControlsVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -77,6 +78,7 @@ internal fun LocalPlayerScreen(
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
+    val controlsVisibilityChanged by rememberUpdatedState(onControlsVisibilityChanged)
     var isPlaying by remember(target.uri) { mutableStateOf(false) }
     var error by remember(target.uri) { mutableStateOf(false) }
     var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
@@ -231,6 +233,9 @@ internal fun LocalPlayerScreen(
                 controlsVisible = false
             }
         }
+    }
+    LaunchedEffect(controlsVisible) {
+        controlsVisibilityChanged(controlsVisible)
     }
     CompositionLocalProvider(
         LocalLiquidGlassEnabled provides glassEnabled,

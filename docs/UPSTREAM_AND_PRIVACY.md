@@ -2,6 +2,10 @@
 
 **Current decision (D-039): offline-only.** The user rejected online metadata/artwork because provider listings can be misleading and online use may create fees. No title, year, media type, image request, subtitle lookup or other library data may leave the device. Do not ask for addresses or credentials, add API keys/endpoints, or add the Android `INTERNET` permission. The app is one local read-only SAF tree, local playback, local sidecar art/subtitles, and private on-device state.
 
+## Offline legacy-container fallback (2026-11-29)
+
+The pinned, GPL-3.0 NextLib `media3ext` source also provides `FfmpegMediaSourceFactory` for AVI/ASF/FLV-style demuxing. brrPlayer may route explicitly classified legacy local MIME types through that factory, but it must pass the same SAF-only `ContentDataSource.Factory` used by the Media3 source path. This is not a network fallback: the generated FFmpeg build enables only `file` and `pipe`, the Android merged manifest stays free of `INTERNET`, and the app rejects arbitrary storage/providers. Normal supported containers remain on Media3. Broader software decoding can increase CPU, heat and battery use; format claims need fixture and actual-device evidence. Preserve GPL/FFmpeg/native notices and record the final APK size.
+
 ## Data rules
 
 - Folder discovery and media reads stay within the one tree URI the user selected and its descendants. Persist only the read grant and document identity required to use that folder.

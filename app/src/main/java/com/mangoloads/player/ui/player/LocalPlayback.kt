@@ -9,6 +9,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
 import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
@@ -19,6 +20,7 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter
 import android.os.Looper
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegMediaSourceFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.withFfmpegSubtitles
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
@@ -28,6 +30,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 internal data class LocalPlaybackTarget(
     val tree: String,
@@ -169,7 +172,25 @@ internal fun createLocalMediaItem(target: LocalPlaybackTarget): MediaItem =
                 .setLabel(subtitle.displayName)
                 .build()
         })
+        .apply {
+            legacyContainerMimeType(target.label)?.let { mimeType -> setMimeType(mimeType) }
+        }
         .build()
+
+/** Legacy self-contained containers that Media3's default extractor does not consistently parse. */
+internal fun legacyContainerMimeType(displayName: String): String? = when (
+    displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+) {
+    "avi", "divx" -> "video/x-msvideo"
+    "asf" -> "video/x-ms-asf"
+    "wmv" -> "video/x-ms-wmv"
+    "flv" -> "video/x-flv"
+    else -> null
+}
+
+internal fun usesFfmpegContainerExtractor(mimeType: String?): Boolean = mimeType in setOf(
+    "video/x-msvideo", "video/x-ms-asf", "video/x-ms-wmv", "video/x-flv",
+)
 
 /** Keeps NextLib's renderer policy attached for the full local-player lifetime. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -251,7 +272,16 @@ internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs:
     val extractorsFactory = FfmpegSubtitleExtractorsFactory(DefaultExtractorsFactory(), matroskaFlags = 0)
     val defaultMediaSourceFactory = DefaultMediaSourceFactory(context.applicationContext, extractorsFactory)
         .setDataSourceFactory(localDataSourceFactory)
-    val sourceFactory = defaultMediaSourceFactory.withFfmpegSubtitles(localDataSourceFactory)
+    val media3LocalSourceFactory = defaultMediaSourceFactory.withFfmpegSubtitles(localDataSourceFactory)
+    val legacyContainerSourceFactory = FfmpegMediaSourceFactory(localDataSourceFactory)
+    val sourceFactory = object : MediaSource.Factory by media3LocalSourceFactory {
+        override fun createMediaSource(mediaItem: MediaItem): MediaSource =
+            if (usesFfmpegContainerExtractor(mediaItem.localConfiguration?.mimeType)) {
+                legacyContainerSourceFactory.createMediaSource(mediaItem)
+            } else {
+                media3LocalSourceFactory.createMediaSource(mediaItem)
+            }
+    }
     val decoderManager = DecoderManager()
     val player = ExoPlayer.Builder(context)
         .setRenderersFactory(NextRenderersFactory(context.applicationContext).setDecoderManager(decoderManager))

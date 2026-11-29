@@ -1,33 +1,34 @@
 # Current work handoff — 2026-11-29
 
-> **Authoritative continuation state:** finish the integrated brrPlayer features and final privacy/security/size/efficiency audit before one signed install APK. The user wants autonomous implementation without per-edit APKs or routine phone pauses. Work directly on `main`; preserve `com.mangoloads.player`, its permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree and no source-media writes. No online metadata/artwork/subtitles, network provider, credentials, server, telemetry or cloud. OPPO appearance/performance/acceptance remain unverified until actual handset evidence exists.
+> **Authoritative continuation state:** the user's requested product is one complete, signed brrPlayer build after the integrated implementation and final privacy/security/license/size/efficiency review. Continue autonomously in small commits on `main`; no intermediate Release APKs and no routine phone-test pauses. Preserve package `com.mangoloads.player`, the permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no writes to selected media. The user rejected online metadata because it can mislead and may incur fees. No metadata provider, Internet permission, credentials, telemetry, ads, cloud or Player backend. Real CPH2531 appearance/performance/acceptance remains unverified and cannot be inferred from CI.
 
-## Live GitHub and verified baseline
+## Live repository and release state
 
-- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #326 ran 38 Android 15 tests: 37 passed. Its only failure is a false-negative speed-popup accessibility assertion; the screenshot shows the title and bottom transport stay rendered with the menu open. The local test helper checks every visible window root for this assertion. A second local batch expands NextLib's generated FFmpeg fallback for common legacy codecs and adds an Xvid/AVI content-URI decode test. Local checks: Python 57/57, XML 24/24, YAML, Python compilation, smoke syntax, Xvid codec/tag probe and diff checks. Both changes are uncommitted/unverified by Android CI. #326 skipped downstream gates. No APK/release.
-- Current signed release is brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not publish an interim APK.
-- Offline catalogue, local artwork, Continue Watching, Media3 local playback/resume, track selection, independent sidecar captions, caption controls, fullscreen/speed/resize and production brrMusic-derived Glass dock are implemented with CI coverage. The fake Glass Lab route was removed because its tabs did not navigate. CI is synthetic evidence only; CPH2531 presentation, frame pacing, thermal/battery behavior and codec coverage remain unknown.
-- R8 release optimization and Room v5 provider-residue removal are in source. CI #312 reported 4,724,692 bytes for the minified `.benchmark` APK, only a size proxy; CI #315 confirms minified first-run launch. The actual final signed APK size remains to be measured.
+- `main` currently contains commit `70c8a54` (`feat(player): cover common legacy local video formats`). The latest signed Release remains v0.1.272 / versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. The app is a separate package from legacy `com.batmancpu.player`.
+- CI #327 (`46228858353`, commit `70c8a54`) built the native decoder and app, then ran 39 Android 15 tests: 37 passed and two failed. It did **not** run the downstream R8, Room/JVM, privacy, license, size or signing gates and produced no Release APK.
+- Failure 1 exposed an actual AVI playback gap: the bundled Xvid decoder was present, but legacy AVI still went through Media3's standard extractor. Local changes now label AVI/DIVX/ASF/WMV/FLV items, route only those MIME types through the pinned NextLib `FfmpegMediaSourceFactory`, and keep all reads on `ContentDataSource` with the same SAF URI. Normal MP4/MKV/WebM/MOV continue through Media3. Scanner, artwork and same-parent subtitle matching recognize those extensions. The Xvid synthetic SAF test now asserts that the fixture carries `video/x-msvideo`, reports a supported video track and renders its first frame.
+- Failure 2 was H-072's popup-window query false negative. `UiAutomation.windows` also missed the Compose title behind a popup, while the captured image showed the title and transport. The local regression uses an optional callback to assert actual Compose `controlsVisible` state directly; normal UI behavior is unchanged.
+- Local static checks after the implementation edits: Python 57/57, 24 Android XML files, Python compilation, smoke script syntax and `git diff --check` pass. Android/Kotlin verification is pending fresh CI. No signed APK has been produced from this batch.
+
+## Fixed product and release boundaries
+
+- Scan/play/read only the one user-selected local SAF tree and its descendants. Persist only read permission. Forget/reset clears Player-owned index, checkpoints, previews and grant, and never deletes user media.
+- No broad storage permission, backup, network permission, metadata or subtitle requests, embedded credential, analytics, telemetry, ads, crash upload, cloud or server.
+- Keep upstream modules pinned and source notices in the app/repository; no blind repository copies. FFmpeg's generated build is offline-protocol restricted and needs full CI/native/license/size checks.
+- Synthetic Android 15 coverage is not actual CPH2531 codec, visual, thermal, battery or frame-time evidence. Never claim an FPS target or phase acceptance without real device evidence.
+
+## Exact next actions
+
+1. Complete a source/diff review and refresh all active context records for CI #327 and these two local corrections.
+2. Commit and push directly to `main`; inspect the complete Android/native/R8/JVM/Room/manifest/license/size/screenshot gates. Fix every confirmed failure before any signing trigger.
+3. Continue the remaining integrated feature and final privacy/security/dependency/size/efficiency audit. Ordinary commits must not publish an installable APK. Trigger exactly one higher-version signed Release after the integrated app is ready; inspect the package identity, certificate, APK hash, manifest, notices, install and launch gates before sharing the download.
+4. Give the user a short CPH2531 checklist with that Release. Record actual phone acceptance and measurements only if/when the user reports them; do not block independent engineering on routine phone checks.
 
 ## Product and release constraints
 
-- The user reported that legacy v0.1.79 recognized four local videos, retained the library after an airplane-mode restart and switched folders. This is not acceptance evidence for the newer brrPlayer package, player, Glass or measured performance.
-- Scan/read only within the one selected SAF tree and descendants. Preserve the read-only grant. Never enumerate arbitrary storage, modify source media, send media, upload subtitle contents, or run a server.
-- No broad storage, backup, network permission, metadata provider, API key, title/image/subtitle request, telemetry, ads, analytics, crash upload or cloud state.
-- Keep AGENTS, DEVELOPMENT_LOG and accurate canonical project context current for every change. No branches or task PRs.
-- Emulator and CI evidence are not CPH2531 measurements. Do not claim 60/120 FPS, thermals, battery, appearance or acceptance without device traces/report.
-
-## Product and release constraints
-
-- The user reported that legacy v0.1.79 recognized four local videos, retained the library after an airplane-mode restart and switched folders. This is not acceptance evidence for the newer brrPlayer package, player, Glass or measured performance.
-- Scan/read only within the one selected SAF tree and descendants. Preserve the read-only grant. Never enumerate arbitrary storage, modify source media, send media, upload subtitle contents, or run a server.
-- No broad storage, backup, network permission, metadata provider, API key, title/image/subtitle request, telemetry, ads, analytics, crash upload or cloud state.
-- Keep AGENTS, DEVELOPMENT_LOG and accurate canonical project context current for every change. No branches or task PRs.
-- Emulator and CI evidence are not CPH2531 measurements. Do not claim 60/120 FPS, thermals, battery, appearance or acceptance without device traces/report.
-
-## Current local batch and next exact action
-
-CI #326 (`46226752636`, source `70a7f11`) finished 37/38. Inspect its full screenshot set; the only failure's capture shows the player chrome visible, and its test-only window query is corrected locally. Then commit/push the accessibility helper, legacy decoder config, generated Xvid test and current context together. Fresh CI must exercise the complete suite and dependent R8/JVM/Room/privacy/license/size gates. Continue the integrated feature and final efficiency audit before exactly one new signed APK. Latest Release remains v0.1.272; Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
+- The user reported that legacy v0.1.79 recognized four local videos, retained the library after an airplane-mode restart and switched folders. This is not acceptance evidence for brrPlayer.
+- Keep AGENTS.md and DEVELOPMENT_LOG.md current for every change, and reconcile CHAT_HISTORY.md, PROJECT_CONTEXT.md, roadmap, architecture, decisions, issue records, notices and test instructions when material changes.
+- Preserve the authorized main-only workflow: no task branches or pull requests.
 
 ## Historical CI chronology
 ## CI #255–#258 history

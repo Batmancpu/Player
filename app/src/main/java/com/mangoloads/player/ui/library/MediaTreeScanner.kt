@@ -109,12 +109,12 @@ internal class MediaTreeScanner(
 
 private val VIDEO_EXTENSIONS = setOf(
     "mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "m2ts",
-    "mpg", "mpeg", "wmv", "flv", "3gp", "3g2",
+    "mpg", "mpeg", "wmv", "flv", "asf", "divx", "3gp", "3g2",
 )
 private val VIDEO_MIME_TYPES = setOf(
     "video/mp4", "video/x-matroska", "video/webm", "video/quicktime",
     "video/x-msvideo", "video/mpeg", "video/mp2t", "video/3gpp",
-    "video/3gpp2", "video/x-ms-wmv", "video/x-flv",
+    "video/3gpp2", "video/x-ms-wmv", "video/x-ms-asf", "video/x-flv",
 )
 private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "ttml", "sub")
 
