@@ -132,7 +132,7 @@ class LibraryMacrobenchmark {
                 },
                 measureBlock = {
                     val slider = requireReadyPlaybackSlider()
-                    val bounds = slider.bounds
+                    val bounds = slider.getVisibleBounds()
                     assertTrue("Playback slider is too narrow for a stable seek gesture: $bounds", bounds.width() >= MIN_SEEK_SLIDER_WIDTH_PX)
                     val y = bounds.centerY()
                     val startX = bounds.left + bounds.width() / SEEK_INSET_DIVISOR

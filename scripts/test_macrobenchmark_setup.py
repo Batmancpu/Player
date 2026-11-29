@@ -51,6 +51,8 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn("playerSeekingWithGlassDisabled", source)
         self.assertIn("MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)", source)
         self.assertIn('By.desc(PLAYBACK_POSITION_LABEL)', source)
+        self.assertIn('slider.getVisibleBounds()', source)
+        self.assertNotIn('slider.bounds', source)
         self.assertIn('const val PLAYBACK_POSITION_LABEL = "Playback position"', source)
         self.assertIn('const val VIDEO_SURFACE_LABEL = "Video surface"', source)
         self.assertIn("at least one playable video with a known duration", guide)

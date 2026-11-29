@@ -9,13 +9,11 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 - CI #238 still failed the Glass-settings test, now on modal entrance: only the heading at y599 was exposed, but `displayMetrics.heightPixels / 2` was a loose threshold compared with the accessibility coordinate scale. Tightened the helper to wait until the heading is above one-third of the reported viewport. Product insets code compiled; selected track test passed. Re-run pending.
 - CI #239 showed a top-third comparison against `heightPixels` still admitted y599 due to the same scale mismatch. The helper now compares accessibility top bounds against `100dp * density`, which separates the observed unsettled y599 from the previously settled y72. CI #240 / 44978138086 passed 53/53 Android 15 tests and all unit/build/schema/privacy gates. The selected-state and Glass reachability regressions are resolved in synthetic CI; no OPPO reproduction/performance claim.
 
-## 2026-11-22 — Automatic TMDB metadata requires app credential (open prerequisite)
-- User asks for no per-user setup and only title/year/type fields sent. Official TMDB application requests require a key/token; the app currently has only the user-owned encrypted token/manual flow, and no Player-wide credential is in repository configuration. User says current use is non-commercial and wants the best private method. Planned resolution: add an app-wide read credential through release CI configuration, never commit/log it, and treat it as public/extractable in the APK. Automatic matching stays inactive until this publisher prerequisite exists; no backend or new provider. Product lookup/cache implementation pending. No network request/release claim.
+## 2026-11-22 — Automatic TMDB metadata requires app credential (superseded by D-039)
+- This historical investigation is closed by the user's later explicit offline-only decision. Do not add or call TMDB or another provider, ask for credentials/address, or send normalized titles. The associated code, permission, routes, cache and Room tables were removed; CI #271/#272 and later v5 migrations verified the no-network boundary.
 
-## 2026-11-22 — Subtitle appearance batch pending
-- Added independent text-size and bottom-spacing sliders, local preference storage/clamping, reset semantics, and player auto-hide suspension in the working tree. Instrumentation covers sliders, preference persistence, and independent viewport. Local XML/privacy checks pass; Android CI is pending. No handset legibility or performance evidence.
-- CI #241 / 44980134384 stopped at `compileDebugKotlin`: `ModalBottomSheet` in the pinned Material3 release needs `@OptIn(ExperimentalMaterial3Api::class)`. The scoped opt-in is now in the working tree. No instrumentation ran; retest full caption batch. No signed APK.
-- CI #242 / 44980533537 compiled product code but test compilation failed because the caption UI test lacked a class-local screenshot helper and used an incorrect action constant. Corrected both in the working tree. No instrumentation ran; caption batch still pending.
+## 2026-11-22 — Subtitle appearance batch (verified later in CI #306)
+- Caption text-size, bottom-spacing and delay controls, local bounded persistence/reset and auto-hide suspension are implemented. The earlier #241/#242 compile/test failures were corrected; current CI #306 passed 37/37 Android tests and the caption-control suite. CPH2531 legibility/performance remain unverified.
 
 ## Historical device incidents
 
@@ -50,9 +48,9 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 
 
 ### R-001 — Haze 2.1.0 toolchain alignment
-- **Status:** Open.
-- **Risk:** Haze 2.1.0 updates Kotlin to 2.4.21 and Compose Multiplatform to 1.12.2.
-- **Mitigation:** prove a minimal build; upgrade Kotlin and Compose in separate commits; add Haze in a dependency-only commit; rerun full build.
+- **Status:** Closed; obsolete dependency removed from the project.
+- **Risk:** This belonged to the prior Haze experiment. Production now uses the pinned brrMusic-derived renderer; do not reintroduce Haze without a fresh compatibility and performance review.
+- **Mitigation:** Dependency/renderer provenance and notices are in `docs/GLASS_ENGINE_REVIEW.md` and `THIRD_PARTY_NOTICES.md`.
 
 ### R-002 — SAF may expose cloud/network providers
 - **Status:** Open.
@@ -60,9 +58,9 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 - **Mitigation:** default-deny unknown authorities, test OPPO provider, reject known cloud/network providers, never transmit URI or source content.
 
 ### R-003 — TMDB client credential in a public APK
-- **Status:** Open.
-- **Risk:** shared credential embedded in source/APK is extractable. A no-backend design cannot keep a shared static client secret confidential.
-- **Mitigation:** user-managed credential, encrypted local storage, no logging, optional metadata mode when absent. Verify current TMDB auth requirements.
+- **Status:** Rejected by D-039; no provider or credential is permitted.
+- **Risk:** Historical; production must stay offline-only and omit network permission. No shared key, user-managed key or metadata request is allowed under the current product decision.
+- **Mitigation:** Removed provider code/settings/tables and enforce the merged-manifest network boundary in CI and release verification.
 
 ### R-004 — Metadata false positives/remakes
 - **Status:** Open.
@@ -85,9 +83,9 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 - **Mitigation:** evaluate AndroidX Media3 against a representative local test corpus first; evaluate LibVLC only if Media3 gaps are material. Record exact container/codec/audio/subtitle results and target-device outcomes. Never infer support from extension or claim universal compatibility.
 
 ### R-009 — External subtitle provider privacy and availability
-- **Status:** Open; provider not selected.
-- **Risk:** subtitle APIs may require an account/key, impose language/rate/availability limits, change availability or transmit identifiers; automatic matches can be wrong.
-- **Mitigation:** audit terms, privacy, authentication and limits; send only normalized title/year/season/episode identifiers; store subtitle downloads in app-private storage; retain local sidecar import and manual selection; never modify source media.
+- **Status:** Out of scope under D-039; no online subtitle provider may be added without a new explicit privacy decision.
+- **Risk:** Historical; transmitting normalized identifiers still counts as online metadata activity and can produce misleading matches.
+- **Mitigation:** Use embedded tracks and same-tree local sidecars only; keep captions in app memory/private UI state and never write to original media.
 
 ### H-005 — Folder setup launcher imported rememberSaveable from the wrong package
 - **Status:** Fixed and regression verified.
@@ -924,15 +922,15 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Affected scope:** Synthetic Android instrumentation path for episode-details scrolling. The source UI (`LocalLibraryScreen`) is unchanged; no physical user report or OPPO reproduction exists. This may be an accessibility-action timing/capture issue; real gesture scrollability remains to be verified by the fallback test.
 - **Root cause confidence:** Medium. The test previously required an accessibility scroll action even though its existing safe swipe helper can scroll inside the visible modal content.
 - **Fix:** `revealByScrolling` first tries the modal's accessibility scroll action; if absent, it uses `swipeUpFromVisibleSheetText`, which anchors inside visible modal content and excludes the drag handle and Android bottom-gesture region. It still requires Season 2 Episode 1 to become visible and be playable by indexed document identity.
-- **Regression verification:** The correction passes all 37 Python contracts, 25 Android XML parses and `git diff --check`. Full Android/JVM/build CI is pending; inspect the failing test log and confirm the sheet stays open while the gesture reveals the episode.
-- **Status:** Test-only correction in working tree; static checks pass, Android verification pending.
-- **Next:** Commit with mandatory context updates, push to `main`, inspect #308 completely, then resume remaining benchmarks and product work.
+- **Regression verification:** CI #308 (`46204365195`, commit `ff09a5f`) passed all 37 Android 15 instrumentation tests, including the formerly flaky test; JVM/unit checks, CI-only app/benchmark assembly, Room v1–v5 and privacy gates passed. Its synthetic screenshots were downloaded and inspected. Static checks passed. This confirms the UI test can reveal and select the indexed episode on the emulator, not on CPH2531.
+- **Status:** Test-only correction verified by CI at `ff09a5f`.
+- **Next:** Continue app work; actual phone series scrolling remains part of final user testing.
 
 ## H-060 — Macrobenchmark did not exercise playback seek or peak memory (2026-11-29)
 - **Symptom:** The existing real-device harness measured cold/warm startup and Glass-on/off library scrolling, but omitted the video player slider and app memory despite the target-device quality requirements.
 - **Affected scope:** Release-like `benchmark` variant/Macrobenchmark only. No user-visible playback or privacy behavior changes.
-- **Root cause confidence:** High. The prior test source had no player route selector, seek gesture or memory metric.
+- **Root cause confidence:** High. The prior test source had no player route selector, seek gesture or memory metric. CI #309 then caught a UI Automator API mismatch: `UiObject2` has `getVisibleBounds()`, not a `bounds` property.
 - **Fix:** Add Glass-on/off playback-seek scenarios requiring a playable local video and enabled `Playback position` control; drag within slider bounds; report `FrameTimingMetric` and AndroidX `MemoryUsageMetric.Mode.Max` for scroll/seek. Keep the local SAF grant private to the separate benchmark package and restore its Glass preference.
-- **Regression verification:** New Python contract passes; full static checks pass (38 Python tests, 25 XML parses, clean `git diff --check`). Kotlin compilation and full Android/JVM/schema/privacy checks await CI. CI must compile the benchmark without running emulator timings. Actual CPH2531 results remain pending; AndroidX peak memory reports process counters and is not a battery/thermal measurement.
-- **Status:** Local implementation/documentation/static regression test complete; Kotlin/CI verification pending.
-- **Next:** Commit/push on `main`, inspect full CI and fix any compile/test issue before continuing performance/reliability work.
+- **Regression verification:** CI #309 (`46205088616`) passed Android instrumentation, but Gradle verification stopped at `LibraryMacrobenchmark.kt:135` because `UiObject2.bounds` is unresolved; unit tests passed before failure, later assembly/Room/privacy steps did not run. Corrected to `getVisibleBounds()` and added a Python assertion. Static checks now pass (38 Python tests, 25 XML parses, clean `git diff --check`); retry CI compilation before treating the batch as verified. CI is compile-only for timings. Actual CPH2531 measurements remain pending; AndroidX peak memory reports process counters and is not a battery/thermal measurement.
+- **Status:** Benchmark batch implementation pushed; compile repair passes static checks and awaits full CI verification.
+- **Next:** Commit/push repair and context on `main`, inspect #310 and repair any further issues; continue performance/reliability work. Do not report benchmark results until run on a physical device.
