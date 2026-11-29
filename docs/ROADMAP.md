@@ -46,7 +46,7 @@ Status: implementation order approved 2026-11-14. This document supersedes the o
 
 ## Current progress — 2026-11-29
 
-CI #324 (`46224175675`, source `50e45aa`) passed generated NextLib configuration and native FFmpeg/dav1d compilation, then failed Kotlin compilation on an obsolete `DefaultExtractorsFactory` import. The working source uses `androidx.media3.extractor` and includes a regression contract. Python 53/53 passes; fresh Android tests, R8 launch, Room, privacy, license and size gates are pending. Latest signed APK is v0.1.272. Next: commit the correction on `main`, inspect full CI/screenshots and repair concrete findings, then continue final app and efficiency/privacy/size/security review. No interim APK; CPH2531 appearance/performance/acceptance remain unknown.
+CI #324 (`46224175675`) found an obsolete extractor package; commit `b40bcd6` fixed production Kotlin. CI #325 (`46225675237`) compiled native and production code but failed Android-test compilation because `LocalPlaybackAndroidTest` omitted the `MediaItem` import. The working tree fixes the test import and adds a regression; Python 54/54 and static checks pass. Instrumentation, R8 launch, Room, privacy, license and size gates remain pending. Latest signed APK is v0.1.272. Next: commit the fix, inspect fresh CI/screenshots and repair concrete findings, then continue final app and efficiency/privacy/size/security review. No interim APK; CPH2531 appearance/performance/acceptance remain unknown.
 
 ### Historical progress — 2026-11-21
 

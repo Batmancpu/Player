@@ -66,7 +66,7 @@ Audit network reachability, permissions, backup, SAF boundaries, notices, logs a
 
 ## Current state and next action
 
-CI #324 (`46224175675`, source `50e45aa`) passed generated-source settings and native decoder compilation, then failed Kotlin compilation because `LocalPlayback.kt` imported `DefaultExtractorsFactory` through a non-existent `exoplayer.source` package. Corrected it to `androidx.media3.extractor` and added a Python regression. Local Python suite passes 53/53; fresh Kotlin/Android UI, optimized launch, Room, privacy, notices and size remain pending. Latest signed APK is v0.1.272. Next: commit the fix plus context on `main`, inspect full CI/screenshots and repair failures, then continue final integration and privacy/license/size/efficiency review. No OPPO performance or acceptance evidence.
+CI #325 (`46225675237`, source `b40bcd6`) passed native and production Kotlin compilation but failed Android-test compilation because the decoder-switch test omitted the `MediaItem` import. The working tree fixes it and adds a regression; Python 54/54 and static checks pass. Instrumentation, optimized launch, Room, privacy, notices and size remain pending. Latest signed APK is v0.1.272. Next: commit the correction, inspect full CI/screenshots and repair failures, then continue final integration and privacy/license/size/efficiency review. No OPPO performance or acceptance evidence.
 ## Sources
 
 - [AndroidX Media3](https://github.com/androidx/media)

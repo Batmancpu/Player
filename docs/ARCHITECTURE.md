@@ -1,6 +1,6 @@
 # brrPlayer architecture — current local-only design
 
-**Current source status (2026-11-29):** brrPlayer uses one persisted read-only SAF tree, local Room/Compose catalogue, Media3 playback, same-tree artwork/subtitles, local checkpoints and brrMusic-derived Glass. No provider/network integration is approved. CI #324 passed the generated NextLib AGP alignment and native FFmpeg/dav1d build, then failed Kotlin compilation because `DefaultExtractorsFactory` was imported from the wrong Media3 package. Source now imports `androidx.media3.extractor`; a Python contract rejects the obsolete package. Python 53/53 passes; Android instrumentation, optimized launch, Room, privacy, notices and size await a fresh full CI. No APK or CPH2531 evidence.
+**Current source status (2026-11-29):** brrPlayer uses one persisted read-only SAF tree, local Room/Compose catalogue, Media3 playback, same-tree artwork/subtitles, local checkpoints and brrMusic-derived Glass. No provider/network integration is approved. CI #325 passed native and production Kotlin compilation, then failed Android-test compilation because `LocalPlaybackAndroidTest` omitted the `MediaItem` import. The working tree fixes this with a source regression; Python 54/54 passes. Android instrumentation, optimized launch, Room, privacy, notices and size await fresh CI. No APK or CPH2531 evidence.
 
 ## Boundaries
 

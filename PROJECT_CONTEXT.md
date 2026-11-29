@@ -2,9 +2,9 @@
 
 ### Current implementation truth — 2026-11-29
 
-CI #324 (`46224175675`, source `50e45aa`) passed the generated NextLib AGP alignment and compiled native FFmpeg/dav1d, then failed Kotlin compilation: `DefaultExtractorsFactory` used an invalid Media3 import package. The working source now imports `androidx.media3.extractor` and includes a Python regression contract. Local Python tests pass 53/53. CI #324 did not run Android instrumentation, optimized launch, the verification job, merged manifest/license checks or package-size reporting.
+CI #324 (`46224175675`, source `50e45aa`) exposed an invalid Media3 extractor import after native FFmpeg/dav1d compilation. Commit `b40bcd6` corrects it to `androidx.media3.extractor`; CI #325 (`46225675237`) compiled native and production Kotlin, then failed Android-test compilation because the new decoder test omitted the `MediaItem` import. The working tree adds the import and a Python regression. Python 54/54, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff hygiene pass. Instrumentation, R8, Room, manifest/license and size gates remain pending.
 
-Production remains offline-only with one read-only persisted SAF tree, disabled backup, no `INTERNET`, local catalogue/artwork/subtitles/resume, Media3 plus pinned NextLib fallback and production brrMusic-derived Glass. The latest signed release is brrPlayer v0.1.272/versionCode 272, package `com.mangoloads.player`; no interim APK has been created. Commit `50e45aa` is on `main`; the import correction and context await the next commit/full CI. Reno10 appearance, codec behavior, frame time, memory, heat, battery and user acceptance are not established.
+Production remains offline-only with one read-only persisted SAF tree, disabled backup, no `INTERNET`, local catalogue/artwork/subtitles/resume, Media3 plus pinned NextLib fallback and production brrMusic-derived Glass. Latest signed release is brrPlayer v0.1.272/versionCode 272, package `com.mangoloads.player`; no interim APK has been created. Reno10 appearance, codec behavior, frame time, memory, heat, battery and user acceptance are not established.
 
 Next: finish local static checks, commit directly to `main`, inspect full Android/native/R8/privacy/license/size CI and screenshots, fix concrete results, and continue final integrated app and efficiency review before one signed APK.
 

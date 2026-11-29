@@ -3,8 +3,8 @@
 ## 2026-11-29 — Continue integrated work after user request; repair CI compile error
 
 - User reaffirmed: continue implementation through concrete build/test issues without stopping for routine phone checks, and deliver the app only after integrated work. Keep one APK cadence and the existing offline/security boundaries.
-- Commit `50e45aa` is on `main`. CI #324 (`46224175675`) compiled native FFmpeg/dav1d sources, then Kotlin compilation failed because `DefaultExtractorsFactory` was imported from the wrong Media3 package. No Android tests or later gates ran. Corrected the import to `androidx.media3.extractor` and added a source-contract regression.
-- Python suite passes 53/53. Remaining static checks and a fresh full Android/native CI are pending. No APK/release; v0.1.272 remains latest. Next: finish checks, commit on main, inspect full CI/screenshots and fix the next concrete finding. CPH2531 behavior/performance/acceptance remain unverified.
+- Commit `50e45aa` is on `main`. CI #324 compiled native FFmpeg/dav1d sources, then Kotlin compilation failed because `DefaultExtractorsFactory` used the wrong Media3 package. Corrected it to `androidx.media3.extractor`, added a source-contract regression and pushed `b40bcd6`.
+- CI #325 (`46225675237`, commit `b40bcd6`) passed production Kotlin/native compilation but failed Android-test compilation because `LocalPlaybackAndroidTest` used `MediaItem` without importing it. No instrumentation or downstream gates ran. Added the missing import and source regression; Python now passes 54/54 plus Python compilation, smoke syntax and diff checks. Updated the device guide to remove a stale Glass Lab action. The correction is local and awaits commit/CI #326. No APK/release; v0.1.272 remains latest; CPH2531 behavior/performance/acceptance remain unverified.
 
 ## 2026-11-29 — CI #323 found the included-build AGP conflict
 - CI #323 (`46223139647`, source `7389291`) successfully prepared its synthetic Android 15 device and fixtures, then failed resolving `nextlib-media3ext`: the app root requested AGP 9.3.1 while NextLib's included source build requested AGP 9.5.1. App/native compilation and tests did not run.

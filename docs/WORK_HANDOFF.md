@@ -4,7 +4,7 @@
 
 ## Live GitHub and verified baseline
 
-- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #324 passed generated NextLib settings alignment and native compilation, then failed Kotlin compilation because `LocalPlayback.kt` imported `DefaultExtractorsFactory` from the wrong Media3 package. Corrected it to `androidx.media3.extractor` and added a regression contract. Python suite passes 53/53; remaining static and Android/Kotlin checks await a fresh CI. #324 skipped instrumentation, R8 launch and downstream JVM/schema/privacy/license/size checks. No signed/interim APK.
+- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #324 exposed an invalid extractor import; `b40bcd6` fixes production Kotlin and CI #325 compiled production/native code. #325 then failed Android-test compilation because `LocalPlaybackAndroidTest` used `MediaItem` without its import. The working tree adds that import and a source contract. Python 54/54, XML 24/24, YAML, Python compilation, smoke syntax and diff hygiene pass. No instrumentation, APK or release.
 - Current signed release is brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not publish an interim APK.
 - Offline catalogue, local artwork, Continue Watching, Media3 local playback/resume, track selection, independent sidecar captions, caption controls, fullscreen/speed/resize and production brrMusic-derived Glass dock are implemented with CI coverage. The fake Glass Lab route was removed because its tabs did not navigate. CI is synthetic evidence only; CPH2531 presentation, frame pacing, thermal/battery behavior and codec coverage remain unknown.
 - R8 release optimization and Room v5 provider-residue removal are in source. CI #312 reported 4,724,692 bytes for the minified `.benchmark` APK, only a size proxy; CI #315 confirms minified first-run launch. The actual final signed APK size remains to be measured.
@@ -27,7 +27,7 @@
 
 ## Current local batch and next exact action
 
-CI #324 (`46224175675`) passed generated NextLib configuration/native compilation and failed Kotlin compilation on an obsolete `DefaultExtractorsFactory` import package. The source now uses `androidx.media3.extractor`; Python has a regression contract. Python 53/53 passes; remaining local checks pending. Next: commit this fix plus context on `main`, inspect a fresh full CI/screenshots and correct actual failures. Latest Release remains v0.1.272; no interim APK. Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
+CI #325 compiled production and native code, then failed while compiling Android tests because `MediaItem` lacked an import. The working tree repairs this with a source regression. Next: commit/push and inspect CI #326 Android tests/screenshots and R8/JVM/Room/privacy/license/size gates; fix findings before the one final APK. Latest Release remains v0.1.272; Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
 
 ## Historical CI chronology
 ## CI #255–#258 history

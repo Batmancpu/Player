@@ -35,9 +35,9 @@ Reconfirm device and OS before interpreting a later incident.
 ## Visual/performance
 - Capture cold start, home, poster grid, detail, sheet and navigation.
 - Scroll large library while images load; check layout shifts, blanks, stale blur and dropped frames.
-- Test full Glass over bright/dark artwork and reduced-transparency/reduced-motion fallback.
-- Open/close Glass lab repeatedly, resize/rotate if supported, background during transitions.
-- Compare full Glass, frosted and no-glass paths.
+- Test the production Glass dock over bright/dark artwork; toggle it in library settings and confirm the solid fallback stays readable and navigable.
+- Scroll down/up to collapse and restore the dock, tap a collapsed tab, open the playback speed and track/caption sheets, then background/restore during a transition.
+- Check Android animator-scale/reduced-motion behavior and the API-level fallback. The former Glass Lab demo was removed because its controls did not navigate; it is not a production test route.
 - Measure frame timing, memory and thermal behaviour where possible. CI emulator tests do not replace handset tests. The release-like startup and Glass-on/off scroll Macrobenchmark runbook is `docs/MACROBENCHMARK_GUIDE.md`; performance claims require real-device JSON/Perfetto evidence.
 
 ## Playback format matrix and subtitle checks

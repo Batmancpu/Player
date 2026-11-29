@@ -2,7 +2,7 @@
 
 ## Current verification update — 2026-11-29
 
-CI #324 is the first run after generated NextLib AGP alignment. Native FFmpeg/dav1d compilation completed; Kotlin compilation failed on the `DefaultExtractorsFactory` package before UI tests or screenshots ran. The import is corrected to `androidx.media3.extractor`; fresh CI must verify player speed-menu visibility, dock behavior and screenshots. CPH2531 Glass appearance/performance remain unmeasured.
+CI #324 is the first run after generated NextLib AGP alignment. It built native FFmpeg/dav1d before failing the production Kotlin import; commit `b40bcd6` fixed that. CI #325 then compiled native and production Kotlin but stopped while compiling androidTest because the decoder-switch test omitted `MediaItem` import. The working tree fixes it; fresh CI must verify player speed-menu visibility, dock behavior and screenshots. CPH2531 Glass appearance/performance remain unmeasured.
 
 ## Current implementation state
 

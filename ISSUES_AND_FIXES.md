@@ -992,5 +992,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Evidence:** CI #324 (`46224175675`, commit `50e45aa`) passed generated NextLib configuration and native FFmpeg/dav1d compilation, then Kotlin compilation failed with unresolved `androidx.media3.exoplayer.source.DefaultExtractorsFactory`. Android tests never started.
 - **Root cause:** Media3 1.11.1 declares the factory under `androidx.media3.extractor`; the app import used the obsolete/nonexistent `exoplayer.source` package.
 - **Fix:** Correct the import and add a source regression requiring the right package and rejecting the wrong one. The pinned NextLib source already uses the correct package and remains unchanged.
-- **Verification:** Python suite passes 53/53. Android/Kotlin compile, instrumentation, R8 launch, Room, merged privacy, license and package-size gates await fresh full CI. No APK/release; v0.1.272 remains current.
-- **Next:** Commit correction and handoff on `main`, inspect fresh CI and artifacts, and fix each observed failure before the single final signed APK.
+- **Verification:** Python 54/54, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff hygiene pass. `b40bcd6` is on `main`; CI #325 compiled production Kotlin/native code. The run then found H-070 while compiling androidTest, before instrumentation. R8 launch, Room, merged privacy, license and package-size gates remain pending. No APK/release; v0.1.272 remains current.
+- **Next:** Commit H-070's test compile fix/context on `main`, inspect CI #326 and fix further findings before the single final signed APK.
+
+## 2026-11-29 — H-070: Decoder-switch Android test omitted the MediaItem import
+- **Evidence:** CI #325 (`46225675237`, commit `b40bcd6`) compiled the native decoder sources and all production Kotlin, then failed `:app:compileDebugAndroidTestKotlin` at `LocalPlaybackAndroidTest.kt:441` with unresolved reference `MediaItem`. No instrumentation or downstream verification ran.
+- **Root cause:** The newly added test directly constructs a Media3 media item but its imports included player/exception/track types, not `androidx.media3.common.MediaItem`.
+- **Fix:** Add the explicit AndroidX Media3 `MediaItem` import and Python source-contract coverage requiring it alongside the local synthetic content URI fixture.
+- **Verification:** Python suite passes 54/54; Python compilation, shell syntax and diff hygiene pass. Android compile and runtime behavior await fresh CI. No APK/release; v0.1.272 remains current.
+- **Next:** Commit on `main`, inspect CI #326 instrumentation/screenshots and every downstream gate; fix concrete failures.

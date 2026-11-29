@@ -46,6 +46,11 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertNotIn("HttpDataSource", playback)
         self.assertNotIn("DefaultDataSource", playback)
 
+    def test_android_decoder_switch_fixture_imports_media3_media_item(self):
+        playback_test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        self.assertIn("import androidx.media3.common.MediaItem", playback_test)
+        self.assertIn('player.setMediaItem(MediaItem.Builder().setUri("content://com.mangoloads.player.synthetic/video").build())', playback_test)
+
     def test_nextlib_native_notices_have_sources_and_final_apk_gate(self):
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
         dependencies = (ROOT / "app/src/main/assets/licenses/DEPENDENCIES.md").read_text(encoding="utf-8")
