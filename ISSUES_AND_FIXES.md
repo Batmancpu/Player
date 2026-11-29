@@ -1,8 +1,15 @@
+## 2026-11-29 — H-087: Hide-details test assumes short sheet must scroll
+
+- **Evidence:** CI #350 ran 47 Android 15 tests; 46 passed. The only failing test could not find an accessibility scroll action inside the details pane. Its failure snapshot showed “Hide from brrPlayer” already visible within the app's safe bounds and no scrollable container; the single-title details content fit the synthetic viewport.
+- **Root cause and confidence:** High for the test. It checked immediately after the first details control appeared while the modal sheet/LazyColumn accessibility tree was still settling, and unconditionally required scrolling even when the target was visible.
+- **Fix:** Wait up to one second for an already-visible target to settle in the accessibility tree. Request a forward scroll only if the target remains offscreen. Production UI and media behavior are unchanged.
+- **Status:** Local workflow-isolation tests pass (4/4) and workflow YAML parses. CI #351 started with the pre-fix test; require the next release-gated run to pass before publication.
+
 ## 2026-11-29 — H-086: Release isolation regression expects wrong command spelling
 
 - **Evidence:** The workflow invokes `"$tools/apksigner" sign` and `"$tools/apksigner" verify`. The new static test mistakenly searched for `apksigner sign` / `apksigner verify`, so it would fail despite valid YAML and commands.
 - **Fix:** Match the path-qualified executable string in both assertions.
-- **Status:** Committed in the release-triggered follow-up. Run #350 is on the previous commit; the next run must execute the corrected policy test before release. No app runtime change and no Release APK.
+- **Status:** Committed in the release-triggered follow-up. The corrected assertion is in commit ae868a9 and run #351; the policy test must pass before release. #351 predates H-087's UI-test timing correction. No app runtime change and no Release APK.
 
 # Issues, risks and fixes
 

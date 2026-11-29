@@ -4,16 +4,17 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272.
-- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6 structural verification, NextLib offline policy, and benchmark privacy/license/ABI checks. Exact Room v6 is checked in.
-- Release-candidate commit `d5a9d93` is running as Actions #350. Review found that its new static test looked for `apksigner sign` although the valid command is path-qualified as `"$tools/apksigner" sign`; this follow-up corrects the test. #350 remains on the earlier commit. No Release APK is published.
-- The corrected release-triggered run must pass before signing/publication. Keep the existing package, permanent certificate, increasing versionCode and strict offline/read-only boundary.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; its APK is 31,803,685 bytes.
+- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6, offline/privacy/license/ABI gates. Exact Room v6 is checked in.
+- CI #350 (`46268085882`) failed one new hide-details instrumentation assertion; 46/47 tests passed. The failure snapshot showed the hide action visible and details content fitting without a scroll action. H-087 records the test assumption/timing issue.
+- CI #351 (`46268484779`) is running commit `ae868a9`, which fixed the static apksigner guard but predates the H-087 test correction. It may repeat the old failure. The latest test correction waits for accessibility state to settle and scrolls only when needed.
+- No APK has been published from the current batch. The next release-gated run must pass the test, offline/privacy/license/size/alignment, isolated signing and publication checks before announcing a candidate.
 
 ## Exact next actions
 
-1. Inspect #350's final result; it tests the earlier static assertion.
-2. Follow the corrected release-triggered run through 47 Android tests, source/JVM checks, Room v1–v6, offline/privacy/license/ABI/size/alignment, isolated signing and publication. Fix any real failure.
-3. Confirm the GitHub Release asset, hash, versionCode and certificate. Then provide the one APK and phone checklist.
+1. Follow #351 to its conclusion; it started before the H-087 test correction.
+2. Follow the newly pushed release-gated test correction through all 47 Android tests, full source/JVM/Room/privacy/license/ABI/size checks, R8 launch, permanent-certificate signing and publication. Fix any failure.
+3. Confirm the GitHub Release asset, hash, versionCode and certificate. Then provide the one APK and a short OPPO phone-test checklist.
 
 ## Fixed product and release boundaries
 

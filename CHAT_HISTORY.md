@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Correct hide-details instrumentation scroll assumption
+
+CI #350 completed with 46/47 Android 15 tests passing. The only failure was the hide-title details test requiring a scroll action before waiting for modal/lazy-list semantics to settle. Its failure snapshot showed “Hide from brrPlayer” already visible and the single-item details content had no scrollable node. Updated the helper to wait up to one second for the target to become visible and only scroll if it remains offscreen. This is a test-only stabilization; no app behavior or permission changed. The corrected release-triggered run must pass before a signed APK is published. CI #351 started before this correction, and v0.1.272 remains the latest Release.
+
+
 ## 2026-11-29 — Fix false apksigner match in release workflow regression
 
 After CI #350 began on commit `d5a9d93`, source review caught a mismatch in the new static test: it expected the text `apksigner sign`, but the valid workflow command is `"$tools/apksigner" sign`. The verify assertion had the same mismatch. Both tests now check the path-qualified executable. This does not change the signer command or app.

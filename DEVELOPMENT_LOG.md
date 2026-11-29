@@ -1,5 +1,12 @@
 # Development log
 
+## 2026-11-29 — Wait for visible details action before requiring scroll
+
+CI #350 (commit d5a9d93) executed all 47 Android 15 tests; 46 passed. The only failure was the new hide-title test: its helper immediately demanded a forward-scroll action after detecting the details pane, even though the single-title details content fits in the synthetic viewport. The failure snapshot showed “Hide from brrPlayer” already visible at y=555–573 within the safe app bounds, while no scrollable node existed. This is a test timing/assumption defect; the snapshot is evidence the product action was reachable, not device acceptance.
+
+Updated the helper to allow ModalBottomSheet/LazyColumn accessibility semantics to settle for up to one second and return when the target action is visible. It requests forward scrolling only when the action remains offscreen. Release-workflow static tests (4/4) and YAML parsing pass locally. CI #351 began before this fix and may repeat the old failure. The next release-gated run must verify the updated instrumentation and all downstream release checks. No APK has been published.
+
+
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
 ## 2026-11-29 — Correct the apksigner command assertion in the new release guard

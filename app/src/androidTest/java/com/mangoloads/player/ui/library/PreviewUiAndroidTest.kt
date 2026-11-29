@@ -334,6 +334,20 @@ class PreviewUiAndroidTest {
     private fun revealByScrolling(value: String): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
+            // ModalBottomSheet and LazyColumn semantics can settle after the first content node
+            // appears. Give an already-visible target time to enter the accessibility tree before
+            // requiring a scroll action; short details sheets do not need to scroll at all.
+            var visibleTarget: AccessibilityNodeInfo? = null
+            if (awaitCondition(1_000) {
+                    visibleTarget = find {
+                        it.text?.toString() == value && isInsideVisibleAppBounds(it)
+                    }
+                    visibleTarget != null
+                }
+            ) {
+                return visibleTarget
+                    ?: error("Visible details action disappeared after settling; ${activeWindowSummary()}")
+            }
             val moved = scrollForwardWithinModalSheet()
             assertTrue(
                 "The accessibility details pane must expose forward scrolling to reveal $value; ${activeWindowSummary()}",
@@ -343,7 +357,6 @@ class PreviewUiAndroidTest {
         }
         return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
     }
-
     private fun scrollForwardWithinModalSheet(): Boolean {
         val root = automation.rootInActiveWindow ?: return false
         val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()

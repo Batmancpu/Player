@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-11-29 — CI #350 ran 47 Android 15 tests; 46 passed. The hide-details test incorrectly required scrolling while the target was visible after the sheet settled. Updated the helper to wait briefly for the target and scroll only when it remains offscreen. Four release-isolation source checks and workflow YAML parsing pass locally; #351 began before this fix. The next release-gated run must verify it; no APK yet.
+
 - 2026-11-29 — Corrected the release workflow isolation test to match the path-qualified apksigner command. CI #350 is still running the prior commit; the next release run will test this correction. No app runtime change or APK.
 
 - 2026-11-29 — CI #349 passed 47/47 Android 15 tests, R8 launch, Room v1–v6, offline/privacy/license/ABI gates; generated Room v6 was added. This release change isolates unsigned verification, signing, and publication, adds 16 KiB alignment checks and static secret-boundary tests; its release-triggered pipeline remains pending. No APK from this commit yet.
