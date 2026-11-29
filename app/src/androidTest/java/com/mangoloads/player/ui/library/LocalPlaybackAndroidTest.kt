@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
 import androidx.compose.ui.graphics.toPixelMap
 import android.view.SurfaceView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -164,11 +165,14 @@ class LocalPlaybackAndroidTest {
         val subtitleCuePositionMs = AtomicReference<Long?>()
         val failure = AtomicReference<String?>()
         val reference = AtomicReference<ExoPlayer>()
+        val engineReference = AtomicReference<LocalPlaybackEngine>()
         val renderedView = AtomicReference<PlayerView>()
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
             instrumentation.runOnMainSync {
-                val player = createLocalPlayer(context, LocalSubtitleDelay(500))
+                val engine = createLocalPlaybackEngine(context, initialSubtitleDelayMs = 500)
+                engineReference.set(engine)
+                val player = engine.player
                 reference.set(player)
                 player.volume = 0f
                 activity.setContentView(PlayerView(activity).apply {
@@ -291,9 +295,171 @@ class LocalPlaybackAndroidTest {
             }.let { it.isSelected || it.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected) })
             instrumentation.runOnMainSync { player.removeListener(trackListener) }
         } finally {
-            instrumentation.runOnMainSync { reference.get()?.release(); activity.finish() }
+            instrumentation.runOnMainSync { engineReference.get()?.release(); activity.finish() }
             SyntheticSafProvider.playbackFile = null
             SyntheticSafProvider.subtitleContents = null
+            fixture.delete()
+        }
+    }
+
+    @Test(timeout = 45_000) fun localAssSidecarUsesNativeRendererAndHonorsSubtitleDelay() {
+        val fixture = File(context.cacheDir, "synthetic-ass-video.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        SyntheticSafProvider.subtitleAssContents = """
+            [Script Info]
+            Title: Synthetic local ASS
+            ScriptType: v4.00+
+            WrapStyle: 2
+            PlayResX: 1280
+            PlayResY: 720
+
+            [V4+ Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+            Style: Default,Arial,40,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,20,20,30,1
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:00.25,0:00:02.50,Default,,0,0,0,,Synthetic ASS subtitle
+        """.trimIndent().toByteArray()
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        val engineReference = AtomicReference<LocalPlaybackEngine>()
+        val playerReference = AtomicReference<ExoPlayer>()
+        val renderedView = AtomicReference<PlayerView>()
+        val supportedAssTrack = CountDownLatch(1)
+        val bitmapCue = CountDownLatch(1)
+        val bitmapCuePositionMs = AtomicReference<Long?>()
+        val failure = AtomicReference<String?>()
+        try {
+            instrumentation.runOnMainSync {
+                val engine = createLocalPlaybackEngine(context, initialSubtitleDelayMs = 500)
+                engineReference.set(engine)
+                val player = engine.player
+                playerReference.set(player)
+                player.volume = 0f
+                activity.setContentView(PlayerView(activity).apply {
+                    this.player = player
+                    renderedView.set(this)
+                })
+                player.addListener(object : Player.Listener {
+                    override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                        if (tracks.groups.any { group ->
+                                group.type == C.TRACK_TYPE_TEXT && group.isSupported &&
+                                    (0 until group.length).any { group.getTrackFormat(it).sampleMimeType == "text/x-ssa" }
+                            }) supportedAssTrack.countDown()
+                    }
+
+                    override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                        if (cueGroup.cues.any { it.bitmap != null }) {
+                            bitmapCuePositionMs.compareAndSet(null, player.currentPosition)
+                            bitmapCue.countDown()
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) { failure.set(error.errorCodeName) }
+                })
+                player.setMediaItem(createLocalMediaItem(LocalPlaybackTarget(
+                    tree = "synthetic-tree", documentId = "synthetic-ass-video",
+                    uri = "content://com.mangoloads.player.synthetic/video", label = "Synthetic ASS",
+                    sidecarSubtitles = listOf(LocalPlaybackSubtitle(
+                        documentId = "synthetic-subtitle-ass", parentDocumentId = "synthetic-parent",
+                        displayName = "Synthetic.en.ass", mimeType = "text/x-ssa",
+                        uri = "content://com.mangoloads.player.synthetic/subtitle-ass",
+                    )),
+                )))
+                player.prepare()
+                player.play()
+            }
+            assertTrue("The native ASS sidecar is exposed as a supported local subtitle track", supportedAssTrack.await(20, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val player = checkNotNull(playerReference.get())
+                val group = checkNotNull(player.currentTracks.groups.firstOrNull { trackGroup ->
+                    trackGroup.type == C.TRACK_TYPE_TEXT && trackGroup.isSupported &&
+                        (0 until trackGroup.length).any { trackGroup.getTrackFormat(it).sampleMimeType == "text/x-ssa" }
+                })
+                val index = (0 until group.length).first { group.getTrackFormat(it).sampleMimeType == "text/x-ssa" }
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
+                    .build()
+            }
+            assertTrue("ASS is rendered as an independent bitmap cue", bitmapCue.await(15, TimeUnit.SECONDS))
+            assertNull("Native local subtitle playback reports no error", failure.get())
+            assertTrue(
+                "The renderer-level +0.5-second delay applies to native ASS subtitles",
+                checkNotNull(bitmapCuePositionMs.get()) in 500L..2_500L,
+            )
+            val view = checkNotNull(renderedView.get())
+            val videoFrame = view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+            val subtitleView = view.findViewById<SubtitleView>(androidx.media3.ui.R.id.exo_subtitles)
+            assertNotNull(videoFrame)
+            assertNotNull(subtitleView)
+            assertNotSame("ASS cues share the independent subtitle overlay, outside the video zoom frame", videoFrame, subtitleView.parent)
+        } finally {
+            instrumentation.runOnMainSync { engineReference.get()?.release(); activity.finish() }
+            SyntheticSafProvider.playbackFile = null
+            SyntheticSafProvider.subtitleAssContents = null
+            fixture.delete()
+        }
+    }
+
+    @Test(timeout = 45_000) fun bundledFfmpegAndPlatformDecodersCanShareTheLocalVideoSurface() {
+        val fixture = File(context.cacheDir, "synthetic-decoder-switch.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val engineReference = AtomicReference<LocalPlaybackEngine>()
+        val awaitingPlatformFrame = java.util.concurrent.atomic.AtomicBoolean(false)
+        val ffmpegFrame = CountDownLatch(1)
+        val platformFrame = CountDownLatch(1)
+        val failure = AtomicReference<String?>()
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                val engine = createLocalPlaybackEngine(context)
+                engineReference.set(engine)
+                val player = engine.player
+                player.volume = 0f
+                activity.setContentView(PlayerView(activity).apply { this.player = player })
+                player.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() {
+                        if (awaitingPlatformFrame.get()) platformFrame.countDown() else ffmpegFrame.countDown()
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) { failure.set(error.errorCodeName) }
+                })
+                engine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
+                player.setMediaItem(MediaItem.Builder().setUri("content://com.mangoloads.player.synthetic/video").build())
+                player.prepare()
+                player.play()
+            }
+            assertTrue("Bundled FFmpeg should render a frame from the selected local content URI", ffmpegFrame.await(20, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertEquals("Forced decoder should report the bundled FFmpeg renderer", DecoderMode.FFMPEG,
+                engineReference.get().decoderManager.activeVideoMode)
+
+            instrumentation.runOnMainSync {
+                val engine = checkNotNull(engineReference.get())
+                awaitingPlatformFrame.set(true)
+                engine.decoderManager.selectVideoDecoder(DecoderMode.AUTO)
+                engine.player.seekTo(0L)
+                engine.player.play()
+            }
+            assertTrue("Returning to automatic hardware-first decoding should render on the same surface", platformFrame.await(15, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertTrue("Automatic mode should leave the forced software decoder", engineReference.get().decoderManager.activeVideoMode != DecoderMode.FFMPEG)
+        } finally {
+            instrumentation.runOnMainSync { engineReference.get()?.release(); activity.finish() }
+            SyntheticSafProvider.playbackFile = null
             fixture.delete()
         }
     }

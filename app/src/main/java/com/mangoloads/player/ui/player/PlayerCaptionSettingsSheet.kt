@@ -90,6 +90,7 @@ internal fun PlayerCaptionSettingsSheet(
         ) {
             Text(stringResource(R.string.player_caption_appearance), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.player_caption_appearance_description), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.player_caption_formats_note), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
 
             Text(stringResource(R.string.player_caption_size_value, (textSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(

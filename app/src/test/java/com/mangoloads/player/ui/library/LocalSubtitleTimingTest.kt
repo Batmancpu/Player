@@ -1,23 +1,13 @@
 package com.mangoloads.player.ui.library
 
-import androidx.media3.common.C
-import androidx.media3.common.Format
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.text.Cue
-import androidx.media3.common.util.Consumer
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.extractor.text.CuesWithTiming
-import androidx.media3.extractor.text.SubtitleParser
-import com.mangoloads.player.ui.player.LocalSubtitleDelay
-import com.mangoloads.player.ui.player.LocalSubtitleParserFactory
 import com.mangoloads.player.ui.player.SubtitleDelayPolicy
 import com.mangoloads.player.ui.player.formatSubtitleDelay
+import com.mangoloads.player.ui.player.isDecoderFallbackError
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@OptIn(UnstableApi::class)
 class LocalSubtitleTimingTest {
     @Test fun delayIsBoundedToHundredMillisecondSteps() {
         assertEquals(-10_000, SubtitleDelayPolicy.normalizeDelayMs(Int.MIN_VALUE))
@@ -41,95 +31,10 @@ class LocalSubtitleTimingTest {
         assertTrue(formatSubtitleDelay(0).none { it == '+' || it == '−' })
     }
 
-    @Test fun shiftingPreservesUnknownTimesAndNegativePreRollTimes() {
-        assertEquals(C.TIME_UNSET, SubtitleDelayPolicy.shiftStartTimeUs(C.TIME_UNSET, 2_000_000L))
-        assertEquals(C.TIME_END_OF_SOURCE, SubtitleDelayPolicy.shiftStartTimeUs(C.TIME_END_OF_SOURCE, 2_000_000L))
-        assertEquals(1_500_000L, SubtitleDelayPolicy.adjustParserStartTimeUs(2_000_000L, 500_000L))
-        assertEquals(2_500_000L, SubtitleDelayPolicy.adjustParserStartTimeUs(2_000_000L, -500_000L))
-        assertEquals(3_500_000L, SubtitleDelayPolicy.shiftStartTimeUs(2_000_000L, 1_500_000L))
-        assertEquals(500_000L, SubtitleDelayPolicy.shiftStartTimeUs(1_500_000L, -1_000_000L))
-        assertEquals(-500_000L, SubtitleDelayPolicy.shiftStartTimeUs(500_000L, -1_000_000L))
-        assertEquals(Long.MAX_VALUE, SubtitleDelayPolicy.shiftStartTimeUs(Long.MAX_VALUE - 1L, 2L))
-    }
-
-    @Test fun parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched() {
-        val delay = LocalSubtitleDelay()
-        val format = Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build()
-        val parserFactory = FixedCueParserFactory()
-        val parser = LocalSubtitleParserFactory(delay::delayUs, parserFactory).create(format)
-        val results = mutableListOf<CuesWithTiming>()
-
-        parser.parse(byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.allCues(), Consumer { cues -> results += cues })
-        delay.setDelayMs(700)
-        parser.reset()
-        parser.parse(byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.allCues(), Consumer { cues -> results += cues })
-
-        assertEquals(2, results.size)
-        assertEquals(2_000_000L, results[0].startTimeUs)
-        assertEquals(2_700_000L, results[1].startTimeUs)
-        assertEquals(1_000_000L, results[1].durationUs)
-        assertTrue(results[0].cues.single().text!!.contains("fixture cue"))
-        assertSame("First parser cue passes through unchanged", parserFactory.fixtureCue, results[0].cues.single())
-        assertSame("Later parser cue passes through unchanged", parserFactory.fixtureCue, results[1].cues.single())
-    }
-
-    @Test fun seekParserWindowIsMovedBackByDelaySoCuesDoNotDisappearAtSeekBoundaries() {
-        val delay = LocalSubtitleDelay(500)
-        val delegate = FixedCueParserFactory()
-        val parser = LocalSubtitleParserFactory(delay::delayUs, delegate)
-            .create(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build())
-
-        parser.parse(
-            byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.onlyCuesAfter(2_000_000L), Consumer { },
-        )
-
-        assertEquals(1_500_000L, delegate.lastParserStartUs)
-        assertEquals(false, delegate.lastOutputAllCues)
-    }
-
-    @Test fun negativeDelayRetainsPreSeekCuesThatMayStillBeVisibleAtTheSeekPosition() {
-        val delay = LocalSubtitleDelay(-500)
-        val delegate = FixedCueParserFactory()
-        val parser = LocalSubtitleParserFactory(delay::delayUs, delegate)
-            .create(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build())
-
-        parser.parse(
-            byteArrayOf(), 0, 0, SubtitleParser.OutputOptions.onlyCuesAfter(2_000_000L), Consumer { },
-        )
-
-        assertEquals(2_500_000L, delegate.lastParserStartUs)
-        assertEquals("Earlier cues are retained so a cue that spans the seek point can render", true, delegate.lastOutputAllCues)
-    }
-
-    private class FixedCueParserFactory : SubtitleParser.Factory {
-        var lastParserStartUs: Long? = null
-        var lastOutputAllCues: Boolean? = null
-        val fixtureCue = Cue.Builder().setText("fixture cue").build()
-
-        override fun supportsFormat(format: Format): Boolean = true
-
-        override fun getCueReplacementBehavior(format: Format): Int = Format.CUE_REPLACEMENT_BEHAVIOR_REPLACE
-
-        override fun create(format: Format): SubtitleParser = object : SubtitleParser {
-            override fun parse(
-                data: ByteArray,
-                offset: Int,
-                length: Int,
-                outputOptions: SubtitleParser.OutputOptions,
-                output: Consumer<CuesWithTiming>,
-            ) {
-                lastParserStartUs = outputOptions.startTimeUs
-                lastOutputAllCues = outputOptions.outputAllCues
-                output.accept(
-                    CuesWithTiming(
-                        listOf(fixtureCue),
-                        2_000_000L,
-                        1_000_000L,
-                    ),
-                )
-            }
-
-            override fun getCueReplacementBehavior(): Int = Format.CUE_REPLACEMENT_BEHAVIOR_REPLACE
-        }
+    @Test fun decoderRetryIsOfferedOnlyForCodecFailures() {
+        assertTrue(isDecoderFallbackError("ERROR_CODE_DECODER_INIT_FAILED"))
+        assertTrue(isDecoderFallbackError("ERROR_CODE_DECODING_FORMAT_UNSUPPORTED"))
+        assertFalse(isDecoderFallbackError("ERROR_CODE_IO_FILE_NOT_FOUND"))
+        assertFalse(isDecoderFallbackError("ERROR_CODE_TIMEOUT"))
     }
 }

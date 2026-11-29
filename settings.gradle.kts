@@ -1,3 +1,7 @@
+import java.io.File
+import java.security.MessageDigest
+import org.gradle.api.GradleException
+
 pluginManagement {
     repositories {
         google()
@@ -17,3 +21,90 @@ dependencyResolutionManagement {
 rootProject.name = "brrPlayer"
 include(":app")
 include(":macrobenchmark")
+
+// Build the pinned NextLib source with the app's local-only FFmpeg policy.
+// Keep the upstream submodule untouched: a generated, content-addressed copy
+// under .gradle preserves a clean checkout while allowing Gradle to retain its
+// native output between invocations.
+val nextlibSource = file("vendor/nextlib")
+val nextlibBuild = file(".gradle/nextlib-patched")
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v1-ffmpeg-9.0.3-offline"
+val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
+
+if (!File(nextlibSource, "settings.gradle.kts").isFile) {
+    throw GradleException("Pinned NextLib source is missing. Initialize submodules with: git submodule update --init --recursive")
+}
+
+fun isExcludedNextlibPath(file: File): Boolean =
+    file.relativeTo(nextlibSource).path.split(File.separatorChar).any { it in excludedNextlibDirectories }
+
+val nextlibFiles = nextlibSource.walkTopDown()
+    .onEnter { directory -> !isExcludedNextlibPath(directory) }
+    .filter { it.isFile && !isExcludedNextlibPath(it) }
+    .sortedBy { it.relativeTo(nextlibSource).invariantSeparatorsPath }
+    .toList()
+val nextlibDigest = MessageDigest.getInstance("SHA-256")
+nextlibFiles.forEach { source ->
+    nextlibDigest.update(source.relativeTo(nextlibSource).invariantSeparatorsPath.toByteArray(Charsets.UTF_8))
+    nextlibDigest.update(0.toByte())
+    nextlibDigest.update(source.readBytes())
+    nextlibDigest.update(0.toByte())
+}
+val nextlibSignature = nextlibDigest.digest().joinToString("") { "%02x".format(it) } + ":" + nextlibPatchRevision
+val nextlibMarker = File(nextlibBuild, ".brrplayer-source-signature")
+
+if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
+    nextlibBuild.deleteRecursively()
+    nextlibFiles.forEach { source ->
+        val destination = File(nextlibBuild, source.relativeTo(nextlibSource).path)
+        destination.parentFile.mkdirs()
+        source.copyTo(destination, overwrite = true)
+    }
+
+    val setupScript = File(nextlibBuild, "ffmpeg/setup.sh")
+    if (!setupScript.isFile) throw GradleException("Pinned NextLib FFmpeg build script is missing")
+    var setup = setupScript.readText()
+
+    fun replaceExactlyOnce(old: String, replacement: String, label: String) {
+        val occurrences = Regex(Regex.escape(old)).findAll(setup).count()
+        if (occurrences != 1) throw GradleException("NextLib $label patch expected one match; found $occurrences")
+        setup = setup.replace(old, replacement)
+    }
+
+    replaceExactlyOnce("FFMPEG_VERSION=9.0.1", "FFMPEG_VERSION=9.0.3", "FFmpeg security update")
+    replaceExactlyOnce("MBEDTLS_VERSION=3.6.7\n", "", "unused TLS dependency removal")
+    replaceExactlyOnce("MBEDTLS_DIR=\$SOURCES_DIR/mbedtls-\$MBEDTLS_VERSION\n", "", "unused TLS dependency removal")
+    replaceExactlyOnce(
+        "      --enable-protocol=file,http,https,mmsh,mmst,pipe,rtmp,rtmps,rtmpt,rtmpts,rtp,tls \\\n",
+        "      --disable-network \\\n      --enable-protocol=file,pipe \\\n",
+        "offline protocol restriction",
+    )
+    replaceExactlyOnce("      --enable-mbedtls \\\n", "", "unused TLS dependency removal")
+
+    val mbedTlsStart = "if [[ ! -d \"\$MBEDTLS_DIR\" ]]; then\n"
+    val startIndex = setup.indexOf(mbedTlsStart)
+    if (startIndex < 0) throw GradleException("NextLib mbedTLS download block is missing")
+    val endIndex = setup.indexOf("fi\n", startIndex)
+    if (endIndex < 0) throw GradleException("NextLib mbedTLS download block is incomplete")
+    val mbedTlsBlock = setup.substring(startIndex, endIndex + "fi\n".length)
+    if (!mbedTlsBlock.contains("github.com/Mbed-TLS/mbedtls/releases/download/") ||
+        Regex("(?m)^  downloadSource ").findAll(mbedTlsBlock).count() != 1
+    ) {
+        throw GradleException("NextLib mbedTLS download block no longer matches the reviewed source")
+    }
+    setup = setup.replace(mbedTlsBlock, "")
+    replaceExactlyOnce(
+        "buildCmake mbedtls \$MBEDTLS_DIR -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF\n",
+        "",
+        "unused TLS dependency removal",
+    )
+
+    setupScript.writeText(setup)
+    nextlibMarker.writeText(nextlibSignature)
+}
+
+includeBuild(nextlibBuild) {
+    dependencySubstitution {
+        substitute(module("io.github.anilbeesetti:nextlib-media3ext")).using(project(":media3ext"))
+    }
+}

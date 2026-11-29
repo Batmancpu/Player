@@ -52,6 +52,8 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R as Media3R
 import androidx.media3.ui.AspectRatioFrameLayout
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
+import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicReference
 
@@ -77,6 +79,8 @@ internal fun LocalPlayerScreen(
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
     var isPlaying by remember(target.uri) { mutableStateOf(false) }
     var error by remember(target.uri) { mutableStateOf(false) }
+    var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
+    var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
     var hasAudioTracks by remember(target.uri) { mutableStateOf(false) }
     var hasSubtitleTracks by remember(target.uri) { mutableStateOf(false) }
     var availableTracks by remember(target.uri) { mutableStateOf(Tracks.EMPTY) }
@@ -84,8 +88,11 @@ internal fun LocalPlayerScreen(
     var playbackSpeed by remember(target.uri) { mutableFloatStateOf(1f) }
     var controlsVisible by remember(target.uri) { mutableStateOf(true) }
     var speedMenuExpanded by remember(target.uri) { mutableStateOf(false) }
+    // A transient selector is part of player chrome: even if an older timeout
+    // races state delivery, its anchor and the transport remain composed.
+    val playerChromeVisible = controlsVisible || speedMenuExpanded
     var hasRenderedFirstFrame by remember(target.uri) { mutableStateOf(false) }
-    val glassSource = if (glassEnabled && controlsVisible && isGlassSupported()) {
+    val glassSource = if (glassEnabled && playerChromeVisible && isGlassSupported()) {
         Modifier.snapshotBackdropSource(playerBackdrop)
     } else Modifier
     val reduceMotion = rememberSystemReduceMotion()
@@ -96,18 +103,25 @@ internal fun LocalPlayerScreen(
     var captionTextSize by remember(target.uri) { mutableFloatStateOf(uiSettings.captionTextSize()) }
     var captionBottomPadding by remember(target.uri) { mutableFloatStateOf(uiSettings.captionBottomPadding()) }
     var captionDelayMs by remember(target.uri) { mutableIntStateOf(uiSettings.captionDelayMs()) }
-    val subtitleDelay = remember(target.uri) { LocalSubtitleDelay(uiSettings.captionDelayMs()) }
     val shouldAutoHideControls by rememberUpdatedState(
         controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
             !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN,
     )
-    val player = remember(target.uri) {
-        createLocalPlayer(context, subtitleDelay).apply {
-            setMediaItem(createLocalMediaItem(target))
-            seekTo(target.positionMs)
-            prepare()
+    val playbackEngine = remember(target.uri) {
+        createLocalPlaybackEngine(context, uiSettings.captionDelayMs()).also { engine ->
+            try {
+                engine.player.apply {
+                    setMediaItem(createLocalMediaItem(target))
+                    seekTo(target.positionMs)
+                    prepare()
+                }
+            } catch (failure: Throwable) {
+                engine.release()
+                throw failure
+            }
         }
     }
+    val player = playbackEngine.player
     val videoSurfaceInteraction = remember(player) { MutableInteractionSource() }
     var savedPlayIntent by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     fun saveCurrentCheckpoint(playIntent: Boolean = player.playWhenReady) {
@@ -130,7 +144,10 @@ internal fun LocalPlayerScreen(
             }
         }
         val listener = object : Player.Listener {
-            override fun onPlayerError(failure: PlaybackException) { error = true }
+            override fun onPlayerError(failure: PlaybackException) {
+                error = true
+                decoderRetryAvailable = isDecoderFallbackError(failure.errorCodeName)
+            }
             override fun onRenderedFirstFrame() {
                 hasRenderedFirstFrame = true
                 chromeInteractionEpoch++
@@ -180,7 +197,7 @@ internal fun LocalPlayerScreen(
             playerViewReference.set(null)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
-            player.release()
+            playbackEngine.release()
         }
     }
     LaunchedEffect(player) {
@@ -191,8 +208,8 @@ internal fun LocalPlayerScreen(
             }
         }
     }
-    LaunchedEffect(player, controlsVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled) {
-        if (!controlsVisible || !glassEnabled || !isGlassSupported()) {
+    LaunchedEffect(player, playerChromeVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled) {
+        if (!playerChromeVisible || !glassEnabled || !isGlassSupported()) {
             playerBackdrop.release()
             return@LaunchedEffect
         }
@@ -261,7 +278,7 @@ internal fun LocalPlayerScreen(
             val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
             val topChromeShape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
             AnimatedVisibility(
-                visible = controlsVisible,
+                visible = playerChromeVisible,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
                 enter = fadeIn() + slideInVertically { -it / 5 },
                 exit = fadeOut() + slideOutVertically { -it / 5 },
@@ -318,17 +335,17 @@ internal fun LocalPlayerScreen(
                             },
                             onMenuExpandedChange = { expanded ->
                                 speedMenuExpanded = expanded
-                                if (expanded) {
-                                    controlsVisible = true
-                                    chromeInteractionEpoch++
-                                }
+                                // Restart the grace period on both opening and
+                                // dismissal, including after a timer race.
+                                controlsVisible = true
+                                chromeInteractionEpoch++
                             },
                         )
                     }
                 }
             }
             AnimatedVisibility(
-                visible = controlsVisible,
+                visible = playerChromeVisible,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 enter = fadeIn() + slideInVertically { it / 6 },
                 exit = fadeOut() + slideOutVertically { it / 6 },
@@ -337,7 +354,7 @@ internal fun LocalPlayerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     player = player,
                     target = target,
-                    controlsVisible = controlsVisible,
+                    controlsVisible = playerChromeVisible,
                     isPlaying = isPlaying,
                     onScrubbingChanged = { isScrubbing = it },
                     onPlayPause = {
@@ -360,6 +377,28 @@ internal fun LocalPlayerScreen(
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.player_unavailable), style = MaterialTheme.typography.titleLarge)
                         Text(stringResource(R.string.player_error_detail))
+                        if (decoderRetryAvailable) {
+                            Button(onClick = {
+                                val mode = if (softwareDecoderForced) DecoderMode.AUTO else DecoderMode.FFMPEG
+                                softwareDecoderForced = mode == DecoderMode.FFMPEG
+                                try {
+                                    playbackEngine.decoderManager.selectAudioDecoder(mode)
+                                    playbackEngine.decoderManager.selectVideoDecoder(mode)
+                                    player.seekTo(player.currentPosition.coerceAtLeast(0L))
+                                    player.prepare()
+                                    player.playWhenReady = true
+                                    error = false
+                                    chromeInteractionEpoch++
+                                } catch (_: RuntimeException) {
+                                    error = true
+                                }
+                            }) {
+                                Text(stringResource(
+                                    if (softwareDecoderForced) R.string.player_retry_device_decoder
+                                    else R.string.player_retry_software_decoder,
+                                ))
+                            }
+                        }
                         Button(onClick = onClose) { Text(stringResource(R.string.player_back)) }
                     }
                 }
@@ -384,16 +423,10 @@ internal fun LocalPlayerScreen(
                     subtitleDelayMs = captionDelayMs,
                     onSubtitleDelayChange = { captionDelayMs = it },
                     onSubtitleDelayChangeFinished = { delayMs ->
-                        uiSettings.setCaptionDelayMs(delayMs)
-                        val nextDelayUs = SubtitleDelayPolicy.delayMsToUs(delayMs)
-                        if (subtitleDelay.delayUs() != nextDelayUs) {
-                            val resumePositionMs = player.currentPosition.coerceAtLeast(0L)
-                            val playWhenReady = player.playWhenReady
-                            subtitleDelay.setDelayMs(delayMs)
-                            player.setMediaItem(createLocalMediaItem(target), resumePositionMs)
-                            player.prepare()
-                            player.playWhenReady = playWhenReady
-                        }
+                        val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
+                        captionDelayMs = normalizedDelayMs
+                        uiSettings.setCaptionDelayMs(normalizedDelayMs)
+                        player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
                         chromeInteractionEpoch++
                     },
                     onDismiss = {
@@ -571,6 +604,10 @@ private fun PlayerBackButton(onClick: () -> Unit) {
 
 
 private const val PLAYER_CHROME_AUTO_HIDE_MS = 2_500L
+
+/** Only codec failures warrant retrying with the alternate local decoder. */
+internal fun isDecoderFallbackError(errorCodeName: String): Boolean =
+    errorCodeName.contains("DECODER", ignoreCase = true) || errorCodeName.contains("DECODING", ignoreCase = true)
 
 /** Completed playback is stored as a paused start point, even during later lifecycle saves. */
 internal fun playbackResumeCheckpoint(

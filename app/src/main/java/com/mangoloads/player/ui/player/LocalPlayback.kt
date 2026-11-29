@@ -13,8 +13,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultExtractorsFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
+import android.os.Looper
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderManager
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.withFfmpegSubtitles
+import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -164,6 +171,21 @@ internal fun createLocalMediaItem(target: LocalPlaybackTarget): MediaItem =
         })
         .build()
 
+/** Keeps NextLib's renderer policy attached for the full local-player lifetime. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal class LocalPlaybackEngine(
+    val player: ExoPlayer,
+    internal val decoderManager: DecoderManager,
+) {
+    fun release() {
+        check(Looper.myLooper() == player.applicationLooper) {
+            "Release the local playback engine on the player's application thread"
+        }
+        decoderManager.detach()
+        player.release()
+    }
+}
+
 internal object ResumePositions {
     private val writes = Mutex()
 
@@ -222,20 +244,33 @@ internal object ResumePositions {
     }
 }
 
-/** No HTTP data source, connectivity observer, wake lock or platform metrics listener. */
+/** All primary and sidecar reads stay on content URIs through the same SAF-only data source. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun createLocalPlayer(context: Context, subtitleDelay: LocalSubtitleDelay? = null): ExoPlayer {
-    val sourceFactory = DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(context) })
-    if (subtitleDelay != null) {
-        sourceFactory.setSubtitleParserFactory(LocalSubtitleParserFactory(subtitleDelay::delayUs))
-    }
-    return ExoPlayer.Builder(context)
+internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs: Int = 0): LocalPlaybackEngine {
+    val localDataSourceFactory = DataSource.Factory { ContentDataSource(context.applicationContext) }
+    val extractorsFactory = FfmpegSubtitleExtractorsFactory(DefaultExtractorsFactory(), matroskaFlags = 0)
+    val defaultMediaSourceFactory = DefaultMediaSourceFactory(context.applicationContext, extractorsFactory)
+        .setDataSourceFactory(localDataSourceFactory)
+    val sourceFactory = defaultMediaSourceFactory.withFfmpegSubtitles(localDataSourceFactory)
+    val decoderManager = DecoderManager()
+    val player = ExoPlayer.Builder(context)
+        .setRenderersFactory(NextRenderersFactory(context.applicationContext).setDecoderManager(decoderManager))
         .setMediaSourceFactory(sourceFactory)
         .setBandwidthMeter(LocalBandwidthEstimate)
         .setUsePlatformDiagnostics(false)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .build()
+    return try {
+        // NextLib requires attachment after construction but before the first item is prepared.
+        decoderManager.attach(player)
+        player.subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(initialSubtitleDelayMs).toLong()
+        LocalPlaybackEngine(player, decoderManager)
+    } catch (failure: Throwable) {
+        decoderManager.detach()
+        player.release()
+        throw failure
+    }
 }
 
 /** A fixed positive estimate for local tracks; never observes connectivity or transfers. */

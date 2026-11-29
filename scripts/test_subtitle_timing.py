@@ -5,16 +5,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class LocalSubtitleTimingContractTest(unittest.TestCase):
-    def test_media3_parser_offsets_cues_without_mutating_cue_payload_or_duration(self):
+    def test_nextlib_renderer_timing_covers_text_and_bitmap_captions(self):
         source = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalSubtitleTiming.kt").read_text()
-        self.assertIn("DefaultSubtitleParserFactory()", source)
-        self.assertIn("androidx.media3.extractor.text.CuesWithTiming", source)
-        self.assertIn("cues.cues,", source)
-        self.assertIn("cues.durationUs", source)
-        self.assertIn("SubtitleDelayPolicy.shiftStartTimeUs(cues.startTimeUs, offsetUs)", source)
-        self.assertIn("adjustParserStartTimeUs(outputOptions.startTimeUs, offsetUs)", source)
-        self.assertIn("outputOptions.outputAllCues || offsetUs < 0L", source)
-        self.assertIn("delegate.reset()", source)
+        playback = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayback.kt").read_text()
+        player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        self.assertIn("NextLib applies the offset at the renderer for text and bitmap cues", source)
+        self.assertIn("player.subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(initialSubtitleDelayMs).toLong()", playback)
+        self.assertIn("player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()", player)
+        self.assertIn("FfmpegSubtitleExtractorsFactory", playback)
+        self.assertIn("withFfmpegSubtitles(localDataSourceFactory)", playback)
 
     def test_delay_is_local_bounded_and_applied_in_supported_100ms_steps(self):
         timing = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalSubtitleTiming.kt").read_text()
@@ -25,9 +24,8 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
         self.assertIn("CAPTION_DELAY_STEP_MS = 100", settings)
         self.assertIn("fun captionDelayMs(): Int", settings)
         self.assertIn("fun setCaptionDelayMs(delayMs: Int)", settings)
-        self.assertIn("LocalSubtitleDelay(uiSettings.captionDelayMs())", player)
-        self.assertIn("subtitleDelay.setDelayMs(delayMs)", player)
-        self.assertIn("player.setMediaItem(createLocalMediaItem(target), resumePositionMs)", player)
+        self.assertIn("createLocalPlaybackEngine(context, uiSettings.captionDelayMs())", player)
+        self.assertNotIn("player.setMediaItem(createLocalMediaItem(target), resumePositionMs)", player)
         self.assertIn("steps = SubtitleDelayPolicy.SLIDER_STEPS", (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text())
         self.assertIn("NumberFormat.getNumberInstance", (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text())
 
@@ -44,17 +42,16 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
 
     def test_android_playback_fixture_asserts_delayed_local_sidecar_cue(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
-        self.assertIn("createLocalPlayer(context, LocalSubtitleDelay(500))", test)
+        self.assertIn("createLocalPlaybackEngine(context, initialSubtitleDelayMs = 500)", test)
         self.assertIn("The +0.5-second subtitle adjustment must delay the sidecar cue", test)
         self.assertIn("reference.get()?.currentPosition ?: 0L", test)
         self.assertIn("subtitleCue.await(5, TimeUnit.SECONDS)", test)
-        self.assertIn("negativeDelayRetainsPreSeekCuesThatMayStillBeVisibleAtTheSeekPosition", (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text())
+        self.assertIn("localAssSidecarUsesNativeRendererAndHonorsSubtitleDelay", test)
+        self.assertIn("ASS is rendered as an independent bitmap cue", test)
+        self.assertIn("ASS cues share the independent subtitle overlay", test)
         unit_tests = (ROOT / "app/src/test/java/com/mangoloads/player/ui/library/LocalSubtitleTimingTest.kt").read_text()
-        self.assertIn("val parserFactory = FixedCueParserFactory()", unit_tests)
-        self.assertIn("LocalSubtitleParserFactory(delay::delayUs, parserFactory)", unit_tests)
-        self.assertIn("parserFactory.fixtureCue, results[0].cues.single()", unit_tests)
-        self.assertIn("parserFactory.fixtureCue, results[1].cues.single()", unit_tests)
-        self.assertNotIn("LocalSubtitleParserFactory(delay::delayUs)\n", unit_tests)
+        self.assertIn("decoderRetryIsOfferedOnlyForCodecFailures", unit_tests)
+        self.assertIn("assertFalse(isDecoderFallbackError(\"ERROR_CODE_IO_FILE_NOT_FOUND\"))", unit_tests)
 
 
 if __name__ == "__main__":

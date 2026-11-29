@@ -32,6 +32,33 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertNotIn("android.permission.INTERNET", manifest)
         self.assertIn("airplane mode", audit.lower())
 
+    def test_local_decoder_extension_stays_pinned_and_content_only(self):
+        build = (ROOT / "app/build.gradle.kts").read_text()
+        playback = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayback.kt").read_text()
+        self.assertIn('io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0', build)
+        self.assertIn("NextRenderersFactory(context.applicationContext).setDecoderManager(decoderManager)", playback)
+        self.assertIn("ContentDataSource(context.applicationContext)", playback)
+        self.assertIn("FfmpegSubtitleExtractorsFactory(DefaultExtractorsFactory(), matroskaFlags = 0)", playback)
+        self.assertIn("withFfmpegSubtitles(localDataSourceFactory)", playback)
+        self.assertIn("internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs: Int = 0)", playback)
+        self.assertNotIn("HttpDataSource", playback)
+        self.assertNotIn("DefaultDataSource", playback)
+
+    def test_nextlib_native_notices_have_sources_and_final_apk_gate(self):
+        notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+        dependencies = (ROOT / "app/src/main/assets/licenses/DEPENDENCIES.md").read_text(encoding="utf-8")
+        checker = (ROOT / "scripts/verify_native_license_assets.py").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for filename in ("DAV1D-COPYING.txt", "FFMPEG-LGPL-2.1.txt"):
+            self.assertTrue((ROOT / "app/src/main/assets/licenses" / filename).is_file())
+            self.assertIn(filename, notices)
+            self.assertIn(filename, dependencies)
+            self.assertIn(filename, checker)
+        self.assertFalse((ROOT / "app/src/main/assets/licenses/MBEDTLS-LICENSE.txt").exists())
+        self.assertIn("FFmpeg 9.0.1→9.0.3", notices)
+        self.assertIn("network protocols disabled", notices)
+        self.assertIn("Verify native playback license assets in signed release APK", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

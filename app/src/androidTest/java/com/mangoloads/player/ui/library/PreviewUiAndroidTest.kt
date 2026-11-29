@@ -561,6 +561,10 @@ class PreviewUiAndroidTest {
             assertTrue("Settings sheet dismisses through Android Back", automation.performGlobalAction(
                 android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
             ))
+            val settingsHeading = context.getString(com.mangoloads.player.R.string.catalogue_settings)
+            assertTrue("Back removes the settings sheet from the accessibility tree", awaitCondition(4_000) {
+                find { it.text?.toString() == settingsHeading } == null
+            })
             awaitNode { it.text?.toString() == "Manage" }
             screenshot("catalogue-glass-off")
             instrumentation.runOnMainSync { activity.finish() }
@@ -844,22 +848,24 @@ class PreviewUiAndroidTest {
             screenshot("continue-watching")
             clickLastClickableLabel(continueCardDescription)
             assertEquals("Continue Watching opens the indexed episode", "episode-A", playedDocument.get())
-            assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
+            fun dockHeight(): Int? = find { it.contentDescription?.toString() == "Home" }
+                ?.let { Rect().also(it::getBoundsInScreen).height() }
+            for (attempt in 0 until 4) {
+                if (awaitCondition(500) { dockHeight()?.let { it < expandedDockHeight } == true }) break
+                assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
+                SystemClock.sleep(100)
+            }
             assertTrue("Production dock collapses while scrolling down", awaitCondition(3_000) {
-                find { it.contentDescription?.toString() == "Home" }
-                    ?.let { Rect().also(it::getBoundsInScreen).height() < expandedDockHeight } == true
+                dockHeight()?.let { it < expandedDockHeight } == true
             })
             screenshot("dock-collapsed")
-            repeat(12) {
-                val currentHeight = find { it.contentDescription?.toString() == "Home" }
-                    ?.let { Rect().also(it::getBoundsInScreen).height() } ?: 0
-                if (currentHeight >= expandedDockHeight) return@repeat
+            for (attempt in 0 until 4) {
+                if (awaitCondition(500) { dockHeight()?.let { it >= expandedDockHeight } == true }) break
                 assertTrue("Home catalogue accepts a real reverse swipe", swipeLargestVerticalCatalogue(upward = false))
                 SystemClock.sleep(100)
             }
             assertTrue("Production dock expands on reverse scroll", awaitCondition(3_000) {
-                find { it.contentDescription?.toString() == "Home" }
-                    ?.let { Rect().also(it::getBoundsInScreen).height() >= expandedDockHeight } == true
+                dockHeight()?.let { it >= expandedDockHeight } == true
             })
 
             clickLastClickableLabel("Movies")

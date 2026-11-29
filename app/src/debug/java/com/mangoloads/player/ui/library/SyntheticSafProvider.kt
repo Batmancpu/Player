@@ -16,12 +16,14 @@ class SyntheticSafProvider : ContentProvider() {
     companion object {
         @Volatile var playbackFile: File? = null
         @Volatile var subtitleContents: ByteArray? = null
+        @Volatile var subtitleAssContents: ByteArray? = null
         @Volatile var blocked = false
         @Volatile var cursorClosed = false
         @Volatile var entered = CountDownLatch(1)
         @Volatile var cancelled = CountDownLatch(1)
         fun reset() {
-            playbackFile = null; subtitleContents = null; blocked = false; cursorClosed = false
+            playbackFile = null; subtitleContents = null; subtitleAssContents = null
+            blocked = false; cursorClosed = false
             entered = CountDownLatch(1); cancelled = CountDownLatch(1)
         }
     }
@@ -46,8 +48,8 @@ class SyntheticSafProvider : ContentProvider() {
         require(mode == "r")
         return when (uri.path) {
             "/video" -> ParcelFileDescriptor.open(checkNotNull(playbackFile), ParcelFileDescriptor.MODE_READ_ONLY)
-            "/subtitle" -> {
-                val bytes = checkNotNull(subtitleContents)
+            "/subtitle", "/subtitle-ass" -> {
+                val bytes = checkNotNull(if (uri.path == "/subtitle-ass") subtitleAssContents else subtitleContents)
                 val pipe = ParcelFileDescriptor.createPipe()
                 ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { it.write(bytes) }
                 pipe[0]

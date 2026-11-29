@@ -1,0 +1,3 @@
+[submodule "vendor/nextlib"]
+	path = vendor/nextlib
+	url = https://github.com/anilbeesetti/nextlib.git

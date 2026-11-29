@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -41,6 +43,21 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
+
+      - name: Install Android SDK package CLI required by NextLib's source build
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl --fail --location --retry 3 https://dl.google.com/android/cli/latest/linux_x86_64/android -o "$HOME/.local/bin/android"
+          chmod +x "$HOME/.local/bin/android"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned native-build host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build nasm gperf python3-venv
+          python3 -m venv "$RUNNER_TEMP/native-build-tools"
+          "$RUNNER_TEMP/native-build-tools/bin/pip" install meson==1.12.0
+          echo "$RUNNER_TEMP/native-build-tools/bin" >> "$GITHUB_PATH"
 
       - name: Install Android 37 platform and build tools
         run: |
@@ -132,6 +149,9 @@ jobs:
       - name: Run unit tests and assemble CI-only app and benchmark APKs
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark :macrobenchmark:assemble
 
+      - name: Verify generated NextLib build remains network-free
+        run: python scripts/verify_nextlib_source.py .gradle/nextlib-patched/ffmpeg/setup.sh
+
       - name: Report release-like benchmark APK size
         shell: bash
         run: |
@@ -144,6 +164,9 @@ jobs:
           apk = apks[0]
           print(f"Release-like benchmark APK size: {apk.stat().st_size} bytes ({apk})")
           PY
+
+      - name: Verify native playback license assets in release-like APK
+        run: python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
 
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
@@ -224,6 +247,10 @@ jobs:
       - name: Verify production manifest privacy boundary
         if: ${{ steps.release_signing.outputs.enabled == 'true' }}
         run: python scripts/verify_release_manifest.py app/build/outputs/apk/release/app-release.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2"
+
+      - name: Verify native playback license assets in signed release APK
+        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
+        run: python scripts/verify_native_license_assets.py app/build/outputs/apk/release/app-release.apk
 
       - name: Verify release APK signature and report hashes
         if: ${{ steps.release_signing.outputs.enabled == 'true' }}
@@ -308,6 +335,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -315,6 +344,21 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
+
+      - name: Install Android SDK package CLI required by NextLib's source build
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl --fail --location --retry 3 https://dl.google.com/android/cli/latest/linux_x86_64/android -o "$HOME/.local/bin/android"
+          chmod +x "$HOME/.local/bin/android"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned native-build host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build nasm gperf python3-venv
+          python3 -m venv "$RUNNER_TEMP/native-build-tools"
+          "$RUNNER_TEMP/native-build-tools/bin/pip" install meson==1.12.0
+          echo "$RUNNER_TEMP/native-build-tools/bin" >> "$GITHUB_PATH"
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.5.1'

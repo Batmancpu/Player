@@ -85,6 +85,7 @@
     <string name="player_subtitle_tracks">Subtitles</string>
     <string name="player_caption_appearance">Caption appearance</string>
     <string name="player_caption_appearance_description">Adjust subtitle size, position, and timing. Captions stay independent of video zoom.</string>
+    <string name="player_caption_formats_note">Text captions can be resized and repositioned. Styled ASS and bitmap subtitles keep their authored appearance; timing still works.</string>
     <string name="player_caption_size">Subtitle text size</string>
     <string name="player_caption_size_value">Text size %1$d%%</string>
     <string name="player_caption_position">Subtitle height</string>
@@ -98,6 +99,8 @@
     <string name="player_tracks_unavailable">No supported tracks are available.</string>
     <string name="player_unavailable">This video could not be played</string>
     <string name="player_error_detail">The file may be unavailable or use a format this device cannot decode.</string>
+    <string name="player_retry_software_decoder">Retry with software decoding</string>
+    <string name="player_retry_device_decoder">Retry with device decoding</string>
     <string name="player_opening">Opening local video…</string>
     <string name="player_access_error">Folder access may have changed. Reconnect the folder and scan again.</string>
     <plurals name="catalogue_episodes"><item quantity="one">%d episode</item><item quantity="other">%d episodes</item></plurals>
