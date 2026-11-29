@@ -56,6 +56,11 @@ class AppIdentityTest(unittest.TestCase):
             "checked-in Room history must include exactly schemas v1 through v5",
         )
 
+    def test_room_schema_writers_are_serialized_between_android_variants(self):
+        source = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('tasks.matching { it.name == "kspBenchmarkKotlin" }.configureEach {\n    mustRunAfter("kspDebugKotlin")', source)
+        self.assertIn('tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {\n    mustRunAfter("kspDebugKotlin", "kspBenchmarkKotlin")', source)
+
     def test_room_v6_schema_is_logged_after_structural_validation(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("ROOM_SCHEMA_6_JSON_BEGIN", workflow)

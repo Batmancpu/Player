@@ -2,6 +2,19 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Serialize Room schema writers after CI exposed a v6 race
+
+CI #345 (46252459380) passed all 47 Android 15 instrumentation tests and launched the R8-optimized first-run screen. The verification job then failed in :app:kspDebugKotlin. KSP reported a generated Room v6 JSON document ending immediately after database version 6 and identityHash. Debug, benchmark and Release variants all write Room history to the same app/schemas directory; the truncated generated v6 snapshot and overlapping variant task graph identify a schema-writer race. Unit/build and all later schema/privacy/license/ABI/size checks were skipped. No signed APK was created.
+
+Ordered kspDebugKotlin before kspBenchmarkKotlin, then both before kspReleaseKotlin, using task ordering only. A regression asserts these constraints. This preserves a canonical Room snapshot directory while preventing concurrent variant writers. Check in the exact generated v6 snapshot only after every structural schema assertion passes.
+
+This workspace has no usable local Gradle/Android execution environment; the Kotlin Gradle configuration and regression await the next full GitHub Actions run. CI #346 is queued on the pre-fix source and will be superseded by this main correction. No Release APK; v0.1.272 remains latest. Next: inspect the new run, copy the generated schema exactly after all gates pass, then isolate release signing credentials before the one final signed release.
+
+## 2026-11-29 — Release signing workflow security finding
+
+Review found that a requested-release job writes signing secrets to GITHUB_ENV before running project-controlled Gradle and verification code. This creates an avoidable key/password exposure path during builds; no evidence shows that the key has been accessed or leaked. Tracked as H-082. After restoring green CI, build and verify unsigned output in a read-only job, sign in a no-checkout/no-Gradle job with secrets scoped to one step, and publish in a separate contents-write job that has no signing secrets.
+
+
 ## 2026-11-29 — Expose the title-details pane to accessibility and deterministic scrolling
 
 CI #344 (`46250836504`, commit `3c4969a`) completed 46/47 Android 15 tests. The Movies-grid correction now opened Details successfully, but the test's gesture fallback could dismiss the modal before it clicked “Hide from brrPlayer”; the final synthetic accessibility snapshot showed the underlying catalogue. No production UI defect is established by this result.

@@ -25,6 +25,15 @@ ksp {
     arg(RoomSchemaArgProvider(roomSchemaDir))
 }
 
+// Android variants export the same Room database into app/schemas. Serialize writers
+// so one KSP task cannot read the JSON while another variant is truncating it.
+tasks.matching { it.name == "kspBenchmarkKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin")
+}
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin", "kspBenchmarkKotlin")
+}
+
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
     ?.toIntOrNull()
     ?.takeIf { it > 0 }

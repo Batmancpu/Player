@@ -4,18 +4,17 @@
 
 ## Live repository and release state
 
-- Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and permanent signer; legacy `com.batmancpu.player` remains separate.
-- Playback cancellation commit `4ccdea8` is on `main`, following the large-library selection work on `c757a9d`. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on screenshot was reviewed and contains the rendered catalogue.
-- CI #340 (`46246469920`, feature head `358c450`) and #341 (`46248117685`, selection head `c757a9d`) each completed 46/47 Android 15 tests. #343 (`46249842606`) failed on the earlier Home-title wait. #344 (`46250836504`) ran 46/47; the Movies-grid route opened the title details, but the helper's generic swipe dismissed the sheet before the hide control click. The final accessibility snapshot showed the underlying Movies catalogue; this does not establish a production UI defect. This update gives the details LazyColumn a descriptive pane title and scrolls it through its accessibility action, with detailed pane/scroll diagnostics and no gesture fallback in details. CI #345 (`46252459380`) is running the prior schema-log commit and does not contain this pane fix; let it finish, then inspect the follow-up run. Both old runs skipped Room schema/privacy/license/size verification; v6 remains unverified.
-- Playback identity lookup, same-parent caption matching and episode-neighbor parsing/sorting now run on cancellable `Dispatchers.Default` work. Follow-up review found stale selections were not actively canceled. This main update retains/cancels the selection `Job` on new requests and playback close (also used for folder switching), with static regression assertions. CI has not verified it yet. Do not count the prior 65 Python checks as covering this edit.
-- No new Release APK has been made. Continue remaining playback/caption/accessibility and privacy/security/license/efficiency review before the one higher-version signed APK. CPH2531 behavior, visuals, codec range, thermals, battery, frame timing and acceptance are unverified.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package com.mangoloads.player, permanent signer, and offline privacy boundary are unchanged.
+- CI #345 (46252459380) passed all 47 Android 15 tests and R8 launch, but verification failed at :app:kspDebugKotlin because generated Room v6 JSON was truncated while Android variants shared the schema directory. Later unit/build, schema, privacy, license and size gates did not run.
+- This correction orders Debug, benchmark and Release KSP writers and adds a regression. CI #346 is queued on earlier code; a fresh run is required. Do not check in a hand-written v6 schema.
+- A separate workflow security review found release signing credentials enter the Gradle environment before the release build. H-082 records the risk; no key disclosure is known. After KSP CI is green, isolate build, signing and publication into separate jobs before requesting the final Release.
+- CI #345 created no signed APK. CPH2531 appearance, playback codecs, frame timing, battery/thermal behavior and acceptance remain unverified.
 
 ## Exact next actions
 
-1. Inspect CI #345 (`46252459380`) for the schema-log change on older UI tests; then inspect the follow-up full CI covering pane semantics, details scrolling, playback cancellation, and the schema-log validation.
-2. Inspect Android compilation/instrumentation, Room v6 migrations, R8 launch/screenshots, JVM, offline/privacy, license, ABI and size. Read delimited Room v6 JSON only after all schema assertions pass, then check in that exact snapshot and update the schema-history contract.
-3. Continue the integrated player/catalogue review and final privacy/security/license/size/efficiency checks; publish one signed higher-version APK only when complete. Do not claim OPPO acceptance or measured performance without actual CPH2531 evidence.
-
+1. Inspect the full CI run for KSP ordering, app builds, Room schema, no-network manifest, native notices, ABI and size.
+2. Export and check in exact Room v6 JSON only after its structural gate passes.
+3. Isolate signing credentials from project-controlled build code; run full release verification and publish one final higher-version signed APK. Do not claim phone acceptance or measured performance without CPH2531 evidence.
 ## Fixed product and release boundaries
 
 - Scan/play/read only the one user-selected local SAF tree and its descendants. Persist only read permission. Forget/reset clears Player-owned index, checkpoints, previews and grant, and never deletes user media.

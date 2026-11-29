@@ -3,15 +3,13 @@
 
 ## Current product and release state
 
-- Product: brrPlayer, package `com.mangoloads.player`; preserve permanent certificate and increasing versionCode. Legacy `com.batmancpu.player` is a separate app.
-- Privacy: one persisted read-only local SAF tree, disabled backup, no Internet permission, metadata/subtitle provider, credentials, telemetry, advertising, cloud or backend.
-- The user wants one integrated signed APK only after the full app and final efficiency review; normal CI APKs stay internal.
-- Latest signed Release: v0.1.272 / versionCode 272.
-- CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on capture was inspected and renders the catalogue.
-- The Room v6 hide/restore commits are on main. CI #340 (`46246469920`, head `358c450`) and #341 (`46248117685`, head `c757a9d`) each completed 46/47 Android tests, with only the hide-title test failing. #341 showed Home remained active and the card clipped by the dock; the previous wait matched Home rather than Details. The current correction enters Movies and waits for details-only “Play video”. CI #343 (`46249842606`) failed because it matched Home. CI #344 (`46250836504`) ran 46/47 Android tests: the corrected Movies path opened Details, but the fallback swipe dismissed the sheet before the hide button action. The current UI update adds a descriptive accessibility pane and uses its forward-scroll action, with diagnostic pane/scroll nodes and no ambiguous gesture. CI #345 (`46252459380`) is running on the parent without the pane fix; a follow-up must include both changes. The exact Room v6 JSON log follows structural validation; the v6 snapshot plus migration/privacy/license/ABI/size gates remain pending.
-- Playback identity selection, same-parent subtitle matching and episode-neighbor parsing/sorting run on cancellable `Dispatchers.Default`. The new job-cancellation change is in commit `4ccdea8`. CI #340's modal wait fix changes only a test; both are awaiting a fresh full CI run.
-- No Release APK from this batch. CPH2531 display/playback, codecs, frame timing, thermals, battery and acceptance are not claimed.
-
+- Product: brrPlayer, package com.mangoloads.player; preserve the permanent signer and increasing versionCode.
+- Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend.
+- Latest signed Release: v0.1.272 / versionCode 272. No Release APK from this batch.
+- CI #345 passed all 47 Android 15 tests and R8 launch. Its later verification job failed at Room v6 KSP because the schema JSON was read while truncated during variant output. Unit/build, schema, privacy, license, ABI and size gates were skipped.
+- This correction orders Debug, benchmark and Release Room KSP writers and adds a regression. Exact schema v6 remains pending complete verification; CI #346 is queued on the earlier source and will be superseded.
+- The release workflow also needs signer isolation: it currently loads secrets before Gradle. H-082 tracks separation of build, sign and publish jobs. No actual secret leak is known.
+- Device appearance, codecs, performance, thermals, battery and acceptance remain unverified on CPH2531.
 ## Phase status
 
 1. **Private offline library** — source and synthetic tests cover one read-only selected SAF tree, scanning/recovery/cancellation, Room persistence and switching/forget flows. User confirmed v0.1.79 recognized four videos, retained the library offline after restart and switched folders. This phase is not device-accepted until its remaining OPPO checks are reported.
@@ -23,10 +21,9 @@
 
 ## Exact next engineering actions
 
-1. Monitor the newest complete main CI run with the corrected Movies-grid hide journey, playback cancellation and schema JSON log. Inspect every Android, migration/schema, screenshot, offline/privacy/license/ABI/size gate; check in the exact validated v6 JSON.
-2. Continue integrated player/caption/accessibility, privacy/security/license, package size and efficiency review.
-3. Publish exactly one higher-version signed APK at the final gate. Keep device acceptance and performance evidence pending until actual CPH2531 results exist.
-
+1. Verify KSP serialization through the complete Android/JVM/R8/Room/privacy/license/ABI/size CI run.
+2. Add only the exact generated Room v6 schema after its structural gate passes.
+3. Isolate signing secrets from Gradle and publish one final higher-version signed APK after the integrated audit. Keep device evidence honestly pending.
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.
 - Active batch: independent subtitle appearance controls (size and vertical position) with local persistence/accessibility; CI is pending. The user clarified one signed APK per substantial, green batch, not per edit; continue between batches without routine phone-check pauses.

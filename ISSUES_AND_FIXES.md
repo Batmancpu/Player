@@ -1,5 +1,19 @@
 # Issues, risks and fixes
 
+## 2026-11-29 — H-082: Release signing secrets enter the Gradle job environment
+
+- **Evidence:** Source review of .github/workflows/ci.yml found that an explicitly requested release decodes the permanent JKS and writes its path/passwords to GITHUB_ENV before :app:assembleRelease and project-controlled Gradle/Python checks.
+- **Impact and confidence:** High confidence that build scripts execute with signing credentials in their environment; no evidence of actual key disclosure or compromise. This applies to the signed-release path, not ordinary CI runs where secret loading is skipped.
+- **Fix:** Separate unsigned source build/validation, key-bearing signing, and GitHub publication into permission-scoped jobs. The signing job must not check out source or run Gradle, and secrets must be passed only to its signing step. The publish job gets contents-write permission but no signing secrets.
+- **Status:** Identified; implementation follows the Room KSP race repair. Preserve the existing certificate and do not rotate keys.
+
+## 2026-11-29 — H-083: Room v6 schema export races across Android variants
+
+- **Evidence:** CI #345 (46252459380) passed Android 15 instrumentation and R8 launch, then failed :app:kspDebugKotlin. KSP showed generated v6 JSON ending after identityHash, before the database object closed. Debug, benchmark and Release variants shared app/schemas.
+- **Root cause and confidence:** High. Variant KSP tasks can write the same Room schema JSON concurrently; one processor read the partial file produced by another.
+- **Fix:** Add Gradle task ordering Debug → benchmark → Release and a source contract requiring the order.
+- **Status:** Committed in this correction; full KSP/schema/privacy/license/size CI remains pending. Do not check in a manually authored v6 snapshot.
+
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
 ## 2026-11-29 — H-081: Details swipe dismisses the synthetic hide-title test

@@ -1,4 +1,11 @@
 # Player — chronological chat and session history
+
+## 2026-11-29 — Diagnose Room v6 KSP race; security audit continues
+
+CI #345 (46252459380) passed all 47 Android 15 UI/SAF tests and the R8 launch smoke. Its verification job failed before unit/build and downstream privacy/license/size gates: :app:kspDebugKotlin parsed a Room v6 JSON file ending after identityHash. Debug and benchmark KSP variants both export to app/schemas, so the truncated output strongly indicates concurrent writers. Added ordering Debug → benchmark → Release plus a static regression. The exact v6 snapshot remains pending; never hand-author Room output. CI #346 is queued on the prior source and will be superseded by the correction. No APK; v0.1.272 remains latest.
+
+A separate review found requested releases load signing secrets into the same job environment before project-controlled Gradle scripts. This creates avoidable exposure, but no key leak is evidenced. H-082 records the issue; after KSP is green, separate read-only build, isolated signing, and contents-write publishing jobs. Next: full CI and exact v6 schema, then signer isolation and one final integrated release.
+
 ## 2026-11-29 — CI #329 repeated the test-thread issue; details-transition benchmark added
 
 CI #329 (46231857466, commit ee4c7cd) completed 38/39 Android 15 tests. Its AVI/SRT case again hit the JUnit timeout thread's ExoPlayer wrong-thread diagnostic; this confirms the diagnostic defect, not whether AVI or its subtitle played. The looper-safe fix is committed in 6f600a9 and CI #331 (46232874243) is running it. The details-sheet Macrobenchmark is on main; the current test refinement also reports atomic video/SRT state, tracks and errors without touching ExoPlayer from the timeout thread. The benchmark runs repeated details open/close transitions with Glass enabled/disabled, frame timing, peak memory and transition-settle waits; it needs a recognized title, not a playable video or new permission. Static suite 58/58; XML, workflow, Python and shell checks pass. No timing result, Release APK, CPH2531 evidence or acceptance. Next: push this refinement and inspect #331 plus the full CI for the current batch, then complete downstream release/security/size gates and issue only one final signed APK.
