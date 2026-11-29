@@ -2,7 +2,7 @@
 
 ## 2026-11-29 — CI #328 exposed a wrong-looper test diagnostic
 
-CI #328 (46230848226, commit 4810694) completed 38/39 Android 15 tests. The remaining Xvid regression failed in its timeout message because JUnit's timeout thread queried ExoPlayer.playbackState off the player application looper, obscuring whether the native AVI route rendered or what error it returned. CI #329 (46231857466) is already running the local-caption revision with this same test diagnostic. The follow-up correction snapshots state, tracks and decoder mode on player callbacks and makes the SRT track wait independent. It changes test code only. No Release APK; v0.1.272/versionCode 272 remains latest. Next: run static checks, commit/push on main, and inspect #329 plus fresh Android/native/R8/privacy/license/size CI before continuing the integrated final audit.
+CI #328 (46230848226, commit 4810694) completed 38/39 Android 15 tests. The remaining Xvid regression failed in its timeout message because JUnit's timeout thread queried ExoPlayer.playbackState off the player application looper, obscuring whether the native AVI route rendered or what error it returned. CI #329 (46231857466) is already running the local-caption revision with this same test diagnostic. The follow-up correction snapshots state, tracks and decoder mode on player callbacks and makes the SRT track wait independent. It changes test code only. No Release APK; v0.1.272/versionCode 272 remains latest. The fix is committed/pushed as 6f600a9, and CI #330 (46232769365) is queued behind #329. Next: inspect both runs plus fresh Android/native/R8/privacy/license/size CI before continuing the integrated final audit.
 
 
 ## 2026-11-29 — CI #327 exposed AVI demux and popup-query gaps

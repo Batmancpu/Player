@@ -4,9 +4,9 @@
 
 ## Live repository and release state
 
-- main is at ee4c7cd (test(player): verify captions on legacy AVI). Latest signed Release remains v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. The separate com.batmancpu.player legacy app remains untouched.
+- main is at 6f600a9 (test(player): snapshot legacy playback diagnostics on player thread). Latest signed Release remains v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. The separate com.batmancpu.player legacy app remains untouched.
 - CI #327 compiled app/native code and passed 37/39 Android 15 tests, exposing a missing AVI demux route and a popup accessibility false negative. Commit 4810694 routes only AVI/DIVX/ASF/WMV/FLV through pinned NextLib's offline FfmpegMediaSourceFactory over the same read-only SAF ContentDataSource; ordinary containers stay on Media3. CI #328 completed with 38/39 tests.
-- CI #328's single remaining failure was in test diagnostics: the Xvid first-frame timeout message read ExoPlayer.playbackState from the JUnit timeout thread, which threw before reporting the actual decoder/error snapshot. The subsequent CI #329 checks the SRT-through-AVI revision but includes that same unsafe read.
+- CI #328's single remaining failure was in test diagnostics: the Xvid first-frame timeout message read ExoPlayer.playbackState from the JUnit timeout thread, which threw before reporting the actual decoder/error snapshot. CI #329 (46231857466) runs the SRT-through-AVI revision with that unsafe read; CI #330 (46232769365), containing the snapshot correction, is queued.
 - Local correction now records playback state, current tracks and decoder mode on player callbacks, keeps timeout diagnostics on snapshots, and waits for the local SRT track separately. The SRT fixture verifies track exposure, selection and cue through the legacy extractor; it does not upload or alter any media.
 - Local verification passes Python 57/57, 24 Android XML parses, Python compilation, shell syntax and diff hygiene. No Android compile for it yet, no signed APK from this batch, and #327/#328 stopped before downstream R8/Room/JVM/privacy/license/size/signing gates. Continue until a fresh full CI is green and the integrated audit passes; publish exactly one higher-version signed APK at the end.
 
@@ -19,7 +19,7 @@
 
 ## Exact next actions
 
-1. Run the local source/privacy/XML/workflow/shell checks and push the player-looper snapshot fix directly to main.
+1. Inspect CI #329 and #330. The player-looper snapshot fix is committed on main; local source/privacy/XML/workflow/shell checks pass.
 2. Inspect CI #329 and the fresh run from the correction; diagnose playback failures from the new error/state snapshots and fix the actual cause. Inspect screenshots and all downstream R8, Room/JVM, privacy, license and APK-size checks.
 3. Continue the final integrated feature, privacy, dependency, size and efficiency review. Do not publish intermediate install APKs. Trigger exactly one higher-version signed Release after all gates are green; verify package, signer, hash, manifest, notices and launch.
 4. Give the user the Release URL and a concise CPH2531 checklist. Record device acceptance/performance only after the user's real report.
