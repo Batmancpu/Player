@@ -5,13 +5,13 @@
 ## Live repository and release state
 
 - Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and the permanent signer; legacy `com.batmancpu.player` remains a separate app.
-- `648f0c8bf8d87fa568185b82ae44e19054cdba25` is pushed to `main`; CI #336 (`46240237819`) passed Android 15, R8, unit/app/benchmark, privacy/offline/license/ABI and Room v1–v5. CI #337 (`46244244263`) is running the screenshot synchronization/shared file-type patch.
-- Local main also includes `534eedfdbb3c09e6882319da3db0290f6a1db7c4`, adding Room v6 reversible hide/restore for movies/shows, accessible confirmation/Manage UI, scan mutation serialization and migration/DAO/session/UI coverage. It stores selected-tree/document IDs only and never writes/deletes source media or clears playback positions. CI schema validator now requires v1–v6. Python 64/64, XML 22/22, YAML, Python compilation, SQLite query simulation and `git diff --check` pass; Kotlin/Room/UI verification and generated v6 schema await the next CI.
+- `648f0c8bf8d87fa568185b82ae44e19054cdba25` is pushed to `main`; CI #336 (`46240237819`) passed Android 15, R8, unit/app/benchmark, privacy/offline/license/ABI and Room v1–v5. CI #337 (`46244244263`) passed Android 15 plus R8 launch/screenshot; `catalogue-glass-on.png` is now populated and visually reviewed. Its secondary verification job remains active.
+- Main also includes `534eedfdbb3c09e6882319da3db0290f6a1db7c4`, adding Room v6 reversible hide/restore for movies/shows, accessible confirmation/Manage UI, scan mutation serialization and migration/DAO/session/UI coverage. Follow-up `40625a127e68500008ed0dba5b30b77a1288b9d1` moves hidden grouping off main, tests 1,000 IDs and preserves hidden rows after incomplete scans. It stores selected-tree/document IDs only and never changes source media or resume points. CI requires v1–v6. Local Python 64/64, XML 22/22, YAML, Python compilation, SQLite query simulation and `git diff --check` pass; feature CI #339/#340 and checked-in v6 snapshot remain pending.
 - No new Release APK has been made. Continue player/caption/accessibility and privacy/security/license/efficiency work, then build and verify one higher-version signed APK at the final gate. CPH2531 behavior, actual visuals, codec range, thermals, battery, frame time and acceptance remain unverified.
 
 ## Exact next actions
 
-1. Push the feature plus updated handoff on main, inspect complete CI and v6 schema artifact, and repair all Kotlin, migration, UI, Room or privacy failures.
+1. Finish CI #337; then inspect #339/#340 for Kotlin, migration, UI, Room v6 schema, privacy and screenshot results; repair failures and check in the generated v6 schema.
 2. Continue the remaining integrated catalogue, playback, caption, accessibility, dependency/license, manifest, size and efficiency audit.
 3. Produce one signed higher-version APK only after the integrated gate passes; verify identity, permanent certificate, hash, permissions, notices and size; then send install link and a short CPH2531 test list. Do not invent phone acceptance or measured performance.
 

@@ -7,8 +7,8 @@
 - Privacy: local-only, one persisted read-only SAF tree, no INTERNET permission, remote metadata/subtitle services, credentials, telemetry, ads, cloud/backend or backup.
 - The user requests one integrated signed APK after the app and final efficiency review; routine CI APKs remain unpublished test artifacts.
 - Latest signed Release: v0.1.272 / versionCode 272.
-- CI #336 (`46240237819`) fully passed 39 Android 15 instrumentation tests, R8 launch/screenshots, unit/app/benchmark builds, offline/privacy/license/ABI checks and Room v1–v5 validation. Commit `648f0c8bf8d87fa568185b82ae44e19054cdba25` is on `main`; CI #337 (`46244244263`) is verifying unified file-type and MIME handling plus the initial Glass screenshot wait. Local Python 63/63, XML 22/22 and diff hygiene pass; Kotlin and refreshed screenshot remain pending #337.
-- Commit `534eedfdbb3c09e6882319da3db0290f6a1db7c4` adds the requested non-destructive per-movie/show hide and Manage restore, using Room v6 with only selected-tree/document IDs. Original media and resume points are retained. Android migration/database/UI verification and the generated v6 schema are pending the next CI. Local Python 64/64, XML 22/22, YAML, SQLite query simulation and diff checks pass. No feature APK.
+- CI #336 (`46240237819`) fully passed 39 Android 15 tests, optimized launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) passed Android 15 and R8 launch/screenshots; refreshed Glass-on capture was inspected and renders the catalogue. Its secondary verification job remains active.
+- Commits `534eedfdbb3c09e6882319da3db0290f6a1db7c4` and `40625a127e68500008ed0dba5b30b77a1288b9d1` add reversible title hide/restore, Room v6, selected-tree-only identity checks, scan serialization, off-main grouping and 1,000-ID/stale-scan tests. Original media and resume points stay untouched. Full Room/UI verification and checked-in v6 schema await CI #339/#340. Local Python 64/64, XML 22/22, YAML, SQLite simulation and diff checks pass. No feature APK.
 - No APK from the current integrated batch has been signed. CPH2531 UI, provider behavior, broad codec compatibility, frame timing, thermal/battery and acceptance are not claimed.
 
 ## Phase status
@@ -22,7 +22,7 @@
 
 ## Exact next engineering actions
 
-1. Finish CI #337 and inspect its refreshed Glass-on capture; then verify the next full CI for Room v6 hide/restore and check in the generated v6 schema. Repair any findings.
+1. Finish CI #337 verification. Then inspect #339/#340 for Room v6, full tests and schema, and repair any findings.
 2. Continue integrated player/caption/accessibility, privacy/security/license, package size and efficiency review.
 3. Publish exactly one higher-version signed APK at the final gate. Keep device acceptance and performance evidence pending until actual CPH2531 results exist.
 
@@ -84,9 +84,10 @@ Implementation steps in small commits:
 3. [x] SAF provider adapter enumerates immediate children beneath the one granted tree, reads bounded metadata without opening source video bytes, rejects unsupported authorities/out-of-root rows, propagates cancellation and fails on incomplete/provider-error listings. Synthetic Android cursor/cancellation tests are in CI; OPPO provider behavior remains pending.
 4. [x] Scan/progress/error/cancel/results UI uses real indexed documents, preserves the last complete library after cancellation/failure, and offers folder change/Forget/reconnect. CI #315 passed the cancellation/cache-playability regression; actual CPH2531 provider/revocation/restart acceptance remains pending.
 5. [x] Deterministic filename parser handles movie/year and TV episode patterns, noise, Unicode and grouping. Parser/catalogue unit tests run in the Android CI workflow; metadata stays filename-derived and offline.
-6. [x] Room persists selected-tree identities and media metadata offline. Complete and successful-empty reconciliation is transactional; incomplete scans cannot remove cached rows; folder activation isolates trees; migrations v1–v5 are verified in CI.
+6. [x] Room persists selected-tree identities and media metadata offline. Complete and successful-empty reconciliation is transactional; incomplete scans cannot remove cached rows; folder activation isolates trees. Historical migrations v1–v5 are verified; v6 adds reversible title visibility and its CI/schema verification is pending.
 7. [partial] Automated unit and synthetic Android coverage exists for nested folders, out-of-tree exclusion, duplicate/cycle/bounds, grant recovery, cancellation/failure, empty scans, rescan/reopen/tree isolation, migration, privacy and UI playability. Actual OPPO checks for provider quirks, revocation/regrant, restart, source immutability, performance, thermals and battery remain pending; no phase acceptance is inferred from emulator CI.
 8. [x] Add confirmed “Remove folder from Player”: clear Room index and persisted read-only grant with a retry path; original files are never deleted. CI #104 passed grant manager tests; CI #105 is checking resume-position cleanup and confirmation/cancel UI. Real provider behavior remains for the final phone checklist. No MANAGE_EXTERNAL_STORAGE/READ_MEDIA_VIDEO permission.
+9. [pending CI] Add reversible title-level hiding and Manage restore with Room v6. Store selected-tree/document identities only, retain originals and resume points, serialize with scans, and prune hidden IDs only after a completed scan.
 
 **Phone test gate:** choose one local Movies folder with nested show folders; scan shows only selected descendants; close/reopen app offline and still see library; rescan reflects additions/removals after success; permission loss recovers; switching folders replaces library without scanning the old tree. Install signed APK from GitHub Release; track subsequent releases in Obtainium. Until the user confirms, phase 1 remains in progress.
 

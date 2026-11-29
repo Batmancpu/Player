@@ -2,7 +2,7 @@
 
 This file separates automated build evidence from real-device evidence.
 
-**Current status (2026-11-29):** Latest signed Release remains v0.1.272. CI #336 (`46240237819`) fully passed 39 Android 15 tests, optimized launch/screenshots, builds, offline/privacy/license/ABI and Room v1–v5. Commit `648f0c8` is on main; CI #337 (`46244244263`) is running the first-frame screenshot and shared file-type/MIME fixes. Local commit `534eedf` adds Room v6 reversible title hide/restore; its Room/UI/Android verification is pending the next CI, with no APK made. Local Python 64/64 and 22 XML pass. The only handset report is legacy v0.1.79; it does not verify this brrPlayer identity. No CPH2531 visual/performance/acceptance claim.
+**Current status (2026-11-29):** Latest signed Release remains v0.1.272. CI #336 (`46240237819`) passed 39 Android 15 tests, optimized launch/screenshots, app/unit/benchmark builds, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) Android 15 and R8 launch/screenshot passed; I reviewed its populated Glass-on catalogue capture. Its second verification job remains in progress. Commits `534eedf` and `40625a1` add Room v6 reversible title hide/restore; complete Android migration/UI/schema verification is queued in #339/#340. No feature APK was made. Local Python 64/64, 22 XML, workflow YAML and diff checks pass. The only handset report is legacy v0.1.79; it does not verify this brrPlayer identity. No CPH2531 visual/performance/acceptance claim.
 
 ## Target device
 - OPPO Reno10 5G, model CPH2531.

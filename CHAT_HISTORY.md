@@ -1037,3 +1037,8 @@ The previous batch is `648f0c8bf8d87fa568185b82ae44e19054cdba25` on `main`. CI #
 ## 2026-11-29 — Reversible hide/restore feature implemented locally
 
 Committed `534eedfdbb3c09e6882319da3db0290f6a1db7c4` on local main. Details now offers explicit hide confirmation; Manage exposes hidden titles and restore. Room v6 stores only selected-tree/document IDs, validates videos and tree scope, retains resume state, cleans missing rows after completed scans, and clears hidden rows when leaving/forgetting the sole active tree. Scan and mutation operations serialize. Tests cover Room migration, hide/rescan/restore/stale/tree cases, failed/overlapping session operations and accessibility UI journeys. Local Python 64/64, 22 XML, YAML, SQLite query simulation, Python compilation and diff checks pass. No Gradle/Android SDK is present, so Kotlin/runtime verification is pending remote CI. No APK. Next: add detailed issue/decision/handoff records, push on main, review full Android+Room v6 CI and generated schema, then continue remaining final-app checks.
+
+
+## 2026-11-29 — Hidden list performance and stress coverage
+
+Follow-up `40625a127e68500008ed0dba5b30b77a1288b9d1` moves hidden title grouping away from the UI thread, tests hide/restore in a 1,000-item series-sized dataset, and asserts incomplete scans preserve hidden preferences. Local static checks remain Python 64/64, XML 22/22, YAML, SQLite query simulation and diff hygiene. CI #337 Android and R8/screenshot passed; reviewed Glass-on screenshot is populated. Its secondary verification is still active; #339 is queued for Room v6 and the new follow-up will run after it. No APK. Next: inspect all jobs/schema, repair, continue full app and final audit.

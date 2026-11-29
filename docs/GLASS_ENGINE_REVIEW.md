@@ -2,7 +2,7 @@
 
 ## Current verification update — 2026-11-29
 
-CI #335 (`46235650745`) passed Android 15 instrumentation, R8-optimized launch and synthetic Glass screenshots, plus unit/build/offline/privacy/license/Room gates. Review of the Glass-on/off dock captures found the resting selected pill materially less distinct through the layered surface than in the solid fallback. The current change raises the Glass selected fill from 20% to 28%; the refreshed screenshot is pending. This is synthetic-emulator review only. CPH2531 Glass appearance, frame timing, battery, memory and thermal performance remain unmeasured.
+CI #335 (`46235650745`) passed Android 15 instrumentation, R8-optimized launch and synthetic Glass screenshots, plus unit/build/offline/privacy/license/Room gates. Visual review found the resting selected pill weaker through the layered surface than in the solid fallback; the fill was raised from 20% to 28%. CI #337 (`46244244263`) then passed Android 15 instrumentation and R8 launch/screenshot collection. I reviewed the refreshed `catalogue-glass-on.png`: it renders the catalogue and dock (4,522 colors) rather than the old blank first-frame capture (115 colors). The dock-collapsed capture also shows the floating minimized navigation. CI #337's secondary verification job is still active. These are synthetic 320×640 Android 15 images, not CPH2531 evidence. Reno10 Glass appearance, frame timing, battery, memory and thermal performance remain unmeasured.
 
 ## Current implementation state
 
