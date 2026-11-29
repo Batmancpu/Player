@@ -249,22 +249,34 @@ class PreviewUiAndroidTest {
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
-    private fun scrollLargestVerticalCatalogueBackward(): Boolean {
+    /** Exercise the same nested-scroll path used by a user's finger, not only accessibility paging. */
+    private fun swipeLargestVerticalCatalogue(upward: Boolean): Boolean {
         val root = automation.rootInActiveWindow ?: return false
-        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        val screen = activeScreenBounds()
+        if (screen.isEmpty) return false
+        val candidates = mutableListOf<Rect>()
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isScrollable && node.actionList.any {
-                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
                 }) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
-                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to node
+                if (bounds.height() > bounds.width()) candidates += bounds
             }
             for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
         }
         visit(root)
-        return candidates.maxByOrNull { it.first }?.second
-            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+        val listBounds = candidates.maxByOrNull { it.width() * it.height() } ?: return false
+        // Keep the gesture inside the catalogue and above the floating dock/navigation gesture area.
+        val safeTop = maxOf(listBounds.top + listBounds.height() / 8, screen.top + screen.height() / 8)
+        val safeBottom = minOf(listBounds.bottom - listBounds.height() / 8, screen.bottom - screen.height() / 7)
+        if (safeBottom - safeTop < 120) return false
+        val startY = if (upward) safeBottom else safeTop
+        val endY = if (upward) safeTop else safeBottom
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe ${listBounds.centerX()} $startY ${listBounds.centerX()} $endY 280"),
+        ).use { it.readBytes() }
+        return true
     }
 
     private fun swipeUpFromVisibleSheetText(): Boolean {
@@ -724,6 +736,42 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 25_000) fun cancelledScanExplainsThatCachedLibraryIsStillAvailable() {
+        val activity = launch()
+        val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
+        val played = AtomicReference<String?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-tree", "Synthetic local folder"),
+                            LibrarySessionState(
+                                tree = "synthetic-tree",
+                                media = listOf(file),
+                                hasCompletedScan = true,
+                                wasCancelled = true,
+                            ),
+                            CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(listOf(file))),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = { played.set(it.documentId) },
+                        )
+                    }
+                }
+            }
+            text(context.getString(com.mangoloads.player.R.string.library_scan_cancelled))
+            text("Aurora")
+            assertNull("A completed cancellation should not still announce scanning", find {
+                it.text?.toString() == context.getString(com.mangoloads.player.R.string.library_scan_progress)
+            })
+            clickTitleCard("Aurora")
+            click(text("Play video"))
+            assertEquals("movie-A", played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 35_000) fun productionNavigationOpensHomeMoviesShowsAndSearch() {
         val activity = launch()
         val files = listOf(
@@ -779,6 +827,7 @@ class PreviewUiAndroidTest {
             assertTrue("Continue card describes the resumed episode and play position", awaitCondition(3_000) {
                 find { it.contentDescription?.toString() == continueCardDescription } != null
             })
+            assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
             assertTrue("Production dock collapses while scrolling down", awaitCondition(3_000) {
                 find { it.contentDescription?.toString() == "Home" }
                     ?.let { Rect().also(it::getBoundsInScreen).height() < expandedDockHeight } == true
@@ -790,7 +839,7 @@ class PreviewUiAndroidTest {
                 val currentHeight = find { it.contentDescription?.toString() == "Home" }
                     ?.let { Rect().also(it::getBoundsInScreen).height() } ?: 0
                 if (currentHeight >= expandedDockHeight) return@repeat
-                assertTrue("Home catalogue accepts reverse scroll to expand its dock", scrollLargestVerticalCatalogueBackward())
+                assertTrue("Home catalogue accepts a real reverse swipe", swipeLargestVerticalCatalogue(upward = false))
                 SystemClock.sleep(100)
             }
             assertTrue("Production dock expands on reverse scroll", awaitCondition(3_000) {
