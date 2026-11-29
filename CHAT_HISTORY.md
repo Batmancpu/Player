@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Fix case-sensitive macrobenchmark guide assertion
+
+CI #351 passed 47/47 Android 15 tests and the R8 launch smoke but then failed one of 71 source-contract checks. The failed macrobenchmark test searched for lowercase “peak app memory”; the valid guide sentence begins with “Peak app memory.” Updated the contract to compare lowercase text. Verified all seven macrobenchmark setup checks locally. CI #352 began before the correction, so it does not verify the updated assertion. No signed APK has been published.
+
 ## 2026-11-29 — Correct hide-details instrumentation scroll assumption
 
 CI #350 completed with 46/47 Android 15 tests passing. The only failure was the hide-title details test requiring a scroll action before waiting for modal/lazy-list semantics to settle. Its failure snapshot showed “Hide from brrPlayer” already visible and the single-item details content had no scrollable node. Updated the helper to wait up to one second for the target to become visible and only scroll if it remains offscreen. This is a test-only stabilization; no app behavior or permission changed. The corrected release-triggered run must pass before a signed APK is published. CI #351 started before this correction, and v0.1.272 remains the latest Release.

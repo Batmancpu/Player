@@ -4,17 +4,17 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; its APK is 31,803,685 bytes.
-- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6, offline/privacy/license/ABI gates. Exact Room v6 is checked in.
-- CI #350 (`46268085882`) failed one new hide-details instrumentation assertion; 46/47 tests passed. The failure snapshot showed the hide action visible and details content fitting without a scroll action. H-087 records the test assumption/timing issue.
-- CI #351 (`46268484779`) is running commit `ae868a9`, which fixed the static apksigner guard but predates the H-087 test correction. It may repeat the old failure. The latest test correction waits for accessibility state to settle and scrolls only when needed.
-- No APK has been published from the current batch. The next release-gated run must pass the test, offline/privacy/license/size/alignment, isolated signing and publication checks before announcing a candidate.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; APK size 31,803,685 bytes.
+- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6 and offline/privacy/license/ABI gates.
+- CI #351 (`46268484779`) passed 47/47 Android tests and R8 launch, then failed 1 of 71 Python checks because a prose matcher expected lowercase `peak app memory` while the guide uses `Peak app memory`. H-088 tracks the false failure. No release was signed.
+- CI #352 (`46270009521`, commit `03fd28d`) is running the H-087 wait-before-scroll test correction but has the old H-088 case-sensitive assertion. It may fail that source contract. The updated comparison passes its seven targeted checks locally.
+- No APK has been published from the current batch. The next release-gated run must pass all app tests, R8, source/JVM/Room/privacy/license/ABI/size/alignment gates, isolated signing and release validation first.
 
 ## Exact next actions
 
-1. Follow #351 to its conclusion; it started before the H-087 test correction.
-2. Follow the newly pushed release-gated test correction through all 47 Android tests, full source/JVM/Room/privacy/license/ABI/size checks, R8 launch, permanent-certificate signing and publication. Fix any failure.
-3. Confirm the GitHub Release asset, hash, versionCode and certificate. Then provide the one APK and a short OPPO phone-test checklist.
+1. Inspect #352's result; its source predates H-088.
+2. Follow the new case-insensitive guard commit through the full release-gated run and resolve any real failure.
+3. Only after a green run, verify the Release tag/asset, APK hash, versionCode and certificate. Then provide the APK and short OPPO test checklist.
 
 ## Fixed product and release boundaries
 

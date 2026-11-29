@@ -56,7 +56,7 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn('const val PLAYBACK_POSITION_LABEL = "Playback position"', source)
         self.assertIn('const val VIDEO_SURFACE_LABEL = "Video surface"', source)
         self.assertIn("at least one playable video with a known duration", guide)
-        self.assertIn("peak app memory", guide)
+        self.assertIn("peak app memory", guide.lower())
 
     def test_title_details_sheet_transition_is_measured_with_glass_on_and_off(self):
         source = (ROOT / "macrobenchmark/src/main/kotlin/com/mangoloads/player/benchmark/LibraryMacrobenchmark.kt").read_text()

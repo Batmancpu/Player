@@ -1,9 +1,16 @@
+## 2026-11-29 — H-088: Macrobenchmark prose guard is case-sensitive
+
+- **Evidence:** CI #351 passed 47/47 Android 15 instrumentation tests and R8 launch, then failed 1 of 71 Python release-checker tests. `test_player_seek_journeys_compare_glass_and_capture_peak_memory` expected lowercase `peak app memory`; the guide correctly starts its bullet with `Peak app memory`.
+- **Root cause and confidence:** High. The failure is only a case-sensitive test assertion against ordinary prose; no benchmark implementation or runtime behavior failed.
+- **Fix:** Compare against `guide.lower()` so capitalization does not affect the contract.
+- **Verification:** All seven tests in `test_macrobenchmark_setup.py` pass locally against the exact current-main fixtures after this correction. CI #352 started before the fix; require a fresh full release-gated run for end-to-end evidence. No APK published.
+
 ## 2026-11-29 — H-087: Hide-details test assumes short sheet must scroll
 
 - **Evidence:** CI #350 ran 47 Android 15 tests; 46 passed. The only failing test could not find an accessibility scroll action inside the details pane. Its failure snapshot showed “Hide from brrPlayer” already visible within the app's safe bounds and no scrollable container; the single-title details content fit the synthetic viewport.
 - **Root cause and confidence:** High for the test. It checked immediately after the first details control appeared while the modal sheet/LazyColumn accessibility tree was still settling, and unconditionally required scrolling even when the target was visible.
 - **Fix:** Wait up to one second for an already-visible target to settle in the accessibility tree. Request a forward scroll only if the target remains offscreen. Production UI and media behavior are unchanged.
-- **Status:** Local workflow-isolation tests pass (4/4) and workflow YAML parses. CI #351 started with the pre-fix test; require the next release-gated run to pass before publication.
+- **Status:** Local workflow-isolation tests pass (4/4) and workflow YAML parses. CI #351 passed this test once with the old helper; the wait-before-scroll correction is in commit 03fd28d and run #352. Require that updated test and all release gates to pass before publication.
 
 ## 2026-11-29 — H-086: Release isolation regression expects wrong command spelling
 

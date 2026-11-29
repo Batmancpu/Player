@@ -7,10 +7,10 @@ This file is binding project guidance. Read it before making changes. Do not rel
 ## 2026-11-29 — Current remote verification state
 
 - Latest signed Release remains brrPlayer v0.1.272/versionCode 272. CI #349 (`46259917351`, `eccd446`) passed 47/47 Android 15 tests, R8 launch, JVM/Python checks, offline NextLib, benchmark ABI/privacy/license checks, and Room v1–v6 validation. Benchmark package: 40,516,283 bytes (arm64-v8a+x86_64); no phone performance claim.
-- Room v6 is checked in. H-083's KSP writer race and H-085's UI wait are verified fixed.
-- Release candidate commit `d5a9d93` introduced isolated verify/sign/publish jobs and CI run #350 is currently testing its Android 15 job. A static test assertion in that commit incorrectly expects `apksigner sign`, while the valid command includes the path `"$tools/apksigner" sign`. This follow-up corrects the assertion; run #350 uses the earlier commit, and the corrected release run will follow it.
-- No APK is published by these checks until the corrected full pipeline passes. Preserve main-only work, package/signer/version continuity, offline/read-only SAF and disabled backup. CPH2531 appearance, codecs, timing, thermal/battery behavior and acceptance remain unmeasured.
-- Next: inspect #350's result, then verify the corrected release run and publish only after all signature, certificate, privacy, license, ABI and alignment checks pass.
+- Room v6 is checked in. H-083's KSP writer race and H-085's confirmation-sheet timing fix are verified. H-087 records a short-sheet accessibility-test timing assumption; its wait-before-scroll correction is in commit `03fd28d`.
+- CI #351 (`46268484779`, commit `ae868a9`) passed all 47 Android 15 tests and R8 launch, then failed one of 71 Python source contracts: the macrobenchmark test required lowercase `peak app memory`, while the guide correctly begins the bullet with `Peak app memory`. This is a case-sensitive documentation-contract bug, not app behavior. H-088 tracks it.
+- Run #352 (`46270009521`, commit `03fd28d`) is in progress and predates the H-088 assertion fix. No APK has been published from these runs.
+- Next: make the wording check case-insensitive, run that contract locally, then verify the newest release-gated run through every test, offline/privacy/license/ABI/size/alignment and signing gate before announcing a signed APK. Preserve main-only work, package/signer/version continuity, offline/read-only SAF and disabled backup. CPH2531 appearance, codecs, timing, thermal/battery behavior and acceptance remain unmeasured.
 
 ## Codex premium design, measured device performance and reuse protocol (2026-11-14)
 
@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-11-29 — CI #351 passed 47/47 Android 15 tests and R8 launch, then 70/71 Python source contracts. The sole failure was a case-sensitive phrase assertion: test expected lowercase “peak app memory,” while the macrobenchmark guide correctly starts the sentence with “Peak app memory.” Changed the assertion to compare lowercase text; the targeted seven-test macrobenchmark contract passes locally. #352 started before this correction. No APK yet.
 
 - 2026-11-29 — CI #350 ran 47 Android 15 tests; 46 passed. The hide-details test incorrectly required scrolling while the target was visible after the sheet settled. Updated the helper to wait briefly for the target and scroll only when it remains offscreen. Four release-isolation source checks and workflow YAML parsing pass locally; #351 began before this fix. The next release-gated run must verify it; no APK yet.
 

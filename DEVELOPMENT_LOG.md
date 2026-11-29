@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-29 — Make macrobenchmark prose contract case-insensitive
+
+CI #351 (`46268484779`, commit `ae868a9`) passed its 47 Android 15 instrumentation tests and optimized R8 launch smoke, then the release verifier failed one of 71 Python checks. `test_player_seek_journeys_compare_glass_and_capture_peak_memory` searched for lowercase `peak app memory`, while the guide starts the same sentence with `Peak app memory`. This is an assertion case mismatch; the guide is accurate, and no app code or runtime behavior failed.
+
+Changed the source contract to normalize the guide with `.lower()` before matching. Materialized the exact files from current main in `/tmp/brrplayer-macrocheck`; all seven `test_macrobenchmark_setup` checks pass locally after the correction. CI #352 started before this assertion fix and is expected to evaluate its old test source. The next release-gated run must pass the full source suite and remaining privacy/schema/license/size/alignment/signing stages. No APK has been published.
+
 ## 2026-11-29 — Wait for visible details action before requiring scroll
 
 CI #350 (commit d5a9d93) executed all 47 Android 15 tests; 46 passed. The only failure was the new hide-title test: its helper immediately demanded a forward-scroll action after detecting the details pane, even though the single-title details content fits in the synthetic viewport. The failure snapshot showed “Hide from brrPlayer” already visible at y=555–573 within the safe app bounds, while no scrollable node existed. This is a test timing/assumption defect; the snapshot is evidence the product action was reachable, not device acceptance.
