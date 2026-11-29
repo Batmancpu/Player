@@ -76,6 +76,12 @@ class LibraryMacrobenchmark {
     fun libraryScrollWithGlassDisabled() = benchmarkLibraryScroll(glassEnabled = false)
 
     @Test
+    fun titleDetailsTransitionWithGlassEnabled() = benchmarkTitleDetailsTransition(glassEnabled = true)
+
+    @Test
+    fun titleDetailsTransitionWithGlassDisabled() = benchmarkTitleDetailsTransition(glassEnabled = false)
+
+    @Test
     fun playerSeekingWithGlassEnabled() = benchmarkPlayerSeeking(glassEnabled = true)
 
     @Test
@@ -90,6 +96,12 @@ class LibraryMacrobenchmark {
                 startupMode = StartupMode.WARM,
                 setupBlock = {
                     startActivityAndWait()
+                    if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+                        device.pressBack()
+                    }
+                    if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), 250L)) {
+                        device.pressBack()
+                    }
                     requireSavedLibrary()
                     configureGlass(glassEnabled)
                 },
@@ -148,12 +160,63 @@ class LibraryMacrobenchmark {
         }
     }
 
+    private fun benchmarkTitleDetailsTransition(glassEnabled: Boolean) {
+        try {
+            benchmarkRule.measureRepeated(
+                packageName = TARGET_PACKAGE,
+                metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
+                iterations = TRANSITION_ITERATIONS,
+                startupMode = StartupMode.WARM,
+                setupBlock = {
+                    startActivityAndWait()
+                    if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+                        device.pressBack()
+                    }
+                    if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), 250L)) {
+                        device.pressBack()
+                    }
+                    requireSavedLibrary()
+                    configureGlass(glassEnabled)
+                    requireDetailsAction()
+                },
+                measureBlock = {
+                    requireDetailsAction().click()
+                    assertTrue(
+                        "Movie details sheet did not finish opening",
+                        device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), APP_READY_TIMEOUT_MS),
+                    )
+                    SystemClock.sleep(SHEET_TRANSITION_SETTLE_MS)
+                    val close = device.wait(Until.findObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)
+                    assertNotNull("Movie details close button is unavailable", close)
+                    requireNotNull(close).click()
+                    assertTrue(
+                        "Movie details sheet did not return to the library",
+                        device.wait(Until.hasObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS),
+                    )
+                    SystemClock.sleep(SHEET_TRANSITION_SETTLE_MS)
+                },
+            )
+        } finally {
+            restoreOriginalGlassSetting()
+        }
+    }
+
     private fun androidx.benchmark.macro.MacrobenchmarkScope.requireSavedLibrary() {
         val libraryHeading = device.wait(Until.findObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS)
         assertNotNull(
             "Prepare brrPlayer first: select one local folder and complete a library scan so the library is visible.",
             libraryHeading,
         )
+    }
+
+    private fun requireDetailsAction(): UiObject2 {
+        val details = device.wait(Until.findObject(By.text(DETAILS_LABEL)), APP_READY_TIMEOUT_MS)
+        assertNotNull(
+            "Prepare brrPlayer with at least one scanned local title so its featured Details action is visible.",
+            details,
+        )
+        assertTrue("Featured title Details action is not clickable", requireNotNull(details).isClickable)
+        return requireNotNull(details)
     }
 
     private fun requireReadyPlaybackSlider(): UiObject2 {
@@ -233,6 +296,8 @@ class LibraryMacrobenchmark {
         const val VIDEO_SURFACE_LABEL = "Video surface"
         const val PLAYBACK_POSITION_LABEL = "Playback position"
         const val GLASS_ACCESSIBILITY_LABEL = "Liquid Glass effects"
+        const val DETAILS_LABEL = "Details"
+        const val DETAILS_CLOSE_LABEL = "Close"
         const val GLASS_ON_SUFFIX = ", On"
         const val APP_READY_TIMEOUT_MS = 15_000L
         const val CONTROL_TIMEOUT_MS = 1_000L
@@ -244,6 +309,8 @@ class LibraryMacrobenchmark {
         const val SCROLL_ITERATIONS = 5
         const val STARTUP_ITERATIONS = 10
         const val PLAYER_ITERATIONS = 5
+        const val TRANSITION_ITERATIONS = 5
+        const val SHEET_TRANSITION_SETTLE_MS = 500L
         const val SEEK_DRAGS = 2
         const val SEEK_STEPS = 24
         const val MIN_SEEK_SLIDER_WIDTH_PX = 120

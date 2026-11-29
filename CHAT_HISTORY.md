@@ -1,4 +1,8 @@
 # Player — chronological chat and session history
+## 2026-11-29 — CI #329 repeated the test-thread issue; details-transition benchmark added
+
+CI #329 (46231857466, commit ee4c7cd) completed 38/39 Android 15 tests. Its AVI/SRT case again hit the JUnit timeout thread's ExoPlayer wrong-thread diagnostic; this confirms the diagnostic defect, not whether AVI or its subtitle played. The looper-safe fix is committed in 6f600a9 and CI #331 (46232874243) is running it. Added a separate performance-harness batch: repeated local movie details-sheet open/close transitions with Glass enabled/disabled, frame timing, peak memory and transition-settle waits. It needs a recognized title, not a playable video or new permission. Static suite 58/58; XML, workflow, Python and shell checks pass. No timing result, Release APK, CPH2531 evidence or acceptance. The benchmark and handoff update are now committed to main; inspect #331 and the full CI run for this batch, then complete downstream release/security/size gates and issue only one final signed APK.
+
 
 ## 2026-11-29 — CI #328 exposed a wrong-looper test diagnostic
 

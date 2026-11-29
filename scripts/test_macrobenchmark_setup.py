@@ -58,6 +58,18 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn("at least one playable video with a known duration", guide)
         self.assertIn("peak app memory", guide)
 
+    def test_title_details_sheet_transition_is_measured_with_glass_on_and_off(self):
+        source = (ROOT / "macrobenchmark/src/main/kotlin/com/mangoloads/player/benchmark/LibraryMacrobenchmark.kt").read_text()
+        guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()
+        self.assertIn("titleDetailsTransitionWithGlassEnabled", source)
+        self.assertIn("titleDetailsTransitionWithGlassDisabled", source)
+        self.assertIn("FrameTimingMetric()", source)
+        self.assertIn("TRANSITION_ITERATIONS", source)
+        self.assertIn("SHEET_TRANSITION_SETTLE_MS", source)
+        self.assertIn("details-sheet open and close", guide)
+        self.assertIn("Details-sheet scenarios need at least one recognized title.", guide)
+        self.assertIn("at least one playable video with a known duration", guide)
+
     def test_ci_compiles_benchmark_but_does_not_report_emulator_timings(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()

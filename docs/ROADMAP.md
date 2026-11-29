@@ -1,14 +1,13 @@
 > **Identity update (2026-11-22):** Current brrPlayer identity is `com.mangoloads.player`; the published `com.batmancpu.player` app remains a separate legacy installation. The music app is the only Glass/collapse reference; the keyboard app is icon inspiration only.
 
-## Authoritative current state — 2026-11-29 (updated after CI #328)
+## Authoritative current state — 2026-11-29
 
-- User wants one integrated, signed brrPlayer APK after final privacy/security/license/size/efficiency review; work autonomously on main, with no intermediate Release APKs or routine phone-check pauses.
-- Preserve com.mangoloads.player, the permanent signer, increasing versionCode, disabled backup, exactly one persisted read-only SAF tree, and no writes/deletes to selected media. D-039 excludes network/providers/credentials/telemetry/uploads/ads/cloud/backend.
-- Latest signed Release remains v0.1.272/versionCode 272. CI #327 passed 37/39 Android 15 tests and exposed missing AVI demux plus a popup-query false negative. Commit 4810694 fixed routing; CI #328 completed 38/39 tests. Its remaining failure was an off-looper player read in the Xvid test's failure message, masking the actual playback result. CI #329 runs the sidecar test revision with that diagnostic defect; its result is pending. The looper-safe snapshot correction is committed as 6f600a9 and CI #330 (46232769365) is queued.
-- Local test correction snapshots player state/tracks/decoder mode from player callbacks, uses those values for assertions and waits for the local SRT track independently. This is test-only; the product still routes selected legacy MIME types through pinned, offline NextLib and other containers through Media3, all over the same SAF content source.
-- Static checks pass: Python 57/57, 24 Android XML parses, Python compilation, shell syntax and diff hygiene. The latest Kotlin code is not locally compiled because Android SDK/Gradle are absent. No APK was generated. Prior native, Room/R8, privacy, license, final size and signed-release gates must complete after the next fix.
-- Synthetic Android 15 is not CPH2531 codec, Glass, frame-time, battery/thermal or acceptance evidence. No FPS target or phase acceptance is claimed.
-- Next: inspect #329 and #330, then inspect the fresh Android run/screenshot plus all downstream gates, fix actual findings, then continue the integrated audit and publish one final signed APK.
+- User wants one integrated, signed brrPlayer APK after final privacy/security/license/size/efficiency review; continue autonomously on main, with no interim Release APKs or routine phone-check pauses.
+- Preserve com.mangoloads.player, its permanent signer, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no source-media writes/deletes. D-039 excludes network/providers/credentials/telemetry/uploads/ads/cloud/backend.
+- Latest signed Release is v0.1.272/versionCode 272. The local legacy-container demux routes AVI/DIVX/ASF/WMV/FLV through pinned, offline NextLib and retains Media3 for standard formats. CI #328/#329 each passed 38/39 Android 15 tests; both failures were the same wrong-thread test diagnostic, not a reported decoder result. Looper-safe snapshots are in commit 6f600a9; CI #331 is currently running that fix.
+- Current work adds Macrobenchmark details-sheet open/close runs with Glass on/off, frame timing and peak memory. Python 58/58 and XML 24/24 pass; the new Kotlin source awaits CI compile. No Release APK was generated and CI has not supplied a Reno10 timing result.
+- Android 15 tests, emulated screenshots and CI cannot prove CPH2531 codecs, visual quality, FPS, battery/thermal behavior or phase acceptance. Do not claim any of these without device evidence.
+- Next: inspect #331 and the full CI for the details-transition benchmark/screenshots, diagnose real player outcomes, finish R8/Room/privacy/license/size/efficiency gates, and publish one higher-version signed APK when the integrated app is ready.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.

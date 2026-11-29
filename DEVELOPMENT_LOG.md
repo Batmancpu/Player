@@ -2,6 +2,14 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Add movie-details transition performance coverage
+
+CI #329 (46231857466, commit ee4c7cd) completed 38/39 Android 15 tests. The remaining Xvid/SRT test again failed only when its timeout message read ExoPlayer state from the timeout thread; this confirms the test harness defect but leaves the native AVI frame/caption result unknown. The looper-safe correction is present on main in 6f600a9 and is being exercised by CI #331 (46232874243, source 54d2635), currently in Android integration tests.
+
+The Macrobenchmark now adds five-iteration details-sheet open/close journeys with Liquid Glass enabled and disabled. It records FrameTimingMetric and peak per-process memory, waits for modal entry/exit to settle, restores the user's original Glass setting and requires only a recognized local title. It does not seed or read extra media. This fills the details-transition gap in the previous cold/warm start, library-scroll and seek harness; it is not an actual timing result.
+
+Verification: Python 58/58, 24 Android XML parses, Python compilation, CI YAML parsing, shell syntax and git diff hygiene pass. The new Kotlin benchmark has not yet compiled in CI; no local Android SDK/Gradle. No timing claims, APK or Release. Next: inspect #331 plus the fresh CI run that compiles this benchmark code, and repair any real finding. v0.1.272 remains latest and CPH2531 measurements/acceptance remain unavailable.
+
 ## 2026-11-29 — Repair player-thread access in the legacy AVI regression
 
 CI #328 (run 46230848226, commit 4810694) completed 38/39 Android 15 instrumentation tests. The AVI timeout assertion attempted to read ExoPlayer state on JUnit's timeout thread; Media3 rejected the wrong-thread call, hiding the actual first-frame outcome and any decoder error. CI #329 (run 46231857466) is exercising the caption-through-AVI test as it existed before this correction.
