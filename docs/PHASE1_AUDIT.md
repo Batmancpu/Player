@@ -1,6 +1,16 @@
-# Phase 1 audit — 2026-11-14
+# Phase 1 audit — 2026-11-29
 
-Baseline: main `acb9829daf4720b6a81adaeef7f75def3aad8f00`; [CI passed](https://github.com/Batmancpu/Player/actions/runs/43588156049). Latest published test release: [v0.1.53](https://github.com/Batmancpu/Player/releases/tag/v0.1.53). User confirmed Obtainium update from 51 to 53; offline-library acceptance and all handset performance remain pending.
+## Current source and verification status
+
+This is the current summary; the dated audit notes below are historical unless explicitly stated otherwise. Current `main` is `8c48402` (`com.mangoloads.player`). Latest signed Release is [brrPlayer v0.1.272](https://github.com/Batmancpu/Player/releases/tag/v0.1.272), which predates the current local implementation. CI #314 (`46210931685`) ran 36 Android 15 tests: 35 passed; the navigation test failed because the real swipe moved Continue Watching offscreen before its click action. Therefore the dock touch-collapse assertion was never reached. The minified launch smoke and second JVM/schema/privacy job were skipped. CI #310 passed 37/37 Android 15 instrumentation, JVM/unit, app and Macrobenchmark assembly, Room v1–v5 and offline privacy gates. No emulator run establishes Reno10 provider/accessibility behavior.
+
+Current source implements a single persisted read-only external-storage SAF tree; grant/root recovery; serialized scan and folder operations with stale-result protection; bounded, cancellation-aware depth/row/directory traversal; provider-error rejection before Room reconciliation; transactional complete-scan reconciliation/tree isolation; filename-based movie/episode grouping; offline search/details; local artwork/sidecars and private bounded frame fallback; and Media3 local playback with resume/track/caption controls. The current automated suite includes fake-provider cursor-close/cancellation tests, grant/root/release-failure cases, scan ordering and bound cases, successful-empty/rollback/tree-isolation/reopen database tests, migrations v1–v5, privacy manifest checks and Android UI journeys. See `app/src/test`, `app/src/androidTest`, `docs/ROADMAP.md` and `docs/WORK_HANDOFF.md` for live coverage.
+
+**Remaining Phase 1 evidence:** run the full CI for commit `8c48402` and fix all failures; complete final offline privacy/security/license/size checks; publish one integrated higher-version signed APK only after all planned implementation batches; then test that brrPlayer APK on the actual OPPO CPH2531 for folder selection/grant persistence, rescans/cancellation/folder switching, offline restart, source-file immutability, revocation/reconnect and usability. The user's successful v0.1.79 test belongs to legacy `com.batmancpu.player`, not the new brrPlayer package. No current phone acceptance, FPS, thermal or battery evidence exists.
+
+## Historical audit baseline — 2026-11-14
+
+Baseline at that time: main `acb9829daf4720b6a81adaeef7f75def3aad8f00`; [CI passed](https://github.com/Batmancpu/Player/actions/runs/43588156049). Latest published test release was [v0.1.53](https://github.com/Batmancpu/Player/releases/tag/v0.1.53). User confirmed Obtainium update from 51 to 53; offline-library acceptance and all handset performance remained pending.
 
 ## Implementation order
 
@@ -10,7 +20,7 @@ Baseline: main `acb9829daf4720b6a81adaeef7f75def3aad8f00`; [CI passed](https://g
 4. **Persistence and parsing.** Add Room integration tests for atomic successful/empty reconciliation, rollback on failure/cancellation, tree isolation, reopen and update continuity. Export v1 schema before future migrations (currently exportSchema=false). Test Unicode, title-leading years, multi-episode ambiguity, noise and season grouping. Cache size/date and scan status are roadmap gaps.
 5. **Useful offline UI and release gate.** Distinguish never-scanned/loading/empty/success/cancelled/revoked/provider-error states; restore permission with actionable reconnect. Implement real series grouping, avoid repeated parsing/filtering on composition, verify TalkBack/large text/insets. Run full CI and merged-manifest audit; publish one signed Phase 1 APK with checklist; wait for OPPO acceptance.
 
-## Confirmed source findings and missing tests
+## Historical source findings and missing tests — superseded by current coverage summary above
 
 - **H-008 (first fix):** adapter ignored EXTRA_LOADING/EXTRA_ERROR and skipped malformed rows; partial results could reach removeStale. New TreeListing status fails before reconciliation. JVM regression coverage is not Android cursor/Room integration coverage.
 - **H-009 (open, source-confirmed race):** FolderSetupScreen independently loads cached rows and launches scans. A slow load can overwrite newer scan results. Folder changes cancel without joining; old job finalizers share isScanning and old work can race switching. Not reproduced on OPPO. Add deterministic lifecycle tests before fixing; no real media required.

@@ -827,14 +827,15 @@ class PreviewUiAndroidTest {
             assertTrue("Continue card describes the resumed episode and play position", awaitCondition(3_000) {
                 find { it.contentDescription?.toString() == continueCardDescription } != null
             })
+            screenshot("continue-watching")
+            clickLastClickableLabel(continueCardDescription)
+            assertEquals("Continue Watching opens the indexed episode", "episode-A", playedDocument.get())
             assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
             assertTrue("Production dock collapses while scrolling down", awaitCondition(3_000) {
                 find { it.contentDescription?.toString() == "Home" }
                     ?.let { Rect().also(it::getBoundsInScreen).height() < expandedDockHeight } == true
             })
-            screenshot("continue-watching")
-            clickLastClickableLabel(continueCardDescription)
-            assertEquals("episode-A", playedDocument.get())
+            screenshot("dock-collapsed")
             repeat(12) {
                 val currentHeight = find { it.contentDescription?.toString() == "Home" }
                     ?.let { Rect().also(it::getBoundsInScreen).height() } ?: 0
