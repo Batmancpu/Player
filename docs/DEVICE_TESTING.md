@@ -2,6 +2,8 @@
 
 This file separates automated build evidence from real-device evidence.
 
+**Current status (2026-11-29):** The latest signed Release is v0.1.272. CI #335 (`46235650745`) verified synthetic Android 15 Xvid AVI first-frame and local SRT playback, screenshots, privacy/notices and Room v1-v5. The current ABI/Glass/security batch has no new signed APK yet and still needs a fresh CI run. The only user handset report available is for legacy Player v0.1.79; do not treat it as brrPlayer acceptance. No CPH2531 performance results exist.
+
 ## Target device
 - OPPO Reno10 5G, model CPH2531.
 - Android 15 / ColorOS 15.

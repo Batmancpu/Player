@@ -39,6 +39,8 @@ The requested identity is **brrPlayer**, package `com.mangoloads.player`. The ol
 
 The first signed brrPlayer identity APK was v0.1.262. The current signed build is [brrPlayer v0.1.272](https://github.com/Batmancpu/Player/releases/tag/v0.1.272), with the brrMusic-derived Glass renderer/dock and verified no-network permission boundary. It installs alongside the legacy app and requires first-time folder selection. Later brrPlayer versions update this package in place.
 
+The next integrated release is being packaged as one `arm64-v8a` APK for current 64-bit ARM phones, including the OPPO Reno10 5G. This reduces the size of the bundled local decoder engine; x86 and 32-bit ARM devices will not be able to install that release. The existing v0.1.272 release is unchanged until a new signed release is published.
+
 The user reported that v0.1.79 found four local videos, displayed their names and years, retained the library after an airplane-mode restart and switched folders correctly. Later catalogue, Media3 playback and caption work has emulator/CI coverage; it still needs real-device checks on the OPPO Reno10 5G. No FPS, heat or battery target is claimed without measurements on that handset.
 
 ## Project checkpoints

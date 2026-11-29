@@ -1,4 +1,5 @@
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -62,6 +63,15 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('"agp = \\"9.5.1\\""', settings)
         self.assertIn('versionsCatalog.replace(upstreamAgpLine, "agp = \\"$rootAgpVersion\\"")', settings)
         self.assertIn('implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")', app_build)
+        release_variant = app_build.split('getByName("release") {', 1)[1].split('create("benchmark") {', 1)[0]
+        benchmark_variant = app_build.split('create("benchmark") {', 1)[1].split("\n        }", 1)[0]
+        self.assertIn('abiFilters += "arm64-v8a"', release_variant)
+        self.assertIn('abiFilters += listOf("arm64-v8a", "x86_64")', benchmark_variant)
+        self.assertIn(":app:assembleRelease", workflow)
+        routine_assembly = re.search(r"(?m)^        run: gradle .*:app:testDebugUnitTest.*$", workflow)
+        self.assertIsNotNone(routine_assembly)
+        self.assertNotIn(":app:assembleRelease", routine_assembly.group(0))
+        self.assertIn("scripts/verify_apk_abis.py", workflow)
         self.assertEqual(workflow.count("submodules: recursive"), 2)
         self.assertEqual(workflow.count("Install Android SDK package CLI required by NextLib's source build"), 2)
         self.assertEqual(workflow.count("meson==1.12.0"), 2)
@@ -74,6 +84,16 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertEqual(workflow.count("gradle-version: '9.6.0'"), 2)
         self.assertIn(".gradle/nextlib-patched/gradle/libs.versions.toml", workflow)
         self.assertIn("build.gradle.kts", workflow)
+        checkout_steps = re.findall(
+            r"(?ms)^      - (?:name: Checkout source\n        )?uses: actions/checkout@v6\n"
+            r"        with:\n(.*?)(?=^      - |\Z)",
+            workflow,
+        )
+        self.assertEqual(2, len(checkout_steps))
+        self.assertTrue(
+            all(re.search(r"(?m)^          persist-credentials: false$", step) for step in checkout_steps),
+            "Each checkout must remove its fetch credential before build/test steps",
+        )
 
     def test_generated_catalog_and_root_android_plugins_must_align(self):
         from verify_nextlib_source import validate_android_plugin_alignment

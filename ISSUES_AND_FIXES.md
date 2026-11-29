@@ -6,7 +6,14 @@ A risk is not a confirmed defect. Record evidence, confidence and status precise
 - **Evidence:** Android 15 CI #331 (`46232874243`, source `54d2635`) compiled and ran 39 tests; 38 passed. The synthetic local SAF AVI test reached `STATE_ENDED`, reported no player exception, and never received a rendered frame or supported video track. Its earlier diagnostic was upgraded to capture player state on the application looper, ruling out the old test-thread race as the reported failure.
 - **Root cause and confidence:** High. The pinned NextLib native extractor maps FFmpeg `AV_CODEC_ID_MPEG4` to `video/mp4v-es` (`ffextractor.cpp`), and the FFmpeg build already enables the `mpeg4` decoder. The pinned `FfmpegLibrary.getCodecName()` renderer map has no `video/mp4v-es` case, so FFmpeg reports the extracted video unsupported. Upstream also has issue #110, “Dont work with MPEG4 (mp4v-es)”.
 - **Fix:** Apply one exact downstream mapping from `video/mp4v-es` to FFmpeg `mpeg4` in the content-addressed generated NextLib source copy only. Keep the upstream submodule pristine. Add source-map verification and make Android failure diagnostics list track type/support/MIME/codec/dimensions.
-- **Status:** Source/test correction is in the working tree; 59 Python tests pass, 24 Android XML files parse, CI YAML and shell syntax parse, and `git diff --check` is clean. The generated-copy Gradle patch and AVI/SRT playback still require full CI #335. No APK or handset evidence. Next: commit to `main`, inspect the newest full CI and verify both Xvid first-frame playback and selected local SRT cues; repair any remaining failure.
+- **Status:** Fixed and verified in CI #335 (`46235650745`): Android 15 instrumentation rendered the Xvid AVI first frame and delivered the selected same-tree SRT cue. The generated-copy Gradle patch and offline decoder policy also passed. No CPH2531 evidence; do not claim broader format coverage.
+
+## 2026-11-29 — H-076: Resting Glass tab selection was too faint
+- **Evidence:** Visual inspection of the synthetic Android 15 CI #335 Glass-on/off captures showed that the selected Home tab was much harder to distinguish in the layered Glass dock than in the opaque fallback. The accessibility tree still reported Home as selected. This is emulator screenshot evidence, not a CPH2531 report.
+- **Root cause confidence:** Moderate. The resting selection fill used white at 20% opacity; backdrop blur and the dark surface made its boundary weak in the capture.
+- **Fix:** Increase the dock resting indicator fill to 28% and add a source regression. Preserve the brrMusic-derived lifted lens/collapse interaction and opaque fallback.
+- **Verification:** The baseline #335 screenshot reproduces the contrast difference; the source contract passes locally. Updated Glass-on screenshot review is pending fresh CI. No APK or handset performance claim.
+- **Next:** Verify the strengthened selection in the next screenshot set before the final Release.
 
 ## 2026-11-29 — H-067: NextLib requires newer Gradle than CI
 - **Evidence:** CI #322 (`46222647312`, source `030a7d5`) failed during composite-build configuration after the source anchor passed. Pinned NextLib applies Android Gradle Plugin 9.5.1, which rejected CI Gradle 9.5.1 and requires 9.6.0. App code and instrumentation never compiled.
@@ -993,6 +1000,22 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Verification:** 51 Python tests pass, including pinned source commit, patch contract, rejection of network protocols, XML 24/24 and `git diff --check`. Exact patch anchors were applied to a temporary copy of tagged upstream `setup.sh` and passed the offline verifier. Gradle/NDK and full CI are pending because this workspace has no Android SDK/Gradle. No release APK or device claim.
 - **Risk/status:** Native four-ABI source build may materially increase APK size and fallback decoding may increase CPU/heat/battery. The manifest, source build, decoder/ASS tests and exact APK size must pass fresh CI before release; Reno10 measurements remain unverified.
 - **Next:** Push to main; inspect submodule checkout, Kotlin/NDK build, Android 15 tests, release-like size, merged manifest and package notices; fix CI findings.
+
+## H-066 — CI checkout credentials persisted into project build steps (2026-11-29)
+- **Symptom/risk:** Both workflow jobs checked out the repository with the default credential-persistence behavior, then executed project-controlled Gradle/source/test code. No credential exposure or misuse was observed; keeping a write-capable checkout credential available longer than needed expanded the build-step attack surface.
+- **Affected scope:** `.github/workflows/ci.yml` checkout configuration only. Source, app permissions, signing identity and release behavior are unchanged.
+- **Root cause confidence:** High. The checkout action's credential-persistence option was not set on either CI checkout step.
+- **Fix:** Set `persist-credentials: false` on both `actions/checkout@v6` steps. Git fetch/submodule setup still occurs in checkout; Gradle and test steps only need the source. The release workflow continues to set `GH_TOKEN` on the final explicit `gh release create` step. A Python regression checks that both checkout steps opt out.
+- **Reference:** [actions/checkout v6 credential persistence](https://github.com/actions/checkout/blob/v6/README.md#persist-credentials).
+- **Verification:** Python suite 59/59, Python syntax, shell syntax, workflow YAML parse and `git diff --check` pass locally. The new commit's remote workflow verification is pending. This is preventive hardening, not an incident report.
+
+## 2026-11-29 — H-077: Four native decoder ABIs made the APK oversized
+- **Evidence:** CI #335 (`46235650745`) reported a 71,148,087-byte R8 release-like APK with FFmpeg/dav1d native libraries for x86, x86_64, armeabi-v7a and arm64-v8a. The user distributes one APK through GitHub/Obtainium and targets a 64-bit ARM OPPO Reno10 CPH2531.
+- **Cause and confidence:** High. Each ABI bundles another FFmpeg and native subtitle/rendering stack; the normal universal APK contains all four sets even though the target phone uses arm64.
+- **Change:** The pending D-046 slice narrows the sole production APK to arm64-v8a and retains arm64-v8a+x86_64 in the benchmark APK for physical Reno10 profiling and the CI emulator. A new ZIP-based guard checks actual `.so` architecture directories and reports compressed/uncompressed payloads. README/release notes disclose the compatibility trade-off.
+- **Status:** Source and script regressions added. The next routine CI verifies benchmark packaging, actual ABI set and native size; final arm64 Release APK size/installability are gated to the single signed-release run. The current signed v0.1.272 remains unchanged.
+- **Next:** Verify expected ABI sets and compare exact production APK size in CI; repair any packaging or Macrobenchmark issue before creating the final signed release.
+- **Next:** CI #335's Android suite passed, including Xvid/SRT; inspect its pending unit/build/privacy/license/size gates, then commit/push this security slice and require a complete CI run before the single final signed APK.
 
 ## 2026-11-29 — H-069: Local playback used an invalid Media3 extractor package
 - **Evidence:** CI #324 (`46224175675`, commit `50e45aa`) passed generated NextLib configuration and native FFmpeg/dav1d compilation, then Kotlin compilation failed with unresolved `androidx.media3.exoplayer.source.DefaultExtractorsFactory`. Android tests never started.

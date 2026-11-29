@@ -73,6 +73,11 @@ android {
             optimization {
                 enable = true
             }
+            // GitHub distributes one installable APK for the user's 64-bit ARM phone.
+            // Avoid bundling three unused copies of the native media stack.
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -83,6 +88,10 @@ android {
             applicationIdSuffix = ".benchmark"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
+            // The Android 15 CI emulator is x86_64; the OPPO Macrobenchmark is arm64.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
         }
     }
 

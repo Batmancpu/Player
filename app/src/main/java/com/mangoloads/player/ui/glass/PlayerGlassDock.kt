@@ -48,7 +48,9 @@ internal fun PlayerGlassDock(
         },
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color(0xFF171A22),
-            indicatorColor = Color.White.copy(alpha = .20f),
+            // Keep the resting selection legible through the layered backdrop,
+            // where the same fill appears softer than in the opaque fallback.
+            indicatorColor = Color.White.copy(alpha = .28f),
             selectedContentColor = Color.White,
         ),
         shapes = FloatingTabBarDefaults.shapes(tabBarShape = shape, tabShape = shape),

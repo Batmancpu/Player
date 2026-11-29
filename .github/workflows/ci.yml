@@ -31,6 +31,10 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v6
         with:
+          # Build scripts evaluate project-controlled Gradle files. The runner
+          # already has the source; do not leave a write-capable GitHub token
+          # available in the checkout while those scripts run.
+          persist-credentials: false
           submodules: recursive
 
       - name: Set up JDK 21
@@ -157,24 +161,15 @@ jobs:
           build.gradle.kts
           .gradle/nextlib-patched/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
 
-      - name: Report release-like benchmark APK size
-        shell: bash
+      - name: Report benchmark APK size and verify its native ABI packaging
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
+          echo "Release-like benchmark APK size: $(stat -c '%s' app/build/outputs/apk/benchmark/app-benchmark.apk) bytes"
+          python scripts/verify_apk_abis.py app/build/outputs/apk/benchmark/app-benchmark.apk arm64-v8a,x86_64
 
-          apks = sorted(Path("app/build/outputs/apk/benchmark").glob("*.apk"))
-          if len(apks) != 1:
-              raise SystemExit(f"Expected one release-like benchmark APK, found {len(apks)}")
-          apk = apks[0]
-          print(f"Release-like benchmark APK size: {apk.stat().st_size} bytes ({apk})")
-          PY
-
-      - name: Verify native playback license assets in release-like APK
-        run: python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
-
-      - name: Verify release-like APK privacy manifest and identity
-        run: python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
+      - name: Verify release-like benchmark APK native license assets and privacy manifest
+        run: |
+          python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
+          python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
 
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
@@ -252,6 +247,12 @@ jobs:
         if: ${{ steps.release_signing.outputs.enabled == 'true' }}
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
+      - name: Verify signed release ABI set and report final APK size
+        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
+        run: |
+          echo "Final signed APK size: $(stat -c '%s' app/build/outputs/apk/release/app-release.apk) bytes"
+          python scripts/verify_apk_abis.py app/build/outputs/apk/release/app-release.apk arm64-v8a
+
       - name: Verify production manifest privacy boundary
         if: ${{ steps.release_signing.outputs.enabled == 'true' }}
         run: python scripts/verify_release_manifest.py app/build/outputs/apk/release/app-release.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2"
@@ -318,6 +319,7 @@ jobs:
             echo "Git commit: ${GITHUB_SHA}"
             echo
             echo "This brrPlayer APK uses the existing permanent release certificate. It is a separate Android app from legacy com.batmancpu.player and requires first-time folder selection. Use this signed APK, never the CI-only debug artifact. Later brrPlayer releases keep this package/certificate and can update in place."
+            echo "Architecture: this single-download release targets 64-bit ARM Android devices (arm64-v8a), including the OPPO Reno10 5G CPH2531."
             echo
             echo "APK SHA-256: ${hash}"
             echo "Certificate SHA-256: 4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF"
@@ -344,6 +346,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          persist-credentials: false
           submodules: recursive
       - uses: actions/setup-java@v5
         with:

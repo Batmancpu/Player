@@ -1,13 +1,30 @@
-> **Identity update (2026-11-22):** Current brrPlayer identity is `com.mangoloads.player`; the published `com.batmancpu.player` app remains a separate legacy installation. The music app is the only Glass/collapse reference; the keyboard app is icon inspiration only.
+# brrPlayer roadmap and completion record
+**Updated 2026-11-29.** This document is the active six-phase plan. Historical entries below are retained for traceability; the current status here takes precedence.
 
-## Authoritative current state — 2026-11-29
+## Current product and release state
 
-- User wants one integrated, signed brrPlayer APK after the final privacy/security/license/size/efficiency review; continue autonomously on main with no interim Release APKs or routine phone-check pauses.
-- Preserve com.mangoloads.player, its permanent signer, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no source-media writes/deletes. D-039 excludes network/providers/credentials/telemetry/uploads/ads/cloud/backend.
-- Latest signed Release is v0.1.272/versionCode 272. Commit 4810694 routes legacy AVI/DIVX/ASF/WMV/FLV through pinned offline NextLib, retaining Media3 for standard formats. CI #331 compiled and ran 39 Android 15 tests; 38 passed. Its looper-safe diagnostics showed Xvid AVI playback reaches `STATE_ENDED` with no first frame or player exception because pinned NextLib omits `video/mp4v-es` → `mpeg4` from its renderer map. A narrow patch is now applied only to the generated source copy with CI verification; full playback and sidecar-caption CI remain pending. No APK.
-- Current main adds Glass-on/off details-sheet open/close Macrobenchmark runs (FrameTimingMetric and peak memory) plus richer timeout diagnostics from player callback snapshots. Python 58/58 and XML 24/24 pass. Those Kotlin edits await a full Android CI compile/runtime; no CPH2531 timing result or APK exists from this batch.
-- Android 15 tests, emulated screenshots and CI cannot prove CPH2531 codec behavior, visual quality, FPS, battery/thermal behavior or phase acceptance. Do not claim these without device evidence.
-- Next: inspect #331 and the current batch's full CI/screenshots, diagnose AVI/SRT from snapshots, finish R8/Room/privacy/license/size/efficiency gates, then publish one higher-version signed APK when ready.
+- Product: brrPlayer, package com.mangoloads.player. Keep the permanent signing certificate and increasing versionCode; legacy com.batmancpu.player remains a separate install.
+- Privacy: completely local, exactly one persisted read-only SAF tree, no INTERNET permission, remote metadata/subtitle services, credentials, telemetry, ads, cloud/backend or backup.
+- User preference: keep working autonomously on main, with no interim Release APK at each small change. Publish one higher-version signed APK after the integrated scope and final security, license, privacy, size and efficiency gates pass.
+- Latest signed Release: v0.1.272 / versionCode 272. The Xvid AVI renderer-map correction is on main at 43037cf.
+- CI #335 (run 46235650745) is fully green: Android 15 instrumentation including Xvid first-frame decode and selected same-tree SRT cue; R8 launch and synthetic screenshots; unit/app/benchmark assembly, generated NextLib offline-policy, native notices, privacy/identity, and Room schema v1-v5 export/validation. Signing/publication were correctly skipped. Its four-ABI release-like APK measured 71,148,087 bytes.
+- The uncommitted integrated batch disables credential persistence for both CI checkouts, raises the resting Glass selected-tab fill based on screenshot review, and configures a single-APK Release for arm64-v8a while retaining arm64-v8a+x86_64 in the Macrobenchmark target. Routine CI inspects benchmark APK ABI entries and size; the exact Release APK is built and checked only during the final signed-release run, preserving the user's no-interim-APK rule. Fresh CI and the new Glass capture are pending; local Android SDK/Gradle is unavailable.
+- No APK from the current integrated batch has been signed or published. CPH2531 appearance, SAF-provider behavior, codec breadth beyond CI fixtures, frame timing, battery/thermal and acceptance remain unverified.
+
+## Phase status
+
+1. **Private offline library** — source and synthetic tests cover one read-only selected SAF tree, scanning/recovery/cancellation, Room persistence and switching/forget flows. User confirmed v0.1.79 recognized four videos, retained the library offline after restart and switched folders. This phase is not device-accepted until its remaining OPPO checks are reported.
+2. **Local catalogue/artwork** — title/year/episode parsing, bounded adjacent poster/backdrop matching, deterministic no-art fallbacks and bounded app-private video-frame previews are implemented with JVM/source/UI coverage. Real DocumentsProvider artwork quality on CPH2531 is pending. Local NFO synopsis/genre enrichment remains a candidate only if bounded, safe parsing is justified.
+3. **Cinematic navigation and Glass** — Home/Movies/Shows/Search, details, local search, original identity/icon and the brrMusic-derived source-backed Glass dock/collapse behavior are integrated. Glass has a persistent effects-off path and accessibility/reduced-motion handling. CI screenshots verify layouts only; actual handset visual balance and performance remain pending.
+4. **Local playback** — Media3 is primary; pinned GPL NextLib/FFmpeg is a local-only fallback for legacy containers. Xvid AVI first-frame and local selected SRT cue passed in CI #335. Do not promise every codec; target-device codec, battery and thermal tests remain pending.
+5. **Captions and player controls** — local embedded/sidecar subtitle selection, ASS-family rendering, independent caption settings/placement and accessible transport are implemented and covered by CI journeys. Confirm production behavior across a broader synthetic format matrix before final release.
+6. **Integrated polish and efficiency** — finish security/dependency/notice/license and privacy audits, review screenshot/Glass behavior, measure the arm64 Release package, close test defects, and compile device-ready Macrobenchmark/Perfetto procedures. Report only measured target-phone results; no benchmark percentage is claimed from emulators.
+
+## Exact next engineering actions
+
+1. Commit/push the statically verified credential, Glass and ABI-packaging slice; inspect the dual-ABI benchmark package size, refreshed Glass screenshot, playback, privacy, notices and Room gates, and repair any failures.
+2. Continue reliability, catalogue, caption/player, accessibility, dependency, privacy and license review while the project remains in implementation.
+3. Only when integrated feature and efficiency checks are complete, publish one permanent-signer APK; verify its ABI, identity, hash, manifest, notices and exact size. Then provide its URL and concise OPPO checklist. Actual CPH2531 performance/acceptance remains evidence to collect, not a CI claim.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.
@@ -45,7 +62,7 @@ Status: implementation order approved 2026-11-14. This document supersedes the o
 
 ## Current progress — 2026-11-29
 
-CI #327 (`46228858353`, source `70c8a54`) built Kotlin/native production code and ran 39 Android 15 tests: 37 passed. The Xvid test revealed missing legacy AVI demux routing; the speed-menu test still queried a popup root that omitted underlying Compose state. AVI/DIVX/ASF/WMV/FLV now route through the same local-only NextLib FFmpeg extractor. CI #331 then exposed a NextLib `video/mp4v-es` renderer-map omission; a generated-copy MIME→mpeg4 patch is now added, with Android playback/SRT verification pending. The speed-popup test observes Compose controller state through a no-op-by-default callback. Existing local decoder tests also cover a selected sidecar SRT cue. No APK. Next: commit the source-map fix/context, inspect full CI/native/R8/privacy/license/size gates and screenshots, then continue the integrated review before one final signed APK. Latest Release remains v0.1.272; CPH2531 evidence is absent.
+CI #327 (`46228858353`, source `70c8a54`) built Kotlin/native production code and ran 39 Android 15 tests: 37 passed. The Xvid test revealed missing legacy AVI demux routing; the speed-menu test also needed a state-backed assertion. AVI/DIVX/ASF/WMV/FLV now route through the same local-only NextLib FFmpeg extractor. CI #331 exposed the pinned `video/mp4v-es` renderer-map omission. Commit `43037cf` applies the exact MIME→mpeg4 patch to the generated copy; pre-fix CI #334 failed as expected. CI #335 passed Android 15 instrumentation with Xvid first-frame and selected local SRT cue; its R8 launch and screenshot capture passed; the verification job is assembling unit/app/benchmark builds before its remaining gates. The current CI security slice disables checkout credential persistence and guards both checkout steps; local Python 59/59 and XML 24/24 pass. No APK. Next: complete #335, commit the security slice, inspect its full verification run and continue the final integrated review. Latest Release remains v0.1.272; CPH2531 evidence is absent.
 
 ### Historical progress — 2026-11-21
 
@@ -77,14 +94,14 @@ Implementation steps in small commits:
 
 **User-visible outcome:** clear local titles, years, seasons/episodes and nearby artwork without remote lookups, credentials, fees, or inaccurate provider listings.
 - Parse supported movie/episode naming patterns on device. Keep the original SAF document identity separate from the displayed title and preserve the filename for the user to inspect.
-- Match only supported adjacent image files within the selected tree; prefer exact normalized media/title names and explicit poster/backdrop suffixes. Generic covers are used only when a sibling listing is unambiguous. Never scan outside the granted tree or read video bytes for image matching. When a visible title has no matched image, lazily decode one bounded frame from its already-authorized local video into app-private cache; never write beside the media, and clear the retired tree's generated cache on switch/Forget. Automated coverage is pending CI.
+- Match only supported adjacent image files within the selected tree; prefer exact normalized media/title names and explicit poster/backdrop suffixes. Generic covers are used only when a sibling listing is unambiguous. Never scan outside the granted tree or read video bytes for image matching. When a visible title has no matched image, lazily decode one bounded frame from its already-authorized local video into app-private cache; never write beside the media, and clear the retired tree's generated cache on switch/Forget. JVM matcher/cache-policy tests, source-boundary checks and synthetic Android layout coverage are in CI; real SAF-provider artwork and image quality on CPH2531 remain pending.
 - Use local NFO/artwork sidecars only when their parser and size bounds are reviewed. Keep invalid/absent art as a stable designed placeholder; never fabricate descriptions, cast or ratings.
 - Do not call TMDB, Wikidata, Commons or any other remote metadata/image provider. Do not request, inject or store provider credentials. The production APK must remain without `INTERNET` permission. This supersedes older online-metadata steps below and D-037; D-039 is current.
 **Phone gate:** test exact local poster/backdrop association, ambiguous shared-folder fallback, no-art cases, airplane-mode operation and persisted library on CPH2531.
 
 ## Phase 3 — Cinematic catalogue and navigation
 
-The Apple-inspired original design system, quality states and high-contrast/fallback screen layouts begin here **without** production Glass. Performance profile on the real OPPO at 60 Hz. Later Phase 6 adds bounded live Glass only after features work.
+The Apple-inspired original design system, quality states and high-contrast/fallback screen layouts begin here. The currently integrated bounded Glass dock/player controls are early Phase 6 components; final screen-by-screen polish and physical-device performance evidence remain in Phase 6. Keep every catalogue flow functional when Glass is disabled.
 
 **User-visible outcome:** complete real home/library with poster shelves, films/series, details, seasons/episodes, local search, empty/offline states and settings.
 - Reuse Room state, accessible Compose navigation and image loading. Keep content crisp and functional without Glass.

@@ -73,7 +73,8 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
     def test_ci_compiles_benchmark_but_does_not_report_emulator_timings(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()
-        self.assertIn(":app:assembleBenchmark :macrobenchmark:assemble", workflow)
+        self.assertIn(":app:assembleBenchmark", workflow)
+        self.assertIn(":macrobenchmark:assemble", workflow)
         self.assertNotIn(":macrobenchmark:assembleBenchmark", workflow)
         self.assertNotIn(":macrobenchmark:connectedCheck", workflow)
         self.assertIn("physical Reno10", guide)
