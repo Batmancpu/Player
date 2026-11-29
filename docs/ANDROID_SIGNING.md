@@ -2,7 +2,7 @@
 
 ## Current brrPlayer release identity
 
-- brrPlayer application ID: `com.mangoloads.player`; latest signed release before this final integrated batch is v0.1.272/versionCode 272.
+- brrPlayer application ID: `com.mangoloads.player`; latest signed release is [v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354. Asset: `brrPlayer-release-354.apk` (20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`).
 - Former `com.batmancpu.player` is a separate Android app. brrPlayer installs alongside it and does not inherit its SAF grant or private database.
 - Preserve the existing permanent brrPlayer certificate. SHA-256: `4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF`. CI checks this exact fingerprint; never rotate the key.
 - Releases keep monotonically increasing `versionCode` from the GitHub Actions run number and use `brrPlayer-release-<run number>.apk` for Obtainium continuity.

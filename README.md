@@ -38,19 +38,19 @@ See [storage and privacy rules](docs/UPSTREAM_AND_PRIVACY.md) and [architecture]
 
 The requested identity is **brrPlayer**, package `com.mangoloads.player`. The older signed Player app used `com.batmancpu.player`; Android treats these as separate apps. A brrPlayer release therefore installs alongside the legacy app and cannot automatically inherit its saved folder grant or library database. The existing release signing certificate is preserved.
 
-The first signed brrPlayer identity APK was v0.1.262. The latest signed release before the current integrated batch is [brrPlayer v0.1.272](https://github.com/Batmancpu/Player/releases/tag/v0.1.272). CI #349 passed 47 Android 15 tests, R8 launch and Room v1–v6/offline/privacy/license checks. A single final release is being prepared through an isolated build/sign/publish workflow; no interim APK is published. Check [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest) for the newest signed build.
+The first signed brrPlayer identity APK was v0.1.262. The latest signed build is [brrPlayer v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354. CI #354 passed 47 Android 15 tests, R8 launch, 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 checks. It uses the existing signing certificate. Check [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest) for the current signed build.
 
-The final distributable is one `arm64-v8a` APK for current 64-bit ARM phones, including the OPPO Reno10 5G. CI's arm64+x86_64 benchmark package measured 40,516,283 bytes; the final arm64 Release size will be reported by its signing workflow. x86 and 32-bit ARM devices will not be able to install it. v0.1.272 remains current until final CI passes.
+The signed `arm64-v8a` release APK is 20,697,682 bytes. Its SHA-256 is `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. It targets current 64-bit ARM phones, including the OPPO Reno10 5G; x86 and 32-bit ARM devices cannot install it.
 
 The user reported that v0.1.79 found four local videos, displayed their names and years, retained the library after an airplane-mode restart and switched folders correctly. Later catalogue, Media3 playback and caption work has emulator/CI coverage; it still needs real-device checks on the OPPO Reno10 5G. No FPS, heat or battery target is claimed without measurements on that handset.
 
 ## Project checkpoints
 
-Work is grouped into five substantial engineering batches. Commits and CI verify each batch; no interim installable APKs are made. One signed APK will be produced only after the integrated app and final quality audit are complete:
+Work is grouped into five substantial engineering batches. No APK is produced for each edit; signed releases are published after a substantial integrated batch passes its checks. v0.1.354 is the current offline phone-test build; the six-phase roadmap and actual OPPO acceptance continue:
 
 1. **Identity foundation** — brrPlayer name and package migration, original launcher mark, concept-art README and corrected installation expectations.
 2. **Library and playback** — remaining folder recovery, scan cancellation and bounds, local playback, captions and persistence edge cases.
-3. **Glass and catalogue experience** — use only the inspected music app’s licensed Glass engine and collapse motion; adapt them to an original film and series interface with accessible opaque/reduced-motion fallbacks. v0.1.272 includes the dock; actual OPPO visual acceptance is pending.
+3. **Glass and catalogue experience** — use only the inspected music app’s licensed Glass engine and collapse motion; adapt them to an original film and series interface with accessible opaque/reduced-motion fallbacks. v0.1.354 includes the dock; actual OPPO visual acceptance is pending.
 4. **Integrated release readiness** — regression coverage, licensing/privacy/permissions audit, size and efficiency review, signer continuity, and one final signed APK after batches 1–4 are integrated.
 5. **Measured polish and acceptance** — use the final APK for actual Reno10 frame timing, memory, thermal and battery investigation; tune only from recorded evidence and report the user's phone-test results without inventing acceptance.
 

@@ -3,14 +3,14 @@
 - **Evidence:** CI #353 passed every Android, Python, JVM, offline/privacy/license/ABI/alignment, Room v1–v6, unsigned-release and isolated-signing gate. The publish job then failed at `gh release create` with `fatal: not a git repository`.
 - **Root cause and confidence:** High. The publisher intentionally has no checkout to keep its contents-write token away from project-controlled build scripts; GitHub CLI therefore cannot infer the repository from a local Git remote.
 - **Fix:** Pass `--repo "$GITHUB_REPOSITORY"` explicitly to `gh release create` and assert that argument in the static release-workflow test. This preserves the no-checkout permission boundary.
-- **Status:** Candidate was signed with the permanent certificate but not published. Add the fix on main and require a fresh full release-gated run. Candidate SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`; size 20,697,682 bytes.
+- **Status:** Fixed by explicit `--repo` plus the static guard; verified in CI #354. Release v0.1.354 was published with the permanent certificate. Candidate SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`; final asset SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
 
 ## 2026-11-29 — H-088: Macrobenchmark prose guard is case-sensitive
 
 - **Evidence:** CI #351 passed 47/47 Android 15 instrumentation tests and R8 launch, then failed 1 of 71 Python release-checker tests. `test_player_seek_journeys_compare_glass_and_capture_peak_memory` expected lowercase `peak app memory`; the guide correctly starts its bullet with `Peak app memory`.
 - **Root cause and confidence:** High. The failure is only a case-sensitive test assertion against ordinary prose; no benchmark implementation or runtime behavior failed.
 - **Fix:** Compare against `guide.lower()` so capitalization does not affect the contract.
-- **Verification:** All seven tests in `test_macrobenchmark_setup.py` pass locally against the exact current-main fixtures after this correction. CI #353 passed all 71 Python source contracts with the corrected matcher. Publication later failed independently under H-089. No public APK published.
+- **Verification:** All seven tests in `test_macrobenchmark_setup.py` pass locally against the exact current-main fixtures after this correction. CI #353 and #354 passed all 71 Python source contracts with the corrected matcher. v0.1.354 is published; H-089 was a separate publisher issue and is now fixed.
 
 ## 2026-11-29 — H-087: Hide-details test assumes short sheet must scroll
 

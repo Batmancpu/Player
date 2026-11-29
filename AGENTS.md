@@ -6,11 +6,11 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## 2026-11-29 — Current remote verification state
 
-- Latest public signed Release remains brrPlayer v0.1.272/versionCode 272; the current candidate has not been published.
-- CI #353 (`46271382964`, commit `99733d3`) passed 47/47 Android 15 tests, R8 launch, all 71 Python source contracts, JVM tests, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy checks, Room v1–v6 schema export/validation, and unsigned Release APK inspection.
-- The isolated signer verified and signed the candidate with the permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Signed artifact SHA-256: `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`, size 20,697,682 bytes.
-- The contents-write publisher failed because its intentionally checkout-free job called `gh release create` without `--repo`; GitHub CLI reported “not a git repository.” No Release/tag was created. H-089 records the issue.
-- Next: pass `--repo "$GITHUB_REPOSITORY"` explicitly and add a static regression assertion, then follow the new release-gated run through publication. Preserve main-only work, package/signer/version continuity, offline/read-only SAF and disabled backup. CPH2531 appearance, codecs, frame timing, thermal/battery behavior and acceptance remain unmeasured.
+- Latest public signed Release is brrPlayer v0.1.354/versionCode 354: [GitHub Release](https://github.com/Batmancpu/Player/releases/tag/v0.1.354). APK size 20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
+- CI #354 (`46278088462`, commit `77e00a7`) passed 47/47 Android 15 tests, R8 launch, all 71 Python source contracts, JVM/build checks, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy checks, Room v1–v6 validation, unsigned release inspection and isolated permanent-certificate signing.
+- Release asset certificate SHA-256 is `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`; the publish job also verified the release tag, versionCode and APK hash. H-089's checkout-free publisher target issue is fixed and verified.
+- The user's v0.1.79 report applies to legacy `com.batmancpu.player`; brrPlayer v0.1.354 still needs the OPPO phone checklist. No CPH2531 codec, appearance, frame-time, thermal/battery result, FPS claim or phase acceptance is inferred from CI.
+- Continue main-only, bounded product work toward the six-phase goal. Preserve package/signer/version continuity, offline/read-only SAF and disabled backup. No routine APK per edit; release only after substantial batch checks.
 
 ## Codex premium design, measured device performance and reuse protocol (2026-11-14)
 
@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-11-29 — CI #354 passed all tests/security/privacy/schema/signing checks and published brrPlayer v0.1.354/versionCode 354. Asset size 20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`; permanent certificate preserved. H-089 is fixed. OPPO device acceptance and measured performance remain pending.
 
 - 2026-11-29 — CI #353 passed all 47 Android tests, R8 launch, 71 Python checks, JVM/build, NextLib offline policy, APK ABI/16 KiB alignment, native license/privacy, Room v1–v6 and unsigned APK gates. Permanent-certificate signing succeeded (APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`, 20,697,682 bytes), but GitHub Release publication failed because checkout-free `gh release create` lacked `--repo`. H-089 tracks it; no public APK yet. The next run adds the explicit repository target and a guard.
 

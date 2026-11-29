@@ -4,17 +4,17 @@
 
 ## Live repository and release state
 
-- Latest public signed Release remains brrPlayer v0.1.272/versionCode 272.
-- CI #353 (`46271382964`, commit `99733d3`) passed all 47 Android tests, R8 smoke, 71 Python contracts, JVM/build, offline NextLib, benchmark ABI/16 KiB alignment, native license/privacy and Room v1–v6 gates.
-- Its isolated signer validated the permanent certificate and signed APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91` (20,697,682 bytes; certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`).
-- Publication failed because checkout-free `gh release create` lacked explicit repository context. No tag/Release was created. H-089 records the fix: add `--repo "$GITHUB_REPOSITORY"` and a static regression assertion.
-- The current next step is to commit that narrow workflow/test fix to main and follow the fresh release-gated run. No public candidate exists yet.
+- Latest public signed Release: brrPlayer v0.1.354/versionCode 354 — https://github.com/Batmancpu/Player/releases/tag/v0.1.354.
+- APK asset: `brrPlayer-release-354.apk`, 20,697,682 bytes, SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
+- Certificate SHA-256 matches the permanent identity: `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+- CI #354 (`46278088462`, `77e00a7`) passed all 47 Android 15 tests, R8 smoke, 71 Python contracts, JVM/build, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy, Room v1–v6, release APK checks, isolated signing and GitHub publication. H-087 through H-089 are resolved.
+- The real OPPO phone checklist is still required to record device behavior. CI does not establish CPH2531 codecs, appearance, 60/120-Hz performance, battery, thermals or phase acceptance.
 
 ## Exact next actions
 
-1. Add the explicit `--repo "$GITHUB_REPOSITORY"` argument and static assertion; record in AGENTS/development/history/issues/handoff.
-2. Follow the new release-gated run through every job. If green, verify release tag, asset size/hash, versionCode and certificate.
-3. Then share the single public APK and short OPPO phone checklist. Actual handset performance/acceptance remains pending.
+1. Continue the six-phase plan on `main` in substantial, independently verified batches. Do not create an APK for each edit; publish after meaningful integrated batch gates.
+2. Provide the user the v0.1.354 phone checklist and record their sanitized test results without treating legacy v0.1.79 evidence as brrPlayer acceptance.
+3. Continue safe work independent of phone availability; never claim handset performance or phase acceptance without actual device evidence.
 
 ## Fixed product and release boundaries
 

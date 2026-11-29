@@ -1,5 +1,12 @@
 # Development log
 
+## 2026-11-29 — Publish verified brrPlayer v0.1.354 phone-test candidate
+
+CI #354 (`46278088462`, commit `77e00a7`) completed successfully. Android instrumentation passed 47/47; R8 launch passed; all 71 Python source contracts and JVM tests passed. Debug/benchmark builds passed. NextLib offline policy, benchmark ABI and 16 KiB alignment, native license/privacy manifest checks, Room v1–v6 export/validation, and unsigned arm64 Release inspection passed. The isolated signer checked the permanent JKS and signed APK; the contents-write publisher used explicit `--repo "$GITHUB_REPOSITORY"` and created the Release.
+
+Published [brrPlayer v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354, asset `brrPlayer-release-354.apk`, size 20,697,682 bytes. APK SHA-256: `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. Certificate SHA-256 remains `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. This is a signed phone-test candidate, not actual CPH2531 acceptance or performance evidence; no FPS, codec breadth, battery/thermal claim is made.
+
+
 ## 2026-11-29 — Pass candidate validation and fix checkout-free release publishing
 
 CI #353 (`46271382964`, source `99733d3`) passed 47/47 Android 15 tests, R8 optimized launch, all 71 Python source contracts, JVM tests, debug/benchmark builds, NextLib offline-policy verification, benchmark ABI and 16 KiB alignment, native license/privacy checks, and Room v1–v6 export/structural comparison. It built and validated the unsigned arm64 Release APK. The isolated signer then passed alignment, permanent JKS identity, APK signature and certificate SHA-256 checks. Signed candidate artifact size is 20,697,682 bytes; APK SHA-256 is `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`. Certificate SHA-256 matches the permanent identity `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.

@@ -4,11 +4,9 @@
 
 Main contains offline brrPlayer (`com.mangoloads.player`): one persisted read-only SAF tree, local catalogue and artwork/frame previews, Media3 with a pinned local NextLib fallback, independent captions, the licensed brrMusic-derived Glass dock, and reversible title hide/restore. The product has no Internet/provider/API key/cloud/backup/telemetry or original-media writes.
 
-Latest **public** signed Release remains v0.1.272/versionCode 272. CI #353 (`46271382964`, `99733d3`) passed 47/47 Android 15 tests, R8 launch, all 71 Python source contracts, JVM/build checks, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy checks, Room v1–v6 schema export and unsigned Release APK validation. The isolated signer verified the permanent certificate and signed a candidate (20,697,682 bytes; APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`). Publication failed because the checkout-free GitHub CLI job lacked an explicit repository argument (H-089). No new Release or tag exists.
+Latest public signed Release is [brrPlayer v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354. CI #354 (`46278088462`, `77e00a7`) passed 47/47 Android 15 tests, R8 launch, all 71 Python contracts, JVM/build checks, NextLib offline policy, benchmark ABI/16 KiB alignment, native license/privacy, Room v1–v6 schema export/validation, signing and publication. APK size: 20,697,682 bytes; APK SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. The permanent certificate remains unchanged. H-089's checkout-free publisher fix is verified.
 
-The hide-confirmation timing and KSP schema-writer risks are verified fixed. H-087's wait-before-scroll instrumentation correction passed the Android suite. H-088's case-insensitive macrobenchmark wording guard passed all 71 Python checks. The next release run adds `--repo "$GITHUB_REPOSITORY"` and a static regression guard to the publisher.
-
-The user's v0.1.79 report applies to legacy `com.batmancpu.player`, not this brrPlayer identity. CPH2531 appearance, playback codec coverage, frame timing, heat/battery and acceptance are still unverified; no phone/FPS claim is inferred from emulator CI.
+The hide-confirmation timing, KSP schema-writer race, accessibility wait and macrobenchmark prose matcher corrections passed CI. This is a phone-test build, not actual device acceptance. The user's v0.1.79 report applies to legacy `com.batmancpu.player`; CPH2531 appearance, codec coverage, frame timing, heat/battery and acceptance remain unverified. No phone/FPS claim is inferred from emulator CI.
 
 ## Historical implementation update — 2026-11-22 (superseded by current implementation truth above)
 

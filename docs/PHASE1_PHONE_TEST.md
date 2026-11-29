@@ -1,6 +1,6 @@
-# brrPlayer — final OPPO Reno10 checks
+# brrPlayer — OPPO Reno10 phone-test checklist
 
-Use the newest signed APK from [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest). Verify the release tag and APK SHA-256. brrPlayer uses package `com.mangoloads.player` and installs separately from legacy `com.batmancpu.player`; select the folder once for brrPlayer. Do not uninstall the legacy app to test brrPlayer.
+Current test build: brrPlayer v0.1.354/versionCode 354. Use the newest signed APK from [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest). Verify the release tag and APK SHA-256. brrPlayer uses package `com.mangoloads.player` and installs separately from legacy `com.batmancpu.player`; select the folder once for brrPlayer. Do not uninstall the legacy app to test brrPlayer.
 
 ## Offline library and playback
 
@@ -19,4 +19,4 @@ No metadata service, remote posters, subtitle downloads or API keys are used. Po
 
 Record the release tag, Android/ColorOS build, scenario pass/fail and sanitized screenshots or crash details. Never post private media names, folder paths, subtitles, tokens or media content.
 
-CI #349 passed 47/47 Android 15 tests and the optimized first-launch smoke. That does not establish CPH2531 visuals, codec breadth, 60/120-Hz frame pacing, memory, thermals, battery use or phase acceptance. Do not claim an FPS target without actual handset traces.
+Release v0.1.354 (versionCode 354) passed CI #354: 47/47 Android 15 tests, R8 launch, 71 Python contracts, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 checks; the permanent certificate was verified. This does not establish CPH2531 visuals, codec breadth, 60/120-Hz frame pacing, memory, thermals, battery use or phase acceptance. Do not claim an FPS target without actual handset traces.

@@ -5,10 +5,9 @@
 
 - Product: brrPlayer, package `com.mangoloads.player`; preserve the permanent signer and strictly increasing versionCode.
 - Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend/source-media writes.
-- Latest public signed Release: v0.1.272 / versionCode 272. CI #353 signed a verified candidate but did not publish it.
-- CI #353 (`46271382964`) passed 47/47 Android 15 tests, R8 first-launch, all 71 Python source contracts, JVM/build checks, NextLib offline validation, benchmark ABI/16 KiB alignment, native license/privacy checks and Room v1–v6 structural export. The 20,697,682-byte arm64 candidate matched the permanent signing certificate; APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`.
-- Publication failed because the checkout-free `gh release create` command did not specify `--repo "$GITHUB_REPOSITORY"` (H-089). Add that argument plus a static guard, then repeat the release-gated workflow. No Release APK/tag exists.
-- CPH2531 appearance, playback format range, frame pacing, battery/thermals and real-device acceptance remain unknown.
+- Latest public signed Release: [v0.1.354 / versionCode 354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354). APK size 20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
+- CI #354 passed 47/47 Android 15 tests, R8 first-launch, 71 Python contracts, JVM/build, NextLib offline validation, benchmark ABI/16 KiB alignment, native license/privacy, Room v1–v6 structural export, permanent-certificate signing and Release publication.
+- The phone-test candidate does not constitute CPH2531 acceptance. Appearance, playback format range, frame pacing, battery/thermals and real-device behavior remain unknown. No FPS target is claimed.
 
 ## Phase status
 

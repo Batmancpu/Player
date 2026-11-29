@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Publish signed brrPlayer v0.1.354
+
+CI #354 passed 47 Android 15 tests, R8 launch, all 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 gates. The isolated signer preserved the permanent certificate. The publisher fix explicitly supplied `--repo "$GITHUB_REPOSITORY"`, and GitHub Release v0.1.354/versionCode 354 was created. APK: 20,697,682 bytes, SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. This remains pending the user's real OPPO checks; CI does not establish handset FPS, codecs, thermals or phase acceptance.
+
 ## 2026-11-29 — Candidate fully signed; correct publisher repository context
 
 CI #353 passed all 47 Android tests, R8 launch, 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 gates. The separate signing job verified the permanent certificate and signed the 20,697,682-byte candidate (`1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`). The publisher then failed because it has no checkout and `gh release create` was not told `--repo "$GITHUB_REPOSITORY"`; GitHub CLI returned “not a git repository.” No GitHub Release was created. Add that argument and guard it statically, then run the release gate again. Latest public Release remains v0.1.272.
