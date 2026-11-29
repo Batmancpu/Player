@@ -4,17 +4,17 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; APK size 31,803,685 bytes.
-- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6 and offline/privacy/license/ABI gates.
-- CI #351 (`46268484779`) passed 47/47 Android tests and R8 launch, then failed 1 of 71 Python checks because a prose matcher expected lowercase `peak app memory` while the guide uses `Peak app memory`. H-088 tracks the false failure. No release was signed.
-- CI #352 (`46270009521`, commit `03fd28d`) is running the H-087 wait-before-scroll test correction but has the old H-088 case-sensitive assertion. It may fail that source contract. The updated comparison passes its seven targeted checks locally.
-- No APK has been published from the current batch. The next release-gated run must pass all app tests, R8, source/JVM/Room/privacy/license/ABI/size/alignment gates, isolated signing and release validation first.
+- Latest public signed Release remains brrPlayer v0.1.272/versionCode 272.
+- CI #353 (`46271382964`, commit `99733d3`) passed all 47 Android tests, R8 smoke, 71 Python contracts, JVM/build, offline NextLib, benchmark ABI/16 KiB alignment, native license/privacy and Room v1–v6 gates.
+- Its isolated signer validated the permanent certificate and signed APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91` (20,697,682 bytes; certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`).
+- Publication failed because checkout-free `gh release create` lacked explicit repository context. No tag/Release was created. H-089 records the fix: add `--repo "$GITHUB_REPOSITORY"` and a static regression assertion.
+- The current next step is to commit that narrow workflow/test fix to main and follow the fresh release-gated run. No public candidate exists yet.
 
 ## Exact next actions
 
-1. Inspect #352's result; its source predates H-088.
-2. Follow the new case-insensitive guard commit through the full release-gated run and resolve any real failure.
-3. Only after a green run, verify the Release tag/asset, APK hash, versionCode and certificate. Then provide the APK and short OPPO test checklist.
+1. Add the explicit `--repo "$GITHUB_REPOSITORY"` argument and static assertion; record in AGENTS/development/history/issues/handoff.
+2. Follow the new release-gated run through every job. If green, verify release tag, asset size/hash, versionCode and certificate.
+3. Then share the single public APK and short OPPO phone checklist. Actual handset performance/acceptance remains pending.
 
 ## Fixed product and release boundaries
 

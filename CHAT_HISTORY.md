@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Candidate fully signed; correct publisher repository context
+
+CI #353 passed all 47 Android tests, R8 launch, 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 gates. The separate signing job verified the permanent certificate and signed the 20,697,682-byte candidate (`1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`). The publisher then failed because it has no checkout and `gh release create` was not told `--repo "$GITHUB_REPOSITORY"`; GitHub CLI returned “not a git repository.” No GitHub Release was created. Add that argument and guard it statically, then run the release gate again. Latest public Release remains v0.1.272.
+
 ## 2026-11-29 — Fix case-sensitive macrobenchmark guide assertion
 
 CI #351 passed 47/47 Android 15 tests and the R8 launch smoke but then failed one of 71 source-contract checks. The failed macrobenchmark test searched for lowercase “peak app memory”; the valid guide sentence begins with “Peak app memory.” Updated the contract to compare lowercase text. Verified all seven macrobenchmark setup checks locally. CI #352 began before the correction, so it does not verify the updated assertion. No signed APK has been published.

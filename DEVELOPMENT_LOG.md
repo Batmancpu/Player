@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-29 — Pass candidate validation and fix checkout-free release publishing
+
+CI #353 (`46271382964`, source `99733d3`) passed 47/47 Android 15 tests, R8 optimized launch, all 71 Python source contracts, JVM tests, debug/benchmark builds, NextLib offline-policy verification, benchmark ABI and 16 KiB alignment, native license/privacy checks, and Room v1–v6 export/structural comparison. It built and validated the unsigned arm64 Release APK. The isolated signer then passed alignment, permanent JKS identity, APK signature and certificate SHA-256 checks. Signed candidate artifact size is 20,697,682 bytes; APK SHA-256 is `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`. Certificate SHA-256 matches the permanent identity `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+
+Publication alone failed. The publisher job deliberately has no checkout and calls `gh release create` without a repository argument, so GitHub CLI exits with “not a git repository.” No Release/tag was created and no APK is published. Add `--repo "$GITHUB_REPOSITORY"` to the command and a static regression assertion, then run the corrected release-gated pipeline. No app/runtime code changes.
+
 ## 2026-11-29 — Make macrobenchmark prose contract case-insensitive
 
 CI #351 (`46268484779`, commit `ae868a9`) passed its 47 Android 15 instrumentation tests and optimized R8 launch smoke, then the release verifier failed one of 71 Python checks. `test_player_seek_journeys_compare_glass_and_capture_peak_memory` searched for lowercase `peak app memory`, while the guide starts the same sentence with `Peak app memory`. This is an assertion case mismatch; the guide is accurate, and no app code or runtime behavior failed.

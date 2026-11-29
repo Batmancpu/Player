@@ -60,6 +60,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertEqual(workflow.count("secrets."), job_section(workflow, "sign").count("secrets."))
         self.assertIn("GH_TOKEN: ${{ github.token }}", publish)
         self.assertIn("gh release create", publish)
+        self.assertIn('--repo "$GITHUB_REPOSITORY"', publish)
         self.assertNotIn("secrets.", publish)
         self.assertNotIn("actions/checkout@", publish)
         self.assertNotIn("gradle ", publish.lower())

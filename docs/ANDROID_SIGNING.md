@@ -11,7 +11,7 @@
 
 1. **Verify:** read-only source permission and no signing secrets. Run Python/JVM tests, Android 15 instrumentation, R8 launch, Room v1–v6 schema checks, NextLib offline-policy checks, and APK manifest/backup/privacy/license/ABI/size/alignment validation. Build an unsigned arm64 APK only after these gates pass.
 2. **Sign:** no source checkout or Gradle. Download only the verified unsigned artifact; pass the existing JKS/passwords only to the signing step; verify the JKS digest, APK signature and permanent certificate.
-3. **Publish:** no signing secrets. Grant contents-write only to this job and only for GitHub Release creation.
+3. **Publish:** no signing secrets or checkout. Grant contents-write only to this job and only for GitHub Release creation; pass `--repo "$GITHUB_REPOSITORY"` explicitly so GitHub CLI does not depend on a local Git remote.
 
 A `release(test):` commit on `main` triggers the complete pipeline. A workflow-dispatch release checkbox is also available. If any verification or signing check fails, publication does not run. CI-only debug/benchmark APKs are never Releases.
 

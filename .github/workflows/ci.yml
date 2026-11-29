@@ -338,6 +338,7 @@ jobs:
             echo "Synthetic CI does not measure OPPO frame timing, codec range, battery or thermals. No handset acceptance or FPS claim is made."
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "brrPlayer ${tag} — Offline local library and player" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --latest \

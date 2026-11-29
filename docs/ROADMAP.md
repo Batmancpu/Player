@@ -5,9 +5,9 @@
 
 - Product: brrPlayer, package `com.mangoloads.player`; preserve the permanent signer and strictly increasing versionCode.
 - Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend/source-media writes.
-- Latest signed Release: v0.1.272 / versionCode 272. CI #349 passed, but did not publish a Release APK.
-- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 first-launch, JVM and Python policy checks, NextLib offline validation, benchmark ABI/manifest/license checks and Room v1–v6 structural export. Generated v6 JSON is checked in. Benchmark APK size was 40,516,283 bytes across arm64-v8a+x86_64.
-- The release pipeline builds unsigned after verification, signs in a secret-isolated job, and publishes in a write-scoped job. CI #350 is running the first candidate commit; H-086 found and corrected a path-qualified apksigner test-string mismatch. The next release-triggered run validates the corrected workflow before the final APK.
+- Latest public signed Release: v0.1.272 / versionCode 272. CI #353 signed a verified candidate but did not publish it.
+- CI #353 (`46271382964`) passed 47/47 Android 15 tests, R8 first-launch, all 71 Python source contracts, JVM/build checks, NextLib offline validation, benchmark ABI/16 KiB alignment, native license/privacy checks and Room v1–v6 structural export. The 20,697,682-byte arm64 candidate matched the permanent signing certificate; APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`.
+- Publication failed because the checkout-free `gh release create` command did not specify `--repo "$GITHUB_REPOSITORY"` (H-089). Add that argument plus a static guard, then repeat the release-gated workflow. No Release APK/tag exists.
 - CPH2531 appearance, playback format range, frame pacing, battery/thermals and real-device acceptance remain unknown.
 
 ## Phase status
