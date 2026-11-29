@@ -773,8 +773,12 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
+            clickLastClickableLabel("Movies")
+            assertTrue("Movies destination is selected", awaitCondition(3_000) {
+                hasSelectedSemanticsOnLabelOrParent("Movies")
+            })
             clickTitleCard("Aurora")
-            text("Aurora") // Wait for the modal content before the first scroll gesture.
+            text("Play video") // Unique details-sheet control; avoids matching the Home shelf title.
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
             text("Hide this title?")
@@ -783,8 +787,6 @@ class PreviewUiAndroidTest {
             click(text("Keep library"))
             assertNull(hidden.get())
 
-            clickTitleCard("Aurora")
-            text("Aurora") // Wait for the modal content before the first scroll gesture.
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
             click(text("Hide title"))

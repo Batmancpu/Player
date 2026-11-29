@@ -1108,3 +1108,8 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Fix:** Wait for visible `Aurora` details content before each hide-action scroll, including after reopening the sheet. No production UI change.
 - **Verification:** The test-only correction is prepared in the current main update. A new complete Android/JVM/Room v6/privacy/license/size CI run is pending. CI #341 is exercising earlier playback selection code; cancellation fix `4ccdea8` is not in that run. No APK or handset claim.
 - **Next:** Push the correction and required records on main; inspect the complete new run, verify all hide/restore/migration tests, and check in the generated v1–v6 schema only after exact review.
+
+
+### H-080 follow-up — the test was clicking a clipped Home shelf item
+
+CI #341 (`46248117685`) showed the title-wait attempt had not opened Details: the final accessibility snapshot remained on Home and placed the card through the bottom dock's bounds. A plain wait for `Aurora` matched the same Home item. The test now selects Movies, verifies its selected semantics, clicks that visible grid card, and waits for `Play video`—a details-only control—before scrolling. The cancellation branch reuses the still-open details sheet. Production UI is unchanged. Full verification is pending because #340/#341 both skipped their dependent schema/privacy/license/size job after this one Android test failed; #343 (old wait) is queued and the updated main push should supersede it. Continue by checking the complete next run and exact v6 schema.
