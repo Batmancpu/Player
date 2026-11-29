@@ -571,8 +571,8 @@ internal fun playbackResumeCheckpoint(
 @Composable
 internal fun PlayerSpeedButton(
     speed: Float,
-    onSpeedSelected: (Float) -> Unit,
     onMenuExpandedChange: (Boolean) -> Unit = {},
+    onSpeedSelected: (Float) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val currentSpeed = formatPlayerSpeed(speed)
