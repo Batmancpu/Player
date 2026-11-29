@@ -2,6 +2,12 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Align CI with NextLib Android Gradle Plugin
+
+CI #322 (`46222647312`, commit `030a7d5`) passed source checkout, toolchain setup and synthetic Android 15 startup, then failed at Gradle configuration before app compilation. The pinned NextLib source applies Android Gradle Plugin 9.5.1, whose explicit minimum is Gradle 9.6.0; the workflow installed Gradle 9.5.1. Updated both CI jobs to 9.6.0 and added a Python regression that ties the checked-in upstream AGP version to both workflow toolchain declarations.
+
+CI #322 did not run Kotlin, Android tests, R8, privacy manifests, native notices, or APK-size checks. Local verification for this follow-up is pending rerun. No APK/release was made; v0.1.272 remains current. Next: run Python/XML/YAML/diff checks, commit/push directly on `main`, then inspect full CI/native build and fix any actual integration/runtime defects.
+
 ## 2026-11-29 — Correct pinned NextLib patch and check optimized manifest
 
 CI #321 (`46221788703`, commit `cc5415b`) stopped during Gradle settings evaluation, before Android tests or APK assembly. The exact failure was an anchor mismatch: NextLib 1.11.1-0.19.0 quotes `"$MBEDTLS_DIR"` in its `buildCmake` invocation, while the generated-source patch expected the variable without quotes. Corrected the source transformation and strengthened the test to verify that exact quoted command occurs once in the pinned tag.

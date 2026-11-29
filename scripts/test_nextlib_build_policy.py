@@ -24,6 +24,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         upstream_setup = (ROOT / "vendor/nextlib/ffmpeg/setup.sh").read_text(encoding="utf-8")
+        upstream_versions = (ROOT / "vendor/nextlib/gradle/libs.versions.toml").read_text(encoding="utf-8")
 
         self.assertIn('includeBuild(nextlibBuild)', settings)
         self.assertIn('using(project(":media3ext"))', settings)
@@ -47,6 +48,9 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertEqual(workflow.count("submodules: recursive"), 2)
         self.assertEqual(workflow.count("Install Android SDK package CLI required by NextLib's source build"), 2)
         self.assertEqual(workflow.count("meson==1.12.0"), 2)
+        self.assertIn('agp = "9.5.1"', upstream_versions)
+        self.assertIn("Set up Gradle 9.6.0", workflow)
+        self.assertEqual(workflow.count("gradle-version: '9.6.0'"), 2)
 
     def test_hardened_source_fixture_is_accepted(self):
         self._validate_fixture(

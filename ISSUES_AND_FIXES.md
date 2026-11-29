@@ -2,6 +2,11 @@
 
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
+## 2026-11-29 — H-067: NextLib requires newer Gradle than CI
+- **Evidence:** CI #322 (`46222647312`, source `030a7d5`) failed during composite-build configuration after the source anchor passed. Pinned NextLib applies Android Gradle Plugin 9.5.1, which rejected CI Gradle 9.5.1 and requires 9.6.0. App code and instrumentation never compiled.
+- **Fix:** Update the Gradle setup in both workflow jobs to 9.6.0 and add a source regression asserting the CI toolchain meets the pinned module AGP minimum.
+- **Status:** Fix in working tree; static suite pending rerun and Android verification pending fresh CI. No APK or runtime result from #322. Next: push and validate complete native/Android pipeline.
+
 ## 2026-11-29 — H-066: exact NextLib TLS-removal patch anchor
 - **Evidence:** CI #321 (`46221788703`, commit `cc5415b`) failed before compilation at `settings.gradle.kts`: the generated-source patch expected the mbedTLS CMake command to use an unquoted directory variable, while pinned upstream quotes it. This is a build integration defect, not a native decoder/runtime failure.
 - **Fix:** Match the exact quoted command and add a pinned-submodule regression asserting that the upstream line occurs exactly once. In the same security pass, apply merged-manifest checks to every `.benchmark` APK, requiring its variant identity and receiver permission while retaining the no-network/backup/storage/debug-provider rules.
