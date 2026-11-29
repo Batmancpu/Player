@@ -4,7 +4,7 @@
 
 ## Live GitHub and verified baseline
 
-- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #321's quoted NextLib CMake anchor is fixed; CI #322 (`46222647312`) found and the CI Gradle 9.6.0 minimum correction is in place. CI #323 (`46223139647`, source `7389291`) then failed dependency resolution because root AGP is 9.3.1 and the included NextLib source requests AGP 9.5.1. The working correction patches only the generated source catalog copy to the matching root version and adds a CI-generated-catalog check. Local checks pass 53 Python, 22 XML, Python compilation, YAML and diff hygiene. #323 did not compile app/native code or run instrumentation, R8, manifest/license/size checks. No signed/interim APK.
+- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #324 passed generated NextLib settings alignment and native compilation, then failed Kotlin compilation because `LocalPlayback.kt` imported `DefaultExtractorsFactory` from the wrong Media3 package. Corrected it to `androidx.media3.extractor` and added a regression contract. Python suite passes 53/53; remaining static and Android/Kotlin checks await a fresh CI. #324 skipped instrumentation, R8 launch and downstream JVM/schema/privacy/license/size checks. No signed/interim APK.
 - Current signed release is brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not publish an interim APK.
 - Offline catalogue, local artwork, Continue Watching, Media3 local playback/resume, track selection, independent sidecar captions, caption controls, fullscreen/speed/resize and production brrMusic-derived Glass dock are implemented with CI coverage. The fake Glass Lab route was removed because its tabs did not navigate. CI is synthetic evidence only; CPH2531 presentation, frame pacing, thermal/battery behavior and codec coverage remain unknown.
 - R8 release optimization and Room v5 provider-residue removal are in source. CI #312 reported 4,724,692 bytes for the minified `.benchmark` APK, only a size proxy; CI #315 confirms minified first-run launch. The actual final signed APK size remains to be measured.
@@ -27,7 +27,7 @@
 
 ## Current local batch and next exact action
 
-CI #323 exposed the root/included-build AGP mismatch. The generated NextLib catalog now takes the single matching AGP version declared by both root app and benchmark plugins; a static fixture covers both matching and mismatching catalogs. Next: run full local contracts, commit this fix plus current context directly on `main`, push and inspect the complete Android/native/privacy/license/size/screenshot run; repair actual failures. Latest Release remains v0.1.272. Do not publish an interim APK. Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
+CI #324 (`46224175675`) passed generated NextLib configuration/native compilation and failed Kotlin compilation on an obsolete `DefaultExtractorsFactory` import package. The source now uses `androidx.media3.extractor`; Python has a regression contract. Python 53/53 passes; remaining local checks pending. Next: commit this fix plus context on `main`, inspect a fresh full CI/screenshots and correct actual failures. Latest Release remains v0.1.272; no interim APK. Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
 
 ## Historical CI chronology
 ## CI #255–#258 history

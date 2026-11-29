@@ -2,6 +2,12 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Correct Media3 extractor package after native-backed CI compile
+
+CI #324 (`46224175675`, commit `50e45aa`) configured the generated NextLib build, compiled native FFmpeg/dav1d sources, generated its owned fixture and started the Android test task. Kotlin compilation failed because `LocalPlayback.kt` imported `DefaultExtractorsFactory` from `androidx.media3.exoplayer.source`; the pinned NextLib extension imports the public type from `androidx.media3.extractor`. Therefore instrumentation, optimized app launch, and downstream JVM/build/schema/privacy/license/size checks were skipped. Native build completion is not Kotlin/player-runtime verification.
+
+Changed the import to the package used by pinned NextLib and added a source-contract regression that rejects the stale import. The reviewed submodule stays unchanged. Python source/privacy suite passes 53/53. Android XML/YAML/bytecode compilation and `git diff --check` remain to be rerun before commit; this workspace has no Android SDK/Gradle. `50e45aa` is already on main; this correction/context are the next main-only commit. No APK/release; signed v0.1.272/versionCode 272 remains latest. Next: push the correction, inspect complete CI including screenshots, R8 launch, Room, privacy, notices and size; fix observed issues. Reno10 and acceptance evidence remain absent.
+
 ## 2026-11-29 — Align the generated NextLib build with the app AGP
 
 CI #323 (`46223139647`, source `7389291`) passed checkout, toolchain setup, synthetic-device startup and fixture generation, then failed while resolving the app's Android-test classpath. Gradle reported two Android Gradle Plugin versions in the same build: app/benchmark root `9.3.1`, versus the included NextLib composite build `9.5.1`. No app Kotlin/native compile, instrumentation, optimized launch, second-job verification or package-size result came from #323.

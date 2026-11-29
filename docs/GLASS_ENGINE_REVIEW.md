@@ -1,5 +1,9 @@
 # brrPlayer Glass engine review — updated 2026-11-29
 
+## Current verification update — 2026-11-29
+
+CI #324 is the first run after generated NextLib AGP alignment. Native FFmpeg/dav1d compilation completed; Kotlin compilation failed on the `DefaultExtractorsFactory` package before UI tests or screenshots ran. The import is corrected to `androidx.media3.extractor`; fresh CI must verify player speed-menu visibility, dock behavior and screenshots. CPH2531 Glass appearance/performance remain unmeasured.
+
 ## Current implementation state
 
 The user clarified that the brrMusic repository is the only reference for the Liquid Glass engine and collapsing dock; the keyboard app is used only for launcher-icon identity inspiration. No keyboard-app code or artwork is copied. No music screens or music interaction patterns beyond the reusable glass/dock behavior are in scope.

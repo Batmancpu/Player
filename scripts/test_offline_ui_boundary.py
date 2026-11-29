@@ -39,6 +39,8 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("NextRenderersFactory(context.applicationContext).setDecoderManager(decoderManager)", playback)
         self.assertIn("ContentDataSource(context.applicationContext)", playback)
         self.assertIn("FfmpegSubtitleExtractorsFactory(DefaultExtractorsFactory(), matroskaFlags = 0)", playback)
+        self.assertIn("import androidx.media3.extractor.DefaultExtractorsFactory", playback)
+        self.assertNotIn("import androidx.media3.exoplayer.source.DefaultExtractorsFactory", playback)
         self.assertIn("withFfmpegSubtitles(localDataSourceFactory)", playback)
         self.assertIn("internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs: Int = 0)", playback)
         self.assertNotIn("HttpDataSource", playback)
