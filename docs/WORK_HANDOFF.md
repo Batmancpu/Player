@@ -4,18 +4,16 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package and permanent certificate are unchanged.
-- CI #349 (`46259917351`, `eccd446`) passed all 47 Android 15 integration tests and R8 launch; its verifier passed JVM/Python policy tests, native NextLib/offline checks, ABI, manifest privacy, license assets, and Room v1–v6 export/structural validation. The arm64+x86_64 benchmark APK measured 40,516,283 bytes; no Release APK was produced by this run.
-- The exact Room v6 snapshot is checked in. The KSP schema race and hide-confirmation test synchronization issue are verified fixed.
-- The current release-triggered pipeline separates read-only source verification, isolated permanent-key signing and write-scoped publication. It must pass all gates before creating one higher-version signed APK.
-- Keep offline privacy boundaries: exactly one persisted read-only SAF tree; no Internet/provider/credentials/telemetry/ads/cloud/backup/backend or source-media writes.
-- CPH2531 appearance, codecs, frame timing, battery/thermal behavior and phone acceptance remain unverified. CI does not establish these.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272.
+- CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 launch, Room v1–v6 structural verification, NextLib offline policy, and benchmark privacy/license/ABI checks. Exact Room v6 is checked in.
+- Release-candidate commit `d5a9d93` is running as Actions #350. Review found that its new static test looked for `apksigner sign` although the valid command is path-qualified as `"$tools/apksigner" sign`; this follow-up corrects the test. #350 remains on the earlier commit. No Release APK is published.
+- The corrected release-triggered run must pass before signing/publication. Keep the existing package, permanent certificate, increasing versionCode and strict offline/read-only boundary.
 
 ## Exact next actions
 
-1. Inspect the release-triggered Actions run and fix any actual failure before publication.
-2. Confirm the resulting Release tag, APK asset, versionCode, SHA-256 and unchanged certificate only after the workflow completes successfully.
-3. Provide the single final APK and short OPPO checklist. Record phone acceptance/performance only when real-device evidence is available.
+1. Inspect #350's final result; it tests the earlier static assertion.
+2. Follow the corrected release-triggered run through 47 Android tests, source/JVM checks, Room v1–v6, offline/privacy/license/ABI/size/alignment, isolated signing and publication. Fix any real failure.
+3. Confirm the GitHub Release asset, hash, versionCode and certificate. Then provide the one APK and phone checklist.
 
 ## Fixed product and release boundaries
 

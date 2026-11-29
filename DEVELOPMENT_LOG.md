@@ -2,6 +2,12 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Correct the apksigner command assertion in the new release guard
+
+Review after release-triggered run #350 started found a deterministic mismatch in the new static test: it searched for the literal `apksigner sign`, but the workflow correctly invokes `"$tools/apksigner" sign`. The corresponding verify assertion had the same mismatch. Updated both assertions to match the path-qualified executable command. This is a test-only change; the release command, permanent key, app code and package are unchanged.
+
+CI #349 had passed 47/47 Android 15 tests, R8 launch, offline/privacy/license/ABI checks, and Room v1–v6 export. Run #350 is still bound to the preceding commit and may fail at the static fixture step after its instrumentation job; the corrected release-triggered run is queued by this follow-up. No APK has been published.
+
 ## 2026-11-29 — Verify Room v6 and isolate final release signing
 
 CI #349 (`46259917351`, source `eccd446`) passed 47/47 Android 15 integration tests, R8 optimized first-launch, release-checker Python fixtures, JVM tests, debug/benchmark builds, generated NextLib offline-policy validation, benchmark native ABI and license/privacy manifest checks, serialized KSP schema export, and Room v1–v6 structural validation. The release-like benchmark package measured 40,516,283 bytes across arm64-v8a and x86_64. This is a CI artifact size, not the single-ABI release size and not a handset performance result.

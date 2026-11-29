@@ -6,7 +6,7 @@ Main contains offline brrPlayer (`com.mangoloads.player`): one persisted read-on
 
 Latest signed Release remains v0.1.272/versionCode 272. CI #349 (`46259917351`, `eccd446`) passed 47/47 Android 15 tests, R8 launch, source/JVM policy tests, NextLib offline checks, benchmark ABI/manifest/license validation, and the Room v1–v6 schema gate. The release-like benchmark APK measured 40,516,283 bytes for arm64-v8a plus x86_64; this is not the final arm64 release size or an OPPO performance measurement.
 
-The exact generated Room v6 snapshot is checked in. The hide-confirmation race and concurrent KSP schema writer risk are verified fixed. Main now has a split release workflow: unsigned verification, isolated permanent-certificate signing, and separate GitHub publication. That workflow must pass its release-triggered CI run before the one final signed APK appears.
+The exact generated Room v6 snapshot is checked in. The hide-confirmation race and concurrent KSP schema writer risk are verified fixed. Main has a split release workflow: unsigned verification, isolated permanent-certificate signing, and separate GitHub publication. CI #350 began on the initial release-workflow commit; H-086 caught and corrected a static test's path-qualified apksigner spelling. The corrected release run must pass before the one final signed APK appears.
 
 The user's v0.1.79 report applies to legacy `com.batmancpu.player`, not this brrPlayer identity. CPH2531 appearance, playback codec coverage, frame timing, heat/battery and acceptance are still unverified; no phone/FPS claim is inferred from emulator CI.
 

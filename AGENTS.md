@@ -6,12 +6,11 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## 2026-11-29 — Current remote verification state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272, package `com.mangoloads.player`, permanent certificate unchanged.
-- CI #349 (`46259917351`, commit `eccd446`) passed all 47/47 Android 15 tests, R8 optimized launch, JVM/source policy checks, NextLib offline validation, benchmark ABI/manifest/native-license checks, KSP export, and exact Room v1–v6 schema validation. Release-like benchmark APK: 40,516,283 bytes (arm64-v8a + x86_64); this is not the arm64 user APK size or a phone performance result.
-- The verified Room v6 JSON is checked in. H-083 KSP race and H-085 hide-test dismissal synchronization are verified fixed.
-- This release commit separates the unsigned build/verification job from an isolated signing job and a write-scoped publish job. The release run must verify the new workflow before any APK is published; no signing credential is added to Gradle or GITHUB_ENV.
-- Preserve main-only work, brrPlayer package, permanent signer, increasing versionCode, offline/read-only SAF and disabled backup. CPH2531 visuals, codecs, frame timing, battery/thermal behavior and phone acceptance remain unmeasured.
-- Next: inspect the release-triggered CI run; publication occurs only after verification, signature, certificate, ABI, privacy, license and alignment gates succeed.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272. CI #349 (`46259917351`, `eccd446`) passed 47/47 Android 15 tests, R8 launch, JVM/Python checks, offline NextLib, benchmark ABI/privacy/license checks, and Room v1–v6 validation. Benchmark package: 40,516,283 bytes (arm64-v8a+x86_64); no phone performance claim.
+- Room v6 is checked in. H-083's KSP writer race and H-085's UI wait are verified fixed.
+- Release candidate commit `d5a9d93` introduced isolated verify/sign/publish jobs and CI run #350 is currently testing its Android 15 job. A static test assertion in that commit incorrectly expects `apksigner sign`, while the valid command includes the path `"$tools/apksigner" sign`. This follow-up corrects the assertion; run #350 uses the earlier commit, and the corrected release run will follow it.
+- No APK is published by these checks until the corrected full pipeline passes. Preserve main-only work, package/signer/version continuity, offline/read-only SAF and disabled backup. CPH2531 appearance, codecs, timing, thermal/battery behavior and acceptance remain unmeasured.
+- Next: inspect #350's result, then verify the corrected release run and publish only after all signature, certificate, privacy, license, ABI and alignment checks pass.
 
 ## Codex premium design, measured device performance and reuse protocol (2026-11-14)
 
@@ -153,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-11-29 — Corrected the release workflow isolation test to match the path-qualified apksigner command. CI #350 is still running the prior commit; the next release run will test this correction. No app runtime change or APK.
 
 - 2026-11-29 — CI #349 passed 47/47 Android 15 tests, R8 launch, Room v1–v6, offline/privacy/license/ABI gates; generated Room v6 was added. This release change isolates unsigned verification, signing, and publication, adds 16 KiB alignment checks and static secret-boundary tests; its release-triggered pipeline remains pending. No APK from this commit yet.
 

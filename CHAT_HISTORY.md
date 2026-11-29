@@ -1,5 +1,11 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Fix false apksigner match in release workflow regression
+
+After CI #350 began on commit `d5a9d93`, source review caught a mismatch in the new static test: it expected the text `apksigner sign`, but the valid workflow command is `"$tools/apksigner" sign`. The verify assertion had the same mismatch. Both tests now check the path-qualified executable. This does not change the signer command or app.
+
+CI #350 uses its already-checked-out earlier commit and may reach this deterministic static assertion after its Android test job. The release-triggered follow-up will run the corrected test and publish only if every gate succeeds. CI #349 remains the latest green full verification (47/47 Android 15 tests, R8, Room v1–v6, offline/privacy/license/ABI). No APK has been published from this batch.
+
 ## 2026-11-29 — Pass Android 15 and Room v6 verification; harden release pipeline
 
 CI #349 (`46259917351`, commit `eccd446`) passed all 47 Android 15 instrumentation tests, including hide-confirmation cancellation and restore. The optimized benchmark variant installed and launched. Its verifier passed Python release-policy tests, JVM tests, app/benchmark assembly, generated NextLib offline-policy validation, benchmark ABI, manifest privacy and native-license checks, plus serialized Room KSP export and v1–v6 structural validation. The arm64+x86_64 benchmark APK measured 40,516,283 bytes. These are CI results only; no CPH2531 evidence and no Release APK.

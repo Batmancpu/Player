@@ -1,3 +1,9 @@
+## 2026-11-29 — H-086: Release isolation regression expects wrong command spelling
+
+- **Evidence:** The workflow invokes `"$tools/apksigner" sign` and `"$tools/apksigner" verify`. The new static test mistakenly searched for `apksigner sign` / `apksigner verify`, so it would fail despite valid YAML and commands.
+- **Fix:** Match the path-qualified executable string in both assertions.
+- **Status:** Committed in the release-triggered follow-up. Run #350 is on the previous commit; the next run must execute the corrected policy test before release. No app runtime change and no Release APK.
+
 # Issues, risks and fixes
 
 ## 2026-11-29 — H-082: Release signing secrets entered the Gradle job environment

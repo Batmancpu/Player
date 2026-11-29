@@ -7,7 +7,7 @@
 - Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend/source-media writes.
 - Latest signed Release: v0.1.272 / versionCode 272. CI #349 passed, but did not publish a Release APK.
 - CI #349 (`46259917351`) passed 47/47 Android 15 tests, R8 first-launch, JVM and Python policy checks, NextLib offline validation, benchmark ABI/manifest/license checks and Room v1–v6 structural export. Generated v6 JSON is checked in. Benchmark APK size was 40,516,283 bytes across arm64-v8a+x86_64.
-- The release pipeline now builds unsigned after verification, signs in a secret-isolated job, and publishes in a write-scoped job. A release-triggered run must validate this workflow before its single final APK is available.
+- The release pipeline builds unsigned after verification, signs in a secret-isolated job, and publishes in a write-scoped job. CI #350 is running the first candidate commit; H-086 found and corrected a path-qualified apksigner test-string mismatch. The next release-triggered run validates the corrected workflow before the final APK.
 - CPH2531 appearance, playback format range, frame pacing, battery/thermals and real-device acceptance remain unknown.
 
 ## Phase status
