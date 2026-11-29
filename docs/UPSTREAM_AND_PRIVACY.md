@@ -9,7 +9,7 @@
 - `allowBackup=false`; app state is not transferred through app backup. No telemetry, ads, analytics, crash reporting or remote AI.
 - Parse display titles/years/episodes from local filenames. Find optional art and subtitle sidecars locally with bounded, same-tree matching. Missing, unsupported or ambiguous art uses local placeholders; do not invent remote facts or ratings.
 - If a title has no matching adjacent image, brrPlayer may decode one scaled frame from its video through the existing selected-tree read grant. The generated preview stays in a bounded app-private cache with opaque tree/document-derived names. It is never written back beside the media; folder switch/Forget deletes only the retired tree's generated preview entries.
-- Keep provider networking out of dependencies and source. CI checks main source for provider endpoints/credentials, tests the merged manifest for no `INTERNET`, and verifies the release manifest. This is a code/manifest guarantee; no device packet capture has been performed.
+- Keep provider networking out of dependencies and source. CI checks main source for provider endpoints/credentials and checks the optimized `.benchmark` merged manifest on every push plus the signed Release manifest for no `INTERNET`, broad storage or synthetic providers and for disabled backup. This is a code/manifest guarantee; no device packet capture has been performed.
 
 ## Current cleanup batch — 2026-11-28
 

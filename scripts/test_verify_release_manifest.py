@@ -8,14 +8,14 @@ import unittest
 
 
 class ReleaseManifestTest(unittest.TestCase):
-    def check_apk(self, backup, permission=None, provider=False, version=5, backup_rules=True):
+    def check_apk(self, backup, permission=None, provider=False, version=5, backup_rules=True, benchmark=False):
         xmltree = "A: android:allowBackup(0x01010280)=" + backup
         if backup_rules:
             xmltree += "\nA: android:fullBackupContent(0x0101027c)=@0x7f120001\nA: android:dataExtractionRules(0x010106f4)=@0x7f120002"
         if provider:
             xmltree += "\nSyntheticSafProvider"
         responses = {
-            "badging": f"package: name='com.mangoloads.player' versionCode='{version}'",
+            "badging": f"package: name='com.mangoloads.player{'.benchmark' if benchmark else ''}' versionCode='{version}'",
             "permissions": "" if permission is None else f"uses-permission: name='{permission}'",
             "xmltree": xmltree,
         }
@@ -23,8 +23,11 @@ class ReleaseManifestTest(unittest.TestCase):
             aapt = Path(directory) / "fixture-aapt"
             aapt.write_text("#!/usr/bin/env python3\nimport json,sys\nresponses=json.loads(" + repr(json.dumps(responses)) + ")\nprint(responses[sys.argv[2]])\n")
             aapt.chmod(0o700)
+            command = [sys.executable, str(Path(__file__).with_name("verify_release_manifest.py")), "synthetic.apk", str(aapt)]
+            if benchmark:
+                command.append("--benchmark")
             return subprocess.run(
-                [sys.executable, str(Path(__file__).with_name("verify_release_manifest.py")), "synthetic.apk", str(aapt)],
+                command,
                 env={**os.environ, "GITHUB_RUN_NUMBER": "5"}, text=True, capture_output=True,
             )
 
@@ -48,6 +51,35 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertNotEqual(0, self.check_apk("false", provider=True).returncode)
         self.assertNotEqual(0, self.check_apk("false", version=4).returncode)
         self.assertEqual(0, self.check_apk("false", permission="com.mangoloads.player.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION").returncode)
+
+    def test_benchmark_variant_must_use_its_expected_identity_and_same_privacy_boundary(self):
+        self.assertEqual(0, self.check_apk("false", benchmark=True).returncode)
+        self.assertEqual(
+            0,
+            self.check_apk(
+                "false",
+                permission="com.mangoloads.player.benchmark.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+                benchmark=True,
+            ).returncode,
+        )
+        self.assertNotEqual(
+            0,
+            self.check_apk("false", permission="android.permission.INTERNET", benchmark=True).returncode,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            aapt = Path(directory) / "benchmark-aapt"
+            responses = {
+                "badging": "package: name='com.mangoloads.player' versionCode='5'",
+                "permissions": "",
+                "xmltree": "A: android:allowBackup(0x01010280)=false\nA: android:fullBackupContent=@0x7f120001\nA: android:dataExtractionRules=@0x7f120002",
+            }
+            aapt.write_text("#!/usr/bin/env python3\nimport json,sys\nprint(json.loads(" + repr(json.dumps(responses)) + ")[sys.argv[2]])\n")
+            aapt.chmod(0o700)
+            result = subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("verify_release_manifest.py")), "synthetic.apk", str(aapt), "--benchmark"],
+                env={**os.environ, "GITHUB_RUN_NUMBER": "5"}, text=True, capture_output=True,
+            )
+            self.assertNotEqual(0, result.returncode)
 
 
 if __name__ == "__main__":

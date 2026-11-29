@@ -4,18 +4,23 @@ import re
 import subprocess
 import sys
 
-apk, aapt = sys.argv[1:]
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--benchmark"):
+    raise SystemExit("Usage: verify_release_manifest.py APK AAPT2 [--benchmark]")
+
+apk, aapt = sys.argv[1:3]
+benchmark = len(sys.argv) == 4
+expected_application_id = "com.mangoloads.player" + (".benchmark" if benchmark else "")
 
 def dump(*args):
     return subprocess.run([aapt, "dump", *args, apk], check=True, capture_output=True, text=True).stdout
 
 badging = dump("badging")
 package = re.search(r"package: name='([^']+)' versionCode='(\d+)'", badging)
-assert package and package[1] == "com.mangoloads.player", "Application identity changed"
+assert package and package[1] == expected_application_id, "Application identity changed"
 assert int(package[2]) == int(os.environ["GITHUB_RUN_NUMBER"]), "Unexpected versionCode"
 permissions = dump("permissions")
 allowed = {
-    "com.mangoloads.player.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    expected_application_id + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 for line in permissions.splitlines():
     if line.startswith("uses-permission"):
@@ -31,4 +36,5 @@ assert "fullBackupContent" in xml and "dataExtractionRules" in xml, "Explicit le
 print("Verified explicit legacy and modern backup-rule resources are attached.")
 assert "SyntheticSafProvider" not in xml and "com.mangoloads.player.synthetic" not in xml, "Debug provider entered release"
 assert "android.permission.INTERNET" not in permissions, "Online metadata/network access is not permitted"
-print("Release manifest verified: stable identity/version, no Internet or broad storage, backup disabled, no debug provider.")
+artifact_kind = "Benchmark" if benchmark else "Release"
+print(f"{artifact_kind} manifest verified: stable identity/version, no Internet or broad storage, backup disabled, no debug provider.")

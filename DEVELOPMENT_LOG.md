@@ -2,6 +2,14 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Correct pinned NextLib patch and check optimized manifest
+
+CI #321 (`46221788703`, commit `cc5415b`) stopped during Gradle settings evaluation, before Android tests or APK assembly. The exact failure was an anchor mismatch: NextLib 1.11.1-0.19.0 quotes `"$MBEDTLS_DIR"` in its `buildCmake` invocation, while the generated-source patch expected the variable without quotes. Corrected the source transformation and strengthened the test to verify that exact quoted command occurs once in the pinned tag.
+
+The security review also found that the merged-manifest checker ran on a signed Release APK only. It now accepts an explicit `--benchmark` identity, and CI applies the same permission, backup-rule, and debug-provider checks to the release-like R8 variant on every push. Tests cover the benchmark package suffix, its variant-specific receiver permission, rejection of `INTERNET`, and rejection of a production package masquerading as benchmark. The signed-release path remains strict and unchanged.
+
+Verification: Python 52/52, 24 Android XML parses, Python compilation, CI YAML parse, and `git diff --check` pass. CI #321 did not reach Kotlin compilation, Android 15 instrumentation, R8 launch, native notices, or APK sizing. No signed or installable APK was generated; v0.1.272 remains current. Next: commit/push on `main`, inspect the complete fresh run, fix Android/native findings, then continue integration and the final privacy/license/size/efficiency review.
+
 ## 2026-11-29 — Pin and harden local playback source integration
 
 Completed a focused source/build-policy extension to the local Media3 player batch. The speed popup now controls player-chrome visibility at the screen level, preventing the title/transport from being removed while a menu is open. The player adds a software/device decoder retry only after codec/format errors, renderer-level delay for text and bitmap cues, and synthetic owned-content cases for local ASS bitmap subtitles, caption/video zoom independence and FFmpeg-to-platform decoder switching. All video/subtitle reads remain behind the same `ContentDataSource.Factory`.

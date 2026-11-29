@@ -2,6 +2,11 @@
 
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
+## 2026-11-29 — H-066: exact NextLib TLS-removal patch anchor
+- **Evidence:** CI #321 (`46221788703`, commit `cc5415b`) failed before compilation at `settings.gradle.kts`: the generated-source patch expected the mbedTLS CMake command to use an unquoted directory variable, while pinned upstream quotes it. This is a build integration defect, not a native decoder/runtime failure.
+- **Fix:** Match the exact quoted command and add a pinned-submodule regression asserting that the upstream line occurs exactly once. In the same security pass, apply merged-manifest checks to every `.benchmark` APK, requiring its variant identity and receiver permission while retaining the no-network/backup/storage/debug-provider rules.
+- **Status:** Source and tests corrected; Python 52/52, XML 24/24, YAML, `py_compile`, and diff checks pass. Awaiting new Android CI. No Android compile/runtime or APK-size result from #321. Next: inspect fresh Android/native/manifest/license gates and resolve findings.
+
 ## 2026-11-22 — Track picker selected-state and Glass settings entrance (resolved in CI #240)
 - CI #236 / 44975472542: the Subtitles Off click action worked and Media3's disabled track type was verified on the player thread, but the test could not find the row with `isSelected=true`. Root cause confidence: moderate; selected-state reporting/recomposition remains to be confirmed by a new run. The Glass settings control test also started while the modal was partway through entrance. A working-tree correction keeps the disabled flag as its own Compose state, accepts the explicit selected `stateDescription` for radio rows, and waits until the heading is settled before gestures.
 - Affected: synthetic Android 15 CI only; no user device reproduction. Fix/regression status: pending CI. Next: inspect Android accessibility tree on failure, then validate all CI gates. No APK or device claim.

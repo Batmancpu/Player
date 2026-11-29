@@ -94,7 +94,7 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
     }
     setup = setup.replace(mbedTlsBlock, "")
     replaceExactlyOnce(
-        "buildCmake mbedtls \$MBEDTLS_DIR -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF\n",
+        "buildCmake mbedtls \"\$MBEDTLS_DIR\" -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF\n",
         "",
         "unused TLS dependency removal",
     )

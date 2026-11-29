@@ -23,6 +23,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
         app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        upstream_setup = (ROOT / "vendor/nextlib/ffmpeg/setup.sh").read_text(encoding="utf-8")
 
         self.assertIn('includeBuild(nextlibBuild)', settings)
         self.assertIn('using(project(":media3ext"))', settings)
@@ -31,6 +32,16 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('--enable-protocol=file,pipe', settings)
         self.assertIn('replaceExactlyOnce("      --enable-mbedtls', settings)
         self.assertIn('buildCmake mbedtls', settings)
+        self.assertIn('buildCmake mbedtls \\"\\$MBEDTLS_DIR\\"', settings)
+        self.assertEqual(
+            upstream_setup.count(
+                'buildCmake mbedtls "$MBEDTLS_DIR" '
+                "-DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF "
+                "-DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF\n"
+            ),
+            1,
+            "The patch anchor must match the exact pinned upstream script",
+        )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
         self.assertIn('implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")', app_build)
         self.assertEqual(workflow.count("submodules: recursive"), 2)

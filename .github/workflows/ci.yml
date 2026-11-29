@@ -168,6 +168,9 @@ jobs:
       - name: Verify native playback license assets in release-like APK
         run: python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
 
+      - name: Verify release-like APK privacy manifest and identity
+        run: python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
+
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
 
