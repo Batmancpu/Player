@@ -34,7 +34,7 @@ Room v3 offline metadata storage, encrypted user-managed TMDB settings, official
 
 ---
 
-## Current implementation status — 2026-11-15
+## Historical implementation status — 2026-11-15 (superseded by current progress above)
 
 The user-reported v0.1.79 checks on OPPO CPH2531 confirm four movie/video titles with years, selected-folder use, library persistence after airplane-mode restart and folder switching. Cancellation feedback was unclear; Glass Lab looked broken in that version. The newer offline catalogue/details, local Media3 playback/resume, scan feedback and Glass preview are in signed v0.1.91, but that preview and its performance remain untested on OPPO. Phase 1 is not accepted.
 
@@ -44,7 +44,11 @@ Main now has exact Room v1/v2 schema history, the default-off normalized metadat
 
 Status: implementation order approved 2026-11-14. This document supersedes the older ten-phase breakdown and remains the engineering sequence. Work is grouped into no more than five substantial batches; finish and debug a batch, then publish at most one signed APK for it. Do not create an APK for individual commits or wait for routine phone checks before continuing independent work. Historical details and technical rationale remain in PROJECT_CONTEXT.md, CHAT_HISTORY.md, docs/ARCHITECTURE.md and docs/DECISIONS.md.
 
-## Current progress — 2026-11-21
+## Current progress — 2026-11-29
+
+Remote `main` is `0b2a860`. CI #312 passed the Android 15 suite 37/37 and JVM/unit/build, R8 benchmark assembly, Room v1–v5, size-report and privacy gates. The minified `.benchmark` APK measured 4,724,692 bytes; not the exact signed release size. In the working tree, the misleading prototype Glass Lab route is removed; the functional brrMusic-derived dock remains on catalogue/player, with production dock bound/collapse/expand/selection coverage and Glass-on/off catalogue screenshots replacing prototype tests. A CI-only install/launch smoke now targets the minified app. Static checks pass 40 Python contracts, 24 Android XML parses, workflow YAML, smoke-script syntax and `git diff --check`; new Android smoke/instrumentation await CI. Latest signed release is v0.1.272; no interim APK. Next: push the focused R8-smoke and Glass-route batch, inspect full CI/screenshots, repair findings and continue the five planned batches. Reno10 visual/performance and acceptance evidence remains unknown.
+
+### Historical progress — 2026-11-21
 
 The player has local Media3 playback, title and episode navigation, track selection, sidecar caption rendering outside the video zoom frame, resize modes, fullscreen/auto-hide, resume handling and playback speed. Production library navigation is connected to one bounded Haze dock with an effects-off fallback. CI #206/#207 exposed accessibility/layout regressions; CI #208 stopped before tests due to a composable string lookup inside a semantics lambda. The dock-label scope fix compiled, but CI #209 found a second composable-scope issue in the new poster description before tests ran. Both are corrected; portrait offline poster art and bounds coverage are queued for CI #210. The remaining work includes robust subtitle selection/delay, production player control-surface design, accessibility review, release-like size/performance analysis and a single integrated signed test APK. Reno10 frame timing/thermal/battery results and phone acceptance must remain unknown until measured on-device.
 

@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mangoloads.player.ui.glass.GlassLabScreen
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
 import com.mangoloads.player.ui.player.PlayerResizeButton
 import com.mangoloads.player.ui.player.PlayerSpeedButton
@@ -250,6 +249,24 @@ class PreviewUiAndroidTest {
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
+    private fun scrollLargestVerticalCatalogueBackward(): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScrollable && node.actionList.any {
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
+                }) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        return candidates.maxByOrNull { it.first }?.second
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+    }
+
     private fun swipeUpFromVisibleSheetText(): Boolean {
         val root = automation.rootInActiveWindow ?: return false
         val screen = activeScreenBounds()
@@ -330,24 +347,6 @@ class PreviewUiAndroidTest {
         visit(root)
         return scrollableNodes.minByOrNull { it.first }?.second
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-    }
-
-    private fun revealAboveFloatingDock(value: String, dockTop: Int): AccessibilityNodeInfo {
-        repeat(12) {
-            find { it.text?.toString() == value }?.let { node ->
-                val bounds = Rect().also { node.getBoundsInScreen(it) }
-                if (bounds.height() > 0 && bounds.bottom <= dockTop) return node
-            }
-            if (!scrollForwardOnSmallestScrollable()) {
-                assertTrue("Could not scroll $value above the floating dock; ${activeWindowSummary()}", swipeUpFromVisibleSheetText())
-            }
-            SystemClock.sleep(150)
-        }
-        return awaitNode {
-            if (it.text?.toString() != value) return@awaitNode false
-            val bounds = Rect().also(it::getBoundsInScreen)
-            bounds.height() > 0 && bounds.bottom <= dockTop
-        }
     }
 
     private fun screenshot(name: String) {
@@ -503,7 +502,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {}, onOpenGlassLab = {},
+                            onPlay = {},
                         )
                     }
                 }
@@ -512,7 +511,11 @@ class PreviewUiAndroidTest {
         var activity = launch()
         try {
             install(activity)
+            screenshot("catalogue-glass-on")
             click(text("Manage"))
+            assertNull("The production settings sheet must not route to a fake Glass demo", find {
+                it.text?.toString() == "Glass preview" || it.contentDescription?.toString() == "Glass preview"
+            })
             val announcedOn = context.getString(com.mangoloads.player.R.string.settings_glass_on)
             val announcedOff = context.getString(com.mangoloads.player.R.string.settings_glass_off)
             val glassSwitch = visibleGlassSetting()
@@ -529,6 +532,11 @@ class PreviewUiAndroidTest {
                     } == true
                 }?.let { it.isCheckable && !it.isChecked } == true
             })
+            assertTrue("Settings sheet dismisses through Android Back", automation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
+            ))
+            awaitNode { it.text?.toString() == "Manage" }
+            screenshot("catalogue-glass-off")
             instrumentation.runOnMainSync { activity.finish() }
             activity = launch()
             install(activity)
@@ -563,7 +571,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = { played.set(it) }, onOpenGlassLab = {},
+                            onPlay = { played.set(it) },
                         )
                     }
                 }
@@ -628,7 +636,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = { played.set(it) }, onOpenGlassLab = {},
+                            onPlay = { played.set(it) },
                         )
                     }
                 }
@@ -666,7 +674,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {}, onOpenGlassLab = {}, onForgetFolder = { forgotten.incrementAndGet() },
+                            onPlay = {}, onForgetFolder = { forgotten.incrementAndGet() },
                         )
                     }
                 }
@@ -697,7 +705,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = listOf(file), hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(listOf(file))),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {}, onOpenGlassLab = {},
+                            onPlay = {},
                         )
                     }
                 }
@@ -711,63 +719,6 @@ class PreviewUiAndroidTest {
                 val label = (it.text?.toString().orEmpty() + " " + it.contentDescription?.toString().orEmpty())
                 label.contains("TMDB", ignoreCase = true) || label.contains("metadata", ignoreCase = true)
             })
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 40_000) fun dockTabsFitAndRemainAccessibleWithEffectsDisabled() {
-        val activity = launch()
-        val backCount = AtomicInteger(0)
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent { PlayerTheme { GlassLabScreen(onBack = { backCount.incrementAndGet() }) } }
-            }
-            val labels = listOf("Home", "Movies", "Shows", "Search")
-            val bounds = labels.map { label -> Rect().also { awaitNode { it.contentDescription?.toString() == label }.getBoundsInScreen(it) } }
-            val displayWidth = context.resources.displayMetrics.widthPixels
-            val displayHeight = context.resources.displayMetrics.heightPixels
-            val density = context.resources.displayMetrics.density
-            bounds.forEach { assertTrue(it.width() > 0 && it.left >= 0 && it.right <= displayWidth) }
-            bounds.zipWithNext().forEach { (a, b) -> assertTrue(a.right <= b.left) }
-            val lowestLabelGapDp = (displayHeight - bounds.maxOf { it.bottom }) / density
-            assertTrue("Dock labels should sit near the bottom safe area, gap=$lowestLabelGapDp dp", lowestLabelGapDp in 0f..120f)
-            screenshot("glass-on")
-            clickLastClickableLabel("Movies")
-            assertTrue(
-                "Selected tab semantics did not update",
-                awaitCondition(3_000) { hasSelectedSemanticsOnLabelOrParent("Movies") },
-            )
-            click(awaitNode { it.contentDescription?.toString() == "Glass effects" })
-            labels.forEach { label -> awaitNode { it.contentDescription?.toString() == label } }
-            screenshot("glass-off")
-            text("Back to library")
-            click(text("Back to library"))
-            assertEquals("Preview provides an explicit route back to the library", 1, backCount.get())
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 25_000) fun glassLabArtworkCanScrollClearOfFloatingDock() {
-        val activity = launch()
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent { PlayerTheme { GlassLabScreen() } }
-            }
-            val metrics = context.resources.displayMetrics
-            val dockTop = metrics.heightPixels - (114 * metrics.density).toInt()
-            val expandedHome = awaitNode { it.contentDescription?.toString() == "Home" }
-            val expandedHomeBounds = Rect().also(expandedHome::getBoundsInScreen)
-            listOf("Beyond", "Nocturne", "Stillwater").forEach { title ->
-                val artworkTitle = revealAboveFloatingDock(title, dockTop)
-                val bounds = Rect().also { artworkTitle.getBoundsInScreen(it) }
-                assertTrue("$title clears the floating Glass dock: $bounds vs dock top $dockTop", bounds.bottom <= dockTop)
-            }
-            awaitNode {
-                if (it.contentDescription?.toString() != "Home") return@awaitNode false
-                Rect().also(it::getBoundsInScreen).height() < expandedHomeBounds.height()
-            }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -789,7 +740,7 @@ class PreviewUiAndroidTest {
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
                             CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
                             onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = { playedDocument.set(it.documentId) }, onOpenGlassLab = {},
+                            onPlay = { playedDocument.set(it.documentId) },
                             resumePositions = mapOf("episode-A" to PlaybackResumePoint(10_000L, 60_000L, 123L)),
                         )
                     }
@@ -802,6 +753,16 @@ class PreviewUiAndroidTest {
             // Home is lazy: the Continue Watching shelf can keep the Movies row offscreen.
             // The filtered Movies screen below owns the card visibility assertion.
             assertTrue("Home is selected initially", hasSelectedSemanticsOnLabelOrParent("Home"))
+            val tabs = listOf("Home", "Movies", "Shows", "Search").map { label ->
+                Rect().also { awaitNode { it.contentDescription?.toString() == label }.getBoundsInScreen(it) }
+            }
+            assertTrue("Production Glass dock stays inside the visible safe app bounds", isInsideVisibleAppBounds(
+                awaitNode { it.contentDescription?.toString() == "Home" },
+            ))
+            assertTrue("Production dock tabs have visible bounds", tabs.all { it.width() > 0 && it.height() > 0 })
+            assertTrue("Production dock tabs do not overlap", tabs.zipWithNext().all { (left, right) -> left.right <= right.left })
+            val expandedDockHeight = tabs.first().height()
+            screenshot("catalogue-glass-home")
 
             val continueHeading = context.getString(com.mangoloads.player.R.string.catalogue_shelf_continue_watching)
             for (attempt in 0 until 10) {
@@ -818,9 +779,24 @@ class PreviewUiAndroidTest {
             assertTrue("Continue card describes the resumed episode and play position", awaitCondition(3_000) {
                 find { it.contentDescription?.toString() == continueCardDescription } != null
             })
+            assertTrue("Production dock collapses while scrolling down", awaitCondition(3_000) {
+                find { it.contentDescription?.toString() == "Home" }
+                    ?.let { Rect().also(it::getBoundsInScreen).height() < expandedDockHeight } == true
+            })
             screenshot("continue-watching")
             clickLastClickableLabel(continueCardDescription)
             assertEquals("episode-A", playedDocument.get())
+            repeat(12) {
+                val currentHeight = find { it.contentDescription?.toString() == "Home" }
+                    ?.let { Rect().also(it::getBoundsInScreen).height() } ?: 0
+                if (currentHeight >= expandedDockHeight) return@repeat
+                assertTrue("Home catalogue accepts reverse scroll to expand its dock", scrollLargestVerticalCatalogueBackward())
+                SystemClock.sleep(100)
+            }
+            assertTrue("Production dock expands on reverse scroll", awaitCondition(3_000) {
+                find { it.contentDescription?.toString() == "Home" }
+                    ?.let { Rect().also(it::getBoundsInScreen).height() >= expandedDockHeight } == true
+            })
 
             clickLastClickableLabel("Movies")
             assertTrue("Movies selection filters the catalogue", awaitCondition(3_000) {

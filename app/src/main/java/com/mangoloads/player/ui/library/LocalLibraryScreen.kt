@@ -68,7 +68,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun LocalLibraryScreen(
     model: LibraryViewModel,
-    onOpenGlassLab: () -> Unit,
 ) {
     val context = LocalContext.current
     val folderState by model.folder.collectAsState()
@@ -77,7 +76,7 @@ internal fun LocalLibraryScreen(
     val resumeSnapshot by model.resumeCatalogue.collectAsState()
     val folder = folderState.folder
     if (folder == null || folderState.busy) {
-        FolderSetupScreen(model, onOpenGlassLab)
+        FolderSetupScreen(model)
         return
     }
     LaunchedEffect(folder.tree, library.tree, library.media, library.isLoading) {
@@ -98,7 +97,6 @@ internal fun LocalLibraryScreen(
         scanStillRunning = { model.session.state.value.isScanning },
         onChooseFolder = { picker.launch(Uri.parse(folder.tree)) },
         onPlay = model::play,
-        onOpenGlassLab = onOpenGlassLab,
         onForgetFolder = model::forgetFolder,
         resumePositions = resumeSnapshot.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
     )
@@ -115,7 +113,6 @@ internal fun LocalLibraryContent(
     scanStillRunning: () -> Boolean,
     onChooseFolder: () -> Unit,
     onPlay: (DiscoveredLocalMedia) -> Unit,
-    onOpenGlassLab: () -> Unit,
     onForgetFolder: () -> Unit = {},
     resumePositions: Map<String, PlaybackResumePoint> = emptyMap(),
 ) {
@@ -461,10 +458,6 @@ internal fun LocalLibraryContent(
                 OutlinedButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.catalogue_forget_folder))
                 }
-                TextButton(onClick = { settings = false; onOpenGlassLab() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.catalogue_glass_preview))
-                }
-                Text(stringResource(R.string.catalogue_glass_note), color = PlayerPalette.textTertiary, style = MaterialTheme.typography.bodySmall)
                 val glassDescription = stringResource(R.string.settings_glass_accessibility)
                 val glassStateDescription = stringResource(if (glassEnabled) R.string.settings_glass_on else R.string.settings_glass_off)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -40,7 +40,6 @@ import com.mangoloads.player.ui.theme.PlayerSpacing
 @Composable
 internal fun FolderSetupScreen(
     model: LibraryViewModel,
-    onOpenGlassLab: () -> Unit,
 ) {
     val folderState by model.folder.collectAsState()
     val selection = folderState.folder
@@ -245,12 +244,6 @@ internal fun FolderSetupScreen(
                 color = PlayerPalette.textTertiary,
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(
-                onClick = onOpenGlassLab,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.folder_setup_glass_lab))
-            }
         }
     }
 }

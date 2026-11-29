@@ -28,6 +28,15 @@ class AppIdentityTest(unittest.TestCase):
         self.assertIn("enable = true", release)
         self.assertIn('initWith(getByName("release"))', source)
 
+    def test_r8_variant_gets_ci_only_android_launch_smoke(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        smoke = (ROOT / "scripts/smoke_minified_app.sh").read_text(encoding="utf-8")
+        self.assertIn(":app:assembleBenchmark", workflow)
+        self.assertIn("scripts/smoke_minified_app.sh app/build/outputs/apk/benchmark/app-benchmark.apk", workflow)
+        self.assertIn("com.mangoloads.player.benchmark", smoke)
+        self.assertIn("Choose library folder", smoke)
+        self.assertIn("Never uploads or publishes this APK", smoke)
+
     def test_android_12_startup_uses_brrplayer_brand_treatment(self):
         style = ET.parse(ROOT / "app/src/main/res/values-v31/styles.xml").getroot()
         theme = next(node for node in style.findall("style") if node.get("name") == "Theme.brrPlayer")

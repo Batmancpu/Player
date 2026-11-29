@@ -34,13 +34,15 @@ class GlassIntegrationTest(unittest.TestCase):
 
     def test_scroll_collapses_dock_and_instrumentation_covers_it(self):
         source = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalLibraryScreen.kt").read_text()
-        lab = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/GlassLabScreen.kt").read_text()
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
         self.assertIn("rememberFloatingTabBarScrollConnection", source)
         self.assertIn("scrollConnection = dockScroll", source)
         self.assertIn("glassEnabled && isGlassSupported()", source)
-        self.assertIn("glassEnabled && isGlassSupported()", lab)
-        self.assertIn("expandedHomeBounds.height()", test)
+        self.assertIn("productionNavigationOpensHomeMoviesShowsAndSearch", test)
+        self.assertIn("Production dock tabs do not overlap", test)
+        self.assertIn("Production dock collapses while scrolling down", test)
+        self.assertIn("Production dock expands on reverse scroll", test)
+        self.assertNotIn("GlassLabScreen", source + test)
 
     def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
@@ -87,13 +89,17 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertEqual(3, captions.count("PlayerGlassSliderThumb("))
         self.assertIn("colors = sliderColors", captions)
 
-    def test_glass_lab_keeps_its_preview_source_visible_and_caption_copy_contrasted(self):
-        lab = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/GlassLabScreen.kt").read_text()
+    def test_production_glass_is_the_only_user_facing_glass_route(self):
+        activity = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text()
+        library = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalLibraryScreen.kt").read_text()
+        strings = (ROOT / "app/src/main/res/values/strings.xml").read_text()
         dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassDock.kt").read_text()
         captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
-        self.assertNotIn(".height(176.dp)", lab)
-        self.assertIn("import androidx.compose.ui.graphics.lerp", lab)
-        self.assertIn(".82f to lerp(PlayerPalette.background, glowColors.first(), .36f)", lab)
+        self.assertFalse((ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/GlassLabScreen.kt").exists())
+        self.assertNotIn("GlassLabScreen", activity + library)
+        self.assertNotIn("Glass preview", strings)
+        self.assertIn("Liquid Glass effects", strings)
+        self.assertIn("PlayerGlassDock(", library)
         self.assertIn("copy(alpha = .52f)", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 

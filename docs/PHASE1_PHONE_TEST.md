@@ -19,8 +19,8 @@ Never share private media paths or file contents in GitHub issues or logs.
 4. Open brrPlayer, choose the local folder using Android's system folder picker and scan. Do not grant all-files access or another provider.
 
 ## v0.1.272 Glass and offline checks
-- In airplane mode, open the library and Glass Lab. Confirm neither asks for an online metadata connection or API key.
-- Scroll the library and Glass Lab downward, then upward. The floating dock should collapse and expand; tapping its collapsed tab should restore the full dock.
+- In airplane mode, open the library. Confirm it does not ask for an online metadata connection or API key.
+- Scroll the library downward, then upward. The production floating dock should collapse and expand; tapping a collapsed tab should restore the full dock and navigate to that library section.
 - Turn Glass off in library settings. Confirm the dock stays readable and usable. Check its position above the gesture area and try a larger system font.
 - Play a local video, pause/seek, return to the library and reopen to check resume. Force-stop/reopen and confirm the library remains.
 - Android App info should not list Internet as a requested app permission. This build has no online metadata lookup.

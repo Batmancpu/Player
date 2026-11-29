@@ -17,7 +17,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.mangoloads.player.ui.glass.GlassLabScreen
 import com.mangoloads.player.ui.library.LocalLibraryScreen
 import com.mangoloads.player.ui.player.LocalPlayerScreen
 import androidx.compose.material3.*
@@ -47,9 +46,7 @@ class MainActivity : ComponentActivity() {
 
         val libraryModel = ViewModelProvider(this)[LibraryViewModel::class.java]
         setContent {
-            var showGlassLab by rememberSaveable { mutableStateOf(false) }
             var immersivePlayback by rememberSaveable { mutableStateOf(false) }
-            BackHandler(enabled = showGlassLab) { showGlassLab = false }
 
             val playback by libraryModel.playback.collectAsState()
             LaunchedEffect(playback.target?.uri) { immersivePlayback = false }
@@ -76,11 +73,7 @@ class MainActivity : ComponentActivity() {
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
                     )
-                    showGlassLab -> GlassLabScreen(onBack = { showGlassLab = false })
-                    else -> LocalLibraryScreen(
-                        libraryModel,
-                        onOpenGlassLab = { showGlassLab = true },
-                    )
+                    else -> LocalLibraryScreen(libraryModel)
                 }
                 if (playback.loading) AlertDialog(
                     onDismissRequest = libraryModel::closePlayback,
