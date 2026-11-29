@@ -927,3 +927,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Regression verification:** The correction passes all 37 Python contracts, 25 Android XML parses and `git diff --check`. Full Android/JVM/build CI is pending; inspect the failing test log and confirm the sheet stays open while the gesture reveals the episode.
 - **Status:** Test-only correction in working tree; static checks pass, Android verification pending.
 - **Next:** Commit with mandatory context updates, push to `main`, inspect #308 completely, then resume remaining benchmarks and product work.
+
+## H-060 — Macrobenchmark did not exercise playback seek or peak memory (2026-11-29)
+- **Symptom:** The existing real-device harness measured cold/warm startup and Glass-on/off library scrolling, but omitted the video player slider and app memory despite the target-device quality requirements.
+- **Affected scope:** Release-like `benchmark` variant/Macrobenchmark only. No user-visible playback or privacy behavior changes.
+- **Root cause confidence:** High. The prior test source had no player route selector, seek gesture or memory metric.
+- **Fix:** Add Glass-on/off playback-seek scenarios requiring a playable local video and enabled `Playback position` control; drag within slider bounds; report `FrameTimingMetric` and AndroidX `MemoryUsageMetric.Mode.Max` for scroll/seek. Keep the local SAF grant private to the separate benchmark package and restore its Glass preference.
+- **Regression verification:** New Python contract passes; full static checks pass (38 Python tests, 25 XML parses, clean `git diff --check`). Kotlin compilation and full Android/JVM/schema/privacy checks await CI. CI must compile the benchmark without running emulator timings. Actual CPH2531 results remain pending; AndroidX peak memory reports process counters and is not a battery/thermal measurement.
+- **Status:** Local implementation/documentation/static regression test complete; Kotlin/CI verification pending.
+- **Next:** Commit/push on `main`, inspect full CI and fix any compile/test issue before continuing performance/reliability work.

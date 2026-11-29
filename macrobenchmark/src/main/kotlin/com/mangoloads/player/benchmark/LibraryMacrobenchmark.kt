@@ -1,7 +1,10 @@
 package com.mangoloads.player.benchmark
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.benchmark.macro.FrameTimingMetric
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.MemoryUsageMetric
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
 
 /** Real-device journeys. CI compiles these but must never report emulator timings as device data. */
 @RunWith(AndroidJUnit4::class)
+@OptIn(ExperimentalMetricApi::class)
 class LibraryMacrobenchmark {
     @get:Rule
     val benchmarkRule = MacrobenchmarkRule()
@@ -71,11 +75,17 @@ class LibraryMacrobenchmark {
     @Test
     fun libraryScrollWithGlassDisabled() = benchmarkLibraryScroll(glassEnabled = false)
 
+    @Test
+    fun playerSeekingWithGlassEnabled() = benchmarkPlayerSeeking(glassEnabled = true)
+
+    @Test
+    fun playerSeekingWithGlassDisabled() = benchmarkPlayerSeeking(glassEnabled = false)
+
     private fun benchmarkLibraryScroll(glassEnabled: Boolean) {
         try {
             benchmarkRule.measureRepeated(
                 packageName = TARGET_PACKAGE,
-                metrics = listOf(FrameTimingMetric()),
+                metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
                 iterations = SCROLL_ITERATIONS,
                 startupMode = StartupMode.WARM,
                 setupBlock = {
@@ -98,12 +108,70 @@ class LibraryMacrobenchmark {
         }
     }
 
+    private fun benchmarkPlayerSeeking(glassEnabled: Boolean) {
+        try {
+            benchmarkRule.measureRepeated(
+                packageName = TARGET_PACKAGE,
+                metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
+                iterations = PLAYER_ITERATIONS,
+                startupMode = StartupMode.WARM,
+                setupBlock = {
+                    startActivityAndWait()
+                    if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), 250L)) {
+                        device.pressBack()
+                    }
+                    requireSavedLibrary()
+                    configureGlass(glassEnabled)
+                    val playButton = device.wait(Until.findObject(By.text(FEATURE_PLAY_LABEL)), APP_READY_TIMEOUT_MS)
+                    assertNotNull(
+                        "Prepare the benchmark app with at least one locally playable video; the featured Play action is missing.",
+                        playButton,
+                    )
+                    requireNotNull(playButton).click()
+                    requireReadyPlaybackSlider()
+                },
+                measureBlock = {
+                    val slider = requireReadyPlaybackSlider()
+                    val bounds = slider.bounds
+                    assertTrue("Playback slider is too narrow for a stable seek gesture: $bounds", bounds.width() >= MIN_SEEK_SLIDER_WIDTH_PX)
+                    val y = bounds.centerY()
+                    val startX = bounds.left + bounds.width() / SEEK_INSET_DIVISOR
+                    val endX = bounds.right - bounds.width() / SEEK_INSET_DIVISOR
+                    repeat(SEEK_DRAGS) {
+                        device.swipe(startX, y, endX, y, SEEK_STEPS)
+                        device.swipe(endX, y, startX, y, SEEK_STEPS)
+                    }
+                },
+            )
+        } finally {
+            restoreOriginalGlassSetting()
+        }
+    }
+
     private fun androidx.benchmark.macro.MacrobenchmarkScope.requireSavedLibrary() {
         val libraryHeading = device.wait(Until.findObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS)
         assertNotNull(
             "Prepare brrPlayer first: select one local folder and complete a library scan so the library is visible.",
             libraryHeading,
         )
+    }
+
+    private fun requireReadyPlaybackSlider(): UiObject2 {
+        val deadline = SystemClock.uptimeMillis() + APP_READY_TIMEOUT_MS
+        var latestSlider: UiObject2? = null
+        while (SystemClock.uptimeMillis() < deadline) {
+            latestSlider = device.findObject(By.desc(PLAYBACK_POSITION_LABEL))
+            if (latestSlider?.isEnabled == true) return requireNotNull(latestSlider)
+            // The player hides chrome during playback; a surface tap reveals it again.
+            device.findObject(By.desc(VIDEO_SURFACE_LABEL))?.click()
+            SystemClock.sleep(250L)
+        }
+        assertNotNull(
+            "No enabled playback slider appeared. Prepare a readable local video with a known duration; latest slider=$latestSlider",
+            latestSlider,
+        )
+        assertTrue("The selected video has no seekable duration", requireNotNull(latestSlider).isEnabled)
+        return requireNotNull(latestSlider)
     }
 
     private fun androidx.benchmark.macro.MacrobenchmarkScope.configureGlass(enabled: Boolean) {
@@ -146,6 +214,9 @@ class LibraryMacrobenchmark {
         instrumentationContext.startActivity(
             requireNotNull(launchIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
+        if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), CONTROL_TIMEOUT_MS)) {
+            device.pressBack()
+        }
         assertTrue("brrPlayer library did not reopen after the benchmark", device.wait(Until.hasObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS))
         val manage = device.findObject(By.text(LIBRARY_MANAGE_LABEL))
         assertNotNull("Library settings button is unavailable during preference restore", manage)
@@ -158,6 +229,9 @@ class LibraryMacrobenchmark {
     private companion object {
         const val TARGET_PACKAGE = "com.mangoloads.player.benchmark"
         const val LIBRARY_MANAGE_LABEL = "Manage"
+        const val FEATURE_PLAY_LABEL = "Play"
+        const val VIDEO_SURFACE_LABEL = "Video surface"
+        const val PLAYBACK_POSITION_LABEL = "Playback position"
         const val GLASS_ACCESSIBILITY_LABEL = "Liquid Glass effects"
         const val GLASS_ON_SUFFIX = ", On"
         const val APP_READY_TIMEOUT_MS = 15_000L
@@ -169,6 +243,11 @@ class LibraryMacrobenchmark {
         const val SCROLL_PAIRS = 4
         const val SCROLL_ITERATIONS = 5
         const val STARTUP_ITERATIONS = 10
+        const val PLAYER_ITERATIONS = 5
+        const val SEEK_DRAGS = 2
+        const val SEEK_STEPS = 24
+        const val MIN_SEEK_SLIDER_WIDTH_PX = 120
+        const val SEEK_INSET_DIVISOR = 10
         const val SWIPE_STEPS = 24
     }
 }

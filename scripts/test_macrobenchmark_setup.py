@@ -44,6 +44,18 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn("StartupMode.COLD", source)
         self.assertIn("StartupMode.WARM", source)
 
+    def test_player_seek_journeys_compare_glass_and_capture_peak_memory(self):
+        source = (ROOT / "macrobenchmark/src/main/kotlin/com/mangoloads/player/benchmark/LibraryMacrobenchmark.kt").read_text()
+        guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()
+        self.assertIn("playerSeekingWithGlassEnabled", source)
+        self.assertIn("playerSeekingWithGlassDisabled", source)
+        self.assertIn("MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)", source)
+        self.assertIn('By.desc(PLAYBACK_POSITION_LABEL)', source)
+        self.assertIn('const val PLAYBACK_POSITION_LABEL = "Playback position"', source)
+        self.assertIn('const val VIDEO_SURFACE_LABEL = "Video surface"', source)
+        self.assertIn("at least one playable video with a known duration", guide)
+        self.assertIn("peak app memory", guide)
+
     def test_ci_compiles_benchmark_but_does_not_report_emulator_timings(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()
