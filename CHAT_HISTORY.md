@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Correct Android-test resource import after CI failure
+
+CI #346 (46253602796) failed while compiling Android tests, before instrumentation, because PreviewUiAndroidTest.kt line 781 referenced R.string.catalogue_detail_pane_title without importing com.mangoloads.player.R. Added the app R import. CI #347 was already running from pre-fix main and does not verify it; the next run must complete the details/hide journey and KSP v6/privacy/license/ABI/size gates. No app runtime change or Release APK. v0.1.272 remains latest.
+
+
 ## 2026-11-29 — Diagnose Room v6 KSP race; security audit continues
 
 CI #345 (46252459380) passed all 47 Android 15 UI/SAF tests and the R8 launch smoke. Its verification job failed before unit/build and downstream privacy/license/size gates: :app:kspDebugKotlin parsed a Room v6 JSON file ending after identityHash. Debug and benchmark KSP variants both export to app/schemas, so the truncated output strongly indicates concurrent writers. Added ordering Debug → benchmark → Release plus a static regression. The exact v6 snapshot remains pending; never hand-author Room output. CI #346 is queued on the prior source and will be superseded by the correction. No APK; v0.1.272 remains latest.

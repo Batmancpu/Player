@@ -1,6 +1,7 @@
 # brrPlayer architecture — current local-only design
 
-**Current source status (2026-11-29):** brrPlayer uses one persisted read-only SAF tree, local Room/Compose catalogue, Media3 with pinned local NextLib fallback, local captions/checkpoints, bounded local artwork, and brrMusic-derived Glass. No network metadata or API credential is allowed. CI #345 passed Android 15 instrumentation (47 tests) and R8 launch, then failed at :app:kspDebugKotlin because variant KSP tasks raced on the shared Room v6 JSON. This correction orders Debug → benchmark → Release schema writers; the exact v6 snapshot awaits full CI. A final workflow audit found signing secrets are exposed to project-controlled Gradle during an explicitly requested release; H-082 tracks signer isolation. Latest signed Release v0.1.272; no new APK or CPH2531 evidence.
+**Current source status (2026-11-29):** brrPlayer uses one persisted read-only SAF tree, local Room/Compose catalogue, Media3 with pinned local NextLib fallback, local captions/checkpoints, bounded local artwork, and brrMusic-derived Glass. No network metadata or API credential is allowed. CI #345 passed 47 Android 15 tests and R8 launch, then failed at KSP on shared Room v6 output. Commit fcb022d orders Debug → benchmark → Release schema writers; exact v6 JSON awaits full CI. CI #346 failed before instrumentation because PreviewUiAndroidTest.kt referenced app `R` without importing it. This update adds the resource import; CI #347 is still running pre-fix code. H-082 tracks signer isolation. Latest signed Release v0.1.272; no new APK or CPH2531 evidence.
+
 ## Boundaries
 
 - Package: `com.mangoloads.player`; app name: brrPlayer. The legacy `com.batmancpu.player` app is separate and cannot transfer its app data or SAF grant.

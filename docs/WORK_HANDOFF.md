@@ -4,17 +4,18 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package com.mangoloads.player, permanent signer, and offline privacy boundary are unchanged.
-- CI #345 (46252459380) passed all 47 Android 15 tests and R8 launch, but verification failed at :app:kspDebugKotlin because generated Room v6 JSON was truncated while Android variants shared the schema directory. Later unit/build, schema, privacy, license and size gates did not run.
-- This correction orders Debug, benchmark and Release KSP writers and adds a regression. CI #346 is queued on earlier code; a fresh run is required. Do not check in a hand-written v6 schema.
-- A separate workflow security review found release signing credentials enter the Gradle environment before the release build. H-082 records the risk; no key disclosure is known. After KSP CI is green, isolate build, signing and publication into separate jobs before requesting the final Release.
-- CI #345 created no signed APK. CPH2531 appearance, playback codecs, frame timing, battery/thermal behavior and acceptance remain unverified.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package com.mangoloads.player and permanent signer are unchanged.
+- CI #345 (46252459380) passed 47 Android 15 tests and R8 launch, then failed while KSP read a truncated Room v6 JSON shared across variant writers. Commit fcb022d serializes Debug → benchmark → Release schema tasks; the exact generated v6 snapshot is still pending.
+- CI #346 (46253602796) failed before Android tests ran: `PreviewUiAndroidTest.kt:781` had an unresolved `R` reference. This main update imports `com.mangoloads.player.R`. CI #347 is already running the pre-import source, so it cannot verify this fix; inspect its result and use the next run as evidence.
+- H-082 records an avoidable signing-key exposure path in the current release workflow. No disclosure is evidenced. Do not publish until unsigned build checks, signing isolation, permanent certificate verification and publication are separated.
+- No new APK has been made. CPH2531 appearance, playback formats, frame timing, battery/thermals and acceptance remain unverified.
 
 ## Exact next actions
 
-1. Inspect the full CI run for KSP ordering, app builds, Room schema, no-network manifest, native notices, ABI and size.
-2. Export and check in exact Room v6 JSON only after its structural gate passes.
-3. Isolate signing credentials from project-controlled build code; run full release verification and publish one final higher-version signed APK. Do not claim phone acceptance or measured performance without CPH2531 evidence.
+1. Inspect CI #347; expect it to reproduce the known pre-import Android-test compile failure, then follow the post-import main run.
+2. Pass the Android 15 integration suite, Room/KSP structural v1–v6 checks, JVM/R8 launch, offline/privacy, native notices, ABI and size checks. Check in only the schema JSON printed after its assertions pass.
+3. Add the isolated release-signing workflow and its static regression, then run the complete verified pipeline and publish exactly one higher-version signed APK. Do not claim handset acceptance or measured performance without CPH2531 evidence.
+
 ## Fixed product and release boundaries
 
 - Scan/play/read only the one user-selected local SAF tree and its descendants. Persist only read permission. Forget/reset clears Player-owned index, checkpoints, previews and grant, and never deletes user media.

@@ -3,13 +3,14 @@
 
 ## Current product and release state
 
-- Product: brrPlayer, package com.mangoloads.player; preserve the permanent signer and increasing versionCode.
+- Product: brrPlayer, package com.mangoloads.player; preserve the permanent signer and strictly increasing versionCode.
 - Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend.
 - Latest signed Release: v0.1.272 / versionCode 272. No Release APK from this batch.
-- CI #345 passed all 47 Android 15 tests and R8 launch. Its later verification job failed at Room v6 KSP because the schema JSON was read while truncated during variant output. Unit/build, schema, privacy, license, ABI and size gates were skipped.
-- This correction orders Debug, benchmark and Release Room KSP writers and adds a regression. Exact schema v6 remains pending complete verification; CI #346 is queued on the earlier source and will be superseded.
-- The release workflow also needs signer isolation: it currently loads secrets before Gradle. H-082 tracks separation of build, sign and publish jobs. No actual secret leak is known.
-- Device appearance, codecs, performance, thermals, battery and acceptance remain unverified on CPH2531.
+- CI #345 passed 47 Android 15 tests and R8 launch, then failed at Room v6 KSP on truncated shared schema output. Commit fcb022d orders schema writers; generated v6 JSON is pending.
+- CI #346 then failed before instrumentation because PreviewUiAndroidTest.kt referenced app resources without importing R. This main update adds the import. CI #347 is running the pre-fix source and cannot verify it.
+- H-082 tracks release signing credentials entering the Gradle build environment. No leak is known. Isolate build, signing and publication before the final release.
+- Device visuals, codec coverage, performance, thermals, battery and acceptance are unverified on CPH2531.
+
 ## Phase status
 
 1. **Private offline library** — source and synthetic tests cover one read-only selected SAF tree, scanning/recovery/cancellation, Room persistence and switching/forget flows. User confirmed v0.1.79 recognized four videos, retained the library offline after restart and switched folders. This phase is not device-accepted until its remaining OPPO checks are reported.

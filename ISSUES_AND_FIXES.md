@@ -14,6 +14,13 @@
 - **Fix:** Add Gradle task ordering Debug → benchmark → Release and a source contract requiring the order.
 - **Status:** Committed in this correction; full KSP/schema/privacy/license/size CI remains pending. Do not check in a manually authored v6 snapshot.
 
+## 2026-11-29 — H-084: Preview instrumentation does not import app resources
+
+- **Evidence:** CI #346 (46253602796) failed during `:app:compileDebugAndroidTestKotlin` at `PreviewUiAndroidTest.kt:781`: unresolved reference `R`. The recently added accessibility-pane assertion reads the app string resource.
+- **Impact:** The instrumentation source did not compile, so Android integration assertions were skipped in that run. This is a test-build defect, not evidence of a production runtime failure.
+- **Fix:** Import `com.mangoloads.player.R` in the Android test source.
+- **Status:** Committed for the next run. CI #347 started on the pre-fix source; require a fresh green compile and test run before claiming verification.
+
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
 ## 2026-11-29 — H-081: Details swipe dismisses the synthetic hide-title test

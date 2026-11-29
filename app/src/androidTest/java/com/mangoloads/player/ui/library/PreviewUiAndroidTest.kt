@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.R
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
 import com.mangoloads.player.ui.player.PlayerResizeButton
 import com.mangoloads.player.ui.player.PlayerSpeedButton

@@ -2,6 +2,13 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Fix missing app resource import in Android instrumentation
+
+CI #346 (46253602796) completed its Room/SAF job with a Kotlin Android-test compilation error in `PreviewUiAndroidTest.kt:781`: unresolved reference `R` in the accessible details-pane assertion. The new accessibility test referenced `R.string.catalogue_detail_pane_title` without importing the app's generated resource class, so no instrumentation assertions ran. Added `import com.mangoloads.player.R`; this changes test compilation only, not app runtime behavior.
+
+CI #347 (46256530259) had started from the same pre-import source before this fix. It is not evidence for this correction; the next full run must compile and execute the details/hide journey and then continue through the Room v6 schema and offline/security gates. This environment cannot run local Gradle/Android commands. No APK was published; v0.1.272 remains latest.
+
+
 ## 2026-11-29 — Serialize Room schema writers after CI exposed a v6 race
 
 CI #345 (46252459380) passed all 47 Android 15 instrumentation tests and launched the R8-optimized first-run screen. The verification job then failed in :app:kspDebugKotlin. KSP reported a generated Room v6 JSON document ending immediately after database version 6 and identityHash. Debug, benchmark and Release variants all write Room history to the same app/schemas directory; the truncated generated v6 snapshot and overlapping variant task graph identify a schema-writer race. Unit/build and all later schema/privacy/license/ABI/size checks were skipped. No signed APK was created.
