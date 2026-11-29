@@ -466,15 +466,18 @@ class LocalPlaybackAndroidTest {
         }
     }
 
-    @Test(timeout = 30_000) fun bundledFfmpegDecodesLegacyXvidFromSelectedLocalContentUri() {
+    @Test(timeout = 45_000) fun bundledFfmpegDecodesLegacyXvidAndLocalSidecarFromSelectedContentUri() {
         val fixture = File(context.cacheDir, "synthetic-xvid.avi")
         instrumentation.context.assets.open("synthetic-xvid.avi").use { input ->
             fixture.outputStream().use { output -> input.copyTo(output) }
         }
         SyntheticSafProvider.reset()
         SyntheticSafProvider.playbackFile = fixture
+        SyntheticSafProvider.subtitleContents =
+            "1\n00:00:00,000 --> 00:00:03,000\nSynthetic Xvid sidecar caption\n".toByteArray()
         val firstFrame = CountDownLatch(1)
         val videoTrack = CountDownLatch(1)
+        val subtitleCue = AtomicReference<CountDownLatch?>(null)
         val failure = AtomicReference<String?>()
         val engineReference = AtomicReference<LocalPlaybackEngine>()
         val mediaItem = createLocalMediaItem(
@@ -483,6 +486,15 @@ class LocalPlaybackAndroidTest {
                 documentId = "synthetic-video",
                 uri = "content://com.mangoloads.player.synthetic/video",
                 label = "Synthetic Xvid.avi",
+                sidecarSubtitles = listOf(
+                    LocalPlaybackSubtitle(
+                        documentId = "synthetic-subtitle",
+                        parentDocumentId = "synthetic-parent",
+                        displayName = "Synthetic Xvid.en.srt",
+                        mimeType = "application/x-subrip",
+                        uri = "content://com.mangoloads.player.synthetic/subtitle",
+                    ),
+                ),
             ),
         )
         assertEquals("video/x-msvideo", mediaItem.localConfiguration?.mimeType)
@@ -501,10 +513,16 @@ class LocalPlaybackAndroidTest {
                     override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                         if (hasSupportedTrackType(tracks, C.TRACK_TYPE_VIDEO)) videoTrack.countDown()
                     }
+                    override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                        if (cueGroup.cues.any { it.text?.contains("Synthetic Xvid sidecar caption") == true }) {
+                            subtitleCue.get()?.countDown()
+                        }
+                    }
                     override fun onPlayerError(error: PlaybackException) {
                         failure.set("${error.errorCodeName}: ${error.message}")
                         firstFrame.countDown()
                         videoTrack.countDown()
+                        subtitleCue.get()?.countDown()
                     }
                 })
                 engine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
@@ -522,10 +540,32 @@ class LocalPlaybackAndroidTest {
             )
             assertNull(failure.get())
             assertEquals(DecoderMode.FFMPEG, engineReference.get().decoderManager.activeVideoMode)
-            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(engineReference.get().player.currentTracks, C.TRACK_TYPE_VIDEO))
+            val player = engineReference.get().player
+            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(player.currentTracks, C.TRACK_TYPE_VIDEO))
+            val subtitleGroup = player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_TEXT && it.isSupported
+            }
+            assertNotNull("Legacy FFmpeg source should merge a local SRT sidecar track", subtitleGroup)
+            val cue = CountDownLatch(1)
+            subtitleCue.set(cue)
+            instrumentation.runOnMainSync {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(checkNotNull(subtitleGroup).mediaTrackGroup, listOf(0)))
+                    .build()
+                player.seekTo(0L)
+                player.play()
+            }
+            assertTrue(
+                "Legacy FFmpeg source should decode its selected local SRT cue " +
+                    "(state=${player.playbackState}, tracks=${player.currentTracks.groups}, error=${failure.get()})",
+                cue.await(5, TimeUnit.SECONDS),
+            )
+            assertNull(failure.get())
         } finally {
             instrumentation.runOnMainSync { engineReference.get()?.release(); activity.finish() }
             SyntheticSafProvider.playbackFile = null
+            SyntheticSafProvider.subtitleContents = null
             fixture.delete()
         }
     }
