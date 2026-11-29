@@ -30,6 +30,16 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('includeBuild(nextlibBuild)', settings)
         self.assertIn('using(project(":media3ext"))', settings)
         self.assertIn('replaceExactlyOnce("FFMPEG_VERSION=9.0.1", "FFMPEG_VERSION=9.0.3"', settings)
+        self.assertIn('"practical local legacy video decoder coverage"', settings)
+        self.assertIn("mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 vc1 wmv1 wmv2 wmv3 mjpeg h263 flv cinepak dvvideo", settings)
+        self.assertEqual(
+            upstream_setup.count(
+                'ENABLED_DECODERS="vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca '
+                'mlp truehd h264 hevc mpeg2video mpegvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub"\n'
+            ),
+            1,
+            "The legacy decoder patch anchor must match the exact pinned upstream setup script",
+        )
         self.assertIn('"      --disable-network', settings)
         self.assertIn('--enable-protocol=file,pipe', settings)
         self.assertIn('replaceExactlyOnce("      --enable-mbedtls', settings)
@@ -45,7 +55,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             "The patch anchor must match the exact pinned upstream script",
         )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
-        self.assertIn('brrplayer-nextlib-policy-v2-ffmpeg-9.0.3-offline-agp-alignment', settings)
+        self.assertIn('brrplayer-nextlib-policy-v3-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders', settings)
         self.assertIn('"agp = \\"9.5.1\\""', settings)
         self.assertIn('versionsCatalog.replace(upstreamAgpLine, "agp = \\"$rootAgpVersion\\"")', settings)
         self.assertIn('implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")', app_build)
@@ -92,9 +102,39 @@ class NextLibBuildPolicyTest(unittest.TestCase):
     def test_hardened_source_fixture_is_accepted(self):
         self._validate_fixture(
             "FFMPEG_VERSION=9.0.3\n"
+            'ENABLED_DECODERS="vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd '
+            'h264 hevc mpeg1video mpeg2video mpegvideo mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 '
+            'vc1 wmv1 wmv2 wmv3 mjpeg h263 flv cinepak dvvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub"\n'
             "      --disable-network \\\n"
             "      --enable-protocol=file,pipe \\\n"
         )
+
+    def test_legacy_xvid_and_wmv_decoder_coverage_is_required(self):
+        from verify_nextlib_source import REQUIRED_LOCAL_DECODERS
+
+        self.assertTrue({"mpeg4", "msmpeg4v3", "vc1", "wmv3", "mjpeg"}.issubset(REQUIRED_LOCAL_DECODERS))
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = pathlib.Path(temporary_directory) / "setup.sh"
+            path.write_text(
+                "FFMPEG_VERSION=9.0.3\n"
+                'ENABLED_DECODERS="h264 hevc"\n'
+                "      --disable-network \\\n"
+                "      --enable-protocol=file,pipe \\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "local decoder allowlist is missing"):
+                validate_setup_script(path)
+
+    def test_legacy_avi_fixture_reaches_ffmpeg_through_local_saf_content(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        android_test = (
+            ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("-c:v mpeg4 -vtag XVID", workflow)
+        self.assertIn('assets.open("synthetic-xvid.avi")', android_test)
+        self.assertIn('selectVideoDecoder(DecoderMode.FFMPEG)', android_test)
+        self.assertIn('content://com.mangoloads.player.synthetic/video', android_test)
+        self.assertIn("bundledFfmpegDecodesLegacyXvidFromSelectedLocalContentUri", android_test)
 
     def test_network_protocols_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "enable only file and pipe"):
@@ -124,6 +164,11 @@ class NextLibBuildPolicyTest(unittest.TestCase):
     def _validate_fixture(self, text: str) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = pathlib.Path(temporary_directory) / "setup.sh"
+            if "ENABLED_DECODERS=" not in text:
+                from verify_nextlib_source import REQUIRED_LOCAL_DECODERS
+
+                allowlist = 'ENABLED_DECODERS="' + " ".join(sorted(REQUIRED_LOCAL_DECODERS)) + '"\n'
+                text = text.replace("FFMPEG_VERSION=9.0.3\n", "FFMPEG_VERSION=9.0.3\n" + allowlist)
             path.write_text(text, encoding="utf-8")
             validate_setup_script(path)
 

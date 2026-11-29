@@ -29,6 +29,7 @@ Never share private media paths or file contents in GitHub issues or logs.
 - Tap **Scan this folder**; confirm nested video names are shown and the unrelated outside file is absent. Subtitle count should include SRT; non-media text files should be ignored.
 - Close brrPlayer completely and reopen it, including with airplane mode on. The scanned library should remain without a rescan.
 - Search, open a title, tap **Play video**, pause/seek, return and reopen to check resume. If **Caption appearance** is available, adjust and reset text size/position; verify captions stay independent from video zoom.
+- If already available in your test folder, try an AVI/Xvid or WMV file and note whether it plays smoothly or becomes warm; this is optional and does not require downloading or creating sample media. The app prefers hardware decoding and may fall back to software.
 - Check Rescan and cancellation if useful; the last complete library must remain intact. No files need to be added or deleted.
 - Use **Manage → Remove folder from brrPlayer** only if you want to test the explicit library-removal option. Confirm original videos/subtitles remain unchanged. Select and scan the folder again.
 - Change to another local folder. Confirm results do not mix. Revoke the selected folder permission through Android settings if available; brrPlayer should request reconnection instead of crashing or showing ungranted files.

@@ -4,7 +4,7 @@
 
 ## Live GitHub and verified baseline
 
-- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #324 exposed an invalid extractor import; `b40bcd6` fixes production Kotlin and CI #325 compiled production/native code. #325 then failed Android-test compilation because `LocalPlaybackAndroidTest` used `MediaItem` without its import. The working tree adds that import and a source contract. Python 54/54, XML 24/24, YAML, Python compilation, smoke syntax and diff hygiene pass. No instrumentation, APK or release.
+- Latest signed release remains brrPlayer v0.1.272 / versionCode 272. CI #326 ran 38 Android 15 tests: 37 passed. Its only failure is a false-negative speed-popup accessibility assertion; the screenshot shows the title and bottom transport stay rendered with the menu open. The local test helper checks every visible window root for this assertion. A second local batch expands NextLib's generated FFmpeg fallback for common legacy codecs and adds an Xvid/AVI content-URI decode test. Local checks: Python 57/57, XML 24/24, YAML, Python compilation, smoke syntax, Xvid codec/tag probe and diff checks. Both changes are uncommitted/unverified by Android CI. #326 skipped downstream gates. No APK/release.
 - Current signed release is brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not publish an interim APK.
 - Offline catalogue, local artwork, Continue Watching, Media3 local playback/resume, track selection, independent sidecar captions, caption controls, fullscreen/speed/resize and production brrMusic-derived Glass dock are implemented with CI coverage. The fake Glass Lab route was removed because its tabs did not navigate. CI is synthetic evidence only; CPH2531 presentation, frame pacing, thermal/battery behavior and codec coverage remain unknown.
 - R8 release optimization and Room v5 provider-residue removal are in source. CI #312 reported 4,724,692 bytes for the minified `.benchmark` APK, only a size proxy; CI #315 confirms minified first-run launch. The actual final signed APK size remains to be measured.
@@ -27,7 +27,7 @@
 
 ## Current local batch and next exact action
 
-CI #325 compiled production and native code, then failed while compiling Android tests because `MediaItem` lacked an import. The working tree repairs this with a source regression. Next: commit/push and inspect CI #326 Android tests/screenshots and R8/JVM/Room/privacy/license/size gates; fix findings before the one final APK. Latest Release remains v0.1.272; Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
+CI #326 (`46226752636`, source `70a7f11`) finished 37/38. Inspect its full screenshot set; the only failure's capture shows the player chrome visible, and its test-only window query is corrected locally. Then commit/push the accessibility helper, legacy decoder config, generated Xvid test and current context together. Fresh CI must exercise the complete suite and dependent R8/JVM/Room/privacy/license/size gates. Continue the integrated feature and final efficiency audit before exactly one new signed APK. Latest Release remains v0.1.272; Reno10 codec, appearance, frame-time, battery/thermal and acceptance evidence remains absent.
 
 ## Historical CI chronology
 ## CI #255–#258 history

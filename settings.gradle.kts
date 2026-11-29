@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v2-ffmpeg-9.0.3-offline-agp-alignment"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v3-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -72,6 +72,11 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
     }
 
     replaceExactlyOnce("FFMPEG_VERSION=9.0.1", "FFMPEG_VERSION=9.0.3", "FFmpeg security update")
+    replaceExactlyOnce(
+        "ENABLED_DECODERS=\"vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd h264 hevc mpeg2video mpegvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub\"",
+        "ENABLED_DECODERS=\"vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd h264 hevc mpeg1video mpeg2video mpegvideo mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 vc1 wmv1 wmv2 wmv3 mjpeg h263 flv cinepak dvvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub\"",
+        "practical local legacy video decoder coverage",
+    )
     replaceExactlyOnce("MBEDTLS_VERSION=3.6.7\n", "", "unused TLS dependency removal")
     replaceExactlyOnce("MBEDTLS_DIR=\$SOURCES_DIR/mbedtls-\$MBEDTLS_VERSION\n", "", "unused TLS dependency removal")
     replaceExactlyOnce(

@@ -2,7 +2,7 @@
 
 ## Current verification update — 2026-11-29
 
-CI #324 is the first run after generated NextLib AGP alignment. It built native FFmpeg/dav1d before failing the production Kotlin import; commit `b40bcd6` fixed that. CI #325 then compiled native and production Kotlin but stopped while compiling androidTest because the decoder-switch test omitted `MediaItem` import. The working tree fixes it; fresh CI must verify player speed-menu visibility, dock behavior and screenshots. CPH2531 Glass appearance/performance remain unmeasured.
+CI #324 is the first run after generated NextLib AGP alignment. It built native FFmpeg/dav1d before failing the production Kotlin import; commit `b40bcd6` fixed that. CI #325 then compiled native and production Kotlin but stopped compiling androidTest because the decoder-switch test omitted `MediaItem`. Commit `70a7f11` fixes it. CI #326 passed 37/38 Android tests; its speed-menu title assertion missed the underlying accessibility window, although the captured image shows the menu, title and transport visible. A local test-helper correction checks all visible windows. The local decoder expansion/Xvid test also remains unverified. #326 did not reach optimized startup or downstream gates. CPH2531 Glass appearance/performance remain unmeasured.
 
 ## Current implementation state
 

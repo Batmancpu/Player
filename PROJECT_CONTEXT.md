@@ -2,11 +2,11 @@
 
 ### Current implementation truth — 2026-11-29
 
-CI #324 (`46224175675`, source `50e45aa`) exposed an invalid Media3 extractor import after native FFmpeg/dav1d compilation. Commit `b40bcd6` corrects it to `androidx.media3.extractor`; CI #325 (`46225675237`) compiled native and production Kotlin, then failed Android-test compilation because the new decoder test omitted the `MediaItem` import. The working tree adds the import and a Python regression. Python 54/54, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff hygiene pass. Instrumentation, R8, Room, manifest/license and size gates remain pending.
+CI #324 exposed an invalid production extractor import; `b40bcd6` fixed it. CI #325 compiled native and production Kotlin then failed Android-test compilation because the decoder test omitted `MediaItem`; commit `70a7f11` adds it. CI #326 (`46226752636`) ran 38 Android 15 tests: 37 passed and one speed-popup assertion failed because it checked only the active accessibility popup window. Its screenshot shows title and transport remain rendered. The local fix checks visible window roots for that overlapping window assertion. A second local batch expands FFmpeg's legacy codec set and adds synthetic Xvid AVI playback through SAF. Fixture probes as MPEG-4 Part 2/XVID (12,178 bytes); Python passes 57/57, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff checks. These local changes need fresh Android/native CI.
 
 Production remains offline-only with one read-only persisted SAF tree, disabled backup, no `INTERNET`, local catalogue/artwork/subtitles/resume, Media3 plus pinned NextLib fallback and production brrMusic-derived Glass. Latest signed release is brrPlayer v0.1.272/versionCode 272, package `com.mangoloads.player`; no interim APK has been created. Reno10 appearance, codec behavior, frame time, memory, heat, battery and user acceptance are not established.
 
-Next: finish local static checks, commit directly to `main`, inspect full Android/native/R8/privacy/license/size CI and screenshots, fix concrete results, and continue final integrated app and efficiency review before one signed APK.
+Next: inspect all CI #326 screenshots, push the combined accessibility-test and legacy-decoder changes to main, and inspect fresh Android/native/R8/Room/privacy/license/size gates. Continue final integrated app and efficiency review before one signed APK. No current APK or CPH2531 evidence.
 
 ## Historical implementation update — 2026-11-22 (superseded by current implementation truth above)
 

@@ -5,6 +5,12 @@ from pathlib import Path
 import re
 import sys
 
+REQUIRED_LOCAL_DECODERS = frozenset(
+    "vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd "
+    "h264 hevc mpeg1video mpeg2video mpegvideo mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 "
+    "vc1 wmv1 wmv2 wmv3 mjpeg h263 flv cinepak dvvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub".split()
+)
+
 
 def validate_setup_script(path: Path) -> None:
     if not path.is_file():
@@ -26,6 +32,14 @@ def validate_setup_script(path: Path) -> None:
         found.append("mbedtls")
     if found:
         raise ValueError("NextLib FFmpeg setup re-enables a removed network/TLS path: " + ", ".join(found))
+
+    decoder_lines = re.findall(r'(?m)^ENABLED_DECODERS="([^"]+)"$', text)
+    if len(decoder_lines) != 1:
+        raise ValueError("NextLib FFmpeg must define exactly one explicit local decoder allowlist")
+    enabled_decoders = set(decoder_lines[0].split())
+    missing_decoders = REQUIRED_LOCAL_DECODERS - enabled_decoders
+    if missing_decoders:
+        raise ValueError("NextLib local decoder allowlist is missing: " + ", ".join(sorted(missing_decoders)))
 
     enabled_protocols = [
         line.strip().removesuffix("\\").strip()

@@ -39,15 +39,24 @@ class LocalPlaybackAndroidTest {
     private val automation get() = instrumentation.uiAutomation
 
     private fun containsText(value: String): Boolean {
-        fun visit(node: AccessibilityNodeInfo): Boolean {
-            if (node.text?.toString() == value || node.contentDescription?.toString() == value) return true
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                if (visit(child)) return true
-            }
-            return false
+        return automation.rootInActiveWindow?.let { treeContainsText(it, value) } == true
+    }
+
+    private fun treeContainsText(node: AccessibilityNodeInfo, value: String): Boolean {
+        if (node.text?.toString() == value || node.contentDescription?.toString() == value) return true
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (treeContainsText(child, value)) return true
         }
-        return automation.rootInActiveWindow?.let(::visit) == true
+        return false
+    }
+
+    /** Popup menus create a separate active accessibility window from the video chrome underneath. */
+    private fun containsTextAcrossWindows(value: String): Boolean {
+        val visibleWindowContainsText = automation.windows.any { window ->
+            window.root?.let { treeContainsText(it, value) } == true
+        }
+        return visibleWindowContainsText || containsText(value)
     }
 
     private fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
@@ -79,6 +88,15 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(50)
         }
         return containsText(value) == expected
+    }
+
+    private fun awaitTextAcrossWindows(value: String, expected: Boolean, timeoutMs: Long = 8_000): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (containsTextAcrossWindows(value) == expected) return true
+            SystemClock.sleep(50)
+        }
+        return containsTextAcrossWindows(value) == expected
     }
 
     private fun captureSyntheticScreenshot(name: String) {
@@ -465,6 +483,49 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 30_000) fun bundledFfmpegDecodesLegacyXvidFromSelectedLocalContentUri() {
+        val fixture = File(context.cacheDir, "synthetic-xvid.avi")
+        instrumentation.context.assets.open("synthetic-xvid.avi").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val firstFrame = CountDownLatch(1)
+        val failure = AtomicReference<String?>()
+        val engineReference = AtomicReference<LocalPlaybackEngine>()
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                val engine = createLocalPlaybackEngine(context)
+                engineReference.set(engine)
+                val player = engine.player
+                player.volume = 0f
+                activity.setContentView(PlayerView(activity).apply { this.player = player })
+                player.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() { firstFrame.countDown() }
+                    override fun onPlayerError(error: PlaybackException) {
+                        failure.set(error.errorCodeName)
+                        firstFrame.countDown()
+                    }
+                })
+                engine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
+                player.setMediaItem(MediaItem.fromUri("content://com.mangoloads.player.synthetic/video"))
+                player.prepare()
+                player.play()
+            }
+            assertTrue("Bundled FFmpeg should decode Xvid/MPEG-4 from the selected content URI", firstFrame.await(20, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertEquals(DecoderMode.FFMPEG, engineReference.get().decoderManager.activeVideoMode)
+            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(engineReference.get().player.currentTracks, C.TRACK_TYPE_VIDEO))
+        } finally {
+            instrumentation.runOnMainSync { engineReference.get()?.release(); activity.finish() }
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test fun subtitleViewportIsIndependentFromVideoResizeFrame() {
         val reference = AtomicReference<PlayerView>()
         instrumentation.runOnMainSync { reference.set(PlayerView(context)) }
@@ -580,7 +641,7 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
-            assertTrue("Open speed menu prevents player chrome from auto-hiding", awaitText("Synthetic feature", true, 1_000))
+            assertTrue("Open speed menu keeps player chrome visible across popup windows", awaitTextAcrossWindows("Synthetic feature", true, 1_000))
             var speedOption = awaitNode { it.text?.toString() == "1.25×" }
             while (!speedOption.isClickable && speedOption.parent != null) speedOption = checkNotNull(speedOption.parent)
             assertTrue("Playback speed can be selected after the idle interval", speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))
