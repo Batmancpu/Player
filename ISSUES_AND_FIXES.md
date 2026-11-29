@@ -946,6 +946,6 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 
 ## H-062 — User-facing Glass Lab tabs do not navigate (2026-11-29)
 - **Report/source evidence:** The user said Glass Lab looked broken. Its demo controls only updated a selected hint and did not navigate the library; they were separate from the functional production dock. This explains the dead-end, but does not establish an OPPO renderer defect or performance issue.
-- **Change:** Remove the fake lab screen and setup/settings routes/resources. Keep Glass preference, production library/player renderer and collapsing dock. Move UI checks to real dock geometry/selection and catalogue Glass on/off screenshots.
+- **Change:** Commit `fcf1587` removes the fake lab screen and setup/settings routes/resources. Keep Glass preference, production library/player renderer and collapsing dock. Move UI checks to real dock geometry/collapse/expand/selection and catalogue Glass on/off screenshots.
 - **Verification:** Focused Glass source contracts 8/8 and repository Python contracts 40/40 pass. All 24 Android XML files and CI YAML parse; smoke script passes `bash -n`; `git diff --check` passes. Android 15 CI and screenshot review are pending. No APK/release.
-- **Next:** Push directly to `main`, inspect full Android CI and synthetic catalogue screenshots, fix findings, and continue offline catalogue/player/reliability work. CPH2531 visual/performance evidence remains pending.
+- **Next:** Push `fcf1587` directly to `main`, inspect full Android CI and synthetic catalogue screenshots, fix findings, and continue offline catalogue/player/reliability work. CPH2531 visual/performance evidence remains pending.
