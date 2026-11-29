@@ -5,15 +5,15 @@
 ## Live repository and release state
 
 - Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and permanent signer; legacy `com.batmancpu.player` remains separate.
-- This main update follows `c757a9def907eae9a1f84bf29a82cde190dadd97`, which includes the background playback-selection update. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. Refreshed `catalogue-glass-on.png` was reviewed and contains the rendered catalogue.
-- CI #339 was superseded/cancelled. CI #340 (`46246469920`, commit `358c450`) is actively running Android Room/cursor tests for reversible hide/restore. CI #341 (`46248117685`, commit `c757a9d`) is queued for playback selection. Room v6 and its exported schema remain unverified.
+- Playback cancellation commit `4ccdea8` is on `main`, following the large-library selection work on `c757a9d`. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on screenshot was reviewed and contains the rendered catalogue.
+- CI #340 (`46246469920`, feature head `358c450`) finished with 46/47 Android 15 tests; its hide-title test scrolled before details content was available. A test-only wait for the visible title is now included in the current main update. The secondary schema/privacy/license/size job was skipped. CI #341 (`46248117685`, head `c757a9d`) is running the earlier background selection change, without the `4ccdea8` cancellation fix. Room v6 and its schema remain unverified.
 - Playback identity lookup, same-parent caption matching and episode-neighbor parsing/sorting now run on cancellable `Dispatchers.Default` work. Follow-up review found stale selections were not actively canceled. This main update retains/cancels the selection `Job` on new requests and playback close (also used for folder switching), with static regression assertions. CI has not verified it yet. Do not count the prior 65 Python checks as covering this edit.
 - No new Release APK has been made. Continue remaining playback/caption/accessibility and privacy/security/license/efficiency review before the one higher-version signed APK. CPH2531 behavior, visuals, codec range, thermals, battery, frame timing and acceptance are unverified.
 
 ## Exact next actions
 
-1. Confirm the current `main` commit contains the playback-selection cancellation fix and canonical records. Monitor #340 and the fresh full run triggered by this update.
-2. Inspect the run containing Room v6 and playback selection: Android compilation/instrumentation, generated v6 schema, R8 launch/screenshot, JVM, privacy/offline, license, ABI and size. Fix concrete failures and commit the exact exported v6 snapshot.
+1. Push the hide-title test synchronization and its records on `main`, then monitor the new full workflow alongside #341. Confirm it includes commit `4ccdea8`.
+2. Inspect Android compilation/instrumentation, Room v6 migrations and generated schema, R8 launch/screenshots, JVM, offline/privacy, license, ABI and size. Fix failures and commit the exact exported v6 snapshot only after review.
 3. Continue the integrated player/catalogue review and final privacy/security/license/size/efficiency checks; publish one signed higher-version APK only when complete. Do not claim OPPO acceptance or measured performance without actual CPH2531 evidence.
 
 ## Fixed product and release boundaries

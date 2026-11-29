@@ -1099,3 +1099,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Regression coverage:** JVM test for canonical video/stale/non-video requests, same-parent sidecars, episode neighbors and deterministic cancellation; Python contract requires the Default dispatcher and coroutine boundary.
 - **Verification:** The selection implementation's earlier local check reported Python 65/65, XML 22/22, `compileall`, and `git diff --check`. The later cancellation-contract assertions have not been rerun locally. No local Gradle/Android SDK; Kotlin/JVM/Android tests await CI. CI #337 is fully green, #340 is actively testing Room v6, and #341 is queued for the pre-cancellation selection commit; this main update needs a fresh full CI run.
 - **Next:** Inspect the complete fresh Android/JVM/Room/privacy/license/size run for this main update and generated schema, then address findings. No APK; v0.1.272 remains current.
+
+
+## 2026-11-29 — H-080: Hide-title test scrolled before details content appeared
+
+- **Evidence:** CI #340's Android 15 run passed 46/47 tests. `hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation` failed in `revealByScrolling`; the bounded accessibility snapshot contained only “Close sheet,” with no details title/body or scroll node. Existing episode-detail tests wait for visible detail content before scrolling.
+- **Cause confidence:** High for a test synchronization race: the hide test began its gesture immediately after selecting a card, without waiting for the modal's lazy content. CI did not demonstrate a production scrolling defect.
+- **Fix:** Wait for visible `Aurora` details content before each hide-action scroll, including after reopening the sheet. No production UI change.
+- **Verification:** The test-only correction is prepared in the current main update. A new complete Android/JVM/Room v6/privacy/license/size CI run is pending. CI #341 is exercising earlier playback selection code; cancellation fix `4ccdea8` is not in that run. No APK or handset claim.
+- **Next:** Push the correction and required records on main; inspect the complete new run, verify all hide/restore/migration tests, and check in the generated v1–v6 schema only after exact review.

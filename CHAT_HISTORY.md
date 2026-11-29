@@ -1056,3 +1056,8 @@ Review of the new background playback selection found that a second title tap or
 ## 2026-11-29 — Cancel stale playback-selection jobs
 
 After the large-library selection change landed on main, review found that generation IDs suppress stale state writes but do not cancel obsolete work. The focused follow-up cancels the selection coroutine when a new title is requested or playback closes; folder changes flow through closePlayback. A regression contract covers both. This patch is included in the current main update but is not yet CI-verified; the earlier 65/65 Python result predates its new assertions. CI #337 passed; #340 was actively testing Room v6 and #341 was queued for the first selection change. Next: inspect all CI for this main update and the generated v6 schema, repair any failure, continue integrated audit. No APK or device-performance claim.
+
+
+## 2026-11-29 — CI #340 hide-title accessibility race
+
+CI #340 (`46246469920`) passed 46/47 Android 15 tests. The new hide-title test began scrolling immediately after opening the movie details sheet. Failure diagnostics had only the sheet close button in the accessibility tree; details content had not appeared. Added the same bounded wait used by other details tests, waiting for `Aurora` after each sheet opening before scrolling. This is test-only; production UI remains unchanged. The secondary job was skipped, so Room v6 schema/privacy/license/size remain unverified. CI #341 is running c757a9d without the newer explicit playback job cancellation in `4ccdea8`. Next: push the synchronization fix and all records to main, inspect a fresh full CI and exact Room schema, fix findings and continue integrated audit. No APK.

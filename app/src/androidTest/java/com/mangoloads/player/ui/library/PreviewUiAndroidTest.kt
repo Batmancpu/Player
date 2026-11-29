@@ -774,6 +774,7 @@ class PreviewUiAndroidTest {
                 }
             }
             clickTitleCard("Aurora")
+            text("Aurora") // Wait for the modal content before the first scroll gesture.
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
             text("Hide this title?")
@@ -783,6 +784,7 @@ class PreviewUiAndroidTest {
             assertNull(hidden.get())
 
             clickTitleCard("Aurora")
+            text("Aurora") // Wait for the modal content before the first scroll gesture.
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
             click(text("Hide title"))
