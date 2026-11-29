@@ -197,6 +197,9 @@ class LibraryMacrobenchmark {
                 },
             )
         } finally {
+            if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+                device.pressBack()
+            }
             restoreOriginalGlassSetting()
         }
     }
