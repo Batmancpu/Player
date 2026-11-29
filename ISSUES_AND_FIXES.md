@@ -918,3 +918,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Verification:** CI #306 (`46202401531`, source `578a5a4`) passed Kotlin compilation and full verification: 37/37 Android 15 tests, JVM/unit tests, CI-only app/benchmark assembly and exact Room v1–v5 schema. The fixed Glass Lab appears in the inspected screenshot set. All 37 Python contracts, 25 XML parses and `git diff --check` pass.
 - **Status:** Fixed and verified at `578a5a4`; no runtime/device appearance or performance claim.
 - **Next:** Continue remaining app work; keep Glass Lab as a local visual test surface, not a product screen.
+
+## H-059 — Series-details UI test intermittently lacked scroll-forward semantics (2026-11-28)
+- **Symptom:** CI #307 (`46203476961`, docs commit `03dfe47`) passed 36/37 Android 15 tests. `seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode` saw the open North Star details sheet and both visible Season 1 episodes, but the accessibility tree did not expose an `ACTION_SCROLL_FORWARD` target, so the test could not reveal Season 2 Episode 1. No crash occurred; CI #306 passed this exact test.
+- **Affected scope:** Synthetic Android instrumentation path for episode-details scrolling. The source UI (`LocalLibraryScreen`) is unchanged; no physical user report or OPPO reproduction exists. This may be an accessibility-action timing/capture issue; real gesture scrollability remains to be verified by the fallback test.
+- **Root cause confidence:** Medium. The test previously required an accessibility scroll action even though its existing safe swipe helper can scroll inside the visible modal content.
+- **Fix:** `revealByScrolling` first tries the modal's accessibility scroll action; if absent, it uses `swipeUpFromVisibleSheetText`, which anchors inside visible modal content and excludes the drag handle and Android bottom-gesture region. It still requires Season 2 Episode 1 to become visible and be playable by indexed document identity.
+- **Regression verification:** The correction passes all 37 Python contracts, 25 Android XML parses and `git diff --check`. Full Android/JVM/build CI is pending; inspect the failing test log and confirm the sheet stays open while the gesture reveals the episode.
+- **Status:** Test-only correction in working tree; static checks pass, Android verification pending.
+- **Next:** Commit with mandatory context updates, push to `main`, inspect #308 completely, then resume remaining benchmarks and product work.

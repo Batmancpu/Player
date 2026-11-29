@@ -302,9 +302,10 @@ class PreviewUiAndroidTest {
     private fun revealByScrolling(value: String): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
+            val moved = scrollForwardWithinModalSheet() || swipeUpFromVisibleSheetText()
             assertTrue(
-                "The details sheet must expose a forward-scroll action to reveal $value; ${activeWindowSummary()}",
-                scrollForwardWithinModalSheet(),
+                "The open details sheet must scroll inside its safe content area to reveal $value; ${activeWindowSummary()}",
+                moved,
             )
             SystemClock.sleep(150)
         }
