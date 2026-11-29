@@ -47,9 +47,10 @@ class OfflineLibraryAndroidTest {
         assertTrue(OfflineLibraryIndex.load(context, a).isEmpty())
     }
 
-    @Test fun incompleteScanDoesNotReplaceIndexedRows() = runBlocking {
-        val original = listOf(media("original"))
+    @Test fun incompleteScanPreservesIndexedAndHiddenRows() = runBlocking {
+        val original = listOf(media("original"), media("hidden-original"))
         OfflineLibraryIndex.saveSuccessfulScan(context, a, original)
+        OfflineLibraryIndex.hideVideos(context, a, listOf("hidden-original"))
         val scanner = MediaTreeScanner(
             listChildren = { TreeListing(emptyList(), isLoading = true) },
             isWithinSelectedTree = { _, _ -> true },
@@ -57,7 +58,8 @@ class OfflineLibraryAndroidTest {
         assertThrows(IOException::class.java) {
             runBlocking { OfflineLibraryIndex.saveSuccessfulScan(context, a, scanner.scan("root")) }
         }
-        assertEquals(original, OfflineLibraryIndex.load(context, a))
+        assertEquals(listOf(media("original")), OfflineLibraryIndex.load(context, a))
+        assertEquals(listOf(media("hidden-original")), OfflineLibraryIndex.loadHidden(context, a))
     }
 
     @Test fun cancelledRoomTransactionRollsBackDeletion() = runBlocking {
@@ -82,6 +84,13 @@ class OfflineLibraryAndroidTest {
             OfflineLibraryIndex.activateAndLoad(context, a)
         }
         assertEquals(expected.map { it.documentId }.toSet(), loaded.map { it.documentId }.toSet())
+        withContext(Dispatchers.Main) {
+            OfflineLibraryIndex.hideVideos(context, a, expected.map { it.documentId })
+            assertTrue("A title hide never exceeds SQLite's bind limit", OfflineLibraryIndex.load(context, a).isEmpty())
+            assertEquals(expected.size, OfflineLibraryIndex.loadHidden(context, a).size)
+            OfflineLibraryIndex.restoreVideos(context, a, expected.map { it.documentId })
+        }
+        assertEquals(expected.size, OfflineLibraryIndex.load(context, a).size)
         val remaining = expected.take(100)
         val rescanned = withContext(Dispatchers.Main) {
             OfflineLibraryIndex.saveSuccessfulScan(context, a, remaining)

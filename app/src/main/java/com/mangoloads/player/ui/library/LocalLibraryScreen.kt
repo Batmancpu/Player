@@ -105,7 +105,7 @@ internal fun LocalLibraryScreen(
         onPlay = model::play,
         onForgetFolder = model::forgetFolder,
         resumePositions = resumeSnapshot.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
-        hiddenTitles = LocalCatalogue.build(hiddenLibrary.media.takeIf { hiddenLibrary.tree == folder.tree }.orEmpty()),
+        hiddenTitles = hiddenLibrary.titles.takeIf { hiddenLibrary.tree == folder.tree }.orEmpty(),
         hiddenItemsLoading = hiddenLibrary.tree != folder.tree || hiddenLibrary.isLoading,
         hiddenItemsFailed = hiddenLibrary.hasError,
         onHideTitle = model::hideTitle,

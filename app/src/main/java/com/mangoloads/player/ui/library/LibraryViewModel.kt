@@ -34,7 +34,7 @@ internal data class ResumeCatalogueSnapshot(
 )
 internal data class HiddenLibraryState(
     val tree: String? = null,
-    val media: List<DiscoveredLocalMedia> = emptyList(),
+    val titles: List<LocalTitle> = emptyList(),
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
 )
@@ -76,8 +76,9 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         viewModelScope.launch {
             try {
                 val hidden = OfflineLibraryIndex.loadHidden(getApplication(), Uri.parse(tree))
+                val titles = withContext(Dispatchers.Default) { LocalCatalogue.build(hidden) }
                 if (ticket == hiddenLoadGeneration && session.state.value.tree == tree) {
-                    mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, media = hidden)
+                    mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, titles = titles)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
