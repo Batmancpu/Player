@@ -1,5 +1,10 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Synchronize the confirmation dismissal in the hide-title test
+
+CI #348 (46258309276) compiled the missing app R import, then passed 46/47 Android 15 tests. The only failure was test timing: after **Keep library**, the second accessibility scroll started while the hide-confirmation ModalBottomSheet was still active. The failure snapshot showed the confirmation dialog, **Keep library**, and **Hide title**; it did not establish a production hide failure. Added a wait for the dialog to disappear and the Details **Play video** action to return before scrolling. This changes test code only. CI did not reach KSP/schema/offline/license/size verification; no Release APK. v0.1.272 is still latest.
+
+
 ## 2026-11-29 — Correct Android-test resource import after CI failure
 
 CI #346 (46253602796) failed while compiling Android tests, before instrumentation, because PreviewUiAndroidTest.kt line 781 referenced R.string.catalogue_detail_pane_title without importing com.mangoloads.player.R. Added the app R import. CI #347 was already running from pre-fix main and does not verify it; the next run must complete the details/hide journey and KSP v6/privacy/license/ABI/size gates. No app runtime change or Release APK. v0.1.272 remains latest.

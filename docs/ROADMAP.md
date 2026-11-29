@@ -6,10 +6,9 @@
 - Product: brrPlayer, package com.mangoloads.player; preserve the permanent signer and strictly increasing versionCode.
 - Privacy: one read-only SAF tree, disabled backup, no Internet/provider/credential/telemetry/cloud/backend.
 - Latest signed Release: v0.1.272 / versionCode 272. No Release APK from this batch.
-- CI #345 passed 47 Android 15 tests and R8 launch, then failed at Room v6 KSP on truncated shared schema output. Commit fcb022d orders schema writers; generated v6 JSON is pending.
-- CI #346 then failed before instrumentation because PreviewUiAndroidTest.kt referenced app resources without importing R. This main update adds the import. CI #347 is running the pre-fix source and cannot verify it.
-- H-082 tracks release signing credentials entering the Gradle build environment. No leak is known. Isolate build, signing and publication before the final release.
-- Device visuals, codec coverage, performance, thermals, battery and acceptance are unverified on CPH2531.
+- CI #345 passed 47 Android 15 tests and R8 launch, then failed at Room v6 KSP on shared/truncated schema output. Commit fcb022d orders schema writers; #348 did not reach that verification job.
+- CI #346's Android-test compile failure was fixed by adding app R in commit 12323ed. CI #348 ran 46/47 tests; the one remaining hide-flow failure was the test scrolling before the confirmation dialog closed. This commit adds an explicit dismissal wait; re-verification is pending.
+- H-082 signing isolation remains pending. CPH2531 appearance, playback formats, performance, thermals, battery and acceptance are unverified.
 
 ## Phase status
 

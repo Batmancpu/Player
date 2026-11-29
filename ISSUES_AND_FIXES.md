@@ -21,6 +21,12 @@
 - **Fix:** Import `com.mangoloads.player.R` in the Android test source.
 - **Status:** Committed for the next run. CI #347 started on the pre-fix source; require a fresh green compile and test run before claiming verification.
 
+## 2026-11-29 — H-085: Hide-title UI test scroll races modal dismissal
+
+- **Evidence:** CI #348 (46258309276) passed Kotlin test compilation and 46/47 Android 15 tests. The only failure occurred after the test tapped **Keep library** in the confirmation sheet; the next scroll ran while that sheet was still the active accessibility window. Its snapshot showed the confirmation text and buttons. The hide action was already reachable; no production defect is established.
+- **Fix:** Wait for the confirmation text to disappear and the details sheet's **Play video** action to return before starting the second accessibility scroll.
+- **Status:** Test-only synchronization committed; a fresh full Android/Room/offline verification is required.
+
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
 ## 2026-11-29 — H-081: Details swipe dismisses the synthetic hide-title test

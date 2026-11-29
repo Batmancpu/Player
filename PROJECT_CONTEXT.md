@@ -2,11 +2,11 @@
 
 ### Current implementation truth
 
-Main contains the offline brrPlayer package com.mangoloads.player, single read-only SAF library, local catalogue/artwork, Media3/NextLib playback, independent captions, brrMusic-derived Glass controls, and reversible hide/restore. No Internet permission, remote metadata, API keys, cloud, backup, telemetry or source-media writes are permitted. Latest signed Release remains v0.1.272/versionCode 272; no APK from this batch.
+Main contains offline brrPlayer, package com.mangoloads.player: one read-only SAF tree, local catalogue/artwork, Media3/NextLib playback, independent captions, brrMusic-derived Glass, and reversible hide/restore. No Internet/provider/API key/cloud/backup/telemetry or source-media writes. Latest signed Release remains v0.1.272/versionCode 272; this batch has no APK.
 
-CI #345 (46252459380) passed 47 Android 15 tests and R8 launch, then failed at :app:kspDebugKotlin because Room v6 JSON was truncated while Android variants shared app/schemas. Commit fcb022d serializes Debug → benchmark → Release schema writers; the exact v6 snapshot remains pending. CI #346 (46253602796) failed at Android-test compilation before tests ran: PreviewUiAndroidTest.kt:781 used R without importing com.mangoloads.player.R. This update adds that import. CI #347 is running pre-fix source and will not verify the import.
+CI #345 passed 47 Android 15 tests and R8 launch, then failed at shared Room v6 KSP output; commit fcb022d serializes variant writers, but schema checks were skipped in later runs. CI #346 exposed a missing app R import in the hide-flow test; commit 12323ed fixed compilation. CI #348 ran 46/47 tests; its only failure showed the test scrolling before the **Keep library** confirmation sheet had dismissed. This commit adds a wait for the confirmation to close and **Play video** to return. No production code changed in this fix.
 
-H-082 tracks the requested-release workflow exposing signing credentials to project-controlled Gradle. No disclosure is evidenced. Next: pass the corrected test and KSP run, check in exact generated v6 JSON, isolate signing/publication, then publish one higher-version signed candidate. CPH2531 visuals, codecs, frame timing, battery/thermal behavior and acceptance remain unverified.
+H-082's signing isolation and the exact Room v6 snapshot remain pending. The next run must pass Android/R8 and Room/privacy/license/ABI/size checks before one final higher-version signed Release. CPH2531 visuals, codec range, frame timing, thermal/battery behavior and acceptance remain unverified.
 
 ## Historical implementation update — 2026-11-22 (superseded by current implementation truth above)
 

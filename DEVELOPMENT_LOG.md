@@ -2,6 +2,13 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Wait for the hide-confirmation sheet to dismiss in the UI test
+
+CI #348 (46258309276) compiled the missing `com.mangoloads.player.R` import and completed 46/47 Android 15 instrumentation tests. The only failure was `hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation`: after tapping **Keep library**, the test began its second accessibility scroll before the confirmation ModalBottomSheet had left the active window. The failure snapshot still contained the confirmation dialog and its two controls; it did not show a production hide failure.
+
+The test now waits until the confirmation label is absent and the details sheet's **Play video** action is visible before scrolling again. This is instrumentation synchronization only; app runtime code is unchanged. CI stopped before R8/KSP/schema/privacy/license/size gates, so the Room writer fix remains unverified. No APK was created.
+
+
 ## 2026-11-29 — Fix missing app resource import in Android instrumentation
 
 CI #346 (46253602796) completed its Room/SAF job with a Kotlin Android-test compilation error in `PreviewUiAndroidTest.kt:781`: unresolved reference `R` in the accessible details-pane assertion. The new accessibility test referenced `R.string.catalogue_detail_pane_title` without importing the app's generated resource class, so no instrumentation assertions ran. Added `import com.mangoloads.player.R`; this changes test compilation only, not app runtime behavior.

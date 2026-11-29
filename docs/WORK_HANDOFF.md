@@ -4,17 +4,17 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package com.mangoloads.player and permanent signer are unchanged.
-- CI #345 (46252459380) passed 47 Android 15 tests and R8 launch, then failed while KSP read a truncated Room v6 JSON shared across variant writers. Commit fcb022d serializes Debug → benchmark → Release schema tasks; the exact generated v6 snapshot is still pending.
-- CI #346 (46253602796) failed before Android tests ran: `PreviewUiAndroidTest.kt:781` had an unresolved `R` reference. This main update imports `com.mangoloads.player.R`. CI #347 is already running the pre-import source, so it cannot verify this fix; inspect its result and use the next run as evidence.
-- H-082 records an avoidable signing-key exposure path in the current release workflow. No disclosure is evidenced. Do not publish until unsigned build checks, signing isolation, permanent certificate verification and publication are separated.
-- No new APK has been made. CPH2531 appearance, playback formats, frame timing, battery/thermals and acceptance remain unverified.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; application ID and signer are unchanged.
+- CI #345 passed the 47 Android 15 tests and R8 launch, then failed at Room v6 KSP on shared schema output. Commit fcb022d serializes variant writers, but #348 stopped before the schema job.
+- CI #346 failed Android-test compilation due a missing app R import. Commit 12323ed fixed it, and CI #348 compiled and ran 46/47 tests. The one hide-title test failure was a test race: it attempted the next details scroll before the **Keep library** confirmation sheet had disappeared. A test-only wait is now committed.
+- No APK has been made from this batch. H-082 signing-secrets isolation, exact Room v6 snapshot, release privacy/license/ABI/size/alignment and full test run remain pending.
+- CPH2531 appearance, codec coverage, frame timing, battery/thermal behavior and real-device acceptance remain unverified.
 
 ## Exact next actions
 
-1. Inspect CI #347; expect it to reproduce the known pre-import Android-test compile failure, then follow the post-import main run.
-2. Pass the Android 15 integration suite, Room/KSP structural v1–v6 checks, JVM/R8 launch, offline/privacy, native notices, ABI and size checks. Check in only the schema JSON printed after its assertions pass.
-3. Add the isolated release-signing workflow and its static regression, then run the complete verified pipeline and publish exactly one higher-version signed APK. Do not claim handset acceptance or measured performance without CPH2531 evidence.
+1. Verify the hide-confirmation dismissal wait in the next Android 15 run.
+2. Pass full Android/JVM/R8 and Room v1–v6/privacy/license/ABI/size/alignment gates. Check in only exact Room v6 JSON emitted after structural assertions pass.
+3. Separate unsigned build, isolated signing and publication; then publish one higher-version signed APK. No handset acceptance or FPS claim without CPH2531 evidence.
 
 ## Fixed product and release boundaries
 

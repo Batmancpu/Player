@@ -7,11 +7,12 @@ This file is binding project guidance. Read it before making changes. Do not rel
 ## 2026-11-29 — Current remote verification state
 
 - Latest signed Release: brrPlayer v0.1.272/versionCode 272. The integrated work remains unpublished.
-- CI #345 passed 47 Android 15 tests and the R8 first-run launch, then failed at Room v6 KSP because Android variant writers shared the schema JSON output. Commit fcb022d serializes Debug → benchmark → Release schema tasks; exact v6 JSON still awaits a structurally passing full run.
-- CI #346 failed before instrumentation at Android-test Kotlin compilation: PreviewUiAndroidTest.kt used the app resource class without importing com.mangoloads.player.R. This commit adds the missing import. CI #347 was already running the same pre-import source when this fix was made; inspect its result, then verify the fix in the next complete run.
-- H-082 records that release credentials previously entered the Gradle environment. No disclosure is evidenced. The planned final release workflow separates unsigned verification, isolated signing, and publication.
-- Preserve main-only work, package com.mangoloads.player, permanent signing certificate, increasing versionCode, offline policy and one final Release APK. CPH2531 appearance, codec, thermal, battery, frame-time and acceptance evidence remain pending.
-- Next: inspect #347 completion and #348 with the test import; pass the Room/schema/privacy/license/ABI/size gates, check in only generated Room v6 JSON, then complete signer isolation and one final signed release.
+- CI #345 passed 47 Android 15 tests and R8 first-run launch, then failed at Room v6 KSP because Android variants shared/truncated schema output. Commit fcb022d serializes Debug → benchmark → Release schema tasks; #348 did not reach the KSP job.
+- CI #346 failed Android-test compilation because PreviewUiAndroidTest.kt lacked the app R import; commit 12323ed added it. CI #348 then compiled and ran 46/47 tests. Its only failure was the hide test invoking the next details scroll before the Keep library confirmation had dismissed. This is a test synchronization gap; the dialog and both actions were present.
+- This commit waits for the confirmation dialog to close and the details action to return before the second scroll. H-084 is fixed; H-085 records this synchronization correction.
+- H-082 tracks the release workflow's prior secret exposure to Gradle. No leak is evidenced. The final release must separate unsigned verification, isolated signing and publishing.
+- Preserve main-only work, package com.mangoloads.player, permanent signer, increasing versionCode, offline policy and one final Release APK. CPH2531 visuals, codecs, frame timing, battery/thermal behavior and acceptance remain pending.
+- Next: inspect this test in a complete passing run; then validate Room v6 export, privacy/license/ABI/size/alignment and signing isolation before one final signed Release.
 
 ## Codex premium design, measured device performance and reuse protocol (2026-11-14)
 

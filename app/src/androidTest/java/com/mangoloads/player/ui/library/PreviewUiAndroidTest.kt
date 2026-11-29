@@ -790,6 +790,10 @@ class PreviewUiAndroidTest {
             assertNull("Dismissal must not hide the title", hidden.get())
             click(text("Keep library"))
             assertNull(hidden.get())
+            assertTrue("Canceling the hide confirmation returns to the open details pane", awaitCondition(3_000) {
+                find { it.text?.toString() == "Hide this title?" } == null &&
+                    find { it.text?.toString() == "Play video" && isInsideVisibleAppBounds(it) } != null
+            })
 
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
