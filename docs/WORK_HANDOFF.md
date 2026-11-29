@@ -1,13 +1,21 @@
 # Current work handoff — 2026-11-29
 
-> **Authoritative continuation state:** complete the integrated brrPlayer implementation and privacy/security/efficiency review before producing one final signed install APK. The user wants sustained autonomous implementation without per-step phone verification or interim APKs. Work on `main` only. Keep `com.mangoloads.player`, the permanent signing certificate, strictly increasing versionCode, disabled backup, one persisted read-only SAF tree and no source-media writes. No online metadata, artwork, subtitles, network provider, credentials, server or cloud. Real OPPO appearance/performance/acceptance must remain labeled unverified until handset evidence exists.
+> **Authoritative continuation state:** finish the integrated brrPlayer features and final privacy/security/size/efficiency audit before one signed install APK. The user wants autonomous implementation without per-edit APKs or routine phone pauses. Work directly on `main`; preserve `com.mangoloads.player`, its permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree and no source-media writes. No online metadata/artwork/subtitles, network provider, credentials, server, telemetry or cloud. OPPO appearance/performance/acceptance remain unverified until actual handset evidence exists.
 
 ## Live GitHub and verified baseline
 
-- Remote `origin/main` is `8c48402`. CI #314 (`46210931685`) ran 36 Android 15 tests; 35 passed and `productionNavigationOpensHomeMoviesShowsAndSearch` failed because the test swiped the catalogue before trying to activate the now-offscreen Continue Watching card. The collapsed-dock assertion was not reached, so real touch behavior is still unverified. The minified launch smoke and later JVM/schema/privacy job were skipped. CI #313 had 34/35 pass due to an accessibility-page-scroll collapse assertion. CI #312 remains the prior full green Android/build/schema/privacy baseline; its 4,724,692-byte `.benchmark` APK is a size proxy only. No physical-device result or timing benchmark exists.
-- Signed release remains brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not make interim install APKs.
-- Continue Watching, local episode previous/next, local matching artwork/sidecars, separate caption viewport, playback controls, full-screen, speed selection, and the brrMusic-derived Glass dock are implemented and have synthetic Android CI coverage. These results do not establish OPPO visual quality, frame rate, thermal/battery behavior, codec coverage or acceptance.
-- Offline provider removal/cleanup is in `bd6b193`; Room test fix is in `7f9f00d`; exact generated v5 schema and strict v1–v5 Python check are in `25e50ae`.
+- Remote `origin/main` is `b436c8a6cc3c637adfbaf6f837f896ade41c935e`. CI #315 (`46211522069`) passed Android 15 instrumentation, including cancellation/cache playability and independent Continue Watching plus real touch-driven dock collapse/expand assertions; it also installed/launched the R8-optimized package, passed JVM/unit/build/benchmark assembly, verified Room v1–v5 and passed privacy checks. Its `.benchmark` APK size is 4,699,404 bytes (proxy only). Signing/release stages were skipped.
+- Current signed release is brrPlayer v0.1.272 / versionCode 272 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Do not publish an interim APK.
+- Offline catalogue, local artwork, Continue Watching, Media3 local playback/resume, track selection, independent sidecar captions, caption controls, fullscreen/speed/resize and production brrMusic-derived Glass dock are implemented with CI coverage. The fake Glass Lab route was removed because its tabs did not navigate. CI is synthetic evidence only; CPH2531 presentation, frame pacing, thermal/battery behavior and codec coverage remain unknown.
+- R8 release optimization and Room v5 provider-residue removal are in source. CI #312 reported 4,724,692 bytes for the minified `.benchmark` APK, only a size proxy; CI #315 confirms minified first-run launch. The actual final signed APK size remains to be measured.
+
+## Product and release constraints
+
+- The user reported that legacy v0.1.79 recognized four local videos, retained the library after an airplane-mode restart and switched folders. This is not acceptance evidence for the newer brrPlayer package, player, Glass or measured performance.
+- Scan/read only within the one selected SAF tree and descendants. Preserve the read-only grant. Never enumerate arbitrary storage, modify source media, send media, upload subtitle contents, or run a server.
+- No broad storage, backup, network permission, metadata provider, API key, title/image/subtitle request, telemetry, ads, analytics, crash upload or cloud state.
+- Keep AGENTS, DEVELOPMENT_LOG and accurate canonical project context current for every change. No branches or task PRs.
+- Emulator and CI evidence are not CPH2531 measurements. Do not claim 60/120 FPS, thermals, battery, appearance or acceptance without device traces/report.
 
 ## Product and release constraints
 
@@ -19,7 +27,7 @@
 
 ## Current local batch and next exact action
 
-Commit `8c48402` is on remote `main`; CI #314 exposed test ordering, not a product failure: the new swipe moved the resume card offscreen before the click assertion. The local follow-up now clicks and confirms the episode while visible, then performs real upward/downward swipes to separately verify dock collapse/expand. The collapsed-dock outcome is still untested because CI failed before that assertion. A Phase 1 audit/checklist reconciliation is also local and documentation-only. Next: run static checks, commit/push the reordered test and docs, inspect CI #315 and its screenshots, fix any real product issue, then continue the remaining implementation batches. No APK; latest signed release remains v0.1.272. CPH2531 behavior/performance/acceptance remain unverified.
+CI #315 is fully green across Android instrumentation, R8 startup, JVM/build/benchmark assembly, Room v1–v5 and privacy. The current uncommitted player-menu change applies the bounded Glass treatment with a readable solid fallback to playback-speed options, announces the selected rate, and captures a synthetic menu screenshot. Its Android/Kotlin behavior is pending CI. Next: commit the player-menu batch and context on `main`, inspect the full CI result/artifact, and continue the remaining integrated polish/security/efficiency review. No new APK; signed v0.1.272 remains current. Actual CPH2531 testing is intentionally deferred until the final integrated APK.
 
 ## Historical CI chronology
 ## CI #255–#258 history

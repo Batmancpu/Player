@@ -1,4 +1,4 @@
-# brrPlayer Glass engine review — 2026-11-22
+# brrPlayer Glass engine review — updated 2026-11-29
 
 ## Current implementation state
 
@@ -6,9 +6,9 @@ The user clarified that the brrMusic repository is the only reference for the Li
 
 A source audit pinned brrMusic at `654aecdb7b2777363db3585d1f59f3952aabb603`. Its Glass integration uses Kyant0/backdrop v2.0.0 (Apache-2.0) and GPL-3.0 integration code. The generic FloatingTabBar derives from `elyesmansour/compose-floating-tab-bar` v1.0.1 (Apache-2.0), with GPL-3.0 inline/expanded motion changes. The selected-pill motion port has an MIT notice for `liquid_glass_easy` 4.3.4 (Ahmed Gamil, 2025). Exact notices are in `THIRD_PARTY_NOTICES.md`, per-file source headers and packaged `app/src/main/assets/licenses/` documents. The app repository is therefore GPL-3.0; this copyleft obligation is deliberate and documented.
 
-Current source imports the Backdrop renderer and reusable FloatingTabBar, removes the Haze dependencies, adapts menu/music-only callbacks out, and provides brrPlayer-owned composition settings. `PlayerGlassDock` maps the same collapse/expand dock to Home, Movies, Shows and Search. The library and Glass Lab record generated/local UI for the dock's source-backed surface. Android's animator-scale setting is observed for reduced-motion behavior. Blur work is limited to the dock/selection treatment and uses a 0.55 resolution scale; posters and the video surface are not blurred. Glass disable and API<31 paths stay available. Lens rendering is API 33+; API 31/32 retain source blur/rim/tint without refraction.
+Current source imports the Backdrop renderer and reusable FloatingTabBar, removes the Haze dependencies, adapts menu/music-only callbacks out, and provides brrPlayer-owned composition settings. `PlayerGlassDock` maps the same collapse/expand dock to Home, Movies, Shows and Search. The production library and player use bounded source-backed surfaces; the nonfunctional Glass Lab route was removed in commit `fcf1587`. Android's animator-scale setting is observed for reduced-motion behavior. Blur work is limited to the dock/selection treatment and uses a 0.55 resolution scale; posters and the video surface are not blurred. Glass disable and API<31 paths stay available. Lens rendering is API 33+; API 31/32 retain source blur/rim/tint without refraction.
 
-Current source passed Android 15 instrumentation in CI #300, including Glass/navigation journeys. The synthetic emulator and earlier Haze screenshots do not prove CPH2531 appearance, constant 60/120 Hz, battery use, memory or thermal behavior. A release-like Macrobenchmark harness is being added; do not claim Reno10 results until its traces are collected on the physical device.
+Current production navigation passed CI #315 Android 15 instrumentation, including touch-driven dock collapse and reverse-swipe expansion. CI #315 also installed/launched the R8-optimized package, passed unit/build/benchmark assembly, verified Room v1–v5 and passed privacy checks. The release-like Macrobenchmark harness is implemented and compiles in CI, but has not been run on the CPH2531. The synthetic emulator and earlier Haze screenshots do not prove device appearance, frame rate, battery use, memory or thermal behavior; do not claim Reno10 results until traces are collected on the physical device.
 
 ## Design and performance principles
 
@@ -33,3 +33,8 @@ CI #271 (`45001123629`, commit `0ef027a`) passed Android 15 instrumentation, app
 
 ### Signed integration release — v0.1.272
 Published after CI #272 passed the full Android and release pipeline. The APK contains the brrMusic-derived generic collapsing dock and selected-pill/backdrop engine, adapted to Home/Movies/Shows/Search. The release has no Internet permission and no API key. This is verified compilation/test/signature/privacy evidence, not a CPH2531 visual acceptance or frame-time result. Use `docs/PHASE1_PHONE_TEST.md` for the compact handset checklist.
+
+
+## Current continuation note — 2026-11-29
+
+The playback-speed popup is the remaining uncommitted polish in this continuation: a small rounded Glass surface with a high-contrast solid fallback, plus explicit selected-rate semantics and a synthetic Android screenshot. It has not yet been compiled or measured. Glass remains intentionally bounded to dock/player chrome and transient sheets; it is not Apple’s proprietary renderer and its appearance/performance on OPPO CPH2531 remains unverified.

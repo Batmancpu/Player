@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -569,11 +570,37 @@ internal fun PlayerSpeedButton(speed: Float, onSpeedSelected: (Float) -> Unit) {
         TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
             Text(currentSpeed, color = Color.White)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        val menuShape = RoundedCornerShape(18.dp)
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.liquidGlassOrFallback(
+                menuShape,
+                surfaceTint = Color.Black.copy(alpha = .30f),
+                fallbackColor = Color(0xF21A1B20),
+            ),
+            shape = menuShape,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+        ) {
             PLAYER_SPEED_OPTIONS.forEach { option ->
+                val optionLabel = formatPlayerSpeed(option)
+                val isSelected = option == speed
+                val selectedState = stringResource(R.string.nav_item_selected)
+                val unselectedState = stringResource(R.string.nav_item_not_selected)
                 DropdownMenuItem(
-                    text = { Text(formatPlayerSpeed(option)) },
+                    text = {
+                        Text(
+                            optionLabel,
+                            color = if (isSelected) Color.White else Color.White.copy(alpha = .82f),
+                        )
+                    },
                     onClick = { expanded = false; onSpeedSelected(option) },
+                    modifier = Modifier.semantics {
+                        selected = isSelected
+                        stateDescription = if (isSelected) selectedState else unselectedState
+                    },
                 )
             }
         }

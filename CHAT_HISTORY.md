@@ -917,3 +917,17 @@ Current source and test review found `docs/PHASE1_AUDIT.md` was still presenting
 ## 2026-11-29 — CI #314 test-order correction
 
 CI #314 (`46210931685`, source `8c48402`) ran 36 Android 15 tests: 35 passed; the dock/navigation test failed before its new dock assertions because it scrolled the Continue Watching episode offscreen before trying to click it. The CI-only minified launch smoke and second JVM/build/schema/privacy job were skipped. The dock's actual collapse/expand from a real swipe remains unknown. The test is reordered to select and verify the episode while visible, then perform independent upward/downward swipes for collapse and expansion. The cancellation/cache-playability test was added in the same run. I also corrected the Phase 1 audit and roadmap checklist, which still described 2026-11-14 findings as current. Static checks passed before the latest doc/test-order edits; rerun now. No APK, device result or performance claim. Next: commit/push the correction and docs, inspect CI #315/screenshots, fix failures and continue the five-batch app work.
+
+
+## 2026-11-29 — CI #315 passes dock gesture and minified launch; continue player polish
+
+The corrected production navigation journey passed in CI #315 (`46211522069`): CI Android instrumentation reached the episode Play assertion before independently testing touch-driven dock collapse and reverse-scroll expansion; cancellation preserved the cached playable title. The CI-only R8 `.benchmark` package also installed/launched to the initial folder picker. The second JVM/build/schema/privacy job is still running at this checkpoint. No signed candidate was created.
+
+The next local batch gives the playback-speed popup the same bounded brrMusic-derived Glass treatment and high-contrast fallback as the other player control surfaces. The currently selected speed becomes programmatically selected for accessibility; a synthetic regression and screenshot were added. This local source/test work is unverified until the next Actions run. Continue autonomous implementation and final audit on `main`; preserve one final signed APK only. User testing/performance measurement on CPH2531 remains pending and will not be inferred from CI.
+
+
+## 2026-11-29 — CI #315 fully green
+
+CI #315 (`46211522069`, source `b436c8a6cc3c637adfbaf6f837f896ade41c935e`) passed both jobs: Android 15 instrumentation; R8 first-run launch; unit tests; app and Macrobenchmark assembly; Room v1–v5 export/verification; and privacy/release-checker contracts. The dock test confirms a visible Continue Watching item remains playable before separate real-touch collapse and reverse-swipe expansion assertions. The minified `.benchmark` APK size is 4,699,404 bytes, 25,288 bytes smaller than CI #312's size proxy; this does not establish exact signed APK size or device speed. Release signing/publication were skipped. The synthetic screenshot artifact uploaded, but it was not visually inspected in this environment.
+
+Current local change adds bounded Glass plus a readable solid fallback to the playback-speed menu and selected-rate TalkBack state, with a synthetic UI regression/screenshot. It remains unverified. Continue by committing this focused batch and context to `main`, inspect full CI and correct failures, then continue the integrated app/final audit. One final signed APK only after the whole app is ready; actual OPPO measurements/acceptance remain pending.
