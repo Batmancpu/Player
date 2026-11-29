@@ -8,6 +8,7 @@
 - The user requests one integrated signed APK after the app and final efficiency review; routine CI APKs remain unpublished test artifacts.
 - Latest signed Release: v0.1.272 / versionCode 272.
 - CI #336 (`46240237819`) fully passed 39 Android 15 instrumentation tests, R8 launch/screenshots, unit/app/benchmark builds, offline/privacy/license/ABI checks and Room v1–v5 validation. Commit `648f0c8bf8d87fa568185b82ae44e19054cdba25` is on `main`; CI #337 (`46244244263`) is verifying unified file-type and MIME handling plus the initial Glass screenshot wait. Local Python 63/63, XML 22/22 and diff hygiene pass; Kotlin and refreshed screenshot remain pending #337.
+- Commit `534eedfdbb3c09e6882319da3db0290f6a1db7c4` adds the requested non-destructive per-movie/show hide and Manage restore, using Room v6 with only selected-tree/document IDs. Original media and resume points are retained. Android migration/database/UI verification and the generated v6 schema are pending the next CI. Local Python 64/64, XML 22/22, YAML, SQLite query simulation and diff checks pass. No feature APK.
 - No APK from the current integrated batch has been signed. CPH2531 UI, provider behavior, broad codec compatibility, frame timing, thermal/battery and acceptance are not claimed.
 
 ## Phase status
@@ -21,9 +22,9 @@
 
 ## Exact next engineering actions
 
-1. Inspect complete CI #337 and its refreshed Glass-on capture; repair any actual failure.
-2. Implement and test Room-backed reversible per-title hide/restore without touching original media or erasing resume positions.
-3. Continue full integration, player/caption/accessibility, privacy/security/license and efficiency checks; publish exactly one higher-version signed APK at the final gate. Keep device acceptance/performance evidence pending until measured on CPH2531.
+1. Finish CI #337 and inspect its refreshed Glass-on capture; then verify the next full CI for Room v6 hide/restore and check in the generated v6 schema. Repair any findings.
+2. Continue integrated player/caption/accessibility, privacy/security/license, package size and efficiency review.
+3. Publish exactly one higher-version signed APK at the final gate. Keep device acceptance and performance evidence pending until actual CPH2531 results exist.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.

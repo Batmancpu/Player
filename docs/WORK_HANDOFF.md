@@ -4,16 +4,16 @@
 
 ## Live repository and release state
 
-- The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and the permanent signer; legacy `com.batmancpu.player` remains separate.
-- Main is at `648f0c8bf8d87fa568185b82ae44e19054cdba25` (`fix(media): align local file handling and screenshot capture`). CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 app launch/screenshots, unit/app/benchmark builds, offline/privacy/license/ABI gates and Room v1–v5 validation. CI #337 (`46244244263`) is running the pushed screenshot synchronization and shared media file-type changes.
-- Commit `648f0c8` centralizes indexed video extensions, legacy MIME routing and playable subtitle types; it strips ASF/DivX title suffixes, excludes unsupported `.sub`/`.idx` sidecars, and waits for the catalogue title before taking the first Glass-on screenshot. Local checks pass Python 63/63, XML 22/22, Python compilation and `git diff --check`; Android/Kotlin verification and screenshot review await #337. No Release APK from this batch.
-- Continue reversible per-title hide/restore with Player-owned state only; no source media deletion or mutation. Then complete remaining catalogue/player/caption/accessibility/privacy/license/size/efficiency review. Publish one higher-version signed APK only after integrated checks pass. CPH2531 visual, SAF-provider, codec, frame-time, thermal/battery and acceptance evidence remains pending.
+- Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and the permanent signer; legacy `com.batmancpu.player` remains a separate app.
+- `648f0c8bf8d87fa568185b82ae44e19054cdba25` is pushed to `main`; CI #336 (`46240237819`) passed Android 15, R8, unit/app/benchmark, privacy/offline/license/ABI and Room v1–v5. CI #337 (`46244244263`) is running the screenshot synchronization/shared file-type patch.
+- Local main also includes `534eedfdbb3c09e6882319da3db0290f6a1db7c4`, adding Room v6 reversible hide/restore for movies/shows, accessible confirmation/Manage UI, scan mutation serialization and migration/DAO/session/UI coverage. It stores selected-tree/document IDs only and never writes/deletes source media or clears playback positions. CI schema validator now requires v1–v6. Python 64/64, XML 22/22, YAML, Python compilation, SQLite query simulation and `git diff --check` pass; Kotlin/Room/UI verification and generated v6 schema await the next CI.
+- No new Release APK has been made. Continue player/caption/accessibility and privacy/security/license/efficiency work, then build and verify one higher-version signed APK at the final gate. CPH2531 behavior, actual visuals, codec range, thermals, battery, frame time and acceptance remain unverified.
 
 ## Exact next actions
 
-1. Inspect CI #337 Android, verification and screenshot artifact; fix any Kotlin/runtime/genuine visual-test failure.
-2. Add Room-backed reversible movie/show hide and restore. Prove retention across successful rescan, restore, stale-file pruning, tree isolation and forget/reset; keep source files and resume points unchanged.
-3. Finish integrated playback/caption/accessibility, privacy/security/license and efficiency audits. Build/publish one signed higher-version APK after full CI and signing/manifest/size verification; provide the install link and short phone checklist.
+1. Push the feature plus updated handoff on main, inspect complete CI and v6 schema artifact, and repair all Kotlin, migration, UI, Room or privacy failures.
+2. Continue the remaining integrated catalogue, playback, caption, accessibility, dependency/license, manifest, size and efficiency audit.
+3. Produce one signed higher-version APK only after the integrated gate passes; verify identity, permanent certificate, hash, permissions, notices and size; then send install link and a short CPH2531 test list. Do not invent phone acceptance or measured performance.
 
 
 ## Fixed product and release boundaries
