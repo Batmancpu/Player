@@ -2,6 +2,14 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Keep large-library playback selection off the UI thread
+
+Source review found that opening a title synchronously searched the indexed media list, reparsed and sorted every recognized episode to find its neighbors, and matched same-folder caption candidates before launching playback. Those O(n) / O(n log n) operations could stall a large library at the primary Play action.
+
+Added `LocalPlaybackSelection` to resolve the selected video, same-parent supported sidecars, and episode neighbors on `Dispatchers.Default`. The view model now enters its cancellable coroutine before performing that work; the selection, neighbor, and subtitle loops check cancellation every 256 rows. The selected tree and current indexed snapshot are still captured before background work, SAF ancestry/regrant validation remains in the existing IO boundary, and original media remains read-only. Added JVM tests for canonical video selection, same-parent subtitle matching, season neighbor order, stale/non-video IDs and cancellation, plus a Python contract to guard the dispatcher boundary.
+
+Local verification: Python suite 65/65, 22 Android XML parses, Python `compileall`, and `git diff --check` pass. Kotlin/JVM and Android CI are pending because no Gradle/Android SDK is installed here. GitHub #337's secondary verification job is still running; #340, which includes Room v6 hide/restore, is pending in the Actions concurrency queue (#339 was superseded/cancelled). This source/tests/docs update is being committed on main; no APK was produced and v0.1.272 remains latest. Next: inspect #337 and the new full CI run from this main update, which includes Room v6 plus playback selection; review the exported v6 schema and repair findings.
+
 ## 2026-11-29 — Add movie-details transition performance coverage
 
 CI #329 (46231857466, commit ee4c7cd) completed 38/39 Android 15 tests. The remaining Xvid/SRT test again failed only when its timeout message read ExoPlayer state from the timeout thread; this confirms the test harness defect but leaves the native AVI frame/caption result unknown. The looper-safe correction is present on main in 6f600a9 and is being exercised by CI #331 (46232874243, source 54d2635), currently in Android integration tests.

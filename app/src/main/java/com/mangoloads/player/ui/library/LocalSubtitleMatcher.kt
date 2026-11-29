@@ -18,21 +18,25 @@ internal object LocalSubtitleMatcher {
         video: DiscoveredLocalMedia,
         indexedMedia: List<DiscoveredLocalMedia>,
         maxResults: Int = 8,
+        checkActive: () -> Unit = {},
     ): List<DiscoveredLocalMedia> {
         require(maxResults in 1..32)
         if (video.kind != LocalMediaKind.VIDEO || video.parentDocumentId.isBlank()) return emptyList()
         val videoStem = normalizedStem(video.displayName, LocalMediaFileTypes.videoExtensions)
             ?: return emptyList()
-        return indexedMedia.asSequence()
-            .filter { it.kind == LocalMediaKind.SUBTITLE && it.parentDocumentId == video.parentDocumentId }
-            .mapNotNull { subtitle ->
-                val subtitleStem = normalizedStem(subtitle.displayName, LocalMediaFileTypes.subtitleExtensions) ?: return@mapNotNull null
-                if (subtitleStem == videoStem || stripSubtitleSuffixes(subtitleStem) == videoStem) subtitle else null
+        val matches = mutableListOf<DiscoveredLocalMedia>()
+        indexedMedia.forEachIndexed { index, subtitle ->
+            if ((index and CANCELLATION_CHECK_MASK) == 0) checkActive()
+            if (subtitle.kind != LocalMediaKind.SUBTITLE || subtitle.parentDocumentId != video.parentDocumentId) {
+                return@forEachIndexed
             }
-            .distinctBy { it.documentId }
+            val subtitleStem = normalizedStem(subtitle.displayName, LocalMediaFileTypes.subtitleExtensions)
+                ?: return@forEachIndexed
+            if (subtitleStem == videoStem || stripSubtitleSuffixes(subtitleStem) == videoStem) matches += subtitle
+        }
+        return matches.distinctBy { it.documentId }
             .sortedBy { it.displayName.lowercase(Locale.ROOT) }
             .take(maxResults)
-            .toList()
     }
 
     private fun normalizedStem(name: String, extensions: Set<String>): String? {
@@ -59,4 +63,5 @@ internal object LocalSubtitleMatcher {
         }
         return result
     }
+    private const val CANCELLATION_CHECK_MASK = 255
 }

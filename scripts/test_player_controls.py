@@ -1,4 +1,4 @@
-"""Regression checks for playback chrome auto-hide while controls are open."""
+"""Regression checks for playback chrome auto-hide and large-library selection."""
 
 from pathlib import Path
 import unittest
@@ -18,6 +18,23 @@ class PlayerControlAccessibilityTest(unittest.TestCase):
         self.assertIn("Open speed menu suspends the transport auto-hide timer", test)
         self.assertIn("LaunchedEffect(controlsVisible)", screen)
         self.assertIn("!speedMenuExpanded", screen)
+
+    def test_large_playback_selection_is_background_and_cancellable(self):
+        view_model = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LibraryViewModel.kt").read_text(
+            encoding="utf-8"
+        )
+        selection = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalPlaybackSelection.kt").read_text(
+            encoding="utf-8"
+        )
+        playback_request = view_model.split("fun playDocument(documentId: String)", 1)[1].split(
+            "fun checkpoint(", 1
+        )[0]
+        self.assertIn("playDocument(media.documentId)", view_model)
+        self.assertIn("viewModelScope.launch", playback_request)
+        self.assertIn("resolveLocalPlaybackSelection(documentId, libraryMedia)", playback_request)
+        self.assertIn("withContext(Dispatchers.Default)", selection)
+        self.assertIn("context.ensureActive()", selection)
+        self.assertIn("checkActive()", selection)
 
 
 if __name__ == "__main__":

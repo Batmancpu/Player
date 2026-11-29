@@ -3,13 +3,14 @@
 
 ## Current product and release state
 
-- Product: brrPlayer, package `com.mangoloads.player`; preserve the permanent signing certificate and increasing versionCode. Legacy `com.batmancpu.player` remains a separate app.
-- Privacy: local-only, one persisted read-only SAF tree, no INTERNET permission, remote metadata/subtitle services, credentials, telemetry, ads, cloud/backend or backup.
-- The user requests one integrated signed APK after the app and final efficiency review; routine CI APKs remain unpublished test artifacts.
+- Product: brrPlayer, package `com.mangoloads.player`; preserve permanent certificate and increasing versionCode. Legacy `com.batmancpu.player` is a separate app.
+- Privacy: one persisted read-only local SAF tree, disabled backup, no Internet permission, metadata/subtitle provider, credentials, telemetry, advertising, cloud or backend.
+- The user wants one integrated signed APK only after the full app and final efficiency review; normal CI APKs stay internal.
 - Latest signed Release: v0.1.272 / versionCode 272.
-- CI #336 (`46240237819`) fully passed 39 Android 15 tests, optimized launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) passed Android 15 and R8 launch/screenshots; refreshed Glass-on capture was inspected and renders the catalogue. Its secondary verification job remains active.
-- Commits `534eedfdbb3c09e6882319da3db0290f6a1db7c4` and `40625a127e68500008ed0dba5b30b77a1288b9d1` add reversible title hide/restore, Room v6, selected-tree-only identity checks, scan serialization, off-main grouping and 1,000-ID/stale-scan tests. Original media and resume points stay untouched. Full Room/UI verification and checked-in v6 schema await CI #339/#340. Local Python 64/64, XML 22/22, YAML, SQLite simulation and diff checks pass. No feature APK.
-- No APK from the current integrated batch has been signed. CPH2531 UI, provider behavior, broad codec compatibility, frame timing, thermal/battery and acceptance are not claimed.
+- CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) passed its Android 15 and R8/screenshot job; its secondary verification job remains in progress. The refreshed Glass-on capture was inspected and renders the catalogue.
+- The Room v6 hide/restore commits are on main. CI #339 was superseded/cancelled; CI #340 (`46246469920`, head `358c450`) is pending in the Actions queue. The v6 schema artifact and Room/Kotlin verification remain pending; this main update starts a new full run containing the hide/restore source plus the playback-selection change.
+- A local follow-up moves indexed video selection, same-parent subtitle matching and episode-neighbor parsing/sorting to cancellable `Dispatchers.Default`. Static Python 65/65, XML 22/22, Python compile and diff hygiene pass; Kotlin/JVM/Android CI is pending and the change is not yet pushed.
+- No Release APK from this batch. CPH2531 display/playback, codecs, frame timing, thermals, battery and acceptance are not claimed.
 
 ## Phase status
 

@@ -53,22 +53,24 @@ internal object LocalCatalogue {
     fun episodeNeighbours(
         current: DiscoveredLocalMedia,
         library: List<DiscoveredLocalMedia>,
+        checkActive: () -> Unit = {},
     ): EpisodeNeighbours {
         if (current.kind != LocalMediaKind.VIDEO) return EpisodeNeighbours(null, null)
         val currentEpisode = MediaNameParser.parse(current.displayName) as? ParsedMediaName.Episode
             ?: return EpisodeNeighbours(null, null)
-        val ordered = library.asSequence()
-            .filter { it.kind == LocalMediaKind.VIDEO }
-            .mapNotNull { media ->
-                (MediaNameParser.parse(media.displayName) as? ParsedMediaName.Episode)
-                    ?.takeIf { it.series.equals(currentEpisode.series, ignoreCase = true) }
-                    ?.let { media to it }
+        val episodes = mutableListOf<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>()
+        val seenDocuments = HashSet<String>()
+        library.forEachIndexed { row, media ->
+            if ((row and CANCELLATION_CHECK_MASK) == 0) checkActive()
+            if (media.kind != LocalMediaKind.VIDEO) return@forEachIndexed
+            val episode = MediaNameParser.parse(media.displayName) as? ParsedMediaName.Episode ?: return@forEachIndexed
+            if (episode.series.equals(currentEpisode.series, ignoreCase = true) && seenDocuments.add(media.documentId)) {
+                episodes += media to episode
             }
-            .distinctBy { it.first.documentId }
-            .sortedWith(compareBy<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>(
-                { it.second.season }, { it.second.episode }, { it.first.displayName.lowercase() }, { it.first.documentId },
-            ))
-            .toList()
+        }
+        val ordered = episodes.sortedWith(compareBy<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>(
+            { it.second.season }, { it.second.episode }, { it.first.displayName.lowercase() }, { it.first.documentId },
+        ))
         val index = ordered.indexOfFirst { it.first.documentId == current.documentId }
         if (index < 0) return EpisodeNeighbours(null, null)
         return EpisodeNeighbours(
@@ -100,4 +102,5 @@ internal object LocalCatalogue {
             .thenBy { it.title.title.lowercase() }
             .thenBy { it.media.documentId },
     )
+    private const val CANCELLATION_CHECK_MASK = 255
 }
