@@ -2,12 +2,12 @@
 
 ## Authoritative current state — 2026-11-29
 
-- User wants one integrated, signed brrPlayer APK after final privacy/security/license/size/efficiency review; continue autonomously on main, with no interim Release APKs or routine phone-check pauses.
+- User wants one integrated, signed brrPlayer APK after the final privacy/security/license/size/efficiency review; continue autonomously on main with no interim Release APKs or routine phone-check pauses.
 - Preserve com.mangoloads.player, its permanent signer, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no source-media writes/deletes. D-039 excludes network/providers/credentials/telemetry/uploads/ads/cloud/backend.
-- Latest signed Release is v0.1.272/versionCode 272. The local legacy-container demux routes AVI/DIVX/ASF/WMV/FLV through pinned, offline NextLib and retains Media3 for standard formats. CI #328/#329 each passed 38/39 Android 15 tests; both failures were the same wrong-thread test diagnostic, not a reported decoder result. Looper-safe snapshots are in commit 6f600a9; CI #331 is currently running that fix.
-- Current work adds Macrobenchmark details-sheet open/close runs with Glass on/off, frame timing and peak memory. Python 58/58 and XML 24/24 pass; the new Kotlin source awaits CI compile. No Release APK was generated and CI has not supplied a Reno10 timing result.
-- Android 15 tests, emulated screenshots and CI cannot prove CPH2531 codecs, visual quality, FPS, battery/thermal behavior or phase acceptance. Do not claim any of these without device evidence.
-- Next: inspect #331 and the full CI for the details-transition benchmark/screenshots, diagnose real player outcomes, finish R8/Room/privacy/license/size/efficiency gates, and publish one higher-version signed APK when the integrated app is ready.
+- Latest signed Release is v0.1.272/versionCode 272. Commit 4810694 routes legacy AVI/DIVX/ASF/WMV/FLV through pinned offline NextLib, retaining Media3 for standard formats. CI #328/#329 each passed 38/39 Android 15 tests; the same wrong-thread test diagnostic masked the AVI/SRT result. Looper-safe snapshots are committed as 6f600a9; CI #331 is running this correction.
+- Current main adds Glass-on/off details-sheet open/close Macrobenchmark runs (FrameTimingMetric and peak memory) plus richer timeout diagnostics from player callback snapshots. Python 58/58 and XML 24/24 pass. Those Kotlin edits await a full Android CI compile/runtime; no CPH2531 timing result or APK exists from this batch.
+- Android 15 tests, emulated screenshots and CI cannot prove CPH2531 codec behavior, visual quality, FPS, battery/thermal behavior or phase acceptance. Do not claim these without device evidence.
+- Next: inspect #331 and the current batch's full CI/screenshots, diagnose AVI/SRT from snapshots, finish R8/Room/privacy/license/size/efficiency gates, then publish one higher-version signed APK when ready.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.

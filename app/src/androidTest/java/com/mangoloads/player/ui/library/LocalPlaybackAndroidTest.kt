@@ -553,8 +553,18 @@ class LocalPlaybackAndroidTest {
             )
             assertNull(failure.get())
             assertEquals(DecoderMode.FFMPEG, decoderMode.get())
-            assertTrue("Legacy AVI fixture should expose a supported video track", hasSupportedTrackType(tracksSnapshot.get(), C.TRACK_TYPE_VIDEO))
-            assertTrue("Legacy FFmpeg source should expose its local SRT sidecar track", subtitleTrack.await(5, TimeUnit.SECONDS))
+            val observedTracks = tracksSnapshot.get()
+            assertTrue(
+                "Legacy AVI fixture should expose a supported video track " +
+                    "(state=${playbackState.get()}, tracks=${observedTracks.groups}, error=${failure.get()})",
+                hasSupportedTrackType(observedTracks, C.TRACK_TYPE_VIDEO),
+            )
+            val subtitleTrackFound = subtitleTrack.await(5, TimeUnit.SECONDS)
+            assertTrue(
+                "Legacy FFmpeg source should expose its local SRT sidecar track " +
+                    "(state=${playbackState.get()}, tracks=${tracksSnapshot.get().groups}, error=${failure.get()})",
+                subtitleTrackFound,
+            )
             val subtitleGroup = tracksSnapshot.get().groups.firstOrNull {
                 it.type == C.TRACK_TYPE_TEXT && it.isSupported
             }

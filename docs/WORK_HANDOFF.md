@@ -4,17 +4,18 @@
 
 ## Live repository and release state
 
-- main now includes the looper-safe AVI test diagnostics and details-transition Macrobenchmark batch. The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Keep package com.mangoloads.player and its permanent signing certificate; legacy com.batmancpu.player remains separate.
-- Commit 4810694 routes only AVI/DIVX/ASF/WMV/FLV through pinned, offline NextLib FfmpegMediaSourceFactory over the existing read-only SAF ContentDataSource; standard containers remain on Media3. The same synthetic AVI test covers its local SRT sidecar.
-- CI #328/#329 each ran 39 Android 15 tests and passed 38. Both remaining test failures queried player state from JUnit's timeout thread, masking the Xvid result. The test-only correction snapshots playback state/tracks/decoder mode on player callbacks and waits for the subtitle track separately. It is committed in 6f600a9. CI #331 (46232874243) is currently running that correction on Android 15; it has not reported a result yet.
-- The current main batch adds five-iteration Macrobenchmark details-sheet open/close journeys for Glass on/off, with frame timing, peak memory and transition settling. Only a recognized local title is required. Python 58/58, XML 24/24, Python compile, CI YAML, shell syntax and diff hygiene pass; this Kotlin benchmark still needs full CI compilation.
-- No signed APK has been made from this work. #328/#329 stopped before downstream R8/Room/JVM/privacy/license/size/signing checks. Preserve the single final-release goal: finish integration, privacy/security/dependency/license/size/efficiency audits, pass all automated gates, then publish one higher-version signed APK. CPH2531 visual, codec, thermal, battery, frame-time and acceptance evidence cannot be inferred from CI.
+- The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package com.mangoloads.player and its permanent signer; legacy com.batmancpu.player remains separate.
+- Commit 4810694 routes only AVI/DIVX/ASF/WMV/FLV through pinned offline NextLib FfmpegMediaSourceFactory over the existing read-only SAF ContentDataSource; standard containers remain on Media3. The synthetic AVI case also checks a selected local SRT sidecar cue.
+- CI #328 and #329 each passed 38/39 Android 15 tests. Both Xvid/SRT failures were masked by the same old test diagnostic reading ExoPlayer from JUnit's timeout thread; they do not establish whether the decoder/caption path succeeded. The looper-safe snapshots are committed as 6f600a9. CI #331 (46232874243, source 54d2635) is running that test correction.
+- The current main batch adds five-iteration movie-details sheet open/close Macrobenchmark runs with Glass on/off, FrameTimingMetric, peak memory and settle waits; it also adds looper-safe snapshots to missing video/SRT assertions. Static checks pass Python 58/58, XML 24/24, Python compile, CI YAML, shell syntax and diff hygiene. These latest Kotlin test/benchmark edits await the next full CI compile/runtime.
+- No signed APK has been produced from this batch. #328/#329 stopped before downstream R8/Room/JVM/privacy/license/size/signing gates. Finish integration and privacy/security/dependency/license/size/efficiency audits, pass all automated gates, and publish one higher-version signed APK at the end. CPH2531 visual, codec, thermal, battery, frame-time and acceptance evidence cannot be inferred from CI.
 
 ## Exact next actions
 
-1. Inspect CI #331 and the new full CI for the details-transition benchmark. Diagnose the actual AVI/SRT result from the looper-safe snapshots and repair any product defect.
-3. Inspect screenshots, optimized launch, JVM/Room, privacy manifest, native notices, offline policy, package size and signer gates. Continue independent feature/security/efficiency work until the integrated candidate is ready; publish exactly one signed higher-version Release.
-4. Give the user its release URL and short CPH2531 checklist. Record physical-device acceptance/performance only from their report.
+1. Inspect CI #331 and the newest full CI for the current test/benchmark batch.
+2. Diagnose the AVI/SRT result from looper-safe snapshots and fix any actual playback failure; inspect screenshots and R8, Room/JVM, privacy, offline, license and size gates.
+3. Continue independent integrated feature, security and efficiency review until all automated release gates pass; then publish exactly one higher-version signed APK and verify its package, certificate, hash, manifest, notices and launch.
+4. Send the user the Release URL and concise CPH2531 checklist. Record device acceptance and performance only from their actual report.
 
 ## Fixed product and release boundaries
 
@@ -22,13 +23,6 @@
 - No broad storage permission, backup, network permission, metadata or subtitle requests, embedded credential, analytics, telemetry, ads, crash upload, cloud or server.
 - Keep upstream modules pinned and source notices in the app/repository; no blind repository copies. FFmpeg's generated build is offline-protocol restricted and needs full CI/native/license/size checks.
 - Synthetic Android 15 coverage is not actual CPH2531 codec, visual, thermal, battery or frame-time evidence. Never claim an FPS target or phase acceptance without real device evidence.
-
-## Exact next actions
-
-1. Inspect CI #329 and #330. The player-looper snapshot fix is committed on main; local source/privacy/XML/workflow/shell checks pass.
-2. Inspect CI #329 and the fresh run from the correction; diagnose playback failures from the new error/state snapshots and fix the actual cause. Inspect screenshots and all downstream R8, Room/JVM, privacy, license and APK-size checks.
-3. Continue the final integrated feature, privacy, dependency, size and efficiency review. Do not publish intermediate install APKs. Trigger exactly one higher-version signed Release after all gates are green; verify package, signer, hash, manifest, notices and launch.
-4. Give the user the Release URL and a concise CPH2531 checklist. Record device acceptance/performance only after the user's real report.
 
 ## Product and release constraints
 
