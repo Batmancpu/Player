@@ -73,21 +73,32 @@ def validate_android_plugin_alignment(catalog_path: Path, root_build_path: Path)
         )
 
 
+def validate_legacy_video_codec_mapping(path: Path) -> None:
+    if not path.is_file():
+        raise ValueError(f"Generated NextLib FFmpeg codec map does not exist: {path}")
+
+    text = path.read_text(encoding="utf-8")
+    mapping = 'case "video/mp4v-es" -> "mpeg4";'
+    if text.count(mapping) != 1:
+        raise ValueError("Generated NextLib FFmpeg renderer must map MPEG-4 Part 2 to its bundled mpeg4 decoder")
+
+
 def main() -> int:
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         print(
             f"Usage: {Path(sys.argv[0]).name} GENERATED_NEXTLIB_FFMPEG_SETUP "
-            "GENERATED_NEXTLIB_VERSION_CATALOG ROOT_BUILD_GRADLE_KTS",
+            "GENERATED_NEXTLIB_VERSION_CATALOG ROOT_BUILD_GRADLE_KTS GENERATED_NEXTLIB_FFMPEG_CODEC_MAP",
             file=sys.stderr,
         )
         return 2
     try:
         validate_setup_script(Path(sys.argv[1]))
         validate_android_plugin_alignment(Path(sys.argv[2]), Path(sys.argv[3]))
+        validate_legacy_video_codec_mapping(Path(sys.argv[4]))
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
-    print("Verified generated NextLib source is offline and uses the root Android Gradle Plugin version")
+    print("Verified generated NextLib source is offline, AGP-aligned, and maps MPEG-4 Part 2 to FFmpeg")
     return 0
 
 

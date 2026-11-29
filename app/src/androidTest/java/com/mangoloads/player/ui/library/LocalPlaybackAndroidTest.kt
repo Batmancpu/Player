@@ -74,6 +74,14 @@ class LocalPlaybackAndroidTest {
             (it.isSelected || it.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected))
     }
 
+    private fun summarizeTracks(tracks: Tracks): String = tracks.groups.joinToString(prefix = "[", postfix = "]") { group ->
+        val formats = (0 until group.mediaTrackGroup.length).joinToString { index ->
+            val format = group.mediaTrackGroup.getFormat(index)
+            "${format.sampleMimeType}(codecs=${format.codecs ?: "unknown"}, ${format.width}x${format.height})"
+        }
+        "type=${group.type},supported=${group.isSupported},selected=${group.isSelected},formats=[$formats]"
+    }
+
     private fun awaitText(value: String, expected: Boolean, timeoutMs: Long = 8_000): Boolean {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
@@ -548,7 +556,7 @@ class LocalPlaybackAndroidTest {
             assertTrue(
                 "Bundled FFmpeg should demux and decode Xvid/MPEG-4 from selected content URI " +
                     "(track=$trackFound, state=${playbackState.get()}, " +
-                    "tracks=${tracksSnapshot.get().groups}, error=${failure.get()})",
+                    "tracks=${summarizeTracks(tracksSnapshot.get())}, error=${failure.get()})",
                 rendered,
             )
             assertNull(failure.get())
@@ -556,13 +564,13 @@ class LocalPlaybackAndroidTest {
             val observedTracks = tracksSnapshot.get()
             assertTrue(
                 "Legacy AVI fixture should expose a supported video track " +
-                    "(state=${playbackState.get()}, tracks=${observedTracks.groups}, error=${failure.get()})",
+                    "(state=${playbackState.get()}, tracks=${summarizeTracks(observedTracks)}, error=${failure.get()})",
                 hasSupportedTrackType(observedTracks, C.TRACK_TYPE_VIDEO),
             )
             val subtitleTrackFound = subtitleTrack.await(5, TimeUnit.SECONDS)
             assertTrue(
                 "Legacy FFmpeg source should expose its local SRT sidecar track " +
-                    "(state=${playbackState.get()}, tracks=${tracksSnapshot.get().groups}, error=${failure.get()})",
+                    "(state=${playbackState.get()}, tracks=${summarizeTracks(tracksSnapshot.get())}, error=${failure.get()})",
                 subtitleTrackFound,
             )
             val subtitleGroup = tracksSnapshot.get().groups.firstOrNull {

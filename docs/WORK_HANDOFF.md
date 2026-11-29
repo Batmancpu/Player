@@ -6,16 +6,18 @@
 
 - The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package com.mangoloads.player and its permanent signer; legacy com.batmancpu.player remains separate.
 - Commit 4810694 routes only AVI/DIVX/ASF/WMV/FLV through pinned offline NextLib FfmpegMediaSourceFactory over the existing read-only SAF ContentDataSource; standard containers remain on Media3. The synthetic AVI case also checks a selected local SRT sidecar cue.
-- CI #328 and #329 each passed 38/39 Android 15 tests. Both Xvid/SRT failures were masked by the same old test diagnostic reading ExoPlayer from JUnit's timeout thread; they do not establish whether the decoder/caption path succeeded. The looper-safe snapshots are committed as 6f600a9. CI #331 (46232874243, source 54d2635) is running that test correction.
-- The current main batch adds five-iteration movie-details sheet open/close Macrobenchmark runs with Glass on/off, FrameTimingMetric, peak memory and settle waits; it also adds looper-safe snapshots to missing video/SRT assertions. Static checks pass Python 58/58, XML 24/24, Python compile, CI YAML, shell syntax and diff hygiene. These latest Kotlin test/benchmark edits await the next full CI compile/runtime.
+- CI #331 (`46232874243`, source `54d2635`) compiled and ran 39 Android 15 tests; 38 passed. Its looper-safe diagnostic exposed that Xvid AVI reaches end-of-stream with no rendered frame and no player exception. Source review found the cause: NextLib maps FFmpeg MPEG-4 Part 2 to `video/mp4v-es`, but its renderer map does not map this MIME to its bundled `mpeg4` decoder. A narrowly anchored correction now modifies only the generated `.gradle/nextlib-patched` build copy; its verifier and track diagnostics await CI #335.
+- Commit `825f92c` adds five-iteration movie-details sheet open/close Macrobenchmark journeys with Glass on/off, FrameTimingMetric, peak memory and settle waits; its stranded-sheet cleanup is also on main. CI #334 (`46234103642`) is testing that pre-MIME-fix source. The local patch adds the missing MPEG-4 renderer mapping and Android track summaries. Local verification: Python 59/59, Android XML 24/24, Python syntax, workflow YAML, shell syntax, FFprobe-confirmed Xvid fixture and `git diff --check`; no local Android SDK/Gradle. No APK from this batch.
 - No signed APK has been produced from this batch. #328/#329 stopped before downstream R8/Room/JVM/privacy/license/size/signing gates. Finish integration and privacy/security/dependency/license/size/efficiency audits, pass all automated gates, and publish one higher-version signed APK at the end. CPH2531 visual, codec, thermal, battery, frame-time and acceptance evidence cannot be inferred from CI.
 
 ## Exact next actions
 
-1. Inspect CI #331 and the newest full CI for the current test/benchmark batch.
-2. Diagnose the AVI/SRT result from looper-safe snapshots and fix any actual playback failure; inspect screenshots and R8, Room/JVM, privacy, offline, license and size gates.
-3. Continue independent integrated feature, security and efficiency review until all automated release gates pass; then publish exactly one higher-version signed APK and verify its package, certificate, hash, manifest, notices and launch.
-4. Send the user the Release URL and concise CPH2531 checklist. Record device acceptance and performance only from their actual report.
+1. Commit/push the exact generated-copy `video/mp4v-es` → `mpeg4` NextLib compatibility patch and regression/context updates to `main`; watch CI #334's active pre-fix run.
+2. Inspect the newest complete CI (#335): prove Xvid first-frame decode and local SRT cue, then review Android screenshots, R8 launch, JVM/Room, offline manifest, license notices and APK-size gate. Repair exact failures.
+3. Continue the Glass coordinate/fallback investigation and remaining integrated reliability/privacy/efficiency review. Do not modify vendored backdrop math without a source-backed reproducer.
+4. After the full integrated scope and final checks pass, publish one higher-version signed APK and verify package, permanent certificate, hash, manifest, notices, size and launch. Send its URL and concise CPH2531 checklist; record handset acceptance/performance only from the user's actual report.
+
+
 
 ## Fixed product and release boundaries
 

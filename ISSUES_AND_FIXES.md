@@ -2,6 +2,12 @@
 
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
+## 2026-11-29 — H-069: NextLib rejects Xvid/MPEG-4 Part 2 tracks
+- **Evidence:** Android 15 CI #331 (`46232874243`, source `54d2635`) compiled and ran 39 tests; 38 passed. The synthetic local SAF AVI test reached `STATE_ENDED`, reported no player exception, and never received a rendered frame or supported video track. Its earlier diagnostic was upgraded to capture player state on the application looper, ruling out the old test-thread race as the reported failure.
+- **Root cause and confidence:** High. The pinned NextLib native extractor maps FFmpeg `AV_CODEC_ID_MPEG4` to `video/mp4v-es` (`ffextractor.cpp`), and the FFmpeg build already enables the `mpeg4` decoder. The pinned `FfmpegLibrary.getCodecName()` renderer map has no `video/mp4v-es` case, so FFmpeg reports the extracted video unsupported. Upstream also has issue #110, “Dont work with MPEG4 (mp4v-es)”.
+- **Fix:** Apply one exact downstream mapping from `video/mp4v-es` to FFmpeg `mpeg4` in the content-addressed generated NextLib source copy only. Keep the upstream submodule pristine. Add source-map verification and make Android failure diagnostics list track type/support/MIME/codec/dimensions.
+- **Status:** Source/test correction is in the working tree; 59 Python tests pass, 24 Android XML files parse, CI YAML and shell syntax parse, and `git diff --check` is clean. The generated-copy Gradle patch and AVI/SRT playback still require full CI #335. No APK or handset evidence. Next: commit to `main`, inspect the newest full CI and verify both Xvid first-frame playback and selected local SRT cues; repair any remaining failure.
+
 ## 2026-11-29 — H-067: NextLib requires newer Gradle than CI
 - **Evidence:** CI #322 (`46222647312`, source `030a7d5`) failed during composite-build configuration after the source anchor passed. Pinned NextLib applies Android Gradle Plugin 9.5.1, which rejected CI Gradle 9.5.1 and requires 9.6.0. App code and instrumentation never compiled.
 - **Fix:** Both CI jobs now use Gradle 9.6.0, which cleared the minimum-version check in CI #323.

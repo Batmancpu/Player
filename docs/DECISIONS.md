@@ -245,9 +245,11 @@ A missing app-level credential is a release-publisher condition, not a user setu
 
 
 ### D-042 — Use a Media3-integrated software-decoder fallback (2026-11-29)
-**Status:** Pinned source integration is on `main`; CI #327 compiled and built the native fallback, but 2 of 39 Android tests failed. The Xvid case showed that enabling a codec is insufficient without a legacy container extractor. Focused source/test repairs are local and pending fresh CI.
+**Status:** Pinned source integration is on `main`; CI #331 exposed a further upstream MIME-map omission for Xvid/MPEG-4 Part 2. A narrow generated-copy `video/mp4v-es` → `mpeg4` patch and regression verifier are in progress; verify under a fresh full CI before marking complete.
 **Decision:** Keep AndroidX Media3, its controls/tracks, and one SAF-only `ContentDataSource.Factory` for video and subtitle sources. Use pinned NextLib `media3ext` 1.11.1-0.19.0 at commit `539411ccb4740251252a2cc8896c6579d0c43c3d`. Platform MediaCodec remains first, with FFmpeg/dav1d fallback. Do not claim universal format support.
 **Reason and constraints:** Software decoding may increase CPU, battery and heat. NextLib is built from reviewed pinned source; the generated FFmpeg 9.0.3 build disables network protocols and enables only local `file`/`pipe`. GPL-3.0 and native third-party notices must remain packaged. The final native four-ABI APK size must be measured. No Android Internet permission is allowed.
+
+**CI #331 finding:** The pinned native AVI extractor emits `video/mp4v-es` for `AV_CODEC_ID_MPEG4`, but upstream `FfmpegLibrary.getCodecName()` did not map it, so the forced FFmpeg renderer rejected the otherwise enabled MPEG-4 decoder. Keep the source submodule pinned/pristine; Gradle applies the exact mapping to the content-addressed generated copy. Android test/source-map verification is pending CI #335. Upstream report: https://github.com/anilbeesetti/nextlib/issues/110.
 
 ### D-043 — Route legacy local containers through the local FFmpeg extractor (2026-11-29)
 **Decision:** Keep Media3's standard source factory for ordinary containers. Select NextLib `FfmpegMediaSourceFactory` only for SAF items explicitly labeled AVI/DIVX/ASF/WMV/FLV by MIME; pass it the same `ContentDataSource.Factory`. Never provide a network-capable data source.

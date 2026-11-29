@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 import unittest
 
-from verify_nextlib_source import validate_setup_script
+from verify_nextlib_source import validate_legacy_video_codec_mapping, validate_setup_script
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -55,13 +55,20 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             "The patch anchor must match the exact pinned upstream script",
         )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
-        self.assertIn('brrplayer-nextlib-policy-v3-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders', settings)
+        self.assertIn('brrplayer-nextlib-policy-v4-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime', settings)
+        self.assertIn('case \\"video/mp4v-es\\" -> \\"mpeg4\\";', settings)
+        self.assertIn('case MimeTypes.VIDEO_MPEG -> \\"mpegvideo\\";', settings)
+        self.assertIn('NextLib MPEG-4 MIME patch expected one exact codec-map anchor', settings)
         self.assertIn('"agp = \\"9.5.1\\""', settings)
         self.assertIn('versionsCatalog.replace(upstreamAgpLine, "agp = \\"$rootAgpVersion\\"")', settings)
         self.assertIn('implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")', app_build)
         self.assertEqual(workflow.count("submodules: recursive"), 2)
         self.assertEqual(workflow.count("Install Android SDK package CLI required by NextLib's source build"), 2)
         self.assertEqual(workflow.count("meson==1.12.0"), 2)
+        self.assertIn(
+            ".gradle/nextlib-patched/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java",
+            workflow,
+        )
         self.assertIn('agp = "9.5.1"', upstream_versions)
         self.assertIn("Set up Gradle 9.6.0", workflow)
         self.assertEqual(workflow.count("gradle-version: '9.6.0'"), 2)
@@ -124,6 +131,24 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "local decoder allowlist is missing"):
                 validate_setup_script(path)
+
+    def test_mpeg4_part2_ffmpeg_renderer_mapping_is_required(self):
+        upstream = ROOT / "vendor/nextlib/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java"
+        upstream_source = upstream.read_text(encoding="utf-8")
+        anchor = 'case MimeTypes.VIDEO_MPEG -> "mpegvideo";'
+        self.assertEqual(upstream_source.count(anchor), 1)
+        patched_source = upstream_source.replace(
+            anchor,
+            'case "video/mp4v-es" -> "mpeg4";\n      ' + anchor,
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = pathlib.Path(temporary_directory) / "FfmpegLibrary.java"
+            path.write_text(patched_source, encoding="utf-8")
+            validate_legacy_video_codec_mapping(path)
+
+            path.write_text('case MimeTypes.VIDEO_MPEG -> "mpegvideo";\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must map MPEG-4 Part 2"):
+                validate_legacy_video_codec_mapping(path)
 
     def test_legacy_avi_fixture_reaches_ffmpeg_through_local_saf_content(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")

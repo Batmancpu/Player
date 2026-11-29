@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v3-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v4-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -124,6 +124,28 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
     }
     versionsCatalog = versionsCatalog.replace(upstreamAgpLine, "agp = \"$rootAgpVersion\"")
     nextlibVersionsCatalog.writeText(versionsCatalog)
+
+    // FFmpeg's AVI demuxer reports Xvid/MPEG-4 Part 2 as video/mp4v-es.
+    // The pinned NextLib build already includes FFmpeg's mpeg4 decoder, but
+    // its Media3 renderer map omitted this MIME type, making the track
+    // unsupported and silently ending playback. Keep the upstream checkout
+    // pristine and apply this exact, reviewable compatibility mapping only to
+    // the content-addressed build copy.
+    val ffmpegLibrary = File(
+        nextlibBuild,
+        "media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java",
+    )
+    if (!ffmpegLibrary.isFile) throw GradleException("Pinned NextLib FFmpeg codec map is missing")
+    val codecAnchor = "case MimeTypes.VIDEO_MPEG -> \"mpegvideo\";"
+    val codecMatches = Regex(Regex.escape(codecAnchor)).findAll(ffmpegLibrary.readText()).count()
+    if (codecMatches != 1) {
+        throw GradleException("NextLib MPEG-4 MIME patch expected one exact codec-map anchor; found $codecMatches")
+    }
+    val ffmpegLibrarySource = ffmpegLibrary.readText().replace(
+        codecAnchor,
+        "case \"video/mp4v-es\" -> \"mpeg4\";\n      $codecAnchor",
+    )
+    ffmpegLibrary.writeText(ffmpegLibrarySource)
 
     setupScript.writeText(setup)
     nextlibMarker.writeText(nextlibSignature)

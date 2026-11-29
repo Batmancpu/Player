@@ -155,6 +155,7 @@ jobs:
           .gradle/nextlib-patched/ffmpeg/setup.sh
           .gradle/nextlib-patched/gradle/libs.versions.toml
           build.gradle.kts
+          .gradle/nextlib-patched/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
 
       - name: Report release-like benchmark APK size
         shell: bash
