@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private val mutablePlayback = MutableStateFlow(LocalPlaybackState())
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
+    private var playbackSelectionJob: Job? = null
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
     private val mutableHiddenLibrary = MutableStateFlow(HiddenLibraryState())
@@ -134,9 +136,10 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         val selected = folder.value.folder ?: return
         val libraryMedia = session.state.value.media
         if (session.state.value.tree != selected.tree) return
+        playbackSelectionJob?.cancel()
         val ticket = ++playbackGeneration
         mutablePlayback.value = LocalPlaybackState(loading = true)
-        viewModelScope.launch {
+        playbackSelectionJob = viewModelScope.launch {
             try {
                 val selection = resolveLocalPlaybackSelection(documentId, libraryMedia)
                 if (selection == null) {
@@ -165,6 +168,8 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 if (ticket == playbackGeneration) mutablePlayback.value = LocalPlaybackState(failed = true)
+            } finally {
+                if (ticket == playbackGeneration) playbackSelectionJob = null
             }
         }
     }
@@ -196,6 +201,8 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
 
     fun closePlayback() {
         playbackGeneration++
+        playbackSelectionJob?.cancel()
+        playbackSelectionJob = null
         mutablePlayback.value = LocalPlaybackState()
     }
 

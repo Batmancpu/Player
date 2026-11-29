@@ -5,15 +5,15 @@
 ## Live repository and release state
 
 - Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and permanent signer; legacy `com.batmancpu.player` remains separate.
-- Remote `main` is `358c450752f60d2fb244402c209e36566c6c5691`. CI #337 (`46244244263`) passed Android 15 and R8 launch/screenshots; its secondary build/privacy/schema job remains in progress. Refreshed `catalogue-glass-on.png` was reviewed and contains the rendered catalogue.
-- CI #339 was superseded/cancelled. CI #340 (`46246469920`, commit `358c450`) is pending in GitHub Actions concurrency and includes the Room v6 reversible hide/restore feature. The v6 schema artifact has not been checked in yet; no claim of feature CI success.
-- The current local playback selection change moves large-list video identity, same-parent caption matching and episode-neighbor parsing/sorting from the UI thread to cancellable `Dispatchers.Default` work. Static verification passed Python 65/65, 22 XML, Python compilation and `git diff --check`. Kotlin/JVM/Android verification is pending; this source/docs update is not yet on remote main.
+- This main update follows `c757a9def907eae9a1f84bf29a82cde190dadd97`, which includes the background playback-selection update. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. Refreshed `catalogue-glass-on.png` was reviewed and contains the rendered catalogue.
+- CI #339 was superseded/cancelled. CI #340 (`46246469920`, commit `358c450`) is actively running Android Room/cursor tests for reversible hide/restore. CI #341 (`46248117685`, commit `c757a9d`) is queued for playback selection. Room v6 and its exported schema remain unverified.
+- Playback identity lookup, same-parent caption matching and episode-neighbor parsing/sorting now run on cancellable `Dispatchers.Default` work. Follow-up review found stale selections were not actively canceled. This main update retains/cancels the selection `Job` on new requests and playback close (also used for folder switching), with static regression assertions. CI has not verified it yet. Do not count the prior 65 Python checks as covering this edit.
 - No new Release APK has been made. Continue remaining playback/caption/accessibility and privacy/security/license/efficiency review before the one higher-version signed APK. CPH2531 behavior, visuals, codec range, thermals, battery, frame timing and acceptance are unverified.
 
 ## Exact next actions
 
-1. Monitor #337 and wait for #340 to start or finish; then push the playback selection source/tests and current handoff records to main without canceling the queued feature run.
-2. Inspect the first complete run containing Room v6, playback selection and current code: Android compilation/instrumentation, generated v6 schema, R8 launch/screenshot, JVM, privacy/offline, license, ABI and size. Fix concrete failures and commit the exact exported v6 snapshot.
+1. Confirm the current `main` commit contains the playback-selection cancellation fix and canonical records. Monitor #340 and the fresh full run triggered by this update.
+2. Inspect the run containing Room v6 and playback selection: Android compilation/instrumentation, generated v6 schema, R8 launch/screenshot, JVM, privacy/offline, license, ABI and size. Fix concrete failures and commit the exact exported v6 snapshot.
 3. Continue the integrated player/catalogue review and final privacy/security/license/size/efficiency checks; publish one signed higher-version APK only when complete. Do not claim OPPO acceptance or measured performance without actual CPH2531 evidence.
 
 ## Fixed product and release boundaries
@@ -101,3 +101,8 @@ CI #289 (`46181858335`, `9a234e1`) compiled and passed 56/57 Android 15 tests; t
 
 ### CI #290 follow-up — series sheet scrolling
 The corrected Home test passed in CI #290 (`46182772558`, `58d729c`), but one series-details test still failed: a broad test swipe dismissed its modal before Season 2 Episode 1 appeared; 56/57 Android 15 tests passed. The test now enters Shows first and scrolls only the modal accessibility list under the drag handle. This changes test behavior only. Run full CI after publishing it. No APK. Then continue provider/code/Room residue removal without affecting indexed local files or resume state.
+
+
+## Immediate continuation
+
+Push the playback-selection cancellation follow-up plus AGENTS/development/handoff records on `main` after checking the current ref is still c757a9d. Inspect its full Actions run alongside CI #340. After Room v6 succeeds, inspect and check in only the exact generated Room v6 schema and update schema-set validation to v1–v6. Continue resolving CI failures and the integrated player/privacy/license/size review. Do not publish a batch APK; prepare one final signed candidate after the work is complete. Physical-device OPPO acceptance/performance remain pending and must be reported as such.

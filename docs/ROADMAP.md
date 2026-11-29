@@ -7,9 +7,9 @@
 - Privacy: one persisted read-only local SAF tree, disabled backup, no Internet permission, metadata/subtitle provider, credentials, telemetry, advertising, cloud or backend.
 - The user wants one integrated signed APK only after the full app and final efficiency review; normal CI APKs stay internal.
 - Latest signed Release: v0.1.272 / versionCode 272.
-- CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) passed its Android 15 and R8/screenshot job; its secondary verification job remains in progress. The refreshed Glass-on capture was inspected and renders the catalogue.
-- The Room v6 hide/restore commits are on main. CI #339 was superseded/cancelled; CI #340 (`46246469920`, head `358c450`) is pending in the Actions queue. The v6 schema artifact and Room/Kotlin verification remain pending; this main update starts a new full run containing the hide/restore source plus the playback-selection change.
-- A local follow-up moves indexed video selection, same-parent subtitle matching and episode-neighbor parsing/sorting to cancellable `Dispatchers.Default`. Static Python 65/65, XML 22/22, Python compile and diff hygiene pass; Kotlin/JVM/Android CI is pending and the change is not yet pushed.
+- CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on capture was inspected and renders the catalogue.
+- The Room v6 hide/restore commits are on main. CI #339 was superseded/cancelled; CI #340 (`46246469920`, head `358c450`) is actively running Android Room/cursor tests; #341 (`46248117685`, head `c757a9d`) was queued for the first playback-selection implementation. The cancellation follow-up in this main update prevents obsolete selection work from continuing after a different title is opened or playback closes. A full CI run for this update must verify it together with Room v6; the generated schema artifact remains pending.
+- Playback identity selection, same-parent subtitle matching and episode-neighbor parsing/sorting run on cancellable `Dispatchers.Default`. The prior local Python 65/65, XML 22/22, Python compile and diff checks predate the cancellation-contract addition; this cancellation update awaits Kotlin/JVM/Android CI.
 - No Release APK from this batch. CPH2531 display/playback, codecs, frame timing, thermals, battery and acceptance are not claimed.
 
 ## Phase status
@@ -23,7 +23,7 @@
 
 ## Exact next engineering actions
 
-1. Finish CI #337 verification. Then inspect #339/#340 for Room v6, full tests and schema, and repair any findings.
+1. Inspect #340 and the newest full Actions run for Room v6, playback cancellation, Android screenshots, schema, offline/privacy/license/ABI/size checks; repair concrete findings and check in schema v6.
 2. Continue integrated player/caption/accessibility, privacy/security/license, package size and efficiency review.
 3. Publish exactly one higher-version signed APK at the final gate. Keep device acceptance and performance evidence pending until actual CPH2531 results exist.
 
@@ -301,3 +301,8 @@ The thumbnail production source compiled in CI #296 (`46190605360`, `687ed71`), 
 
 ### 2026-11-28 — Subtitle timing and clean artwork-test retry prepared
 The current uncommitted player batch adds a local ±10-second subtitle delay control in 100-ms increments, reset with caption size/position. The player wraps the pinned Media3 text parser factory and changes cue timestamps without touching subtitle payloads; adjusting a value reparses the current SAF item at the same playback position and restores play intent. Seek bounds are shifted, and negative delay requests pre-seek cues so subtitles spanning a seek point can still render. Added pure parser/timing tests, persisted-setting and accessible-control tests, and a synthetic local SRT playback assertion. CI #296's production compile passed but Android test discovery failed because the video-art JUnit fixture returned Boolean; its `runBlocking<Unit>` correction is included. Local Python checks pass 30/30, 21 resource XML files parse and whitespace is clean. Kotlin/Android checks await CI; no APK. Next: commit/push this integrated batch to `main`, run every CI gate, fix actual failures and inspect screenshots before proceeding to the remaining Glass/accessibility/performance backlog. OPPO acceptance/performance are still unmeasured.
+
+
+## 2026-11-29 — Playback selection cancellation follow-up
+
+A source review after moving large-catalogue selection to a worker found cancellation was cooperative inside the selection loop but not requested when the user tapped a different title or closed playback. The prepared ViewModel change explicitly cancels the previous job on a new request and clears/cancels it on close; folder switches already use closePlayback. The static contract covers those call sites. CI #337 passed; #340 was actively testing Room v6; #341 was queued for the prior selection implementation. The prepared follow-up and its cancellation assertions await a fresh CI run. No APK or CPH2531 result. Next: inspect all CI for this update and the exact generated Room v6 schema, then continue the single final-candidate quality pass.

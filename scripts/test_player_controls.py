@@ -35,6 +35,9 @@ class PlayerControlAccessibilityTest(unittest.TestCase):
         self.assertIn("withContext(Dispatchers.Default)", selection)
         self.assertIn("context.ensureActive()", selection)
         self.assertIn("checkActive()", selection)
+        self.assertIn("playbackSelectionJob?.cancel()", playback_request)
+        close = view_model.split("fun closePlayback()", 1)[1].split("fun restoreFolder", 1)[0]
+        self.assertIn("playbackSelectionJob?.cancel()", close)
 
 
 if __name__ == "__main__":
