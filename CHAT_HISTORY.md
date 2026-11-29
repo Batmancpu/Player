@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — CI #319 reproduces speed-menu timer race
+- CI #319 (`46215777690`, commit `ff6e86d`) ran 36 Android 15 tests; 35 passed. The failing playback journey's after-idle screenshot shows the speed popup and player title chrome both gone. The prior repair's delayed check read values captured by the old `LaunchedEffect`; it did not read the latest popup state.
+- Updated the timer guard to use `rememberUpdatedState` for the current hide predicate. Static/Kotlin verification and push are pending. No APK. Next: run source checks, push with context, verify a full CI run, then continue the pinned offline decoder assessment before the single integrated signed release. CPH2531 acceptance/performance remain unverified.
+
 ## 2026-11-29 — CI #318 exposed speed-popup auto-hide regression
 - CI #318 (`46214655320`, commit `a9d61e7d8ba657faf01ba2ec116b5742ee9e5c3a`) compiled production and ran 36 Android 15 tests; 35 passed. Its real playback journey showed that opening speed did not stop chrome from hiding after the 2.5-second idle timeout. The existing callback/state approach was insufficient.
 - Local fix makes `PlayerSpeedButton` controlled by its parent's expansion state, restores/pins chrome when opened, and rechecks current conditions after the timer to cover a timeout/open race. Updated component preview test to provide the controlled state; added a post-idle screenshot and changed regression assertion order to identify popup dismissal distinctly.

@@ -97,6 +97,10 @@ internal fun LocalPlayerScreen(
     var captionBottomPadding by remember(target.uri) { mutableFloatStateOf(uiSettings.captionBottomPadding()) }
     var captionDelayMs by remember(target.uri) { mutableIntStateOf(uiSettings.captionDelayMs()) }
     val subtitleDelay = remember(target.uri) { LocalSubtitleDelay(uiSettings.captionDelayMs()) }
+    val shouldAutoHideControls by rememberUpdatedState(
+        controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
+            !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN,
+    )
     val player = remember(target.uri) {
         createLocalPlayer(context, subtitleDelay).apply {
             setMediaItem(createLocalMediaItem(target))
@@ -201,16 +205,12 @@ internal fun LocalPlayerScreen(
         copyVideoFrameForGlass(surface)?.let(playerBackdrop::showStill)
     }
     LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing, captionSettingsVisible, trackPickerType, speedMenuExpanded, chromeInteractionEpoch) {
-        if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
-            !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN
-        ) {
+        if (shouldAutoHideControls) {
             delay(PLAYER_CHROME_AUTO_HIDE_MS)
-            // Recheck current state after the delay. A popup can open at the same
-            // time the previous idle timer expires, before its cancellation is
-            // observed by the composition.
-            if (controlsVisible && isPlaying && !isScrubbing && !captionSettingsVisible &&
-                !speedMenuExpanded && trackPickerType == C.TRACK_TYPE_UNKNOWN
-            ) {
+            // The coroutine's captured values may already be stale while
+            // Compose is cancelling/restarting an idle timer. Read live state
+            // so a newly opened popup or sheet cannot be hidden by the old job.
+            if (shouldAutoHideControls) {
                 controlsVisible = false
             }
         }

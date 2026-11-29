@@ -2,6 +2,10 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — CI #319 exposed a stale auto-hide guard
+
+Commit `ff6e86d` compiled, but CI #319 (`46215777690`) ran 36 Android 15 tests and failed the same speed-popup journey at its post-idle header assertion. The artifact's `player-speed-menu-after-idle-glass.png` confirms both the popup and title chrome disappeared. Although the prior repair rechecked conditions after the timer, the coroutine read values captured when it launched; those values could be stale while Compose cancelled/restarted the effect. Added `shouldAutoHideControls` through `rememberUpdatedState` and re-read that live predicate after the delay. Local static verification now passes 40/40 Python contracts, all 22 Android XML parses and `git diff --check`; this workspace has no Gradle/Android SDK. CI skipped minified startup, JVM, Room and privacy jobs after instrumentation failed. No APK. Next: commit/push this fix plus context, verify H-064 in full CI, and continue the offline playback-engine/license/size review.
+
 ## 2026-11-29 — CI #318 found active-player speed popup auto-hide bug
 
 CI #318 (`46214655320`, source `a9d61e7d8ba657faf01ba2ec116b5742ee9e5c3a`) compiled production and ran 36 Android 15 tests; 35 passed. `playerOverlayFollowsTransportControllerVisibility` failed after opening the playback-speed menu, waiting three seconds and finding the title chrome hidden. This confirms H-064 was a real behavior defect. The uploaded screenshot shows the popup at opening; no after-idle capture existed, and the R8/JVM/schema/privacy job was skipped.
