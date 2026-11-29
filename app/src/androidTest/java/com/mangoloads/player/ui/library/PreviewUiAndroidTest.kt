@@ -74,9 +74,10 @@ class PreviewUiAndroidTest {
             if (entries.size >= 60 || depth > 14) return
             val label = node.text?.toString()?.take(80)
             val description = node.contentDescription?.toString()?.take(80)
-            if (!label.isNullOrBlank() || !description.isNullOrBlank()) {
+            val pane = node.paneTitle?.toString()?.take(80)
+            if (!label.isNullOrBlank() || !description.isNullOrBlank() || !pane.isNullOrBlank() || node.isScrollable) {
                 val bounds = Rect().also(node::getBoundsInScreen)
-                entries += "${node.className}[text=$label, description=$description, bounds=$bounds, selected=${node.isSelected}, checkable=${node.isCheckable}, checked=${node.isChecked}, state=${node.stateDescription}, scrollable=${node.isScrollable}]"
+                entries += "${node.className}[text=$label, description=$description, pane=$pane, bounds=$bounds, selected=${node.isSelected}, checkable=${node.isCheckable}, checked=${node.isChecked}, state=${node.stateDescription}, scrollable=${node.isScrollable}]"
             }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
@@ -332,9 +333,9 @@ class PreviewUiAndroidTest {
     private fun revealByScrolling(value: String): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
-            val moved = scrollForwardWithinModalSheet() || swipeUpFromVisibleSheetText()
+            val moved = scrollForwardWithinModalSheet()
             assertTrue(
-                "The open details sheet must scroll inside its safe content area to reveal $value; ${activeWindowSummary()}",
+                "The accessibility details pane must expose forward scrolling to reveal $value; ${activeWindowSummary()}",
                 moved,
             )
             SystemClock.sleep(150)
@@ -343,21 +344,19 @@ class PreviewUiAndroidTest {
     }
 
     private fun scrollForwardWithinModalSheet(): Boolean {
-        val handleBounds = Rect()
-        find { it.contentDescription?.toString() == "Drag handle" }?.getBoundsInScreen(handleBounds)
-        if (handleBounds.isEmpty) return false
         val root = automation.rootInActiveWindow ?: return false
         val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
-        fun visit(node: AccessibilityNodeInfo) {
+        fun visit(node: AccessibilityNodeInfo, insideDetailsPane: Boolean) {
+            val inDetailsPane = insideDetailsPane || !node.paneTitle.isNullOrBlank()
             val bounds = Rect().also(node::getBoundsInScreen)
-            if (node.isScrollable && bounds.height() > 0 && bounds.top >= handleBounds.top &&
+            if (inDetailsPane && node.isScrollable && bounds.height() > 0 &&
                 node.actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id }
             ) {
                 scrollableNodes += bounds.width() * bounds.height() to node
             }
-            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+            for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, inDetailsPane) }
         }
-        visit(root)
+        visit(root, insideDetailsPane = false)
         return scrollableNodes.minByOrNull { it.first }?.second
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
@@ -779,6 +778,10 @@ class PreviewUiAndroidTest {
             })
             clickTitleCard("Aurora")
             text("Play video") // Unique details-sheet control; avoids matching the Home shelf title.
+            val expectedPaneTitle = context.getString(R.string.catalogue_detail_pane_title, "Aurora")
+            assertTrue("Details exposes its title as an accessible pane", awaitCondition(2_000) {
+                find { it.paneTitle?.toString() == expectedPaneTitle } != null
+            })
             revealByScrolling("Hide from brrPlayer")
             click(text("Hide from brrPlayer"))
             text("Hide this title?")

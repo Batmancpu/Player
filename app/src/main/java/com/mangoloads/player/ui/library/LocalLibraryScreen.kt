@@ -33,6 +33,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
@@ -354,6 +355,7 @@ internal fun LocalLibraryContent(
         LaunchedEffect(folder.tree, selected.key) {
             detailBackdrop = localArtworkResolver?.findBackdrop(selected)
         }
+        val detailsPaneTitle = stringResource(R.string.catalogue_detail_pane_title, selected.title)
         val detailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { selectedKey = null },
@@ -361,7 +363,7 @@ internal fun LocalLibraryContent(
             containerColor = PlayerPalette.surface,
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().semantics { paneTitle = detailsPaneTitle },
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

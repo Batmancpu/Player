@@ -2,6 +2,13 @@
 
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 
+## 2026-11-29 — H-081: Details swipe dismisses the synthetic hide-title test
+
+- **Evidence:** CI #344 (`46250836504`) ran 47 Android 15 tests; 46 passed. The corrected test opened the Movies title details, then its generic swipe fallback dismissed the sheet before it could click “Hide from brrPlayer.” The final accessibility snapshot showed the underlying catalogue and no clickable hide action.
+- **Root cause and confidence:** High for the test helper, no confirmed product defect. When it cannot identify the details scroll container, the helper anchors a gesture to arbitrary visible text; Android/Compose may interpret that gesture outside the modal content and close the sheet.
+- **Fix:** Add a descriptive accessibility pane title to the details LazyColumn. Assert that title in the synthetic test, advance the pane's forward-scroll accessibility action only, and include pane/scrollable nodes in failure summaries. Remove the gesture fallback from details scrolling; other separately targeted gesture tests remain unchanged.
+- **Status:** Committed on main in the pane semantics batch; full CI pending. Verify details scroll, hide confirmation/dismissal, restore, lifecycle, privacy and Room v6 before declaring fixed. No claim of OPPO behavior or performance.
+
 ## 2026-11-29 — H-069: NextLib rejects Xvid/MPEG-4 Part 2 tracks
 - **Evidence:** Android 15 CI #331 (`46232874243`, source `54d2635`) compiled and ran 39 tests; 38 passed. The synthetic local SAF AVI test reached `STATE_ENDED`, reported no player exception, and never received a rendered frame or supported video track. Its earlier diagnostic was upgraded to capture player state on the application looper, ruling out the old test-thread race as the reported failure.
 - **Root cause and confidence:** High. The pinned NextLib native extractor maps FFmpeg `AV_CODEC_ID_MPEG4` to `video/mp4v-es` (`ffextractor.cpp`), and the FFmpeg build already enables the `mpeg4` decoder. The pinned `FfmpegLibrary.getCodecName()` renderer map has no `video/mp4v-es` case, so FFmpeg reports the extracted video unsupported. Upstream also has issue #110, “Dont work with MPEG4 (mp4v-es)”.

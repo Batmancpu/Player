@@ -6,12 +6,11 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## 2026-11-29 — Current remote verification state
 
-- The latest source update follows cancellation commit `4ccdea8` and corrected Movies-grid hide test commit `3c4969a`; main-only policy remains active.
-- CI #340 (`46246469920`) and #341 (`46248117685`) each ran 46/47 Android 15 tests; only the new hide-title navigation test failed. #341's diagnostic showed the Home shelf item was partly under the collapsed dock. The current test selects Movies, waits for selected semantics, opens the visible grid card and waits for the details-only Play control.
-- CI #343 (`46249842606`) completed with the expected hide-title test failure: it waited on the Home shelf title and never opened Details. CI #344 (`46250836504`) is in progress with the corrected Movies-grid journey. This commit adds the exact Room v6 JSON to the existing verifier log after all structural assertions; a fresh run will verify the logging change once the active run completes.
-- #340/#341 failed before the dependent verification job; Room v6 schema, privacy, license, ABI and size gates still need a full green run. The #342 cancellation-only run was canceled as a newer main push arrived.
-- Commit `4ccdea8` retains and cancels stale playback-selection work on new title requests and on close/folder change; both Kotlin and static contracts await complete CI.
-- No release APK is being made at this stage. Latest signed release remains v0.1.272. Next: inspect #344 and the follow-up CI, copy the exact validated Room v6 JSON into the repository only after the complete schema gate passes, then continue the integrated final audit. CPH2531 appearance/performance and acceptance remain pending real-device evidence.
+- The current batch follows playback-cancellation commit `4ccdea8`, the corrected Movies-grid route, and schema-log commit `9dcc2e5`; main-only policy remains active.
+- CI #343 (`46249842606`) failed because its hide-title test matched the Home shelf title. CI #344 (`46250836504`) ran 46/47 Android 15 tests; the corrected route opened details, but its generic swipe dismissed the sheet before the hide control was clicked. The failure snapshot showed the Movies catalogue, and no app bug is established.
+- This update gives the details LazyColumn a descriptive pane title, has the UI test scroll only the pane's accessibility scroll action, removes the ambiguous sheet swipe from this test helper, and includes pane/scroll nodes in failure snapshots. CI #345 (`46252459380`) is running the schema-log change on its prior test source; it does not include this pane update. The new full run after it must verify both.
+- The exact Room v6 JSON log is after all structural assertions, guarded by a Python ordering regression. Check in its exact output only after a full passing verifier. Schema, privacy, license, ABI and size gates remain unverified.
+- Playback selection cancellation is in `4ccdea8`; Kotlin and static contracts still need green CI. No APK; latest signed release remains v0.1.272. Next: inspect the run covering pane semantics, scrolling, cancellation and schema logging; then export/check in the validated v6 schema and continue final audit. CPH2531 appearance/performance and acceptance remain pending real-device evidence.
 
 
 

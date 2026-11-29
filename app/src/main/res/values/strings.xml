@@ -63,6 +63,7 @@
     <string name="catalogue_local_note">Titles, posters and backgrounds come only from your selected folder.</string>
     <string name="catalogue_on_device">On this device</string>
     <string name="catalogue_detail_artwork_description">Backdrop artwork for %1$s</string>
+    <string name="catalogue_detail_pane_title">Details for %1$s</string>
     <string name="catalogue_detail_placeholder_description">Title artwork for %1$s</string>
     <string name="catalogue_card_accessibility">%1$s, %2$s, %3$s</string>
     <string name="catalogue_card_movie">Movie</string>

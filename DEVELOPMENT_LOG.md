@@ -2,6 +2,15 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Expose the title-details pane to accessibility and deterministic scrolling
+
+CI #344 (`46250836504`, commit `3c4969a`) completed 46/47 Android 15 tests. The Movies-grid correction now opened Details successfully, but the test's gesture fallback could dismiss the modal before it clicked “Hide from brrPlayer”; the final synthetic accessibility snapshot showed the underlying catalogue. No production UI defect is established by this result.
+
+The details LazyColumn now has a descriptive `paneTitle` semantic naming the selected title. The test asserts that pane is exposed and advances only its accessibility scroll action; it no longer sends a generic swipe when locating details actions. Failure snapshots now include pane and scrollable nodes, making future provider/layout issues easier to diagnose. This improves screen-reader context and avoids unreliable test gestures. Media behavior, permissions, playback and privacy boundaries are unchanged.
+
+CI #345 (`46252459380`) is running the parent before this change; it contains the schema log but not the pane fix. The follow-up full run must verify this pane plus playback cancellation and the complete test/privacy/license/size gates. No APK; v0.1.272 remains latest. Next: inspect that full run and copy the exact validated KSP v6 JSON only after all gates pass.
+
+
 ## 2026-11-29 — Move playback selection off main and cancel obsolete requests
 
 Source review found that opening a title synchronously searched the indexed media list, parsed and sorted recognized episodes for previous/next actions, and matched adjacent caption files before playback work began. These O(n) / O(n log n) operations could stall a large library at the primary Play action.

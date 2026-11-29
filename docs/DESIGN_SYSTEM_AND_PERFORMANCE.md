@@ -24,7 +24,7 @@ The current screen-by-screen Apple TV reference audit (including the iOS 27 scre
 | Hero and movie/TV poster shelves | **No Glass** over poster/backdrop images; crisp artwork and restrained gradient | Stable lazy scrolling; image quality and text contrast | 3 |
 | Floating bottom navigation | Small bounded source-backed Glass groups with selected state | Press, focus, active indicator, possible hide-on-scroll only if performant; opaque fallback | 3 plain → 6 Glass |
 | Search pill / sort / filter | One compact Glass functional bar/sheet | Real accessible editing, keyboard and IME-safe layout; no blur on results | 3 plain → 6 Glass |
-| Movie/show details | Glass Play, More, season/filter controls only | Non-glass artwork; accessibility; no stacked glass layers | 3 plain → 6 Glass |
+| Movie/show details | Glass Play, More, season/filter controls only | Non-glass artwork; descriptive accessibility pane title, reachable scroll/action semantics, ordered focus; no stacked glass layers | 3 plain → 6 Glass |
 | Mini-player and transport chrome | Glass only on bounded toolbar/controls if video composition supports it | Auto-hide, captions remain readable, solid fallback over `SurfaceView` | 4 plain → 6 Glass |
 | Seek slider | Refined monochrome track and **Glass thumb only when pressed/focused/dragged** (implemented in current source) | Real continuous value, times, exact seek release, large drag target, TalkBack; opaque and reduced-motion fallback | 4 plain → 6 Glass |
 | Caption size, position and delay sliders | Same active-only thumb material and monochrome track (implemented in current source) | Fine control, reset/default, numeric/accessible values, effects-off fallback | 5 plain → 6 Glass |
