@@ -4,17 +4,16 @@
 
 ## Live repository and release state
 
-- The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package com.mangoloads.player and its permanent signer; legacy com.batmancpu.player remains separate.
-- Main is at `eced3df` (`perf(build): trim native APK architectures`). CI #336 (`46240237819`) passed all 39 Android 15 instrumentation tests, R8 optimized launch/screenshots, build/offline-policy, ABI, manifest and native-license gates; its second verification job remains at Room schema export/validation. No Room code/schema changed in the new local patch, which is pushed for full verification in #337 while #336 finishes. Screenshot review found the first Glass-on capture is only the activity background because the test requests it before the initial Compose frame. The Glass-off and settled dock/catalogue captures show the interface.
-- The current local patch waits for the catalogue title before that initial capture and creates one shared allowlist for indexed video containers and playable subtitle sidecars. It fixes ASF/DivX filename parsing and excludes ambiguous `.sub`/`.idx` documents until paired subtitle handling is implemented. Python 63/63, XML 22/22 and `git diff --check` pass; Kotlin/Android verification is pending the next CI. No Release APK was signed or published by #336.
-- The arm64 Release packaging, benchmark ABI/size checks and selected-Glass contrast still need the complete verification job and screenshot review. No final APK has been produced from the integrated batch. Continue the remaining catalogue management, playback/caption, accessibility, security/license and efficiency work, then publish one higher-version signed APK at the end. Actual CPH2531 appearance, performance, thermals, battery, frame times and acceptance cannot be inferred from CI.
+- The latest signed Release remains brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and the permanent signer; legacy `com.batmancpu.player` remains separate.
+- Main is at `648f0c8bf8d87fa568185b82ae44e19054cdba25` (`fix(media): align local file handling and screenshot capture`). CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 app launch/screenshots, unit/app/benchmark builds, offline/privacy/license/ABI gates and Room v1–v5 validation. CI #337 (`46244244263`) is running the pushed screenshot synchronization and shared media file-type changes.
+- Commit `648f0c8` centralizes indexed video extensions, legacy MIME routing and playable subtitle types; it strips ASF/DivX title suffixes, excludes unsupported `.sub`/`.idx` sidecars, and waits for the catalogue title before taking the first Glass-on screenshot. Local checks pass Python 63/63, XML 22/22, Python compilation and `git diff --check`; Android/Kotlin verification and screenshot review await #337. No Release APK from this batch.
+- Continue reversible per-title hide/restore with Player-owned state only; no source media deletion or mutation. Then complete remaining catalogue/player/caption/accessibility/privacy/license/size/efficiency review. Publish one higher-version signed APK only after integrated checks pass. CPH2531 visual, SAF-provider, codec, frame-time, thermal/battery and acceptance evidence remains pending.
 
 ## Exact next actions
 
-1. Inspect CI #336's Room export result and full CI #337 for the now-pushed media-file consistency and first-frame screenshot synchronization fix; inspect refreshed screenshots and repair any failure.
-2. Add reversible per-title hide/restore management without source-file deletion, then continue reliability, catalogue, caption/player, accessibility, dependency, privacy and license review.
-3. After integrated feature work and all final checks pass, publish one higher-version signed APK and verify package, permanent certificate, hash, manifest, notices, size and launch. Send its URL and concise CPH2531 checklist; record handset acceptance/performance only from the user's actual report.
-
+1. Inspect CI #337 Android, verification and screenshot artifact; fix any Kotlin/runtime/genuine visual-test failure.
+2. Add Room-backed reversible movie/show hide and restore. Prove retention across successful rescan, restore, stale-file pruning, tree isolation and forget/reset; keep source files and resume points unchanged.
+3. Finish integrated playback/caption/accessibility, privacy/security/license and efficiency audits. Build/publish one signed higher-version APK after full CI and signing/manifest/size verification; provide the install link and short phone checklist.
 
 
 ## Fixed product and release boundaries

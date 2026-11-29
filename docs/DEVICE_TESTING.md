@@ -2,7 +2,7 @@
 
 This file separates automated build evidence from real-device evidence.
 
-**Current status (2026-11-29):** The latest signed Release is v0.1.272. CI #335 (`46235650745`) verified synthetic Android 15 Xvid AVI first-frame and local SRT playback plus release-like verification gates. CI #336 passed 39 Android 15 tests, optimized launch/screenshots, ABI, offline, manifest and native-license gates; Room schema export/validation is the remaining step. Its first Glass-on capture was blank due to a first-frame race; the local fix waits for the catalogue title before capture. The current file-type/screenshot patch has local Python 63/63, XML 22/22 and diff-check evidence; Kotlin CI is pending. The only user handset report available is for legacy Player v0.1.79; do not treat it as brrPlayer acceptance. No CPH2531 performance results exist.
+**Current status (2026-11-29):** The latest signed Release is v0.1.272. CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, app/unit/benchmark builds, privacy/offline/license/ABI checks and Room v1–v5. Commit `648f0c8bf8d87fa568185b82ae44e19054cdba25` is on `main`; CI #337 (`46244244263`) is running the first-frame screenshot and shared file-type/MIME fixes. Local Python 63/63, XML 22/22 and diff hygiene pass; Android/Kotlin evidence and refreshed capture await #337. The only user handset report is for legacy v0.1.79, not this brrPlayer identity. No CPH2531 performance, visual acceptance or phase acceptance is claimed.
 
 ## Target device
 - OPPO Reno10 5G, model CPH2531.

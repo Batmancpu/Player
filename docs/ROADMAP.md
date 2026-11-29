@@ -3,13 +3,12 @@
 
 ## Current product and release state
 
-- Product: brrPlayer, package com.mangoloads.player. Keep the permanent signing certificate and increasing versionCode; legacy com.batmancpu.player remains a separate install.
-- Privacy: completely local, exactly one persisted read-only SAF tree, no INTERNET permission, remote metadata/subtitle services, credentials, telemetry, ads, cloud/backend or backup.
-- User preference: keep working autonomously on main, with no interim Release APK at each small change. Publish one higher-version signed APK after the integrated scope and final security, license, privacy, size and efficiency gates pass.
-- Latest signed Release: v0.1.272 / versionCode 272. The Xvid AVI renderer-map correction is on main at 43037cf.
-- CI #335 (run 46235650745) passed Android 15 Xvid first-frame and selected same-tree SRT tests, optimized launch/screenshots, unit/app/benchmark assembly, offline policy, native notices, privacy/identity and Room v1-v5 verification. Signing/publication were skipped. Its four-ABI release-like APK measured 71,148,087 bytes.
-- CI #336 (`46240237819`) passed all 39 Android 15 instrumentation tests, optimized launch/screenshots, ABI, offline, manifest and native-license gates; Room schema export/validation is the remaining step. Visual review found its first Glass-on image was captured before Compose rendered. A local test fix now waits for the catalogue title. The same uncommitted patch centralizes video and subtitle file types, fixes ASF/DivX parsing and stops indexing ambiguous `.sub`/`.idx` sidecars. Python 63/63, XML 22/22 and diff checks pass; Kotlin verification awaits CI #337. The user-requested arm64 Release and arm64+x86_64 benchmark package checks are also in #336.
-- No APK from the current integrated batch has been signed or published. CPH2531 appearance, SAF-provider behavior, codec breadth beyond CI fixtures, frame timing, battery/thermal and acceptance remain unverified.
+- Product: brrPlayer, package `com.mangoloads.player`; preserve the permanent signing certificate and increasing versionCode. Legacy `com.batmancpu.player` remains a separate app.
+- Privacy: local-only, one persisted read-only SAF tree, no INTERNET permission, remote metadata/subtitle services, credentials, telemetry, ads, cloud/backend or backup.
+- The user requests one integrated signed APK after the app and final efficiency review; routine CI APKs remain unpublished test artifacts.
+- Latest signed Release: v0.1.272 / versionCode 272.
+- CI #336 (`46240237819`) fully passed 39 Android 15 instrumentation tests, R8 launch/screenshots, unit/app/benchmark builds, offline/privacy/license/ABI checks and Room v1–v5 validation. Commit `648f0c8bf8d87fa568185b82ae44e19054cdba25` is on `main`; CI #337 (`46244244263`) is verifying unified file-type and MIME handling plus the initial Glass screenshot wait. Local Python 63/63, XML 22/22 and diff hygiene pass; Kotlin and refreshed screenshot remain pending #337.
+- No APK from the current integrated batch has been signed. CPH2531 UI, provider behavior, broad codec compatibility, frame timing, thermal/battery and acceptance are not claimed.
 
 ## Phase status
 
@@ -22,9 +21,9 @@
 
 ## Exact next engineering actions
 
-1. Commit/push the statically verified credential, Glass and ABI-packaging slice; inspect the dual-ABI benchmark package size, refreshed Glass screenshot, playback, privacy, notices and Room gates, and repair any failures.
-2. Continue reliability, catalogue, caption/player, accessibility, dependency, privacy and license review while the project remains in implementation.
-3. Only when integrated feature and efficiency checks are complete, publish one permanent-signer APK; verify its ABI, identity, hash, manifest, notices and exact size. Then provide its URL and concise OPPO checklist. Actual CPH2531 performance/acceptance remains evidence to collect, not a CI claim.
+1. Inspect complete CI #337 and its refreshed Glass-on capture; repair any actual failure.
+2. Implement and test Room-backed reversible per-title hide/restore without touching original media or erasing resume positions.
+3. Continue full integration, player/caption/accessibility, privacy/security/license and efficiency checks; publish exactly one higher-version signed APK at the final gate. Keep device acceptance/performance evidence pending until measured on CPH2531.
 
 ## Historical progress (entries below are retained for traceability; current policy is above)
 - CI #240 / 44978138086 passed 53/53 Android 15 tests plus unit/build/Room v1–v4/privacy gates. Manage-sheet navigation-inset/transition readiness and subtitle picker selection are verified in CI.
