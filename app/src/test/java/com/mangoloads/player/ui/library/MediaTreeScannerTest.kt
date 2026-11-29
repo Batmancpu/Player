@@ -63,6 +63,28 @@ class MediaTreeScannerTest {
     }
 
     @Test
+    fun recognizesLegacyContainerMimeTypesFromProviders() = runBlocking {
+        val types = LocalMediaFileTypes.legacyContainerMimeTypes.values.toSet()
+        val scanner = MediaTreeScanner(
+            listChildren = { TreeListing(types.mapIndexed { index, mime -> file("legacy-mime-$index", "recording-$index.unknown", mime) }) },
+            isWithinSelectedTree = { _, _ -> true },
+        )
+        val results = scanner.scan("root")
+        assertEquals(types.size, results.size)
+        assertTrue(results.all { it.kind == LocalMediaKind.VIDEO })
+    }
+
+    @Test
+    fun onlyIndexesSubtitleSidecarsWithVerifiedPlayableMimeTypes() = runBlocking {
+        val names = listOf("movie.SRT", "movie.vtt", "movie.ass", "movie.ssa", "movie.ttml", "movie.sub", "movie.idx")
+        val scanner = MediaTreeScanner(
+            listChildren = { TreeListing(names.mapIndexed { index, name -> file("sidecar-$index", name) }) },
+            isWithinSelectedTree = { _, _ -> true },
+        )
+        assertEquals(names.take(5), scanner.scan("root").map { it.displayName })
+    }
+
+    @Test
     fun doesNotVisitOrCollectOutOfTreeDocuments() = runBlocking {
         val inspected = mutableListOf<String>()
         val scanner = MediaTreeScanner(

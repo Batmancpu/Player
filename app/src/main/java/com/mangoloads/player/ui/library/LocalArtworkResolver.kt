@@ -89,7 +89,7 @@ internal object LocalArtworkMatcher {
 
     private fun isVideo(name: String, mime: String): Boolean =
         mime.startsWith("video/", ignoreCase = true) ||
-            name.substringAfterLast('.', "").lowercase() in setOf("mp4", "m4v", "mkv", "avi", "divx", "asf", "wmv", "flv", "mov", "webm", "ts", "m2ts")
+            LocalMediaFileTypes.extensionOf(name) in LocalMediaFileTypes.videoExtensions
 
     private fun normalized(name: String): String = name.substringBeforeLast('.', name)
         .lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")

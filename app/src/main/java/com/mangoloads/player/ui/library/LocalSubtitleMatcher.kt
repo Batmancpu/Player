@@ -8,7 +8,6 @@ import java.util.Locale
  * Document IDs remain opaque identities; filenames are compared only as display names.
  */
 internal object LocalSubtitleMatcher {
-    private val supportedExtensions = setOf("srt", "vtt", "ass", "ssa", "ttml")
     private val suffixFlags = setOf("forced", "sdh", "cc", "default")
     private val twoLetterLanguages = Locale.getISOLanguages().map(String::lowercase).toSet()
     private val threeLetterLanguages = Locale.getAvailableLocales().mapNotNull { locale ->
@@ -22,12 +21,12 @@ internal object LocalSubtitleMatcher {
     ): List<DiscoveredLocalMedia> {
         require(maxResults in 1..32)
         if (video.kind != LocalMediaKind.VIDEO || video.parentDocumentId.isBlank()) return emptyList()
-        val videoStem = normalizedStem(video.displayName, setOf("mp4", "m4v", "mkv", "avi", "divx", "asf", "mov", "webm", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "3g2"))
+        val videoStem = normalizedStem(video.displayName, LocalMediaFileTypes.videoExtensions)
             ?: return emptyList()
         return indexedMedia.asSequence()
             .filter { it.kind == LocalMediaKind.SUBTITLE && it.parentDocumentId == video.parentDocumentId }
             .mapNotNull { subtitle ->
-                val subtitleStem = normalizedStem(subtitle.displayName, supportedExtensions) ?: return@mapNotNull null
+                val subtitleStem = normalizedStem(subtitle.displayName, LocalMediaFileTypes.subtitleExtensions) ?: return@mapNotNull null
                 if (subtitleStem == videoStem || stripSubtitleSuffixes(subtitleStem) == videoStem) subtitle else null
             }
             .distinctBy { it.documentId }
@@ -38,7 +37,7 @@ internal object LocalSubtitleMatcher {
 
     private fun normalizedStem(name: String, extensions: Set<String>): String? {
         if (name.isBlank() || name.any { it == '/' || it == '\\' || it.isISOControl() }) return null
-        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val extension = LocalMediaFileTypes.extensionOf(name)
         if (extension !in extensions) return null
         val stem = name.dropLast(extension.length + 1).trim()
         if (stem.isBlank()) return null

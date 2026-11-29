@@ -107,23 +107,18 @@ internal class MediaTreeScanner(
     }
 }
 
-private val VIDEO_EXTENSIONS = setOf(
-    "mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "m2ts",
-    "mpg", "mpeg", "wmv", "flv", "asf", "divx", "3gp", "3g2",
-)
 private val VIDEO_MIME_TYPES = setOf(
     "video/mp4", "video/x-matroska", "video/webm", "video/quicktime",
-    "video/x-msvideo", "video/mpeg", "video/mp2t", "video/3gpp",
-    "video/3gpp2", "video/x-ms-wmv", "video/x-ms-asf", "video/x-flv",
+    "video/mpeg", "video/mp2t", "video/3gpp", "video/3gpp2",
 )
-private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "ttml", "sub")
-
 private fun classifyMedia(entry: TreeEntry): LocalMediaKind? {
-    val extension = entry.displayName.substringAfterLast('.', "").lowercase()
+    val extension = LocalMediaFileTypes.extensionOf(entry.displayName)
     val mimeType = entry.mimeType?.lowercase()
     return when {
-        extension in SUBTITLE_EXTENSIONS -> LocalMediaKind.SUBTITLE
-        extension in VIDEO_EXTENSIONS || mimeType in VIDEO_MIME_TYPES -> LocalMediaKind.VIDEO
+        extension in LocalMediaFileTypes.subtitleExtensions -> LocalMediaKind.SUBTITLE
+        extension in LocalMediaFileTypes.videoExtensions ||
+            mimeType in VIDEO_MIME_TYPES ||
+            mimeType in LocalMediaFileTypes.legacyContainerMimeTypes.values -> LocalMediaKind.VIDEO
         else -> null
     }
 }

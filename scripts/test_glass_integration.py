@@ -105,6 +105,14 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("indicatorColor = Color.White.copy(alpha = .28f)", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 
+    def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
+        case = test.split("fun productionGlassCanBeDisabledAndPreferenceSurvivesReopen()", 1)[1].split("@Test(timeout = 45_000)", 1)[0]
+        self.assertLess(
+            case.index("awaitNode { it.text?.toString() == context.getString(com.mangoloads.player.R.string.catalogue_title) }"),
+            case.index('screenshot("catalogue-glass-on")'),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

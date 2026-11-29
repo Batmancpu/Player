@@ -26,11 +26,9 @@ internal object MediaNameParser {
         """(?i)\b(?:2160p|1080p|720p|480p|4k|uhd|hdr10\+?|hdr|dv|bluray|brrip|bdrip|web[ ._-]?dl|webrip|dvdrip|remux|x264|x265|h264|h265|hevc|av1|aac|ac3|dts|atmos|proper|repack|extended|yify|rarbg)\b"""
     )
     private val spaces = Regex("""\s+""")
-    private val supportedExtensions = setOf("mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "3g2")
-
     fun parse(fileName: String): ParsedMediaName {
-        val extension = fileName.substringAfterLast('.', "").lowercase()
-        val stem = if (extension in supportedExtensions) fileName.dropLast(extension.length + 1) else fileName
+        val extension = LocalMediaFileTypes.extensionOf(fileName)
+        val stem = if (extension in LocalMediaFileTypes.videoExtensions) fileName.dropLast(extension.length + 1) else fileName
         val cleanStem = stem.replace(Regex("""[._]+"""), " ")
             .replace(Regex("""[\[\]()]"""), " ")
             .replace(spaces, " ")

@@ -47,6 +47,19 @@ class LocalSubtitleMatcherTest {
     }
 
     @Test
+    fun matchesEachIndexedVideoContainerAgainstLocalSidecars() {
+        for (extension in LocalMediaFileTypes.videoExtensions) {
+            val video = video("video-$extension", "Aurora.2022.$extension")
+            val sidecar = subtitle("subtitle-$extension", "Aurora.2022.en.SRT")
+            assertEquals(
+                "Container $extension must match a playable same-parent sidecar",
+                listOf(sidecar.documentId),
+                LocalSubtitleMatcher.forVideo(video, listOf(sidecar)).map { it.documentId },
+            )
+        }
+    }
+
+    @Test
     fun capsSubtitleCandidates() {
         val film = video("movie", "Film.mp4")
         val candidates = (1..12).map { subtitle("s$it", "Film.en.srt") }

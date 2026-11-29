@@ -12,6 +12,19 @@ class MediaNameParserTest {
         )
     }
 
+    @Test fun stripsEveryIndexedVideoContainerIncludingAsfAndDivx() {
+        for (extension in LocalMediaFileTypes.videoExtensions) {
+            assertEquals(
+                ParsedMediaName.Movie("Aurora", 2022),
+                MediaNameParser.parse("Aurora.2022.$extension"),
+            )
+            assertEquals(
+                ParsedMediaName.Movie("Aurora", 2022),
+                MediaNameParser.parse("Aurora.2022.${extension.uppercase()}"),
+            )
+        }
+    }
+
     @Test fun parsesSxxExx() {
         assertEquals(
             ParsedMediaName.Episode("Breaking Bad", 1, 2),

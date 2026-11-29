@@ -18,6 +18,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import android.os.Looper
+import com.mangoloads.player.ui.library.LocalMediaFileTypes
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegMediaSourceFactory
@@ -30,7 +31,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 internal data class LocalPlaybackTarget(
     val tree: String,
@@ -113,7 +113,7 @@ internal object LocalPlaybackAccess {
         val expected = candidates
             .filter { it.parentDocumentId == parentDocumentId }
             .mapNotNull { candidate ->
-                subtitleMimeType(candidate.displayName)?.let { mime -> candidate.documentId to (candidate to mime) }
+                LocalMediaFileTypes.subtitleMimeType(candidate.displayName)?.let { mime -> candidate.documentId to (candidate to mime) }
             }.toMap()
         if (expected.isEmpty()) return emptyList()
         val found = LinkedHashMap<String, LocalPlaybackSubtitle>()
@@ -139,7 +139,7 @@ internal object LocalPlaybackAccess {
                 val name = cursor.getString(nameColumn) ?: continue
                 val actualType = cursor.getString(mimeColumn) ?: continue
                 if (actualType == DocumentsContract.Document.MIME_TYPE_DIR ||
-                    name != candidate.displayName || subtitleMimeType(name) != expectedMime) continue
+                    name != candidate.displayName || LocalMediaFileTypes.subtitleMimeType(name) != expectedMime) continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
                 if (!DocumentsContract.isChildDocument(resolver, parentUri, uri)) continue
                 found[id] = candidate.copy(mimeType = expectedMime, uri = uri.toString())
@@ -152,14 +152,6 @@ internal object LocalPlaybackAccess {
 
     private const val MAX_SIDECARS = 8
     private const val MAX_PARENT_CHILDREN = 10_000
-}
-
-private fun subtitleMimeType(displayName: String): String? = when (displayName.substringAfterLast('.', "").lowercase()) {
-    "srt" -> "application/x-subrip"
-    "vtt" -> "text/vtt"
-    "ass", "ssa" -> "text/x-ssa"
-    "ttml" -> "application/ttml+xml"
-    else -> null
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -178,19 +170,11 @@ internal fun createLocalMediaItem(target: LocalPlaybackTarget): MediaItem =
         .build()
 
 /** Legacy self-contained containers that Media3's default extractor does not consistently parse. */
-internal fun legacyContainerMimeType(displayName: String): String? = when (
-    displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-) {
-    "avi", "divx" -> "video/x-msvideo"
-    "asf" -> "video/x-ms-asf"
-    "wmv" -> "video/x-ms-wmv"
-    "flv" -> "video/x-flv"
-    else -> null
-}
+internal fun legacyContainerMimeType(displayName: String): String? =
+    LocalMediaFileTypes.legacyContainerMimeType(displayName)
 
-internal fun usesFfmpegContainerExtractor(mimeType: String?): Boolean = mimeType in setOf(
-    "video/x-msvideo", "video/x-ms-asf", "video/x-ms-wmv", "video/x-flv",
-)
+internal fun usesFfmpegContainerExtractor(mimeType: String?): Boolean =
+    mimeType in LocalMediaFileTypes.legacyContainerMimeTypes.values
 
 /** Keeps NextLib's renderer policy attached for the full local-player lifetime. */
 @androidx.annotation.OptIn(UnstableApi::class)

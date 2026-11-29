@@ -537,6 +537,7 @@ class PreviewUiAndroidTest {
         var activity = launch()
         try {
             install(activity)
+            awaitNode { it.text?.toString() == context.getString(com.mangoloads.player.R.string.catalogue_title) }
             screenshot("catalogue-glass-on")
             click(text("Manage"))
             assertNull("The production settings sheet must not route to a fake Glass demo", find {
