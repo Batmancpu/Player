@@ -893,3 +893,8 @@ CI #309 (`46205088616`) passed Android instrumentation and unit tests but failed
 The user reiterated that the goal is one complete, high-quality offline brrPlayer app, not repeated small APK checkpoints. Their desired design remains Apple TV-inspired with a restrained Liquid Glass layer based on their brrMusic project, local catalogue/artwork, polished video overlay and independent subtitles. The user expects autonomous implementation/debugging and a single installable APK after the complete feature batch and final efficiency/security review. This request does not authorize online metadata: D-039 remains offline-only.
 
 H-060's Macrobenchmark fix `975c831` is on `main`; CI #310 (`46206128266`) fully passed Android 15 37/37, JVM/build/benchmark assembly, Room v1–v5 and privacy gates. The broken `UiObject2.bounds` use was corrected to `getVisibleBounds()`. The run compiles the timing harness but does not measure a device or produce a release APK. The newest signed release remains v0.1.272. Continue focused source-backed improvements on `main`; no APK until integrated completion. User acceptance and OPPO appearance/performance remain pending handset evidence.
+
+
+## 2026-11-29 — Release size optimization started
+
+Source audit found release v0.1.272 is 31,803,685 bytes and `app/build.gradle.kts` disabled minification. Enabled AGP 9.3.1 release optimization via `optimization { enable = true }` (R8 code/resource optimization); benchmark inherits that config and still uses separate package/signing. CI will print the benchmark APK size only as a proxy. Static checks pass 39 Python tests, 22 app XML parses and clean diff; R8 build/runtime verification is pending. No new release APK was produced.

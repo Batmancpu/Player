@@ -934,3 +934,12 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 - **Regression verification:** CI #309 (`46205088616`) passed Android instrumentation, but Gradle verification stopped at `LibraryMacrobenchmark.kt:135` because `UiObject2.bounds` is unresolved; unit tests passed before failure, later assembly/Room/privacy steps did not run. Corrected to `getVisibleBounds()` and added a Python assertion. Static checks now pass (38 Python tests, 25 XML parses, clean `git diff --check`); retry CI compilation before treating the batch as verified. CI is compile-only for timings. Actual CPH2531 measurements remain pending; AndroidX peak memory reports process counters and is not a battery/thermal measurement.
 - **Status:** Benchmark batch implementation pushed; compile repair passes static checks and awaits full CI verification.
 - **Next:** Commit/push repair and context on `main`, inspect #310 and repair any further issues; continue performance/reliability work. Do not report benchmark results until run on a physical device.
+
+
+## H-061 — Release build did not shrink code/resources (2026-11-29)
+- **Evidence:** GitHub Release v0.1.272 asset `brrPlayer-release-272.apk` is 31,803,685 bytes; `app/build.gradle.kts` explicitly set release `isMinifyEnabled = false` and did not enable resource shrinking. Size alone does not prove all bytes are removable.
+- **Scope:** Release build and the release-like `.benchmark` variant only. Package ID, signer, permissions and release cadence are unchanged.
+- **Change:** Enable the AGP 9.3.1 `optimization { enable = true }` release DSL, which Android's current documentation says enables R8 code and resource optimization. The `.benchmark` build inherits release and remains separately debug-signed/package-suffixed. CI now prints the resulting benchmark APK size.
+- **Verification:** 39 Python source/contracts, 22 app XML parses and `git diff --check` pass locally. The R8/benchmark compile and size result are pending CI.
+- **Risk/status:** R8 may reveal reflection/keep-rule issues not exercised by debug Android tests. Keep this optimization unverified until minified assembly, size report and focused Room/artwork/playback runtime checks pass. The benchmark APK is a size proxy, not the final signed APK.
+- **Next:** Commit/push on `main`, inspect full CI and its shrink diagnostics/size, then add/repair exact keep rules or revert the optimization if app behavior is lost. Do not make a final APK until the integrated feature and release audit are complete.

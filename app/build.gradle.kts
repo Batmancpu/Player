@@ -69,7 +69,10 @@ android {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // AGP 9.3 optimization enables R8 code shrinking and resource shrinking together.
+            optimization {
+                enable = true
+            }
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }

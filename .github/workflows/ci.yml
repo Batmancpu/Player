@@ -132,6 +132,19 @@ jobs:
       - name: Run unit tests and assemble CI-only app and benchmark APKs
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark :macrobenchmark:assemble
 
+      - name: Report release-like benchmark APK size
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          apks = sorted(Path("app/build/outputs/apk/benchmark").glob("*.apk"))
+          if len(apks) != 1:
+              raise SystemExit(f"Expected one release-like benchmark APK, found {len(apks)}")
+          apk = apks[0]
+          print(f"Release-like benchmark APK size: {apk.stat().st_size} bytes ({apk})")
+          PY
+
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
 

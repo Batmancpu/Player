@@ -21,6 +21,13 @@ class AppIdentityTest(unittest.TestCase):
         self.assertTrue((ROOT / "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").is_file())
         self.assertTrue((ROOT / "app/src/main/res/drawable-nodpi/brrplayer_launcher_foreground.png").is_file())
 
+    def test_release_optimization_is_enabled_and_benchmark_inherits_release(self):
+        source = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+        release = source.split('getByName("release") {', 1)[1].split('create("benchmark")', 1)[0]
+        self.assertIn("optimization {", release)
+        self.assertIn("enable = true", release)
+        self.assertIn('initWith(getByName("release"))', source)
+
     def test_android_12_startup_uses_brrplayer_brand_treatment(self):
         style = ET.parse(ROOT / "app/src/main/res/values-v31/styles.xml").getroot()
         theme = next(node for node in style.findall("style") if node.get("name") == "Theme.brrPlayer")
