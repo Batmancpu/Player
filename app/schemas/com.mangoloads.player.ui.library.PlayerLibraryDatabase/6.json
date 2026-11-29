@@ -1,0 +1,115 @@
+{
+  "database": {
+    "entities": [
+      {
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`treeUri` TEXT NOT NULL, `documentId` TEXT NOT NULL, `displayName` TEXT NOT NULL, `mediaKind` TEXT NOT NULL, `parsedKind` TEXT NOT NULL, `title` TEXT NOT NULL, `year` INTEGER, `season` INTEGER, `episode` INTEGER, `scanToken` TEXT NOT NULL, `parentDocumentId` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`treeUri`, `documentId`))",
+        "fields": [
+          {
+            "affinity": "TEXT",
+            "columnName": "treeUri",
+            "fieldPath": "treeUri",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "documentId",
+            "fieldPath": "documentId",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "displayName",
+            "fieldPath": "displayName",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "mediaKind",
+            "fieldPath": "mediaKind",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "parsedKind",
+            "fieldPath": "parsedKind",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "title",
+            "fieldPath": "title",
+            "notNull": true
+          },
+          {
+            "affinity": "INTEGER",
+            "columnName": "year",
+            "fieldPath": "year"
+          },
+          {
+            "affinity": "INTEGER",
+            "columnName": "season",
+            "fieldPath": "season"
+          },
+          {
+            "affinity": "INTEGER",
+            "columnName": "episode",
+            "fieldPath": "episode"
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "scanToken",
+            "fieldPath": "scanToken",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "parentDocumentId",
+            "defaultValue": "''",
+            "fieldPath": "parentDocumentId",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "treeUri",
+            "documentId"
+          ]
+        },
+        "tableName": "indexed_media"
+      },
+      {
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`treeUri` TEXT NOT NULL, `documentId` TEXT NOT NULL, PRIMARY KEY(`treeUri`, `documentId`))",
+        "fields": [
+          {
+            "affinity": "TEXT",
+            "columnName": "treeUri",
+            "fieldPath": "treeUri",
+            "notNull": true
+          },
+          {
+            "affinity": "TEXT",
+            "columnName": "documentId",
+            "fieldPath": "documentId",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "treeUri",
+            "documentId"
+          ]
+        },
+        "tableName": "hidden_media"
+      }
+    ],
+    "identityHash": "43e479d70a11d15fb5718393daaae8f4",
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '43e479d70a11d15fb5718393daaae8f4')"
+    ],
+    "version": 6
+  },
+  "formatVersion": 1
+}

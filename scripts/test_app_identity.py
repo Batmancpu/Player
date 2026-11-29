@@ -51,9 +51,9 @@ class AppIdentityTest(unittest.TestCase):
         schema_dir = ROOT / "app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase"
         schemas = {p.name for p in schema_dir.glob("*.json")}
         self.assertEqual(
-            {"1.json", "2.json", "3.json", "4.json", "5.json"},
+            {"1.json", "2.json", "3.json", "4.json", "5.json", "6.json"},
             schemas,
-            "checked-in Room history must include exactly schemas v1 through v5",
+            "checked-in Room history must include exactly schemas v1 through v6",
         )
 
     def test_room_schema_writers_are_serialized_between_android_variants(self):

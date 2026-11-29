@@ -38,6 +38,9 @@ Earlier experiments researched and implemented optional TMDB search, cached artw
 
 CI emulator results establish compilation, synthetic SAF behavior and automated UI coverage only. They do not establish actual OPPO Reno10 frame timing, visual Glass quality, video codec breadth, battery drain, temperature or acceptance. Follow the actual handset checklist and measured protocol; do not claim device results without evidence from CPH2531.
 
-## CI checkout credential handling
+## CI signing and credential handling
 
-Both `actions/checkout@v6` steps set `persist-credentials: false`. Checkout still uses the workflow token for fetching the repository and submodule; the action does not leave that credential configured in the working tree while project-controlled Gradle and verification scripts run. Release publishing sets `GH_TOKEN` only for the final explicit `gh release create` step, while encrypted signing secrets are populated only for an explicitly requested release on `main`. The policy is guarded by `scripts/test_nextlib_build_policy.py`. Source: [actions/checkout v6 credential persistence](https://github.com/actions/checkout/blob/v6/README.md#persist-credentials).
+Both source-checkout jobs use `actions/checkout@v6` with `persist-credentials: false`. The source verification job has `contents: read`, receives no signing secrets, and never writes them to `GITHUB_ENV`. The isolated signing job does not check out source or run Gradle; only its signing shell step receives the existing JKS/password values, verifies the exact JKS digest, signs the already-verified unsigned APK, and confirms the permanent certificate fingerprint. The publication job alone receives `contents: write`, and only for `gh release create`. Static tests enforce these boundaries. End-to-end release verification is pending the release-triggered CI run.
+
+Source: [actions/checkout v6 credential persistence](https://github.com/actions/checkout/blob/v6/README.md#persist-credentials); Android [zipalign](https://developer.android.com/tools/zipalign) and [apksigner](https://developer.android.com/tools/apksigner) documentation.
+

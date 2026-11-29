@@ -1,6 +1,6 @@
 # brrPlayer real-device Macrobenchmark guide
 
-**Status (2026-11-29):** The isolated release-like benchmark variant and Macrobenchmark module passed Android compilation and assembly in CI #335 (`46235650745`). That run passed Room v1–v5, offline/privacy, native notices and R8 smoke; its all-ABI benchmark proxy was 71,148,087 bytes. A current uncommitted packaging change narrows the benchmark APK to `arm64-v8a`+`x86_64` (Reno10 plus CI emulator) and the distributable Release to `arm64-v8a`; fresh CI must verify both. H-060 covers cold/warm launch, library scrolling, title-details open/close and playback-seek journeys; the interaction scenarios compare Glass on/off, collect `FrameTimingMetric`, and sample peak app memory with `MemoryUsageMetric.Mode.Max`. CI does not execute timing workloads or claim Reno10 performance. The first timing results must come from a clearly identified physical device, preferably the OPPO Reno10 5G CPH2531.
+**Status (2026-11-29):** CI #349 (`46259917351`) passed R8 optimized launch and benchmark APK assembly. The arm64-v8a+x86_64 benchmark package measured 40,516,283 bytes; final arm64 Release size will be reported separately. Macrobenchmark scenarios are compiled, not timed by CI. No CPH2531 frame-time, memory, thermal or battery result exists. Use the device procedure below before making any performance claim.
 
 ## What is measured
 

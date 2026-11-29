@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: player-android-ci-${{ github.ref }}
@@ -23,7 +23,9 @@ concurrency:
 jobs:
   verify:
     needs: instrumentation
-    name: Verify app tests; sign only a requested release candidate
+    name: Verify app tests and offline release candidate
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -73,80 +75,6 @@ jobs:
           gradle-version: '9.6.0'
           cache-provider: basic
 
-      - name: Prepare release-signing credentials
-        id: release_signing
-        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):'))) }}
-        shell: bash
-        env:
-          PLAYER_RELEASE_KEYSTORE_BASE64: ${{ secrets.PLAYER_RELEASE_KEYSTORE_BASE64 }}
-          PLAYER_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEYSTORE_PASSWORD }}
-          # The alias is a fixed, non-secret JKS entry name.
-          PLAYER_RELEASE_KEY_ALIAS: player-release
-          PLAYER_RELEASE_KEY_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEY_PASSWORD }}
-        run: |
-          set +x
-          if [[ -z "$PLAYER_RELEASE_KEYSTORE_BASE64" &&
-                -z "$PLAYER_RELEASE_KEYSTORE_PASSWORD" &&
-                -z "$PLAYER_RELEASE_KEY_ALIAS" &&
-                -z "$PLAYER_RELEASE_KEY_PASSWORD" ]]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets are not configured yet; signed APK creation is skipped."
-            exit 0
-          fi
-
-          if [[ -z "$PLAYER_RELEASE_KEYSTORE_BASE64" ||
-                -z "$PLAYER_RELEASE_KEYSTORE_PASSWORD" ||
-                -z "$PLAYER_RELEASE_KEY_ALIAS" ]]; then
-            echo "Required release-signing secrets are missing." >&2
-            exit 1
-          fi
-
-          # The current permanent JKS uses the same password for the store
-          # and private-key entry. An optional separate key password is accepted.
-          # Do not generate or print a replacement password.
-          key_password="${PLAYER_RELEASE_KEY_PASSWORD:-$PLAYER_RELEASE_KEYSTORE_PASSWORD}"
-
-          keystore_path="$RUNNER_TEMP/player-release.jks"
-          printf '%s' "$PLAYER_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
-          chmod 600 "$keystore_path"
-
-          if [[ ! -s "$keystore_path" ]]; then
-            echo "Decoded release keystore is empty." >&2
-            exit 1
-          fi
-
-          # Validate exact key bytes without disclosing the key or its password.
-          # This file SHA-256 identifies the privately generated JKS.
-          expected_jks_sha256="c3f17358492299a4adb169f6b726f8211922c094c8acc2c2161b6c6f66933eb9"
-          actual_jks_sha256="$(sha256sum "$keystore_path" | cut -d ' ' -f1)"
-          if [[ "$actual_jks_sha256" != "$expected_jks_sha256" ]]; then
-            echo "Signing secret contains a different or incomplete JKS. Re-copy the full generated Base64 file." >&2
-            exit 1
-          fi
-
-          if ! keytool -list -keystore "$keystore_path" \
-              -storepass "$PLAYER_RELEASE_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
-            echo "JKS file is correct, but the keystore password secret does not unlock it. Replace PLAYER_RELEASE_KEYSTORE_PASSWORD using only the password in the generated credentials file." >&2
-            exit 1
-          fi
-
-          if ! keytool -list -keystore "$keystore_path" \
-              -storepass "$PLAYER_RELEASE_KEYSTORE_PASSWORD" \
-              -alias "$PLAYER_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "JKS and store password are correct, but PLAYER_RELEASE_KEY_ALIAS is wrong. Expected alias: player-release." >&2
-            exit 1
-          fi
-
-          {
-            printf 'PLAYER_RELEASE_KEYSTORE_PATH=%s\n' "$keystore_path"
-            printf 'PLAYER_RELEASE_KEYSTORE_PASSWORD=%s\n' "$PLAYER_RELEASE_KEYSTORE_PASSWORD"
-            printf 'PLAYER_RELEASE_KEY_ALIAS=%s\n' "$PLAYER_RELEASE_KEY_ALIAS"
-            printf 'PLAYER_RELEASE_KEY_PASSWORD=%s\n' "$key_password"
-          } >> "$GITHUB_ENV"
-
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-          echo "Release-signing credentials loaded; values were not logged."
-
       - name: Verify release-checker regression fixtures
         run: python -m unittest discover -s scripts -p 'test_*.py'
 
@@ -161,10 +89,11 @@ jobs:
           build.gradle.kts
           .gradle/nextlib-patched/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
 
-      - name: Report benchmark APK size and verify its native ABI packaging
+      - name: Report benchmark APK size; verify ABIs and 16 KiB alignment
         run: |
           echo "Release-like benchmark APK size: $(stat -c '%s' app/build/outputs/apk/benchmark/app-benchmark.apk) bytes"
           python scripts/verify_apk_abis.py app/build/outputs/apk/benchmark/app-benchmark.apk arm64-v8a,x86_64
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 app/build/outputs/apk/benchmark/app-benchmark.apk
 
       - name: Verify release-like benchmark APK native license assets and privacy manifest
         run: |
@@ -258,73 +187,138 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Assemble signed release APK
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
+      - name: Build optimized unsigned release APK
+        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):'))) }}
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Verify signed release ABI set and report final APK size
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        run: |
-          echo "Final signed APK size: $(stat -c '%s' app/build/outputs/apk/release/app-release.apk) bytes"
-          python scripts/verify_apk_abis.py app/build/outputs/apk/release/app-release.apk arm64-v8a
-
-      - name: Verify production manifest privacy boundary
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        run: python scripts/verify_release_manifest.py app/build/outputs/apk/release/app-release.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2"
-
-      - name: Verify native playback license assets in signed release APK
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        run: python scripts/verify_native_license_assets.py app/build/outputs/apk/release/app-release.apk
-
-      - name: Verify release APK signature and report hashes
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        shell: bash
-        run: |
-          apk="app/build/outputs/apk/release/app-release.apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
-          echo
-          sha256sum "$apk"
-
-      - name: Upload signed release APK for installation and updates
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Refuse requested publication without permanent signing
+      - name: Verify release APK before signing
         if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):'))) }}
         shell: bash
         run: |
-          if [[ "${{ steps.release_signing.outputs.enabled }}" != "true" ]]; then
-            echo "Cannot publish a release: signing key, store password or alias is missing." >&2
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$apk"
+          echo "Unsigned release APK size: $(stat -c '%s' "$apk") bytes"
+          python scripts/verify_apk_abis.py "$apk" arm64-v8a
+          python scripts/verify_release_manifest.py "$apk" "$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          python scripts/verify_native_license_assets.py "$apk"
+
+      - name: Upload verified unsigned release candidate
+        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):'))) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-unsigned-release-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Sign verified release APK
+    needs: verify
+    if: ${{ needs.verify.result == 'success' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):')))}}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download verified unsigned candidate
+        uses: actions/download-artifact@v7
+        with:
+          name: brrPlayer-unsigned-release-${{ github.sha }}
+          path: candidate
+
+      - name: Set up Android build tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android build tools 37
+        run: sdkmanager "build-tools;37.0.0"
+
+      - name: Verify alignment and sign the verified APK with the permanent certificate
+        shell: bash
+        env:
+          PLAYER_RELEASE_KEYSTORE_BASE64: ${{ secrets.PLAYER_RELEASE_KEYSTORE_BASE64 }}
+          PLAYER_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEYSTORE_PASSWORD }}
+          PLAYER_RELEASE_KEY_ALIAS: player-release
+          PLAYER_RELEASE_KEY_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          if [[ -z "$PLAYER_RELEASE_KEYSTORE_BASE64" || -z "$PLAYER_RELEASE_KEYSTORE_PASSWORD" ]]; then
+            echo "Permanent release-signing secrets are missing." >&2
+            exit 1
+          fi
+          key_password="${PLAYER_RELEASE_KEY_PASSWORD:-$PLAYER_RELEASE_KEYSTORE_PASSWORD}"
+          export PLAYER_RELEASE_KEY_PASSWORD="$key_password"
+
+          keystore="$RUNNER_TEMP/player-release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$PLAYER_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          expected_jks_sha256="c3f17358492299a4adb169f6b726f8211922c094c8acc2c2161b6c6f66933eb9"
+          actual_jks_sha256="$(sha256sum "$keystore" | cut -d ' ' -f1)"
+          if [[ ! -s "$keystore" || "$actual_jks_sha256" != "$expected_jks_sha256" ]]; then
+            echo "Release key does not match the privately generated permanent JKS." >&2
             exit 1
           fi
 
-      - name: Verify permanent signing certificate matches expected identity
-        if: ${{ steps.release_signing.outputs.enabled == 'true' }}
-        shell: bash
-        run: |
-          apk="app/build/outputs/apk/release/app-release.apk"
-          fingerprint="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')"
+          unsigned="candidate/app-release-unsigned.apk"
+          signed="candidate/app-release.apk"
+          test -s "$unsigned"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          # AGP aligns shared libraries during the build; verify 16 KiB page alignment before signing.
+          "$tools/zipalign" -c -P 16 -v 4 "$unsigned"
+          "$tools/apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$PLAYER_RELEASE_KEY_ALIAS" \
+            --ks-pass env:PLAYER_RELEASE_KEYSTORE_PASSWORD \
+            --key-pass env:PLAYER_RELEASE_KEY_PASSWORD \
+            --out "$signed" "$unsigned"
+          rm -f "$keystore"
+
+          "$tools/apksigner" verify --verbose --print-certs "$signed"
+          fingerprint="$("$tools/apksigner" verify --print-certs "$signed" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')"
           expected="4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf"
           if [[ -z "$fingerprint" || "${fingerprint,,}" != "$expected" ]]; then
-            echo "Signed APK certificate does not match the permanent Player release key." >&2
+            echo "Signed APK does not match the permanent brrPlayer certificate." >&2
             exit 1
           fi
-          echo "Permanent signing certificate fingerprint matches the project record."
+          echo "Signed APK size: $(stat -c '%s' "$signed") bytes"
+          sha256sum "$signed"
+
+      - name: Upload permanent-certificate APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}
+          path: candidate/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish final signed APK
+    needs: sign
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):')))}}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download signed APK
+        uses: actions/download-artifact@v7
+        with:
+          name: brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}
+          path: release
 
       - name: Publish signed APK to GitHub Releases for Obtainium
-        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release(test):'))) && steps.release_signing.outputs.enabled == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="v0.1.${GITHUB_RUN_NUMBER}"
-          apk="app/build/outputs/apk/release/app-release.apk"
+          apk="release/app-release.apk"
           release_apk="$RUNNER_TEMP/brrPlayer-release-${GITHUB_RUN_NUMBER}.apk"
           cp "$apk" "$release_apk"
           hash="$(sha256sum "$release_apk" | cut -d ' ' -f1)"
@@ -333,24 +327,21 @@ jobs:
             echo "Version: 0.1.${GITHUB_RUN_NUMBER} (versionCode ${GITHUB_RUN_NUMBER})"
             echo "Git commit: ${GITHUB_SHA}"
             echo
-            echo "This brrPlayer APK uses the existing permanent release certificate. It is a separate Android app from legacy com.batmancpu.player and requires first-time folder selection. Use this signed APK, never the CI-only debug artifact. Later brrPlayer releases keep this package/certificate and can update in place."
-            echo "Architecture: this single-download release targets 64-bit ARM Android devices (arm64-v8a), including the OPPO Reno10 5G CPH2531."
+            echo "This APK preserves the permanent brrPlayer package and signing certificate. The legacy com.batmancpu.player app remains separate; first use requires selecting one local folder."
+            echo "The library, adjacent artwork, video playback, captions, search and reversible title hiding run locally. No metadata provider, Internet permission, analytics, ads, cloud, backup, broad storage or original-media writes."
             echo
             echo "APK SHA-256: ${hash}"
             echo "Certificate SHA-256: 4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF"
             echo
-            echo "OFFLINE LIBRARY + PLAYBACK PREVIEW: searchable movie/show grid, local title/episode details, built-in local Media3 playback with pause/seek/private resume, clearer scan feedback and a brrMusic-inspired Glass dock. One selected read-only local folder; no Internet permission, provider requests or API credential; no broad storage, source-media writes or backup."
-            echo
-            echo "Phone check: install brrPlayer alongside legacy Player, select the test folder once, scan, search a title, open details, Play, pause/seek and verify resume; restart in airplane mode and switch folders. Compare Glass only when its integrated controls are available. No source file deletion is needed."
+            echo "Phone check: select your folder, confirm the movies and titles, open Details, play and seek a video, test subtitles if available, restart in airplane mode, then switch folders and restore one hidden title. Do not delete any media file."
             echo "Full checklist: https://github.com/Batmancpu/Player/blob/main/docs/PHASE1_PHONE_TEST.md"
-            echo "Legacy Player v0.1.79 device report confirmed four videos/titles/years, offline restart and folder switching. New playback/appearance, format coverage and remaining recovery checks need OPPO evidence; no handset FPS measurement or later-phase acceptance is claimed. Development continues independently while the user is away."
+            echo "Synthetic CI does not measure OPPO frame timing, codec range, battery or thermals. No handset acceptance or FPS claim is made."
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
-            --title "brrPlayer ${tag} — Offline library and playback preview" \
+            --title "brrPlayer ${tag} — Offline local library and player" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --latest \
             --target "${GITHUB_SHA}"
-
 
   instrumentation:
     name: Android 15 persistence and SAF integration

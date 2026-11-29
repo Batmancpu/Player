@@ -284,3 +284,14 @@ A missing app-level credential is a release-publisher condition, not a user setu
 **Decision:** “Remove title” means hide a movie/show inside brrPlayer and expose a restore action in Manage. Persist only tree/document identities in Room; keep source files and resume positions unchanged. Prune hidden records only after a completed scan proves the video is gone or no longer playable.
 **Reason:** The user reported needing a title removal option, while the product permits exactly one read-only SAF grant and never modifies original media. This gives useful library control without destructive file operations or an additional metadata store.
 **Verification:** Implementation commit `534eedfdbb3c09e6882319da3db0290f6a1db7c4`; local Python 64/64, XML 22/22, workflow YAML, SQLite query simulation and diff checks pass. Android/Kotlin integration, migration and Room v6 schema verification are pending CI. No APK.
+
+
+### D-049 — Isolate release signing from source-controlled build scripts (2026-11-29)
+**Decision:** Build and validate an unsigned Release APK in a contents-read job without signing secrets. Download only that verified artifact into a separate signer job; confine the permanent JKS/passwords to the signing step, with no checkout or Gradle there. Publish only the signed APK from a separate job with contents-write permission.
+**Reason:** H-082 identified an unnecessary path that exposed signing secrets to project-controlled Gradle scripts. No key disclosure is evidenced. Least privilege reduces the blast radius while preserving the existing certificate and Obtainium continuity.
+**Verification:** Static policy regression is added; the release-triggered pipeline must pass before this is marked end-to-end verified.
+
+### D-050 — Verify 16 KiB native library alignment before signing (2026-11-29)
+**Decision:** Verify 16 KiB shared-library alignment for the benchmark APK and unsigned arm64 Release APK with Android `zipalign -c -P 16 -v 4` before signing; do not modify the APK after signing.
+**Reason:** The native playback fallback packages shared libraries; alignment validation is a release-readiness check for devices using 16 KiB memory pages.
+**Verification:** Added to CI and guarded by a static regression. The release-triggered pipeline must pass before publication.

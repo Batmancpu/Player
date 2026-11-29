@@ -4,17 +4,18 @@
 
 ## Live repository and release state
 
-- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; application ID and signer are unchanged.
-- CI #345 passed the 47 Android 15 tests and R8 launch, then failed at Room v6 KSP on shared schema output. Commit fcb022d serializes variant writers, but #348 stopped before the schema job.
-- CI #346 failed Android-test compilation due a missing app R import. Commit 12323ed fixed it, and CI #348 compiled and ran 46/47 tests. The one hide-title test failure was a test race: it attempted the next details scroll before the **Keep library** confirmation sheet had disappeared. A test-only wait is now committed.
-- No APK has been made from this batch. H-082 signing-secrets isolation, exact Room v6 snapshot, release privacy/license/ABI/size/alignment and full test run remain pending.
-- CPH2531 appearance, codec coverage, frame timing, battery/thermal behavior and real-device acceptance remain unverified.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272; package and permanent certificate are unchanged.
+- CI #349 (`46259917351`, `eccd446`) passed all 47 Android 15 integration tests and R8 launch; its verifier passed JVM/Python policy tests, native NextLib/offline checks, ABI, manifest privacy, license assets, and Room v1–v6 export/structural validation. The arm64+x86_64 benchmark APK measured 40,516,283 bytes; no Release APK was produced by this run.
+- The exact Room v6 snapshot is checked in. The KSP schema race and hide-confirmation test synchronization issue are verified fixed.
+- The current release-triggered pipeline separates read-only source verification, isolated permanent-key signing and write-scoped publication. It must pass all gates before creating one higher-version signed APK.
+- Keep offline privacy boundaries: exactly one persisted read-only SAF tree; no Internet/provider/credentials/telemetry/ads/cloud/backup/backend or source-media writes.
+- CPH2531 appearance, codecs, frame timing, battery/thermal behavior and phone acceptance remain unverified. CI does not establish these.
 
 ## Exact next actions
 
-1. Verify the hide-confirmation dismissal wait in the next Android 15 run.
-2. Pass full Android/JVM/R8 and Room v1–v6/privacy/license/ABI/size/alignment gates. Check in only exact Room v6 JSON emitted after structural assertions pass.
-3. Separate unsigned build, isolated signing and publication; then publish one higher-version signed APK. No handset acceptance or FPS claim without CPH2531 evidence.
+1. Inspect the release-triggered Actions run and fix any actual failure before publication.
+2. Confirm the resulting Release tag, APK asset, versionCode, SHA-256 and unchanged certificate only after the workflow completes successfully.
+3. Provide the single final APK and short OPPO checklist. Record phone acceptance/performance only when real-device evidence is available.
 
 ## Fixed product and release boundaries
 

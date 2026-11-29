@@ -1,18 +1,17 @@
 # Issues, risks and fixes
 
-## 2026-11-29 — H-082: Release signing secrets enter the Gradle job environment
+## 2026-11-29 — H-082: Release signing secrets entered the Gradle job environment
 
-- **Evidence:** Source review of .github/workflows/ci.yml found that an explicitly requested release decodes the permanent JKS and writes its path/passwords to GITHUB_ENV before :app:assembleRelease and project-controlled Gradle/Python checks.
-- **Impact and confidence:** High confidence that build scripts execute with signing credentials in their environment; no evidence of actual key disclosure or compromise. This applies to the signed-release path, not ordinary CI runs where secret loading is skipped.
-- **Fix:** Separate unsigned source build/validation, key-bearing signing, and GitHub publication into permission-scoped jobs. The signing job must not check out source or run Gradle, and secrets must be passed only to its signing step. The publish job gets contents-write permission but no signing secrets.
-- **Status:** Identified; implementation follows the Room KSP race repair. Preserve the existing certificate and do not rotate keys.
+- **Evidence:** The previous workflow decoded the permanent JKS and exported its path/passwords to `GITHUB_ENV` before executing project-controlled Gradle and Python code. No disclosure or compromise is evidenced.
+- **Fix:** Verify an unsigned artifact in a read-only job without signing secrets; sign in a separate job with no checkout or Gradle; publish from a separate contents-write job. Secrets are passed only to the signing step and never persisted to `GITHUB_ENV`.
+- **Verification:** Static regression tests enforce permissions, secret isolation, artifact transfer, alignment and gate ordering. End-to-end verification is pending the release-triggered run. Preserve the existing permanent certificate.
 
 ## 2026-11-29 — H-083: Room v6 schema export races across Android variants
 
 - **Evidence:** CI #345 (46252459380) passed Android 15 instrumentation and R8 launch, then failed :app:kspDebugKotlin. KSP showed generated v6 JSON ending after identityHash, before the database object closed. Debug, benchmark and Release variants shared app/schemas.
 - **Root cause and confidence:** High. Variant KSP tasks can write the same Room schema JSON concurrently; one processor read the partial file produced by another.
 - **Fix:** Add Gradle task ordering Debug → benchmark → Release and a source contract requiring the order.
-- **Status:** Committed in this correction; full KSP/schema/privacy/license/size CI remains pending. Do not check in a manually authored v6 snapshot.
+- **Status:** Verified in CI #349 (`46259917351`): serialized export and exact Room v1–v6 validation passed; the generated v6 snapshot is checked in. Do not check in a manually authored v6 snapshot.
 
 ## 2026-11-29 — H-084: Preview instrumentation does not import app resources
 
@@ -25,7 +24,7 @@
 
 - **Evidence:** CI #348 (46258309276) passed Kotlin test compilation and 46/47 Android 15 tests. The only failure occurred after the test tapped **Keep library** in the confirmation sheet; the next scroll ran while that sheet was still the active accessibility window. Its snapshot showed the confirmation text and buttons. The hide action was already reachable; no production defect is established.
 - **Fix:** Wait for the confirmation text to disappear and the details sheet's **Play video** action to return before starting the second accessibility scroll.
-- **Status:** Test-only synchronization committed; a fresh full Android/Room/offline verification is required.
+- **Status:** Verified in CI #349 (`46259917351`): all 47 Android 15 tests passed, including hide-confirmation cancellation and restore.
 
 A risk is not a confirmed defect. Record evidence, confidence and status precisely.
 

@@ -1,20 +1,20 @@
-# Offline browsing and playback preview
+# Offline library and playback test
 
-Signed preview release: [v0.1.250](https://github.com/Batmancpu/Player/releases/tag/v0.1.250). This adds local catalogue/playback and caption presentation controls. It uses the selected read-only folder. Titles come from filenames; poster art remains a local fallback unless the existing manual TMDB opt-in/search/match flow is configured. The user-requested automatic app-wide metadata connection is the next batch, not present in this release. Player sends only normalized query details through its existing explicit direct-TMDB flow; no Player backend is used. Captions remain outside the video zoom frame. This synthetic test checklist does not establish OPPO decoder/Glass quality or performance.
+This file supersedes the earlier preview checklist. Online TMDB setup and the standalone Glass Lab are no longer part of brrPlayer. The app remains offline: no provider connection, API key, Internet permission, remote poster request, telemetry, ads or backend.
 
-## Optional phone check when convenient
+Use the newest signed brrPlayer APK from [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest). Release notes identify the package, versionCode, APK SHA-256 and certificate. brrPlayer (`com.mangoloads.player`) installs separately from legacy Player (`com.batmancpu.player`) and needs its own folder selection.
 
-1. Update through Obtainium without uninstalling. Confirm the existing folder and four movies remain.
-2. Search a title or year; clear the search, try Movies/Shows, then open a movie's details.
-3. Tap **Play video**. Try pause, seek, Back to library and reopen; check resume. Try airplane mode too.
-4. Leave the app during playback. It should pause; return and resume intentionally. Try rotation and unplugging headphones if available.
-5. In **Manage**, rescan or choose another folder. Only the chosen folder's titles should appear. No deletion or modification of originals is required.
-6. Open **Glass preview** from Manage. Compare effects on/off and tap each dock tab. Report any clipping, disconnected surface or unreadable text when convenient.
+## Short check
 
-Report unsupported files only by container/codec and symptom when known; do not post private filenames, paths, content or tokens. One owned H.264/AAC emulator fixture cannot establish every codec/container or actual OPPO decoder compatibility.
+1. Select one local media folder and confirm nested video titles and episodes appear.
+2. Browse Home, Movies, Shows and local Search; open a title's Details view.
+3. Play a local video; pause, seek, return to the library and reopen to check private resume.
+4. In airplane mode, restart brrPlayer and confirm the library remains.
+5. If an adjacent local poster or subtitle exists, confirm it appears. Otherwise use the local fallback; no remote artwork is fetched.
+6. Test the floating navigation dock and collapse/expand behavior; turn Glass effects off and confirm the solid fallback is usable.
+7. Hide a title inside brrPlayer and restore it from Manage. Do not delete or move source media.
+8. Switch folders and confirm results do not mix.
 
 ## Automated evidence and limits
 
-CI checks JVM filename/grouping/search behavior; Room reconciliation/rollback; provider cancellation and cursor cleanup; root/permission rejection; content-only first-frame decoding and seek; private resume isolation; synthetic browsing/details/play identity; dock layout/fallback screenshots; actual signed APK identity, permissions/backup and permanent certificate. The generated video/provider/screenshots are test-only synthetic data and excluded from release.
-
-Source compilation and automated evidence do not establish OPPO appearance, 60/120 FPS, thermal behavior or complete phase acceptance. Follow `DESIGN_SYSTEM_AND_PERFORMANCE.md` for release-like physical Macrobenchmark/Perfetto work. Independent development continues while phone evidence is unavailable.
+CI #349 passed all 47 Android 15 integration tests and the R8 first-launch smoke. It also passed JVM/source-policy, Room v1–v6 schema, offline manifest, native-license and ABI checks. The benchmark package size is a packaging measurement only; it is not frame-rate or handset evidence. These results do not establish OPPO Reno10 visual quality, decoder coverage, 60/120-Hz frame timing, battery, thermals or phone acceptance.

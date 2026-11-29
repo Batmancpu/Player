@@ -1,6 +1,4 @@
-# brrPlayer architecture — current local-only design
-
-**Current source status (2026-11-29):** brrPlayer uses one read-only SAF tree, local Room/Compose catalogue, Media3 with pinned local NextLib fallback, local captions/checkpoints, bounded local art, and brrMusic-derived Glass. No network metadata or API credential is permitted. CI #345 passed 47 Android 15 tests/R8 launch, then failed at Room v6 KSP on shared schema output; commit fcb022d serializes writers, but #348 did not reach that job. CI #346's Android-test R import failure is fixed in 12323ed. CI #348 passed 46/47; the remaining hide-flow failure was the test starting its next scroll before the confirmation dialog dismissed. This commit adds a test wait; no app runtime change. Latest signed Release v0.1.272; H-082 signing isolation, Room v6 schema and CPH2531 evidence remain pending.
+**Current source status (2026-11-29):** brrPlayer remains offline-only and uses one read-only SAF tree, local Room/Compose catalogue, Media3 with pinned local NextLib fallback, local captions/checkpoints, bounded artwork and the brrMusic-derived Glass dock. CI #349 passed 47/47 Android 15 tests, R8 launch and Room v1–v6/privacy/license/ABI checks; the exact Room v6 snapshot is checked in. The release workflow now separates read-only build verification, isolated signing and publication; its release-triggered run remains the final pre-release gate. Latest signed Release is v0.1.272. CPH2531 appearance, codec coverage, timing, thermals, battery and acceptance remain unverified.
 
 ## Boundaries
 

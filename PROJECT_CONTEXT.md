@@ -2,11 +2,13 @@
 
 ### Current implementation truth
 
-Main contains offline brrPlayer, package com.mangoloads.player: one read-only SAF tree, local catalogue/artwork, Media3/NextLib playback, independent captions, brrMusic-derived Glass, and reversible hide/restore. No Internet/provider/API key/cloud/backup/telemetry or source-media writes. Latest signed Release remains v0.1.272/versionCode 272; this batch has no APK.
+Main contains offline brrPlayer (`com.mangoloads.player`): one persisted read-only SAF tree, local catalogue and artwork/frame previews, Media3 with a pinned local NextLib fallback, independent captions, the licensed brrMusic-derived Glass dock, and reversible title hide/restore. The product has no Internet/provider/API key/cloud/backup/telemetry or original-media writes.
 
-CI #345 passed 47 Android 15 tests and R8 launch, then failed at shared Room v6 KSP output; commit fcb022d serializes variant writers, but schema checks were skipped in later runs. CI #346 exposed a missing app R import in the hide-flow test; commit 12323ed fixed compilation. CI #348 ran 46/47 tests; its only failure showed the test scrolling before the **Keep library** confirmation sheet had dismissed. This commit adds a wait for the confirmation to close and **Play video** to return. No production code changed in this fix.
+Latest signed Release remains v0.1.272/versionCode 272. CI #349 (`46259917351`, `eccd446`) passed 47/47 Android 15 tests, R8 launch, source/JVM policy tests, NextLib offline checks, benchmark ABI/manifest/license validation, and the Room v1–v6 schema gate. The release-like benchmark APK measured 40,516,283 bytes for arm64-v8a plus x86_64; this is not the final arm64 release size or an OPPO performance measurement.
 
-H-082's signing isolation and the exact Room v6 snapshot remain pending. The next run must pass Android/R8 and Room/privacy/license/ABI/size checks before one final higher-version signed Release. CPH2531 visuals, codec range, frame timing, thermal/battery behavior and acceptance remain unverified.
+The exact generated Room v6 snapshot is checked in. The hide-confirmation race and concurrent KSP schema writer risk are verified fixed. Main now has a split release workflow: unsigned verification, isolated permanent-certificate signing, and separate GitHub publication. That workflow must pass its release-triggered CI run before the one final signed APK appears.
+
+The user's v0.1.79 report applies to legacy `com.batmancpu.player`, not this brrPlayer identity. CPH2531 appearance, playback codec coverage, frame timing, heat/battery and acceptance are still unverified; no phone/FPS claim is inferred from emulator CI.
 
 ## Historical implementation update — 2026-11-22 (superseded by current implementation truth above)
 

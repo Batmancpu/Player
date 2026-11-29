@@ -2,6 +2,16 @@
 
 This is the chronological record of work actually performed. Planned work belongs in `docs/ROADMAP.md`; never record a plan as completed implementation.
 
+## 2026-11-29 — Verify Room v6 and isolate final release signing
+
+CI #349 (`46259917351`, source `eccd446`) passed 47/47 Android 15 integration tests, R8 optimized first-launch, release-checker Python fixtures, JVM tests, debug/benchmark builds, generated NextLib offline-policy validation, benchmark native ABI and license/privacy manifest checks, serialized KSP schema export, and Room v1–v6 structural validation. The release-like benchmark package measured 40,516,283 bytes across arm64-v8a and x86_64. This is a CI artifact size, not the single-ABI release size and not a handset performance result.
+
+The exact generated Room v6 `hidden_media` snapshot is checked in. It contains only the tree URI and SAF document ID; `indexed_media` preserves all v5 fields. H-083's shared KSP output race and H-085's modal dismissal test timing are verified fixed by this run.
+
+The workflow now performs source build and validation with read-only contents permissions and no signing secrets. It builds an unsigned arm64 Release candidate only after all checks, then a separate job downloads that artifact, verifies 16 KiB native-library alignment, signs with the existing JKS, and verifies the permanent certificate. A final job alone receives contents-write permission and publishes the signed APK. Static tests guard these boundaries; the release workflow itself is pending its release-triggered run. CI #349 produced no Release APK.
+
+Privacy remains offline-only: one persisted read-only SAF tree, no Internet/provider/credentials/telemetry/cloud/backup or source-file writes. Real CPH2531 visuals, playback compatibility, 60/120-Hz timing, battery, thermals and acceptance are still unverified.
+
 ## 2026-11-29 — Wait for the hide-confirmation sheet to dismiss in the UI test
 
 CI #348 (46258309276) compiled the missing `com.mangoloads.player.R` import and completed 46/47 Android 15 instrumentation tests. The only failure was `hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation`: after tapping **Keep library**, the test began its second accessibility scroll before the confirmation ModalBottomSheet had left the active window. The failure snapshot still contained the confirmation dialog and its two controls; it did not show a production hide failure.

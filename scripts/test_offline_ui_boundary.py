@@ -92,7 +92,8 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertFalse((ROOT / "app/src/main/assets/licenses/MBEDTLS-LICENSE.txt").exists())
         self.assertIn("FFmpeg 9.0.1→9.0.3", notices)
         self.assertIn("network protocols disabled", notices)
-        self.assertIn("Verify native playback license assets in signed release APK", workflow)
+        self.assertIn("Verify release APK before signing", workflow)
+        self.assertIn('python scripts/verify_native_license_assets.py "$apk"', workflow)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,13 @@
 # Player — chronological chat and session history
 
+## 2026-11-29 — Pass Android 15 and Room v6 verification; harden release pipeline
+
+CI #349 (`46259917351`, commit `eccd446`) passed all 47 Android 15 instrumentation tests, including hide-confirmation cancellation and restore. The optimized benchmark variant installed and launched. Its verifier passed Python release-policy tests, JVM tests, app/benchmark assembly, generated NextLib offline-policy validation, benchmark ABI, manifest privacy and native-license checks, plus serialized Room KSP export and v1–v6 structural validation. The arm64+x86_64 benchmark APK measured 40,516,283 bytes. These are CI results only; no CPH2531 evidence and no Release APK.
+
+The generated Room v6 JSON is checked in, and schema-set tests require v1–v6. H-083's KSP race and H-085's UI test wait are verified fixed.
+
+To resolve H-082 before final publication, the release workflow is changed to read-only source verification, a key-isolated signing job with no checkout/Gradle, and a write-scoped publish job. Secrets are confined to the signing step and never exported through GITHUB_ENV. The release path checks app permissions/backup, native license assets, arm64 ABI, size, permanent certificate, signature and 16 KiB alignment. A Python regression test enforces isolation. The release-triggered run must verify this workflow before creating one signed Release; the latest signed release remains v0.1.272 until it completes.
+
 ## 2026-11-29 — Synchronize the confirmation dismissal in the hide-title test
 
 CI #348 (46258309276) compiled the missing app R import, then passed 46/47 Android 15 tests. The only failure was test timing: after **Keep library**, the second accessibility scroll started while the hide-confirmation ModalBottomSheet was still active. The failure snapshot showed the confirmation dialog, **Keep library**, and **Hide title**; it did not establish a production hide failure. Added a wait for the dialog to disappear and the Details **Play video** action to return before scrolling. This changes test code only. CI did not reach KSP/schema/offline/license/size verification; no Release APK. v0.1.272 is still latest.

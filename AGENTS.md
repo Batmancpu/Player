@@ -6,13 +6,12 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## 2026-11-29 — Current remote verification state
 
-- Latest signed Release: brrPlayer v0.1.272/versionCode 272. The integrated work remains unpublished.
-- CI #345 passed 47 Android 15 tests and R8 first-run launch, then failed at Room v6 KSP because Android variants shared/truncated schema output. Commit fcb022d serializes Debug → benchmark → Release schema tasks; #348 did not reach the KSP job.
-- CI #346 failed Android-test compilation because PreviewUiAndroidTest.kt lacked the app R import; commit 12323ed added it. CI #348 then compiled and ran 46/47 tests. Its only failure was the hide test invoking the next details scroll before the Keep library confirmation had dismissed. This is a test synchronization gap; the dialog and both actions were present.
-- This commit waits for the confirmation dialog to close and the details action to return before the second scroll. H-084 is fixed; H-085 records this synchronization correction.
-- H-082 tracks the release workflow's prior secret exposure to Gradle. No leak is evidenced. The final release must separate unsigned verification, isolated signing and publishing.
-- Preserve main-only work, package com.mangoloads.player, permanent signer, increasing versionCode, offline policy and one final Release APK. CPH2531 visuals, codecs, frame timing, battery/thermal behavior and acceptance remain pending.
-- Next: inspect this test in a complete passing run; then validate Room v6 export, privacy/license/ABI/size/alignment and signing isolation before one final signed Release.
+- Latest signed Release remains brrPlayer v0.1.272/versionCode 272, package `com.mangoloads.player`, permanent certificate unchanged.
+- CI #349 (`46259917351`, commit `eccd446`) passed all 47/47 Android 15 tests, R8 optimized launch, JVM/source policy checks, NextLib offline validation, benchmark ABI/manifest/native-license checks, KSP export, and exact Room v1–v6 schema validation. Release-like benchmark APK: 40,516,283 bytes (arm64-v8a + x86_64); this is not the arm64 user APK size or a phone performance result.
+- The verified Room v6 JSON is checked in. H-083 KSP race and H-085 hide-test dismissal synchronization are verified fixed.
+- This release commit separates the unsigned build/verification job from an isolated signing job and a write-scoped publish job. The release run must verify the new workflow before any APK is published; no signing credential is added to Gradle or GITHUB_ENV.
+- Preserve main-only work, brrPlayer package, permanent signer, increasing versionCode, offline/read-only SAF and disabled backup. CPH2531 visuals, codecs, frame timing, battery/thermal behavior and phone acceptance remain unmeasured.
+- Next: inspect the release-triggered CI run; publication occurs only after verification, signature, certificate, ABI, privacy, license and alignment gates succeed.
 
 ## Codex premium design, measured device performance and reuse protocol (2026-11-14)
 
@@ -154,6 +153,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-11-29 — CI #349 passed 47/47 Android 15 tests, R8 launch, Room v1–v6, offline/privacy/license/ABI gates; generated Room v6 was added. This release change isolates unsigned verification, signing, and publication, adds 16 KiB alignment checks and static secret-boundary tests; its release-triggered pipeline remains pending. No APK from this commit yet.
 
 - 2026-11-29 — CI #345 passed 47/47 Android 15 tests and R8 launch but failed Room KSP because generated v6 JSON was parsed while incomplete during concurrent variant output. This change orders KSP schema writers and adds a regression; full CI is pending. No checked-in v6 snapshot or APK.
 - 2026-11-29 — Release workflow review found signing keys/passwords enter the Gradle environment on an explicitly requested release. H-082 tracks the avoidable exposure; no leak is evidenced. After KSP CI, separate unsigned verification, isolated signing and publication.
