@@ -6,14 +6,14 @@
 
 - Latest signed Release: brrPlayer v0.1.272/versionCode 272: https://github.com/Batmancpu/Player/releases/tag/v0.1.272. Preserve package `com.mangoloads.player` and permanent signer; legacy `com.batmancpu.player` remains separate.
 - Playback cancellation commit `4ccdea8` is on `main`, following the large-library selection work on `c757a9d`. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on screenshot was reviewed and contains the rendered catalogue.
-- CI #340 (`46246469920`, feature head `358c450`) and #341 (`46248117685`, selection head `c757a9d`) each completed 46/47 Android 15 tests; only the hide-title navigation journey failed. #341's diagnostic showed Home remained active and the title card was partly obscured by the dock. The initial wait matched that Home title. The current update corrects the test to select Movies, open the visible result, and wait for details-only “Play video” before scrolling. The secondary schema/privacy/license/size job was skipped on both runs. CI #342 (playback cancellation alone) was canceled when #343 (the insufficient wait) became the newer queued request. Room v6 and its schema remain unverified.
+- CI #340 (`46246469920`, feature head `358c450`) and #341 (`46248117685`, selection head `c757a9d`) each completed 46/47 Android 15 tests; only the hide-title navigation journey failed. #341's diagnostic showed Home remained active and the title card was partly obscured by the dock. The corrected test selects Movies, opens the visible grid result, and waits for details-only “Play video” before scrolling. CI #343 (`46249842606`) completed with the earlier inadequate wait failure; CI #344 (`46250836504`) is currently exercising the corrected path. The current commit makes generated Room v6 JSON reviewable after structural checks; a follow-up full run will verify the workflow change after #344. Both old runs skipped Room schema/privacy/license/size verification; Room v6 remains unverified.
 - Playback identity lookup, same-parent caption matching and episode-neighbor parsing/sorting now run on cancellable `Dispatchers.Default` work. Follow-up review found stale selections were not actively canceled. This main update retains/cancels the selection `Job` on new requests and playback close (also used for folder switching), with static regression assertions. CI has not verified it yet. Do not count the prior 65 Python checks as covering this edit.
 - No new Release APK has been made. Continue remaining playback/caption/accessibility and privacy/security/license/efficiency review before the one higher-version signed APK. CPH2531 behavior, visuals, codec range, thermals, battery, frame timing and acceptance are unverified.
 
 ## Exact next actions
 
-1. Verify the latest `main` update contains the corrected Movies-grid hide test and commit `4ccdea8`; monitor the complete run that supersedes #343.
-2. Inspect Android compilation/instrumentation, Room v6 migrations and generated schema, R8 launch/screenshots, JVM, offline/privacy, license, ABI and size. Fix failures and commit the exact exported v6 snapshot only after review.
+1. Inspect active CI #344 (`46250836504`) for the corrected Movies-grid test and playback cancellation; then inspect the follow-up run that includes the Room schema log change.
+2. Inspect Android compilation/instrumentation, Room v6 migrations, R8 launch/screenshots, JVM, offline/privacy, license, ABI and size. Read delimited Room v6 JSON only after all schema assertions pass, then check in that exact snapshot and update the schema-history contract.
 3. Continue the integrated player/catalogue review and final privacy/security/license/size/efficiency checks; publish one signed higher-version APK only when complete. Do not claim OPPO acceptance or measured performance without actual CPH2531 evidence.
 
 ## Fixed product and release boundaries
@@ -106,3 +106,8 @@ The corrected Home test passed in CI #290 (`46182772558`, `58d729c`), but one se
 ## Immediate continuation
 
 Push the playback-selection cancellation follow-up plus AGENTS/development/handoff records on `main` after checking the current ref is still c757a9d. Inspect its full Actions run alongside CI #340. After Room v6 succeeds, inspect and check in only the exact generated Room v6 schema and update schema-set validation to v1–v6. Continue resolving CI failures and the integrated player/privacy/license/size review. Do not publish a batch APK; prepare one final signed candidate after the work is complete. Physical-device OPPO acceptance/performance remain pending and must be reported as such.
+
+
+## Current next action — exact Room v6 snapshot
+
+The CI verifier now emits the generated `6.json` object between `ROOM_SCHEMA_6_JSON_BEGIN` and `ROOM_SCHEMA_6_JSON_END` after its structural checks. From the complete passing verification job, copy that JSON exactly, add `app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase/6.json`, and update `scripts/test_app_identity.py` to require schemas v1–v6. Do not hand-author the generated snapshot. Commit with AGENTS/development/handoff updates and rerun the complete suite. No APK until final integrated audit.

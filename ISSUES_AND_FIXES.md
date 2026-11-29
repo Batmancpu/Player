@@ -1113,3 +1113,8 @@ CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtwor
 ### H-080 follow-up — the test was clicking a clipped Home shelf item
 
 CI #341 (`46248117685`) showed the title-wait attempt had not opened Details: the final accessibility snapshot remained on Home and placed the card through the bottom dock's bounds. A plain wait for `Aurora` matched the same Home item. The test now selects Movies, verifies its selected semantics, clicks that visible grid card, and waits for `Play video`—a details-only control—before scrolling. The cancellation branch reuses the still-open details sheet. Production UI is unchanged. Full verification is pending because #340/#341 both skipped their dependent schema/privacy/license/size job after this one Android test failed; #343 (old wait) is queued and the updated main push should supersede it. Continue by checking the complete next run and exact v6 schema.
+
+
+### H-080 / Room schema verification handoff
+
+The hide-title journey now selects the Movies grid and waits for a unique detail control. For the schema follow-up, the existing CI script checks the generated Room v6 entity/columns/primary key after KSP export. Added a bounded, explicitly delimited JSON print only after those assertions pass, plus a Python source contract. This allows exact schema review without fabricating a snapshot. No release/runtime effect. The next full main CI run must pass the hide test, cancellation tests, migrations and all secondary privacy/license/size checks; then the printed JSON can be committed verbatim and the schema identity assertion expanded to v6.

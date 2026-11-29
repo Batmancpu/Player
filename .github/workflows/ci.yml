@@ -245,6 +245,9 @@ jobs:
           if hidden.get("primaryKey", {}).get("columnNames") != ["treeUri", "documentId"]:
               raise SystemExit("Hidden visibility must use the composite selected-tree document identity")
           print("Verified historical Room v1-v5 schemas and the v6 local visibility index")
+          print("ROOM_SCHEMA_6_JSON_BEGIN")
+          print(json.dumps(schemas["6"], ensure_ascii=False, sort_keys=True, indent=2))
+          print("ROOM_SCHEMA_6_JSON_END")
           PY
 
       - name: Upload exported Room v1 through v6 schemas for review

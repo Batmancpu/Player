@@ -8,7 +8,7 @@
 - The user wants one integrated signed APK only after the full app and final efficiency review; normal CI APKs stay internal.
 - Latest signed Release: v0.1.272 / versionCode 272.
 - CI #336 (`46240237819`) fully passed 39 Android 15 tests, R8 launch/screenshots, unit/app/benchmark, offline/privacy/license/ABI and Room v1–v5. CI #337 (`46244244263`) fully passed Android 15, R8 launch/screenshots, unit/build/offline/privacy/license/ABI and Room v1–v5. The refreshed Glass-on capture was inspected and renders the catalogue.
-- The Room v6 hide/restore commits are on main. CI #340 (`46246469920`, head `358c450`) and #341 (`46248117685`, head `c757a9d`) each completed 46/47 Android tests, with only the hide-title test failing. The #341 snapshot shows Home remained active and the selected card was clipped by the dock; the initial title wait matched the Home shelf rather than details. The current correction selects Movies, waits for navigation selection, taps the visible result and waits for details-only “Play video”. Both secondary Room v6 schema/privacy/license/size jobs were skipped. Run #342 (cancellation alone) was canceled when #343 (the insufficient wait) became the newer queued request. Commit `4ccdea8` cancellation is included in the current main history; a fresh full run is required. Room v6 schema remains pending.
+- The Room v6 hide/restore commits are on main. CI #340 (`46246469920`, head `358c450`) and #341 (`46248117685`, head `c757a9d`) each completed 46/47 Android tests, with only the hide-title test failing. #341 showed Home remained active and the card clipped by the dock; the previous wait matched Home rather than Details. The current correction enters Movies and waits for details-only “Play video”. CI #343 (`46249842606`) failed as expected because the test matched the Home shelf. CI #344 (`46250836504`) is currently running the corrected Movies-grid path and playback cancellation. This update adds exact Room v6 JSON output after structural validation; a follow-up full run must verify the hide journey, cancellation, migration, schema, privacy, license, ABI and size. The v6 snapshot is still pending.
 - Playback identity selection, same-parent subtitle matching and episode-neighbor parsing/sorting run on cancellable `Dispatchers.Default`. The new job-cancellation change is in commit `4ccdea8`. CI #340's modal wait fix changes only a test; both are awaiting a fresh full CI run.
 - No Release APK from this batch. CPH2531 display/playback, codecs, frame timing, thermals, battery and acceptance are not claimed.
 
@@ -23,7 +23,7 @@
 
 ## Exact next engineering actions
 
-1. Verify the latest main update has the corrected Movies-grid hide-title journey and monitor the complete run that supersedes #343. Inspect Android screenshots, Room v6 migration/schema, offline/privacy/license/ABI/size checks; repair findings and check in the exact generated schema.
+1. Monitor the newest complete main CI run with the corrected Movies-grid hide journey, playback cancellation and schema JSON log. Inspect every Android, migration/schema, screenshot, offline/privacy/license/ABI/size gate; check in the exact validated v6 JSON.
 2. Continue integrated player/caption/accessibility, privacy/security/license, package size and efficiency review.
 3. Publish exactly one higher-version signed APK at the final gate. Keep device acceptance and performance evidence pending until actual CPH2531 results exist.
 
@@ -305,4 +305,9 @@ The current uncommitted player batch adds a local ±10-second subtitle delay con
 
 ## 2026-11-29 — Playback selection cancellation follow-up
 
-A source review after moving large-catalogue selection to a worker found cancellation was cooperative inside the selection loop but not requested when the user tapped a different title or closed playback. The prepared ViewModel change explicitly cancels the previous job on a new request and clears/cancels it on close; folder switches already use closePlayback. The static contract covers those call sites. CI #337 passed; #340 was actively testing Room v6; #341 was queued for the prior selection implementation. The prepared follow-up and its cancellation assertions await a fresh CI run. No APK or CPH2531 result. Next: inspect the full CI triggered by the corrected Movies-grid hide test and exact generated Room v6 schema, then continue the single final-candidate quality pass.
+A source review after moving large-catalogue selection to a worker found cancellation was cooperative inside the selection loop but not requested when the user tapped a different title or closed playback. The prepared ViewModel change explicitly cancels the previous job on a new request and clears/cancels it on close; folder switches already use closePlayback. The static contract covers those call sites. CI #337 passed; #340 was actively testing Room v6; #341 was queued for the prior selection implementation. The prepared follow-up and its cancellation assertions await a fresh CI run. No APK or CPH2531 result. Next: inspect the newest full CI and exact Room v6 JSON, check in the generated snapshot and update schema identity coverage, then continue the single final-candidate quality pass.
+
+
+## 2026-11-29 — Exact schema snapshot review path
+
+Added an after-validation, delimited Room v6 JSON print to CI and a Python contract for its presence. The next fresh full verification run should let the schema be copied verbatim from the Actions log rather than reconstructed. This changes no app behavior and makes no schema claim until the full secondary job passes. Next: review printed v6 JSON, check in it exactly, update the identity test to v1–v6, rerun CI and continue final player/privacy/license/size/efficiency review.

@@ -56,6 +56,16 @@ class AppIdentityTest(unittest.TestCase):
             "checked-in Room history must include exactly schemas v1 through v5",
         )
 
+    def test_room_v6_schema_is_logged_after_structural_validation(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("ROOM_SCHEMA_6_JSON_BEGIN", workflow)
+        self.assertIn('json.dumps(schemas["6"]', workflow)
+        validated = workflow.index('print("Verified historical Room v1-v5 schemas and the v6 local visibility index")')
+        start = workflow.index('print("ROOM_SCHEMA_6_JSON_BEGIN")')
+        end = workflow.index('print("ROOM_SCHEMA_6_JSON_END")')
+        self.assertLess(validated, start)
+        self.assertLess(start, end)
+
     def test_app_source_no_longer_declares_legacy_package(self):
         for root in (ROOT / "app/src/main", ROOT / "app/src/debug", ROOT / "app/src/test", ROOT / "app/src/androidTest"):
             for source in root.rglob("*.kt"):
