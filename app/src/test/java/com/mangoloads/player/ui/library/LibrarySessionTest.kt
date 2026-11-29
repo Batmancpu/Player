@@ -180,4 +180,46 @@ class LibrarySessionTest {
             assertEquals(0, saves)
         } finally { scope.cancel() }
     }
+
+    @Test(timeout = 10_000)
+    fun indexMutationSerializesWithScansAndPublishesOnlyCommittedRows() = runBlocking {
+        val mutationStarted = CompletableDeferred<Unit>()
+        val finishMutation = CompletableDeferred<Unit>()
+        var scans = 0
+        val visible = media("movie")
+        val session = LibrarySession(this, { visible }, { scans++; media("scanned") }, { _, _ -> })
+        session.select("A")
+        session.state.first { !it.isLoading }
+
+        session.mutate {
+            mutationStarted.complete(Unit)
+            finishMutation.await()
+            emptyList()
+        }
+        mutationStarted.await()
+        assertTrue(session.state.value.isMutating)
+        session.startScan()
+        assertEquals("A mutation must keep the operation serializer", 0, scans)
+        assertEquals(visible, session.state.value.media)
+
+        finishMutation.complete(Unit)
+        val done = session.state.first { !it.isMutating }
+        assertTrue(done.media.isEmpty())
+        assertFalse(done.mutationFailed)
+        assertEquals(0, scans)
+    }
+
+    @Test(timeout = 10_000)
+    fun failedIndexMutationKeepsCatalogueAndReportsMutationFailure() = runBlocking {
+        val cached = media("still-visible")
+        val session = LibrarySession(this, { cached }, { error("not used") }, { _, _ -> })
+        session.select("A")
+        session.state.first { !it.isLoading }
+
+        session.mutate { throw IOException("synthetic database failure") }
+        val done = session.state.first { !it.isMutating }
+        assertEquals(cached, done.media)
+        assertTrue(done.mutationFailed)
+        assertFalse(done.hasError)
+    }
 }

@@ -26,6 +26,28 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("noBackupFilesDir", (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text() + cleanup)
         self.assertIn("Files.isSymbolicLink", cleanup)
 
+    def test_hidden_title_state_is_only_a_tree_scoped_document_identity(self):
+        index = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/OfflineLibraryIndex.kt").read_text()
+        session = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LibrarySession.kt").read_text()
+        screen = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalLibraryScreen.kt").read_text()
+        strings = (ROOT / "app/src/main/res/values/strings.xml").read_text()
+        hidden_entity = index.split("internal data class HiddenMedia(", 1)[1].split("\n)", 1)[0]
+        self.assertIn('tableName = "hidden_media", primaryKeys = ["treeUri", "documentId"]', index)
+        self.assertIn("val treeUri: String", hidden_entity)
+        self.assertIn("val documentId: String", hidden_entity)
+        self.assertNotIn("title:", hidden_entity)
+        self.assertIn("version = 6", index)
+        self.assertIn("MIGRATION_5_6", index)
+        self.assertIn("removeMissingHiddenVideos(root)", index)
+        self.assertIn("db.mediaDao().removeHiddenTree(treeUri.toString())", index)
+        self.assertIn("fun mutate(action: suspend (String)", session)
+        self.assertIn("isScanning || current.isMutating", session)
+        self.assertIn("R.string.catalogue_hide_title_explanation", screen)
+        self.assertIn("original video files and subtitles stay untouched", strings)
+        self.assertIn("onRestoreTitle(title)", screen)
+        for forbidden in ("DocumentsContract.deleteDocument", "DocumentsContract.renameDocument", "DocumentsContract.createDocument"):
+            self.assertNotIn(forbidden, index + screen)
+
     def test_release_contract_remains_network_free_and_documents_the_decision(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
         audit = (ROOT / "docs/APPLE_TV_REFERENCE_AUDIT.md").read_text()

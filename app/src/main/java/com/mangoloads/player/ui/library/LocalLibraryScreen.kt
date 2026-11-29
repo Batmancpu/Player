@@ -74,6 +74,7 @@ internal fun LocalLibraryScreen(
     val library by model.session.state.collectAsState()
     val snapshot by model.catalogue.collectAsState()
     val resumeSnapshot by model.resumeCatalogue.collectAsState()
+    val hiddenLibrary by model.hiddenLibrary.collectAsState()
     val folder = folderState.folder
     if (folder == null || folderState.busy) {
         FolderSetupScreen(model)
@@ -85,6 +86,11 @@ internal fun LocalLibraryScreen(
                 folder.tree,
                 library.media,
             )
+        }
+    }
+    LaunchedEffect(folder.tree, library.tree, library.media, library.isLoading, library.isMutating, library.isScanning) {
+        if (library.tree == folder.tree && !library.isLoading && !library.isMutating && !library.isScanning) {
+            model.refreshHiddenTitles(folder.tree)
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -99,6 +105,12 @@ internal fun LocalLibraryScreen(
         onPlay = model::play,
         onForgetFolder = model::forgetFolder,
         resumePositions = resumeSnapshot.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
+        hiddenTitles = LocalCatalogue.build(hiddenLibrary.media.takeIf { hiddenLibrary.tree == folder.tree }.orEmpty()),
+        hiddenItemsLoading = hiddenLibrary.tree != folder.tree || hiddenLibrary.isLoading,
+        hiddenItemsFailed = hiddenLibrary.hasError,
+        onHideTitle = model::hideTitle,
+        onRestoreTitle = model::restoreTitle,
+        onRefreshHiddenTitles = { model.refreshHiddenTitles(folder.tree) },
     )
 }
 
@@ -115,6 +127,12 @@ internal fun LocalLibraryContent(
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onForgetFolder: () -> Unit = {},
     resumePositions: Map<String, PlaybackResumePoint> = emptyMap(),
+    hiddenTitles: List<LocalTitle> = emptyList(),
+    hiddenItemsLoading: Boolean = false,
+    hiddenItemsFailed: Boolean = false,
+    onHideTitle: (LocalTitle) -> Unit = {},
+    onRestoreTitle: (LocalTitle) -> Unit = {},
+    onRefreshHiddenTitles: () -> Unit = {},
 ) {
     val titles = snapshot.takeIf { it.tree == folder.tree }?.titles.orEmpty()
     val matchingLibrary = library.takeIf { it.tree == folder.tree }
@@ -129,6 +147,8 @@ internal fun LocalLibraryContent(
     val searchFocusRequester = remember { FocusRequester() }
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var showHiddenItems by rememberSaveable { mutableStateOf(false) }
+    var titlePendingHide by remember { mutableStateOf<LocalTitle?>(null) }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val results = remember(titles, query, filter) { LocalCatalogue.search(titles, query, filter) }
     val movieShelf = remember(results) { results.filterNot(LocalTitle::isSeries) }
@@ -197,7 +217,7 @@ internal fun LocalLibraryContent(
                     color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = ::scanAction, enabled = !loading) {
+                TextButton(onClick = ::scanAction, enabled = !loading && !library.isMutating) {
                     Text(stringResource(if (library.isScanning) R.string.library_scan_cancel else R.string.catalogue_refresh))
                 }
             }
@@ -214,6 +234,11 @@ internal fun LocalLibraryContent(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(R.string.library_scan_progress), style = MaterialTheme.typography.bodySmall, color = PlayerPalette.textSecondary)
                 }
+                    library.isMutating -> {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.library_updating), style = MaterialTheme.typography.bodySmall, color = PlayerPalette.textSecondary)
+                    }
+                    library.mutationFailed -> Text(stringResource(R.string.library_update_failed), color = PlayerPalette.accentMuted)
                 library.hasError -> Text(stringResource(R.string.library_scan_error), color = PlayerPalette.accentMuted)
                 library.wasCancelled -> Text(cancelled, color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
                 library.hasCompletedScan -> Text(finished, color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
@@ -222,9 +247,24 @@ internal fun LocalLibraryContent(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (results.isEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(if (titles.isEmpty()) R.string.library_index_empty else R.string.catalogue_no_matches), style = MaterialTheme.typography.titleLarge)
-                    if (titles.isEmpty()) Button(onClick = ::scanAction) { Text(stringResource(R.string.library_scan_start)) }
-                    else TextButton(onClick = { query = ""; selectedDestination = 0; focus.clearFocus() }) { Text(stringResource(R.string.catalogue_clear_search)) }
+                    when {
+                        titles.isEmpty() && hiddenTitles.isNotEmpty() -> {
+                            Text(stringResource(R.string.library_all_titles_hidden), style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = {
+                                settings = true
+                                showHiddenItems = true
+                                onRefreshHiddenTitles()
+                            }) { Text(stringResource(R.string.library_view_hidden_titles)) }
+                        }
+                        titles.isEmpty() -> {
+                            Text(stringResource(R.string.library_index_empty), style = MaterialTheme.typography.titleLarge)
+                            Button(onClick = ::scanAction) { Text(stringResource(R.string.library_scan_start)) }
+                        }
+                        else -> {
+                            Text(stringResource(R.string.catalogue_no_matches), style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = { query = ""; selectedDestination = 0; focus.clearFocus() }) { Text(stringResource(R.string.catalogue_clear_search)) }
+                        }
+                    }
                 }
             } else if (selectedDestination == 3 && query.isBlank()) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
@@ -409,7 +449,13 @@ internal fun LocalLibraryContent(
                         }
                     }
                 }
-
+                item(key = "hide-title") {
+                    OutlinedButton(
+                        onClick = { titlePendingHide = selected },
+                        enabled = !library.isScanning && !library.isMutating,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.catalogue_hide_title)) }
+                }
                 }
             }
         }
@@ -433,10 +479,67 @@ internal fun LocalLibraryContent(
     }
     if (settings) {
         ModalBottomSheet(
-            onDismissRequest = { settings = false },
+            onDismissRequest = { settings = false; showHiddenItems = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = PlayerPalette.surface,
         ) {
+            if (showHiddenItems) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().fillMaxHeight(.82f)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "hidden-items-header") {
+                        TextButton(onClick = { showHiddenItems = false }) {
+                            Text(stringResource(R.string.hidden_items_back))
+                        }
+                        Text(stringResource(R.string.settings_hidden_items), style = MaterialTheme.typography.headlineMedium, color = PlayerPalette.textPrimary)
+                        Text(stringResource(R.string.hidden_items_explanation), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    when {
+                        hiddenItemsLoading -> item(key = "hidden-items-loading") {
+                            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                        hiddenItemsFailed -> item(key = "hidden-items-error") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.hidden_items_load_failed), color = PlayerPalette.accentMuted)
+                                TextButton(onClick = onRefreshHiddenTitles, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.hidden_items_retry))
+                                }
+                            }
+                        }
+                        hiddenTitles.isEmpty() -> item(key = "hidden-items-empty") {
+                            Text(stringResource(R.string.hidden_items_empty), color = PlayerPalette.textSecondary, modifier = Modifier.padding(vertical = 24.dp))
+                        }
+                        else -> items(hiddenTitles, key = { "hidden:${it.key}" }) { title ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(title.title, color = PlayerPalette.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (title.isSeries) pluralStringResource(R.plurals.catalogue_episodes, title.files.size, title.files.size)
+                                        else stringResource(R.string.catalogue_card_movie),
+                                        color = PlayerPalette.textSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { onRestoreTitle(title) },
+                                    enabled = !library.isScanning && !library.isMutating,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text(stringResource(R.string.hidden_items_restore)) }
+                            }
+                        }
+                    }
+                }
+            } else {
             Column(
                 Modifier.fillMaxWidth()
                     // Keep the last settings controls above Android's gesture/navigation area.
@@ -449,10 +552,17 @@ internal fun LocalLibraryContent(
             ) {
                 Text(stringResource(R.string.catalogue_settings), style = MaterialTheme.typography.headlineMedium, color = PlayerPalette.textPrimary)
                 Text(folder.label, color = PlayerPalette.textSecondary)
-                Button(onClick = { settings = false; scanAction() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { showHiddenItems = true; onRefreshHiddenTitles() },
+                    enabled = !library.isScanning && !library.isMutating,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_hidden_items_count, hiddenTitles.size))
+                }
+                Button(onClick = { settings = false; scanAction() }, enabled = !loading && !library.isMutating, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(if (library.isScanning) R.string.library_scan_cancel else R.string.library_scan_start))
                 }
-                OutlinedButton(onClick = { settings = false; onChooseFolder() }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { settings = false; onChooseFolder() }, enabled = !library.isMutating, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.folder_setup_change_folder))
                 }
                 OutlinedButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
@@ -488,7 +598,28 @@ internal fun LocalLibraryContent(
                     )
                 }
             }
+            }
         }
+    }
+    if (titlePendingHide != null) {
+        val title = checkNotNull(titlePendingHide)
+        AlertDialog(
+            onDismissRequest = { titlePendingHide = null },
+            title = { Text(stringResource(R.string.catalogue_hide_title_confirm_title)) },
+            text = { Text(stringResource(R.string.catalogue_hide_title_explanation, title.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    titlePendingHide = null
+                    selectedKey = null
+                    onHideTitle(title)
+                }) { Text(stringResource(R.string.catalogue_hide_title_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { titlePendingHide = null }) {
+                    Text(stringResource(R.string.catalogue_forget_cancel))
+                }
+            },
+        )
     }
     if (confirmForget) {
         AlertDialog(

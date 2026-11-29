@@ -36,10 +36,40 @@ internal data class IndexedMedia(
     @ColumnInfo(defaultValue = "''") val parentDocumentId: String = "",
 )
 
+/** Player-owned visibility preference scoped to the one selected SAF tree. */
+@Entity(tableName = "hidden_media", primaryKeys = ["treeUri", "documentId"])
+internal data class HiddenMedia(
+    val treeUri: String,
+    val documentId: String,
+)
+
 @Dao
 internal interface IndexedMediaDao {
     @Query("SELECT * FROM indexed_media WHERE treeUri = :tree ORDER BY title, season, episode")
     suspend fun forTree(tree: String): List<IndexedMedia>
+
+    @Query("""
+        SELECT media.* FROM indexed_media AS media
+        WHERE media.treeUri = :tree
+          AND NOT EXISTS (
+              SELECT 1 FROM hidden_media AS hidden
+              WHERE hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
+          )
+        ORDER BY media.title, media.season, media.episode
+    """)
+    suspend fun visibleForTree(tree: String): List<IndexedMedia>
+
+    @Query("""
+        SELECT media.* FROM indexed_media AS media
+        INNER JOIN hidden_media AS hidden
+          ON hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
+        WHERE media.treeUri = :tree AND media.mediaKind = 'VIDEO'
+        ORDER BY media.title, media.season, media.episode
+    """)
+    suspend fun hiddenForTree(tree: String): List<IndexedMedia>
+
+    @Query("SELECT documentId FROM indexed_media WHERE treeUri = :tree AND mediaKind = 'VIDEO' AND documentId IN (:ids)")
+    suspend fun videoIds(tree: String, ids: List<String>): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(items: List<IndexedMedia>)
@@ -52,9 +82,24 @@ internal interface IndexedMediaDao {
 
     @Query("DELETE FROM indexed_media WHERE treeUri != :selectedTree")
     suspend fun removeOtherTrees(selectedTree: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun hide(items: List<HiddenMedia>)
+
+    @Query("DELETE FROM hidden_media WHERE treeUri = :tree AND documentId IN (:ids)")
+    suspend fun restore(tree: String, ids: List<String>)
+
+    @Query("DELETE FROM hidden_media WHERE treeUri = :tree AND NOT EXISTS (SELECT 1 FROM indexed_media AS media WHERE media.treeUri = hidden_media.treeUri AND media.documentId = hidden_media.documentId AND media.mediaKind = 'VIDEO')")
+    suspend fun removeMissingHiddenVideos(tree: String)
+
+    @Query("DELETE FROM hidden_media WHERE treeUri = :tree")
+    suspend fun removeHiddenTree(tree: String)
+
+    @Query("DELETE FROM hidden_media WHERE treeUri != :selectedTree")
+    suspend fun removeOtherHiddenTrees(selectedTree: String)
 }
 
-@Database(entities = [IndexedMedia::class], version = 5, exportSchema = true)
+@Database(entities = [IndexedMedia::class, HiddenMedia::class], version = 6, exportSchema = true)
 internal abstract class PlayerLibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): IndexedMediaDao
 
@@ -94,6 +139,16 @@ internal abstract class PlayerLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS hidden_media (" +
+                        "treeUri TEXT NOT NULL, documentId TEXT NOT NULL, " +
+                        "PRIMARY KEY(treeUri, documentId))",
+                )
+            }
+        }
+
         @Volatile private var instance: PlayerLibraryDatabase? = null
 
         fun get(context: Context): PlayerLibraryDatabase =
@@ -102,7 +157,7 @@ internal abstract class PlayerLibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     PlayerLibraryDatabase::class.java,
                     "player-local-library.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }
     }
 }
@@ -119,13 +174,51 @@ internal object OfflineLibraryIndex {
             val db = PlayerLibraryDatabase.get(context)
             db.withTransaction {
                 db.mediaDao().removeOtherTrees(treeUri.toString())
-                toDiscovered(db.mediaDao().forTree(treeUri.toString()))
+                db.mediaDao().removeOtherHiddenTrees(treeUri.toString())
+                toDiscovered(db.mediaDao().visibleForTree(treeUri.toString()))
             }
         }
 
     suspend fun load(context: Context, treeUri: Uri): List<DiscoveredLocalMedia> =
         withContext(Dispatchers.IO) {
-            toDiscovered(PlayerLibraryDatabase.get(context).mediaDao().forTree(treeUri.toString()))
+            toDiscovered(PlayerLibraryDatabase.get(context).mediaDao().visibleForTree(treeUri.toString()))
+        }
+
+    suspend fun loadHidden(context: Context, treeUri: Uri): List<DiscoveredLocalMedia> =
+        withContext(Dispatchers.IO) {
+            toDiscovered(PlayerLibraryDatabase.get(context).mediaDao().hiddenForTree(treeUri.toString()))
+        }
+
+    /** Hide only indexed video identities; a bad or stale ID cannot partially hide a title. */
+    suspend fun hideVideos(context: Context, treeUri: Uri, documentIds: List<String>): List<DiscoveredLocalMedia> =
+        withContext(Dispatchers.IO) {
+            val ids = documentIds.distinct()
+            require(ids.isNotEmpty()) { "At least one video is required" }
+            val db = PlayerLibraryDatabase.get(context)
+            val tree = treeUri.toString()
+            val visible = db.withTransaction {
+                val valid = ids.chunked(SQLITE_SAFE_ID_CHUNK).flatMap { db.mediaDao().videoIds(tree, it) }.toSet()
+                require(valid == ids.toSet()) { "Only indexed videos from the selected tree can be hidden" }
+                ids.chunked(SQLITE_SAFE_ID_CHUNK).forEach { chunk ->
+                    db.mediaDao().hide(chunk.map { HiddenMedia(tree, it) })
+                }
+                db.mediaDao().visibleForTree(tree)
+            }
+            toDiscovered(visible)
+        }
+
+    /** Restore only this title's IDs; missing source documents are harmless no-ops. */
+    suspend fun restoreVideos(context: Context, treeUri: Uri, documentIds: List<String>): List<DiscoveredLocalMedia> =
+        withContext(Dispatchers.IO) {
+            val tree = treeUri.toString()
+            val db = PlayerLibraryDatabase.get(context)
+            val visible = db.withTransaction {
+                documentIds.distinct().chunked(SQLITE_SAFE_ID_CHUNK).forEach { chunk ->
+                    if (chunk.isNotEmpty()) db.mediaDao().restore(tree, chunk)
+                }
+                db.mediaDao().visibleForTree(tree)
+            }
+            toDiscovered(visible)
         }
 
     private suspend fun toDiscovered(records: List<IndexedMedia>): List<DiscoveredLocalMedia> {
@@ -182,6 +275,7 @@ internal object OfflineLibraryIndex {
         db.withTransaction {
             db.mediaDao().upsert(records)
             db.mediaDao().removeStale(root, token)
+            db.mediaDao().removeMissingHiddenVideos(root)
         }
     }
 
@@ -189,8 +283,11 @@ internal object OfflineLibraryIndex {
         val db = PlayerLibraryDatabase.get(context)
         db.withTransaction {
             db.mediaDao().removeTree(treeUri.toString())
+            db.mediaDao().removeHiddenTree(treeUri.toString())
         }
     }
+
+    private const val SQLITE_SAFE_ID_CHUNK = 400
 }
 
 

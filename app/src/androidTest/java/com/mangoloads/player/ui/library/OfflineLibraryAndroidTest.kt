@@ -98,4 +98,68 @@ class OfflineLibraryAndroidTest {
         assertTrue(permissions.all { it == context.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" })
         assertFalse(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
     }
+
+    @Test fun hiddenMovieAndSeriesStayHiddenAcrossRescanAndRestoreWithoutChangingIndexRows() = runBlocking {
+        val movie = media("movie")
+        val episodeOne = media("episode-1").copy(displayName = "North.Star.S01E01.mkv")
+        val episodeTwo = media("episode-2").copy(displayName = "North.Star.S01E02.mkv")
+        val subtitle = DiscoveredLocalMedia("caption", "North.Star.S01E01.srt", LocalMediaKind.SUBTITLE)
+        val initial = listOf(movie, episodeOne, episodeTwo, subtitle)
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, initial)
+
+        OfflineLibraryIndex.hideVideos(context, a, listOf(movie.documentId, episodeOne.documentId, episodeTwo.documentId))
+        assertEquals(listOf(subtitle.documentId), OfflineLibraryIndex.load(context, a).map { it.documentId })
+        assertEquals(setOf(movie.documentId, episodeOne.documentId, episodeTwo.documentId),
+            OfflineLibraryIndex.loadHidden(context, a).map { it.documentId }.toSet())
+
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, initial)
+        assertEquals("Hidden state survives successful scans", setOf(movie.documentId, episodeOne.documentId, episodeTwo.documentId),
+            OfflineLibraryIndex.loadHidden(context, a).map { it.documentId }.toSet())
+        assertEquals("Hide never deletes the source index rows", 3,
+            PlayerLibraryDatabase.get(context).mediaDao().forTree(a.toString()).count { it.mediaKind == LocalMediaKind.VIDEO.name })
+
+        OfflineLibraryIndex.restoreVideos(context, a, listOf(episodeOne.documentId, episodeTwo.documentId))
+        val restored = OfflineLibraryIndex.load(context, a).map { it.documentId }.toSet()
+        assertTrue(restored.containsAll(listOf(episodeOne.documentId, episodeTwo.documentId, subtitle.documentId)))
+        assertFalse(restored.contains(movie.documentId))
+    }
+
+    @Test fun hidingRejectsUnknownOrNonVideoIDsAtomically() = runBlocking {
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("movie"),
+            DiscoveredLocalMedia("caption", "captions.srt", LocalMediaKind.SUBTITLE)))
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OfflineLibraryIndex.hideVideos(context, a, listOf("movie", "caption")) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OfflineLibraryIndex.hideVideos(context, a, listOf("outside-selected-tree")) }
+        }
+        assertTrue(OfflineLibraryIndex.loadHidden(context, a).isEmpty())
+        assertEquals(listOf("caption", "movie"), OfflineLibraryIndex.load(context, a).map { it.documentId }.sorted())
+    }
+
+    @Test fun successfulScanPrunesHiddenIDsForMissingOrNoLongerVideoDocuments() = runBlocking {
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("gone"), media("changed")))
+        OfflineLibraryIndex.hideVideos(context, a, listOf("gone", "changed"))
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(
+            DiscoveredLocalMedia("changed", "changed.srt", LocalMediaKind.SUBTITLE),
+        ))
+        assertTrue(OfflineLibraryIndex.loadHidden(context, a).isEmpty())
+        assertEquals(listOf("changed"), OfflineLibraryIndex.load(context, a).map { it.documentId })
+    }
+
+    @Test fun hiddenRowsAreTreeScopedAndForgottenWithTheirSelectedTree() = runBlocking {
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("same-id")))
+        OfflineLibraryIndex.saveSuccessfulScan(context, b, listOf(media("same-id")))
+        OfflineLibraryIndex.hideVideos(context, a, listOf("same-id"))
+        assertEquals(listOf("same-id"), OfflineLibraryIndex.load(context, b).map { it.documentId })
+        assertTrue(OfflineLibraryIndex.loadHidden(context, b).isEmpty())
+
+        OfflineLibraryIndex.activateAndLoad(context, b)
+        assertTrue(OfflineLibraryIndex.loadHidden(context, a).isEmpty())
+        assertTrue(OfflineLibraryIndex.loadHidden(context, b).isEmpty())
+
+        OfflineLibraryIndex.hideVideos(context, b, listOf("same-id"))
+        OfflineLibraryIndex.forgetTree(context, b)
+        assertTrue(OfflineLibraryIndex.loadHidden(context, b).isEmpty())
+    }
 }

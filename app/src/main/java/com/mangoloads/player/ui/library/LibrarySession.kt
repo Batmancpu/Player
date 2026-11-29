@@ -17,7 +17,9 @@ internal data class LibrarySessionState(
     val media: List<DiscoveredLocalMedia> = emptyList(),
     val isLoading: Boolean = false,
     val isScanning: Boolean = false,
+    val isMutating: Boolean = false,
     val hasError: Boolean = false,
+    val mutationFailed: Boolean = false,
     val hasCompletedScan: Boolean = false,
     val wasCancelled: Boolean = false,
 )
@@ -56,8 +58,8 @@ internal class LibrarySession(
         val current = state.value
         val tree = current.tree ?: return
         // Finish cache restoration first so cancellation/failure retains that snapshot.
-        if (current.isLoading || current.isScanning) return
-        launchOperation(current.copy(isScanning = true, hasError = false, wasCancelled = false)) {
+        if (current.isLoading || current.isScanning || current.isMutating) return
+        launchOperation(current.copy(isScanning = true, hasError = false, mutationFailed = false, wasCancelled = false)) {
             val results = scan(tree)
             currentCoroutineContext().ensureActive()
             save(tree, results)
@@ -70,6 +72,16 @@ internal class LibrarySession(
         generation++
         operation?.cancel()
         mutableState.value = state.value.copy(isScanning = false, wasCancelled = true)
+    }
+
+    /** Run a short Player-owned index mutation through the same serializer as scans. */
+    fun mutate(action: suspend (String) -> List<DiscoveredLocalMedia>) {
+        val current = state.value
+        val tree = current.tree ?: return
+        if (current.isLoading || current.isScanning || current.isMutating) return
+        launchOperation(current.copy(isMutating = true, hasError = false, mutationFailed = false)) {
+            action(tree)
+        }
     }
 
     private fun launchOperation(
@@ -96,11 +108,14 @@ internal class LibrarySession(
                 throw cancelled
             } catch (_: Exception) {
                 if (ticket == generation) {
-                    mutableState.value = state.value.copy(hasError = true)
+                    mutableState.value = state.value.copy(
+                        hasError = !initial.isMutating,
+                        mutationFailed = initial.isMutating,
+                    )
                 }
             } finally {
                 if (ticket == generation) {
-                    mutableState.value = state.value.copy(isLoading = false, isScanning = false)
+                    mutableState.value = state.value.copy(isLoading = false, isScanning = false, isMutating = false)
                 }
             }
         }

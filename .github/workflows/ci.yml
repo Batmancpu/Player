@@ -174,7 +174,7 @@ jobs:
       - name: Export Room schemas without trusting task cache
         run: gradle --no-daemon --rerun-tasks :app:kspDebugKotlin
 
-      - name: Verify exported Room v1 through v5 schemas
+      - name: Verify exported Room v1 through v6 schemas
         shell: bash
         run: |
           python - <<'PY'
@@ -183,8 +183,8 @@ jobs:
 
           schema_dir = Path("app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase")
           schemas = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in schema_dir.glob("*.json")}
-          if set(schemas) != {"1", "2", "3", "4", "5"}:
-              raise SystemExit(f"Expected exact Room schema snapshots 1 through 5; found {sorted(schemas)}")
+          if set(schemas) != {"1", "2", "3", "4", "5", "6"}:
+              raise SystemExit(f"Expected exact Room schema snapshots 1 through 6; found {sorted(schemas)}")
 
           version_one = schemas["1"].get("database", {})
           if version_one.get("version") != 1:
@@ -232,10 +232,22 @@ jobs:
               raise SystemExit(f"Room v5 must retain only indexed media: version={version_five.get('version')}, entities={[entity.get('tableName') for entity in v5_entities]}")
           if v5_entities[0].get("fields") != indexed.get("fields"):
               raise SystemExit("Room v5 must preserve every v4 indexed_media column exactly")
-          print("Verified historical Room v1-v4 schemas and the local-only v5 index")
+          version_six = schemas["6"].get("database", {})
+          v6_entities = version_six.get("entities", [])
+          v6_by_table = {entity.get("tableName"): entity for entity in v6_entities}
+          if version_six.get("version") != 6 or set(v6_by_table) != {"indexed_media", "hidden_media"}:
+              raise SystemExit(f"Room v6 must add only hidden_media: version={version_six.get('version')}, tables={set(v6_by_table)}")
+          if v6_by_table["indexed_media"].get("fields") != indexed.get("fields"):
+              raise SystemExit("Room v6 must preserve every v5 indexed_media column exactly")
+          hidden = v6_by_table["hidden_media"]
+          if [field.get("columnName") for field in hidden.get("fields", [])] != ["treeUri", "documentId"]:
+              raise SystemExit("Room hidden_media must store only the selected tree and document identity")
+          if hidden.get("primaryKey", {}).get("columnNames") != ["treeUri", "documentId"]:
+              raise SystemExit("Hidden visibility must use the composite selected-tree document identity")
+          print("Verified historical Room v1-v5 schemas and the v6 local visibility index")
           PY
 
-      - name: Upload exported Room v1 through v5 schemas for review
+      - name: Upload exported Room v1 through v6 schemas for review
         uses: actions/upload-artifact@v7
         with:
           name: brrPlayer-Room-Schema-${{ github.sha }}

@@ -12,7 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Exercises real historical Room snapshots through the production v5 migration chain. */
+/** Exercises real historical Room snapshots through the production v6 migration chain. */
 class LibraryDatabaseMigrationAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
@@ -21,16 +21,22 @@ class LibraryDatabaseMigrationAndroidTest {
         PlayerLibraryDatabase.MIGRATION_2_3,
         PlayerLibraryDatabase.MIGRATION_3_4,
         PlayerLibraryDatabase.MIGRATION_4_5,
+        PlayerLibraryDatabase.MIGRATION_5_6,
     )
 
     @Test
     fun v1LibrarySurvivesAllMigrationsAndLegacyProviderTablesAreAbsent() = runBlocking {
-        verifyUpgrade(1, "player-library-v1-to-v5-test.db", "")
+        verifyUpgrade(1, "player-library-v1-to-v6-test.db", "")
     }
 
     @Test
     fun v4UpgradeDropsOnlyProviderTablesAndKeepsSelectedMedia() = runBlocking {
-        verifyUpgrade(4, "player-library-v4-to-v5-test.db", "synthetic-parent")
+        verifyUpgrade(4, "player-library-v4-to-v6-test.db", "synthetic-parent")
+    }
+
+    @Test
+    fun v5UpgradeAddsOnlyPlayerOwnedHiddenState() = runBlocking {
+        verifyUpgrade(5, "player-library-v5-to-v6-test.db", "synthetic-parent")
     }
 
     private suspend fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {
@@ -47,7 +53,7 @@ class LibraryDatabaseMigrationAndroidTest {
                 assertEquals("movie-1", media.documentId)
                 assertEquals("Example Movie", media.title)
                 assertEquals(expectedParentId, media.parentDocumentId)
-                assertEquals(5, upgraded.openHelper.writableDatabase.version)
+                assertEquals(6, upgraded.openHelper.writableDatabase.version)
 
                 val tables = mutableSetOf<String>()
                 upgraded.openHelper.writableDatabase.query(
@@ -56,6 +62,7 @@ class LibraryDatabaseMigrationAndroidTest {
                     while (cursor.moveToNext()) tables += cursor.getString(0)
                 }
                 assertTrue(tables.contains("indexed_media"))
+                assertTrue("v6 adds reversible app-owned visibility preferences", tables.contains("hidden_media"))
                 assertFalse("Obsolete provider match data is removed", tables.contains("manual_tmdb_matches"))
                 assertFalse("Obsolete provider cache data is removed", tables.contains("cached_tmdb_metadata"))
             } finally {

@@ -32,6 +32,12 @@ internal data class ResumeCatalogueSnapshot(
     val tree: String? = null,
     val positions: Map<String, PlaybackResumePoint> = emptyMap(),
 )
+internal data class HiddenLibraryState(
+    val tree: String? = null,
+    val media: List<DiscoveredLocalMedia> = emptyList(),
+    val isLoading: Boolean = false,
+    val hasError: Boolean = false,
+)
 
 /** Application context only: never retain an Activity or its composition. */
 internal class LibraryViewModel(application: Application) : AndroidViewModel(application) {
@@ -57,9 +63,47 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private var playbackGeneration = 0L
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
+    private val mutableHiddenLibrary = MutableStateFlow(HiddenLibraryState())
+    val hiddenLibrary = mutableHiddenLibrary.asStateFlow()
+    private var hiddenLoadGeneration = 0L
     private var resumeLoadTree: String? = null
     private var resumeLoadMedia: List<DiscoveredLocalMedia>? = null
     private var resumeLoadGeneration = 0L
+
+    fun refreshHiddenTitles(tree: String) {
+        val ticket = ++hiddenLoadGeneration
+        mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, isLoading = true)
+        viewModelScope.launch {
+            try {
+                val hidden = OfflineLibraryIndex.loadHidden(getApplication(), Uri.parse(tree))
+                if (ticket == hiddenLoadGeneration && session.state.value.tree == tree) {
+                    mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, media = hidden)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (ticket == hiddenLoadGeneration && session.state.value.tree == tree) {
+                    mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, hasError = true)
+                }
+            }
+        }
+    }
+
+    fun hideTitle(title: LocalTitle) {
+        val ids = title.files.filter { it.kind == LocalMediaKind.VIDEO }.map { it.documentId }.distinct()
+        if (ids.isEmpty() || ids.size != title.files.size) return
+        session.mutate { tree ->
+            OfflineLibraryIndex.hideVideos(getApplication(), Uri.parse(tree), ids)
+        }
+    }
+
+    fun restoreTitle(title: LocalTitle) {
+        val ids = title.files.filter { it.kind == LocalMediaKind.VIDEO }.map { it.documentId }.distinct()
+        if (ids.isEmpty()) return
+        session.mutate { tree ->
+            OfflineLibraryIndex.restoreVideos(getApplication(), Uri.parse(tree), ids)
+        }
+    }
 
     fun loadResumePositions(tree: String, media: List<DiscoveredLocalMedia>) {
         if (tree == resumeLoadTree && media === resumeLoadMedia) return
@@ -170,6 +214,8 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         resumeLoadTree = null
         resumeLoadMedia = null
         mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
+        hiddenLoadGeneration++
+        mutableHiddenLibrary.value = HiddenLibraryState()
         session.select(null)
         mutableFolder.value = FolderUiState()
         viewModelScope.launch {
@@ -199,6 +245,8 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         resumeLoadTree = null
         resumeLoadMedia = null
         mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
+        hiddenLoadGeneration++
+        mutableHiddenLibrary.value = HiddenLibraryState()
         session.select(null)
         mutableFolder.value = FolderUiState()
         viewModelScope.launch {

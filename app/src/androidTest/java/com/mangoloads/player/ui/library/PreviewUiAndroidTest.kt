@@ -755,6 +755,105 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 30_000) fun hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation() {
+        val activity = launch()
+        val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
+        val hidden = AtomicReference<LocalTitle?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-tree", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-tree", media = listOf(file), hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(listOf(file))),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {}, onHideTitle = { hidden.set(it) },
+                        )
+                    }
+                }
+            }
+            clickTitleCard("Aurora")
+            revealByScrolling("Hide from brrPlayer")
+            click(text("Hide from brrPlayer"))
+            text("Hide this title?")
+            awaitNode { it.text?.toString()?.contains("original video files and subtitles stay untouched") == true }
+            assertNull("Dismissal must not hide the title", hidden.get())
+            click(text("Keep library"))
+            assertNull(hidden.get())
+
+            clickTitleCard("Aurora")
+            revealByScrolling("Hide from brrPlayer")
+            click(text("Hide from brrPlayer"))
+            click(text("Hide title"))
+            assertTrue("Confirming passes the indexed title to the app-owned hide action", awaitCondition(2_000) {
+                hidden.get()?.key == "file:movie-A"
+            })
+            assertEquals("Aurora.2022.mp4", file.displayName)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000) fun hiddenItemsManagementCanRestoreTheIndexedTitle() {
+        val activity = launch()
+        val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
+        val title = LocalCatalogue.build(listOf(file)).single()
+        val restored = AtomicReference<LocalTitle?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-tree", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-tree", media = emptyList(), hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-tree", emptyList()),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {}, hiddenTitles = listOf(title), onRestoreTitle = { restored.set(it) },
+                        )
+                    }
+                }
+            }
+            click(text("Manage"))
+            click(text("Hidden items (1)"))
+            text("These titles are hidden only in brrPlayer. Restore one to show it in your library again.")
+            click(text("Restore"))
+            assertEquals("file:movie-A", restored.get()?.key)
+            assertEquals("The restore operation receives the same local identity", file.documentId, restored.get()?.files?.single()?.documentId)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 25_000) fun allHiddenLibraryOffersDirectPathToRestore() {
+        val activity = launch()
+        val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
+        val hiddenTitle = LocalCatalogue.build(listOf(file)).single()
+        val restored = AtomicReference<LocalTitle?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-tree", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-tree", media = emptyList(), hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-tree", emptyList()),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {}, hiddenTitles = listOf(hiddenTitle), onRestoreTitle = { restored.set(it) },
+                        )
+                    }
+                }
+            }
+            text("All your indexed titles are hidden from this library.")
+            click(text("View hidden titles"))
+            text("Hidden items")
+            click(text("Restore"))
+            assertEquals("file:movie-A", restored.get()?.key)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 25_000) fun cancelledScanExplainsThatCachedLibraryIsStillAvailable() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
