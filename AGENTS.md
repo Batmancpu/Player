@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-11-30 — Added the shared `glassControl` material recipe and applied it to the library search field and Manage/Rescan actions, so these key entry points now use the same source-backed Backdrop surface with a solid fallback. CI verification pending; no device appearance/performance claim. Next: extend shared controls through details/player menus and inspect the integrated screenshots.
+
 - 2026-11-29 — CI #354 passed all tests/security/privacy/schema/signing checks and published brrPlayer v0.1.354/versionCode 354. Asset size 20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`; permanent certificate preserved. H-089 is fixed. OPPO device acceptance and measured performance remain pending.
 
 - 2026-11-29 — CI #353 passed all 47 Android tests, R8 launch, 71 Python checks, JVM/build, NextLib offline policy, APK ABI/16 KiB alignment, native license/privacy, Room v1–v6 and unsigned APK gates. Permanent-certificate signing succeeded (APK SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`, 20,697,682 bytes), but GitHub Release publication failed because checkout-free `gh release create` lacked `--repo`. H-089 tracks it; no public APK yet. The next run adds the explicit repository target and a guard.

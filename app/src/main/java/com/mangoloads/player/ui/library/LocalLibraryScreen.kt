@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.PlayerGlassDock
+import com.mangoloads.player.ui.glass.glassControl
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceMotion
@@ -210,7 +211,10 @@ internal fun LocalLibraryContent(
                         style = MaterialTheme.typography.headlineLarge,
                     )
                 }
-                TextButton(onClick = { settings = true }) { Text(stringResource(R.string.catalogue_manage)) }
+                TextButton(
+                    onClick = { settings = true },
+                    modifier = Modifier.glassControl(RoundedCornerShape(18.dp), PlayerPalette.surface),
+                ) { Text(stringResource(R.string.catalogue_manage)) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -218,7 +222,11 @@ internal fun LocalLibraryContent(
                     color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = ::scanAction, enabled = !loading && !library.isMutating) {
+                TextButton(
+                    onClick = ::scanAction,
+                    enabled = !loading && !library.isMutating,
+                    modifier = Modifier.glassControl(RoundedCornerShape(18.dp), PlayerPalette.surface),
+                ) {
                     Text(stringResource(if (library.isScanning) R.string.library_scan_cancel else R.string.catalogue_refresh))
                 }
             }
@@ -226,7 +234,9 @@ internal fun LocalLibraryContent(
                 value = query, onValueChange = { query = it }, singleLine = true,
                 label = { Text(stringResource(R.string.catalogue_search)) },
                 leadingIcon = { PlayerGlyphIcon(PlayerGlyph.SEARCH, null) },
-                modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
+                modifier = Modifier.fillMaxWidth()
+                    .glassControl(RoundedCornerShape(24.dp), PlayerPalette.surface)
+                    .focusRequester(searchFocusRequester),
                 shape = RoundedCornerShape(24.dp),
             )
             Spacer(Modifier.height(12.dp))

@@ -1,5 +1,10 @@
 # Development log
 
+## 2026-11-30 — Bring the library search and actions into the Glass system
+
+Added a shared `glassControl` modifier built on the existing licensed Backdrop renderer, with a translucent surface tint and explicit solid fallback. Applied it to the library search field and Manage/Rescan actions; this makes the first library interaction surfaces use the same material family as the dock while preserving offline behavior and avoiding added dependencies. Android compilation, screenshot review, accessibility, and Reno10 performance are pending CI/device evidence. Next: extend the same interaction language to details and player menus, then inspect real integrated screenshots before deciding whether to adjust renderer parameters.
+
+
 ## 2026-11-29 — Publish verified brrPlayer v0.1.354 phone-test candidate
 
 CI #354 (`46278088462`, commit `77e00a7`) completed successfully. Android instrumentation passed 47/47; R8 launch passed; all 71 Python source contracts and JVM tests passed. Debug/benchmark builds passed. NextLib offline policy, benchmark ABI and 16 KiB alignment, native license/privacy manifest checks, Room v1–v6 export/validation, and unsigned arm64 Release inspection passed. The isolated signer checked the permanent JKS and signed APK; the contents-write publisher used explicit `--repo "$GITHUB_REPOSITORY"` and created the Release.

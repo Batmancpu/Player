@@ -96,6 +96,17 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     return then(HighlightElement(provider, highlight = { Highlight.Default.copy(alpha = .8f) }))
 }
 
+/** Shared material recipe for small, interactive library/player chrome. */
+@Composable
+fun Modifier.glassControl(
+    shape: CornerBasedShape,
+    fallbackColor: Color,
+): Modifier = liquidGlassOrFallback(
+    shape = shape,
+    surfaceTint = Color.White.copy(alpha = .12f),
+    fallbackColor = fallbackColor,
+)
+
 /** Source-backed, half-resolution Glass for small floating chrome only. */
 @Composable
 fun Modifier.liquidGlass(
