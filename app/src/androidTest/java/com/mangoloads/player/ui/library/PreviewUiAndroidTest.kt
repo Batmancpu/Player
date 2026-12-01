@@ -407,15 +407,16 @@ class PreviewUiAndroidTest {
             text("Library")
             captureSyntheticScreenshot("rebuilt-home")
             click(text("Manage"))
-            val glassSwitch = awaitNode { it.isCheckable && it.className.toString().contains("Switch") }
-            val wasOn = glassSwitch.isChecked
-            click(glassSwitch)
-            awaitNode { it.isCheckable && it.className.toString().contains("Switch") && it.isChecked != wasOn }
+            val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
+            val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"
+            click(text(initialGlass))
+            text(updatedGlass)
             click(text("Back to library"))
             text("Library")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
             click(text("Manage"))
-            click(awaitNode { it.isCheckable && it.className.toString().contains("Switch") })
+            click(text(updatedGlass))
+            text(initialGlass)
             click(text("Back to library"))
             click(text("Search"))
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }

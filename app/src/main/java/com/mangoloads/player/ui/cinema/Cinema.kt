@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -469,9 +470,13 @@ private fun LibrarySettings(
         item { Text("Manage Library", style = MaterialTheme.typography.displaySmall) }
         item { Text(folder, color = Muted) }
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Liquid Glass", Modifier.weight(1f))
-                Switch(checked = glass, onCheckedChange = onGlass)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(value = glass, role = Role.Switch, onValueChange = onGlass),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (glass) "Liquid Glass on" else "Liquid Glass off", Modifier.weight(1f))
+                Switch(checked = glass, onCheckedChange = null)
             }
         }
         item { TextButton(onClick = { onScan(); onBack() }) { Text("Scan folder") } }

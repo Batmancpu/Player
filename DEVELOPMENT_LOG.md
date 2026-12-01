@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-01 — Made the Glass settings row an accessible switch with visible state. The initial emulator run reached Manage but could not identify the unlabelled switch. Rerun the interaction test using its visible label.
+
 2026-12-01 — Restored the speed menu material import after Android CI reported an unresolved reference. Rerun Android instrumentation and signed release gates.
 
 2026-12-01 — Added a shared source-backed glass material for the new navigation, feature actions and floating playback panels. Library filtering runs off the interface thread. Extended the Android test to toggle Glass on the new route. Verify APK and synthetic screenshots in CI.
