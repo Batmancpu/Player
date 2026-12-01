@@ -72,3 +72,7 @@ private fun fetchObject(address: String): JSONObject {
         connection.disconnect()
     }
 }
+
+// SAF sidecars are content URIs. Generated video frames are private file URIs.
+internal fun catalogueArtwork(local: Uri?, remote: String?): Any? =
+    local?.takeIf { it.scheme == "content" } ?: remote?.takeIf { it.isNotBlank() } ?: local

@@ -1,6 +1,5 @@
 # brrPlayer
 
-2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
 
 <p align="center">
   <img src="docs/images/brrplayer-visual-concept.webp" alt="Original concept art for brrPlayer: luminous blue film frames and a translucent control floating above a dark cinematic surface" width="100%">
@@ -22,7 +21,7 @@
 brrPlayer turns one folder you select into a searchable movie and TV library. Titles, posters and playback stay attached to the files you already have. Browse offline, then play a local video without sending it to a server.
 
 - **One folder, by choice.** Android’s Storage Access Framework gives read-only access to the selected folder and its descendants. There is no all-files permission.
-- **Offline by design.** Local video names, parsed episode details and the indexed catalogue stay on device. The release has no Internet permission or provider credential; artwork enrichment must use local files only.
+- **Optional title information.** Open a title and select **Search Cinemeta for this title** to fetch its synopsis, genres and artwork. Browsing and playback work offline.
 - **A library you can curate safely.** Hide movies or shows from brrPlayer and restore them later from Manage; original videos, subtitles and resume positions remain untouched.
 - **A player built into the library.** Media3 plays local documents, offers audio and subtitle track selection, and keeps sidecar captions independent from video zoom.
 - **A distinct glass direction.** The intended interface pairs cinematic media shelves with restrained, interactive Liquid Glass controls. The music app is consulted only for its glass engine and dock-collapse motion; its music interface is not being reused.
@@ -32,7 +31,7 @@ brrPlayer turns one folder you select into a searchable movie and TV library. Ti
 - Video and subtitle files are never uploaded, changed, moved or deleted.
 - The library reads only inside the single folder you selected.
 - App backup is disabled; there is no account, cloud library, advertising, telemetry or media server.
-- The release has no network permission, online metadata requests or API key, so it cannot incur provider charges or send titles to a service.
+- Online lookup sends the selected title and media type to Cinemeta. Matched artwork loads from MetaHub.
 
 See [storage and privacy rules](docs/UPSTREAM_AND_PRIVACY.md) and [architecture](docs/ARCHITECTURE.md).
 

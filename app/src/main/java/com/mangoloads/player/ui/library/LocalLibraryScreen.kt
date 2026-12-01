@@ -193,15 +193,20 @@ internal fun LocalLibraryContent(
     ) {
     Box(Modifier.fillMaxSize()) {
     val glassSource = if (glassEnabled && isGlassSupported()) Modifier.layerBackdrop(appBackdrop) else Modifier
+    val headerBackdrop = rememberLayerBackdrop()
+    Box(Modifier.matchParentSize()
+        .then(if (glassEnabled && isGlassSupported()) Modifier.layerBackdrop(headerBackdrop) else Modifier)
+        .background(Brush.linearGradient(listOf(Color(0xFF263349), PlayerPalette.background, PlayerPalette.surface))))
     Scaffold(
         modifier = Modifier.nestedScroll(dockScroll).then(glassSource),
-        containerColor = PlayerPalette.background,
+        containerColor = Color.Transparent,
         contentColor = PlayerPalette.textPrimary,
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 112.dp)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(
             androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top,
         ),
     ) { padding ->
+        CompositionLocalProvider(LocalAppBackdrop provides headerBackdrop) {
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -355,6 +360,7 @@ internal fun LocalLibraryContent(
             }
         }
     }
+    }
     if (selected != null) {
         val episodesBySeason = remember(selected.key, selected.files) {
             selected.files.mapNotNull { file ->
@@ -406,7 +412,7 @@ internal fun LocalLibraryContent(
                     ) {
                         if (detailBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
                             AsyncImage(
-                                model = detailBackdrop ?: listing?.backdrop,
+                                model = catalogueArtwork(detailBackdrop, listing?.backdrop),
                                 contentDescription = artworkDescription,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -717,7 +723,7 @@ private fun LocalTitleCard(
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             if (localArtwork != null || !listing?.poster.isNullOrBlank()) {
                 AsyncImage(
-                    model = localArtwork ?: listing?.poster,
+                    model = catalogueArtwork(localArtwork, listing?.poster),
                     // The clickable card's title/year provide its accessible name. Artwork is
                     // decorative here; a child contentDescription would replace that name.
                     contentDescription = null,
@@ -811,7 +817,7 @@ private fun ContinueWatchingCard(
             ) {
                 if (localBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
                     AsyncImage(
-                        model = localBackdrop ?: listing?.backdrop,
+                        model = catalogueArtwork(localBackdrop, listing?.backdrop),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -868,13 +874,17 @@ private fun CatalogueFeatureHero(
     } else title.year?.toString() ?: stringResource(R.string.catalogue_local_video)
     val palette = listOf(Color(0xFF344661), Color(0xFF594358), Color(0xFF31544A), Color(0xFF66513C))
     val accent = palette[title.key.hashCode().ushr(1) % palette.size]
+    val heroBackdrop = rememberLayerBackdrop()
+    val capture = LocalLiquidGlassEnabled.current && isGlassSupported()
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 260.dp).clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated))),
+        Modifier.fillMaxWidth().heightIn(min = 260.dp).clip(RoundedCornerShape(28.dp)),
     ) {
+        Box(Modifier.matchParentSize()
+            .then(if (capture) Modifier.layerBackdrop(heroBackdrop) else Modifier)
+            .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated)))) {
         if (localBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
             AsyncImage(
-                model = localBackdrop ?: listing?.backdrop,
+                model = catalogueArtwork(localBackdrop, listing?.backdrop),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -892,6 +902,8 @@ private fun CatalogueFeatureHero(
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .88f))),
             ),
         )
+        }
+        CompositionLocalProvider(LocalAppBackdrop provides heroBackdrop) {
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -920,6 +932,8 @@ private fun CatalogueFeatureHero(
             }
         }
     }
+}
+
 }
 
 @Composable

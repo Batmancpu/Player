@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-01 — Separated source and consumer Glass layers, gave fetched art priority over generated frames, and updated the Android merged-manifest test and README. Android verification pending.
+
 2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
 
 - 2026-11-30 — Added the shared `glassControl` material recipe and applied it to the library search field and Manage/Rescan actions, so these key entry points now use the same source-backed Backdrop surface with a solid fallback. CI verification pending; no device appearance/performance claim. Next: extend shared controls through details/player menus and inspect the integrated screenshots.
