@@ -36,6 +36,7 @@ import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.isGlassSupported
 import com.mangoloads.player.ui.cinema.cinemaGlass
+import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop

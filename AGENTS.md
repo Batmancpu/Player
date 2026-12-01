@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-01 — Restored the speed menu material import after Android CI reported an unresolved reference. Rerun Android instrumentation and signed release gates.
+
 2026-12-01 — Added a shared source-backed glass material for the new navigation, feature actions and floating playback panels. Library filtering runs off the interface thread. Extended the Android test to toggle Glass on the new route. Verify APK and synthetic screenshots in CI.
 
 2026-12-01 — The user reported broken search and Glass after v0.1.363 and requested a fresh app. Cinema replaces the production library, title details, search, navigation, folder setup and settings. SAF, catalogue storage, decoder compatibility and shipment plumbing carry forward. Added Android instrumentation on the new library search and navigation route. Verify the replacement in Android CI before publishing.
