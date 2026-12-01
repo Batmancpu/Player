@@ -68,11 +68,11 @@ internal fun Cinema(model: LibraryViewModel) {
     if (folder == null) {
         Box(Modifier.fillMaxSize().background(Ink).safeDrawingPadding().padding(28.dp), contentAlignment = Alignment.CenterStart) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("brrPlayer", style = MaterialTheme.typography.displayLarge)
+                Text("brrPlayer", color = Color.White, style = MaterialTheme.typography.displayLarge)
                 Text("Choose a folder to build your movie and TV library.", color = Muted)
                 if (folderState.busy) CircularProgressIndicator()
                 else Button(onClick = { picker.launch(null) }) { Text("Choose library folder") }
-                if (folderState.unsupported || folderState.error) Text("This folder is unavailable. Choose a folder on this device.")
+                if (folderState.unsupported || folderState.error) Text("This folder is unavailable. Choose a folder on this device.", color = Muted)
             }
         }
         return
@@ -136,7 +136,11 @@ internal fun CinemaLibrary(
         }
     }
 
-    CompositionLocalProvider(LocalLiquidGlassEnabled provides glass, LocalReduceMotion provides reduceMotion) {
+    CompositionLocalProvider(
+        LocalContentColor provides Color.White,
+        LocalLiquidGlassEnabled provides glass,
+        LocalReduceMotion provides reduceMotion,
+    ) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             Column(
                 Modifier.fillMaxSize()

@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-01 — Reviewed the emulator library screenshot and corrected inherited black text on the dark background. Verify the new screenshot and accessible switch in the same signed build.
+
 2026-12-01 — Made the Glass settings row an accessible switch with visible state. The initial emulator run reached Manage but could not identify the unlabelled switch. Rerun the interaction test using its visible label.
 
 2026-12-01 — Restored the speed menu material import after Android CI reported an unresolved reference. Rerun Android instrumentation and signed release gates.
