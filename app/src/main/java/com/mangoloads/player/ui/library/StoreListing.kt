@@ -35,14 +35,14 @@ internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing
     return listing
 }
 
-internal suspend fun lookupListing(context: Context, tree: String, title: LocalTitle, fetch: (String) -> JSONObject = ::fetchObject): Boolean = withContext(Dispatchers.IO) {
+internal suspend fun lookupListing(context: Context, tree: String, title: LocalTitle, term: String = title.title, fetch: (String) -> JSONObject = ::fetchObject): Boolean = withContext(Dispatchers.IO) {
     val type = if (title.isSeries) "series" else "movie"
     val root = "https://v3-cinemeta.strem.io"
-    val rows = fetch("$root/catalog/$type/top/search=${Uri.encode(title.title)}.json").getJSONArray("metas")
+    val rows = fetch("$root/catalog/$type/top/search=${Uri.encode(term)}.json").getJSONArray("metas")
     for (index in 0 until rows.length()) {
         val row = rows.getJSONObject(index)
-        if (!row.optString("name").equals(title.title, ignoreCase = true)) continue
-        if (title.year != null && row.optString("releaseInfo").take(4) != title.year.toString()) continue
+        if (!row.optString("name").equals(term, ignoreCase = true)) continue
+        if (term.equals(title.title, ignoreCase = true) && title.year != null && row.optString("releaseInfo").take(4) != title.year.toString()) continue
         val id = row.optString("imdb_id")
         if (!Regex("tt[0-9]+").matches(id)) continue
         val details = fetch("$root/meta/$type/$id.json").getJSONObject("meta")

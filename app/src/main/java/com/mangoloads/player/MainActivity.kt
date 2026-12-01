@@ -17,7 +17,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.mangoloads.player.ui.library.LocalLibraryScreen
+import com.mangoloads.player.ui.cinema.Cinema
 import com.mangoloads.player.ui.player.LocalPlayerScreen
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
                     )
-                    else -> LocalLibraryScreen(libraryModel)
+                    else -> Cinema(libraryModel)
                 }
                 if (playback.loading) AlertDialog(
                     onDismissRequest = libraryModel::closePlayback,

@@ -386,6 +386,43 @@ class PreviewUiAndroidTest {
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
     }
 
+    @Test(timeout = 45_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
+        val activity = launch()
+        val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
+        val other = DiscoveredLocalMedia("movie-other", "Arrival.2016.mp4", LocalMediaKind.VIDEO)
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-cinema",
+                            folderName = "Synthetic movies",
+                            titles = LocalCatalogue.build(listOf(movie, other)),
+                            onPlay = { played.set(it) },
+                        )
+                    }
+                }
+            }
+            text("Library")
+            captureSyntheticScreenshot("rebuilt-home")
+            click(text("Search"))
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "amelie 2001")
+            }))
+            text("Amélie")
+            assertTrue(awaitCondition(10_000) { find { it.text?.toString() == "Arrival" } == null })
+            captureSyntheticScreenshot("rebuilt-search")
+            click(text("Amélie"))
+            text("Back to library")
+            click(text("Play"))
+            assertEquals(movie, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 20_000) fun playerFullscreenButtonHasReversibleAccessibleState() {
         val activity = launch()
         val fullScreen = mutableStateOf(false)
