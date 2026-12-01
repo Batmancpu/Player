@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-01 — Run 46676832355 completed all 48 Android 15 tests and timed out during optimized build verification after a cold native build. Raised the instrumentation job budget to 55 minutes. Rerun the gated release.
+
 2026-12-01 — Scoped Cinemeta listings to the selected folder, clear them on folder retirement, and updated catalogue copy, dependency notices and privacy guidance. Added deterministic lookup coverage. Verify with Android CI.
 
 2026-12-01 — Separated source and consumer Glass layers, gave fetched art priority over generated frames, and updated the Android merged-manifest test and README. Android verification pending.
