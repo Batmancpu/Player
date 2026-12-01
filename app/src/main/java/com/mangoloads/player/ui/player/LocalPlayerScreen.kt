@@ -35,7 +35,7 @@ import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.liquidGlassOrFallback
+import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop
@@ -281,7 +281,7 @@ internal fun LocalPlayerScreen(
             )
             val audioTitle = stringResource(R.string.player_audio_tracks)
             val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
-            val topChromeShape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+            val topChromeShape = RoundedCornerShape(24.dp)
             AnimatedVisibility(
                 visible = playerChromeVisible,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
@@ -290,12 +290,10 @@ internal fun LocalPlayerScreen(
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .liquidGlassOrFallback(
-                            topChromeShape,
-                            surfaceTint = Color.Black.copy(alpha = .24f),
-                            fallbackColor = Color.Black.copy(alpha = .76f),
-                        )
-                        .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 8.dp, vertical = 4.dp),
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame, topChromeShape)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayerBackButton(onClick = onClose)
@@ -486,15 +484,13 @@ private fun PlayerTransportControls(
         formatPlaybackTime(duration),
     )
     val playbackStateLabel = stringResource(if (isPlaying) R.string.player_playing else R.string.player_paused)
-    val transportShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val transportShape = RoundedCornerShape(28.dp)
     val seekInteractionSource = remember(player) { MutableInteractionSource() }
     Column(modifier
-        .liquidGlassOrFallback(
-            transportShape,
-            surfaceTint = Color.Black.copy(alpha = .30f),
-            fallbackColor = Color.Black.copy(alpha = .82f),
-        )
-        .windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 24.dp, vertical = 12.dp)) {
+        .windowInsetsPadding(WindowInsets.navigationBars)
+        .padding(horizontal = 12.dp, vertical = 8.dp)
+        .cinemaGlass(LocalAppBackdrop.current, LocalLiquidGlassEnabled.current, transportShape)
+        .padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
             Slider(

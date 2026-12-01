@@ -32,20 +32,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.*
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.*
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.player.PlaybackResumePoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF0B0C12)
 private val Panel = Color(0xFF252735)
 private val Muted = Color(0xFFBFC3D1)
 private val Capsule = RoundedCornerShape(50)
 
-internal enum class CinemaTab(val label: String) { HOME("Home"), MOVIES("Movies"), SHOWS("Shows"), SEARCH("Search") }
+internal enum class CinemaTab(val label: String, val icon: PlayerGlyph) {
+    HOME("Home", PlayerGlyph.HOME),
+    MOVIES("Movies", PlayerGlyph.MOVIES),
+    SHOWS("Shows", PlayerGlyph.SHOWS),
+    SEARCH("Search", PlayerGlyph.SEARCH),
+}
 
 @Composable
 internal fun Cinema(model: LibraryViewModel) {
@@ -147,14 +153,21 @@ internal fun CinemaLibrary(
                         selection = null
                     }, { selection = null })
                     else -> key(tab) {
-                        val results = remember(titles, tab, query) {
+                        val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
+                            if (tab == CinemaTab.SEARCH) {
+                                value = null
+                                value = withContext(Dispatchers.Default) { findCinemaTitles(titles, query) }
+                            }
+                        }
+                        val results = remember(titles, tab, localMatches) {
                             when (tab) {
                                 CinemaTab.HOME -> titles
                                 CinemaTab.MOVIES -> titles.filterNot { it.isSeries }
                                 CinemaTab.SHOWS -> titles.filter { it.isSeries }
-                                CinemaTab.SEARCH -> findCinemaTitles(titles, query)
+                                CinemaTab.SEARCH -> localMatches.orEmpty()
                             }
                         }
+                        val filtering = tab == CinemaTab.SEARCH && localMatches == null
                         val recent = remember(titles, resume) { LocalCatalogue.continueWatching(titles, resume).take(12) }
                         LazyColumn(
                             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 108.dp),
@@ -170,16 +183,19 @@ internal fun CinemaLibrary(
                                     TextButton(onClick = { settings = true }) { Text("Manage") }
                                 }
                             }
-                            if (tab == CinemaTab.SEARCH) item { CinemaSearchField(query, { query = it }, "Search your library") }
-                            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                            if (tab == CinemaTab.SEARCH) item {
+                                CinemaSearchField(query, { query = it }, "Search your library")
+                            }
+                            if (loading || filtering) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                             if (scanFailed) item { Text("Folder scan failed. Use Manage to retry.", color = Muted) }
-                            if (!loading && results.isEmpty()) item {
+                            if (!loading && !filtering && results.isEmpty()) item {
                                 Text(
                                     if (tab == CinemaTab.SEARCH && query.isNotBlank()) "No matches for “$query”"
-                                    else if (titles.isEmpty()) "No videos found. Use Manage to scan your folder."
+                                    else if (titles.isEmpty()) "No videos found in this library."
                                     else "No titles in this view.",
                                     color = Muted,
                                 )
+                                if (titles.isEmpty()) Button(onClick = onScan) { Text("Scan folder") }
                             }
                             if (tab == CinemaTab.HOME) {
                                 val featured = results.firstOrNull()
@@ -228,7 +244,11 @@ internal fun CinemaLibrary(
                                 .clickable(role = Role.Tab) { tab = destination },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(destination.label, color = if (active) Color.White else Muted, style = MaterialTheme.typography.labelLarge)
+                            val color = if (active) Color.White else Muted
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                PlayerGlyphIcon(destination.icon, null, size = 18.dp, tint = color)
+                                Text(destination.label, color = color, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
@@ -237,21 +257,24 @@ internal fun CinemaLibrary(
     }
 }
 
+private val SearchMarks = Regex("\\p{M}+")
+private val SearchSeparators = Regex("[^\\p{L}\\p{N}]+")
+
 internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<LocalTitle> {
     val words = searchWords(query)
+    if (words.isEmpty()) return titles
     return titles.filter { title ->
-        val label = searchWords("${title.title} ${title.year.orEmptyYear()}")
-        words.all { word -> label.any { it.contains(word) } || title.files.any { file ->
-            searchWords(file.displayName).any { it.contains(word) }
-        } }
+        val label = searchWords("${title.title} ${title.year?.toString().orEmpty()}")
+        val unmatched = words.filterNot { word -> label.any { it.contains(word) } }
+        if (unmatched.isEmpty()) return@filter true
+        val filenames = title.files.flatMap { searchWords(it.displayName) }
+        unmatched.all { word -> filenames.any { it.contains(word) } }
     }
 }
 
-private fun Int?.orEmptyYear() = this?.toString().orEmpty()
-
 private fun searchWords(text: String): List<String> {
     val normalized = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
-    return normalized.replace(Regex("\\p{M}+"), "").split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty)
+    return normalized.replace(SearchMarks, "").split(SearchSeparators).filter(String::isNotEmpty)
 }
 
 @Composable
@@ -279,13 +302,6 @@ private fun CinemaSearchField(value: String, onChange: (String) -> Unit, hint: S
             }
         },
     )
-}
-
-@Composable
-private fun Modifier.cinemaGlass(source: Backdrop, enabled: Boolean): Modifier {
-    if (!enabled || !isGlassSupported()) return background(Panel, Capsule)
-    return liquidGlass(Capsule, surfaceTint = Color(0x6621293B), source = source)
-        .border(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x20FFFFFF), Color(0x55FFFFFF))), Capsule)
 }
 
 @Composable

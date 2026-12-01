@@ -406,6 +406,17 @@ class PreviewUiAndroidTest {
             }
             text("Library")
             captureSyntheticScreenshot("rebuilt-home")
+            click(text("Manage"))
+            val glassSwitch = awaitNode { it.isCheckable && it.className.toString().contains("Switch") }
+            val wasOn = glassSwitch.isChecked
+            click(glassSwitch)
+            awaitNode { it.isCheckable && it.className.toString().contains("Switch") && it.isChecked != wasOn }
+            click(text("Back to library"))
+            text("Library")
+            captureSyntheticScreenshot("rebuilt-home-glass-toggle")
+            click(text("Manage"))
+            click(awaitNode { it.isCheckable && it.className.toString().contains("Switch") })
+            click(text("Back to library"))
             click(text("Search"))
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {

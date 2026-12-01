@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-01 — Added a shared source-backed glass material for the new navigation, feature actions and floating playback panels. Library filtering runs off the interface thread. Extended the Android test to toggle Glass on the new route. Verify APK and synthetic screenshots in CI.
+
 2026-12-01 — The user reported broken search and Glass after v0.1.363 and requested a fresh app. Cinema replaces the production library, title details, search, navigation, folder setup and settings. SAF, catalogue storage, decoder compatibility and shipment plumbing carry forward. Added Android instrumentation on the new library search and navigation route. Verify the replacement in Android CI before publishing.
 
 2026-12-01 — Run 46676832355 completed all 48 Android 15 tests and timed out during optimized build verification after a cold native build. Raised the instrumentation job budget to 55 minutes. Rerun the gated release.
