@@ -99,6 +99,31 @@ class OfflineLibraryAndroidTest {
         assertEquals(remaining.map { it.documentId }.toSet(), rescanned.map { it.documentId }.toSet())
     }
 
+    @Test fun listingLookupMatchesYearAndKeepsSidecarPriority() = runBlocking {
+        val title = LocalTitle("synthetic", "North Star", 2020, false, emptyList())
+        val requests = mutableListOf<String>()
+        try {
+            assertTrue(lookupListing(context, a.toString(), title) { url ->
+                requests.add(url)
+                if (url.contains("/catalog/")) org.json.JSONObject(
+                    """{"metas":[{"name":"North Star","releaseInfo":"1998","imdb_id":"tt1"},{"name":"North Star","releaseInfo":"2020","imdb_id":"tt2"}]}"""
+                ) else org.json.JSONObject("""{"meta":{"description":"A voyage","genres":["Drama"]}}""")
+            })
+            assertEquals(listOf(
+                "https://v3-cinemeta.strem.io/catalog/movie/top/search=North%20Star.json",
+                "https://v3-cinemeta.strem.io/meta/movie/tt2.json",
+            ), requests)
+            val sidecar = Uri.parse("content://synthetic/poster.jpg")
+            val frame = Uri.parse("file:///synthetic/frame.jpg")
+            val poster = "https://images.metahub.space/poster/small/tt2/img"
+            assertEquals(sidecar, catalogueArtwork(sidecar, poster))
+            assertEquals(poster, catalogueArtwork(frame, poster))
+            assertEquals(frame, catalogueArtwork(frame, null))
+        } finally {
+            clearTitleListings(context, a.toString())
+        }
+    }
+
     @Test fun mergedManifestRetainsReadOnlyPrivacyAndTitleLookupPermission() {
         @Suppress("DEPRECATION")
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)

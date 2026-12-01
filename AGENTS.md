@@ -18,7 +18,7 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 **Target hardware:** OPPO Reno10 5G CPH2531 / Android 15 / Dimensity 7050 / **Mali-G68 MC4** / 8 GB / 2412×1080 AMOLED / up to **120 Hz**. Measure 60-Hz (~16.67-ms frame) baseline on real handset with Android Macrobenchmark FrameTimingMetric/Perfetto and Glass enabled/disabled; optional 120-Hz (~8.33-ms) stretch. **Never promise constant FPS without traces.** Use the user-authorized brrMusic Glass renderer (D-038) only on bounded functional chrome; never Glass-blur every poster/video. Haze was removed in the 2026-11-22 integration. Real accessible slider with interactive Glass thumb, opaque/reduced-motion fallback, no native Android 17 backdrop on Android 15. Details and per-screen phase mapping are in the design spec.
 
-**Strict privacy:** exactly one local SAF folder, persisted **read-only** grant, no files outside its descendants or broad storage permission. No original media writes, upload, cloud media, analytics, telemetry, app backup or network access. The user explicitly rejected online metadata because listings can mislead and may create fees; never send catalogue titles to TMDB, Wikidata, Commons, or another metadata service; never ask for address or credentials. Metadata/artwork shown in brrPlayer must come from local filenames, embedded/local files or a local cache. Keep the release manifest free of `INTERNET`; any future network proposal requires a new explicit decision. See D-039 and the upstream/privacy spec.
+**Privacy:** one read-only local SAF tree. The user approved optional online title lookup on December 1. Limit requests to Cinemeta title metadata and matched MetaHub artwork. Keep playback and subtitles local, disable backup and exclude analytics.
 
 **Legacy install chain and requested identity migration:** The user verified Obtainium updated legacy `com.batmancpu.player` from signed v0.1.51 to v0.1.53 in place. The user later explicitly requested new brand `brrPlayer` and applicationId `com.mangoloads.player`; this is a separate Android app, cannot update legacy Player in place, and does not inherit its Room data or SAF grant. Preserve the existing permanent release certificate and monotonically increasing `versionCode`.
 
@@ -50,7 +50,7 @@ Hard boundaries:
 - Never scan outside the single folder explicitly selected by the user.
 - Never write to, rename, move, or delete source media.
 - Never add advertising, analytics, telemetry, cloud AI, crash-upload services, subscriptions, or unnecessary permissions.
-- Do not add network clients, endpoints, online metadata, online artwork, subtitle services or credentials. The production APK must not request `INTERNET`.
+- Limit Internet permission to user-selected catalogue enrichment.
 - Previously indexed local metadata and artwork remain available offline; only local sidecar art may be associated by bounded filename matching within the granted SAF tree.
 - Local playback is approved product scope (2026-11-14; see D-017). Keep playback, embedded tracks and sidecar subtitles local. No online subtitle lookup or other network feature is approved under D-039.
 
@@ -118,11 +118,11 @@ Keep expensive effects to a small number of important controls. Do not put a gla
 
 ## Privacy, API and credentials
 
-- No network access or remote metadata credentials are approved. Do not add API keys, endpoints, provider toggles or requests. The current user decision explicitly supersedes D-037; see D-039.
+- Cinemeta title lookup uses no provider credential.
 - **Updated signing instruction (2026-11-14):** the user explicitly approved REPLACING the earlier unreleased signing key before the first GitHub Release. A NEW keystore was generated and delivered privately in the CURRENT chat. The historical key and certificate fingerprint are superseded. Follow docs/ANDROID_SIGNING.md for the NEW public certificate and four GitHub Actions secrets. Do not create yet another replacement after the first signed install, and never ask the user to share JKS, Base64 or passwords in chat. Refer to the user's saved backup and Proton Pass entry. The keystore, private key and passwords must never be committed, posted in issues or printed in CI logs; GitHub Actions receives them only through encrypted repository secrets.
 - Do not add a proxy/backend merely to hide an API key. Explain the trade-off honestly.
 - Do not silently add any other host, SDK, API, crash-report endpoint, or permission. Document and justify it first.
-- Remove unused provider branding/credential UI from user-facing screens; do not imply that online metadata is available.
+- Attribute the provider in title details.
 - Preserve all third-party notices and copyleft obligations.
 
 ## Android signing and update policy
@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+2026-12-01 — Scoped Cinemeta listings to the selected folder, clear them on folder retirement, and updated catalogue copy, dependency notices and privacy guidance. Added deterministic lookup coverage. Verify with Android CI.
 
 2026-12-01 — Separated source and consumer Glass layers, gave fetched art priority over generated frames, and updated the Android merged-manifest test and README. Android verification pending.
 

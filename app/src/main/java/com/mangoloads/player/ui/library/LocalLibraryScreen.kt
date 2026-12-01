@@ -299,6 +299,7 @@ internal fun LocalLibraryContent(
                     if (featuredTitle != null) {
                         item(key = "catalogue-featured") {
                             CatalogueFeatureHero(
+                                tree = folder.tree,
                                 title = featuredTitle,
                                 localArtworkResolver = localArtworkResolver,
                                 onPlay = { onPlay(featuredTitle.files.first()); selectedKey = null },
@@ -371,14 +372,14 @@ internal fun LocalLibraryContent(
         LaunchedEffect(folder.tree, selected.key) {
             detailBackdrop = localArtworkResolver?.findBackdrop(selected)
         }
-        val listing = rememberStoreListing(selected)
+        val listing = rememberStoreListing(folder.tree, selected)
         val context = LocalContext.current
         var looking by remember(selected.key) { mutableStateOf(false) }
         var message by remember(selected.key) { mutableStateOf("") }
         LaunchedEffect(selected.key, looking) {
             if (looking) {
                 message = try {
-                    if (lookupListing(context, selected)) "" else "No matching Cinemeta listing found."
+                    if (lookupListing(context, folder.tree, selected)) "" else "No matching Cinemeta listing found."
                 } catch (e: java.io.IOException) {
                     "Cinemeta lookup unavailable. Try again later."
                 } catch (e: org.json.JSONException) {
@@ -709,7 +710,7 @@ private fun LocalTitleCard(
         titleKind,
         titleContext,
     )
-    val listing = rememberStoreListing(title)
+    val listing = rememberStoreListing(tree, title)
     var localArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(tree, title.key) { localArtwork = localArtworkResolver?.find(title) }
     Card(
@@ -799,7 +800,7 @@ private fun ContinueWatchingCard(
     val description = stringResource(R.string.catalogue_continue_accessibility, title.title, resumeLabel)
     val palette = listOf(Color(0xFF3B465C), Color(0xFF514350), Color(0xFF294D47), Color(0xFF5A4835))
     val accent = palette[title.key.hashCode().ushr(1) % palette.size]
-    val listing = rememberStoreListing(title)
+    val listing = rememberStoreListing(tree, title)
     var localBackdrop by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(tree, title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
     Card(
@@ -861,14 +862,15 @@ private fun ContinueWatchingCard(
 
 @Composable
 private fun CatalogueFeatureHero(
+    tree: String,
     title: LocalTitle,
     localArtworkResolver: LocalArtworkResolver?,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
 ) {
-    val listing = rememberStoreListing(title)
-    var localBackdrop by remember(title.key) { mutableStateOf<Uri?>(null) }
-    LaunchedEffect(title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
+    val listing = rememberStoreListing(tree, title)
+    var localBackdrop by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(tree, title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
     val yearOrCount = if (title.isSeries) {
         pluralStringResource(R.plurals.catalogue_episodes, title.files.size, title.files.size)
     } else title.year?.toString() ?: stringResource(R.string.catalogue_local_video)

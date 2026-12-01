@@ -60,7 +60,7 @@
     <string name="catalogue_refresh">Rescan</string>
     <string name="catalogue_no_matches">No titles match this search.</string>
     <string name="catalogue_clear_search">Clear search and filters</string>
-    <string name="catalogue_local_note">Titles, posters and backgrounds come only from your selected folder.</string>
+    <string name="catalogue_local_note">Open a title to look up posters and details on Cinemeta.</string>
     <string name="catalogue_on_device">On this device</string>
     <string name="catalogue_detail_artwork_description">Backdrop artwork for %1$s</string>
     <string name="catalogue_detail_pane_title">Details for %1$s</string>

@@ -229,6 +229,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
             try {
                 OfflineLibraryIndex.forgetTree(getApplication(), Uri.parse(tree))
                 ResumePositions.clearAll(getApplication())
+                clearTitleListings(getApplication(), tree)
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 if (ticket == folderGeneration) {
@@ -261,6 +262,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                 val selected = action()
                 if (ticket == folderGeneration) {
                     if (previousTree != null && selected?.tree != previousTree) {
+                        clearTitleListings(getApplication(), previousTree)
                         LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
                     }
                     session.select(selected?.tree)
