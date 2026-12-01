@@ -365,6 +365,22 @@ internal fun LocalLibraryContent(
         LaunchedEffect(folder.tree, selected.key) {
             detailBackdrop = localArtworkResolver?.findBackdrop(selected)
         }
+        val listing = rememberStoreListing(selected)
+        val context = LocalContext.current
+        var looking by remember(selected.key) { mutableStateOf(false) }
+        var message by remember(selected.key) { mutableStateOf("") }
+        LaunchedEffect(selected.key, looking) {
+            if (looking) {
+                message = try {
+                    if (lookupListing(context, selected)) "" else "No matching Cinemeta listing found."
+                } catch (e: java.io.IOException) {
+                    "Cinemeta lookup unavailable. Try again later."
+                } catch (e: org.json.JSONException) {
+                    "Cinemeta returned an unreadable listing."
+                }
+                looking = false
+            }
+        }
         val detailsPaneTitle = stringResource(R.string.catalogue_detail_pane_title, selected.title)
         val detailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -379,7 +395,7 @@ internal fun LocalLibraryContent(
             ) {
                 item(key = "hero") {
                     val artworkDescription = stringResource(
-                        if (detailBackdrop == null) R.string.catalogue_detail_placeholder_description
+                        if (detailBackdrop == null && listing?.backdrop.isNullOrBlank()) R.string.catalogue_detail_placeholder_description
                         else R.string.catalogue_detail_artwork_description,
                         selected.title,
                     )
@@ -388,9 +404,9 @@ internal fun LocalLibraryContent(
                     Box(
                         Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(26.dp)),
                     ) {
-                        if (detailBackdrop != null) {
+                        if (detailBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
                             AsyncImage(
-                                model = detailBackdrop,
+                                model = detailBackdrop ?: listing?.backdrop,
                                 contentDescription = artworkDescription,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -426,6 +442,18 @@ internal fun LocalLibraryContent(
                                 color = Color.White.copy(alpha = .82f),
                             )
                         }
+                    }
+                }
+                item(key = "apple-listing") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listing?.let {
+                            Text("Cinemeta · " + it.genre, style = MaterialTheme.typography.labelLarge)
+                            if (it.summary.isNotBlank()) Text(it.summary)
+                        }
+                        if (listing == null) TextButton(enabled = !looking, onClick = { looking = true }) {
+                            Text(if (looking) "Searching Cinemeta…" else "Search Cinemeta for this title")
+                        }
+                        if (message.isNotEmpty()) Text(message)
                     }
                 }
                 if (!selected.isSeries) {
@@ -675,6 +703,7 @@ private fun LocalTitleCard(
         titleKind,
         titleContext,
     )
+    val listing = rememberStoreListing(title)
     var localArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(tree, title.key) { localArtwork = localArtworkResolver?.find(title) }
     Card(
@@ -686,9 +715,9 @@ private fun LocalTitleCard(
         colors = CardDefaults.cardColors(containerColor = PlayerPalette.surface),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            if (localArtwork != null) {
+            if (localArtwork != null || !listing?.poster.isNullOrBlank()) {
                 AsyncImage(
-                    model = localArtwork,
+                    model = localArtwork ?: listing?.poster,
                     // The clickable card's title/year provide its accessible name. Artwork is
                     // decorative here; a child contentDescription would replace that name.
                     contentDescription = null,
@@ -764,6 +793,7 @@ private fun ContinueWatchingCard(
     val description = stringResource(R.string.catalogue_continue_accessibility, title.title, resumeLabel)
     val palette = listOf(Color(0xFF3B465C), Color(0xFF514350), Color(0xFF294D47), Color(0xFF5A4835))
     val accent = palette[title.key.hashCode().ushr(1) % palette.size]
+    val listing = rememberStoreListing(title)
     var localBackdrop by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(tree, title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
     Card(
@@ -779,9 +809,9 @@ private fun ContinueWatchingCard(
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated))),
             ) {
-                if (localBackdrop != null) {
+                if (localBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
                     AsyncImage(
-                        model = localBackdrop,
+                        model = localBackdrop ?: listing?.backdrop,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -830,6 +860,7 @@ private fun CatalogueFeatureHero(
     onPlay: () -> Unit,
     onDetails: () -> Unit,
 ) {
+    val listing = rememberStoreListing(title)
     var localBackdrop by remember(title.key) { mutableStateOf<Uri?>(null) }
     LaunchedEffect(title.key) { localBackdrop = localArtworkResolver?.findBackdrop(title) }
     val yearOrCount = if (title.isSeries) {
@@ -838,12 +869,12 @@ private fun CatalogueFeatureHero(
     val palette = listOf(Color(0xFF344661), Color(0xFF594358), Color(0xFF31544A), Color(0xFF66513C))
     val accent = palette[title.key.hashCode().ushr(1) % palette.size]
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 188.dp).clip(RoundedCornerShape(28.dp))
+        Modifier.fillMaxWidth().heightIn(min = 260.dp).clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(accent, PlayerPalette.surfaceElevated))),
     ) {
-        if (localBackdrop != null) {
+        if (localBackdrop != null || !listing?.backdrop.isNullOrBlank()) {
             AsyncImage(
-                model = localBackdrop,
+                model = localBackdrop ?: listing?.backdrop,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -883,7 +914,7 @@ private fun CatalogueFeatureHero(
                 Button(onClick = onPlay, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.catalogue_feature_play))
                 }
-                TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = 48.dp).glassControl(CircleShape, PlayerPalette.surface)) {
                     Text(stringResource(R.string.catalogue_details_action), color = Color.White)
                 }
             }

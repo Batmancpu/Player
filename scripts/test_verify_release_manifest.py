@@ -46,7 +46,7 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertNotEqual(0, self.check_apk("false", backup_rules=False).returncode)
 
     def test_rejects_network_and_broad_permissions(self):
-        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.INTERNET").returncode)
+        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.READ_EXTERNAL_STORAGE").returncode)
         self.assertNotEqual(0, self.check_apk("false", permission="android.permission.ACCESS_NETWORK_STATE").returncode)
         self.assertNotEqual(0, self.check_apk("false", provider=True).returncode)
         self.assertNotEqual(0, self.check_apk("false", version=4).returncode)
@@ -64,7 +64,7 @@ class ReleaseManifestTest(unittest.TestCase):
         )
         self.assertNotEqual(
             0,
-            self.check_apk("false", permission="android.permission.INTERNET", benchmark=True).returncode,
+            self.check_apk("false", permission="android.permission.READ_EXTERNAL_STORAGE", benchmark=True).returncode,
         )
         with tempfile.TemporaryDirectory() as directory:
             aapt = Path(directory) / "benchmark-aapt"

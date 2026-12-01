@@ -1,5 +1,7 @@
 # Upstream reuse and privacy boundaries
 
+2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+
 **Current decision (D-039): offline-only.** The user rejected online metadata/artwork because provider listings can be misleading and online use may create fees. No title, year, media type, image request, subtitle lookup or other library data may leave the device. Do not ask for addresses or credentials, add API keys/endpoints, or add the Android `INTERNET` permission. The app is one local read-only SAF tree, local playback, local sidecar art/subtitles, and private on-device state.
 
 ## Offline legacy-container fallback (2026-11-29)

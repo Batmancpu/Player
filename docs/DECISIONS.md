@@ -1,5 +1,7 @@
 # Architecture and product decisions
 
+2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+
 Statuses: Accepted, Proposed, Open, Rejected. Change decisions only with evidence and a development-log entry.
 
 ## Accepted

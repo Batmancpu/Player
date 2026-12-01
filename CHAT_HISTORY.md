@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+
 ## 2026-11-29 — Publish signed brrPlayer v0.1.354
 
 CI #354 passed 47 Android 15 tests, R8 launch, all 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 gates. The isolated signer preserved the permanent certificate. The publisher fix explicitly supplied `--repo "$GITHUB_REPOSITORY"`, and GitHub Release v0.1.354/versionCode 354 was created. APK: 20,697,682 bytes, SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. This remains pending the user's real OPPO checks; CI does not establish handset FPS, codecs, thermals or phase acceptance.

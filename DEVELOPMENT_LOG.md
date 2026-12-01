@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+
 ## 2026-11-30 — Bring the library search and actions into the Glass system
 
 Added a shared `glassControl` modifier built on the existing licensed Backdrop renderer, with a translucent surface tint and explicit solid fallback. Applied it to the library search field and Manage/Rescan actions; this makes the first library interaction surfaces use the same material family as the dock while preserving offline behavior and avoiding added dependencies. Android compilation, screenshot review, accessibility, and Reno10 performance are pending CI/device evidence. Next: extend the same interaction language to details and player menus, then inspect real integrated screenshots before deciding whether to adjust renderer parameters.

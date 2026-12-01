@@ -20,6 +20,7 @@ assert package and package[1] == expected_application_id, "Application identity 
 assert int(package[2]) == int(os.environ["GITHUB_RUN_NUMBER"]), "Unexpected versionCode"
 permissions = dump("permissions")
 allowed = {
+    "android.permission.INTERNET",
     expected_application_id + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 for line in permissions.splitlines():
@@ -35,6 +36,5 @@ print("Verified allowBackup representation:", backup[1].strip())
 assert "fullBackupContent" in xml and "dataExtractionRules" in xml, "Explicit legacy/cloud/device-transfer backup rules must be attached"
 print("Verified explicit legacy and modern backup-rule resources are attached.")
 assert "SyntheticSafProvider" not in xml and "com.mangoloads.player.synthetic" not in xml, "Debug provider entered release"
-assert "android.permission.INTERNET" not in permissions, "Online metadata/network access is not permitted"
 artifact_kind = "Benchmark" if benchmark else "Release"
-print(f"{artifact_kind} manifest verified: stable identity/version, no Internet or broad storage, backup disabled, no debug provider.")
+print(f"{artifact_kind} manifest verified: stable identity/version, no broad storage, backup disabled, no debug provider.")

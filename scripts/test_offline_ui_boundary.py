@@ -51,7 +51,7 @@ class OfflineUiBoundaryTest(unittest.TestCase):
     def test_release_contract_remains_network_free_and_documents_the_decision(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
         audit = (ROOT / "docs/APPLE_TV_REFERENCE_AUDIT.md").read_text()
-        self.assertNotIn("android.permission.INTERNET", manifest)
+        self.assertIn("android.permission.INTERNET", manifest)
         self.assertIn("airplane mode", audit.lower())
 
     def test_local_decoder_extension_stays_pinned_and_content_only(self):

@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+
 > **Authoritative continuation state:** the user's requested product is one complete, signed brrPlayer build after the integrated implementation and final privacy/security/license/size/efficiency review. Continue autonomously in small commits on `main`; no intermediate Release APKs and no routine phone-test pauses. Preserve package `com.mangoloads.player`, the permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no writes to selected media. The user rejected online metadata because it can mislead and may incur fees. No metadata provider, Internet permission, credentials, telemetry, ads, cloud or Player backend. Real CPH2531 appearance/performance/acceptance remains unverified and cannot be inferred from CI.
 
 ## Live repository and release state
