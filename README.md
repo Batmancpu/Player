@@ -21,7 +21,7 @@
 brrPlayer turns one folder you select into a searchable movie and TV library. Titles, posters and playback stay attached to the files you already have. Browse offline, then play a local video without sending it to a server.
 
 - **One folder, by choice.** Android’s Storage Access Framework gives read-only access to the selected folder and its descendants. There is no all-files permission.
-- **Optional title information.** Open a title, select **Find artwork and details**, then choose a Cinemeta result to attach its synopsis, genres and artwork. Browsing and playback work offline.
+- **Automatic artwork and details.** After loading or scanning your library, brrPlayer uses parsed movie and show names to look up Cinemeta matches. Use **Find artwork and details** to correct a match. Open a title to see a local video preview when the device can decode one. Browsing and playback work offline.
 - **A library you can curate safely.** Hide movies or shows from brrPlayer and restore them later from Manage; original videos, subtitles and resume positions remain untouched.
 - **A player built into the library.** Media3 plays local documents, offers audio and subtitle track selection, and keeps sidecar captions independent from video zoom.
 - **A distinct glass direction.** The intended interface pairs cinematic media shelves with restrained, interactive Liquid Glass controls. The music app is consulted only for its glass engine and dock-collapse motion; its music interface is not being reused.
@@ -31,7 +31,7 @@ brrPlayer turns one folder you select into a searchable movie and TV library. Ti
 - Video and subtitle files are never uploaded, changed, moved or deleted.
 - The library reads only inside the single folder you selected.
 - App backup is disabled; there is no account, cloud library, advertising, telemetry or media server.
-- Online lookup sends the selected title and media type to Cinemeta. Matched artwork loads from MetaHub.
+- Automatic lookup sends the parsed title and media type to Cinemeta. Matched artwork loads from MetaHub.
 
 See [storage and privacy rules](docs/UPSTREAM_AND_PRIVACY.md) and [architecture](docs/ARCHITECTURE.md).
 

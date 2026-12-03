@@ -23,8 +23,9 @@ internal object MediaNameParser {
         """(?i)\b(?:S\d{1,2}[ ._-]*E\d{1,3}[ ._-]*(?:E\d{1,3}|-[ ._-]*E?\d{1,3})|\d{1,2}x\d{1,3}[ ._-]*(?:x\d{1,3}|-[ ._-]*\d{1,3}))\b"""
     )
     private val releaseNoise = Regex(
-        """(?i)\b(?:2160p|1080p|720p|480p|4k|uhd|hdr10\+?|hdr|dv|bluray|brrip|bdrip|web[ ._-]?dl|webrip|dvdrip|remux|x264|x265|h264|h265|hevc|av1|aac|ac3|dts|atmos|proper|repack|extended|yify|rarbg)\b"""
+        """(?i)\b(?:2160p|1080p|720p|480p|4k|uhd|hdr10\+?|hdr|dv|bluray|brrip|bdrip|web[ ._-]?dl|webrip|dvdrip|remux|x264|x265|h264|h265|hevc|av1|aac|ac3|dts|atmos|dolby|avc|mpe?g4|divx|xvid|10bit|dual[ ._-]+audio|multi[ ._-]+audio|(?:full|complete)[ ._-]+movie|proper|repack|extended|yify|rarbg)\b"""
     )
+    private val releaseYear = Regex("""(?i)\b(?:19|20|[7-9]\d)\s*[-–]\s*(\d{2})\b""")
     private val spaces = Regex("""\s+""")
     fun parse(fileName: String): ParsedMediaName {
         val extension = LocalMediaFileTypes.extensionOf(fileName)
@@ -46,12 +47,16 @@ internal object MediaNameParser {
             return ParsedMediaName.Unrecognized(fileName)
         }
 
-        // A leading number may be part of the title (e.g. a numeric movie title).
-        val year = yearPattern.findAll(cleanStem).lastOrNull { it.range.first > 0 }
-        val titlePart = if (year == null) cleanStem else cleanStem.substring(0, year.range.first)
-        val title = normalizeTitle(titlePart)
+        // Tags after the title often contain encoding, language and upload information.
+        val releasePart = releaseNoise.find(cleanStem)?.range?.first?.let(cleanStem::substring) ?: cleanStem
+        val compactYear = releaseYear.find(releasePart)?.takeIf { it.range.first > 0 }
+        val fullYear = yearPattern.findAll(releasePart).lastOrNull { it.range.first > 0 }
+        val yearMatch = compactYear ?: fullYear
+        val title = normalizeTitle(yearMatch?.let { releasePart.substring(0, it.range.first) } ?: releasePart)
+        val year = compactYear?.let { (if (it.value.startsWith("20")) 2000 else 1900) + it.groupValues[1].toInt() }
+            ?: fullYear?.value?.toInt()
         if (title.isBlank()) return ParsedMediaName.Unrecognized(fileName)
-        return ParsedMediaName.Movie(title, year?.value?.toInt())
+        return ParsedMediaName.Movie(title, year)
     }
 
     private fun normalizeTitle(raw: String): String {

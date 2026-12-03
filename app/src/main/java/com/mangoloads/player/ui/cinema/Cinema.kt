@@ -262,9 +262,6 @@ internal fun CinemaLibrary(
     }
 }
 
-private val SearchMarks = Regex("\\p{M}+")
-private val SearchSeparators = Regex("[^\\p{L}\\p{N}]+")
-
 internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<LocalTitle> {
     val words = searchWords(query)
     if (words.isEmpty()) return titles
@@ -275,11 +272,6 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<Loc
         val filenames = title.files.flatMap { searchWords(it.displayName) }
         unmatched.all { word -> filenames.any { it.contains(word) } }
     }
-}
-
-private fun searchWords(text: String): List<String> {
-    val normalized = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
-    return normalized.replace(SearchMarks, "").split(SearchSeparators).filter(String::isNotEmpty)
 }
 
 @Composable
@@ -468,6 +460,23 @@ private fun TitlePage(
                 colors = ListItemDefaults.colors(containerColor = Panel),
             )
         }
+        item(key = "video-preview") {
+            val frame by produceState<Uri?>(null, resolver, title.key) {
+                value = resolver?.findVideoFrame(title)
+            }
+            frame?.let { image ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Video preview", style = MaterialTheme.typography.titleMedium)
+                    AsyncImage(
+                        image,
+                        "Frame from ${title.title}",
+                        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(title.files.first()) },
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
+        }
         if (title.isSeries) {
             item { Text("Episodes", style = MaterialTheme.typography.titleLarge) }
             items(title.files, key = { it.documentId }) { episode ->
@@ -505,7 +514,8 @@ private fun LibrarySettings(
     ) {
         item { TextButton(onClick = onBack) { Text("Back to library") } }
         item { Text("Manage Library", style = MaterialTheme.typography.displaySmall) }
-        item { Text(folder, color = Muted) }
+        item { Text(folder, color = Muted)
+            Text("Artwork and details are looked up automatically using title names and media type.", color = Muted) }
         item {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)

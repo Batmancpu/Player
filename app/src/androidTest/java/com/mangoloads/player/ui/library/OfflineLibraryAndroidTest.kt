@@ -120,6 +120,9 @@ class OfflineLibraryAndroidTest {
                 )
             }
             assertEquals(listOf("tt2", "tt1"), alternatives.map(ListingMatch::id))
+            assertEquals("tt1", automaticMatch(title.copy(year = 1998), alternatives)?.id)
+            assertEquals(null, automaticMatch(title, alternatives))
+            assertEquals("tt1", automaticMatch(title.copy(year = null), alternatives)?.id)
             saveListing(context, a.toString(), title, alternatives.last()) { url ->
                 assertTrue(url.endsWith("/tt1.json"))
                 org.json.JSONObject("""{"meta":{"description":"The 1998 listing"}}""")

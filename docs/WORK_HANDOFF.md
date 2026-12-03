@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed Plex and GuessIt naming conventions and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.
+
 2026-12-03 — The rebuilt title page now lists Cinemeta matches with posters and years and saves artwork only after the user picks a result. Verified live Blade Runner results and all 71 source checks. Added synthetic result ranking, malformed ID and selected-listing coverage. Next verify Android CI and publish the signed update.
 
 2026-12-01 — The user reported broken search and Glass after v0.1.363 and requested a fresh app. Cinema replaces the production library, title details, search, navigation, folder setup and settings. SAF, catalogue storage, decoder compatibility and shipment plumbing carry forward. Added Android instrumentation on the new library search and navigation route. Verify the replacement in Android CI before publishing.

@@ -70,6 +70,7 @@ internal suspend fun saveListing(
     tree: String,
     title: LocalTitle,
     match: ListingMatch,
+    automatic: Boolean = false,
     fetch: (String) -> JSONObject = ::fetchObject,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
@@ -81,7 +82,12 @@ internal suspend fun saveListing(
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
     currentCoroutineContext().ensureActive()
-    preferences(context, tree).edit().putString(title.key, result.toString()).apply()
+    val prefs = preferences(context, tree)
+    synchronized(prefs) {
+        if (!automatic || !prefs.contains(title.key)) {
+            prefs.edit().putString(title.key, result.toString()).apply()
+        }
+    }
 }
 
 internal suspend fun lookupListing(
@@ -94,9 +100,47 @@ internal suspend fun lookupListing(
     val match = findListings(title, term, fetch).firstOrNull {
         it.name.equals(term, ignoreCase = true) && (title.year == null || it.year.take(4) == title.year.toString())
     } ?: return false
-    saveListing(context, tree, title, match, fetch)
+    saveListing(context, tree, title, match, fetch = fetch)
     return true
 }
+
+internal fun automaticMatch(title: LocalTitle, matches: List<ListingMatch>): ListingMatch? {
+    val titleWords = searchWords(title.title)
+    val exact = matches.filter { searchWords(it.name) == titleWords }
+    if (title.year == null) return exact.firstOrNull()
+    return exact.singleOrNull { it.year.take(4) == title.year.toString() }
+}
+
+internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
+    val prefs = preferences(context, tree)
+    for (title in titles) {
+        currentCoroutineContext().ensureActive()
+        // Unrecognized files can still be searched manually without sending a raw filename.
+        if (title.files.all { MediaNameParser.parse(it.displayName) is ParsedMediaName.Unrecognized }) continue
+        val attemptKey = "attempt:${title.key}"
+        val now = System.currentTimeMillis()
+        if (prefs.contains(title.key) || now - prefs.getLong(attemptKey, 0L) < 24 * 60 * 60 * 1000L) continue
+        try {
+            val match = automaticMatch(title, findListings(title, title.title))
+            if (match != null) saveListing(context, tree, title, match, automatic = true)
+            currentCoroutineContext().ensureActive()
+            prefs.edit().putLong(attemptKey, now).apply()
+        } catch (_: java.io.IOException) {
+            // A network failure leaves subsequent titles eligible for a future scan.
+            return
+        } catch (_: org.json.JSONException) {
+            return
+        }
+        kotlinx.coroutines.delay(300)
+    }
+}
+
+private val NameMarks = Regex("""\p{M}+""")
+private val NameSeparators = Regex("""[^\p{L}\p{N}]+""")
+
+internal fun searchWords(value: String): List<String> =
+    java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(NameMarks, "").split(NameSeparators).filter(String::isNotEmpty)
 
 private fun artwork(details: JSONObject, key: String): String {
     val uri = Uri.parse(details.optString(key))

@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed Plex and GuessIt naming conventions and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.
+
 2026-12-03 — Restored the listener import reported missing by CI. Rerun the signed workflow.
 
 2026-12-03 — The rebuilt title page now lists Cinemeta matches with posters and years and saves artwork only after the user picks a result. Verified live Blade Runner results and all 71 source checks. Added synthetic result ranking, malformed ID and selected-listing coverage. Next verify Android CI and publish the signed update.

@@ -25,6 +25,12 @@ class MediaNameParserTest {
         }
     }
 
+    @Test fun extractsTitleBeforeReleaseTagsAndRecognizesCompactYears() {
+        assertEquals(ParsedMediaName.Movie("Heat", 1995), MediaNameParser.parse("Heat 90-95 AVC 2X RUS English.mkv"))
+        assertEquals(ParsedMediaName.Movie("Heat", null), MediaNameParser.parse("Heat.Dolby.4K.2000.mkv"))
+        assertEquals(ParsedMediaName.Movie("Rush", 2002), MediaNameParser.parse("Rush 2002 full movie.mp4"))
+    }
+
     @Test fun parsesSxxExx() {
         assertEquals(
             ParsedMediaName.Episode("Breaking Bad", 1, 2),

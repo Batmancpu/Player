@@ -1,5 +1,15 @@
 # brrPlayer Glass engine review — updated 2026-11-29
 
+## December 3 candidate for the next visual pass
+
+**Preferred candidate: Kyant0 AndroidLiquidGlass (Backdrop) 2.0.2, Apache-2.0.** It is the maintained upstream for the renderer already used in brrPlayer. Its Compose APIs offer sampled backgrounds, blur and refraction, with upstream examples for buttons, toggles, sliders and bottom tabs. brrPlayer can reuse the same material across library and playback controls while it keeps playback decoding in Media3 and NextLib.
+
+Haze is also maintained and Apache-2.0. Its documented focus is background blur. Backdrop is the closer fit for refractive edges and provides a lower-risk upgrade path for our current Compose integration. Before switching the dependency, compare the pinned renderer and 2.0.2 on the Reno10 at 60 Hz with a scrolling library and playback chrome. Compare frame timing, visual consistency and behavior with Glass disabled. The automatic artwork batch does not change the renderer.
+
+- [AndroidLiquidGlass 2.0.2](https://github.com/Kyant0/AndroidLiquidGlass/releases/tag/2.0.2)
+- [Backdrop component examples](https://github.com/Kyant0/AndroidLiquidGlass)
+- [Haze](https://github.com/chrisbanes/haze)
+
 ## Current verification update — 2026-11-29
 
 CI #349 (`46259917351`) passed all 47 Android 15 tests, optimized launch smoke and synthetic screenshot collection. Its verifier passed offline manifest/native-license and Room v1–v6 checks. This confirms CI coverage of the current brrMusic-derived dock; the screenshots are not CPH2531 evidence. Glass appearance, frame timing, battery, memory and thermals on Reno10 remain unmeasured.

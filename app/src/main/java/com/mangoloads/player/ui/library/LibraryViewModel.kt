@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -206,7 +208,17 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         mutablePlayback.value = LocalPlaybackState()
     }
 
-    init { restoreFolder() }
+    init {
+        restoreFolder()
+        viewModelScope.launch {
+            combine(catalogue, session.state) { snapshot, state ->
+                snapshot.takeIf { it.tree == state.tree && !state.isLoading && !state.isScanning && !state.isMutating }
+            }.distinctUntilChanged().collectLatest { snapshot ->
+                val tree = snapshot?.tree ?: return@collectLatest
+                enrichCatalogue(application, tree, snapshot.titles)
+            }
+        }
+    }
 
     fun restoreFolder() = updateFolder { access.restore() }
     fun connectFolder(tree: String) = updateFolder { access.connect(tree) }

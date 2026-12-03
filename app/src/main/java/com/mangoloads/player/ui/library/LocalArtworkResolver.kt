@@ -129,7 +129,9 @@ internal class LocalArtworkResolver private constructor(
 
     suspend fun findBackdrop(title: LocalTitle): Uri? = find(title, LocalArtworkRole.BACKDROP)
 
-    private suspend fun find(title: LocalTitle, role: LocalArtworkRole): Uri? {
+    suspend fun findVideoFrame(title: LocalTitle): Uri? = find(title, LocalArtworkRole.BACKDROP, frameOnly = true)
+
+    private suspend fun find(title: LocalTitle, role: LocalArtworkRole, frameOnly: Boolean = false): Uri? {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
 
@@ -142,6 +144,7 @@ internal class LocalArtworkResolver private constructor(
                 if (thumbnailSource == null) {
                     thumbnailSource = video to siblings.firstOrNull { it.documentId == video.documentId }
                 }
+                if (frameOnly) break
                 val chosenId = LocalArtworkMatcher.choose(title, video, siblings, role) ?: continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, chosenId)
                 if (DocumentsContract.isChildDocument(resolver, rootUri, uri)) return uri
