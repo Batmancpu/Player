@@ -21,7 +21,7 @@
 brrPlayer turns one folder you select into a searchable movie and TV library. Titles, posters and playback stay attached to the files you already have. Browse offline, then play a local video without sending it to a server.
 
 - **One folder, by choice.** Android’s Storage Access Framework gives read-only access to the selected folder and its descendants. There is no all-files permission.
-- **Optional title information.** Open a title and select **Search Cinemeta for this title** to fetch its synopsis, genres and artwork. Browsing and playback work offline.
+- **Optional title information.** Open a title, select **Find artwork and details**, then choose a Cinemeta result to attach its synopsis, genres and artwork. Browsing and playback work offline.
 - **A library you can curate safely.** Hide movies or shows from brrPlayer and restore them later from Manage; original videos, subtitles and resume positions remain untouched.
 - **A player built into the library.** Media3 plays local documents, offers audio and subtitle track selection, and keeps sidecar captions independent from video zoom.
 - **A distinct glass direction.** The intended interface pairs cinematic media shelves with restrained, interactive Liquid Glass controls. The music app is consulted only for its glass engine and dock-collapse motion; its music interface is not being reused.

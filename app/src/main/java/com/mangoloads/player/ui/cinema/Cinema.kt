@@ -385,10 +385,26 @@ private fun TitlePage(
     val scope = rememberCoroutineScope()
     val listing = rememberStoreListing(tree, title)
     var onlineQuery by rememberSaveable(tree, title.key) { mutableStateOf(title.title) }
+    var matches by remember(tree, title.key) { mutableStateOf(emptyList<ListingMatch>()) }
     var searching by remember(tree, title.key) { mutableStateOf(false) }
     var feedback by remember(tree, title.key) { mutableStateOf("") }
     var showLookup by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     var confirmHide by rememberSaveable(tree, title.key) { mutableStateOf(false) }
+    fun request(action: suspend () -> Unit) {
+        searching = true
+        feedback = ""
+        scope.launch {
+            try {
+                action()
+            } catch (_: java.io.IOException) {
+                feedback = "Cinemeta is unavailable. Try again."
+            } catch (_: org.json.JSONException) {
+                feedback = "Cinemeta returned an unreadable listing."
+            } finally {
+                searching = false
+            }
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 30.dp),
@@ -417,23 +433,40 @@ private fun TitlePage(
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
                     onClick = {
-                        scope.launch {
-                            searching = true
-                            feedback = try {
-                                if (lookupListing(context, tree, title, term = onlineQuery.trim())) "Artwork and details updated."
-                                else "No matching listing. Try the original title."
-                            } catch (_: java.io.IOException) {
-                                "Cinemeta is unavailable. Try again."
-                            } catch (_: org.json.JSONException) {
-                                "Cinemeta returned an unreadable listing."
-                            } finally {
-                                searching = false
-                            }
+                        val term = onlineQuery.trim()
+                        matches = emptyList()
+                        request {
+                            matches = findListings(title, term)
+                            if (matches.isEmpty()) feedback = "No results. Try a shorter title."
                         }
                     },
-                ) { Text(if (searching) "Searching…" else "Search Cinemeta") }
+                ) { Text("Search Cinemeta") }
+                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (feedback.isNotEmpty()) Text(feedback, color = Muted)
+                if (matches.isNotEmpty()) Text("Choose the matching title", style = MaterialTheme.typography.titleMedium)
             }
+        }
+        if (showLookup) items(matches, key = { "listing:${it.id}" }) { match ->
+            ListItem(
+                headlineContent = { Text(match.name) },
+                supportingContent = if (match.year.isBlank()) null else ({ Text(match.year) }),
+                leadingContent = {
+                    AsyncImage(
+                        match.poster.takeIf(String::isNotBlank),
+                        null,
+                        Modifier.size(36.dp, 54.dp).clip(RoundedCornerShape(5.dp)).background(Ink),
+                        contentScale = ContentScale.Crop,
+                    )
+                },
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !searching, role = Role.Button) {
+                    request {
+                        saveListing(context, tree, title, match)
+                        matches = emptyList()
+                        feedback = "Artwork and details updated."
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Panel),
+            )
         }
         if (title.isSeries) {
             item { Text("Episodes", style = MaterialTheme.typography.titleLarge) }

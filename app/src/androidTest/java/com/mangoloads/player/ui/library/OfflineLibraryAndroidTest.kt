@@ -113,6 +113,17 @@ class OfflineLibraryAndroidTest {
                 "https://v3-cinemeta.strem.io/catalog/movie/top/search=North%20Star.json",
                 "https://v3-cinemeta.strem.io/meta/movie/tt2.json",
             ), requests)
+            val alternatives = findListings(title, "North") { url ->
+                assertTrue(url.endsWith("/search=North.json"))
+                org.json.JSONObject(
+                    """{"metas":[{"name":"North Star","releaseInfo":"1998","id":"tt1"},{"name":"The North Star","releaseInfo":"2020","id":"tt2"},{"name":"Malformed","id":"other"}]}"""
+                )
+            }
+            assertEquals(listOf("tt2", "tt1"), alternatives.map(ListingMatch::id))
+            saveListing(context, a.toString(), title, alternatives.last()) { url ->
+                assertTrue(url.endsWith("/tt1.json"))
+                org.json.JSONObject("""{"meta":{"description":"The 1998 listing"}}""")
+            }
             val sidecar = Uri.parse("content://synthetic/poster.jpg")
             val frame = Uri.parse("file:///synthetic/frame.jpg")
             val poster = "https://images.metahub.space/poster/small/tt2/img"

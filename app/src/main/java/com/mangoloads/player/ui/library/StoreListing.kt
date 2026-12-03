@@ -1,10 +1,10 @@
 package com.mangoloads.player.ui.library
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,28 +35,66 @@ internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing
     return listing
 }
 
-internal suspend fun lookupListing(context: Context, tree: String, title: LocalTitle, term: String = title.title, fetch: (String) -> JSONObject = ::fetchObject): Boolean = withContext(Dispatchers.IO) {
-    val type = if (title.isSeries) "series" else "movie"
-    val root = "https://v3-cinemeta.strem.io"
-    val rows = fetch("$root/catalog/$type/top/search=${Uri.encode(term)}.json").getJSONArray("metas")
-    for (index in 0 until rows.length()) {
-        val row = rows.getJSONObject(index)
-        if (!row.optString("name").equals(term, ignoreCase = true)) continue
-        if (term.equals(title.title, ignoreCase = true) && title.year != null && row.optString("releaseInfo").take(4) != title.year.toString()) continue
-        val id = row.optString("imdb_id")
-        if (!Regex("tt[0-9]+").matches(id)) continue
-        val details = fetch("$root/meta/$type/$id.json").getJSONObject("meta")
-        val genres = details.optJSONArray("genres")
-        val result = JSONObject()
-            .put("poster", artwork(details, "poster"))
-            .put("backdrop", artwork(details, "background"))
-            .put("summary", details.optString("description"))
-            .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { i -> it.optString(i) } }.orEmpty())
-        kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        preferences(context, tree).edit().putString(title.key, result.toString()).apply()
-        return@withContext true
+internal data class ListingMatch(val id: String, val name: String, val year: String, val poster: String)
+
+private const val Cinemeta = "https://v3-cinemeta.strem.io"
+private val ListingId = Regex("tt[0-9]+")
+private fun LocalTitle.catalogueType() = if (isSeries) "series" else "movie"
+
+internal suspend fun findListings(
+    title: LocalTitle,
+    term: String,
+    fetch: (String) -> JSONObject = ::fetchObject,
+): List<ListingMatch> = withContext(Dispatchers.IO) {
+    val rows = fetch("$Cinemeta/catalog/${title.catalogueType()}/top/search=${Uri.encode(term)}.json")
+        .getJSONArray("metas")
+    buildList {
+        for (index in 0 until minOf(rows.length(), 30)) {
+            val row = rows.optJSONObject(index) ?: continue
+            val id = row.optString("imdb_id").ifBlank { row.optString("id") }
+            val name = row.optString("name")
+            if (ListingId.matches(id) && name.isNotBlank()) {
+                add(ListingMatch(id, name, row.optString("releaseInfo"), artwork(row, "poster")))
+            }
+        }
+    }.distinctBy(ListingMatch::id).sortedByDescending { match ->
+        val sameName = match.name.equals(term, ignoreCase = true)
+        val sameYear = title.year != null && match.year.take(4) == title.year.toString()
+        (if (sameName) 2 else 0) + (if (sameYear) 1 else 0)
     }
-    false
+}
+
+internal suspend fun saveListing(
+    context: Context,
+    tree: String,
+    title: LocalTitle,
+    match: ListingMatch,
+    fetch: (String) -> JSONObject = ::fetchObject,
+) = withContext(Dispatchers.IO) {
+    require(ListingId.matches(match.id))
+    val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
+    val genres = details.optJSONArray("genres")
+    val result = JSONObject()
+        .put("poster", artwork(details, "poster").ifBlank { match.poster })
+        .put("backdrop", artwork(details, "background"))
+        .put("summary", details.optString("description"))
+        .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
+    currentCoroutineContext().ensureActive()
+    preferences(context, tree).edit().putString(title.key, result.toString()).apply()
+}
+
+internal suspend fun lookupListing(
+    context: Context,
+    tree: String,
+    title: LocalTitle,
+    term: String = title.title,
+    fetch: (String) -> JSONObject = ::fetchObject,
+): Boolean {
+    val match = findListings(title, term, fetch).firstOrNull {
+        it.name.equals(term, ignoreCase = true) && (title.year == null || it.year.take(4) == title.year.toString())
+    } ?: return false
+    saveListing(context, tree, title, match, fetch)
+    return true
 }
 
 private fun artwork(details: JSONObject, key: String): String {
