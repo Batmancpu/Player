@@ -13,7 +13,40 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-internal data class StoreListing(val poster: String, val backdrop: String, val summary: String, val genre: String)
+internal data class EpisodeListing(val season: Int, val number: Int, val name: String, val image: String)
+
+internal data class StoreListing(
+    val poster: String,
+    val backdrop: String,
+    val summary: String,
+    val genre: String,
+    val cast: List<String>,
+    val episodes: List<EpisodeListing>,
+    val trailerId: String?,
+    val logo: String,
+)
+
+private val TrailerId = Regex("[A-Za-z0-9_-]{11}")
+
+internal fun readListing(row: JSONObject): StoreListing {
+    val cast = row.optJSONArray("cast")
+    val episodes = row.optJSONArray("episodes")
+    return StoreListing(
+        poster = row.optString("poster"),
+        backdrop = row.optString("backdrop"),
+        summary = row.optString("summary"),
+        genre = row.optString("genre"),
+        cast = if (cast == null) emptyList() else (0 until cast.length()).mapNotNull { i ->
+            cast.optString(i).trim().takeIf { it.isNotBlank() }
+        },
+        episodes = if (episodes == null) emptyList() else (0 until episodes.length()).mapNotNull { i ->
+            val episode = episodes.optJSONObject(i) ?: return@mapNotNull null
+            EpisodeListing(episode.optInt("season"), episode.optInt("number"), episode.optString("name"), episode.optString("image"))
+        },
+        trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
+        logo = row.optString("logo"),
+    )
+}
 
 private fun preferences(context: Context, tree: String) =
     context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), Context.MODE_PRIVATE)
@@ -22,8 +55,7 @@ private fun preferences(context: Context, tree: String) =
 internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing? {
     val prefs = preferences(LocalContext.current, tree)
     fun read(): StoreListing? = prefs.getString(title.key, null)?.let {
-        val row = JSONObject(it)
-        StoreListing(row.optString("poster"), row.optString("backdrop"), row.optString("summary"), row.optString("genre"))
+        runCatching { readListing(JSONObject(it)) }.getOrNull()
     }
     var listing by remember(prefs, title.key) { mutableStateOf(read()) }
     DisposableEffect(prefs, title.key) {
@@ -71,12 +103,38 @@ internal suspend fun saveListing(
     title: LocalTitle,
     match: ListingMatch,
     automatic: Boolean = false,
+    replacingCached: String? = null,
     fetch: (String) -> JSONObject = ::fetchObject,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
     val genres = details.optJSONArray("genres")
+    val videos = details.optJSONArray("videos")
+    val episodes = org.json.JSONArray()
+    if (title.isSeries && videos != null) {
+        for (index in 0 until minOf(videos.length(), 5_000)) {
+            val video = videos.optJSONObject(index) ?: continue
+            val season = video.optInt("season", -1)
+            val number = video.optInt("episode", video.optInt("number"))
+            if (season < 0 || number < 1) continue
+            episodes.put(JSONObject()
+                .put("season", season)
+                .put("number", number)
+                .put("name", video.optString("name"))
+                .put("image", artwork(video, "thumbnail", "episodes.metahub.space")))
+        }
+    }
+    val trailers = details.optJSONArray("trailerStreams")
+    val trailerId = if (trailers == null) null else (0 until trailers.length()).firstNotNullOfOrNull { index ->
+        trailers.optJSONObject(index)?.optString("ytId")?.takeIf(TrailerId::matches)
+    }
     val result = JSONObject()
+        .put("version", 2)
+        .put("id", match.id)
+        .put("cast", details.optJSONArray("cast") ?: org.json.JSONArray())
+        .put("episodes", episodes)
+        .put("trailerId", trailerId)
+        .put("logo", artwork(details, "logo", "images.metahub.space", "images.cinemeta.strem.io"))
         .put("poster", artwork(details, "poster").ifBlank { match.poster })
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
@@ -84,7 +142,7 @@ internal suspend fun saveListing(
     currentCoroutineContext().ensureActive()
     val prefs = preferences(context, tree)
     synchronized<Unit>(prefs) {
-        if (!automatic || !prefs.contains(title.key)) {
+        if (!automatic || prefs.getString(title.key, null) == replacingCached) {
             prefs.edit().putString(title.key, result.toString()).apply()
         }
     }
@@ -119,10 +177,22 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
         if (title.files.all { MediaNameParser.parse(it.displayName) is ParsedMediaName.Unrecognized }) continue
         val attemptKey = "attempt:${title.key}"
         val now = System.currentTimeMillis()
-        if (prefs.contains(title.key) || now - prefs.getLong(attemptKey, 0L) < 24 * 60 * 60 * 1000L) continue
+        if (now - prefs.getLong(attemptKey, 0L) < 24 * 60 * 60 * 1000L) continue
+        val cached = prefs.getString(title.key, null)
+        val old = cached?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (old?.optInt("version") == 2) continue
         try {
-            val match = automaticMatch(title, findListings(title, title.title))
-            if (match != null) saveListing(context, tree, title, match, automatic = true)
+            val existingId = old?.let { row ->
+                ListingId.find(row.optString("poster") + " " + row.optString("backdrop"))?.value
+            }
+            val match = when {
+                existingId != null -> ListingMatch(existingId, title.title, "", old?.optString("poster").orEmpty())
+                cached != null -> null
+                else -> automaticMatch(title, findListings(title, title.title))
+            }
+            if (match != null) saveListing(
+                context, tree, title, match, automatic = true, replacingCached = cached,
+            )
             currentCoroutineContext().ensureActive()
             prefs.edit().putLong(attemptKey, now).apply()
         } catch (_: java.io.IOException) {
@@ -142,9 +212,9 @@ internal fun searchWords(value: String): List<String> =
     java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
         .replace(NameMarks, "").split(NameSeparators).filter(String::isNotEmpty)
 
-private fun artwork(details: JSONObject, key: String): String {
+private fun artwork(details: JSONObject, key: String, vararg hosts: String): String {
     val uri = Uri.parse(details.optString(key))
-    return if (uri.scheme == "https" && uri.host == "images.metahub.space") uri.toString() else ""
+    return if (uri.scheme == "https" && (if (hosts.isEmpty()) uri.host == "images.metahub.space" else uri.host in hosts)) uri.toString() else ""
 }
 
 private fun fetchObject(address: String): JSONObject {

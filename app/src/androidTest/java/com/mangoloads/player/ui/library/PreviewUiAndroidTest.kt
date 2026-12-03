@@ -435,6 +435,43 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 35_000) fun rebuiltSeriesSeasonSelectsTheLocalEpisode() {
+        val activity = launch()
+        val first = DiscoveredLocalMedia("season-one", "North.Star.2020.S01E01.mp4", LocalMediaKind.VIDEO)
+        val second = DiscoveredLocalMedia("season-two", "North.Star.2020.S02E02.mp4", LocalMediaKind.VIDEO)
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-seasons",
+                            folderName = "Synthetic shows",
+                            titles = LocalCatalogue.build(listOf(first, second)),
+                            onPlay = { played.set(it) },
+                        )
+                    }
+                }
+            }
+            click(text("Details"))
+            text("Back to library")
+            fun scrollTo(label: String): AccessibilityNodeInfo {
+                repeat(6) {
+                    find { it.text?.toString() == label }?.let { return it }
+                    scrollLargestVerticalCatalogueForward()
+                    SystemClock.sleep(200)
+                }
+                return text(label)
+            }
+            click(scrollTo("Season 1 ▾"))
+            click(text("Season 2"))
+            click(scrollTo("Episode 2"))
+            assertEquals(second, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 20_000) fun playerFullscreenButtonHasReversibleAccessibleState() {
         val activity = launch()
         val fullScreen = mutableStateOf(false)

@@ -38,6 +38,11 @@ class MediaNameParserTest {
         )
     }
 
+    @Test fun identifiesDatedSeriesAndPreservesNumericShowTitles() {
+        assertEquals(ParsedMediaName.Episode("Severance", 2, 3, 2022), MediaNameParser.parse("Severance.2022.S02E03.2160p.mkv"))
+        assertEquals(ParsedMediaName.Episode("1923", 1, 2), MediaNameParser.parse("1923.S01E02.mkv"))
+    }
+
     @Test fun parsesOneByTwoAndSeasonEpisode() {
         assertEquals(
             ParsedMediaName.Episode("Fringe", 2, 5),

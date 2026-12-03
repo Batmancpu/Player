@@ -33,7 +33,8 @@ internal object LocalCatalogue {
         }
         return (movies + series.map { (key, episodes) ->
             val ordered = episodes.sortedWith(compareBy({ it.second.season }, { it.second.episode }, { it.first.displayName }))
-            LocalTitle("series:$key", ordered.first().second.series, null, true, ordered.map { it.first })
+            val year = ordered.mapNotNull { it.second.year }.distinct().singleOrNull()
+                LocalTitle("series:$key", ordered.first().second.series, year, true, ordered.map { it.first })
         }).sortedWith(compareBy({ it.title.lowercase() }, { it.year ?: 0 }, { it.key }))
     }
 

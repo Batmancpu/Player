@@ -1,6 +1,11 @@
 package com.mangoloads.player.ui.cinema
 
 import android.net.Uri
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,6 +13,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
@@ -21,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -33,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.*
+import com.mangoloads.player.ui.glass.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.mangoloads.player.ui.glass.backdrop.backdrops.*
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
@@ -47,12 +57,7 @@ private val Panel = Color(0xFF252735)
 private val Muted = Color(0xFFBFC3D1)
 private val Capsule = RoundedCornerShape(50)
 
-internal enum class CinemaTab(val label: String, val icon: PlayerGlyph) {
-    HOME("Home", PlayerGlyph.HOME),
-    MOVIES("Movies", PlayerGlyph.MOVIES),
-    SHOWS("Shows", PlayerGlyph.SHOWS),
-    SEARCH("Search", PlayerGlyph.SEARCH),
-}
+internal enum class CinemaTab(val label: String) { HOME("Home"), MOVIES("Movies"), SHOWS("Shows"), SEARCH("Search") }
 
 @Composable
 internal fun Cinema(model: LibraryViewModel) {
@@ -126,6 +131,7 @@ internal fun CinemaLibrary(
     var settings by rememberSaveable { mutableStateOf(false) }
     val title = titles.firstOrNull { it.key == selection }
     val backdrop = rememberLayerBackdrop()
+    val dockScroll = rememberFloatingTabBarScrollConnection()
     val reduceMotion = rememberSystemReduceMotion()
     val capture = glass && isGlassSupported()
     BackHandler(title != null || settings || tab != CinemaTab.HOME) {
@@ -138,6 +144,7 @@ internal fun CinemaLibrary(
 
     CompositionLocalProvider(
         LocalContentColor provides Color.White,
+        LocalAppBackdrop provides backdrop,
         LocalLiquidGlassEnabled provides glass,
         LocalReduceMotion provides reduceMotion,
     ) {
@@ -175,6 +182,7 @@ internal fun CinemaLibrary(
                         val filtering = tab == CinemaTab.SEARCH && localMatches == null
                         val recent = remember(titles, resume) { LocalCatalogue.continueWatching(titles, resume).take(12) }
                         LazyColumn(
+                            modifier = Modifier.nestedScroll(dockScroll),
                             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 108.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
@@ -233,30 +241,13 @@ internal fun CinemaLibrary(
                 }
             }
             if (title == null && !settings) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
-                        .cinemaGlass(backdrop, glass)
-                        .padding(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CinemaTab.entries.forEach { destination ->
-                        val active = destination == tab
-                        Box(
-                            Modifier.weight(1f).heightIn(min = 48.dp).clip(Capsule)
-                                .background(if (active) Color.White.copy(alpha = .23f) else Color.Transparent)
-                                .semantics { selected = active }
-                                .clickable(role = Role.Tab) { tab = destination },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val color = if (active) Color.White else Muted
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                PlayerGlyphIcon(destination.icon, null, size = 18.dp, tint = color)
-                                Text(destination.label, color = color, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
+                PlayerGlassDock(
+                    selected = tab.ordinal,
+                    onSelected = { tab = CinemaTab.entries[it] },
+                    scrollConnection = dockScroll,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
+                )
             }
         }
     }
@@ -397,13 +388,44 @@ private fun TitlePage(
             }
         }
     }
+    val listState = rememberLazyListState()
+    var trailerError by remember(title.key) { mutableStateOf(false) }
+    val localEpisodes = remember(title.files) {
+        title.files.mapNotNull { file ->
+            val parsed = MediaNameParser.parse(file.displayName) as? ParsedMediaName.Episode ?: return@mapNotNull null
+            (parsed.season to parsed.episode) to file
+        }.toMap()
+    }
+    val onlineEpisodes = remember(listing) {
+        listing?.episodes.orEmpty().associateBy { it.season to it.number }
+    }
+    val seasons = remember(localEpisodes, onlineEpisodes) {
+        (localEpisodes.keys + onlineEpisodes.keys).map { it.first }.distinct().sorted()
+    }
+    var requestedSeason by rememberSaveable(title.key) { mutableStateOf<Int?>(null) }
+    val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 30.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { TextButton(onClick = onBack) { Text("Back to library") } }
-        item { Feature(tree, title, resolver, { onPlay(title.files.first()) }) }
+        item(key = "title-header") {
+            DetailHeader(tree, title, resolver, listing, listState, onBack, { onPlay(title.files.first()) }) {
+                val url = if (listing?.trailerId != null) {
+                    Uri.parse("https://www.youtube.com/watch").buildUpon().appendQueryParameter("v", listing.trailerId).build()
+                } else {
+                    Uri.parse("https://www.youtube.com/results").buildUpon()
+                        .appendQueryParameter("search_query", "${title.title} ${title.year ?: ""} official trailer").build()
+                }
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                } catch (_: ActivityNotFoundException) {
+                    trailerError = true
+                }
+            }
+        }
+        if (trailerError) item { Text("No app can open YouTube.", color = Muted) }
         listing?.let {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,21 +499,153 @@ private fun TitlePage(
                 }
             }
         }
-        if (title.isSeries) {
-            item { Text("Episodes", style = MaterialTheme.typography.titleLarge) }
-            items(title.files, key = { it.documentId }) { episode ->
-                val parsed = MediaNameParser.parse(episode.displayName) as? ParsedMediaName.Episode
+        if (title.isSeries && season != null) {
+            item(key = "season-menu") {
+                SeasonSelector(
+                    seasons, season,
+                    artwork = { number ->
+                        listing?.episodes.orEmpty().firstOrNull { it.season == number && it.image.isNotBlank() }?.image
+                            ?: listing?.poster
+                    },
+                    onChange = { requestedSeason = it },
+                )
+            }
+            val keys = (localEpisodes.keys + onlineEpisodes.keys).filter { it.first == season }.distinct().sortedBy { it.second }
+            items(keys, key = { "episode:${it.first}:${it.second}" }) { key ->
+                val local = localEpisodes[key]
+                val online = onlineEpisodes[key]
+                val titleText = online?.name?.takeIf(String::isNotBlank) ?: "Episode ${key.second}"
+                val localFrame by produceState<Uri?>(null, local, resolver, online?.image) {
+                    if (local != null && online?.image.isNullOrBlank()) {
+                        value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+                    }
+                }
+                val image: Any? = online?.image?.takeIf(String::isNotBlank) ?: localFrame
                 ListItem(
-                    headlineContent = { Text(parsed?.let { "Season ${it.season} · Episode ${it.episode}" } ?: episode.displayName) },
-                    supportingContent = { if (parsed != null) Text(episode.displayName, maxLines = 2) },
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { onPlay(episode) },
+                    headlineContent = { Text(titleText) },
+                    supportingContent = { Text("Episode ${key.second}" + if (local == null) " · Artwork and details only" else " · Play") },
+                    leadingContent = {
+                        AsyncImage(
+                            image, null,
+                            Modifier.size(92.dp, 52.dp).clip(RoundedCornerShape(8.dp)).background(Ink),
+                            contentScale = ContentScale.Crop,
+                        )
+                    },
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = local != null, role = Role.Button) { local?.let(onPlay) },
                     colors = ListItemDefaults.colors(containerColor = Panel),
                 )
             }
         }
         item { TextButton(onClick = { confirmHide = true }) { Text("Hide from library") } }
+        if (!listing?.cast.isNullOrEmpty()) item(key = "cast") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Cast", style = MaterialTheme.typography.titleLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(listing?.cast.orEmpty().distinct()) { person ->
+                        Text(person, Modifier.background(Panel, Capsule).padding(horizontal = 16.dp, vertical = 12.dp))
+                    }
+                }
+            }
+        }
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Manage.", onHide) { confirmHide = false }
+}
+
+/*
+ * Title reveal adapted from brrMusic CoverTransition.kt and DetailScreen.kt
+ * at 20be225bed5f188312915fe7a1449d3312e8b338 (GPL-3.0).
+ */
+@Composable
+private fun DetailHeader(
+    tree: String,
+    title: LocalTitle,
+    resolver: LocalArtworkResolver?,
+    listing: StoreListing?,
+    state: LazyListState,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onTrailer: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) reveal.snapTo(1f)
+        else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
+    }
+    var logoLoaded by remember(listing?.logo) { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().heightIn(min = 338.dp).clip(RoundedCornerShape(28.dp))) {
+        Box(Modifier.matchParentSize().graphicsLayer {
+            if (!reduceMotion && state.firstVisibleItemIndex == 0) {
+                translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
+            }
+        }) { CinemaArt(tree, title, resolver, wide = true) }
+        Box(Modifier.matchParentSize().background(
+            Brush.verticalGradient(listOf(Color(0x99212536), Color.Transparent, Color(0xF5090A10))),
+        ))
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+            Text("Back to library", color = Color.White)
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                alpha = reveal.value
+                translationY = (1f - reveal.value) * 14.dp.toPx()
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val logo = listing?.logo?.takeIf { it.isNotBlank() }
+            Box(contentAlignment = Alignment.Center) {
+                if (logo != null) {
+                    AsyncImage(
+                        logo, if (logoLoaded) title.title else null,
+                        Modifier.fillMaxWidth(.75f).height(72.dp),
+                        contentScale = ContentScale.Fit,
+                        onSuccess = { logoLoaded = true },
+                        onError = { logoLoaded = false },
+                    )
+                }
+                if (!logoLoaded) Text(title.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(title.caption(), color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onPlay) { Text("Play") }
+                TextButton(
+                    onClick = onTrailer,
+                    modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
+                ) { Text(if (listing?.trailerId != null) "Watch trailer" else "Find trailer on YouTube", color = Color.White) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> String?, onChange: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val label: (Int) -> String = { if (it == 0) "Specials" else "Season $it" }
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
+        ) { Text("${label(season)} ▾", color = Color.White) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(22.dp)) {
+            seasons.forEach { number ->
+                DropdownMenuItem(
+                    text = { Text(label(number)) },
+                    leadingIcon = {
+                        AsyncImage(
+                            artwork(number), null,
+                            Modifier.size(44.dp, 32.dp).clip(RoundedCornerShape(6.dp)).background(Ink),
+                            contentScale = ContentScale.Crop,
+                        )
+                    },
+                    trailingIcon = { if (number == season) Text("✓") },
+                    onClick = { onChange(number); expanded = false },
+                )
+            }
+        }
+    }
 }
 
 @Composable

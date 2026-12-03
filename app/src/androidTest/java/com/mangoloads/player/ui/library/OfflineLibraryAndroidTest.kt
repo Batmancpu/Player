@@ -138,6 +138,35 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun savesEpisodeArtworkCastAndTrailerFromTheMatchedShow() = runBlocking {
+        val tree = a.toString()
+        val title = LocalTitle("series:synthetic", "North Star", 2020, true, emptyList())
+        try {
+            saveListing(context, tree, title, ListingMatch("tt2", "North Star", "2020", "")) {
+                assertTrue(it.endsWith("/meta/series/tt2.json"))
+                org.json.JSONObject(
+                    """{"meta":{"cast":["A. Actor"],"trailerStreams":[{"ytId":"xEQP4VVuyrY"}],"videos":[
+                        {"season":1,"episode":2,"name":"Voyage","thumbnail":"https://episodes.metahub.space/tt2/1/2/w780.jpg"},
+                        {"season":2,"number":1,"name":"Home","thumbnail":"https://invalid.example/unsafe.jpg"}
+                    ]}}"""
+                )
+            }
+            val preferences = context.getSharedPreferences(
+                "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), android.content.Context.MODE_PRIVATE,
+            )
+            val saved = readListing(org.json.JSONObject(checkNotNull(preferences.getString(title.key, null))))
+            assertEquals(listOf("A. Actor"), saved.cast)
+            assertEquals("xEQP4VVuyrY", saved.trailerId)
+            assertEquals(
+                listOf(EpisodeListing(1, 2, "Voyage", "https://episodes.metahub.space/tt2/1/2/w780.jpg"),
+                    EpisodeListing(2, 1, "Home", "")),
+                saved.episodes,
+            )
+        } finally {
+            clearTitleListings(context, tree)
+        }
+    }
+
     @Test fun mergedManifestRetainsReadOnlyPrivacyAndTitleLookupPermission() {
         @Suppress("DEPRECATION")
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)

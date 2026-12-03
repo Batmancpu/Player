@@ -10,6 +10,7 @@ internal sealed interface ParsedMediaName {
         val series: String,
         val season: Int,
         val episode: Int,
+        val year: Int? = null,
     ) : ParsedMediaName
     data class Unrecognized(val originalName: String) : ParsedMediaName
 }
@@ -38,11 +39,13 @@ internal object MediaNameParser {
         if (multiEpisode.containsMatchIn(cleanStem)) return ParsedMediaName.Unrecognized(fileName)
         val match = sxxExx.find(cleanStem) ?: oneByTwo.find(cleanStem) ?: seasonNumber.find(cleanStem)
         if (match != null) {
-            val title = normalizeTitle(cleanStem.substring(0, match.range.first))
+            val label = normalizeTitle(cleanStem.substring(0, match.range.first))
+            val yearMatch = yearPattern.findAll(label).lastOrNull { it.range.first > 0 && it.range.last == label.lastIndex }
+            val title = yearMatch?.let { label.substring(0, it.range.first).trim() } ?: label
             val season = match.groupValues[1].toIntOrNull()
             val episode = match.groupValues[2].toIntOrNull()
             if (title.isNotBlank() && season != null && episode != null && episode > 0) {
-                return ParsedMediaName.Episode(title, season, episode)
+                return ParsedMediaName.Episode(title, season, episode, yearMatch?.value?.toInt())
             }
             return ParsedMediaName.Unrecognized(fileName)
         }

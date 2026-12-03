@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-03 — Restored the brrMusic-derived collapsing navigation on the live library and adapted the artist title reveal and season pill interaction. Cinemeta caches title logos, cast, trailers and episode art. Season artwork uses a representative episode still or the show poster. Local episode identity controls Play. Verify the dated-series parser, metadata cache and Android UI.
+
 2026-12-03 — Corrected release-tag truncation to keep the filename prefix. JVM tests caught a substring call that retained the suffix. Standalone Kotlin compilation and six filename fixtures pass. Rerun Android and release verification.
 
 2026-12-03 — All 49 Android 15 tests passed with the FreeType mirror. The release runner then hit repeated Fontconfig origin 503s. Pinned its unchanged 2.16.0 archive on the OSU mirror using the upstream SHA-256 reported by Buildroot. Verify and sign the release.

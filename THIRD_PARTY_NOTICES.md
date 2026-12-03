@@ -1,5 +1,7 @@
 # Third-party notices
 
+The cinema detail header fade and rise adapt brrMusic’s CoverTransition.kt and DetailScreen.kt, and season controls follow ReplayPeriodDropdown.kt. The reference is [brrMusic 20be225](https://github.com/Batmancpu/brrMusic/tree/20be225bed5f188312915fe7a1449d3312e8b338) under GPL-3.0.
+
 This file records code and assets shipped with brrPlayer. Each imported component retains its upstream license, copyright, and modification notes. The repository is distributed under GPL-3.0 because the integrated brrMusic Glass glue and collapse motion are GPL-3.0; see `LICENSE` and the packaged `app/src/main/assets/licenses/GPL-3.0.txt`.
 
 ## brrMusic Glass integration and collapsing dock
