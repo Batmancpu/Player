@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-03 — Corrected release-tag truncation to keep the filename prefix. JVM tests caught a substring call that retained the suffix. Standalone Kotlin compilation and six filename fixtures pass. Rerun Android and release verification.
+
 2026-12-03 — All 49 Android 15 tests passed with the FreeType mirror. The release runner then hit repeated Fontconfig origin 503s. Pinned its unchanged 2.16.0 archive on the OSU mirror using the upstream SHA-256 reported by Buildroot. Verify and sign the release.
 
 2026-12-03 — The signed workflow hit repeated 504s downloading FreeType and one corrupted emulator download. Switched the unchanged FreeType 2.14.1 source archive to the OSU mirror with SHA-256 verification against the official release bytes. Rerun the release gates.

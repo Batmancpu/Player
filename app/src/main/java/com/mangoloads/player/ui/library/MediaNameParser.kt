@@ -48,7 +48,7 @@ internal object MediaNameParser {
         }
 
         // Tags after the title often contain encoding, language and upload information.
-        val releasePart = releaseNoise.find(cleanStem)?.range?.first?.let(cleanStem::substring) ?: cleanStem
+        val releasePart = releaseNoise.find(cleanStem)?.range?.first?.let(cleanStem::take) ?: cleanStem
         val compactYear = releaseYear.find(releasePart)?.takeIf { it.range.first > 0 }
         val fullYear = yearPattern.findAll(releasePart).lastOrNull { it.range.first > 0 }
         val yearMatch = compactYear ?: fullYear
@@ -60,7 +60,7 @@ internal object MediaNameParser {
     }
 
     private fun normalizeTitle(raw: String): String {
-        val beforeNoise = releaseNoise.find(raw)?.range?.first?.let(raw::substring) ?: raw
+        val beforeNoise = releaseNoise.find(raw)?.range?.first?.let(raw::take) ?: raw
         return beforeNoise.replace(Regex("""[._\-]+"""), " ")
             .replace(spaces, " ")
             .trim(' ', '-', '.', '[', ']', '(', ')')
