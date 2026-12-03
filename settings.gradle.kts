@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v5-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v6-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -76,6 +76,12 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
         "https://download.savannah.gnu.org/releases/freetype/freetype-\$FREETYPE_VERSION.tar.xz\" \"\$SOURCES_DIR/freetype-\$FREETYPE_VERSION\"",
         "https://ftp.osuosl.org/pub/blfs/conglomeration/freetype/freetype-\$FREETYPE_VERSION.tar.xz\" \"\$SOURCES_DIR/freetype-\$FREETYPE_VERSION\" 32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc",
         "checksum-pinned FreeType release mirror",
+    )
+    // The upstream SHA-256 is also recorded in Buildroot's 2025.02 fontconfig.hash.
+    replaceExactlyOnce(
+        "https://www.freedesktop.org/software/fontconfig/release/fontconfig-\$FONTCONFIG_VERSION.tar.xz\" \"\$SOURCES_DIR/fontconfig-\$FONTCONFIG_VERSION\"",
+        "https://ftp.osuosl.org/pub/blfs/conglomeration/fontconfig/fontconfig-\$FONTCONFIG_VERSION.tar.xz\" \"\$SOURCES_DIR/fontconfig-\$FONTCONFIG_VERSION\" 6a33dc555cc9ba8b10caf7695878ef134eeb36d0af366041f639b1da9b6ed220",
+        "checksum-pinned Fontconfig release mirror",
     )
     replaceExactlyOnce(
         "  tar -xf \"\$staging/source.tar\" -C \"\$staging\"",
