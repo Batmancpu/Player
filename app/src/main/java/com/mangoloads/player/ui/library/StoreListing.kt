@@ -83,7 +83,7 @@ internal suspend fun saveListing(
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
     currentCoroutineContext().ensureActive()
     val prefs = preferences(context, tree)
-    synchronized(prefs) {
+    synchronized<Unit>(prefs) {
         if (!automatic || !prefs.contains(title.key)) {
             prefs.edit().putString(title.key, result.toString()).apply()
         }

@@ -1,6 +1,8 @@
 # Development log
 
-2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed Plex and GuessIt naming conventions and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.
+2026-12-03 — Made the guarded cache write explicitly return Unit so the automatic no-write path and manual save share one return type. Rerun Android CI.
+
+2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed [Plex movie naming](https://support.plex.tv/articles/naming-and-organizing-your-movie-media-files/) and [GuessIt](https://github.com/guessit-io/guessit) and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.
 
 2026-12-03 — Restored the listener import reported missing by CI. Rerun the signed workflow.
 
