@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v4-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v5-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -72,6 +72,19 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
     }
 
     replaceExactlyOnce("FFMPEG_VERSION=9.0.1", "FFMPEG_VERSION=9.0.3", "FFmpeg security update")
+    replaceExactlyOnce(
+        "https://download.savannah.gnu.org/releases/freetype/freetype-\$FREETYPE_VERSION.tar.xz\" \"\$SOURCES_DIR/freetype-\$FREETYPE_VERSION\"",
+        "https://ftp.osuosl.org/pub/blfs/conglomeration/freetype/freetype-\$FREETYPE_VERSION.tar.xz\" \"\$SOURCES_DIR/freetype-\$FREETYPE_VERSION\" 32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc",
+        "checksum-pinned FreeType release mirror",
+    )
+    replaceExactlyOnce(
+        "  tar -xf \"\$staging/source.tar\" -C \"\$staging\"",
+        "  if [[ -n \"\${3:-}\" ]]; then\n" +
+            "    python3 -c 'import hashlib, pathlib, sys; actual = hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest(); sys.exit(0 if actual == sys.argv[2] else \"Native source SHA-256 mismatch\")' \"\$staging/source.tar\" \"\$3\"\n" +
+            "  fi\n" +
+            "  tar -xf \"\$staging/source.tar\" -C \"\$staging\"",
+        "verify optional source checksum before extraction",
+    )
     replaceExactlyOnce(
         "ENABLED_DECODERS=\"vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd h264 hevc mpeg2video mpegvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub\"",
         "ENABLED_DECODERS=\"vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd h264 hevc mpeg1video mpeg2video mpegvideo mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 vc1 wmv1 wmv2 wmv3 mjpeg h263 flv cinepak dvvideo vp8 vp9 libdav1d pgssub dvdsub dvbsub\"",

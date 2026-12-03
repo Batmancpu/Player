@@ -56,7 +56,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             "The patch anchor must match the exact pinned upstream script",
         )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
-        self.assertIn('brrplayer-nextlib-policy-v4-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime', settings)
+        self.assertIn('brrplayer-nextlib-policy-v5-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime', settings)
         self.assertIn('case \\"video/mp4v-es\\" -> \\"mpeg4\\";', settings)
         self.assertIn('case MimeTypes.VIDEO_MPEG -> \\"mpegvideo\\";', settings)
         self.assertIn('NextLib MPEG-4 MIME patch expected one exact codec-map anchor', settings)

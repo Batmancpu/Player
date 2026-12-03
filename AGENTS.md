@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+2026-12-03 — The signed workflow hit repeated 504s downloading FreeType and one corrupted emulator download. Switched the unchanged FreeType 2.14.1 source archive to the OSU mirror with SHA-256 verification against the official release bytes. Rerun the release gates.
+
 2026-12-03 — Made the guarded cache write explicitly return Unit so the automatic no-write path and manual save share one return type. Rerun Android CI.
 
 2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed Plex and GuessIt naming conventions and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.
