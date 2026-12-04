@@ -448,6 +448,7 @@ class PreviewUiAndroidTest {
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
         val other = DiscoveredLocalMedia("movie-other", "Arrival.2016.mp4", LocalMediaKind.VIDEO)
         val played = AtomicReference<DiscoveredLocalMedia?>()
+        val scans = AtomicInteger()
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
@@ -457,6 +458,7 @@ class PreviewUiAndroidTest {
                             folderName = "Synthetic movies",
                             titles = LocalCatalogue.build(listOf(movie, other)),
                             onPlay = { played.set(it) },
+                            onScan = { scans.incrementAndGet() },
                         )
                     }
                 }
@@ -483,6 +485,10 @@ class PreviewUiAndroidTest {
                     automation.executeShellCommand("input swipe $x $start $x $end 300"),
                 ).use { it.readBytes() }
             }
+            swipeHome(upward = false)
+            swipeHome(upward = false)
+            text("Shows")
+            assertEquals("The artwork pull never rescans the folder", 0, scans.get())
             repeat(3) {
                 if (!dockAtEdges()) {
                     swipeHome(upward = true)
@@ -505,6 +511,12 @@ class PreviewUiAndroidTest {
             click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             click(text(updatedGlass))
             text(initialGlass)
+            click(text("Appearance and Liquid Glass"))
+            text("Glass preview")
+            click(text("Balanced"))
+            text("Clarity · 1.00")
+            click(text("Clear"))
+            click(text("Back to library settings"))
             click(text("Back to library"))
             click(text("Search"))
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }

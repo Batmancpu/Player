@@ -1,0 +1,256 @@
+package com.mangoloads.player.ui.cinema
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.mangoloads.player.ui.glass.*
+import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.io.readSmallDocument
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+@Composable
+internal fun AppearanceSettings(
+    appearance: PlayerAppearance,
+    settings: PlayerUiSettingsStore,
+    onChange: (PlayerAppearance) -> Unit,
+    onBack: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var presets by remember { mutableStateOf(settings.namedAppearances()) }
+    var editingName by rememberSaveable { mutableStateOf<String?>(null) }
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var imported by remember { mutableStateOf<PlayerAppearance?>(null) }
+    var message by rememberSaveable { mutableStateOf("") }
+    val systemDark = isSystemInDarkTheme()
+    val dark = appearance.settingsTheme == SettingsTheme.DARK ||
+        (appearance.settingsTheme == SettingsTheme.SYSTEM && systemDark)
+    val accent = Color(appearance.accent.argb)
+    val scheme = if (dark) darkColorScheme(primary = accent) else lightColorScheme(primary = accent)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val payload = appearance.encode()
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(payload.toByteArray()) } != null
+                }.getOrDefault(false)
+            }
+            message = if (written) "Appearance exported" else "Could not write appearance"
+        }
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        val bytes = it.readSmallDocument(PlayerAppearance.MAX_DOCUMENT_BYTES)
+                        PlayerAppearance.decode(bytes.toString(Charsets.UTF_8))
+                    }
+                }.getOrNull()
+            }
+            message = if (imported == null) "Could not read a brrPlayer appearance preset" else ""
+        }
+    }
+    fun matches(label: String) = query.isBlank() || label.contains(query.trim(), ignoreCase = true)
+
+    MaterialTheme(colorScheme = scheme) {
+        Surface(color = scheme.background, contentColor = scheme.onBackground) {
+            LazyColumn(
+                Modifier.fillMaxSize().safeDrawingPadding(),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item {
+                    TextButton(onClick = onBack) { Text("Back to library settings") }
+                    Text("Appearance", style = MaterialTheme.typography.displaySmall)
+                }
+                item {
+                    OutlinedTextField(query, { query = it }, label = { Text("Find an appearance setting") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                if (query.isBlank()) {
+                    item { GlassAppearancePreview() }
+                    item {
+                        Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Clear", "Balanced", "Frosted").forEachIndexed { index, label ->
+                                FilterChip(appearance.clarity == index.toFloat(),
+                                    { onChange(appearance.with(GlassAdjustment.CLARITY, index.toFloat())) }, { Text(label) })
+                            }
+                        }
+                    }
+                }
+                val firstAdvanced = GlassAdjustment.INDICATOR_BLUR.ordinal
+                items(GlassAdjustment.entries.take(firstAdvanced).filter { matches(it.label) }, key = { it.name }) { field ->
+                    AdjustmentSlider(field, appearance, onChange)
+                }
+                if (query.isBlank()) item {
+                    TextButton(onClick = { advanced = !advanced }) {
+                        Text(if (advanced) "Hide selection indicator settings" else "Selection indicator settings")
+                    }
+                }
+                if (advanced || query.isNotBlank()) {
+                    if (matches("Resting indicator lens")) item {
+                        AppearanceSwitch("Resting indicator lens", appearance.restingLens) { onChange(appearance.copy(restingLens = it)) }
+                    }
+                    if (matches("Indicator depth")) item {
+                        AppearanceSwitch("Indicator depth", appearance.indicatorDepth) { onChange(appearance.copy(indicatorDepth = it)) }
+                    }
+                    items(GlassAdjustment.entries.drop(firstAdvanced).filter { matches(it.label) }, key = { it.name }) { field ->
+                        AdjustmentSlider(field, appearance, onChange)
+                    }
+                }
+                if (matches("Settings theme")) item {
+                    Text("Settings theme", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsTheme.entries.forEach { theme ->
+                            FilterChip(appearance.settingsTheme == theme, { onChange(appearance.copy(settingsTheme = theme)) }, { Text(theme.label) })
+                        }
+                    }
+                }
+                if (matches("Accent color")) item {
+                    Text("Accent color", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppearanceAccent.entries.forEach { color ->
+                            FilterChip(appearance.accent == color, { onChange(appearance.copy(accent = color)) }, { Text(color.label) })
+                        }
+                    }
+                }
+                if (matches("Separate Search button")) item { AppearanceSwitch("Separate Search button", appearance.separateSearch) { onChange(appearance.copy(separateSearch = it)) } }
+                if (matches("Full-bleed artwork")) item { AppearanceSwitch("Full-bleed artwork", appearance.fullBleed) { onChange(appearance.copy(fullBleed = it)) } }
+                if (matches("Liquid controls motion")) item { AppearanceSwitch("Liquid controls motion", appearance.glassMotion) { onChange(appearance.copy(glassMotion = it)) } }
+                if (matches("Progressive artwork blur")) item { AppearanceSwitch("Progressive artwork blur", appearance.progressiveBlur) { onChange(appearance.copy(progressiveBlur = it)) } }
+                if (matches("Lens depth")) item { AppearanceSwitch("Lens depth", appearance.depth) { onChange(appearance.copy(depth = it)) } }
+                if (matches("Artwork zoom")) item { AppearanceSwitch("Artwork zoom", appearance.artworkMotion) { onChange(appearance.copy(artworkMotion = it)) } }
+                if (matches("Reduce animation")) item { AppearanceSwitch("Reduce animation", appearance.reduceMotion) { onChange(appearance.copy(reduceMotion = it)) } }
+                if (matches("Reduce dynamic blur")) item { AppearanceSwitch("Reduce dynamic blur", appearance.reduceBlur) { onChange(appearance.copy(reduceBlur = it)) } }
+                if (matches("My presets import export reset")) {
+                    item {
+                        Text("My presets", style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { editingName = "" }) { Text("Save appearance as preset") }
+                    }
+                    items(presets.entries.toList(), key = { it.key }) { entry ->
+                        Column {
+                            Text(entry.key)
+                            Row {
+                                TextButton(onClick = { onChange(entry.value); message = "Preset applied" }) { Text("Apply") }
+                                TextButton(onClick = { editingName = entry.key }) { Text("Rename") }
+                                TextButton(onClick = { removing = entry.key }) { Text("Remove") }
+                            }
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { export.launch("brrplayer-appearance.json") }) { Text("Export appearance") }
+                        TextButton(onClick = { import.launch(arrayOf("application/json", "text/plain")) }) { Text("Import appearance") }
+                        TextButton(onClick = { onChange(PlayerAppearance()); message = "Appearance defaults restored" }) { Text("Reset appearance") }
+                        if (message.isNotBlank()) Text(message)
+                    }
+                }
+        }
+        }
+        editingName?.let { oldName ->
+            var name by rememberSaveable(oldName) { mutableStateOf(oldName) }
+            val newName = name.trim()
+            val valid = newName.isNotEmpty() && presets.keys.none { it != oldName && it.equals(newName, ignoreCase = true) }
+            AlertDialog(
+                onDismissRequest = { editingName = null },
+                title = { Text(if (oldName.isBlank()) "Save preset" else "Rename preset") },
+                text = { OutlinedTextField(name, { name = it.take(48) }, label = { Text("Preset name") }, singleLine = true) },
+                confirmButton = {
+                    TextButton(enabled = valid, onClick = {
+                        settings.saveAppearance(newName, presets[oldName] ?: appearance, oldName.takeIf(String::isNotEmpty))
+                        presets = settings.namedAppearances()
+                        editingName = null
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { editingName = null }) { Text("Cancel") } },
+            )
+        }
+        removing?.let { name ->
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text("Remove preset?") },
+                text = { Text(name) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        settings.removeAppearance(name)
+                        presets = settings.namedAppearances()
+                        removing = null
+                    }) { Text("Remove") }
+                },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+            )
+        }
+        imported?.let { candidate ->
+            AlertDialog(
+                onDismissRequest = { imported = null },
+                title = { Text("Apply imported appearance?") },
+                text = { Text("Clarity · ${String.format(Locale.getDefault(), "%.2f", candidate.clarity)}") },
+                confirmButton = { TextButton(onClick = { onChange(candidate); imported = null }) { Text("Apply") } },
+                dismissButton = { TextButton(onClick = { imported = null }) { Text("Cancel") } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassAppearancePreview() {
+    val source = rememberLayerBackdrop()
+    val enabled = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
+    var selected by rememberSaveable { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().then(if (enabled) Modifier.layerBackdrop(source) else Modifier)
+            .background(Brush.linearGradient(listOf(Color(0xFF493331), Color(0xFF0A161B), Color(0xFF327D83))), shape))
+        TextButton(
+            onClick = { selected = !selected },
+            modifier = Modifier.glassJelly().cinemaGlass(source, enabled,
+                tint = if (selected) Color(0x80463331) else Color(0x6023262D)),
+        ) { Text(if (selected) "Selected" else "Glass preview", color = Color.White) }
+    }
+}
+
+@Composable
+private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearance, onChange: (PlayerAppearance) -> Unit) {
+    var draft by remember(appearance, field) { mutableFloatStateOf(appearance[field]) }
+    Column {
+        Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
+            style = MaterialTheme.typography.titleSmall)
+        Slider(draft, { draft = it }, valueRange = field.range, onValueChangeFinished = {
+            onChange(appearance.with(field, draft))
+        })
+    }
+}
+
+@Composable
+private fun AppearanceSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked, onCheckedChange = null)
+    }
+}

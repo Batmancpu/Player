@@ -5,6 +5,7 @@ The cinema detail header fade and rise adapt brrMusic’s CoverTransition.kt and
 This file records code and assets shipped with brrPlayer. Each imported component retains its upstream license, copyright, and modification notes. The repository is distributed under GPL-3.0 because the integrated brrMusic Glass glue and collapse motion are GPL-3.0; see `LICENSE` and the packaged `app/src/main/assets/licenses/GPL-3.0.txt`.
 
 ## brrMusic Glass integration and collapsing dock
+- Artwork pull and spring derive from the GPL-3.0 brrMusic port of [Convx IosOverscroll](https://github.com/cosmictaserdev-creator/Convx). Player adapts the vertical overscroll to zoom cinema artwork.
 - Source application: https://github.com/Batmancpu/brrMusic
 - Pinned source commit reviewed: `654aecdb7b2777363db3585d1f59f3952aabb603`
 - License: GPL-3.0. Adapted Glass integration, floating dock collapse/expand behavior, and selection-pill interaction are used as an Android movie-library navigation control.

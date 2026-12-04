@@ -12,15 +12,15 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberEngineExport
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.shadow.Shadow
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight as EngineHighlight
 import com.kyant.backdrop.highlight.HighlightStyle as EngineHighlightStyle
@@ -125,27 +125,34 @@ internal fun Modifier.liquidSurface(
 ): Modifier {
     val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
     val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
-    val rim = remember {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = .5f), Color.White.copy(alpha = .10f),
-            Color.White.copy(alpha = .035f), Color.White.copy(alpha = .35f)))
-    }
+    val appearance = LocalPlayerAppearance.current
+    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR]
+    val width = appearance[GlassAdjustment.WIDTH] * appearance.lensScale
+    val strength = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
+    val saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION]
+    val rim = (.38f * appearance[GlassAdjustment.RIM]).coerceIn(0f, 1f)
+    val fill = tint.copy(alpha = (tint.alpha * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, 1f))
+    val shadowAlpha = .16f * appearance[GlassAdjustment.SHADOW]
     return this.then(coordinates).drawBackdrop(
         backdrop = source,
         shape = { shape },
         effects = {
-            if (source !== emptyBackdrop()) blur(if (refract) 2.5.dp.toPx() else 7.dp.toPx())
-            if (refract) lens(
-                refractionHeight = 12.dp.toPx().coerceAtMost(size.minDimension * .36f),
-                refractionAmount = 18.dp.toPx(),
-                depthEffect = true,
+            if (source !== emptyBackdrop()) {
+                colorControls(saturation = saturation)
+                if (blurScale > 0f) blur((if (refract) 10.dp else 18.dp).toPx() * blurScale)
+            }
+            if (refract && width > 0f && strength > 0f) lens(
+                refractionHeight = (19.dp.toPx() * width).coerceAtMost(size.minDimension * .36f),
+                refractionAmount = 30.dp.toPx() * strength,
+                depthEffect = appearance.depth,
             )
         },
         highlight = { EngineHighlight.Default.copy(
-            width = 1.5.dp, alpha = .90f,
+            width = .65.dp, alpha = rim,
             style = EngineHighlightStyle.Default(angle = 90f, falloff = 3f),
         ) },
-        shadow = null,
+        shadow = { if (shadowAlpha > 0f) Shadow.Default.copy(alpha = shadowAlpha) else null },
         exportedBackdrop = engineExport,
-        onDrawSurface = { drawRect(tint) },
-    ).border(.75.dp, rim, shape)
+        onDrawSurface = { drawRect(fill) },
+    )
 }

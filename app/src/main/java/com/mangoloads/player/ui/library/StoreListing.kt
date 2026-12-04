@@ -26,6 +26,8 @@ internal data class StoreListing(
     val logo: String,
     val credits: List<TitleCredit>,
     val released: String,
+    val studio: String,
+    val rating: String,
     val runtime: String,
     val countries: String,
     val tvMazeCredits: Boolean,
@@ -53,9 +55,11 @@ internal fun readListing(row: JSONObject): StoreListing {
         trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
         logo = row.optString("logo"),
         released = row.optString("released"),
+        studio = row.optString("studio"),
+        rating = row.optString("mpaa"),
         runtime = row.optString("runtime"),
         countries = row.optString("countries"),
-        tvMazeCredits = row.optString("creditsSource") != "wikidata" &&
+        tvMazeCredits = row.optString("creditsSource") !in setOf("wikidata", "local") &&
             row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
         wikidataCredits = row.optString("creditsSource") == "wikidata" && (row.optJSONArray("credits")?.length() ?: 0) > 0,
         id = row.optString("id"),
@@ -89,13 +93,24 @@ private fun preferences(context: Context, tree: String) =
 @Composable
 internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing? {
     val prefs = preferences(LocalContext.current, tree)
-    fun read(): StoreListing? = prefs.getString(title.key, null)?.let {
-        runCatching { readListing(JSONObject(it)) }.getOrNull()
-    }
+    fun read(): StoreListing? = runCatching {
+        val remote = prefs.getString(title.key, null)?.let(::JSONObject)
+        val sidecar = prefs.getString(sidecarKey(title), null)?.let(::JSONObject)
+        if (sidecar == null || remote?.optBoolean("manual") == true) return@runCatching remote?.let(::readListing)
+        if (remote == null) return@runCatching readListing(sidecar.put("creditsSource", "local"))
+        if (sidecar.has("id") && sidecar.optString("id") != remote.optString("id")) return@runCatching readListing(remote)
+        for (key in listOf("summary", "genre", "released", "studio", "mpaa")) {
+            if (sidecar.has(key)) remote.put(key, sidecar.opt(key))
+        }
+        if ((remote.optJSONArray("credits")?.length() ?: 0) == 0 && sidecar.has("credits")) {
+            remote.put("credits", sidecar.optJSONArray("credits")).put("creditsSource", "local")
+        }
+        readListing(remote)
+    }.getOrNull()
     var listing by remember(prefs, title.key) { mutableStateOf(read()) }
     DisposableEffect(prefs, title.key) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == title.key) listing = read()
+            if (key == title.key || key == sidecarKey(title)) listing = read()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -143,6 +158,8 @@ internal suspend fun saveListing(
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
+    val returnedId = details.optString("imdb_id").ifBlank { details.optString("id") }
+    if (returnedId.isNotBlank() && returnedId != match.id) throw org.json.JSONException("Catalogue identity changed")
     val genres = details.optJSONArray("genres")
     val videos = details.optJSONArray("videos")
     val episodes = org.json.JSONArray()
@@ -165,6 +182,7 @@ internal suspend fun saveListing(
     }
     val result = JSONObject()
         .put("version", 3)
+        .put("manual", !automatic)
         .put("released", details.optString("released").take(10).ifBlank { details.optString("year") })
         .put("runtime", details.optString("runtime"))
         .put("countries", details.optString("country"))
@@ -253,22 +271,49 @@ internal suspend fun lookupListing(
 internal fun automaticMatch(title: LocalTitle, matches: List<ListingMatch>): ListingMatch? {
     val titleWords = searchWords(title.title)
     val exact = matches.filter { searchWords(it.name) == titleWords }
-    if (title.year == null) return exact.firstOrNull()
+    if (title.year == null) return exact.singleOrNull()
     return exact.singleOrNull { it.year.take(4) == title.year.toString() }
 }
 
+private fun sidecarKey(title: LocalTitle) = "local-sidecar:${title.key}"
+
 internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
     val prefs = preferences(context, tree)
+    val source = LocalArtworkResolver.create(context, tree)
+    if (source != null) withContext(Dispatchers.IO) {
+        for (title in titles) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val sidecar = source.findTitleSidecar(title)
+                sidecar?.optString("premiered")?.takeIf(String::isNotBlank)?.let { sidecar.put("released", it) }
+                if (sidecar != null && !sidecar.has("released") && sidecar.has("year")) {
+                    sidecar.put("released", sidecar.optString("year"))
+                }
+                val key = sidecarKey(title)
+                val json = sidecar?.toString()
+                if (prefs.getString(key, null) != json) prefs.edit().putString(key, json).apply()
+            } catch (_: java.io.IOException) {
+                // Keep previously read local fields if their directory could not be read.
+            } catch (_: SecurityException) {
+                // Playback and grant recovery remain owned by the local library.
+            }
+        }
+    }
     for (title in titles) {
         currentCoroutineContext().ensureActive()
         // Unrecognized files can still be searched manually without sending a raw filename.
-        if (title.files.all { MediaNameParser.parse(it.displayName) is ParsedMediaName.Unrecognized }) continue
+        val sidecarId = prefs.getString(sidecarKey(title), null)?.let {
+            runCatching { JSONObject(it).optString("id") }.getOrNull()?.takeIf(ListingId::matches)
+        }
+        if (sidecarId == null && title.files.all { MediaNameParser.parse(it.displayName) is ParsedMediaName.Unrecognized }) continue
         val attemptKey = "attempt:${title.key}"
         val now = System.currentTimeMillis()
         val cached = prefs.getString(title.key, null)
         val old = cached?.let { runCatching { JSONObject(it) }.getOrNull() }
         if ((old == null || old.optInt("version") >= 3) && now - prefs.getLong(attemptKey, 0L) < 86_400_000L) continue
-        if (old?.optInt("version") == 3) {
+        val updateFromSidecar = sidecarId != null && old?.optBoolean("manual") != true &&
+            (old == null || (old.has("manual") && old.optString("id") != sidecarId))
+        if (old?.optInt("version") == 3 && !updateFromSidecar) {
             if (title.isSeries && !old.has("credits")) {
                 old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it) }
                 prefs.edit().putLong(attemptKey, now).apply()
@@ -282,6 +327,7 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
                     ?: ListingId.find(row.optString("poster") + " " + row.optString("backdrop"))?.value
             }
             val match = when {
+                updateFromSidecar -> ListingMatch(sidecarId, title.title, "", "")
                 existingId != null -> ListingMatch(existingId, title.title, "", old?.optString("poster").orEmpty())
                 cached != null -> null
                 else -> automaticMatch(title, findListings(title, title.title))

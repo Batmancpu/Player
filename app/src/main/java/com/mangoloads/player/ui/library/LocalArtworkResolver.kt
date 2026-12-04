@@ -123,6 +123,31 @@ internal class LocalArtworkResolver private constructor(
         }.getOrNull()
     }
 
+    suspend fun findTitleSidecar(title: LocalTitle): org.json.JSONObject? {
+        if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
+        val video = title.files.firstOrNull() ?: return null
+        val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
+        if (!isGrantedParent(parentId)) return null
+        val children = siblings(parentId)
+        val expectedName = if (title.isSeries) {
+            // A season directory or a mixed folder cannot identify a show by a generic sidecar name.
+            val videos = children.filter { LocalMediaFileTypes.extensionOf(it.displayName) in LocalMediaFileTypes.videoExtensions }
+            if (videos.isEmpty() || videos.any {
+                (MediaNameParser.parse(it.displayName) as? ParsedMediaName.Episode)?.series?.equals(title.title, true) != true
+            }) return null
+            "tvshow.nfo"
+        } else {
+            video.displayName.substringBeforeLast('.') + ".nfo"
+        }
+        val candidate = children.singleOrNull { it.displayName.equals(expectedName, true) } ?: return null
+        if ((candidate.sizeBytes ?: 0) > MAX_TITLE_SIDECAR_BYTES) return null
+        val child = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+        if (!DocumentsContract.isChildDocument(resolver, parentUri, child) ||
+            !DocumentsContract.isChildDocument(resolver, rootUri, child)) return null
+        return resolver.openInputStream(child)?.use { readLocalTitleSidecar(it, if (title.isSeries) "tvshow" else "movie") }
+    }
+
     suspend fun find(title: LocalTitle): Uri? {
         return find(title, LocalArtworkRole.POSTER)
     }
@@ -131,7 +156,15 @@ internal class LocalArtworkResolver private constructor(
 
     suspend fun findVideoFrame(title: LocalTitle): Uri? = find(title, LocalArtworkRole.BACKDROP, frameOnly = true)
 
-    private suspend fun find(title: LocalTitle, role: LocalArtworkRole, frameOnly: Boolean = false): Uri? {
+    suspend fun findSidecarArtwork(title: LocalTitle, role: LocalArtworkRole): Uri? =
+        find(title, role, allowFrame = false)
+
+    private suspend fun find(
+        title: LocalTitle,
+        role: LocalArtworkRole,
+        frameOnly: Boolean = false,
+        allowFrame: Boolean = true,
+    ): Uri? {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
 
@@ -154,6 +187,7 @@ internal class LocalArtworkResolver private constructor(
                 // Unavailable image providers fall back to the library's local artwork placeholder.
             }
         }
+        if (!allowFrame) return null
         val (video, metadata) = thumbnailSource ?: run {
             // No sibling art was matched. Reuse an already cached video frame even when a
             // provider cannot enumerate that video's parent directory.

@@ -37,6 +37,8 @@ import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.LocalPlayerAppearance
+import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.isGlassSupported
@@ -80,7 +82,9 @@ internal fun LocalPlayerScreen(
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
     val glassEnabled = remember(context) { uiSettings.glassEnabled() }
     val playerBackdrop = rememberSnapshotBackdrop()
-    val reduceMotion = rememberSystemReduceMotion()
+    val appearance = remember(context) { uiSettings.appearance() }
+    val systemReduceMotion = rememberSystemReduceMotion()
+    val reduceMotion = systemReduceMotion || appearance.reduceMotion
     val playerViewReference = remember { AtomicReference<PlayerView?>(null) }
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
@@ -223,7 +227,7 @@ internal fun LocalPlayerScreen(
     }
     LaunchedEffect(player, playerChromeVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled,
         configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
-        if (!playerChromeVisible || !glassEnabled || !isGlassSupported()) {
+        if (!playerChromeVisible || !glassEnabled || appearance.reduceBlur || !isGlassSupported()) {
             playerBackdrop.release()
             return@LaunchedEffect
         }
@@ -253,6 +257,8 @@ internal fun LocalPlayerScreen(
         LocalLiquidGlassEnabled provides glassEnabled,
         LocalAppBackdrop provides playerBackdrop,
         LocalReduceMotion provides reduceMotion,
+        LocalReduceDynamicBlur provides appearance.reduceBlur,
+        LocalPlayerAppearance provides appearance,
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(

@@ -12,6 +12,29 @@ internal class PlayerUiSettingsStore(context: Context) {
         preferences.edit().putBoolean(GLASS_ENABLED_KEY, enabled).apply()
     }
 
+    fun appearance(): PlayerAppearance = preferences.getString("appearance_v1", null)
+        ?.let(PlayerAppearance::decode) ?: PlayerAppearance()
+
+    fun setAppearance(appearance: PlayerAppearance) {
+        preferences.edit().putString("appearance_v1", appearance.encode()).apply()
+    }
+
+    fun namedAppearances(): Map<String, PlayerAppearance> =
+        preferences.all.mapNotNull { (key, value) ->
+            if (!key.startsWith(PRESET_PREFIX) || value !is String) return@mapNotNull null
+            PlayerAppearance.decode(value)?.let { key.removePrefix(PRESET_PREFIX) to it }
+        }.toMap().toSortedMap(String.CASE_INSENSITIVE_ORDER)
+
+    fun saveAppearance(name: String, appearance: PlayerAppearance, previousName: String? = null) {
+        val edit = preferences.edit()
+        previousName?.let { edit.remove(PRESET_PREFIX + it) }
+        edit.putString(PRESET_PREFIX + name, appearance.encode()).apply()
+    }
+
+    fun removeAppearance(name: String) {
+        preferences.edit().remove(PRESET_PREFIX + name).apply()
+    }
+
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
         .coerceIn(MIN_CAPTION_TEXT_SIZE, MAX_CAPTION_TEXT_SIZE)
 
@@ -41,6 +64,7 @@ internal class PlayerUiSettingsStore(context: Context) {
     }
 
     internal companion object {
+        private const val PRESET_PREFIX = "appearance_preset:"
         const val PREFERENCES_NAME = "player_interface_settings"
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"

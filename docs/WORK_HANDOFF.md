@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-04 — Current candidate follows v0.1.397 with the brrMusic appearance defaults, spring zoom, slim dock, reduced highlights, local NFO identity and Files. Scope verification to signed CI, real motion/contrast and in-place upgrade on Reno10. Backdrop capture quality and adjustable rainbow intensity, full theme parity, episode-sidecar metadata and broad file-manager tooling remain outside this candidate.
+
 2026-12-04 — Signed v0.1.388 includes brrMusic-derived navigation, the artist-inspired title reveal and the season picker. Added real touch handling and scrolling to track selection, visible buffering, and correct pause/replay transport behavior. The Android test now physically taps the subtitle row. Reviewed LibVLC 3.7.8 as a candidate behind the existing skin. Next verify Android and ship one signed run.
 
 2026-12-03 — Restored the brrMusic-derived collapsing navigation on the live library and adapted the artist title reveal and season pill interaction. Cinemeta caches title logos, cast, trailers and episode art. Season artwork uses a representative episode still or the show poster. Local episode identity controls Play. Verify the dated-series parser, metadata cache and Android UI.

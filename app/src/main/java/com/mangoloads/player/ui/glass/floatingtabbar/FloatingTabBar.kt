@@ -409,7 +409,8 @@ class FloatingTabBarScrollConnection(
     private val scrollThresholdPx: Float,
     private val inlineBehavior: FloatingTabBarInlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
     private val expandOnlyAtTop: Boolean = false,
-    private val expandThresholdPx: Float = scrollThresholdPx
+    private val expandThresholdPx: Float = scrollThresholdPx,
+    private val observeConsumedScroll: Boolean = false,
 ) : NestedScrollConnection {
     var isInline by mutableStateOf(initialIsInline)
         private set
@@ -431,12 +432,15 @@ class FloatingTabBarScrollConnection(
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (!observeConsumedScroll) observeScroll(available.y)
+        return Offset.Zero
+    }
+
+    private fun observeScroll(scrollDelta: Float) {
         // If behavior is Never, don't change state
         if (inlineBehavior == FloatingTabBarInlineBehavior.Never) {
-            return Offset.Zero
+            return
         }
-
-        val scrollDelta = available.y
 
         // Reset accumulated scroll if changing direction
         if ((accumulatedScroll > 0 && scrollDelta < 0) || (accumulatedScroll < 0 && scrollDelta > 0)) {
@@ -478,10 +482,10 @@ class FloatingTabBarScrollConnection(
             }
         }
 
-        return Offset.Zero // Don't consume the scroll, let it pass through
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (observeConsumedScroll && source == NestedScrollSource.UserInput) observeScroll(consumed.y)
         // Scrolling up with nothing left to scroll: the page has reached its top.
         if (expandOnlyAtTop &&
             inlineBehavior == FloatingTabBarInlineBehavior.OnScrollDown &&
@@ -508,17 +512,19 @@ fun rememberFloatingTabBarScrollConnection(
     scrollThreshold: Dp = 50.dp,
     inlineBehavior: FloatingTabBarInlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
     expandOnlyAtTop: Boolean = false,
-    expandThreshold: Dp = scrollThreshold
+    expandThreshold: Dp = scrollThreshold,
+    observeConsumedScroll: Boolean = false,
 ): FloatingTabBarScrollConnection = with(LocalDensity.current) {
     val scrollThresholdPx = scrollThreshold.toPx()
     val expandThresholdPx = expandThreshold.toPx()
-    remember(scrollThresholdPx, expandThresholdPx, inlineBehavior, initialIsInline, expandOnlyAtTop) {
+    remember(scrollThresholdPx, expandThresholdPx, inlineBehavior, initialIsInline, expandOnlyAtTop, observeConsumedScroll) {
         FloatingTabBarScrollConnection(
             initialIsInline,
             scrollThresholdPx,
             inlineBehavior,
             expandOnlyAtTop,
             expandThresholdPx,
+            observeConsumedScroll,
         )
     }
 }

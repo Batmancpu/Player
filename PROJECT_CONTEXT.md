@@ -6,6 +6,8 @@
 
 ### Current implementation truth
 
+2026-12-04 — Current main follows signed v0.1.397. Production Cinema uses the approved keyless Cinemeta, MetaHub, TVmaze and Wikidata/Commons routes for metadata and credits. The current appearance candidate reuses brrMusic motion and Backdrop 2.0.2. Source media uses the established read-only grant. A separate Files route tracks app-owned marks and safely reads adjacent movie/show NFO data.
+
 Main contains offline brrPlayer (`com.mangoloads.player`): one persisted read-only SAF tree, local catalogue and artwork/frame previews, Media3 with a pinned local NextLib fallback, independent captions, the licensed brrMusic-derived Glass dock, and reversible title hide/restore. The product has no Internet/provider/API key/cloud/backup/telemetry or original-media writes.
 
 Latest public signed Release is [brrPlayer v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354. CI #354 (`46278088462`, `77e00a7`) passed 47/47 Android 15 tests, R8 launch, all 71 Python contracts, JVM/build checks, NextLib offline policy, benchmark ABI/16 KiB alignment, native license/privacy, Room v1–v6 schema export/validation, signing and publication. APK size: 20,697,682 bytes; APK SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. The permanent certificate remains unchanged. H-089's checkout-free publisher fix is verified.

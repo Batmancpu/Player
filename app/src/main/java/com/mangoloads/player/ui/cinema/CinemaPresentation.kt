@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
@@ -171,6 +172,7 @@ internal fun FeaturedPager(
     titles: List<LocalTitle>,
     resolver: LocalArtworkResolver?,
     profile: CinemaProfile,
+    pull: () -> Float,
     onSettings: () -> Unit,
     onOpen: (LocalTitle) -> Unit,
     resume: Map<String, DiscoveredLocalMedia>,
@@ -178,14 +180,15 @@ internal fun FeaturedPager(
 ) {
     val state = rememberPagerState { titles.size }
     val height = (LocalConfiguration.current.screenHeightDp * .76f).dp.coerceIn(340.dp, 700.dp)
-    Box(Modifier.fillMaxWidth()) {
+    val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
+    Box(bounds.fillMaxWidth()) {
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
             val artworkLayer = rememberLayerBackdrop()
             val capture = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
-                Box(Modifier.matchParentSize().then(if (capture) Modifier.layerBackdrop(artworkLayer) else Modifier)) {
+                Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).then(if (capture) Modifier.layerBackdrop(artworkLayer) else Modifier)) {
                     CinemaArt(tree, title, resolver, wide = true)
                 }
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(

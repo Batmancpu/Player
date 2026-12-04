@@ -1,3 +1,8 @@
+## 2026-12-04 — Legacy top pull, dock switch and ambiguous yearless matches
+
+- v0.1.397 used a scan gesture on Home, platform stretch on title pages and separate dock animations. The production Compose routes now run a visual-only brrMusic spring and one dock transition based on actual consumed vertical scroll. Android instrumentation covers both gestures. Recheck optical and motion timing on Reno10.
+- Yearless exact-name matching took the first result when several distinct IMDb IDs matched. The automatic path now requires a unique result. The catalogue regression fixture covers two Heat releases and a confirmed year. Users can still correct ambiguous matches manually.
+
 ## 2026-11-29 — H-089: Checkout-free publisher omitted repository target
 
 - **Evidence:** CI #353 passed every Android, Python, JVM, offline/privacy/license/ABI/alignment, Room v1–v6, unsigned-release and isolated-signing gate. The publish job then failed at `gh release create` with `fatal: not a git repository`.

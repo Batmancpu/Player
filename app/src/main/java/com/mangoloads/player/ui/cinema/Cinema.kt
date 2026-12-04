@@ -3,11 +3,6 @@ package com.mangoloads.player.ui.cinema
 import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.blur
@@ -32,8 +27,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.*
@@ -144,6 +137,10 @@ internal fun CinemaLibrary(
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
+    var appearance by remember { mutableStateOf(settingsStore.appearance()) }
+    var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
+    var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
+    var appearanceSettings by rememberSaveable { mutableStateOf(false) }
     var glass by rememberSaveable { mutableStateOf(settingsStore.glassEnabled()) }
     var tab by rememberSaveable(tree) { mutableStateOf(CinemaTab.HOME) }
     var query by rememberSaveable(tree) { mutableStateOf("") }
@@ -161,22 +158,31 @@ internal fun CinemaLibrary(
     val returnFromTitle = {
         selection = history.lastOrNull()
         history = ArrayList(history.dropLast(1))
+        if (selection == null && returnToFiles) {
+            showFiles = true
+            returnToFiles = false
+        }
     }
     val screenStates = rememberSaveableStateHolder()
     val backdrop = rememberLayerBackdrop()
-    val dockScroll = rememberFloatingTabBarScrollConnection(scrollThreshold = 28.dp, expandThreshold = 36.dp)
-    val reduceMotion = rememberSystemReduceMotion()
+    val dockScroll = rememberFloatingTabBarScrollConnection(scrollThreshold = 28.dp, expandThreshold = 36.dp, observeConsumedScroll = true)
+    val systemReduceMotion = rememberSystemReduceMotion()
+    val reduceMotion = systemReduceMotion || appearance.reduceMotion
     val chooseTab: (CinemaTab) -> Unit = { destination ->
         selection = null
         history = arrayListOf()
+        returnToFiles = false
+        showFiles = false
         tab = destination
         dockScroll.expand()
     }
-    val capture = glass && isGlassSupported()
-    BackHandler(title != null || settings || tab != CinemaTab.HOME) {
+    val capture = glass && isGlassSupported() && !appearance.reduceBlur
+    BackHandler(title != null || settings || showFiles || tab != CinemaTab.HOME) {
         when {
+            appearanceSettings -> appearanceSettings = false
             settings -> settings = false
             title != null -> returnFromTitle()
+            showFiles -> showFiles = false
             else -> tab = CinemaTab.HOME
         }
     }
@@ -186,6 +192,9 @@ internal fun CinemaLibrary(
         LocalAppBackdrop provides backdrop,
         LocalLiquidGlassEnabled provides glass,
         LocalReduceMotion provides reduceMotion,
+        LocalPlayerAppearance provides appearance,
+        LocalGlassIndicator provides appearance.indicator,
+        LocalReduceDynamicBlur provides appearance.reduceBlur,
     ) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             Column(
@@ -194,9 +203,21 @@ internal fun CinemaLibrary(
                     .background(Ink),
             ) {
                 when {
+                    showFiles -> CinemaFileManager(tree, titles, loading, onTitle = {
+                        showFiles = false
+                        returnToFiles = true
+                        selection = it.key
+                    }, onPlay = onPlay, onHide = onHide, onBack = { showFiles = false })
+                    settings && appearanceSettings -> AppearanceSettings(appearance, settingsStore, {
+                        appearance = it
+                        settingsStore.setAppearance(it)
+                    }) { appearanceSettings = false }
                     settings -> LibrarySettings(folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore, {
                         glass = it
                         settingsStore.setGlassEnabled(it)
+                    }, { appearanceSettings = true }, {
+                        settings = false
+                        showFiles = true
                     }, { settings = false })
                     title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlay, {
                         onHide(title)
@@ -223,7 +244,7 @@ internal fun CinemaLibrary(
                         val filtering = tab == CinemaTab.SEARCH && localMatches == null
                         val recent = remember(titles, resume) { LocalCatalogue.continueWatching(titles, resume).take(12) }
                         val home = tab == CinemaTab.HOME
-                        val refresh = rememberPullToRefreshState()
+                        val overscroll = rememberArtworkOverscroll(home && appearance.artworkMotion && !reduceMotion)
                         var showInitialProgress by remember { mutableStateOf(false) }
                         LaunchedEffect(loading, titles.isEmpty()) {
                             showInitialProgress = false
@@ -236,13 +257,10 @@ internal fun CinemaLibrary(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 if (showInitialProgress) ScanIndicator("Scanning folder…")
                             }
-                        } else Box(Modifier.fillMaxSize().nestedScroll(dockScroll).then(
-                            if (home) Modifier.pullToRefresh(
-                                isRefreshing = loading, state = refresh, onRefresh = { if (!loading) onScan() },
-                            ) else Modifier,
-                        )) {
+                        } else Box(Modifier.fillMaxSize().nestedScroll(dockScroll)) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
+                            overscrollEffect = if (home) overscroll else androidx.compose.foundation.rememberOverscrollEffect(),
                             contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
@@ -299,6 +317,7 @@ internal fun CinemaLibrary(
                             if (tab == CinemaTab.HOME) {
                                 if (results.isNotEmpty()) item {
                                     FeaturedPager(tree, results.take(6), resolver, profile,
+                                        pull = { overscroll?.pullDownPx ?: 0f },
                                         onSettings = { settings = true }, onOpen = { selection = it.key },
                                         resume = recent.associate { it.title.key to it.media }, onPlay = onPlay)
                                 }
@@ -348,7 +367,7 @@ internal fun CinemaLibrary(
                                 }
                             }
                         }
-                        if (home && (loading || refresh.distanceFraction > 0f)) {
+                        if (home && loading) {
                             Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) {
                                 ScanIndicator(null)
                             }
@@ -357,49 +376,15 @@ internal fun CinemaLibrary(
                     }
                 }
             }
-            if (!ime && !settings) {
-                val edgeActions = dockScroll.isInline
-                AnimatedVisibility(
-                    visible = edgeActions,
+            if (!ime && !settings && !showFiles) {
+                CinemaDock(
+                    selected = tab.ordinal,
+                    collapsed = dockScroll.isInline,
+                    source = backdrop,
+                    glass = capture,
+                    onSelected = { chooseTab(CinemaTab.entries[it]) },
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-                    enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(),
-                    exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        IconButton(onClick = { chooseTab(CinemaTab.HOME) },
-                            modifier = Modifier.animateEnterExit(
-                                enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { it },
-                                exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { it },
-                            ).glassJelly().size(52.dp).cinemaGlass(backdrop, capture)
-                                .semantics { contentDescription = "Home" }) {
-                            PlayerGlyphIcon(PlayerGlyph.HOME, null, tint = Color.White)
-                        }
-                        IconButton(onClick = { chooseTab(CinemaTab.SEARCH) },
-                            modifier = Modifier.animateEnterExit(
-                                enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { -it },
-                                exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { -it },
-                            ).glassJelly().size(52.dp).cinemaGlass(backdrop, capture)
-                                .semantics { contentDescription = "Search" }) {
-                            PlayerGlyphIcon(PlayerGlyph.SEARCH, null, tint = Color.White)
-                        }
-                    }
-                }
-                AnimatedVisibility(
-                    visible = !edgeActions,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-                    enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(),
-                    exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(),
-                ) {
-                    PlayerGlassDock(
-                        selected = tab.ordinal,
-                        onSelected = { chooseTab(CinemaTab.entries[it]) },
-                        scrollConnection = dockScroll,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
-                    )
-                }
+                )
             }
         }
     }
@@ -470,26 +455,45 @@ private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolv
 
 @Composable
 internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean) {
-    CinemaArtwork(title, rememberCinemaArtwork(tree, title, resolver, wide))
+    CinemaArtwork(title, rememberCinemaArtwork(tree, title, resolver, wide), resolver)
 }
 
 @Composable
-private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): Any? {
+private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): List<Any> {
     val listing = rememberStoreListing(tree, title)
-    val local by produceState<Uri?>(null, resolver, title.key, wide) {
-        value = if (wide) resolver?.findBackdrop(title) else resolver?.find(title)
+    val local by produceState<List<Uri>>(emptyList(), resolver, title.key, title.files, wide) {
+        val roles = if (wide) listOf(LocalArtworkRole.BACKDROP, LocalArtworkRole.POSTER) else listOf(LocalArtworkRole.POSTER)
+        value = roles.mapNotNull { role -> resolver?.findSidecarArtwork(title, role) }
     }
-    return catalogueArtwork(local, if (wide) listing?.backdrop?.ifBlank { listing.poster } else listing?.poster)
+    return remember(local, listing, wide) {
+        buildList {
+            addAll(local)
+            if (wide) listing?.backdrop?.takeIf(String::isNotBlank)?.let(::add)
+            listing?.poster?.takeIf(String::isNotBlank)?.let(::add)
+        }.distinct()
+    }
 }
 
 @Composable
-private fun CinemaArtwork(title: LocalTitle, image: Any?) {
-    var failed by remember(image) { mutableStateOf(false) }
+private fun CinemaArtwork(title: LocalTitle, images: List<Any>, resolver: LocalArtworkResolver?) {
+    var index by remember(title.key, images) { mutableIntStateOf(0) }
+    val useFrame = index >= images.size
+    val frame by produceState<Uri?>(null, resolver, title.key, title.files, useFrame) {
+        value = if (useFrame) resolver?.findVideoFrame(title) else null
+    }
+    var frameFailed by remember(frame) { mutableStateOf(false) }
+    val image = images.getOrNull(index) ?: frame.takeUnless { frameFailed }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
-        if (image == null || failed) Text(title.title.take(1).uppercase(),
+        if (image == null) Text(title.title.take(1).uppercase(),
             style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
-        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onError = { failed = true }, onSuccess = { failed = false })
+        if (image != null) {
+            val attempt = index
+            AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = {
+                    if (attempt == index && !useFrame) index++
+                    if (useFrame) frameFailed = true
+                })
+        }
     }
 }
 
@@ -588,6 +592,7 @@ private fun TitlePage(
         }
     }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(dockScroll)
@@ -595,12 +600,13 @@ private fun TitlePage(
             .background(Ink)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
+        overscrollEffect = overscroll,
         contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
             DetailHeader(tree, title, resolver, listing, listState, { onPlay(playFile) },
-                playFile.documentId in resume)
+                playFile.documentId in resume, pull = { overscroll?.pullDownPx ?: 0f })
         }
         if (showLookup) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -737,6 +743,8 @@ private fun TitlePage(
         item(key = "information") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Information", style = MaterialTheme.typography.titleLarge)
+                DetailFact("Studio", listing?.studio?.ifBlank { null })
+                DetailFact("Rated", listing?.rating?.ifBlank { null })
                 DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
                 val runtime = facts?.runtimeMinutes?.let { minutes ->
                     if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
@@ -863,6 +871,7 @@ private fun DetailHeader(
     state: LazyListState,
     onPlay: () -> Unit,
     resume: Boolean,
+    pull: () -> Float,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -872,22 +881,24 @@ private fun DetailHeader(
     }
     val heroGlass = rememberLayerBackdrop()
     val captureHero = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
-    Box(Modifier.fillMaxWidth().heightIn(min = 460.dp).clipToBounds()) {
-        Box(Modifier.matchParentSize().then(if (captureHero) Modifier.layerBackdrop(heroGlass) else Modifier).graphicsLayer {
+    val appearance = LocalPlayerAppearance.current
+    val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
+    Box(heroBounds.fillMaxWidth().heightIn(min = 460.dp)) {
+        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).then(if (captureHero) Modifier.layerBackdrop(heroGlass) else Modifier).graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
             }
         }) {
             val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
-            CinemaArtwork(title, artwork)
-            if (isGlassSupported() && !LocalReduceDynamicBlur.current && LocalLiquidGlassEnabled.current && artwork != null) {
+            CinemaArtwork(title, artwork, resolver)
+            if (isGlassSupported() && !LocalReduceDynamicBlur.current && LocalLiquidGlassEnabled.current && appearance.progressiveBlur && artwork.isNotEmpty()) {
                 Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Transparent, .38f to Color.Transparent,
                             .72f to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn)
                     }.blur(20.dp)) {
-                    CinemaArtwork(title, artwork)
+                    CinemaArtwork(title, artwork, resolver)
                 }
             }
         }
@@ -962,6 +973,8 @@ private fun LibrarySettings(
     onForget: () -> Unit,
     onRestore: (LocalTitle) -> Unit,
     onGlass: (Boolean) -> Unit,
+    onAppearance: () -> Unit,
+    onFiles: () -> Unit,
     onBack: () -> Unit,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
@@ -985,6 +998,8 @@ private fun LibrarySettings(
                 Switch(checked = glass, onCheckedChange = null)
             }
         }
+        item { TextButton(onClick = onFiles) { Text("Manage files") } }
+        item { TextButton(onClick = onAppearance) { Text("Appearance and Liquid Glass") } }
         item { TextButton(onClick = { onScan(); onBack() }) { Text("Scan folder") } }
         item { TextButton(onClick = onChooseFolder) { Text("Change folder") } }
         item { TextButton(onClick = { confirmForget = true }) { Text("Forget folder") } }

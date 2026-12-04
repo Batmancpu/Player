@@ -37,7 +37,7 @@ import kotlin.math.sign
  */
 @Composable
 internal fun Modifier.glassJelly(pressScale: Float = GLASS_JELLY_PRESS): Modifier {
-    val reduce = LocalReduceMotion.current
+    val reduce = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val scope = rememberCoroutineScope()
     // press 0..1 = progres membesar; stX/stY = regangan tambahan (delta skala).
     val press = remember { Animatable(0f) }
