@@ -28,3 +28,10 @@ This file records code and assets shipped with brrPlayer. Each imported componen
 - Material `closed_caption` vector: Apache-2.0.
 
 No Apple SF Symbols, SF fonts, Apple logos, or proprietary artwork are bundled. README concept artwork and launcher identity artwork are original generated assets.
+
+
+## TVmaze series credits
+
+- Source: https://www.tvmaze.com/api
+- Metadata license: Creative Commons Attribution-ShareAlike 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+- Player reformats public cast and crew fields for the detail page and attributes TVmaze there. Portrait URLs refer to provider media and are loaded as available.

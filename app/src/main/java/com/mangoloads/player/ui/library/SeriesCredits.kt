@@ -1,0 +1,67 @@
+package com.mangoloads.player.ui.library
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URI
+import javax.net.ssl.HttpsURLConnection
+
+internal data class TitleCredit(val name: String, val role: String, val portrait: String)
+
+internal fun fetchSeriesCredits(imdbId: String): JSONArray {
+    require(imdbId.matches(Regex("tt[0-9]+")))
+    val lookup = tvMazeResponse("/lookup/shows?imdb=$imdbId", allowMissing = true) ?: return JSONArray()
+    val show = JSONObject(lookup)
+    if (show.optJSONObject("externals")?.optString("imdb") != imdbId) return JSONArray()
+    val id = show.getInt("id")
+    require(id > 0)
+    val cast = JSONArray(checkNotNull(tvMazeResponse("/shows/$id/cast")))
+    val crew = JSONArray(checkNotNull(tvMazeResponse("/shows/$id/crew")))
+    return parseSeriesCredits(cast, crew)
+}
+
+internal fun parseSeriesCredits(cast: JSONArray, crew: JSONArray): JSONArray {
+    val credits = JSONArray()
+    val seen = mutableSetOf<Pair<Int, String>>()
+    for ((source, acting) in listOf(cast to true, crew to false)) {
+        for (index in 0 until minOf(source.length(), 60)) {
+            val row = source.optJSONObject(index) ?: continue
+            val person = row.optJSONObject("person") ?: continue
+            val personId = person.optInt("id")
+            val name = person.optString("name")
+            val character = row.optJSONObject("character")
+            val role = if (acting) character?.optString("name").orEmpty() else row.optString("type")
+            if (personId <= 0 || name.isBlank() || !seen.add(personId to role)) continue
+            val portrait = listOf(person, character).firstNotNullOfOrNull {
+                val address = it?.optJSONObject("image")?.optString("medium") ?: return@firstNotNullOfOrNull null
+                val uri = runCatching { URI(address) }.getOrNull()
+                address.takeIf { uri?.scheme == "https" && uri.host == "static.tvmaze.com" && uri.userInfo == null }
+            }
+            credits.put(JSONObject().put("name", name).put("role", role).put("portrait", portrait))
+        }
+    }
+    return credits
+}
+
+private fun tvMazeResponse(path: String, allowMissing: Boolean = false): String? {
+    val url = URI("https://api.tvmaze.com$path")
+    val connection = url.toURL().openConnection() as HttpsURLConnection
+    connection.instanceFollowRedirects = false
+    connection.connectTimeout = 5000
+    connection.readTimeout = 5000
+    try {
+        return when (val status = connection.responseCode) {
+            200 -> connection.inputStream.bufferedReader().use { it.readText() }
+            301, 302 -> {
+                val target = url.resolve(connection.getHeaderField("Location") ?: throw IOException("Missing redirect"))
+                if (allowMissing && target.scheme == "https" && target.host == url.host &&
+                    target.path.matches(Regex("/shows/[0-9]+")) && target.rawQuery == null
+                ) tvMazeResponse(target.path) else throw IOException("Unexpected TVmaze redirect")
+            }
+            404 -> if (allowMissing) null else throw IOException("TVmaze credits absent")
+            else -> throw IOException("TVmaze returned $status")
+        }
+    } finally {
+        connection.disconnect()
+    }
+}

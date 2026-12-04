@@ -18,7 +18,7 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 **Target hardware:** OPPO Reno10 5G CPH2531 / Android 15 / Dimensity 7050 / **Mali-G68 MC4** / 8 GB / 2412×1080 AMOLED / up to **120 Hz**. Measure 60-Hz (~16.67-ms frame) baseline on real handset with Android Macrobenchmark FrameTimingMetric/Perfetto and Glass enabled/disabled; optional 120-Hz (~8.33-ms) stretch. **Never promise constant FPS without traces.** Use the user-authorized brrMusic Glass renderer and December 3 artist-page reuse only on bounded functional chrome; never Glass-blur every poster/video. Haze was removed in the 2026-11-22 integration. Real accessible slider with interactive Glass thumb, opaque/reduced-motion fallback, no native Android 17 backdrop on Android 15. Details and per-screen phase mapping are in the design spec.
 
-**Privacy:** one read-only local SAF tree. The user authorized automatic catalogue artwork and metadata lookup on December 3. Limit requests to Cinemeta title metadata and matched MetaHub artwork. Keep playback and subtitles local, disable backup and exclude analytics.
+**Privacy:** one read-only local SAF tree. The user authorized automatic catalogue artwork and metadata lookup on December 3. Limit lookups to Cinemeta title metadata, matched MetaHub artwork, and the user-authorized keyless TVmaze credits and portraits for confirmed series IDs. Keep playback and subtitles local, disable backup and exclude analytics.
 
 **Legacy install chain and requested identity migration:** The user verified Obtainium updated legacy `com.batmancpu.player` from signed v0.1.51 to v0.1.53 in place. The user later explicitly requested new brand `brrPlayer` and applicationId `com.mangoloads.player`; this is a separate Android app, cannot update legacy Player in place, and does not inherit its Room data or SAF grant. Preserve the existing permanent release certificate and monotonically increasing `versionCode`.
 
@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — Added optional automatic TVmaze credits and portrait URLs by confirmed IMDb ID. Existing Cinemeta cache remains readable. Verified live Reacher endpoint structure; Android evidence pending. Next integrate detail and playback UI.
 
 2026-12-04 — Signed v0.1.388 includes brrMusic-derived navigation, the artist-inspired title reveal and the season picker. Added real touch handling and scrolling to track selection, visible buffering, and correct pause/replay transport behavior. The Android test now physically taps the subtitle row. Reviewed LibVLC 3.7.8 as a candidate behind the existing skin. Next verify Android and ship one signed run.
 

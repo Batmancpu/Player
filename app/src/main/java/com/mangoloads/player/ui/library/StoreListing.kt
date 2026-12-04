@@ -24,6 +24,11 @@ internal data class StoreListing(
     val episodes: List<EpisodeListing>,
     val trailerId: String?,
     val logo: String,
+    val credits: List<TitleCredit>,
+    val released: String,
+    val runtime: String,
+    val countries: String,
+    val tvMazeCredits: Boolean,
 )
 
 private val TrailerId = Regex("[A-Za-z0-9_-]{11}")
@@ -45,6 +50,28 @@ internal fun readListing(row: JSONObject): StoreListing {
         },
         trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
         logo = row.optString("logo"),
+        released = row.optString("released"),
+        runtime = row.optString("runtime"),
+        countries = row.optString("countries"),
+        tvMazeCredits = row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
+        credits = buildList {
+            val rows = row.optJSONArray("credits")
+            for (index in 0 until (rows?.length() ?: 0)) {
+                val credit = rows?.optJSONObject(index) ?: continue
+                add(TitleCredit(credit.optString("name"), credit.optString("role"), credit.optString("portrait")))
+            }
+            if (isEmpty()) {
+                for (index in 0 until (cast?.length() ?: 0)) {
+                    cast?.optString(index)?.takeIf(String::isNotBlank)?.let { add(TitleCredit(it, "", "")) }
+                }
+                for ((key, job) in listOf("director" to "Director", "writer" to "Writer")) {
+                    val names = row.optJSONArray(key) ?: continue
+                    for (index in 0 until names.length()) {
+                        names.optString(index).takeIf(String::isNotBlank)?.let { add(TitleCredit(it, job, "")) }
+                    }
+                }
+            }
+        }.distinct(),
     )
 }
 
@@ -77,7 +104,7 @@ private fun LocalTitle.catalogueType() = if (isSeries) "series" else "movie"
 internal suspend fun findListings(
     title: LocalTitle,
     term: String,
-    fetch: (String) -> JSONObject = ::fetchObject,
+    fetch: (String) -> JSONObject = ProductionFetch,
 ): List<ListingMatch> = withContext(Dispatchers.IO) {
     val rows = fetch("$Cinemeta/catalog/${title.catalogueType()}/top/search=${Uri.encode(term)}.json")
         .getJSONArray("metas")
@@ -104,7 +131,7 @@ internal suspend fun saveListing(
     match: ListingMatch,
     automatic: Boolean = false,
     replacingCached: String? = null,
-    fetch: (String) -> JSONObject = ::fetchObject,
+    fetch: (String) -> JSONObject = ProductionFetch,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
@@ -129,7 +156,12 @@ internal suspend fun saveListing(
         trailers.optJSONObject(index)?.optString("ytId")?.takeIf(TrailerId::matches)
     }
     val result = JSONObject()
-        .put("version", 2)
+        .put("version", 3)
+        .put("released", details.optString("released").take(10).ifBlank { details.optString("year") })
+        .put("runtime", details.optString("runtime"))
+        .put("countries", details.optString("country"))
+        .put("director", details.optJSONArray("director"))
+        .put("writer", details.optJSONArray("writer"))
         .put("id", match.id)
         .put("cast", details.optJSONArray("cast") ?: org.json.JSONArray())
         .put("episodes", episodes)
@@ -139,11 +171,33 @@ internal suspend fun saveListing(
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
-    currentCoroutineContext().ensureActive()
     val prefs = preferences(context, tree)
+    currentCoroutineContext().ensureActive()
     synchronized<Unit>(prefs) {
         if (!automatic || prefs.getString(title.key, null) == replacingCached) {
             prefs.edit().putString(title.key, result.toString()).apply()
+        }
+    }
+    if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id)
+}
+
+private val ProductionFetch: (String) -> JSONObject = ::fetchObject
+
+private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String) {
+    val cached = prefs.getString(key, null) ?: return
+    val row = JSONObject(cached)
+    if (row.optString("id") != id || row.has("credits")) return
+    val credits = try {
+        withContext(Dispatchers.IO) { fetchSeriesCredits(id) }
+    } catch (_: java.io.IOException) {
+        return
+    } catch (_: org.json.JSONException) {
+        return
+    }
+    currentCoroutineContext().ensureActive()
+    synchronized(prefs) {
+        if (prefs.getString(key, null) == cached) {
+            prefs.edit().putString(key, row.put("credits", credits).toString()).apply()
         }
     }
 }
@@ -153,7 +207,7 @@ internal suspend fun lookupListing(
     tree: String,
     title: LocalTitle,
     term: String = title.title,
-    fetch: (String) -> JSONObject = ::fetchObject,
+    fetch: (String) -> JSONObject = ProductionFetch,
 ): Boolean {
     val match = findListings(title, term, fetch).firstOrNull {
         it.name.equals(term, ignoreCase = true) && (title.year == null || it.year.take(4) == title.year.toString())
@@ -177,13 +231,21 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
         if (title.files.all { MediaNameParser.parse(it.displayName) is ParsedMediaName.Unrecognized }) continue
         val attemptKey = "attempt:${title.key}"
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong(attemptKey, 0L) < 24 * 60 * 60 * 1000L) continue
         val cached = prefs.getString(title.key, null)
         val old = cached?.let { runCatching { JSONObject(it) }.getOrNull() }
-        if (old?.optInt("version") == 2) continue
+        if ((old == null || old.optInt("version") >= 3) && now - prefs.getLong(attemptKey, 0L) < 86_400_000L) continue
+        if (old?.optInt("version") == 3) {
+            if (title.isSeries && !old.has("credits")) {
+                old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it) }
+                prefs.edit().putLong(attemptKey, now).apply()
+                kotlinx.coroutines.delay(300)
+            }
+            continue
+        }
         try {
             val existingId = old?.let { row ->
-                ListingId.find(row.optString("poster") + " " + row.optString("backdrop"))?.value
+                row.optString("id").takeIf(ListingId::matches)
+                    ?: ListingId.find(row.optString("poster") + " " + row.optString("backdrop"))?.value
             }
             val match = when {
                 existingId != null -> ListingMatch(existingId, title.title, "", old?.optString("poster").orEmpty())
@@ -234,4 +296,28 @@ internal fun catalogueArtwork(local: Uri?, remote: String?): Any? =
 
 internal fun clearTitleListings(context: Context, tree: String) {
     preferences(context, tree).edit().clear().apply()
+}
+
+@Composable
+internal fun rememberCatalogueGenres(tree: String, titles: List<LocalTitle>): Map<String, List<String>> {
+    val prefs = preferences(LocalContext.current, tree)
+    var revision by remember(prefs) { mutableIntStateOf(0) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key?.startsWith("attempt:") != true) revision++
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return produceState(emptyMap(), prefs, titles, revision) {
+        value = withContext(Dispatchers.Default) {
+            buildMap {
+                for ((key) in titles) {
+                    val cached = prefs.getString(key, null) ?: continue
+                    val genres = runCatching { JSONObject(cached).optString("genre") }.getOrDefault("")
+                    if (genres.isNotBlank()) put(key, genres.split(" · "))
+                }
+            }
+        }
+    }.value
 }

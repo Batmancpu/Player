@@ -46,3 +46,10 @@ Both source-checkout jobs use `actions/checkout@v6` with `persist-credentials: f
 
 Source: [actions/checkout v6 credential persistence](https://github.com/actions/checkout/blob/v6/README.md#persist-credentials); Android [zipalign](https://developer.android.com/tools/zipalign) and [apksigner](https://developer.android.com/tools/apksigner) documentation.
 
+
+
+## 2026-12-04 · Keyless series credits
+
+The user explicitly authorized TVmaze for automatic cast, crew and portraits. The app sends only the confirmed public IMDb series ID to the lookup endpoint, then queries public show cast/crew IDs. The portrait request goes to the documented static TVmaze image host. TVmaze metadata is CC BY-SA. Credit the source on the detail page and preserve the license for redistributed metadata. Portraits are linked provider media. Folder paths, video files, subtitles, audio facts and profile photos stay local. Cinemeta/MetaHub remain responsible for artwork and movie identification. Movie credits use verified names where available. Setup consists of selecting a folder.
+
+[TVmaze API and licensing](https://www.tvmaze.com/api#licensing)
