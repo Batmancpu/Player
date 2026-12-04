@@ -7,26 +7,33 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+import com.mangoloads.player.ui.glass.backdrop.backdrops.BackdropFrame
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Copies one quarter-resolution local video frame for the short time the
+ * Copies one bounded local video frame with its actual on-screen bounds for the short time the
  * playback controls are visible. SurfaceView content is outside Compose's
  * recorded layer, so a live layer backdrop otherwise samples black.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): ImageBitmap? {
+internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): BackdropFrame? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || surface.width <= 0 ||
         surface.height <= 0 || !surface.holder.surface.isValid
     ) return null
 
+    val width = surface.width
+    val height = surface.height
+    val origin = IntArray(2).also(surface::getLocationOnScreen)
+    val ratio = (MAX_CAPTURE_EDGE.toFloat() / maxOf(width, height)).coerceAtMost(.65f)
     val bitmap = try {
         Bitmap.createBitmap(
-            (surface.width / FRAME_SCALE).coerceAtLeast(1),
-            (surface.height / FRAME_SCALE).coerceAtLeast(1),
+            (width * ratio).roundToInt().coerceAtLeast(1),
+            (height * ratio).roundToInt().coerceAtLeast(1),
             Bitmap.Config.ARGB_8888,
         )
     } catch (_: OutOfMemoryError) {
@@ -38,8 +45,12 @@ internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): ImageBitmap? 
             PixelCopy.request(surface, bitmap, { result ->
                 if (!continuation.isActive) {
                     bitmap.recycle()
-                } else if (result == PixelCopy.SUCCESS) {
-                    continuation.resume(bitmap.asImageBitmap())
+                } else if (result == PixelCopy.SUCCESS && surface.isAttachedToWindow &&
+                    surface.width == width && surface.height == height
+                ) {
+                    continuation.resume(BackdropFrame(
+                        bitmap.asImageBitmap(), Offset(origin[0].toFloat(), origin[1].toFloat()), IntSize(width, height),
+                    ))
                 } else {
                     bitmap.recycle()
                     continuation.resume(null)
@@ -52,4 +63,4 @@ internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): ImageBitmap? 
     }
 }
 
-private const val FRAME_SCALE = 4
+private const val MAX_CAPTURE_EDGE = 900

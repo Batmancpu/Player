@@ -67,7 +67,7 @@ jobs:
 
       - name: Install Android 37 platform and build tools
         run: |
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v6
@@ -385,7 +385,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;37.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/player-emulator.log" 2>&1 &

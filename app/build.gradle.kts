@@ -53,7 +53,9 @@ val releaseSigningConfigured = listOf(
 
 android {
     namespace = "com.mangoloads.player"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         // brrPlayer is a separate app identity from the legacy Player package.
@@ -126,6 +128,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("io.github.kyant0:backdrop-android:2.0.2")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 

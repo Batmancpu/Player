@@ -86,7 +86,7 @@ Use Apple's public Human Interface Guidelines as design guidance; do not copy pr
 
 ## Liquid Glass policy
 
-Historical Haze evaluation; superseded by D-038. The user authorized brrMusic’s GPL-3.0 Glass integration and generic dock motion. Current source is pinned to `654aecdb7b2777363db3585d1f59f3952aabb603` and vendors Kyant0/backdrop 2.0.0 (Apache-2.0) with notices. Haze is not a current dependency.
+Historical Haze evaluation; superseded by D-038. The user authorized brrMusic’s GPL-3.0 Glass integration and generic dock motion. Current source is pinned to `654aecdb7b2777363db3585d1f59f3952aabb603` and uses the published Kyant Backdrop Android 2.0.2 renderer (Apache-2.0) with notices. Haze is not a current dependency.
 
 Use the inspected brrMusic source and pinned renderer as documented in `docs/GLASS_ENGINE_REVIEW.md`; do not import its music screens. Keep the keyboard-app reference strictly for launcher-icon inspiration; copy no keyboard code/assets.
 
@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — Switched active glass controls to the published Backdrop 2.0.2 engine on compile SDK 37.2. Integrated clearer optics, existing spring motion, animated menus and screen-aligned bounded video capture. Next verify Android and signed release.
 2026-12-04 — Published signed v0.1.395 from cf08bfe. CI 47298559579 passed all 54 Android, 87 JVM and 71 Python tests plus release gates. Verified the download and permanent signer. Next collect Reno10 display and frame-time evidence.
 2026-12-04 — Moved the compact-screen swipe regression above the dock. CI 47295729690 confirmed the detail no longer crashes. Next rerun signed gates.
 2026-12-04 — Moved detail capture to the list so the glass toolbar cannot sample itself. Tightened gesture and accessibility coverage after CI 47293585268. Next verify the corrected release run.

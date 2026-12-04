@@ -6,6 +6,22 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.mangoloads.player.ui.cinema.cinemaGlass
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +49,47 @@ class PreviewUiAndroidTest {
     private fun launch() = instrumentation.startActivitySync(
         Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     ) as PreviewTestActivity
+
+    @Test(timeout = 20_000)
+    fun liquidLensRefractsARecordedSiblingAndKeepsTheActionClickable() {
+        val activity = launch()
+        val activations = AtomicInteger()
+        val enabled = mutableStateOf(true)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        val glass = enabled.value
+                        CompositionLocalProvider(LocalLiquidGlassEnabled provides glass) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize()
+                                    .then(if (glass) Modifier.layerBackdrop(source) else Modifier)
+                                    .background(Brush.horizontalGradient(
+                                        .0f to Color(0xFF14151D), .49f to Color(0xFF24394F),
+                                        .5f to Color(0xFFE5AB59), 1f to Color(0xFF2B353D),
+                                    )))
+                                TextButton(
+                                    onClick = { activations.incrementAndGet() },
+                                    modifier = Modifier.glassJelly().size(76.dp)
+                                        .cinemaGlass(source, glass, CircleShape),
+                                ) { Text("Play", color = Color.White) }
+                            }
+                        }
+                    }
+                }
+            }
+            text("Play")
+            captureSyntheticScreenshot("liquid-lens-on-artwork")
+            click(text("Play"))
+            assertTrue(awaitCondition(2_000) { activations.get() == 1 })
+            instrumentation.runOnMainSync { enabled.value = false }
+            click(text("Play"))
+            assertTrue(awaitCondition(2_000) { activations.get() == 2 })
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
 
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {

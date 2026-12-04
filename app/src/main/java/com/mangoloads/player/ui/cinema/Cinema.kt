@@ -373,7 +373,7 @@ internal fun CinemaLibrary(
                             modifier = Modifier.animateEnterExit(
                                 enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { it },
                                 exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { it },
-                            ).size(52.dp).cinemaGlass(backdrop, capture)
+                            ).glassJelly().size(52.dp).cinemaGlass(backdrop, capture)
                                 .semantics { contentDescription = "Home" }) {
                             PlayerGlyphIcon(PlayerGlyph.HOME, null, tint = Color.White)
                         }
@@ -381,7 +381,7 @@ internal fun CinemaLibrary(
                             modifier = Modifier.animateEnterExit(
                                 enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { -it },
                                 exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { -it },
-                            ).size(52.dp).cinemaGlass(backdrop, capture)
+                            ).glassJelly().size(52.dp).cinemaGlass(backdrop, capture)
                                 .semantics { contentDescription = "Search" }) {
                             PlayerGlyphIcon(PlayerGlyph.SEARCH, null, tint = Color.White)
                         }
@@ -429,7 +429,8 @@ private fun CinemaSearchField(value: String, onChange: (String) -> Unit, hint: S
         modifier = Modifier.fillMaxWidth().semantics { testTag = hint },
         decorationBox = { input ->
             Row(
-                Modifier.fillMaxWidth().clip(Capsule).background(Panel).padding(start = 16.dp, end = 6.dp),
+                Modifier.fillMaxWidth().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
+                    .lightweightLiquidGlass(Capsule, Panel).padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -772,18 +773,18 @@ private fun TitlePage(
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).cinemaGlass(backdrop, useGlass)) {
+        IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
             PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
         }
         if (pinned) Text(title.title, Modifier.weight(1f).padding(horizontal = 14.dp),
             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         else Spacer(Modifier.weight(1f))
         Box {
-            IconButton(onClick = { detailMenu = true }, modifier = Modifier.size(48.dp).cinemaGlass(backdrop, useGlass)
+            IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                 .semantics { contentDescription = "More" }) {
                 Text("•••", color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
-            DropdownMenu(expanded = detailMenu, onDismissRequest = { detailMenu = false }) {
+            LiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false }) {
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
                     detailMenu = false
                     showLookup = !showLookup
@@ -869,8 +870,10 @@ private fun DetailHeader(
         if (reduceMotion) reveal.snapTo(1f)
         else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
     }
+    val heroGlass = rememberLayerBackdrop()
+    val captureHero = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     Box(Modifier.fillMaxWidth().heightIn(min = 460.dp).clipToBounds()) {
-        Box(Modifier.matchParentSize().graphicsLayer {
+        Box(Modifier.matchParentSize().then(if (captureHero) Modifier.layerBackdrop(heroGlass) else Modifier).graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
             }
@@ -903,7 +906,11 @@ private fun DetailHeader(
         ) {
             CinemaTitleMark(title.title, listing?.logo)
             Text(title.caption(), color = Muted)
-            Button(onClick = onPlay, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+            Button(
+                onClick = onPlay,
+                modifier = Modifier.glassJelly().cinemaGlass(heroGlass, captureHero, tint = Color(0x4A33333B)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+            ) {
                 Text(if (resume) "Resume" else "Play")
             }
             var expanded by rememberSaveable(title.key) { mutableStateOf(false) }
@@ -925,7 +932,7 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
             onClick = { expanded = true },
             modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
         ) { Text("${label(season)} ▾", color = Color.White) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(22.dp)) {
+        LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             seasons.forEach { number ->
                 DropdownMenuItem(
                     text = { Text(label(number)) },

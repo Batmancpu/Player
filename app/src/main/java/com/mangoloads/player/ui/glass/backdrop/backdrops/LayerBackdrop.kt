@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.Density
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.backdrop.internal.InverseLayerScope
@@ -57,19 +57,18 @@ class LayerBackdrop internal constructor(
         coordinates: LayoutCoordinates?,
         layerBlock: (GraphicsLayerScope.() -> Unit)?
     ) {
-        val coordinates = coordinates ?: return
-        val layerCoordinates = layerCoordinates ?: return
+        val coordinates = coordinates?.takeIf { it.isAttached } ?: return
+        val layerCoordinates = layerCoordinates?.takeIf { it.isAttached } ?: return
+        val offset = runCatching {
+            layerCoordinates.localPositionOf(coordinates)
+        }.getOrElse {
+            coordinates.positionOnScreen() - layerCoordinates.positionOnScreen()
+        }
+        if (!offset.x.isFinite() || !offset.y.isFinite()) return
         withTransform({
             if (layerBlock != null) {
                 with(obtainInverseLayerScope()) { inverseTransform(density, layerBlock) }
             }
-            val offset =
-                try {
-                    layerCoordinates.localPositionOf(coordinates)
-                } catch (_: Exception) {
-                    // TODO: outer transformations lead to wrong position calculation
-                    coordinates.positionInWindow() - layerCoordinates.positionInWindow()
-                }
             translate(-offset.x, -offset.y)
         }) {
             drawLayer(graphicsLayer)

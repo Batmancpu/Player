@@ -3,6 +3,11 @@ package com.mangoloads.player.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.mangoloads.player.ui.glass.LiquidMenu
+import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -40,7 +45,6 @@ import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.snapshotBackdropSource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.PlaybackException
@@ -76,6 +80,7 @@ internal fun LocalPlayerScreen(
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
     val glassEnabled = remember(context) { uiSettings.glassEnabled() }
     val playerBackdrop = rememberSnapshotBackdrop()
+    val reduceMotion = rememberSystemReduceMotion()
     val playerViewReference = remember { AtomicReference<PlayerView?>(null) }
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
@@ -98,10 +103,6 @@ internal fun LocalPlayerScreen(
     // races state delivery, its anchor and the transport remain composed.
     val playerChromeVisible = controlsVisible || speedMenuExpanded
     var hasRenderedFirstFrame by remember(target.uri) { mutableStateOf(false) }
-    val glassSource = if (glassEnabled && playerChromeVisible && isGlassSupported()) {
-        Modifier.snapshotBackdropSource(playerBackdrop)
-    } else Modifier
-    val reduceMotion = rememberSystemReduceMotion()
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var resizeMode by remember(target.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
@@ -217,6 +218,9 @@ internal fun LocalPlayerScreen(
         }
     }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    LaunchedEffect(player, configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
+        playerBackdrop.release()
+    }
     LaunchedEffect(player, playerChromeVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled,
         configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
         if (!playerChromeVisible || !glassEnabled || !isGlassSupported()) {
@@ -226,7 +230,6 @@ internal fun LocalPlayerScreen(
         if (!hasRenderedFirstFrame) return@LaunchedEffect
         // This is event-driven. We copy once after a reveal, seek or track change,
         // never once per decoded video frame.
-        playerBackdrop.release()
         delay(48)
         val surface = playerViewReference.get()?.videoSurfaceView as? SurfaceView
             ?: return@LaunchedEffect
@@ -271,8 +274,7 @@ internal fun LocalPlayerScreen(
                     }
                 },
                 modifier = Modifier.fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .then(glassSource),
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
             )
             Box(
                 Modifier.fillMaxSize()
@@ -299,19 +301,23 @@ internal fun LocalPlayerScreen(
                     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerBackButton(onClick = onClose)
+                    PlayerBackButton(
+                        onClick = onClose,
+                        source = playerBackdrop,
+                        glass = glassEnabled && hasRenderedFirstFrame,
+                    )
                     Text(target.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                         style = MaterialTheme.typography.titleSmall.copy(
                             shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
                         ))
                     Box {
-                        TextButton(
+                        IconButton(
                             onClick = { speedMenuExpanded = true; chromeInteractionEpoch++ },
-                            modifier = Modifier.cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame)
+                            modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame)
                                 .semantics { contentDescription = "Playback options" },
-                        ) { Text("More", color = Color.White) }
-                        DropdownMenu(expanded = speedMenuExpanded, onDismissRequest = {
+                        ) { Text("•••", color = Color.White) }
+                        LiquidMenu(expanded = speedMenuExpanded, source = playerBackdrop, onDismissRequest = {
                             speedMenuExpanded = false
                             chromeInteractionEpoch++
                         }) {
@@ -358,7 +364,8 @@ internal fun LocalPlayerScreen(
                 }
             }
             AnimatedVisibility(visible = playerChromeVisible && !error, modifier = Modifier.align(Alignment.Center),
-                enter = fadeIn(), exit = fadeOut()) {
+                enter = fadeIn() + scaleIn(initialScale = if (reduceMotion) 1f else .94f),
+                exit = fadeOut() + scaleOut(targetScale = if (reduceMotion) 1f else .97f)) {
                 val active = playRequested && playbackState != Player.STATE_ENDED
                 val playLabel = stringResource(if (active) R.string.player_pause else R.string.player_play)
                 val backLabel = stringResource(R.string.player_seek_back)
@@ -369,20 +376,22 @@ internal fun LocalPlayerScreen(
                     chromeInteractionEpoch++
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { jump(-10_000) }, modifier = Modifier.cinemaGlass(playerBackdrop, glassEnabled)
+                    TextButton(onClick = { jump(-10_000) }, modifier = Modifier.glassJelly().cinemaGlass(playerBackdrop, glassEnabled)
                         .semantics { contentDescription = backLabel }) { Text("−10", color = Color.White) }
                     Button(onClick = {
                         if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0L); player.play() }
                         else if (player.playWhenReady) player.pause() else player.play()
                         chromeInteractionEpoch++
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                        modifier = Modifier.semantics {
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                        modifier = Modifier.sizeIn(minWidth = 62.dp, minHeight = 52.dp).glassJelly()
+                            .cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame, tint = Color(0x44282830))
+                            .semantics {
                             contentDescription = playLabel
                             stateDescription = playLabel
                         }) {
                         Text(if (active) "Ⅱ" else "▶")
                     }
-                    TextButton(onClick = { jump(10_000) }, modifier = Modifier.cinemaGlass(playerBackdrop, glassEnabled)
+                    TextButton(onClick = { jump(10_000) }, modifier = Modifier.glassJelly().cinemaGlass(playerBackdrop, glassEnabled)
                         .semantics { contentDescription = forwardLabel }) { Text("+10", color = Color.White) }
                 }
             }
@@ -392,12 +401,14 @@ internal fun LocalPlayerScreen(
                 enter = fadeIn() + slideInVertically { it / 6 },
                 exit = fadeOut() + slideOutVertically { it / 6 },
             ) {
-                PlayerTransportControls(
-                    modifier = Modifier.fillMaxWidth(),
-                    player = player,
-                    controlsVisible = playerChromeVisible,
-                    onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PlayerTransportControls(
+                        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                        player = player,
+                        controlsVisible = playerChromeVisible,
+                        onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
+                    )
+                }
             }
             if (!error && playRequested && playbackState == Player.STATE_BUFFERING) {
                 CircularProgressIndicator(
@@ -505,7 +516,12 @@ private fun PlayerTransportControls(
     Column(modifier
         .windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(horizontal = 18.dp, vertical = 3.dp)
-        .background(Color.Black.copy(alpha = .6f), RoundedCornerShape(12.dp))
+        .cinemaGlass(
+            LocalAppBackdrop.current,
+            LocalLiquidGlassEnabled.current,
+            shape = RoundedCornerShape(22.dp),
+            tint = Color(0x7015151B),
+        )
         .padding(horizontal = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -580,9 +596,12 @@ internal fun PlayerResizeButton(resizeMode: Int, onNext: () -> Unit) {
 }
 
 @Composable
-private fun PlayerBackButton(onClick: () -> Unit) {
+private fun PlayerBackButton(onClick: () -> Unit, source: Backdrop, glass: Boolean) {
     val label = stringResource(R.string.player_back)
-    IconButton(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = label }) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(source, glass).semantics { contentDescription = label },
+    ) {
         PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, null, tint = Color.White)
     }
 }

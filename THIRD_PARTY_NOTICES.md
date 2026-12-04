@@ -40,3 +40,7 @@ No Apple SF Symbols, SF fonts, Apple logos, or proprietary artwork are bundled. 
 
 - The vendored renderer includes the AndroidLiquidGlass 2.0.2 rounded-rectangle shader coordinate update under Apache 2.0. The project retains Player's Android-specific capture optimizations.
 - Wikidata structured film credits are CC0. Wikimedia Commons portraits retain their own file license. brrPlayer provides the creator credit and source file link in the credit list for loaded Commons portraits.
+
+### Published Backdrop renderer
+
+The live optical renderer is Kyant AndroidLiquidGlass 2.0.2 (`io.github.kyant0:backdrop-android`), Apache License 2.0. Player retains its adapted capture sources and brrMusic gesture motion. The older vendored optical shader and effect implementations were removed from the app.

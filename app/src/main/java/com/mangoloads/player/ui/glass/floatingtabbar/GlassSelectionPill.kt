@@ -5,7 +5,7 @@
  * LiquidGlassLensMotion (pub.dev/packages/liquid_glass_easy, 4.3.4).
  * Copyright (c) 2025 Ahmed Gamil, MIT License.
  *
- * The rendering is Zenith's own, on the vendored backdrop library: the lens
+ * The rendering uses the upstream Backdrop library: the lens
  * refracts the tab bar's exported glass and its recorded tab row rather than a
  * screen capture.
  */
@@ -52,19 +52,20 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.glassContentColor
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.backdrop.effects.blur
-import com.mangoloads.player.ui.glass.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.drawBackdrop
-import com.mangoloads.player.ui.glass.backdrop.effects.lens
-import com.mangoloads.player.ui.glass.backdrop.highlight.Highlight
-import com.mangoloads.player.ui.glass.backdrop.highlight.HighlightStyle
-import com.mangoloads.player.ui.glass.backdrop.shadow.InnerShadow
-import com.mangoloads.player.ui.glass.backdrop.shadow.Shadow
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -398,7 +399,7 @@ internal fun FlatSelectionPill(
     val shape = remember { RoundedCornerShape(percent = 50) }
     val reduceDynamicBlur = LocalReduceDynamicBlur.current
     val ind = LocalGlassIndicator.current
-    if (reduceDynamicBlur || !isGlassSupported()) {
+    if (reduceDynamicBlur || !isGlassSupported() || !LocalLiquidGlassEnabled.current) {
         Box(modifier.background(color, shape))
         return
     }
@@ -453,7 +454,7 @@ internal fun FlatSelectionPill(
 }
 
 /** Blur radius of the resting selection indicator. */
-private val INDICATOR_BLUR = 10.dp
+private val INDICATOR_BLUR = 3.dp
 
 /** Saturation of the page and bar glass seen through the resting indicator. */
 private const val INDICATOR_SATURATION = 2.4f
@@ -530,7 +531,7 @@ internal fun GlassSelectionPill(
     // The tab row is drawn on top of the lens, not through it: refracting it
     // stretched the glyphs and flipped the labels near the pill's edge.
     val iconLiftMul = ind.iconLift
-    val fillMul = ind.fill
+    val fillMul = if (raisedAtRest) ind.fill * .38f else ind.fill
     val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
         PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
     }
@@ -556,16 +557,15 @@ internal fun GlassSelectionPill(
                         refractionHeight = restHeight + (liftHeight - restHeight) * motion.glassPresence,
                         refractionAmount = restAmount + (liftAmount - restAmount) * motion.material,
                         depthEffect = ind.depth > 0f,
-                        chromaticAberration = ind.rainbow > 0f,
-                        chromaticStrength = PILL_CHROMATIC_STRENGTH * ind.rainbow * motion.material,
+                        chromaticAberration = false,
                     )
                 }
             },
             highlight = {
                 val live = motion.material * rimOf(motion.glassPresence)
                 if (raisedAtRest) Highlight.Default.copy(
-                    width = 1.5.dp,
-                    alpha = .84f,
+                    width = 2.dp,
+                    alpha = .95f,
                     style = HighlightStyle.Default(angle = 90f, falloff = 3f),
                 ) else Highlight.Ambient.copy(
                     width = 1.dp,
@@ -600,12 +600,7 @@ private val PILL_LENS_AMOUNT = 32.dp
 /** Ikon dan label di dalam pill terangkat membesar sebesar ini pada material penuh (Kyant: 1 -> 1.2). */
 private const val PILL_ICON_LIFT_SCALE = 0.2f
 
-/**
- * Rainbow fringe of the lifted pill, a fraction of the shader's full strength.
- * At 1 the dispersion paints a thick rainbow around the corners; this keeps
- * only a faint hint of it.
- */
-private const val PILL_CHROMATIC_STRENGTH = 0.15f
+
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)

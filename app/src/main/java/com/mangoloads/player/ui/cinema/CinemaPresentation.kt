@@ -32,6 +32,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.LocalReduceMotion
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
+import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.glass.isGlassSupported
+import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.library.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -98,7 +104,7 @@ private val ProfileColors = listOf(Color(0xFF304C70), Color(0xFF644158), Color(0
 @Composable
 internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
     Box(
-        Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open settings", onClick = onOpen)
+        Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open settings", onClick = onOpen)
             .semantics { contentDescription = "Open settings" },
         contentAlignment = Alignment.Center,
     ) {
@@ -176,8 +182,12 @@ internal fun FeaturedPager(
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
+            val artworkLayer = rememberLayerBackdrop()
+            val capture = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
-                Box(Modifier.matchParentSize()) { CinemaArt(tree, title, resolver, wide = true) }
+                Box(Modifier.matchParentSize().then(if (capture) Modifier.layerBackdrop(artworkLayer) else Modifier)) {
+                    CinemaArt(tree, title, resolver, wide = true)
+                }
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = .55f),
                     .33f to Color.Transparent,
@@ -192,7 +202,8 @@ internal fun FeaturedPager(
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "))
                     Button(
                         onClick = { (resume[title.key] ?: title.files.firstOrNull())?.let(onPlay) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                        modifier = Modifier.glassJelly().cinemaGlass(artworkLayer, capture, tint = Color(0x4A33333B)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     ) { Text(if (resume.containsKey(title.key)) "Resume" else "Play") }
                 }
             }

@@ -1,5 +1,5 @@
 /*
- * Glass rendering: Kyant0/backdrop v2.0.0, Apache-2.0, vendored with notices.
+ * Glass rendering: Kyant AndroidLiquidGlass 2.0.2, Apache-2.0.
  * The integration and dock motion are adapted from Batmancpu/brrMusic
  * (GPL-3.0); see THIRD_PARTY_NOTICES.md and the repository LICENSE.
  */
@@ -12,23 +12,23 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberEngineExport
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight as EngineHighlight
+import com.kyant.backdrop.highlight.HighlightStyle as EngineHighlightStyle
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.drawBackdrop
-import com.mangoloads.player.ui.glass.backdrop.effects.blur
-import com.mangoloads.player.ui.glass.backdrop.effects.colorControls
-import com.mangoloads.player.ui.glass.backdrop.effects.lens
-import com.mangoloads.player.ui.glass.backdrop.highlight.Highlight
-import com.mangoloads.player.ui.glass.backdrop.highlight.HighlightElement
-import com.mangoloads.player.ui.glass.backdrop.internal.ShapeProvider
-import com.mangoloads.player.ui.glass.backdrop.shadow.Shadow
+import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
 
 /** App-level Glass settings are intentionally owned by brrPlayer. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
@@ -44,18 +44,14 @@ data class GlassIndicatorConfig(
     val lift: Float = .75f,
     val innerRadius: Float = .45f, val innerShadow: Float = .25f,
     val liftRefraction: Float = .7f, val liftRefractionWidth: Float = .7f,
-    val rainbow: Float = 0f, val shadow: Float = .35f,
+    val shadow: Float = .35f,
 )
 
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No app backdrop provided") }
-internal val LocalMenuBackdrop = compositionLocalOf<Backdrop?> { null }
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
-private const val BACKDROP_SCALE = .55f
-private const val BLUR_DP = 10f
-private const val SURFACE_ALPHA = .30f
 internal val GLASS_EDGE_WIDTH = .5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = .10f)
 
@@ -67,14 +63,13 @@ fun glassIndicatorColor(): Color = if (MaterialTheme.colorScheme.surface.luminan
     Color.White.copy(alpha = .65f)
 } else Color.White.copy(alpha = .30f)
 
+/** Inset controls sit inside the recorded content and use a rim without sampling their own layer. */
 @Composable
 fun Modifier.lightweightLiquidGlass(shape: CornerBasedShape, fallbackColor: Color): Modifier {
-    val enabled = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val tint = if (MaterialTheme.colorScheme.surface.luminance() > .5f) Color(0xFFFAFAFA) else Color(0xFF121212)
-    val provider = ShapeProvider { shape }
-    return clip(shape).background(if (enabled) tint.copy(alpha = SURFACE_ALPHA) else fallbackColor, shape)
-        .then(if (enabled) HighlightElement(provider, highlight = { Highlight.Default.copy(alpha = .8f) }) else Modifier)
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    if (!LocalLiquidGlassEnabled.current || !isGlassSupported() || LocalReduceDynamicBlur.current) {
+        return background(fallbackColor, shape)
+    }
+    return liquidSurface(shape, emptyBackdrop(), Color(0x262E2E34), refract = false)
 }
 
 /** Applies a translucent source-backed surface with a readable solid fallback. */
@@ -89,13 +84,6 @@ fun Modifier.liquidGlassOrFallback(
     background(fallbackColor, shape)
 }
 
-@Composable
-fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
-    if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
-    val provider = ShapeProvider { shape }
-    return then(HighlightElement(provider, highlight = { Highlight.Default.copy(alpha = .8f) }))
-}
-
 /** Shared material recipe for small, interactive library/player chrome. */
 @Composable
 fun Modifier.glassControl(
@@ -107,7 +95,7 @@ fun Modifier.glassControl(
     fallbackColor = fallbackColor,
 )
 
-/** Source-backed, half-resolution Glass for small floating chrome only. */
+/** Public Backdrop 2.0.2 renderer with an optically clear center and a refractive edge. */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
@@ -120,29 +108,44 @@ fun Modifier.liquidGlass(
         return background(MaterialTheme.colorScheme.surface, shape).border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val backdrop = source ?: LocalAppBackdrop.current
-    val exported = if (source == null) LocalGlassExport.current else null
-    val density = LocalDensity.current
-    val blurPx = with(density) { BLUR_DP.dp.toPx() } * BACKDROP_SCALE
-    val lensDimension = with(density) { 24.dp.toPx() } * BACKDROP_SCALE
-    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
-    val baseTint = if (light) Color(0xFFF2F2F7) else Color(0xFF121212)
-    val tint = surfaceTint ?: baseTint.copy(alpha = if (light) .70f else SURFACE_ALPHA)
-    val edge = if (light) Color.Black.copy(alpha = .12f) else GLASS_EDGE_COLOR
-    val shadow = Shadow.Default.copy(color = Color.Black.copy(alpha = if (light) .18f else .1f))
-    return drawBackdrop(
-        backdrop = backdrop,
+    return liquidSurface(
+        shape, backdrop, surfaceTint ?: Color(0x2E101016), refract,
+        exported = if (source == null) LocalGlassExport.current else null,
+    )
+}
+
+/** Only pass a source recorded outside the control or popup consuming it. */
+@Composable
+internal fun Modifier.liquidSurface(
+    shape: CornerBasedShape,
+    source: Backdrop,
+    tint: Color,
+    refract: Boolean = true,
+    exported: LayerBackdrop? = null,
+): Modifier {
+    val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
+    val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
+    val rim = remember {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = .5f), Color.White.copy(alpha = .10f),
+            Color.White.copy(alpha = .035f), Color.White.copy(alpha = .35f)))
+    }
+    return this.then(coordinates).drawBackdrop(
+        backdrop = source,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1.08f)
-            blur(blurPx)
-            if (refract && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(refractionHeight = lensDimension, refractionAmount = lensDimension, depthEffect = true, chromaticAberration = false)
-            }
+            if (source !== emptyBackdrop()) blur(if (refract) 2.5.dp.toPx() else 7.dp.toPx())
+            if (refract) lens(
+                refractionHeight = 12.dp.toPx().coerceAtMost(size.minDimension * .36f),
+                refractionAmount = 18.dp.toPx(),
+                depthEffect = true,
+            )
         },
-        highlight = { Highlight.Default.copy(alpha = .8f) },
-        shadow = { shadow },
-        onDrawSurface = { drawRect(color = tint, size = size) },
-        exportedBackdrop = exported,
-        backdropScale = BACKDROP_SCALE,
-    ).border(GLASS_EDGE_WIDTH, edge, shape)
+        highlight = { EngineHighlight.Default.copy(
+            width = 1.5.dp, alpha = .90f,
+            style = EngineHighlightStyle.Default(angle = 90f, falloff = 3f),
+        ) },
+        shadow = null,
+        exportedBackdrop = engineExport,
+        onDrawSurface = { drawRect(tint) },
+    ).border(.75.dp, rim, shape)
 }

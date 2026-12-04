@@ -9,18 +9,6 @@
  */
 package com.mangoloads.player.ui.glass.backdrop
 
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.unit.Density
 
-interface Backdrop {
-
-    val isCoordinatesDependent: Boolean
-
-    fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)? = null
-    )
-}
+/** Player-owned capture sources feed the upstream renderer directly. */
+interface Backdrop : com.kyant.backdrop.Backdrop

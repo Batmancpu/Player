@@ -218,7 +218,10 @@ class LocalPlaybackAndroidTest {
             val glassFrame = runBlocking { copyVideoFrameForGlass(checkNotNull(videoSurface)) }
             assertNotNull("A reduced-size still is available for playback Glass", glassFrame)
             val capturedFrame = checkNotNull(glassFrame)
-            val sampledColor = capturedFrame.toPixelMap()[1, 1]
+            assertEquals(checkNotNull(videoSurface).width, capturedFrame.surfaceSize.width)
+            assertEquals(videoSurface.height, capturedFrame.surfaceSize.height)
+            assertTrue(maxOf(capturedFrame.bitmap.width, capturedFrame.bitmap.height) <= 900)
+            val sampledColor = capturedFrame.bitmap.toPixelMap()[1, 1]
             assertTrue("Glass still contains the rendered blue test frame", sampledColor.blue > sampledColor.red)
             instrumentation.runOnMainSync {
                 val player = reference.get()
