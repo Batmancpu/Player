@@ -600,3 +600,5 @@ Current remote main is `97677a313b4c30e12b104685a010be0cd48ad3ea`, CI #297 (`461
 
 ## 2026-12-04 · Current design implementation
 Baseline v0.1.390 previously published. The follow-up redesign includes a charcoal catalogue, artwork-led phone hero, profile/settings, refreshing, local genres, detail credits and file languages, and compact playback with in-session rotation. TVmaze for confirmed series is explicitly authorized alongside Cinemeta and MetaHub. A folder grant automatically starts indexing. Check the integrated signed workflow and OPPO phone evidence before recording release acceptance.
+
+Signed v0.1.392 is now published and download-verified. Source cda3ab0, workflow 47267589024, 54 Android 15 tests plus all release gates. The existing package and permanent certificate match v0.1.390. The release stays arm64-v8a. See DEVELOPMENT_LOG.md for hashes and device checks.

@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+2026-12-04 — CI 47267589024 published signed v0.1.392 from cda3ab0. All 54 Android, 86 JVM and 71 Python checks passed. Download verified against the existing certificate and package. Next check Reno10 physical rotation, IME and in-place upgrade.
 2026-12-04 — Corrected series and subtitle property references, added revision-aware track facts and an active playback rotation fixture. All 71 Python checks pass. Next complete corrected Android and release verification.
 2026-12-04 — Updated synthetic player accessibility checks to open More before using secondary actions. Next run Android instrumentation.
 2026-12-04 — Replaced full-width player plates with compact overlays and grouped secondary actions. Kept playback attached during in-session orientation changes. Next verify Kotlin, Android and the signed release.

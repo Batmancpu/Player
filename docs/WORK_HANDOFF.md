@@ -126,3 +126,6 @@ The CI verifier now emits the generated `6.json` object between `ROOM_SCHEMA_6_J
 
 ## 2026-12-04 · Integrated redesign verification
 Run `python -m unittest discover -s scripts -q`, then Kotlin/Android checks and a single signed workflow on the final main head. Compare APK package, version and permanent certificate against v0.1.390. Inspect all instrument failures through the new Cinema route. Android's system keyboard owns its own background. The signed release is ARM64. Record the actual emulator or handset used for each verification.
+
+### Signed result
+v0.1.392 is published from cda3ab09407548568c61ecf9ef23175c71518bdf. The signed package/ABI/certificate and higher version were checked against the v0.1.390 download. Android 15 fixtures verify local playback and rotation. Next check actual Reno10 install over 390, folder grant and resume continuity, IME translucency, and Glass frame timing. [CI](https://github.com/Batmancpu/Player/actions/runs/47267589024) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.392/brrPlayer-release-392.apk)

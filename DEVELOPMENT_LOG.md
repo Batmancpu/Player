@@ -2304,3 +2304,10 @@ Updated the existing synthetic playback overlay test to reach adjacent episodes,
 
 ### Compile corrections and rotation fixture
 The local compile surfaced incorrect assumptions about the series-name property and the indexed subtitle MIME property. Use the parsed series property and the sidecar resolver's computed MIME type. Track facts now cache successful reads against a validated file revision and distinguish forced/SDH flags from subtitle languages. Restore artwork fallback on image errors and show Continue Watching progress. The Android fixture exercises active playback through a landscape and portrait change. Superseded run 47266990875 was stopped before installation tests after the source errors were identified. All 71 Python checks pass. Next compile the revised head and complete signing and artifact verification.
+
+## 2026-12-04 · Signed redesign release v0.1.392
+- Candidate: cda3ab09407548568c61ecf9ef23175c71518bdf. CI 47267589024 was successful from Android 15 instrumentation through verification, signing and publication.
+- 54 Android 15 tests, 86 JVM tests and 71 Python checks passed. The synthetic rotated local video continued to advance after a landscape change and return. Release-like R8 first-run launch and Room v1–v6, native ABI/16 KiB alignment, license and manifest gates passed.
+- Downloaded and verified brrPlayer-release-392.apk. Package com.mangoloads.player, versionCode 392, ARM64, 20,976,452 bytes. SHA-256 58002923001519f6250c27362523b25076188e910b31276c24528fbacac17291. The same permanent V3 signing certificate was confirmed on both downloaded v390 and v392 APKs.
+- Live TVmaze returned keyless, confirmed Reacher credits. The first three person headshots returned valid JPEG content types. The Android test validates person-to-character pairing with owned fixtures.
+- Reviewed baseline and candidate emulator screenshots for Home, Search and the player. Physical Reno10 frame timing, keyboard appearance and v390 → v392 install over existing user data remain pending. The emulator reached the first-run picker entry and synthetic session tests verify automatic scan after grant. No real user media was used.
