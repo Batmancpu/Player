@@ -81,6 +81,8 @@ internal fun LocalPlayerScreen(
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
     val controlsVisibilityChanged by rememberUpdatedState(onControlsVisibilityChanged)
     var isPlaying by remember(target.uri) { mutableStateOf(false) }
+    var playRequested by remember(target.uri) { mutableStateOf(target.playWhenReady) }
+    var playbackState by remember(target.uri) { mutableIntStateOf(Player.STATE_IDLE) }
     var error by remember(target.uri) { mutableStateOf(false) }
     var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
@@ -155,8 +157,9 @@ internal fun LocalPlayerScreen(
                 hasRenderedFirstFrame = true
                 chromeInteractionEpoch++
             }
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
+            override fun onPlaybackStateChanged(state: Int) {
+                playbackState = state
+                if (state == Player.STATE_ENDED) {
                     // A completed item should start from the beginning when opened again.
                     savedPlayIntent = false
                     checkpoint(0L, false, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
@@ -185,6 +188,7 @@ internal fun LocalPlayerScreen(
                 hasSubtitleTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_TEXT)
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                playRequested = playWhenReady
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) savedPlayIntent = playWhenReady
             }
         }
@@ -359,10 +363,17 @@ internal fun LocalPlayerScreen(
                     player = player,
                     target = target,
                     controlsVisible = playerChromeVisible,
-                    isPlaying = isPlaying,
+                    playRequested = playRequested && playbackState != Player.STATE_ENDED,
                     onScrubbingChanged = { isScrubbing = it },
                     onPlayPause = {
-                        if (player.isPlaying) player.pause() else player.play()
+                        when {
+                            player.playbackState == Player.STATE_ENDED -> {
+                                player.seekTo(0L)
+                                player.play()
+                            }
+                            player.playWhenReady -> player.pause()
+                            else -> player.play()
+                        }
                         chromeInteractionEpoch++
                     },
                     onSeekBy = { delta ->
@@ -374,6 +385,12 @@ internal fun LocalPlayerScreen(
                         onPlayAdjacentEpisode(documentId)
                         chromeInteractionEpoch++
                     },
+                )
+            }
+            if (!error && playRequested && playbackState == Player.STATE_BUFFERING) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).size(38.dp),
+                    color = Color.White,
                 )
             }
             if (error) {
@@ -450,7 +467,7 @@ private fun PlayerTransportControls(
     player: Player,
     target: LocalPlaybackTarget,
     controlsVisible: Boolean,
-    isPlaying: Boolean,
+    playRequested: Boolean,
     onScrubbingChanged: (Boolean) -> Unit,
     onPlayPause: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -469,7 +486,7 @@ private fun PlayerTransportControls(
             delay(250)
         }
     }
-    val playLabel = stringResource(if (isPlaying) R.string.player_pause else R.string.player_play)
+    val playLabel = stringResource(if (playRequested) R.string.player_pause else R.string.player_play)
     val seekBack = stringResource(R.string.player_seek_back)
     val seekForward = stringResource(R.string.player_seek_forward)
     val previousEpisode = stringResource(R.string.player_previous_episode)
@@ -484,7 +501,7 @@ private fun PlayerTransportControls(
         formatPlaybackTime(displayedPositionMs),
         formatPlaybackTime(duration),
     )
-    val playbackStateLabel = stringResource(if (isPlaying) R.string.player_playing else R.string.player_paused)
+    val playbackStateLabel = stringResource(if (playRequested) R.string.player_playing else R.string.player_paused)
     val transportShape = RoundedCornerShape(28.dp)
     val seekInteractionSource = remember(player) { MutableInteractionSource() }
     Column(modifier
@@ -550,7 +567,7 @@ private fun PlayerTransportControls(
                 contentDescription = playLabel
                 role = Role.Button
                 stateDescription = playbackStateLabel
-            }) { Text(if (isPlaying) "Ⅱ" else "▶") }
+            }) { Text(if (playRequested) "Ⅱ" else "▶") }
             TextButton(onClick = { onSeekBy(10_000L) }, modifier = Modifier.semantics { contentDescription = seekForward }) { Text("+10", color = Color.White) }
         }
     }

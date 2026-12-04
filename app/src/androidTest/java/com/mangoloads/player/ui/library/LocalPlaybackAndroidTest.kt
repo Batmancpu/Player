@@ -273,13 +273,17 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-subtitle-picker")
             val offOption = awaitNode { it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_subtitles_off) }
             assertTrue("Subtitles-off row is accessible", offOption.isClickable)
-            assertTrue("Subtitles-off row activates", offOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val bounds = android.graphics.Rect().also(offOption::getBoundsInScreen)
+            assertFalse("Subtitles-off row has visible bounds", bounds.isEmpty)
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}"),
+            ).use { it.readBytes() }
+            val offSelected = awaitSelectedRow(context.getString(com.mangoloads.player.R.string.player_subtitles_off))
             val textTracksDisabled = AtomicReference(false)
             instrumentation.runOnMainSync {
                 textTracksDisabled.set(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes)
             }
             assertTrue("Subtitles-off action updates Media3 track parameters", textTracksDisabled.get())
-            val offSelected = awaitSelectedRow(context.getString(com.mangoloads.player.R.string.player_subtitles_off))
             assertTrue("Selecting subtitles off marks the accessible row selected", offSelected.isSelected ||
                 offSelected.stateDescription?.toString() == context.getString(com.mangoloads.player.R.string.nav_item_selected))
             val automaticOption = awaitNode { it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_tracks_automatic) }

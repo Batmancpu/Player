@@ -1,5 +1,16 @@
 # brrPlayer reference projects and implementation plan
 
+## December 4 playback engine review
+
+LibVLC is the strongest general-purpose open-source candidate for a local-format fallback behind brrPlayer's own UI. VideoLAN explicitly supports embedding the Android library and keeping the app's own view and controls. The VLC Android app and the LibVLC engine have separate license terms. The stable LibVLC 3.7.8 all-ABI AAR is 92,582,960 bytes on Maven Central, which describes the dependency archive size rather than the arm64 APK impact. The listed 4.0.0 line is early access.
+
+Media3 with the pinned NextLib source build is the preferred shipping engine for this app's current feature set. It already connects to the app's SAF validation, hardware-first decoding, native caption timing and track UI. mpv-android demonstrates libmpv on Android, but porting surface, lifecycle and SAF integration would require a separate comparison and license review. If actual playback failures justify a LibVLC prototype, bind it to the same SAF boundary and measure first frame, seek latency, SRT and ASS timing, track changes, peak memory, APK size and Reno10 thermal behavior.
+
+- [VideoLAN LibVLC Android guide](https://github.com/videolan/vlc-android#libvlc)
+- [LibVLC 3.7.8 on Maven Central](https://central.sonatype.com/artifact/org.videolan.android/libvlc-all/3.7.8)
+- [mpv-android](https://github.com/mpv-android/mpv-android)
+- [Media3 supported formats](https://developer.android.com/media/media3/exoplayer/supported-formats)
+
 **Research reviewed 2026-11-29.** GitHub availability is not permission to copy source or assets. Verify exact revisions and transitive licenses before adoption. This project is GPL-3.0 because the user explicitly authorized use of the brrMusic Glass integration; retain all individual third-party notices.
 
 ## Product definition

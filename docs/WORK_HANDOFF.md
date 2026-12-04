@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-04 — Signed v0.1.388 includes brrMusic-derived navigation, the artist-inspired title reveal and the season picker. Added real touch handling and scrolling to track selection, visible buffering, and correct pause/replay transport behavior. The Android test now physically taps the subtitle row. Reviewed LibVLC 3.7.8 as a candidate behind the existing skin. Next verify Android and ship one signed run.
+
 2026-12-03 — Restored the brrMusic-derived collapsing navigation on the live library and adapted the artist title reveal and season pill interaction. Cinemeta caches title logos, cast, trailers and episode art. Season artwork uses a representative episode still or the show poster. Local episode identity controls Play. Verify the dated-series parser, metadata cache and Android UI.
 
 2026-12-03 — Automatically enrich loaded and rescanned titles via Cinemeta. The parser strips release suffixes and recognizes compact years. Manual picks take precedence. Details can show a playable local video frame alongside the fetched art. Reviewed Plex and GuessIt naming conventions and selected AndroidLiquidGlass 2.0.2 for a later device comparison. Next verify parser, Android CI and signed release.

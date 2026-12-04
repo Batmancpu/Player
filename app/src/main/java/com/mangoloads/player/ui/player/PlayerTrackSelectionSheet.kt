@@ -1,6 +1,8 @@
 package com.mangoloads.player.ui.player
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,6 +102,7 @@ internal fun PlayerTrackSelectionSheet(
                     surfaceTint = Color.Black.copy(alpha = .28f),
                     fallbackColor = Color.Black.copy(alpha = .78f),
                 )
+                .verticalScroll(rememberScrollState())
                 .selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -153,6 +156,7 @@ private fun TrackOptionRow(label: String, selected: Boolean, onActivate: () -> U
     val state = stringResource(if (selected) R.string.nav_item_selected else R.string.nav_item_not_selected)
     Row(
         Modifier.fillMaxWidth()
+            .clickable(role = Role.RadioButton, onClick = onActivate)
             .clearAndSetSemantics {
                 role = Role.RadioButton
                 contentDescription = label
