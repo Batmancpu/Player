@@ -163,7 +163,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                 ).copy(
                     displayTitle = when (val parsed = MediaNameParser.parse(selection.media.displayName)) {
                         is ParsedMediaName.Movie -> parsed.title
-                        is ParsedMediaName.Episode -> "${parsed.title} · S${parsed.season} E${parsed.episode}"
+                        is ParsedMediaName.Episode -> "${parsed.series} · S${parsed.season} E${parsed.episode}"
                         else -> selection.media.displayName.substringBeforeLast('.')
                     },
                     previousEpisodeDocumentId = selection.neighbours.previousDocumentId,

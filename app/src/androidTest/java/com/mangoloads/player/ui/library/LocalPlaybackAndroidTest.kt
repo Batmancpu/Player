@@ -736,6 +736,73 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 60_000)
+    fun playingLocalVideoSurvivesWindowRotation() {
+        val fixture = File(context.cacheDir, "synthetic-rotation.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val latestPosition = AtomicReference(0L)
+        val started = CountDownLatch(1)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ) as PreviewTestActivity
+        fun waitUntil(message: String, condition: () -> Boolean) {
+            val end = SystemClock.uptimeMillis() + 10_000L
+            while (!condition() && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+            assertTrue(message, condition())
+        }
+        val previousOrientation = activity.requestedOrientation
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget(
+                                tree = "synthetic-tree", documentId = "rotation",
+                                uri = "content://com.mangoloads.player.synthetic/video", label = "Rotation fixture",
+                                positionMs = 6_000L,
+                            ),
+                            activity.lifecycle,
+                            onCheckpoint = { position, _, _ -> latestPosition.set(position) },
+                            onClose = {},
+                            isFullScreen = false,
+                            onToggleFullScreen = {},
+                            onIsPlayingChanged = { if (it) started.countDown() },
+                        )
+                    }
+                }
+            }
+            assertTrue("Local movie starts", started.await(10, TimeUnit.SECONDS))
+            val orientation = activity.resources.configuration.orientation
+            val landscape = orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            instrumentation.runOnMainSync {
+                activity.requestedOrientation = if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+            waitUntil("Playback window changes orientation") { activity.resources.configuration.orientation != orientation }
+            assertFalse("The activity and player owner survive the rotation", activity.isDestroyed)
+            waitUntil("Playback advances beyond its original resume point after rotation") { latestPosition.get() >= 9_000L }
+            val afterRotation = latestPosition.get()
+            instrumentation.runOnMainSync {
+                activity.requestedOrientation = if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            waitUntil("Playback advances after returning to its initial orientation") {
+                activity.resources.configuration.orientation == orientation && latestPosition.get() > afterRotation
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                activity.requestedOrientation = previousOrientation
+                activity.finish()
+            }
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test fun rejectsRemoteAndUnselectedProvidersBeforeOpeningDocuments() {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { LocalPlaybackAccess.resolve(context, "https://invalid.example/video", "id", "Synthetic") } }
         assertThrows(IllegalArgumentException::class.java) { runBlocking { LocalPlaybackAccess.resolve(context, "content://unknown/tree/root", "id", "Synthetic") } }

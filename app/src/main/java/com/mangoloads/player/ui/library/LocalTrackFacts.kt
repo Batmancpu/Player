@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.provider.DocumentsContract.Document
+import android.util.LruCache
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import java.util.Locale
@@ -13,6 +15,18 @@ import kotlinx.coroutines.withContext
 
 internal data class LocalTrackFacts(val runtimeMinutes: Long?, val audio: List<String>, val subtitles: List<String>, val complete: Boolean)
 
+private data class TrackRevision(val uri: String, val bytes: Long, val modified: Long, val sidecars: List<String>)
+private val trackCache = LruCache<TrackRevision, LocalTrackFacts>(96)
+
+private fun trackRevision(context: Context, uri: Uri, sidecars: List<String>): TrackRevision? =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
+            if (it.moveToFirst() && !it.isNull(0) && !it.isNull(1) && it.getLong(1) > 0L) {
+                TrackRevision(uri.toString(), it.getLong(0), it.getLong(1), sidecars)
+            } else null
+        }
+    }.getOrNull()
+
 internal suspend fun readLocalTrackFacts(
     context: Context,
     tree: String,
@@ -21,15 +35,18 @@ internal suspend fun readLocalTrackFacts(
 ): LocalTrackFacts = withContext(Dispatchers.IO) {
     val extractor = MediaExtractor()
     val sidecars = LocalSubtitleMatcher.forVideo(video, library).map {
-        LocalPlaybackSubtitle(it.documentId, it.parentDocumentId, it.displayName, it.mimeType, "")
+        LocalPlaybackSubtitle(it.documentId, it.parentDocumentId, it.displayName, "", "")
     }
     try {
         val target = LocalPlaybackAccess.resolve(context, tree, video.documentId, video.displayName, video.parentDocumentId, sidecars)
         val resolver = context.contentResolver
+        val uri = Uri.parse(target.uri)
+        val revision = trackRevision(context, uri, target.sidecarSubtitles.map { it.uri + it.displayName })
+        revision?.let { trackCache.get(it) }?.let { return@withContext it }
         val audio = mutableListOf<String>()
         val subtitles = target.sidecarSubtitles.map { subtitle -> sidecarLanguage(video.displayName, subtitle.displayName) }.toMutableList()
         try {
-            val descriptor = resolver.openAssetFileDescriptor(Uri.parse(target.uri), "r")
+            val descriptor = resolver.openAssetFileDescriptor(uri, "r")
                 ?: return@withContext LocalTrackFacts(null, audio, subtitles, false)
             descriptor.use {
                 if (it.declaredLength >= 0L) extractor.setDataSource(it.fileDescriptor, it.startOffset, it.declaredLength)
@@ -60,10 +77,15 @@ internal suspend fun readLocalTrackFacts(
                             audio += "$language (${listOf(codec, layout).filter(String::isNotBlank).joinToString(" ")})"
                         }
                         mime.startsWith("text/") || mime.contains("subtitle") || mime.contains("cea-") ||
-                            mime in setOf("application/ttml+xml", "application/x-quicktime-tx3g", "application/x-mp4-vtt") -> subtitles += language
+                            mime in setOf("application/ttml+xml", "application/x-quicktime-tx3g", "application/x-mp4-vtt") -> {
+                            val forced = format.getInteger(MediaFormat.KEY_IS_FORCED_SUBTITLE, 0) != 0
+                            subtitles += if (forced) "$language · Forced" else language
+                        }
                     }
                 }
-                LocalTrackFacts((duration / 60_000_000L).takeIf { it > 0 }, audio.distinct(), subtitles, extractor.trackCount > 0)
+                val facts = LocalTrackFacts((duration / 60_000_000L).takeIf { it > 0 }, audio.distinct(), subtitles, extractor.trackCount > 0)
+                if (revision != null && facts.complete) trackCache.put(revision, facts)
+                facts
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -83,18 +105,25 @@ private fun sidecarLanguage(video: String, subtitle: String): String {
     val videoStem = video.substringBeforeLast('.')
     val subtitleStem = subtitle.substringBeforeLast('.')
     if (!subtitleStem.startsWith("$videoStem.", ignoreCase = true)) return "Unknown language"
-    val language = subtitleStem.drop(videoStem.length + 1).substringBefore('.')
-    return trackLanguage(language.takeUnless { it.lowercase() in setOf("sdh", "cc", "forced", "default") })
+    val parts = subtitleStem.drop(videoStem.length + 1).lowercase(Locale.ROOT).split('.')
+    val flags = setOf("sdh", "cc", "forced", "default")
+    val language = trackLanguage(parts.firstOrNull { it !in flags })
+    return listOfNotNull(
+        language,
+        "SDH".takeIf { "sdh" in parts },
+        "CC".takeIf { "cc" in parts },
+        "Forced".takeIf { "forced" in parts },
+    ).joinToString(" · ")
 }
 
 internal fun trackLanguage(tag: String?): String {
     val locale = Locale.forLanguageTag(tag.orEmpty().replace('_', '-'))
-    return locale.getDisplayName(Locale.getDefault()).takeIf { locale.language.isNotBlank() && locale.language != "und" }
+    return locale.getDisplayName(Locale.ENGLISH).takeIf { locale.language.isNotBlank() && locale.language != "und" }
         ?: "Unknown language"
 }
 
 internal fun summarizeSubtitles(tracks: List<String>): String {
-    val languages = tracks.distinct().sortedWith(compareBy<String> { !it.startsWith("English") }
+    val languages = tracks.map { it.substringBefore(" · ") }.distinct().sortedWith(compareBy<String> { !it.startsWith("English") }
         .thenBy { it == "Unknown language" }.thenBy { it })
     return if (languages.size > 2) "${languages.first()} (${languages.size - 1} more)" else languages.joinToString()
 }

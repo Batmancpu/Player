@@ -293,6 +293,15 @@ internal fun CinemaLibrary(
                                                 Column(Modifier.width(200.dp).clickable { onPlay(entry.media) }) {
                                                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(12.dp))) {
                                                         CinemaArt(tree, entry.title, resolver, wide = true)
+                                                        val duration = entry.resume.durationMs
+                                                        if (duration > 0L) {
+                                                            LinearProgressIndicator(
+                                                                progress = { (entry.resume.positionMs.toFloat() / duration).coerceIn(0f, 1f) },
+                                                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                                                                color = Color.White,
+                                                                trackColor = Color.Black.copy(alpha = .6f),
+                                                            )
+                                                        }
                                                     }
                                                     Text(entry.title.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 }
@@ -427,9 +436,12 @@ internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkRe
         value = if (wide) resolver?.findBackdrop(title) else resolver?.find(title)
     }
     val image = catalogueArtwork(local, if (wide) listing?.backdrop?.ifBlank { listing.poster } else listing?.poster)
+    var failed by remember(image) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
-        if (image == null) Text(title.title.take(1).uppercase(), style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
-        else AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image == null || failed) Text(title.title.take(1).uppercase(),
+            style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
+        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            onError = { failed = true }, onSuccess = { failed = false })
     }
 }
 
@@ -680,7 +692,8 @@ private fun TitlePage(
                     else -> "Unavailable"
                 })
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
-                if (title.isSeries) Text(playFile.displayName, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
+                if (episode != null) Text("Season ${episode.season}, Episode ${episode.episode}", color = Muted)
                 val fallback = if (facts == null) "Checking…" else if (facts?.complete == true) "None" else "Unavailable"
                 DetailFact("Audio", facts?.audio?.joinToString()?.ifBlank { null } ?: fallback)
                 DetailFact("Subtitles", facts?.subtitles?.let(::summarizeSubtitles)?.ifBlank { null } ?: fallback)

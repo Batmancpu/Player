@@ -2301,3 +2301,6 @@ Player uses a narrow timeline and separately bounded transport controls, with au
 
 ### Player regression test alignment
 Updated the existing synthetic playback overlay test to reach adjacent episodes, speed and fullscreen through the new More menu. It still checks video-surface accessibility and auto-hide suspension. Next run Android instrumentation.
+
+### Compile corrections and rotation fixture
+The local compile surfaced incorrect assumptions about the series-name property and the indexed subtitle MIME property. Use the parsed series property and the sidecar resolver's computed MIME type. Track facts now cache successful reads against a validated file revision and distinguish forced/SDH flags from subtitle languages. Restore artwork fallback on image errors and show Continue Watching progress. The Android fixture exercises active playback through a landscape and portrait change. Superseded run 47266990875 was stopped before installation tests after the source errors were identified. All 71 Python checks pass. Next compile the revised head and complete signing and artifact verification.
