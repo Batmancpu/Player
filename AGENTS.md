@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — Rebuilt the phone catalogue, search, profile, folder scan and detail presentation. Added local track facts and fresh-folder automatic indexing. Local source verification pending integrated checks. Next verify the compact player and signed candidate.
 2026-12-04 — Added optional automatic TVmaze credits and portrait URLs by confirmed IMDb ID. Existing Cinemeta cache remains readable. Verified live Reacher endpoint structure; Android evidence pending. Next integrate detail and playback UI.
 
 2026-12-04 — Signed v0.1.388 includes brrMusic-derived navigation, the artist-inspired title reveal and the season picker. Added real touch handling and scrolling to track selection, visible buffering, and correct pause/replay transport behavior. The Android test now physically taps the subtitle row. Reviewed LibVLC 3.7.8 as a candidate behind the existing skin. Next verify Android and ship one signed run.

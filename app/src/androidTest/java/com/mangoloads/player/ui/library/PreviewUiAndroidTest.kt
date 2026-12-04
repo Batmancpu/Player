@@ -404,17 +404,17 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
-            text("Library")
+            text("Home")
             captureSyntheticScreenshot("rebuilt-home")
-            click(text("Manage"))
+            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
             val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"
             click(text(initialGlass))
             text(updatedGlass)
             click(text("Back to library"))
-            text("Library")
+            text("Home")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
-            click(text("Manage"))
+            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             click(text(updatedGlass))
             text(initialGlass)
             click(text("Back to library"))
@@ -427,7 +427,7 @@ class PreviewUiAndroidTest {
             assertTrue(awaitCondition(10_000) { find { it.text?.toString() == "Arrival" } == null })
             captureSyntheticScreenshot("rebuilt-search")
             click(text("Amélie"))
-            text("Back to library")
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
             click(text("Play"))
             assertEquals(movie, played.get())
         } finally {
@@ -453,8 +453,8 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
-            click(text("Details"))
-            text("Back to library")
+            click(awaitNode { it.contentDescription?.toString() == "Title details" })
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
             fun scrollTo(label: String): AccessibilityNodeInfo {
                 repeat(6) {
                     find { it.text?.toString() == label }?.let { return it }

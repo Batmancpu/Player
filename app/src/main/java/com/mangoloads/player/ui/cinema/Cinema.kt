@@ -21,8 +21,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,9 +58,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFF0B0C12)
-private val Panel = Color(0xFF252735)
-private val Muted = Color(0xFFBFC3D1)
+private val Ink = Color(0xFF1D1D1F)
+private val Panel = Color(0xFF2B2B2D)
+private val Muted = Color(0xFFC2C2C5)
 private val Capsule = RoundedCornerShape(50)
 
 internal enum class CinemaTab(val label: String) { HOME("Home"), MOVIES("Movies"), SHOWS("Shows"), SEARCH("Search") }
@@ -75,7 +81,7 @@ internal fun Cinema(model: LibraryViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("brrPlayer", color = Color.White, style = MaterialTheme.typography.displayLarge)
                 Text("Choose a folder to build your movie and TV library.", color = Muted)
-                if (folderState.busy) CircularProgressIndicator()
+                if (folderState.busy) ScanIndicator("Loading…")
                 else Button(onClick = { picker.launch(null) }) { Text("Choose library folder") }
                 if (folderState.unsupported || folderState.error) Text("This folder is unavailable. Choose a folder on this device.", color = Muted)
             }
@@ -98,6 +104,7 @@ internal fun Cinema(model: LibraryViewModel) {
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         onPlay = model::play,
         onScan = model.session::startScan,
+        indexedMedia = library.media,
         onChooseFolder = { picker.launch(Uri.parse(folder.tree)) },
         onForget = model::forgetFolder,
         onHide = model::hideTitle,
@@ -105,6 +112,7 @@ internal fun Cinema(model: LibraryViewModel) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemaLibrary(
     tree: String,
@@ -116,6 +124,7 @@ internal fun CinemaLibrary(
     hidden: List<LocalTitle> = emptyList(),
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onScan: () -> Unit = {},
+    indexedMedia: List<DiscoveredLocalMedia> = emptyList(),
     onChooseFolder: () -> Unit = {},
     onForget: () -> Unit = {},
     onHide: (LocalTitle) -> Unit = {},
@@ -130,6 +139,19 @@ internal fun CinemaLibrary(
     var selection by rememberSaveable(tree) { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val title = titles.firstOrNull { it.key == selection }
+    val profile = rememberCinemaProfile()
+    val catalogueGenres = rememberCatalogueGenres(tree, titles)
+    val density = LocalDensity.current
+    val imeHeight = WindowInsets.ime.getBottom(density)
+    val ime = imeHeight > 0
+    var recentSearches by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
+    var genre by rememberSaveable(tree) { mutableStateOf<String?>(null) }
+    var history by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
+    val returnFromTitle = {
+        selection = history.lastOrNull()
+        history = ArrayList(history.dropLast(1))
+    }
+    val screenStates = rememberSaveableStateHolder()
     val backdrop = rememberLayerBackdrop()
     val dockScroll = rememberFloatingTabBarScrollConnection()
     val reduceMotion = rememberSystemReduceMotion()
@@ -137,7 +159,7 @@ internal fun CinemaLibrary(
     BackHandler(title != null || settings || tab != CinemaTab.HOME) {
         when {
             settings -> settings = false
-            title != null -> selection = null
+            title != null -> returnFromTitle()
             else -> tab = CinemaTab.HOME
         }
     }
@@ -152,19 +174,21 @@ internal fun CinemaLibrary(
             Column(
                 Modifier.fillMaxSize()
                     .then(if (capture) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .background(Brush.linearGradient(listOf(Color(0xFF20334C), Ink, Color(0xFF32203E))))
-                    .safeDrawingPadding(),
+                    .background(Ink),
             ) {
                 when {
-                    settings -> LibrarySettings(folderName, glass, hidden, onScan, onChooseFolder, onForget, onRestore, {
+                    settings -> LibrarySettings(folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore, {
                         glass = it
                         settingsStore.setGlassEnabled(it)
                     }, { settings = false })
-                    title != null -> TitlePage(tree, title, resolver, onPlay, {
+                    title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlay, {
                         onHide(title)
                         selection = null
-                    }, { selection = null })
-                    else -> key(tab) {
+                    }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, { related ->
+                        history = ArrayList(history + title.key)
+                        selection = related.key
+                    }) }
+                    else -> screenStates.SaveableStateProvider(tab.name) {
                         val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
                             if (tab == CinemaTab.SEARCH) {
                                 value = null
@@ -181,26 +205,71 @@ internal fun CinemaLibrary(
                         }
                         val filtering = tab == CinemaTab.SEARCH && localMatches == null
                         val recent = remember(titles, resume) { LocalCatalogue.continueWatching(titles, resume).take(12) }
+                        val home = tab == CinemaTab.HOME
+                        val refresh = rememberPullToRefreshState()
+                        var showInitialProgress by remember { mutableStateOf(false) }
+                        LaunchedEffect(loading, titles.isEmpty()) {
+                            showInitialProgress = false
+                            if (loading && titles.isEmpty()) {
+                                kotlinx.coroutines.delay(200)
+                                showInitialProgress = true
+                            }
+                        }
+                        if (loading && titles.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (showInitialProgress) ScanIndicator("Scanning folder…")
+                            }
+                        } else Box(Modifier.fillMaxSize().then(
+                            if (home) Modifier.pullToRefresh(
+                                isRefreshing = loading, state = refresh, onRefresh = { if (!loading) onScan() },
+                            ) else Modifier,
+                        )) {
                         LazyColumn(
-                            modifier = Modifier.nestedScroll(dockScroll),
-                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 108.dp),
+                            modifier = Modifier.fillMaxSize().nestedScroll(dockScroll),
+                            contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
-                            item {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        if (tab == CinemaTab.HOME) "Library" else tab.label,
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.displaySmall,
-                                    )
-                                    TextButton(onClick = { settings = true }) { Text("Manage") }
+                            if (!home || titles.isEmpty()) item {
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.displaySmall)
+                                    ProfileButton(profile) { settings = true }
                                 }
                             }
                             if (tab == CinemaTab.SEARCH) item {
-                                CinemaSearchField(query, { query = it }, "Search your library")
+                                Column(Modifier.padding(horizontal = 18.dp)) {
+                                    CinemaSearchField(query, { query = it; genre = null }, "Search your library")
+                                    genre?.let { category -> TextButton(onClick = { genre = null }) { Text("$category ×") } }
+                                }
                             }
-                            if (loading || filtering) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                            if (scanFailed) item { Text("Folder scan failed. Use Manage to retry.", color = Muted) }
+                            if (tab == CinemaTab.SEARCH && query.isBlank() && genre == null) {
+                                val recents = recentSearches.mapNotNull { key -> titles.firstOrNull { it.key == key } }
+                                if (recents.isNotEmpty()) item {
+                                    Column(Modifier.padding(horizontal = 18.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Recently Searched", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                            TextButton(onClick = { recentSearches = arrayListOf() }) { Text("Clear") }
+                                        }
+                                        recents.take(4).forEach { entry ->
+                                            ListItem(
+                                                headlineContent = { Text(entry.title) },
+                                                supportingContent = { Text(entry.caption()) },
+                                                leadingContent = {
+                                                    Box(Modifier.size(34.dp, 51.dp).clip(RoundedCornerShape(5.dp))) {
+                                                        CinemaArt(tree, entry, resolver, wide = false)
+                                                    }
+                                                },
+                                                modifier = Modifier.clickable { selection = entry.key },
+                                                colors = ListItemDefaults.colors(containerColor = Panel),
+                                            )
+                                        }
+                                    }
+                                }
+                                item {
+                                    BrowseGenres(tree, titles, catalogueGenres, resolver) { genre = it }
+                                }
+                            }
+                            if (scanFailed) item { Text("Folder scan failed. Open Settings to retry.", color = Muted) }
                             if (!loading && !filtering && results.isEmpty()) item {
                                 Text(
                                     if (tab == CinemaTab.SEARCH && query.isNotBlank()) "No matches for “$query”"
@@ -211,41 +280,77 @@ internal fun CinemaLibrary(
                                 if (titles.isEmpty()) Button(onClick = onScan) { Text("Scan folder") }
                             }
                             if (tab == CinemaTab.HOME) {
-                                val featured = results.firstOrNull()
-                                if (featured != null) item {
-                                    Feature(tree, featured, resolver, onPlay = { onPlay(featured.files.first()) }) {
-                                        selection = featured.key
-                                    }
+                                if (results.isNotEmpty()) item {
+                                    FeaturedPager(tree, results.take(6), resolver, profile,
+                                        onSettings = { settings = true }, onOpen = { selection = it.key },
+                                        resume = recent.associate { it.title.key to it.media }, onPlay = onPlay)
                                 }
                                 if (recent.isNotEmpty()) item {
-                                    PosterShelf("Continue Watching", tree, recent.map { it.title }.distinctBy { it.key }, resolver) { entry ->
-                                        recent.firstOrNull { it.title.key == entry.key }?.let { onPlay(it.media) }
+                                    Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("Continue Watching", style = MaterialTheme.typography.titleLarge)
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(recent, key = { it.title.key }) { entry ->
+                                                Column(Modifier.width(200.dp).clickable { onPlay(entry.media) }) {
+                                                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(12.dp))) {
+                                                        CinemaArt(tree, entry.title, resolver, wide = true)
+                                                    }
+                                                    Text(entry.title.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 val movies = results.filterNot { it.isSeries }
                                 val shows = results.filter { it.isSeries }
                                 if (movies.isNotEmpty()) item { PosterShelf("Movies", tree, movies, resolver) { selection = it.key } }
                                 if (shows.isNotEmpty()) item { PosterShelf("TV Shows", tree, shows, resolver) { selection = it.key } }
-                            } else {
-                                items(results.chunked(2), key = { it.first().key }) { row ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            } else if (tab != CinemaTab.SEARCH || query.isNotBlank() || genre != null) {
+                                val displayed = genre?.let { category ->
+                                    results.filter { catalogueGenres[it.key]?.contains(category) == true }
+                                } ?: results
+                                items(displayed.chunked(2), key = { it.first().key }) { row ->
+                                    Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         row.forEach { item ->
-                                            Poster(tree, item, resolver, Modifier.weight(1f)) { selection = item.key }
+                                            Poster(tree, item, resolver, Modifier.weight(1f)) {
+                                        if (tab == CinemaTab.SEARCH) recentSearches =
+                                            ArrayList((listOf(item.key) + recentSearches).distinct().take(10))
+                                        selection = item.key
+                                    }
                                         }
                                         if (row.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
                         }
+                        if (home && (loading || refresh.distanceFraction > 0f)) {
+                            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) {
+                                ScanIndicator(null)
+                            }
+                        }
+                        }
                     }
                 }
             }
-            if (title == null && !settings) {
+            if (!ime && title != null && !settings) {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(onClick = { selection = null; history = arrayListOf(); tab = CinemaTab.HOME },
+                        modifier = Modifier.cinemaGlass(backdrop, capture)) { Text("Home") }
+                    IconButton(onClick = { selection = null; history = arrayListOf(); tab = CinemaTab.SEARCH },
+                        modifier = Modifier.cinemaGlass(backdrop, capture)) {
+                        PlayerGlyphIcon(PlayerGlyph.SEARCH, "Search", tint = Color.White)
+                    }
+                }
+            }
+            if (!ime && title == null && !settings) {
                 PlayerGlassDock(
                     selected = tab.ordinal,
                     onSelected = { tab = CinemaTab.entries[it] },
                     scrollConnection = dockScroll,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding()
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
                 )
             }
@@ -293,28 +398,8 @@ private fun CinemaSearchField(value: String, onChange: (String) -> Unit, hint: S
 }
 
 @Composable
-private fun Feature(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, onPlay: () -> Unit, onDetails: (() -> Unit)? = null) {
-    val source = rememberLayerBackdrop()
-    val capture = LocalLiquidGlassEnabled.current && isGlassSupported()
-    Box(Modifier.fillMaxWidth().heightIn(min = 306.dp).clip(RoundedCornerShape(28.dp))) {
-        Box(Modifier.matchParentSize().then(if (capture) Modifier.layerBackdrop(source) else Modifier)) {
-            CinemaArt(tree, title, resolver, wide = true)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xED080A10)))))
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(title.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(title.caption(), color = Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onPlay) { Text("Play") }
-                if (onDetails != null) TextButton(onClick = onDetails, modifier = Modifier.cinemaGlass(source, capture)) { Text("Details", color = Color.White) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PosterShelf(label: String, tree: String, titles: List<LocalTitle>, resolver: LocalArtworkResolver?, onOpen: (LocalTitle) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, style = MaterialTheme.typography.titleLarge)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(titles, key = { it.key }) {
@@ -336,15 +421,13 @@ private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolv
 }
 
 @Composable
-private fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean) {
+internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean) {
     val listing = rememberStoreListing(tree, title)
     val local by produceState<Uri?>(null, resolver, title.key, wide) {
         value = if (wide) resolver?.findBackdrop(title) else resolver?.find(title)
     }
-    val image = catalogueArtwork(local, if (wide) listing?.backdrop else listing?.poster)
-    val colors = listOf(Color(0xFF395575), Color(0xFF624360), Color(0xFF315B58), Color(0xFF6D5140))
-    val color = colors[title.key.hashCode().ushr(1) % colors.size]
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(color, Ink))), contentAlignment = Alignment.Center) {
+    val image = catalogueArtwork(local, if (wide) listing?.backdrop?.ifBlank { listing.poster } else listing?.poster)
+    Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
         if (image == null) Text(title.title.take(1).uppercase(), style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
         else AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
@@ -363,6 +446,11 @@ private fun TitlePage(
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onHide: () -> Unit,
     onBack: () -> Unit,
+    otherTitles: List<LocalTitle>,
+    genres: Map<String, List<String>>,
+    indexedMedia: List<DiscoveredLocalMedia>,
+    resume: Map<String, PlaybackResumePoint>,
+    onRelated: (LocalTitle) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -388,7 +476,24 @@ private fun TitlePage(
             }
         }
     }
-    val listState = rememberLazyListState()
+    val listState = key(title.key) { rememberLazyListState() }
+    val playFile = remember(title, resume) {
+        LocalCatalogue.continueWatching(listOf(title), resume).firstOrNull()?.media ?: title.files.first()
+    }
+    val facts by produceState<LocalTrackFacts?>(null, tree, playFile, indexedMedia) {
+        value = null
+        value = readLocalTrackFacts(context.applicationContext, tree, playFile, indexedMedia)
+    }
+    val related = remember(title.key, otherTitles, genres) {
+        val tags = genres[title.key].orEmpty().toSet()
+        otherTitles.filter { entry -> genres[entry.key].orEmpty().any { it in tags } }
+            .sortedWith(compareByDescending<LocalTitle> { entry -> genres[entry.key].orEmpty().count { it in tags } }
+                .thenBy { it.title }.thenBy { it.key }).take(12)
+    }
+    var showCredits by rememberSaveable(title.key) { mutableStateOf(false) }
+    var showLanguages by rememberSaveable(title.key) { mutableStateOf(false) }
+    var detailMenu by remember(title.key) { mutableStateOf(false) }
+    val detailIme = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var trailerError by remember(title.key) { mutableStateOf(false) }
     val localEpisodes = remember(title.files) {
         title.files.mapNotNull { file ->
@@ -404,41 +509,29 @@ private fun TitlePage(
     }
     var requestedSeason by rememberSaveable(title.key) { mutableStateOf<Int?>(null) }
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
+    val openTrailer = {
+        val url = if (listing?.trailerId != null) {
+            Uri.parse("https://www.youtube.com/watch").buildUpon().appendQueryParameter("v", listing.trailerId).build()
+        } else {
+            Uri.parse("https://www.youtube.com/results").buildUpon()
+                .appendQueryParameter("search_query", "${title.title} ${title.year ?: ""} official trailer").build()
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url))
+        } catch (_: ActivityNotFoundException) {
+            trailerError = true
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 30.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
-            DetailHeader(tree, title, resolver, listing, listState, onBack, { onPlay(title.files.first()) }) {
-                val url = if (listing?.trailerId != null) {
-                    Uri.parse("https://www.youtube.com/watch").buildUpon().appendQueryParameter("v", listing.trailerId).build()
-                } else {
-                    Uri.parse("https://www.youtube.com/results").buildUpon()
-                        .appendQueryParameter("search_query", "${title.title} ${title.year ?: ""} official trailer").build()
-                }
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, url))
-                } catch (_: ActivityNotFoundException) {
-                    trailerError = true
-                }
-            }
-        }
-        if (trailerError) item { Text("No app can open YouTube.", color = Muted) }
-        listing?.let {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (it.genre.isNotBlank()) Text(it.genre, color = Muted)
-                    if (it.summary.isNotBlank()) Text(it.summary, style = MaterialTheme.typography.bodyLarge)
-                    Text("Cinemeta", color = Muted, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-        item {
-            TextButton(onClick = { showLookup = !showLookup }) {
-                Text(if (showLookup) "Close online lookup" else "Find artwork and details")
-            }
+            DetailHeader(tree, title, resolver, listing, listState, { onPlay(playFile) },
+                playFile.documentId in resume)
         }
         if (showLookup) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -484,7 +577,7 @@ private fun TitlePage(
         }
         item(key = "video-preview") {
             val frame by produceState<Uri?>(null, resolver, title.key) {
-                value = resolver?.findVideoFrame(title)
+                value = resolver?.findVideoFrame(title.copy(files = listOf(playFile)))
             }
             frame?.let { image ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -493,7 +586,7 @@ private fun TitlePage(
                         image,
                         "Frame from ${title.title}",
                         Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(title.files.first()) },
+                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(playFile) },
                         contentScale = ContentScale.Fit,
                     )
                 }
@@ -537,19 +630,129 @@ private fun TitlePage(
                 )
             }
         }
-        item { TextButton(onClick = { confirmHide = true }) { Text("Hide from library") } }
-        if (!listing?.cast.isNullOrEmpty()) item(key = "cast") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Cast", style = MaterialTheme.typography.titleLarge)
+        item(key = "trailers") {
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Trailers", style = MaterialTheme.typography.titleLarge)
+                Box(Modifier.fillMaxWidth(.72f).aspectRatio(16f / 9).clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = openTrailer)) {
+                    CinemaArt(tree, title, resolver, wide = true)
+                    Text(if (listing?.trailerId != null) "▶  Watch trailer" else "Find trailer on YouTube",
+                        Modifier.align(Alignment.BottomStart).background(Ink.copy(alpha = .82f)).padding(8.dp))
+                }
+                if (trailerError) Text("No app can open YouTube.", color = Muted)
+            }
+        }
+        if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", tree, related, resolver, onRelated) }
+        val credits = listing?.credits.orEmpty()
+        if (credits.isNotEmpty()) item(key = "cast") {
+            Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { showCredits = true }) { Text("Cast & Crew ›", style = MaterialTheme.typography.titleLarge) }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(listing?.cast.orEmpty().distinct()) { person ->
-                        Text(person, Modifier.background(Panel, Capsule).padding(horizontal = 16.dp, vertical = 12.dp))
-                    }
+                    items(credits) { credit -> CreditPortrait(credit) }
+                }
+                if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        if (!listing?.summary.isNullOrBlank()) item(key = "about") {
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("About", style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
+                    Text(title.title, style = MaterialTheme.typography.titleMedium)
+                    listing?.genre?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
+                    Text(listing?.summary.orEmpty(), Modifier.padding(top = 10.dp), color = Muted)
                 }
             }
         }
+        item(key = "information") {
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Information", style = MaterialTheme.typography.titleLarge)
+                DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
+                val runtime = facts?.runtimeMinutes?.let { minutes ->
+                    if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+                }
+                DetailFact("Run Time", runtime ?: listing?.runtime?.ifBlank { null })
+                DetailFact("Rated", "Unavailable")
+                DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
+                DetailFact("Subtitles available", when {
+                    facts == null -> "Checking…"
+                    facts?.subtitles?.isNotEmpty() == true -> "Yes"
+                    facts?.complete == true -> "None"
+                    else -> "Unavailable"
+                })
+                Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+                if (title.isSeries) Text(playFile.displayName, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val fallback = if (facts == null) "Checking…" else if (facts?.complete == true) "None" else "Unavailable"
+                DetailFact("Audio", facts?.audio?.joinToString()?.ifBlank { null } ?: fallback)
+                DetailFact("Subtitles", facts?.subtitles?.let(::summarizeSubtitles)?.ifBlank { null } ?: fallback)
+                if (facts?.subtitles?.isNotEmpty() == true) TextButton(onClick = { showLanguages = true }) { Text("All subtitle tracks") }
+            }
+        }
     }
-    if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Manage.", onHide) { confirmHide = false }
+    val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    Row(
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().background(if (pinned) Ink.copy(alpha = .96f) else Color.Transparent)
+            .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.lightweightLiquidGlass(Capsule, Panel)) {
+            PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
+        }
+        if (pinned) Text(title.title, Modifier.weight(1f).padding(horizontal = 14.dp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        else Spacer(Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { detailMenu = true }, modifier = Modifier.lightweightLiquidGlass(Capsule, Panel)) { Text("More") }
+            DropdownMenu(expanded = detailMenu, onDismissRequest = { detailMenu = false }) {
+                DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
+                    detailMenu = false
+                    showLookup = !showLookup
+                    if (showLookup) scope.launch { listState.animateScrollToItem(1) }
+                })
+                DropdownMenuItem(text = { Text("Hide from library") }, onClick = { detailMenu = false; confirmHide = true })
+            }
+        }
+    }
+    }
+    if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings.", onHide) { confirmHide = false }
+    if (showCredits || showLanguages) {
+        AlertDialog(
+            onDismissRequest = { showCredits = false; showLanguages = false },
+            title = { Text(if (showCredits) "Cast & Crew" else "Subtitle tracks") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (showCredits) items(listing?.credits.orEmpty()) { DetailFact(it.name, it.role) }
+                    else items(facts?.subtitles.orEmpty().size) { index ->
+                        DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCredits = false; showLanguages = false }) { Text("Done") } },
+        )
+    }
+}
+
+@Composable
+private fun DetailFact(label: String, value: String?) {
+    if (value.isNullOrBlank()) return
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Text(value, color = Muted, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun CreditPortrait(credit: TitleCredit) {
+    Column(Modifier.width(94.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(76.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
+            Text(credit.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) },
+                color = Muted, style = MaterialTheme.typography.titleLarge)
+            if (credit.portrait.isNotBlank()) AsyncImage(credit.portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Text(credit.name, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (credit.role.isNotBlank()) Text(credit.role, maxLines = 2, color = Muted,
+            style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
 }
 
 /*
@@ -563,9 +766,8 @@ private fun DetailHeader(
     resolver: LocalArtworkResolver?,
     listing: StoreListing?,
     state: LazyListState,
-    onBack: () -> Unit,
     onPlay: () -> Unit,
-    onTrailer: () -> Unit,
+    resume: Boolean,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -573,19 +775,15 @@ private fun DetailHeader(
         if (reduceMotion) reveal.snapTo(1f)
         else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
     }
-    var logoLoaded by remember(listing?.logo) { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().heightIn(min = 338.dp).clip(RoundedCornerShape(28.dp))) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 460.dp)) {
         Box(Modifier.matchParentSize().graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
             }
         }) { CinemaArt(tree, title, resolver, wide = true) }
         Box(Modifier.matchParentSize().background(
-            Brush.verticalGradient(listOf(Color(0x99212536), Color.Transparent, Color(0xF5090A10))),
+            Brush.verticalGradient(listOf(Color(0x88000000), Color.Transparent, Ink)),
         ))
-        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-            Text("Back to library", color = Color.White)
-        }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {
                 compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -595,27 +793,17 @@ private fun DetailHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val logo = listing?.logo?.takeIf { it.isNotBlank() }
-            Box(contentAlignment = Alignment.Center) {
-                if (logo != null) {
-                    AsyncImage(
-                        logo, if (logoLoaded) title.title else null,
-                        Modifier.fillMaxWidth(.75f).height(72.dp),
-                        contentScale = ContentScale.Fit,
-                        onSuccess = { logoLoaded = true },
-                        onError = { logoLoaded = false },
-                    )
-                }
-                if (!logoLoaded) Text(title.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            CinemaTitleMark(title.title, listing?.logo)
             Text(title.caption(), color = Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onPlay) { Text("Play") }
-                TextButton(
-                    onClick = onTrailer,
-                    modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
-                ) { Text(if (listing?.trailerId != null) "Watch trailer" else "Find trailer on YouTube", color = Color.White) }
+            Button(onClick = onPlay, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                Text(if (resume) "Resume" else "Play")
             }
+            var expanded by rememberSaveable(title.key) { mutableStateOf(false) }
+            listing?.summary?.takeIf(String::isNotBlank)?.let { summary ->
+                Text(summary, color = Muted, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                if (summary.length > 100) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Less" else "More about this title") }
+            }
+
         }
     }
 }
@@ -652,6 +840,7 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
 private fun LibrarySettings(
     folder: String,
     glass: Boolean,
+    profile: CinemaProfile,
     hidden: List<LocalTitle>,
     onScan: () -> Unit,
     onChooseFolder: () -> Unit,
@@ -662,12 +851,13 @@ private fun LibrarySettings(
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { TextButton(onClick = onBack) { Text("Back to library") } }
-        item { Text("Manage Library", style = MaterialTheme.typography.displaySmall) }
+        item { Text("Library Settings", style = MaterialTheme.typography.displaySmall) }
+        item { ProfileSettings(profile) }
         item { Text(folder, color = Muted)
             Text("Artwork and details are looked up automatically using title names and media type.", color = Muted) }
         item {

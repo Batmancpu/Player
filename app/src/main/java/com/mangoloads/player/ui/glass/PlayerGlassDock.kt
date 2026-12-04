@@ -44,10 +44,10 @@ internal fun PlayerGlassDock(
         tabBarContentModifier = {
             // Keep enough of the source artwork visible to read as glass while retaining a
             // darkened surface behind white navigation labels.
-            Modifier.liquidGlass(shape = shape, surfaceTint = Color(0xFF11141C).copy(alpha = .52f))
+            Modifier.liquidGlass(shape = shape, surfaceTint = Color(0xFF222224).copy(alpha = .25f))
         },
         colors = FloatingTabBarDefaults.colors(
-            backgroundColor = Color(0xFF171A22),
+            backgroundColor = Color(0xFF262629),
             // Keep the resting selection legible through the layered backdrop,
             // where the same fill appears softer than in the opaque fallback.
             indicatorColor = Color.White.copy(alpha = .28f),

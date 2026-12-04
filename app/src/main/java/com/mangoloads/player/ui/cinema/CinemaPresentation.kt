@@ -1,0 +1,256 @@
+package com.mangoloads.player.ui.cinema
+
+import android.content.Context
+import android.graphics.ImageDecoder
+import android.util.AtomicFile
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.mangoloads.player.ui.glass.LocalReduceMotion
+import com.mangoloads.player.ui.library.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+internal fun ScanIndicator(label: String?) {
+    val motion = !LocalReduceMotion.current
+    val phase = if (motion) {
+        val transition = rememberInfiniteTransition(label = "Scan progress")
+        transition.animateFloat(
+            0f, 12f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "Spokes",
+        ).value.toInt()
+    } else 0
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.semantics { contentDescription = label ?: "Scanning folder" },
+    ) {
+        Canvas(Modifier.size(28.dp)) {
+            for (index in 0 until 12) {
+                val angle = index * Math.PI / 6
+                val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                drawLine(
+                    Color.White.copy(alpha = .18f + .6f * ((index - phase + 12) % 12) / 11),
+                    center + direction * (size.minDimension * .24f),
+                    center + direction * (size.minDimension * .43f),
+                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                )
+            }
+        }
+        label?.let { Text(it, color = Color.LightGray) }
+    }
+}
+
+internal class CinemaProfile(context: Context) {
+    private val prefs = context.getSharedPreferences("player_profile", Context.MODE_PRIVATE)
+    val file = AtomicFile(context.filesDir.resolve("profile-avatar.jpg"))
+    var initials by mutableStateOf(prefs.getString("initials", "BR").orEmpty())
+        private set
+    var color by mutableIntStateOf(prefs.getInt("color", 0).coerceIn(0, 2))
+        private set
+    var revision by mutableLongStateOf(file.baseFile.lastModified())
+    fun updateInitials(value: String) {
+        initials = value.take(3)
+        prefs.edit().putString("initials", initials).apply()
+    }
+    fun updateColor(value: Int) {
+        color = value
+        prefs.edit().putInt("color", value).apply()
+    }
+}
+
+@Composable
+internal fun rememberCinemaProfile(): CinemaProfile {
+    val context = LocalContext.current.applicationContext
+    return remember(context) { CinemaProfile(context) }
+}
+
+private val ProfileColors = listOf(Color(0xFF304C70), Color(0xFF644158), Color(0xFF315A50))
+
+@Composable
+internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open settings", onClick = onOpen)
+            .semantics { contentDescription = "Open settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(39.dp).clip(CircleShape).background(ProfileColors[profile.color]), contentAlignment = Alignment.Center) {
+            if (profile.revision > 0) {
+                AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+private fun java.io.File.toUriForAvatar(revision: Long) =
+    android.net.Uri.fromFile(this).buildUpon().fragment(revision.toString()).build()
+
+@Composable
+internal fun ProfileSettings(profile: CinemaProfile) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            error = !withContext(Dispatchers.IO) {
+                runCatching {
+                    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                        val scale = (256f / maxOf(info.size.width, info.size.height)).coerceAtMost(1f)
+                        decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                    val output = profile.file.startWrite()
+                    try {
+                        check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output))
+                        profile.file.finishWrite(output)
+                    } catch (failure: Exception) {
+                        profile.file.failWrite(output)
+                        throw failure
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }.isSuccess
+            }
+            if (!error) profile.revision = profile.file.baseFile.lastModified()
+        }
+    }
+    Text("Profile", style = MaterialTheme.typography.titleLarge)
+    OutlinedTextField(profile.initials, profile::updateInitials, label = { Text("Initials") }, singleLine = true)
+    Row {
+        ProfileColors.indices.forEach { index ->
+            TextButton(onClick = { profile.updateColor(index) }) {
+                Text(listOf("Blue", "Plum", "Pine")[index])
+            }
+        }
+    }
+    TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Choose profile photo") }
+    if (profile.revision > 0) TextButton(onClick = {
+        profile.file.delete()
+        profile.revision = 0
+    }) { Text("Remove photo") }
+    if (error) Text("Could not open this photo.")
+}
+
+@Composable
+internal fun FeaturedPager(
+    tree: String,
+    titles: List<LocalTitle>,
+    resolver: LocalArtworkResolver?,
+    profile: CinemaProfile,
+    onSettings: () -> Unit,
+    onOpen: (LocalTitle) -> Unit,
+    resume: Map<String, DiscoveredLocalMedia>,
+    onPlay: (DiscoveredLocalMedia) -> Unit,
+) {
+    val state = rememberPagerState { titles.size }
+    val height = (LocalConfiguration.current.screenHeightDp * .76f).dp.coerceIn(340.dp, 700.dp)
+    Box(Modifier.fillMaxWidth()) {
+        HorizontalPager(state = state, key = { titles[it].key }) { page ->
+            val title = titles[page]
+            val listing = rememberStoreListing(tree, title)
+            Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
+                Box(Modifier.matchParentSize()) { CinemaArt(tree, title, resolver, wide = true) }
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = .55f),
+                    .33f to Color.Transparent,
+                    .58f to Color.Black.copy(alpha = .1f),
+                    1f to Color(0xFF1D1D1F),
+                )))
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 35.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    CinemaTitleMark(title.title, listing?.logo)
+                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "))
+                    Button(
+                        onClick = { (resume[title.key] ?: title.files.firstOrNull())?.let(onPlay) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    ) { Text(if (resume.containsKey(title.key)) "Resume" else "Play") }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Home", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall)
+            ProfileButton(profile, onSettings)
+        }
+        if (titles.size > 1) Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(titles.size) { page ->
+                Box(Modifier.size(if (state.currentPage == page) 15.dp else 5.dp, 5.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = if (page == state.currentPage) .9f else .36f)))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CinemaTitleMark(title: String, logo: String?) {
+    var loaded by remember(logo) { mutableStateOf(false) }
+    Box(contentAlignment = Alignment.Center) {
+        if (!logo.isNullOrBlank()) AsyncImage(
+            logo, if (loaded) title else null, Modifier.fillMaxWidth(.72f).height(68.dp),
+            contentScale = ContentScale.Fit, onSuccess = { loaded = true },
+        )
+        if (!loaded) Text(title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun BrowseGenres(
+    tree: String,
+    titles: List<LocalTitle>,
+    genres: Map<String, List<String>>,
+    resolver: LocalArtworkResolver?,
+    onSelect: (String) -> Unit,
+) {
+    val representatives = remember(titles, genres) {
+        buildMap { titles.forEach { title -> genres[title.key].orEmpty().forEach { putIfAbsent(it, title) } } }
+    }
+    if (representatives.isEmpty()) return
+    val columns = if (LocalDensity.current.fontScale > 1.3f || LocalConfiguration.current.screenWidthDp < 350) 2 else 3
+    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Browse", style = MaterialTheme.typography.titleLarge)
+        representatives.entries.sortedBy { it.key }.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (genre, title) ->
+                    Box(Modifier.weight(1f).aspectRatio(.76f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(genre) }) {
+                        CinemaArt(tree, title, resolver, wide = false)
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f)))))
+                        Text(genre, Modifier.align(Alignment.BottomStart).padding(7.dp), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}

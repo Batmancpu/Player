@@ -41,7 +41,7 @@ internal class LibrarySession(
     private var operation: Job? = null
     private var generation = 0L
 
-    fun select(tree: String?) {
+    fun select(tree: String?, scanOnLoad: Boolean = false) {
         if (tree == state.value.tree) return
         if (tree == null) {
             generation++
@@ -49,9 +49,10 @@ internal class LibrarySession(
             mutableState.value = LibrarySessionState()
             return
         }
-        launchOperation(LibrarySessionState(tree = tree, isLoading = true)) {
-            load(tree)
-        }
+        launchOperation(
+            LibrarySessionState(tree = tree, isLoading = true),
+            onSuccess = if (scanOnLoad) ::startScan else null,
+        ) { load(tree) }
     }
 
     fun startScan() {
@@ -86,12 +87,14 @@ internal class LibrarySession(
 
     private fun launchOperation(
         initial: LibrarySessionState,
+        onSuccess: (() -> Unit)? = null,
         action: suspend () -> List<DiscoveredLocalMedia>,
     ) {
         val ticket = ++generation
         operation?.cancel()
         mutableState.value = initial
         operation = scope.launch {
+            var succeeded = false
             try {
                 operationMutex.withLock {
                     currentCoroutineContext().ensureActive()
@@ -102,6 +105,7 @@ internal class LibrarySession(
                             media = results,
                             hasCompletedScan = initial.isScanning || state.value.hasCompletedScan,
                         )
+                        succeeded = true
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -118,6 +122,7 @@ internal class LibrarySession(
                     mutableState.value = state.value.copy(isLoading = false, isScanning = false, isMutating = false)
                 }
             }
+            if (succeeded && ticket == generation) onSuccess?.invoke()
         }
     }
 }

@@ -18,6 +18,21 @@ class LibrarySessionTest {
     private fun media(id: String) = listOf(DiscoveredLocalMedia(id, "$id.mp4", LocalMediaKind.VIDEO))
 
     @Test(timeout = 10_000)
+    fun selectingAFolderIndexesItWithoutASecondUserAction() = runBlocking {
+        val cache = CompletableDeferred<List<DiscoveredLocalMedia>>()
+        val scanned = media("movie")
+        var scans = 0
+        val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, _ -> })
+        session.select("fresh-folder", scanOnLoad = true)
+        assertTrue(session.state.value.isLoading)
+        assertEquals(0, scans)
+        cache.complete(emptyList())
+        val indexed = session.state.first { it.hasCompletedScan && !it.isScanning }
+        assertEquals(scanned, indexed.media)
+        assertEquals(1, scans)
+    }
+
+    @Test(timeout = 10_000)
     fun finishesCacheRestorationBeforeAcceptingScan() = runBlocking {
         val cache = CompletableDeferred<List<DiscoveredLocalMedia>>()
         val scanned = media("new")

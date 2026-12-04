@@ -20,7 +20,7 @@ import com.mangoloads.player.ui.glass.backdrop.effects.lens
 import com.mangoloads.player.ui.glass.backdrop.highlight.Highlight
 import com.mangoloads.player.ui.glass.isGlassSupported
 
-private val Rim = Brush.verticalGradient(listOf(Color(0xABFFFFFF), Color(0x24FFFFFF), Color(0x78FFFFFF)))
+private val Rim = Brush.verticalGradient(listOf(Color(0x46FFFFFF), Color(0x24FFFFFF), Color(0x30FFFFFF)))
 
 @Composable
 internal fun Modifier.cinemaGlass(
@@ -28,24 +28,24 @@ internal fun Modifier.cinemaGlass(
     enabled: Boolean,
     shape: CornerBasedShape = RoundedCornerShape(50),
 ): Modifier {
-    val solid = Color(0xFF272A38)
+    val solid = Color(0xFF29292C)
     if (!enabled || !isGlassSupported() || LocalReduceDynamicBlur.current) {
         return background(solid, shape).border(1.dp, Color(0x33FFFFFF), shape)
     }
     val scale = .5f
     val blurRadius = with(LocalDensity.current) { 12.dp.toPx() } * scale
     val lensSize = with(LocalDensity.current) { 16.dp.toPx() } * scale
-    val tint: DrawScope.() -> Unit = { drawRect(Color(0x70212C42)) }
+    val tint: DrawScope.() -> Unit = { drawRect(Color(0x30202022)) }
     return drawBackdrop(
         backdrop = source,
         shape = { shape },
         backdropScale = scale,
         effects = {
-            colorControls(saturation = 1.2f)
+            colorControls(saturation = 1f)
             blur(blurRadius)
             lens(refractionHeight = lensSize, refractionAmount = lensSize, depthEffect = true, chromaticAberration = false)
         },
-        highlight = { Highlight.Default.copy(alpha = .85f) },
+        highlight = { Highlight.Default.copy(alpha = .45f) },
         onDrawSurface = tint,
     ).border(1.dp, Rim, shape)
 }
