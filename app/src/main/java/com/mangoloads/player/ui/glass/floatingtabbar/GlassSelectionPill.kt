@@ -62,6 +62,7 @@ import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.mangoloads.player.ui.glass.backdrop.drawBackdrop
 import com.mangoloads.player.ui.glass.backdrop.effects.lens
 import com.mangoloads.player.ui.glass.backdrop.highlight.Highlight
+import com.mangoloads.player.ui.glass.backdrop.highlight.HighlightStyle
 import com.mangoloads.player.ui.glass.backdrop.shadow.InnerShadow
 import com.mangoloads.player.ui.glass.backdrop.shadow.Shadow
 import kotlinx.coroutines.CoroutineScope
@@ -513,6 +514,7 @@ internal fun GlassSelectionPill(
      * the row's own colours.
      */
     iconTint: Color = Color.Unspecified,
+    raisedAtRest: Boolean = false,
 ) {
     val page = LocalAppBackdrop.current
     val ind = LocalGlassIndicator.current
@@ -539,15 +541,15 @@ internal fun GlassSelectionPill(
     }
     Box(
         // Cross-fades into the blurred flat pill underneath as the blur returns.
-        modifier.graphicsLayer { alpha = 1f - motion.blurMix }.drawBackdrop(
+        modifier.graphicsLayer { alpha = if (raisedAtRest) 1f else 1f - motion.blurMix }.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     // Dari lengkung saat diam ke lengkung saat terangkat, tanpa lompatan
                     // ke pil datar yang mengambil alih sesudah mendarat.
-                    val restAmount = if (ind.restLens) PILL_LENS_AMOUNT.toPx() * ind.restRefraction else 0f
-                    val restHeight = if (ind.restLens) PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth else 0f
+                    val restAmount = if (raisedAtRest) 10.dp.toPx() else if (ind.restLens) PILL_LENS_AMOUNT.toPx() * ind.restRefraction else 0f
+                    val restHeight = if (raisedAtRest) 8.dp.toPx() else if (ind.restLens) PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth else 0f
                     val liftAmount = PILL_LENS_AMOUNT.toPx() * ind.liftRefraction
                     val liftHeight = PILL_LENS_HEIGHT.toPx() * ind.liftRefractionWidth
                     lens(
@@ -561,7 +563,11 @@ internal fun GlassSelectionPill(
             },
             highlight = {
                 val live = motion.material * rimOf(motion.glassPresence)
-                Highlight.Ambient.copy(
+                if (raisedAtRest) Highlight.Default.copy(
+                    width = 1.5.dp,
+                    alpha = .84f,
+                    style = HighlightStyle.Default(angle = 90f, falloff = 3f),
+                ) else Highlight.Ambient.copy(
                     width = 1.dp,
                     alpha = restBlend((REST_RIM_ALPHA * ind.rim).coerceIn(0f, 1f), live),
                 )

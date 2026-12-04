@@ -53,3 +53,9 @@ Source: [actions/checkout v6 credential persistence](https://github.com/actions/
 The user explicitly authorized TVmaze for automatic cast, crew and portraits. The app sends only the confirmed public IMDb series ID to the lookup endpoint, then queries public show cast/crew IDs. The portrait request goes to the documented static TVmaze image host. TVmaze metadata is CC BY-SA. Credit the source on the detail page and preserve the license for redistributed metadata. Portraits are linked provider media. Folder paths, video files, subtitles, audio facts and profile photos stay local. Cinemeta/MetaHub remain responsible for artwork and movie identification. Movie credits use verified names where available. Setup consists of selecting a folder.
 
 [TVmaze API and licensing](https://www.tvmaze.com/api#licensing)
+
+## 2026-12-04 · Keyless movie credit portraits
+
+Movie details request a film claim from Wikidata using the confirmed public IMDb ID. A unique exact claim is required. Actor and crew lookups use the film's exact Wikidata person IDs. A batched Wikimedia Commons image-info request obtains smaller portraits plus individual attribution details. Accept recognized permissive licenses and public domain images. Display credit text and link to the source file in Cast & Crew. Requests use only public IDs or Commons filenames, and the app retains Cinemeta names when additional credits are unavailable. Lookup is automatic when opening a matched movie, with cached results and an attempt cooldown.
+
+[Wikidata data access](https://www.wikidata.org/wiki/Help:Linked_Data_Interface) · [Commons image information](https://www.mediawiki.org/wiki/API:Imageinfo)

@@ -1092,6 +1092,8 @@ private fun SharedTransitionScope.ExpandedTabs(
         val x = position * tabStepPx + tabWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
     }
+    val raisedAtRest = LocalRaisedDockLens.current && glassPill
+    val raisedHeightPx = with(density) { 10.dp.toPx() }
     val showPill = selectedTabIndex >= 0 && tabWidthPx > 0f
     // Geser tepi depan lensa saat ditarik melewati ujung, searah tarikan (dibalik untuk RTL).
     val overShiftPx: () -> Float = {
@@ -1146,7 +1148,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     .then(tabBarContentModifier())
                     .padding(contentPadding)
             ) {
-                if (showPill && (!glassPill || pill.isFlat || pill.flatVisible)) {
+                if (showPill && !raisedAtRest && (!glassPill || pill.isFlat || pill.flatVisible)) {
                     FlatSelectionPill(
                         color = colors.indicatorColor,
                         barGlass = barGlass,
@@ -1369,20 +1371,24 @@ private fun SharedTransitionScope.ExpandedTabs(
             }
         }
 
-        if (glassPill && showPill && !pill.isFlat) {
+        if (glassPill && showPill && (raisedAtRest || !pill.isFlat)) {
             GlassSelectionPill(
                 motion = pill,
                 fillColor = colors.indicatorColor,
                 barGlass = barGlass,
                 tabRow = tabRow,
                 iconTint = colors.selectedContentColor,
+                raisedAtRest = raisedAtRest,
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(
                         center = {
                             pillCenterInRow(pill.position) + Offset(padLeftPx + overShiftPx(), padTopPx)
                         },
-                        size = { pill.liveSize(restSize, liftedSize) },
+                        size = {
+                            val live = pill.liveSize(restSize, liftedSize)
+                            if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
+                        },
                     ),
             )
         }
@@ -1759,3 +1765,5 @@ object FloatingTabBarDefaults {
         expandedElevation = expandedElevation,
     )
 }
+
+internal val LocalRaisedDockLens = androidx.compose.runtime.staticCompositionLocalOf { false }

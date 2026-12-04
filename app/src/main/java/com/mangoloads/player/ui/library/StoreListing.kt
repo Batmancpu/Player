@@ -29,6 +29,8 @@ internal data class StoreListing(
     val runtime: String,
     val countries: String,
     val tvMazeCredits: Boolean,
+    val wikidataCredits: Boolean,
+    val id: String,
 )
 
 private val TrailerId = Regex("[A-Za-z0-9_-]{11}")
@@ -53,22 +55,28 @@ internal fun readListing(row: JSONObject): StoreListing {
         released = row.optString("released"),
         runtime = row.optString("runtime"),
         countries = row.optString("countries"),
-        tvMazeCredits = row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
+        tvMazeCredits = row.optString("creditsSource") != "wikidata" &&
+            row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
+        wikidataCredits = row.optString("creditsSource") == "wikidata" && (row.optJSONArray("credits")?.length() ?: 0) > 0,
+        id = row.optString("id"),
         credits = buildList {
             val rows = row.optJSONArray("credits")
             for (index in 0 until (rows?.length() ?: 0)) {
                 val credit = rows?.optJSONObject(index) ?: continue
-                add(TitleCredit(credit.optString("name"), credit.optString("role"), credit.optString("portrait")))
+                add(TitleCredit(credit.optString("name"), credit.optString("role"), credit.optString("portrait"),
+                    credit.optString("portraitCredit"), credit.optString("portraitPage")))
             }
-            if (isEmpty()) {
-                for (index in 0 until (cast?.length() ?: 0)) {
-                    cast?.optString(index)?.takeIf(String::isNotBlank)?.let { add(TitleCredit(it, "", "")) }
-                }
-                for ((key, job) in listOf("director" to "Director", "writer" to "Writer")) {
-                    val names = row.optJSONArray(key) ?: continue
-                    for (index in 0 until names.length()) {
-                        names.optString(index).takeIf(String::isNotBlank)?.let { add(TitleCredit(it, job, "")) }
-                    }
+            val richerCast = filter { it.role !in setOf("Director", "Writer") }.map { searchWords(it.name) }.toSet()
+            for (index in 0 until (cast?.length() ?: 0)) {
+                val name = cast?.optString(index).orEmpty()
+                if (name.isNotBlank() && searchWords(name) !in richerCast) add(TitleCredit(name, "", ""))
+            }
+            val knownJobs = map { searchWords(it.name) to it.role }.toSet()
+            for ((key, job) in listOf("director" to "Director", "writer" to "Writer")) {
+                val names = row.optJSONArray(key) ?: continue
+                for (index in 0 until names.length()) {
+                    val name = names.optString(index)
+                    if (name.isNotBlank() && (searchWords(name) to job) !in knownJobs) add(TitleCredit(name, job, ""))
                 }
             }
         }.distinct(),
@@ -179,6 +187,32 @@ internal suspend fun saveListing(
         }
     }
     if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id)
+}
+
+internal suspend fun loadMovieCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
+    if (title.isSeries || !ListingId.matches(imdbId)) return
+    val prefs = preferences(context, tree)
+    val cached = prefs.getString(title.key, null) ?: return
+    val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
+    if (row.optString("id") != imdbId || row.has("credits")) return
+    val attempt = "movie-credits:${title.key}:$imdbId"
+    val now = System.currentTimeMillis()
+    if (now - prefs.getLong(attempt, 0L) < 43_200_000L) return
+    prefs.edit().putLong(attempt, now).apply()
+    val credits = try {
+        withContext(Dispatchers.IO) { fetchWikiFilmCredits(imdbId) }
+    } catch (_: java.io.IOException) {
+        return
+    } catch (_: org.json.JSONException) {
+        return
+    }
+    currentCoroutineContext().ensureActive()
+    if (credits.length() == 0) return
+    synchronized(prefs) {
+        if (prefs.getString(title.key, null) == cached) {
+            prefs.edit().putString(title.key, row.put("credits", credits).put("creditsSource", "wikidata").toString()).apply()
+        }
+    }
 }
 
 private val ProductionFetch: (String) -> JSONObject = ::fetchObject

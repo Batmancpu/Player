@@ -102,7 +102,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn("Glass preview", strings)
         self.assertIn("Liquid Glass effects", strings)
         self.assertIn("PlayerGlassDock(", library)
-        self.assertIn("copy(alpha = .25f)", dock)
+        self.assertIn("Modifier.cinemaGlass(LocalAppBackdrop.current", dock)
         self.assertIn("indicatorColor = Color.White.copy(alpha = .28f)", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 

@@ -3,7 +3,18 @@ package com.mangoloads.player.ui.cinema
 import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -155,6 +166,12 @@ internal fun CinemaLibrary(
     val backdrop = rememberLayerBackdrop()
     val dockScroll = rememberFloatingTabBarScrollConnection()
     val reduceMotion = rememberSystemReduceMotion()
+    val chooseTab: (CinemaTab) -> Unit = { destination ->
+        selection = null
+        history = arrayListOf()
+        tab = destination
+        dockScroll.expand()
+    }
     val capture = glass && isGlassSupported()
     BackHandler(title != null || settings || tab != CinemaTab.HOME) {
         when {
@@ -184,7 +201,7 @@ internal fun CinemaLibrary(
                     title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlay, {
                         onHide(title)
                         selection = null
-                    }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, { related ->
+                    }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, dockScroll, { related ->
                         history = ArrayList(history + title.key)
                         selection = related.key
                     }) }
@@ -340,28 +357,47 @@ internal fun CinemaLibrary(
                     }
                 }
             }
-            if (!ime && title != null && !settings) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            if (!ime && !settings) {
+                val edgeActions = dockScroll.isInline
+                AnimatedVisibility(
+                    visible = edgeActions,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                    enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(),
+                    exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(),
                 ) {
-                    TextButton(onClick = { selection = null; history = arrayListOf(); tab = CinemaTab.HOME },
-                        modifier = Modifier.cinemaGlass(backdrop, capture)) { Text("Home") }
-                    IconButton(onClick = { selection = null; history = arrayListOf(); tab = CinemaTab.SEARCH },
-                        modifier = Modifier.cinemaGlass(backdrop, capture)) {
-                        PlayerGlyphIcon(PlayerGlyph.SEARCH, "Search", tint = Color.White)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IconButton(onClick = { chooseTab(CinemaTab.HOME) },
+                            modifier = Modifier.animateEnterExit(
+                                enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { it },
+                                exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { it },
+                            ).size(52.dp).cinemaGlass(backdrop, capture)) {
+                            PlayerGlyphIcon(PlayerGlyph.HOME, "Home", tint = Color.White)
+                        }
+                        IconButton(onClick = { chooseTab(CinemaTab.SEARCH) },
+                            modifier = Modifier.animateEnterExit(
+                                enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { -it },
+                                exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { -it },
+                            ).size(52.dp).cinemaGlass(backdrop, capture)) {
+                            PlayerGlyphIcon(PlayerGlyph.SEARCH, "Search", tint = Color.White)
+                        }
                     }
                 }
-            }
-            if (!ime && title == null && !settings) {
-                PlayerGlassDock(
-                    selected = tab.ordinal,
-                    onSelected = { tab = CinemaTab.entries[it] },
-                    scrollConnection = dockScroll,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
-                )
+                AnimatedVisibility(
+                    visible = !edgeActions,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                    enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(),
+                    exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(),
+                ) {
+                    PlayerGlassDock(
+                        selected = tab.ordinal,
+                        onSelected = { chooseTab(CinemaTab.entries[it]) },
+                        scrollConnection = dockScroll,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -431,11 +467,20 @@ private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolv
 
 @Composable
 internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean) {
+    CinemaArtwork(title, rememberCinemaArtwork(tree, title, resolver, wide))
+}
+
+@Composable
+private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): Any? {
     val listing = rememberStoreListing(tree, title)
     val local by produceState<Uri?>(null, resolver, title.key, wide) {
         value = if (wide) resolver?.findBackdrop(title) else resolver?.find(title)
     }
-    val image = catalogueArtwork(local, if (wide) listing?.backdrop?.ifBlank { listing.poster } else listing?.poster)
+    return catalogueArtwork(local, if (wide) listing?.backdrop?.ifBlank { listing.poster } else listing?.poster)
+}
+
+@Composable
+private fun CinemaArtwork(title: LocalTitle, image: Any?) {
     var failed by remember(image) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
         if (image == null || failed) Text(title.title.take(1).uppercase(),
@@ -462,11 +507,15 @@ private fun TitlePage(
     genres: Map<String, List<String>>,
     indexedMedia: List<DiscoveredLocalMedia>,
     resume: Map<String, PlaybackResumePoint>,
+    dockScroll: FloatingTabBarScrollConnection,
     onRelated: (LocalTitle) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listing = rememberStoreListing(tree, title)
+    LaunchedEffect(tree, title.key, listing?.id) {
+        listing?.id?.let { loadMovieCredits(context.applicationContext, tree, title, it) }
+    }
     var onlineQuery by rememberSaveable(tree, title.key) { mutableStateOf(title.title) }
     var matches by remember(tree, title.key) { mutableStateOf(emptyList<ListingMatch>()) }
     var searching by remember(tree, title.key) { mutableStateOf(false) }
@@ -536,7 +585,7 @@ private fun TitlePage(
     }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().then(if (detailIme) Modifier.imePadding() else Modifier),
+        modifier = Modifier.fillMaxSize().nestedScroll(dockScroll).then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
         contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -663,6 +712,8 @@ private fun TitlePage(
                     items(credits) { credit -> CreditPortrait(credit) }
                 }
                 if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted, style = MaterialTheme.typography.labelSmall)
+                if (listing?.wikidataCredits == true) Text("Credits from Wikidata · Photo credits in Cast & Crew",
+                    color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (!listing?.summary.isNullOrBlank()) item(key = "about") {
@@ -702,19 +753,31 @@ private fun TitlePage(
         }
     }
     val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val headerProgress by animateFloatAsState(
+        if (pinned) 1f else 0f,
+        animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else tween(180),
+        label = "Detail toolbar",
+    )
+    val backdrop = LocalAppBackdrop.current
+    val useGlass = LocalLiquidGlassEnabled.current
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().background(if (pinned) Ink.copy(alpha = .96f) else Color.Transparent)
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().background(
+            Brush.verticalGradient(listOf(Ink.copy(alpha = headerProgress * .95f), Ink.copy(alpha = headerProgress * .77f), Color.Transparent)),
+        )
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.lightweightLiquidGlass(Capsule, Panel)) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).cinemaGlass(backdrop, useGlass)) {
             PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
         }
         if (pinned) Text(title.title, Modifier.weight(1f).padding(horizontal = 14.dp),
             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         else Spacer(Modifier.weight(1f))
         Box {
-            TextButton(onClick = { detailMenu = true }, modifier = Modifier.lightweightLiquidGlass(Capsule, Panel)) { Text("More") }
+            IconButton(onClick = { detailMenu = true }, modifier = Modifier.size(48.dp).cinemaGlass(backdrop, useGlass)
+                .semantics { contentDescription = "More" }) {
+                Text("•••", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
             DropdownMenu(expanded = detailMenu, onDismissRequest = { detailMenu = false }) {
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
                     detailMenu = false
@@ -733,7 +796,20 @@ private fun TitlePage(
             title = { Text(if (showCredits) "Cast & Crew" else "Subtitle tracks") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (showCredits) items(listing?.credits.orEmpty()) { DetailFact(it.name, it.role) }
+                    if (showCredits) items(listing?.credits.orEmpty()) { credit ->
+                        Column {
+                            DetailFact(credit.name, credit.role.ifBlank { "Cast" })
+                            if (credit.portraitCredit.isNotBlank() && credit.portraitPage.isNotBlank()) {
+                                TextButton(onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(credit.portraitPage)))
+                                    } catch (_: ActivityNotFoundException) {
+                                        // The attribution text remains readable without a browser.
+                                    }
+                                }) { Text(credit.portraitCredit) }
+                            }
+                        }
+                    }
                     else items(facts?.subtitles.orEmpty().size) { index ->
                         DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
                     }
@@ -788,14 +864,28 @@ private fun DetailHeader(
         if (reduceMotion) reveal.snapTo(1f)
         else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
     }
-    Box(Modifier.fillMaxWidth().heightIn(min = 460.dp)) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 460.dp).clipToBounds()) {
         Box(Modifier.matchParentSize().graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
             }
-        }) { CinemaArt(tree, title, resolver, wide = true) }
+        }) {
+            val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
+            CinemaArtwork(title, artwork)
+            if (isGlassSupported() && !LocalReduceDynamicBlur.current && LocalLiquidGlassEnabled.current && artwork != null) {
+                Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.verticalGradient(0f to Color.Transparent, .38f to Color.Transparent,
+                            .72f to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn)
+                    }.blur(20.dp)) {
+                    CinemaArtwork(title, artwork)
+                }
+            }
+        }
         Box(Modifier.matchParentSize().background(
-            Brush.verticalGradient(listOf(Color(0x88000000), Color.Transparent, Ink)),
+            Brush.verticalGradient(0f to Color.Black.copy(alpha = .48f), .29f to Color.Transparent,
+                .58f to Ink.copy(alpha = .18f), .85f to Ink.copy(alpha = .89f), 1f to Ink),
         ))
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {

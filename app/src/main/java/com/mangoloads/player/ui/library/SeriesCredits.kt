@@ -6,7 +6,13 @@ import java.io.IOException
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-internal data class TitleCredit(val name: String, val role: String, val portrait: String)
+internal data class TitleCredit(
+    val name: String,
+    val role: String,
+    val portrait: String,
+    val portraitCredit: String = "",
+    val portraitPage: String = "",
+)
 
 internal fun fetchSeriesCredits(imdbId: String): JSONArray {
     require(imdbId.matches(Regex("tt[0-9]+")))

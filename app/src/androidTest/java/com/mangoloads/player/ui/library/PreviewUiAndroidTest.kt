@@ -406,6 +406,23 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             captureSyntheticScreenshot("rebuilt-home")
+            assertTrue("Home scrolls with a real swipe", swipeLargestVerticalCatalogue(upward = true))
+            assertTrue("Collapsed navigation puts Home and Search on opposite edges", awaitCondition(5_000) {
+                val screen = activeScreenBounds()
+                val home = find { it.contentDescription?.toString() == "Home" && it.isClickable }
+                val search = find { it.contentDescription?.toString() == "Search" && it.isClickable }
+                home != null && search != null &&
+                    Rect().also(home::getBoundsInScreen).centerX() < screen.left + screen.width() / 4 &&
+                    Rect().also(search::getBoundsInScreen).centerX() > screen.right - screen.width() / 4 &&
+                    find { it.text?.toString() == "Shows" } == null
+            })
+            captureSyntheticScreenshot("rebuilt-home-edge-dock")
+            val viewport = activeScreenBounds()
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input swipe ${viewport.centerX()} ${viewport.top + viewport.height() / 5} " +
+                    "${viewport.centerX()} ${viewport.bottom - viewport.height() / 5} 280"),
+            ).use { it.readBytes() }
+            text("Shows")
             click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
             val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"

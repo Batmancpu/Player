@@ -52,3 +52,9 @@ Published after CI #272 passed the full Android and release pipeline. The APK co
 ## Current continuation note — 2026-11-29
 
 Commit `a55036d` adds the playback-speed popup as a small rounded Glass surface with a high-contrast solid fallback, selected-rate semantics and a synthetic screenshot. CI #316 compiled it and rendered all five speed options; the selected-state assertion was corrected in #317. CI #317 then stopped at Android-test compilation because an optional callback changed a trailing-lambda test call; its parameter order was fixed. CI #318–#320 repeatedly showed the playback chrome/popup could disappear after idle. A live Compose state guard alone did not fix it; the local repair derives visible chrome from `controlsVisible || speedMenuExpanded` and resets the hide grace period when the menu closes. A fresh CI run must validate this. Glass remains bounded to dock/player chrome and transient sheets; it is not Apple's proprietary renderer, and CPH2531 appearance/performance remain unverified.
+
+## 2026-12-04 · Refraction and dock polish
+
+Compared Kyant AndroidLiquidGlass 2.0.2 and Haze for the reference's refracting raised tab. Kyant's AGSL lens provides the required edge displacement. Its published 2.0.2 Android artifact requires compile SDK 37.2 and pulls Compose Foundation/UI 1.13.0, which require SDK 37.1. Build verification rejected these dependencies against the project's 37.0 toolchain. Ported the upstream centered-coordinate correction in its refraction and highlight shaders into the Android source renderer. Kept the app's half-resolution control captures, single-record page layer, and event-driven video snapshot path. The active dock keeps a resting lens with vertical highlights. Collapsed Home and Search are independent masked glass circles. Handset frame timing remains pending.
+
+[AndroidLiquidGlass releases](https://github.com/Kyant0/AndroidLiquidGlass/releases) · [Haze](https://github.com/chrisbanes/haze)

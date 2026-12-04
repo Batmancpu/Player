@@ -18,7 +18,7 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 **Target hardware:** OPPO Reno10 5G CPH2531 / Android 15 / Dimensity 7050 / **Mali-G68 MC4** / 8 GB / 2412×1080 AMOLED / up to **120 Hz**. Measure 60-Hz (~16.67-ms frame) baseline on real handset with Android Macrobenchmark FrameTimingMetric/Perfetto and Glass enabled/disabled; optional 120-Hz (~8.33-ms) stretch. **Never promise constant FPS without traces.** Use the user-authorized brrMusic Glass renderer and December 3 artist-page reuse only on bounded functional chrome; never Glass-blur every poster/video. Haze was removed in the 2026-11-22 integration. Real accessible slider with interactive Glass thumb, opaque/reduced-motion fallback, no native Android 17 backdrop on Android 15. Details and per-screen phase mapping are in the design spec.
 
-**Privacy:** one read-only local SAF tree. The user authorized automatic catalogue artwork and metadata lookup on December 3. Limit lookups to Cinemeta title metadata, matched MetaHub artwork, and the user-authorized keyless TVmaze credits and portraits for confirmed series IDs. Keep playback and subtitles local, disable backup and exclude analytics.
+**Privacy:** one read-only local SAF tree. The user authorized automatic catalogue artwork and metadata lookup on December 3. Limit lookups to Cinemeta title metadata, matched MetaHub artwork, keyless TVmaze credits and portraits for confirmed series IDs, and keyless Wikidata and Wikimedia Commons credits and licensed portraits for confirmed film IDs. Keep playback and subtitles local, disable backup and exclude analytics.
 
 **Legacy install chain and requested identity migration:** The user verified Obtainium updated legacy `com.batmancpu.player` from signed v0.1.51 to v0.1.53 in place. The user later explicitly requested new brand `brrPlayer` and applicationId `com.mangoloads.player`; this is a separate Android app, cannot update legacy Player in place, and does not inherit its Room data or SAF grant. Preserve the existing permanent release certificate and monotonically increasing `versionCode`.
 
@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+2026-12-04 — Ported Backdrop 2.0.2 shader fixes, added a resting lens and edge navigation, faded the title hero into the page, deduplicated Browse covers, preferred English audio and added keyless, attributed movie portraits. Verify Kotlin and Android release checks.
 
 2026-12-04 — CI 47267589024 published signed v0.1.392 from cda3ab0. All 54 Android, 86 JVM and 71 Python checks passed. Download verified against the existing certificate and package. Next check Reno10 physical rotation, IME and in-place upgrade.
 2026-12-04 — Corrected series and subtitle property references, added revision-aware track facts and an active playback rotation fixture. All 71 Python checks pass. Next complete corrected Android and release verification.

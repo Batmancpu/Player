@@ -249,6 +249,9 @@ class LocalPlaybackAndroidTest {
             }
 
             val player = checkNotNull(reference.get())
+            instrumentation.runOnMainSync {
+                assertEquals(listOf("en"), player.trackSelectionParameters.preferredAudioLanguages)
+            }
             val trackSnapshot = AtomicReference(mutableStateOf(androidx.media3.common.Tracks.EMPTY))
             val selectedTrackType = mutableStateOf(C.TRACK_TYPE_TEXT)
             val trackListener = object : Player.Listener {

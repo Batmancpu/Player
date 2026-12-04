@@ -279,6 +279,9 @@ internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs:
     return try {
         // NextLib requires attachment after construction but before the first item is prepared.
         decoderManager.attach(player)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage("en")
+            .build()
         player.subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(initialSubtitleDelayMs).toLong()
         LocalPlaybackEngine(player, decoderManager)
     } catch (failure: Throwable) {

@@ -233,9 +233,7 @@ internal fun BrowseGenres(
     resolver: LocalArtworkResolver?,
     onSelect: (String) -> Unit,
 ) {
-    val representatives = remember(titles, genres) {
-        buildMap { titles.forEach { title -> genres[title.key].orEmpty().forEach { putIfAbsent(it, title) } } }
-    }
+    val representatives = remember(titles, genres) { browseGenreCovers(titles, genres) }
     if (representatives.isEmpty()) return
     val columns = if (LocalDensity.current.fontScale > 1.3f || LocalConfiguration.current.screenWidthDp < 350) 2 else 3
     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -244,13 +242,27 @@ internal fun BrowseGenres(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (genre, title) ->
                     Box(Modifier.weight(1f).aspectRatio(.76f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(genre) }) {
-                        CinemaArt(tree, title, resolver, wide = false)
+                        if (title != null) CinemaArt(tree, title, resolver, wide = false)
+                        else Box(Modifier.matchParentSize().background(
+                            Brush.verticalGradient(listOf(Color(0xFF34363C), Color(0xFF222327))),
+                        ))
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f)))))
                         Text(genre, Modifier.align(Alignment.BottomStart).padding(7.dp), style = MaterialTheme.typography.titleSmall)
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+/** Each genre keeps its filter. When it has no unused cover, its tile is typographic. */
+internal fun browseGenreCovers(titles: List<LocalTitle>, genres: Map<String, List<String>>): Map<String, LocalTitle?> {
+    val usedTitles = mutableSetOf<Pair<List<String>, Int?>>()
+    return genres.values.flatten().distinct().sorted().associateWith { genre ->
+        titles.firstOrNull { title ->
+            genre in genres[title.key].orEmpty() &&
+                usedTitles.add(searchWords(title.title) to title.year)
         }
     }
 }

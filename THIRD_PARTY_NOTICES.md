@@ -35,3 +35,8 @@ No Apple SF Symbols, SF fonts, Apple logos, or proprietary artwork are bundled. 
 - Source: https://www.tvmaze.com/api
 - Metadata license: Creative Commons Attribution-ShareAlike 4.0, https://creativecommons.org/licenses/by-sa/4.0/
 - Player reformats public cast and crew fields for the detail page and attributes TVmaze there. Portrait URLs refer to provider media and are loaded as available.
+
+## Kyant renderer and Wikimedia portrait update
+
+- The vendored renderer includes the AndroidLiquidGlass 2.0.2 rounded-rectangle shader coordinate update under Apache 2.0. The project retains Player's Android-specific capture optimizations.
+- Wikidata structured film credits are CC0. Wikimedia Commons portraits retain their own file license. brrPlayer provides the creator credit and source file link in the credit list for loaded Commons portraits.
