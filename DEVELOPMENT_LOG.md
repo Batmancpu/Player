@@ -2319,3 +2319,6 @@ Browse retains each genre filter. A single film title/year is used for a single 
 
 ### Android renderer correction
 CI 47293585268 exposed a RenderThread stack overflow when the newly glass-backed detail toolbar sampled the root layer that included itself. The list is now the captured detail sibling, and the toolbar and dock sample that layer from outside it. Also moved the Browse scroll observer above the pull-to-refresh container with thresholds suited to shorter shelves, and placed the two edge action labels on the accessible button nodes. Verify the revised run through installation tests and signing.
+
+### Compact-screen gesture fixture
+The second run completed the series detail test without a rendering crash. Its separate Home gesture fixture started at y=548 on a 320×640 viewport, inside the floating dock, and therefore did not scroll. Use a real touch from 75% to 25% of the usable screen height so both ends stay in the catalogue. Run the signed gates again on this correction.

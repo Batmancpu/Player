@@ -415,20 +415,27 @@ class PreviewUiAndroidTest {
                     Rect().also(search::getBoundsInScreen).centerX() > screen.right - screen.width() / 4 &&
                     find { it.text?.toString() == "Shows" } == null
             }
+            val viewport = activeScreenBounds()
+            val x = viewport.left + viewport.width() / 3
+            fun swipeHome(upward: Boolean) {
+                val low = viewport.top + viewport.height() * 3 / 4
+                val high = viewport.top + viewport.height() / 4
+                val start = if (upward) low else high
+                val end = if (upward) high else low
+                ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input swipe $x $start $x $end 300"),
+                ).use { it.readBytes() }
+            }
             repeat(3) {
                 if (!dockAtEdges()) {
-                    swipeLargestVerticalCatalogue(upward = true)
+                    swipeHome(upward = true)
                     awaitCondition(800) { dockAtEdges() }
                 }
             }
-            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${activeWindowSummary()}",
-                awaitCondition(3_000) { dockAtEdges() })
+            val edgeActionsVisible = awaitCondition(3_000) { dockAtEdges() }
+            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
-            val viewport = activeScreenBounds()
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input swipe ${viewport.centerX()} ${viewport.top + viewport.height() / 5} " +
-                    "${viewport.centerX()} ${viewport.bottom - viewport.height() / 5} 280"),
-            ).use { it.readBytes() }
+            swipeHome(upward = false)
             text("Shows")
             click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
