@@ -2298,3 +2298,6 @@ Cinema now uses an artwork-led pager on a charcoal canvas, a source-backed navig
 
 ## 2026-12-04 · Compact playback and session rotation
 Player uses a narrow timeline and separately bounded transport controls, with audio, captions, speed, fit and episode actions in More. The production Activity handles orientation/size changes so the same Media3 instance, video view and current tracks remain attached as the phone turns. Playback follows the system rotation setting and provides a manual Rotate action. Library selection is saved during playback. The release workflow now accurately identifies keyless enrichment. Next: compile, exercise the Android UI and verify the signed artifact. Physical Reno10 rotation and frame pacing remain unverified.
+
+### Player regression test alignment
+Updated the existing synthetic playback overlay test to reach adjacent episodes, speed and fullscreen through the new More menu. It still checks video-surface accessibility and auto-hide suspension. Next run Android instrumentation.

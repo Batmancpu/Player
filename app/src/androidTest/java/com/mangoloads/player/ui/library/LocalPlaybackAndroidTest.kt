@@ -696,11 +696,15 @@ class LocalPlaybackAndroidTest {
             assertTrue("Compose transport should expose play/pause", awaitText("Pause", true))
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
             assertTrue("Compose transport should expose a forward seek", awaitText("Seek forward 10 seconds", true))
+            fun clickPlayerOption(label: String, description: Boolean = false) {
+                var node = awaitNode { if (description) it.contentDescription?.toString() == label else it.text?.toString() == label }
+                while (!node.isClickable && node.parent != null) node = checkNotNull(node.parent)
+                assertTrue("$label is clickable", node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            clickPlayerOption("Playback options", description = true)
             assertTrue("Recognized series playback exposes its previous episode", awaitText("Previous episode", true))
             assertTrue("Recognized series playback exposes its next episode", awaitText("Next episode", true))
-            var nextButton: AccessibilityNodeInfo? = awaitNode { it.contentDescription?.toString() == "Next episode" }
-            while (nextButton != null && !nextButton.isClickable) nextButton = nextButton.parent
-            assertTrue("Next episode is an accessible action", nextButton?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            clickPlayerOption("Next episode")
             assertEquals("next-episode", selectedAdjacentEpisode.get())
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
@@ -711,32 +715,17 @@ class LocalPlaybackAndroidTest {
             assertTrue("Video surface exposes an accessible tap action", videoSurface.isClickable)
             assertTrue("Activating the video surface restores player controls", videoSurface.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Touching the video restores the header", awaitText("Synthetic feature", true, 4_000))
-            val speedDescription = context.getString(
-                com.mangoloads.player.R.string.player_speed_accessibility,
-                "1×",
-            )
-            var speedControl = awaitNode { it.contentDescription?.toString() == speedDescription }
-            while (!speedControl.isClickable && speedControl.parent != null) speedControl = checkNotNull(speedControl.parent)
-            assertTrue("Playback speed menu opens accessibly", speedControl.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            clickPlayerOption("Playback options", description = true)
             assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
             captureSyntheticScreenshot("player-speed-menu-glass")
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
             assertEquals("Open speed menu suspends the transport auto-hide timer", true, controlsVisible.get())
-            var speedOption = awaitNode { it.text?.toString() == "1.25×" }
-            while (!speedOption.isClickable && speedOption.parent != null) speedOption = checkNotNull(speedOption.parent)
-            assertTrue("Playback speed can be selected after the idle interval", speedOption.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            clickPlayerOption("1.25×")
+            clickPlayerOption("Playback options", description = true)
             assertTrue("Full-screen action is reachable", awaitText("Full screen", true, 2_000))
-            fun findLabel(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-                if (current == null) return null
-                if (current.text?.toString() == "Full screen" || current.contentDescription?.toString() == "Full screen") return current
-                for (index in 0 until current.childCount) findLabel(current.getChild(index))?.let { return it }
-                return null
-            }
-            var button = findLabel(automation.rootInActiveWindow)
-            while (button != null && !button.isClickable) button = button.parent
-            assertTrue("Full-screen control can be activated", button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            clickPlayerOption("Full screen")
             assertTrue("Toggle enters full-screen state", fullScreen.value)
             assertTrue("Full-screen state changes after activating the player control", fullScreen.value)
         } finally {
