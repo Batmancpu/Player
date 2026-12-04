@@ -132,3 +132,6 @@ v0.1.392 is published from cda3ab09407548568c61ecf9ef23175c71518bdf. The signed 
 
 ### Glass and credits release
 v0.1.395 is signed and published from cf08bfefa048a8bd4206f6edfcc849121f326db0. Check real artwork under the dock and toolbar, scroll collapse/expand, first opening of matched film credits, and tagged English preference on a multilingual file. The clip/transition and edge buttons passed compact emulator tests. [CI](https://github.com/Batmancpu/Player/actions/runs/47298559579) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.395/brrPlayer-release-395.apk)
+
+### Published liquid engine
+brrPlayer v0.1.397 uses the pinned published Backdrop engine and keeps the playback transport out of the open menu. The new optical fixture and Android 15 playback checks passed. Download-verified permanent-signed ARM64 APK. Next check the clear material over real artwork and bright/dark playback on Reno10, including press, dock collapse and seek. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47348701081) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.397/brrPlayer-release-397.apk)

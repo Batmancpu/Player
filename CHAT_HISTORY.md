@@ -1130,3 +1130,5 @@ The user authorized the 17-batch design with folder selection as the entire setu
 CI 47267589024 completed successfully and published the signed redesign as brrPlayer v0.1.392. Verified public download and signing continuity with v0.1.390. The user can retain the same installed application identity. Real-device installation and motion/keyboard checks remain pending.
 
 The v0.1.395 polish release responds to the raised glass tab reference, dock edge behavior, abrupt detail transition, missing credit portraits, repeated Browse covers and English audio default. Emulator suite and signed release gates passed. The Backdrop source carries the 2.0.2 shader correction with local capture optimizations. Refer to DEVELOPMENT_LOG.md for checks and device gaps.
+
+Published v0.1.397 with Backdrop 2.0.2 as the renderer, clearer glass and spring interaction, plus playback-menu readability. Verified the signed APK and all release gates. The Reno10 hardware check is still pending.

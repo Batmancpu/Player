@@ -2331,3 +2331,6 @@ Replacing the vendored optical renderer with pinned Backdrop 2.0.2 required comp
 
 ### Release and menu readability
 Run 47309991901 passed 55 Android 15 tests including the new optical fixture, 87 JVM tests, 71 source checks and all signing gates. Downloaded v0.1.396 from 2d3c383 and verified permanent certificate continuity and 16 KiB alignment. APK SHA-256 5c03d3bc6860dbb2b6ff66910f467ce32b71cb7754a37697b077ceef97cbfb59, 21,042,084 bytes. The emulator capture showed unrelated transport text shining under the clear playback menu. Hide center transport controls and timeline while that menu is open and restore them on dismissal. Updated Android coverage. Verify and publish the corrected candidate.
+
+### Signed v0.1.397
+Published from 56441afe951f1bbc6c79b4e6d202d83e37974b45, workflow 47348701081. Passed 55 Android 15 instrumentation tests, 87 JVM tests, 71 source checks, optimized startup, Room schema, packaging, manifest and signing gates. Inspected the optical fixture and playback menu captures. The menu remains legible while the center transport and timeline are hidden. Downloaded and verified the ARM64 APK, versionCode 397 and minimum SDK 29. The certificate matches v0.1.395. Size 21,042,084 bytes. SHA-256 8f26331f4d3847fac9c6f74c09dc6ff22a7b1f204dd1a93b7321505a4e5da77c. Physical Reno10 optical appearance and frame pacing remain pending.

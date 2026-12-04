@@ -604,3 +604,5 @@ Baseline v0.1.390 previously published. The follow-up redesign includes a charco
 Signed v0.1.392 is now published and download-verified. Source cda3ab0, workflow 47267589024, 54 Android 15 tests plus all release gates. The existing package and permanent certificate match v0.1.390. The release stays arm64-v8a. See DEVELOPMENT_LOG.md for hashes and device checks.
 
 Current signed release is v0.1.395, from cf08bfe via run 47298559579. Matched movie credit photos use keyless Wikidata/Wikimedia Commons and retain individual attribution. The glass dock passed compact emulator swipe verification. Real Reno10 appearance and frame pacing await device measurement.
+
+Current signed release is v0.1.397 from 56441af, built and published by CI 47348701081. Active controls use the published Backdrop 2.0.2 engine with bounded source capture. The Android 15 emulator verified the optical fixture, navigation and playback-menu behavior. Physical device performance remains pending.
