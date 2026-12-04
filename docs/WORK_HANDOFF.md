@@ -123,3 +123,6 @@ Push the playback-selection cancellation follow-up plus AGENTS/development/hando
 ## Current next action — exact Room v6 snapshot
 
 The CI verifier now emits the generated `6.json` object between `ROOM_SCHEMA_6_JSON_BEGIN` and `ROOM_SCHEMA_6_JSON_END` after its structural checks. From the complete passing verification job, copy that JSON exactly, add `app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase/6.json`, and update `scripts/test_app_identity.py` to require schemas v1–v6. Do not hand-author the generated snapshot. Commit with AGENTS/development/handoff updates and rerun the complete suite. No APK until final integrated audit.
+
+## 2026-12-04 · Integrated redesign verification
+Run `python -m unittest discover -s scripts -q`, then Kotlin/Android checks and a single signed workflow on the final main head. Compare APK package, version and permanent certificate against v0.1.390. Inspect all instrument failures through the new Cinema route. Android's system keyboard owns its own background. The signed release is ARM64. Record the actual emulator or handset used for each verification.

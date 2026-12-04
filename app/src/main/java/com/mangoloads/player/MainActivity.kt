@@ -1,6 +1,8 @@
 package com.mangoloads.player
 
 import android.graphics.Color as AndroidColor
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -9,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -46,10 +49,17 @@ class MainActivity : ComponentActivity() {
 
         val libraryModel = ViewModelProvider(this)[LibraryViewModel::class.java]
         setContent {
-            var immersivePlayback by rememberSaveable { mutableStateOf(false) }
+            var immersivePlayback by rememberSaveable { mutableStateOf(true) }
 
+            val screens = rememberSaveableStateHolder()
             val playback by libraryModel.playback.collectAsState()
-            LaunchedEffect(playback.target?.uri) { immersivePlayback = false }
+            val inPlayback = playback.target != null
+            LaunchedEffect(inPlayback) { immersivePlayback = true }
+            DisposableEffect(inPlayback) {
+                val previousOrientation = requestedOrientation
+                if (inPlayback) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                onDispose { if (inPlayback) requestedOrientation = previousOrientation }
+            }
             DisposableEffect(playback.target?.uri, immersivePlayback) {
                 val controller = WindowInsetsControllerCompat(window, window.decorView)
                 if (playback.target != null && immersivePlayback) {
@@ -72,8 +82,16 @@ class MainActivity : ComponentActivity() {
                         onPlayAdjacentEpisode = libraryModel::playDocument,
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
+                        onRotate = {
+                            requestedOrientation = when (requestedOrientation) {
+                                ActivityInfo.SCREEN_ORIENTATION_FULL_USER ->
+                                    if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                            }
+                        },
                     )
-                    else -> Cinema(libraryModel)
+                    else -> screens.SaveableStateProvider("library") { Cinema(libraryModel) }
                 }
                 if (playback.loading) AlertDialog(
                     onDismissRequest = libraryModel::closePlayback,

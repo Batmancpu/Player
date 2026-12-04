@@ -328,7 +328,7 @@ jobs:
             echo "Git commit: ${GITHUB_SHA}"
             echo
             echo "This APK preserves the permanent brrPlayer package and signing certificate. The legacy com.batmancpu.player app remains separate; first use requires selecting one local folder."
-            echo "The library, adjacent artwork, video playback, captions, search and reversible title hiding run locally. No metadata provider, Internet permission, analytics, ads, cloud, backup, broad storage or original-media writes."
+            echo "Select one folder to index and play local media. Cinemeta, MetaHub and TVmaze supply available artwork and credits without account setup. Videos, captions, playback history and profile photos stay local."
             echo
             echo "APK SHA-256: ${hash}"
             echo "Certificate SHA-256: 4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF"
@@ -339,7 +339,7 @@ jobs:
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "brrPlayer ${tag} — Offline local library and player" \
+            --title "brrPlayer ${tag} — Local cinema library and player" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --latest \
             --target "${GITHUB_SHA}"

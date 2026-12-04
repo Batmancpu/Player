@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — Replaced full-width player plates with compact overlays and grouped secondary actions. Kept playback attached during in-session orientation changes. Next verify Kotlin, Android and the signed release.
 2026-12-04 — Rebuilt the phone catalogue, search, profile, folder scan and detail presentation. Added local track facts and fresh-folder automatic indexing. Local source verification pending integrated checks. Next verify the compact player and signed candidate.
 2026-12-04 — Added optional automatic TVmaze credits and portrait URLs by confirmed IMDb ID. Existing Cinemeta cache remains readable. Verified live Reacher endpoint structure; Android evidence pending. Next integrate detail and playback UI.
 

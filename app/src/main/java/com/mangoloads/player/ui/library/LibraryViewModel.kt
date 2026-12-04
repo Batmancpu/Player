@@ -161,6 +161,11 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                     getApplication(), selected.tree, selection.media.documentId, selection.media.displayName,
                     selection.media.parentDocumentId, siblings,
                 ).copy(
+                    displayTitle = when (val parsed = MediaNameParser.parse(selection.media.displayName)) {
+                        is ParsedMediaName.Movie -> parsed.title
+                        is ParsedMediaName.Episode -> "${parsed.title} · S${parsed.season} E${parsed.episode}"
+                        else -> selection.media.displayName.substringBeforeLast('.')
+                    },
                     previousEpisodeDocumentId = selection.neighbours.previousDocumentId,
                     nextEpisodeDocumentId = selection.neighbours.nextDocumentId,
                 )
@@ -221,7 +226,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun restoreFolder() = updateFolder { access.restore() }
-    fun connectFolder(tree: String) = updateFolder { access.connect(tree) }
+    fun connectFolder(tree: String) = updateFolder(scanOnLoad = true) { access.connect(tree) }
 
     /** Remove Player's cached index and read grant; original media stays untouched. */
     fun forgetFolder() {
@@ -257,7 +262,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
-    private fun updateFolder(action: suspend () -> LocalFolder?) {
+    private fun updateFolder(scanOnLoad: Boolean = false, action: suspend () -> LocalFolder?) {
         val previousTree = folder.value.folder?.tree
         val ticket = ++folderGeneration
         closePlayback()
@@ -277,7 +282,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                         clearTitleListings(getApplication(), previousTree)
                         LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
                     }
-                    session.select(selected?.tree)
+                    session.select(selected?.tree, scanOnLoad)
                     mutableFolder.value = FolderUiState(folder = selected, busy = false)
                 }
             } catch (cancelled: CancellationException) {

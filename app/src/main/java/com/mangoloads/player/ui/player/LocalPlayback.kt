@@ -42,6 +42,7 @@ internal data class LocalPlaybackTarget(
     val sidecarSubtitles: List<LocalPlaybackSubtitle> = emptyList(),
     val previousEpisodeDocumentId: String? = null,
     val nextEpisodeDocumentId: String? = null,
+    val displayTitle: String = label,
 )
 internal data class LocalPlaybackSubtitle(
     val documentId: String,
