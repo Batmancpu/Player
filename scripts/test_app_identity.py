@@ -19,7 +19,30 @@ class AppIdentityTest(unittest.TestCase):
         self.assertEqual("false", app.get("{http://schemas.android.com/apk/res/android}allowBackup"))
         self.assertEqual("@mipmap/ic_launcher", app.get("{http://schemas.android.com/apk/res/android}icon"))
         self.assertTrue((ROOT / "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").is_file())
-        self.assertTrue((ROOT / "app/src/main/res/drawable-nodpi/brrplayer_launcher_foreground.png").is_file())
+        res = ROOT / "app/src/main/res"
+        mark = (res / "drawable-nodpi/brrplayer_brand_mark.webp").read_bytes()
+        self.assertEqual(b"RIFF", mark[:4])
+        self.assertEqual(b"WEBPVP8X", mark[8:16])
+        self.assertEqual((256, 256), tuple(1 + int.from_bytes(mark[i:i+3], "little") for i in (24, 27)))
+        self.assertTrue(mark[20] & 0x10, "brand mark must retain transparency")
+        self.assertFalse((res / "drawable-nodpi/brrplayer_launcher_foreground.png").exists())
+        android = "{http://schemas.android.com/apk/res/android}"
+        foreground = ET.parse(res / "drawable/brrplayer_launcher_foreground.xml").getroot()
+        self.assertEqual("@drawable/brrplayer_brand_mark", foreground.get(android + "drawable"))
+        for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+            for qualifier in ("v26", "v33"):
+                icon = ET.parse(res / f"mipmap-anydpi-{qualifier}" / name).getroot()
+                self.assertEqual("@drawable/brrplayer_launcher_foreground", icon.find("foreground").get(android + "drawable"))
+                if qualifier == "v33":
+                    self.assertEqual("@drawable/brrplayer_icon_monochrome", icon.find("monochrome").get(android + "drawable"))
+        self.assertEqual("@mipmap/ic_launcher_round", app.get(android + "roundIcon"))
+        mono = ET.parse(res / "drawable/brrplayer_icon_monochrome.xml").getroot()
+        self.assertEqual("vector", mono.tag)
+        self.assertTrue(mono.findall(".//path"))
+        for variant in ("values", "values-night"):
+            palette = ET.parse(res / variant / "colors.xml").getroot()
+            self.assertIsNotNone(palette.find("color[@name='brrplayer_icon_background']"))
+        self.assertIn("brrplayer_brand_mark.webp", (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_release_optimization_is_enabled_and_benchmark_inherits_release(self):
         source = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
@@ -42,7 +65,9 @@ class AppIdentityTest(unittest.TestCase):
         theme = next(node for node in style.findall("style") if node.get("name") == "Theme.brrPlayer")
         items = {node.get("name").split(":")[-1]: node.text for node in theme.findall("item")}
         self.assertEqual("@drawable/brrplayer_splash_mark", items["windowSplashScreenAnimatedIcon"])
-        self.assertTrue((ROOT / "app/src/main/res/drawable/brrplayer_splash_mark.xml").is_file())
+        splash = ET.parse(ROOT / "app/src/main/res/drawable/brrplayer_splash_mark.xml").getroot()
+        self.assertEqual("@drawable/brrplayer_brand_mark", splash.get("{http://schemas.android.com/apk/res/android}drawable"))
+        self.assertEqual("@color/brrplayer_splash_background", items["windowSplashScreenBackground"])
 
     def test_display_name_and_room_schema_snapshots_are_migrated(self):
         strings = ET.parse(ROOT / "app/src/main/res/values/strings.xml").getroot()

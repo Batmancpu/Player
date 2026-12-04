@@ -152,6 +152,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.
 2026-12-04 — CI 47389043478 stopped on a missing first PixelCopy still and subsequent emulator disconnect. Bound capture retries, remove unused Settings/Files glass capture, and collect synthetic crash diagnostics. Re-run signed gates.
 2026-12-04 — Ported the brrMusic artwork pull, appearance editor and quieter glass. Added measured dock motion, read-only NFO and file management. Next run signed CI and check visual timing on Reno10.
 2026-12-04 — Published signed v0.1.397 from 56441af. Run 47348701081 passed 55 Android tests, 87 JVM tests, 71 source checks and release gates. Verified the APK and inspected the liquid menu and lens captures. Next check Reno10 motion and GPU frame pacing.

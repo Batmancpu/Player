@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-04 — Amber glass brand refresh
+
+2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.
+
+The runtime uses one compact shared WebP (Git blob 474cde3ce280a00291742f123e5a0452ae8c50a6), not separate per-density bitmaps. The v26 adaptive fallback remains; the v33 overrides supply a single-color vector. Startup uses the same art with mask-safe inset on the dark cinematic surface. The repo retains the old PNGs in `docs/branding/archive/`; the SVGs are simplified editable alternatives, not exact vector traces. Next: inspect CI on this commit and verify all mask variants on the actual Reno10.
+
 2026-12-04 — CI 47389043478 ran 58 Android tests until the emulator went offline. An earlier test observed a decoded frame without a PixelCopy still. Added three maximum event-driven attempts spaced 45 ms, disabled the unconsumed backdrop capture while Settings and Files are shown, and retained emulator/crash logs as synthetic CI diagnostics. The certificate and release manifest remain gated.
 
 2026-12-04 — Integrated visual-only, interruptible brrMusic artwork zoom on Home and Details. Replaced the independent dock swap with one spring driven by consumed vertical scroll. Ported the reference clear-glass defaults supported by Backdrop 2.0.2, resting indicator defaults, separate Search, searchable appearance settings and bounded appearance-only presets. Added indexed Files, local marks and multiple-edition browsing. Scoped NFO to validated movie/show siblings and required an unambiguous automatic identity. Artwork falls through local, remote and generated sources. Kotlin/Android test compilation and Android 15 signed CI are the verification gates.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The approved raster has a transparent exterior; keep the mark inside system masks. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/brrplayer_brand_mark"
+    android:inset="24%" />

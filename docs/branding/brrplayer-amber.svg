@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="brrPlayer amber clapperboard mark">
+  <defs><clipPath id="outline"><path d="M24 0H76Q100 0 100 24V76Q100 100 76 100H24Q0 100 0 76V24Q0 0 24 0Z"/></clipPath>
+    <linearGradient id="amber" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#FFD18A"/><stop offset=".43" stop-color="#E98123"/><stop offset="1" stop-color="#9E3C0B"/></linearGradient>
+    <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#F8F7F5"/><stop offset="1" stop-color="#C8CBD0"/></linearGradient>
+  </defs>
+  <g clip-path="url(#outline)">
+    <path fill="#171719" d="M0 0H100V32H0Z"/><path fill="url(#steel)" d="M-4 0H13L29 16L13 32H-4L12 16Z M31 0H48L64 16L48 32H31L47 16Z M66 0H83L99 16L83 32H66L82 16Z"/>
+    <path fill="url(#amber)" d="M0 33H100V100H0Z"/><path fill="#FFFFFF" opacity=".18" d="M0 55Q12 34 49 35H100V56Q77 75 0 88Z"/>
+  </g>
+</svg>

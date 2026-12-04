@@ -1,5 +1,10 @@
 # brrPlayer
 
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/brrplayer_brand_mark.webp" width="144" height="144" alt="brrPlayer amber glass clapperboard app icon">
+</p>
+
+
 
 <p align="center">
   <img src="docs/images/brrplayer-visual-concept.webp" alt="Original concept art for brrPlayer: luminous blue film frames and a translucent control floating above a dark cinematic surface" width="100%">
@@ -80,4 +85,4 @@ Implementation continues between checkpoints. A phone acceptance report is still
 - brrrBoard is consulted only for broad launcher-icon identity inspiration; no keyboard-app code or artwork is included.
 - [brrrBoard](https://github.com/Batmancpu/brrrBoard) — icon-design inspiration only; no keyboard UI, artwork or code is included.
 
-The launcher mark and banner are original generated assets. No Apple logo, SF Symbols artwork, Apple font or recognizable film poster is bundled.
+The amber glass launcher mark and banner are original generated assets. The launcher mark also appears on startup; simplified editable vector alternatives and archived artwork are documented in [brand assets](docs/branding/README.md). No Apple logo, SF Symbols artwork, Apple font or recognizable film poster is bundled.
