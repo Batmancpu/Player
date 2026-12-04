@@ -726,6 +726,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-speed-menu-glass")
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
+            assertTrue("Transport hides while the glass menu is open", awaitText("Seek forward 10 seconds", false, 2_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
             assertEquals("Open speed menu suspends the transport auto-hide timer", true, controlsVisible.get())
             clickPlayerOption("1.25×")

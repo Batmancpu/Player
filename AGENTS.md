@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — CI 47309991901 published verified v0.1.396. Hid player transport while its clear menu is open after the emulator capture showed conflicting text. Verify the follow-up release.
 2026-12-04 — Switched active glass controls to the published Backdrop 2.0.2 engine on compile SDK 37.2. Integrated clearer optics, existing spring motion, animated menus and screen-aligned bounded video capture. Next verify Android and signed release.
 2026-12-04 — Published signed v0.1.395 from cf08bfe. CI 47298559579 passed all 54 Android, 87 JVM and 71 Python tests plus release gates. Verified the download and permanent signer. Next collect Reno10 display and frame-time evidence.
 2026-12-04 — Moved the compact-screen swipe regression above the dock. CI 47295729690 confirmed the detail no longer crashes. Next rerun signed gates.

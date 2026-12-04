@@ -363,7 +363,7 @@ internal fun LocalPlayerScreen(
                     }
                 }
             }
-            AnimatedVisibility(visible = playerChromeVisible && !error, modifier = Modifier.align(Alignment.Center),
+            AnimatedVisibility(visible = playerChromeVisible && !error && !speedMenuExpanded, modifier = Modifier.align(Alignment.Center),
                 enter = fadeIn() + scaleIn(initialScale = if (reduceMotion) 1f else .94f),
                 exit = fadeOut() + scaleOut(targetScale = if (reduceMotion) 1f else .97f)) {
                 val active = playRequested && playbackState != Player.STATE_ENDED
@@ -396,7 +396,7 @@ internal fun LocalPlayerScreen(
                 }
             }
             AnimatedVisibility(
-                visible = playerChromeVisible,
+                visible = playerChromeVisible && !speedMenuExpanded,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 enter = fadeIn() + slideInVertically { it / 6 },
                 exit = fadeOut() + slideOutVertically { it / 6 },
