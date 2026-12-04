@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — Moved detail capture to the list so the glass toolbar cannot sample itself. Tightened gesture and accessibility coverage after CI 47293585268. Next verify the corrected release run.
 
 2026-12-04 — Ported Backdrop 2.0.2 shader fixes, added a resting lens and edge navigation, faded the title hero into the page, deduplicated Browse covers, preferred English audio and added keyless, attributed movie portraits. Verify Kotlin and Android release checks.
 

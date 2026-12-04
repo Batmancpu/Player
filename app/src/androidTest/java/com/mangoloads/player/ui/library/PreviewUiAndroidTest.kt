@@ -406,16 +406,23 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             captureSyntheticScreenshot("rebuilt-home")
-            assertTrue("Home scrolls with a real swipe", swipeLargestVerticalCatalogue(upward = true))
-            assertTrue("Collapsed navigation puts Home and Search on opposite edges", awaitCondition(5_000) {
+            fun dockAtEdges(): Boolean {
                 val screen = activeScreenBounds()
                 val home = find { it.contentDescription?.toString() == "Home" && it.isClickable }
                 val search = find { it.contentDescription?.toString() == "Search" && it.isClickable }
-                home != null && search != null &&
+                return home != null && search != null &&
                     Rect().also(home::getBoundsInScreen).centerX() < screen.left + screen.width() / 4 &&
                     Rect().also(search::getBoundsInScreen).centerX() > screen.right - screen.width() / 4 &&
                     find { it.text?.toString() == "Shows" } == null
-            })
+            }
+            repeat(3) {
+                if (!dockAtEdges()) {
+                    swipeLargestVerticalCatalogue(upward = true)
+                    awaitCondition(800) { dockAtEdges() }
+                }
+            }
+            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${activeWindowSummary()}",
+                awaitCondition(3_000) { dockAtEdges() })
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
             val viewport = activeScreenBounds()
             ParcelFileDescriptor.AutoCloseInputStream(

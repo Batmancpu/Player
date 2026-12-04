@@ -164,7 +164,7 @@ internal fun CinemaLibrary(
     }
     val screenStates = rememberSaveableStateHolder()
     val backdrop = rememberLayerBackdrop()
-    val dockScroll = rememberFloatingTabBarScrollConnection()
+    val dockScroll = rememberFloatingTabBarScrollConnection(scrollThreshold = 28.dp, expandThreshold = 36.dp)
     val reduceMotion = rememberSystemReduceMotion()
     val chooseTab: (CinemaTab) -> Unit = { destination ->
         selection = null
@@ -190,7 +190,7 @@ internal fun CinemaLibrary(
         Box(Modifier.fillMaxSize().background(Ink)) {
             Column(
                 Modifier.fillMaxSize()
-                    .then(if (capture) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .then(if (capture && title == null) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(Ink),
             ) {
                 when {
@@ -201,7 +201,7 @@ internal fun CinemaLibrary(
                     title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlay, {
                         onHide(title)
                         selection = null
-                    }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, dockScroll, { related ->
+                    }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, dockScroll, backdrop, { related ->
                         history = ArrayList(history + title.key)
                         selection = related.key
                     }) }
@@ -236,13 +236,13 @@ internal fun CinemaLibrary(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 if (showInitialProgress) ScanIndicator("Scanning folder…")
                             }
-                        } else Box(Modifier.fillMaxSize().then(
+                        } else Box(Modifier.fillMaxSize().nestedScroll(dockScroll).then(
                             if (home) Modifier.pullToRefresh(
                                 isRefreshing = loading, state = refresh, onRefresh = { if (!loading) onScan() },
                             ) else Modifier,
                         )) {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().nestedScroll(dockScroll),
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
@@ -373,15 +373,17 @@ internal fun CinemaLibrary(
                             modifier = Modifier.animateEnterExit(
                                 enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { it },
                                 exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { it },
-                            ).size(52.dp).cinemaGlass(backdrop, capture)) {
-                            PlayerGlyphIcon(PlayerGlyph.HOME, "Home", tint = Color.White)
+                            ).size(52.dp).cinemaGlass(backdrop, capture)
+                                .semantics { contentDescription = "Home" }) {
+                            PlayerGlyphIcon(PlayerGlyph.HOME, null, tint = Color.White)
                         }
                         IconButton(onClick = { chooseTab(CinemaTab.SEARCH) },
                             modifier = Modifier.animateEnterExit(
                                 enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else slideInHorizontally { -it },
                                 exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else slideOutHorizontally { -it },
-                            ).size(52.dp).cinemaGlass(backdrop, capture)) {
-                            PlayerGlyphIcon(PlayerGlyph.SEARCH, "Search", tint = Color.White)
+                            ).size(52.dp).cinemaGlass(backdrop, capture)
+                                .semantics { contentDescription = "Search" }) {
+                            PlayerGlyphIcon(PlayerGlyph.SEARCH, null, tint = Color.White)
                         }
                     }
                 }
@@ -508,6 +510,7 @@ private fun TitlePage(
     indexedMedia: List<DiscoveredLocalMedia>,
     resume: Map<String, PlaybackResumePoint>,
     dockScroll: FloatingTabBarScrollConnection,
+    backdrop: LayerBackdrop,
     onRelated: (LocalTitle) -> Unit,
 ) {
     val context = LocalContext.current
@@ -583,9 +586,13 @@ private fun TitlePage(
             trailerError = true
         }
     }
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().nestedScroll(dockScroll).then(if (detailIme) Modifier.imePadding() else Modifier),
+        modifier = Modifier.fillMaxSize().nestedScroll(dockScroll)
+            .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
+            .background(Ink)
+            .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
         contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -758,8 +765,6 @@ private fun TitlePage(
         animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else tween(180),
         label = "Detail toolbar",
     )
-    val backdrop = LocalAppBackdrop.current
-    val useGlass = LocalLiquidGlassEnabled.current
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().background(
             Brush.verticalGradient(listOf(Ink.copy(alpha = headerProgress * .95f), Ink.copy(alpha = headerProgress * .77f), Color.Transparent)),
