@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-04 — CI 47389043478 stopped on a missing first PixelCopy still and subsequent emulator disconnect. Bound capture retries, remove unused Settings/Files glass capture, and collect synthetic crash diagnostics. Re-run signed gates.
 2026-12-04 — Ported the brrMusic artwork pull, appearance editor and quieter glass. Added measured dock motion, read-only NFO and file management. Next run signed CI and check visual timing on Reno10.
 2026-12-04 — Published signed v0.1.397 from 56441af. Run 47348701081 passed 55 Android tests, 87 JVM tests, 71 source checks and release gates. Verified the APK and inspected the liquid menu and lens captures. Next check Reno10 motion and GPU frame pacing.
 2026-12-04 — CI 47309991901 published verified v0.1.396. Hid player transport while its clear menu is open after the emulator capture showed conflicting text. Verify the follow-up release.

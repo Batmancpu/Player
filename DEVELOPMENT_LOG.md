@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-04 — CI 47389043478 ran 58 Android tests until the emulator went offline. An earlier test observed a decoded frame without a PixelCopy still. Added three maximum event-driven attempts spaced 45 ms, disabled the unconsumed backdrop capture while Settings and Files are shown, and retained emulator/crash logs as synthetic CI diagnostics. The certificate and release manifest remain gated.
+
 2026-12-04 — Integrated visual-only, interruptible brrMusic artwork zoom on Home and Details. Replaced the independent dock swap with one spring driven by consumed vertical scroll. Ported the reference clear-glass defaults supported by Backdrop 2.0.2, resting indicator defaults, separate Search, searchable appearance settings and bounded appearance-only presets. Added indexed Files, local marks and multiple-edition browsing. Scoped NFO to validated movie/show siblings and required an unambiguous automatic identity. Artwork falls through local, remote and generated sources. Kotlin/Android test compilation and Android 15 signed CI are the verification gates.
 
 2026-12-04 — Signed v0.1.388 includes brrMusic-derived navigation, the artist-inspired title reveal and the season picker. Added real touch handling and scrolling to track selection, visible buffering, and correct pause/replay transport behavior. The Android test now physically taps the subtitle row. Reviewed LibVLC 3.7.8 as a candidate behind the existing skin. Next verify Android and ship one signed run.

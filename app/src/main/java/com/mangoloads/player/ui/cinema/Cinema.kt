@@ -199,7 +199,7 @@ internal fun CinemaLibrary(
         Box(Modifier.fillMaxSize().background(Ink)) {
             Column(
                 Modifier.fillMaxSize()
-                    .then(if (capture && title == null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .then(if (capture && title == null && !settings && !showFiles) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(Ink),
             ) {
                 when {
@@ -591,7 +591,7 @@ private fun TitlePage(
             trailerError = true
         }
     }
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     Box(Modifier.fillMaxSize()) {
     LazyColumn(

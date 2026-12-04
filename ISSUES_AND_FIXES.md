@@ -1,3 +1,7 @@
+## 2026-12-04 — First local video still unavailable and Android runner disconnected
+
+Run 47389043478 reached the Android 15 suite. The H.264 path decoded a first frame but returned a null PixelCopy still. Later, the emulator disconnected during the Cinema UI test. SurfaceFlinger latching after the decoder callback is a plausible cause of the first failure. The disconnect cause is unconfirmed. Video capture now retries within one bounded interaction. CI collects emulator and crash logs before reporting the signed gate.
+
 ## 2026-12-04 — Legacy top pull, dock switch and ambiguous yearless matches
 
 - v0.1.397 used a scan gesture on Home, platform stretch on title pages and separate dock animations. The production Compose routes now run a visual-only brrMusic spring and one dock transition based on actual consumed vertical scroll. Android instrumentation covers both gestures. Recheck optical and motion timing on Reno10.

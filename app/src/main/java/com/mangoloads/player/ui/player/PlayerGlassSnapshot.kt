@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.IntSize
 import com.mangoloads.player.ui.glass.backdrop.backdrops.BackdropFrame
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -22,6 +23,18 @@ import kotlin.coroutines.resume
  */
 @RequiresApi(Build.VERSION_CODES.O)
 internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): BackdropFrame? {
+    // Media3 can report its first decoded frame just before SurfaceFlinger latches it.
+    // These retries belong to the same interaction and stop after the first visible still.
+    repeat(3) { attempt ->
+        if (attempt > 0) delay(45)
+        copyLatchedFrame(surface)?.let { return it }
+        if (!surface.isAttachedToWindow) return null
+    }
+    return null
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+private suspend fun copyLatchedFrame(surface: SurfaceView): BackdropFrame? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || surface.width <= 0 ||
         surface.height <= 0 || !surface.holder.surface.isValid
     ) return null

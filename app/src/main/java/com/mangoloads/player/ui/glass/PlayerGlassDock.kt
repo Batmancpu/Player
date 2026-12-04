@@ -90,7 +90,7 @@ internal fun PlayerGlassDock(
                         else -> Color.White
                     }
                     Box(Modifier.onGloballyPositioned {
-                        if (endpoint) reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
+                        if (endpoint && showEndpoints.value) reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
                     }) { PlayerGlyphIcon(icons[index], label, size = 19.dp, tint = tint) }
                 }
                 val select = { if (showEndpoints.value) currentSelect.value(index) }

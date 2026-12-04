@@ -419,7 +419,11 @@ jobs:
           bash scripts/smoke_minified_app.sh app/build/outputs/apk/benchmark/app-benchmark.apk
       - name: Collect synthetic interface screenshots
         if: always()
-        run: adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+        run: |
+          adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+          timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
+          tail -100 "$RUNNER_TEMP/player-emulator.log" || true
+          cat "$RUNNER_TEMP/player-crash.log"
       - name: Upload synthetic test results
         if: always()
         uses: actions/upload-artifact@v7
