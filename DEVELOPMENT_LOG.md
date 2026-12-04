@@ -2322,3 +2322,6 @@ CI 47293585268 exposed a RenderThread stack overflow when the newly glass-backed
 
 ### Compact-screen gesture fixture
 The second run completed the series detail test without a rendering crash. Its separate Home gesture fixture started at y=548 on a 320×640 viewport, inside the floating dock, and therefore did not scroll. Use a real touch from 75% to 25% of the usable screen height so both ends stay in the catalogue. Run the signed gates again on this correction.
+
+### Signed v0.1.395
+CI 47298559579 passed 54 Android tests, including a real drag into the edge dock and reverse gesture, the movie and series detail routes, and English audio preference. The source passed 87 JVM and 71 Python checks. Native packaging, Room v1–v6, privacy checks, optimized startup and signing/publication passed. Downloaded APK is 20,992,836 bytes (SHA-256 2f3cbb491a1a0f100d28893c6dd64257972163be87c58a0446729608af3afbe4), com.mangoloads.player arm64-v8a. Version 395 retains the permanent certificate verified on v392. Live lead-cast thumbnails for Bugonia and Aashiqui 2 returned valid JPEGs. Reviewed the 320×640 emulator screenshots. Reno10 visual finish and frame pacing await physical measurements.

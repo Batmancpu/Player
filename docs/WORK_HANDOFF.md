@@ -129,3 +129,6 @@ Run `python -m unittest discover -s scripts -q`, then Kotlin/Android checks and 
 
 ### Signed result
 v0.1.392 is published from cda3ab09407548568c61ecf9ef23175c71518bdf. The signed package/ABI/certificate and higher version were checked against the v0.1.390 download. Android 15 fixtures verify local playback and rotation. Next check actual Reno10 install over 390, folder grant and resume continuity, IME translucency, and Glass frame timing. [CI](https://github.com/Batmancpu/Player/actions/runs/47267589024) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.392/brrPlayer-release-392.apk)
+
+### Glass and credits release
+v0.1.395 is signed and published from cf08bfefa048a8bd4206f6edfcc849121f326db0. Check real artwork under the dock and toolbar, scroll collapse/expand, first opening of matched film credits, and tagged English preference on a multilingual file. The clip/transition and edge buttons passed compact emulator tests. [CI](https://github.com/Batmancpu/Player/actions/runs/47298559579) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.395/brrPlayer-release-395.apk)
