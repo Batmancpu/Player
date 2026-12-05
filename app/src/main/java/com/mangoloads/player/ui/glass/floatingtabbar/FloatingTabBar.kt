@@ -769,9 +769,6 @@ private fun SharedTransitionScope.StandaloneTabBody(
     modifier: Modifier,
 ) {
     val reduceAnimation = LocalReduceMotion.current
-    val reduceDynamicBlur = LocalReduceDynamicBlur.current
-    val glassPill = isGlassSupported() && !reduceDynamicBlur &&
-        com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled.current
     val coroutineScope = rememberCoroutineScope()
     // Slower and softer than the tab pill: a Search tap lifts, holds and settles
     // over a longer, rounder spring rather than a quick pop.
@@ -779,8 +776,6 @@ private fun SharedTransitionScope.StandaloneTabBody(
     val glassIndicator = LocalGlassIndicator.current
     pill.reduceMotion = reduceAnimation
     pill.squashScale = glassIndicator.squash
-    val barGlass = rememberLayerBackdrop()
-    val iconLayer = rememberLayerBackdrop()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressedAt = remember { LongArray(1) }
@@ -797,15 +792,6 @@ private fun SharedTransitionScope.StandaloneTabBody(
         }
     }
 
-    var boxSize by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalDensity.current
-    val insetPx = with(density) { PILL_INSET.toPx() }
-    val growPx = with(density) { PILL_GROW_HEIGHT.toPx() } * glassIndicator.lift
-    val w = boxSize.width.toFloat()
-    val h = boxSize.height.toFloat()
-    val restSize = Size((w - 2f * insetPx).coerceAtLeast(1f), (h - 2f * insetPx).coerceAtLeast(1f))
-    val liftedSize = Size(w + growPx, h + growPx)
-
     Box(
         modifier = modifier
             .sharedElement(
@@ -819,35 +805,24 @@ private fun SharedTransitionScope.StandaloneTabBody(
                 scaleX = 1f + STANDALONE_SWELL * swell
                 scaleY = 1f + STANDALONE_SWELL * swell
             }
-            .onSizeChanged { boxSize = it }
     ) {
-        CompositionLocalProvider(LocalGlassExport provides barGlass) {
-            Tab(
-                icon = {
-                    Box(Modifier.layerBackdrop(iconLayer)) { standaloneTab.icon() }
-                },
-                title = standaloneTab.title,
-                isInline = isInline,
-                isStandalone = true,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .shadow(
-                        shape = shapes.standaloneTabShape,
-                        elevation = elevation
-                    )
-                    .background(
-                        color = colors.backgroundColor,
-                        shape = shapes.standaloneTabShape
-                    )
-                    .clip(shapes.standaloneTabShape)
-                    .then(tabBarContentModifier())
-                    .clickable(
-                        onClick = standaloneTab.onClick,
-                        indication = standaloneTab.indication?.invoke(),
-                        interactionSource = interactionSource
-                    )
-            )
-        }
+        Tab(
+            icon = standaloneTab.icon,
+            title = standaloneTab.title,
+            isInline = isInline,
+            isStandalone = true,
+            modifier = Modifier
+                .fillMaxSize()
+                .shadow(shape = shapes.standaloneTabShape, elevation = elevation)
+                .background(color = colors.backgroundColor, shape = shapes.standaloneTabShape)
+                .clip(shapes.standaloneTabShape)
+                .then(tabBarContentModifier())
+                .clickable(
+                    onClick = standaloneTab.onClick,
+                    indication = standaloneTab.indication?.invoke(),
+                    interactionSource = interactionSource,
+                ),
+        )
 
         // No selection pill / lens on the standalone Search tab: pressing it only
         // gives the light swell above, never the indicator drawn over the circle.

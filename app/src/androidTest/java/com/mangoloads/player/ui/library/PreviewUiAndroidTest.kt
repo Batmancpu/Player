@@ -506,6 +506,7 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             captureSyntheticScreenshot("rebuilt-home")
+            android.util.Log.i("CinemaUiTest", "Home displayed")
             fun dockAtEdges(): Boolean {
                 val screen = activeScreenBounds()
                 val home = find { it.contentDescription?.toString() == "Home" && it.isClickable }
@@ -539,6 +540,7 @@ class PreviewUiAndroidTest {
             val edgeActionsVisible = awaitCondition(3_000) { dockAtEdges() }
             assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
+            android.util.Log.i("CinemaUiTest", "Dock collapsed")
             swipeHome(upward = false)
             text("Shows")
             click(awaitNode { it.contentDescription?.toString() == "Open settings" })
@@ -553,6 +555,7 @@ class PreviewUiAndroidTest {
             click(text(updatedGlass))
             text(initialGlass)
             click(text("Appearance and Liquid Glass"))
+            android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
             click(text("Balanced"))
             text("Clarity · 1.00")
@@ -604,7 +607,9 @@ class PreviewUiAndroidTest {
                 }
                 return text(label)
             }
+            android.util.Log.i("CinemaUiTest", "Series detail displayed")
             click(scrollTo("Season 1 ▾"))
+            android.util.Log.i("CinemaUiTest", "Season menu displayed")
             click(text("Season 2"))
             click(scrollTo("Episode 2"))
             assertEquals(second, played.get())

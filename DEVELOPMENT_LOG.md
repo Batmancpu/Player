@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — CI 401 passed the first-frame still and reached 39 of 59 Android tests before the emulator disconnected during the series detail test. Removed the second capture inside recorded library artwork. Hero actions use the shared lightweight material and the transparent dock samples one route-owned layer. The dock no longer exports a second glass surface into its selector. Added synthetic UI milestone and host crash reporting to distinguish source and runner failures.
+
 2026-12-05 — The dock now uses the already authorized brrMusic transparent fill, theme-tinted optics, single shadow and selected accent. This affects the grouped rail, separate Search and moving corner controls. The spring applies uniform scaling only to artwork and no longer places the scroll container in a hardware layer. Runs 399 and 400 lost the emulator in the same rebuilt library test and logged invalid graphics buffers. CI now uses supported SwiftShader mode with Vulkan disabled and verifies that a warm background remains visible through the live dock. Preserved the branding maintenance already on main.
 
 ## 2026-12-04 — Amber glass brand refresh

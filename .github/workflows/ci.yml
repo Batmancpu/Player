@@ -410,7 +410,9 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart app/src/androidTest/assets/synthetic-video.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=12 -t 4 -an -c:v mpeg4 -vtag XVID -q:v 5 app/src/androidTest/assets/synthetic-xvid.avi
       - name: Run Room and cursor integration tests
-        run: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+        run: |
+          adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
+          gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
       - name: Build and launch R8 optimized app on Android 15
         shell: bash
         run: |
@@ -424,6 +426,8 @@ jobs:
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           tail -100 "$RUNNER_TEMP/player-emulator.log" || true
           cat "$RUNNER_TEMP/player-crash.log"
+          tail -80 "$RUNNER_TEMP/player-test-milestones.log" || true
+          sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -20 || true
       - name: Upload synthetic test results
         if: always()
         uses: actions/upload-artifact@v7

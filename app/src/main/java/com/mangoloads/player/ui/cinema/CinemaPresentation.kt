@@ -31,14 +31,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.mangoloads.player.ui.glass.lightweightLiquidGlass
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
-import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
-import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.glassJelly
-import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.library.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -185,10 +181,8 @@ internal fun FeaturedPager(
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
-            val artworkLayer = rememberLayerBackdrop()
-            val capture = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
-                Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).then(if (capture) Modifier.layerBackdrop(artworkLayer) else Modifier)) {
+                Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
                     CinemaArt(tree, title, resolver, wide = true)
                 }
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
@@ -205,7 +199,7 @@ internal fun FeaturedPager(
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "))
                     Button(
                         onClick = { (resume[title.key] ?: title.files.firstOrNull())?.let(onPlay) },
-                        modifier = Modifier.glassJelly().cinemaGlass(artworkLayer, capture, tint = Color(0x4A33333B)),
+                        modifier = Modifier.glassJelly().lightweightLiquidGlass(CircleShape, Color(0xFF2B2B2D)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     ) { Text(if (resume.containsKey(title.key)) "Resume" else "Play") }
                 }

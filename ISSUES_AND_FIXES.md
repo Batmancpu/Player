@@ -1,3 +1,7 @@
+## 2026-12-05 — Series route emulator disconnect
+
+Run 47481103264 completed 39 Android tests without a failure, then lost the emulator in the series detail journey. The earlier PixelCopy failure did not recur. Removed redundant capture on the nested hero surfaces and gave each route its own backdrop lifetime. CI now collects explicit step markers and reports host memory or emulator process errors when available.
+
 ## 2026-12-05 — Dock masked page color and the CI emulator lost graphics buffers
 
 The live Player dock installed an opaque fill ahead of the glass material for its grouped and standalone controls. brrMusic uses a transparent base with a theme tint and a single glass shadow. Player now follows that arrangement and exercises it against a synthetic warm backdrop. Runs 399 and 400 showed invalid color buffers before the test device disconnected in the Cinema route. The art pull now scales only the artwork drawing and CI uses the supported SwiftShader mode with Vulkan disabled. Real Reno10 optics and motion remain to be checked.

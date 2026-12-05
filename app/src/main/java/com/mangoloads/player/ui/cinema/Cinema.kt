@@ -164,7 +164,7 @@ internal fun CinemaLibrary(
         }
     }
     val screenStates = rememberSaveableStateHolder()
-    val backdrop = rememberLayerBackdrop()
+    val backdrop = key(title?.key ?: tab.name) { rememberLayerBackdrop() }
     val dockScroll = rememberFloatingTabBarScrollConnection(scrollThreshold = 28.dp, expandThreshold = 36.dp, observeConsumedScroll = true)
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
@@ -879,12 +879,10 @@ private fun DetailHeader(
         if (reduceMotion) reveal.snapTo(1f)
         else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
     }
-    val heroGlass = rememberLayerBackdrop()
-    val captureHero = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     Box(heroBounds.fillMaxWidth().heightIn(min = 460.dp)) {
-        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).then(if (captureHero) Modifier.layerBackdrop(heroGlass) else Modifier).graphicsLayer {
+        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
             }
@@ -919,7 +917,7 @@ private fun DetailHeader(
             Text(title.caption(), color = Muted)
             Button(
                 onClick = onPlay,
-                modifier = Modifier.glassJelly().cinemaGlass(heroGlass, captureHero, tint = Color(0x4A33333B)),
+                modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
             ) {
                 Text(if (resume) "Resume" else "Play")

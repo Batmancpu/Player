@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-05 — CI 401 reached the series detail test before losing the emulator. Removed nested artwork capture and rebound the live dock to one backdrop per route. Added synthetic UI milestone diagnostics. Next rebuild and rerun signing gates.
 2026-12-05 — Matched brrMusic’s transparent dock backing and theme tint. Kept the artwork gesture in a bounded draw pass. Added a dock pixel regression and moved the Android emulator to SwiftShader’s supported mode. Next verify one signed release workflow.
 
 - 2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.

@@ -101,7 +101,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn("Glass preview", strings)
         self.assertIn("Liquid Glass effects", strings)
         self.assertIn("PlayerGlassDock(", library)
-        self.assertIn("if (glass) Modifier.liquidGlass(shape)", dock)
+        self.assertIn("if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null)", dock)
         self.assertIn("io.github.kyant0:backdrop-android:2.0.2", (ROOT / "app/build.gradle.kts").read_text())
         self.assertIn("backgroundColor = if (glass) Color.Transparent", dock)
         self.assertIn("accessoryBackgroundColor = Color.Transparent", dock)
