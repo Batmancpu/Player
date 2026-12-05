@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
@@ -11,9 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -22,6 +25,7 @@ import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.glass.liquidGlass
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import kotlin.math.roundToInt
@@ -58,6 +62,7 @@ internal fun CinemaDock(
                     .then(if (!railInteractive) Modifier.semantics { hideFromAccessibility() } else Modifier)
                     .graphicsLayer {
                         val p = progress.coerceIn(0f, 1f)
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         alpha = (1f - p * 1.55f).coerceAtLeast(0f)
                         scaleX = 1f - .12f * p
                     },
@@ -78,10 +83,13 @@ internal fun CinemaDock(
                             val x = start.x + (endpoint.toPx() - start.x) * p
                             val y = start.y + (43.dp.toPx() - start.y) * p
                             IntOffset((x - 24.dp.toPx()).roundToInt(), (y - 24.dp.toPx()).roundToInt())
-                        }.glassJelly().size(48.dp).cinemaGlass(source, glass),
+                        }.glassJelly().size(48.dp).semantics { contentDescription = label }.then(
+                            if (glass) Modifier.liquidGlass(CircleShape, source = source)
+                            else Modifier.cinemaGlass(source, enabled = false),
+                        ),
                 ) {
                     PlayerGlyphIcon(if (home) PlayerGlyph.HOME else PlayerGlyph.SEARCH,
-                        label, size = 19.dp, tint = Color.White)
+                        null, size = 19.dp, tint = Color.White)
                 }
             }
         }

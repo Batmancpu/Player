@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -15,7 +16,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.floatingtabbar.LocalRaisedDockLens
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBar
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
@@ -48,9 +48,11 @@ internal fun PlayerGlassDock(
     val icons = listOf(PlayerGlyph.HOME, PlayerGlyph.MOVIES, PlayerGlyph.SHOWS, PlayerGlyph.SEARCH)
     val appearance = LocalPlayerAppearance.current
     val separateSearch = scrollConnection == null && appearance.separateSearch
+    val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val accent = Color(appearance.accent.argb)
+    val selectedColor = if (glass) lerp(accent, Color.White, .06f) else accent
     val selectedState = rememberUpdatedState(selected)
-    val accentState = rememberUpdatedState(accent)
+    val selectedColorState = rememberUpdatedState(selectedColor)
     val shape = RoundedCornerShape(30.dp)
     CompositionLocalProvider(LocalRaisedDockLens provides false) {
         FloatingTabBar(
@@ -59,18 +61,18 @@ internal fun PlayerGlassDock(
             modifier = modifier,
             contentKey = separateSearch,
             tabBarContentModifier = {
-                // Keep enough of the source artwork visible to read as glass while retaining a
-                // darkened surface behind white navigation labels.
-                if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
-                    Modifier.cinemaGlass(LocalAppBackdrop.current, enabled = true, shape = shape)
-                } else Modifier
+                if (glass) Modifier.liquidGlass(shape) else Modifier
             },
             colors = FloatingTabBarDefaults.colors(
-                backgroundColor = Color(0xFF101012),
-                // Keep the resting selection legible through the layered backdrop,
-                // where the same fill appears softer than in the opaque fallback.
-                indicatorColor = Color.White.copy(alpha = .28f),
-                selectedContentColor = Color.White,
+                // The recorded page and the lens provide the background, as in brrMusic.
+                backgroundColor = if (glass) Color.Transparent else Color(0xFF29292C),
+                accessoryBackgroundColor = Color.Transparent,
+                indicatorColor = if (glass) Color.Black.copy(alpha = .30f) else accent.copy(alpha = .14f),
+                selectedContentColor = selectedColor,
+            ),
+            elevations = FloatingTabBarDefaults.elevations(
+                inlineElevation = 0.dp,
+                expandedElevation = 0.dp,
             ),
             shapes = FloatingTabBarDefaults.shapes(tabBarShape = shape, tabShape = shape),
             sizes = FloatingTabBarDefaults.sizes(
@@ -86,8 +88,8 @@ internal fun PlayerGlassDock(
                 val icon: @Composable () -> Unit = {
                     val tint = when {
                         endpoint && !showEndpoints.value -> Color.Transparent
-                        standalone && selectedState.value == index -> accentState.value
-                        else -> Color.White
+                        selectedState.value == index -> selectedColorState.value
+                        else -> Color.White.copy(alpha = .88f)
                     }
                     Box(Modifier.onGloballyPositioned {
                         if (endpoint && showEndpoints.value) reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
@@ -101,7 +103,11 @@ internal fun PlayerGlassDock(
                         key = index,
                         title = {
                             Text(label,
-                                color = if (endpoint && !showEndpoints.value) Color.Transparent else Color.White,
+                                color = when {
+                                    endpoint && !showEndpoints.value -> Color.Transparent
+                                    selectedState.value == index -> selectedColorState.value
+                                    else -> Color.White.copy(alpha = .88f)
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1)
                         },

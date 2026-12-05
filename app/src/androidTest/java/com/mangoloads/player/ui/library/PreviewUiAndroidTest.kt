@@ -18,7 +18,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.cinema.cinemaGlass
+import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.PlayerGlassDock
+import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
@@ -86,6 +89,44 @@ class PreviewUiAndroidTest {
             instrumentation.runOnMainSync { enabled.value = false }
             click(text("Play"))
             assertTrue(awaitCondition(2_000) { activations.get() == 2 })
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun floatingDockAllowsThePageColorThroughItsClearMaterial() {
+        val activity = launch()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        // An empty recorded source isolates the dock's underlying fill.
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides emptyBackdrop(),
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Color(0xFFCF742B)),
+                                contentAlignment = Alignment.Center) {
+                                PlayerGlassDock(selected = 0, onSelected = {},
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            val movies = Rect().also(text("Movies")::getBoundsInScreen)
+            val shows = Rect().also(text("Shows")::getBoundsInScreen)
+            instrumentation.waitForIdleSync()
+            val bitmap = checkNotNull(automation.takeScreenshot())
+            try {
+                val color = android.graphics.Color.valueOf(
+                    bitmap.getPixel((movies.centerX() + shows.centerX()) / 2, movies.centerY()),
+                )
+                assertTrue("Warm page pixels remain visible through the dock", color.red() > .45f && color.red() > color.green() + .16f)
+            } finally {
+                bitmap.recycle()
+            }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

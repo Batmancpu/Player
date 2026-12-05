@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — The dock now uses the already authorized brrMusic transparent fill, theme-tinted optics, single shadow and selected accent. This affects the grouped rail, separate Search and moving corner controls. The spring applies uniform scaling only to artwork and no longer places the scroll container in a hardware layer. Runs 399 and 400 lost the emulator in the same rebuilt library test and logged invalid graphics buffers. CI now uses supported SwiftShader mode with Vulkan disabled and verifies that a warm background remains visible through the live dock. Preserved the branding maintenance already on main.
+
 ## 2026-12-04 — Amber glass brand refresh
 
 2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.

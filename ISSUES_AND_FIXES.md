@@ -1,3 +1,7 @@
+## 2026-12-05 — Dock masked page color and the CI emulator lost graphics buffers
+
+The live Player dock installed an opaque fill ahead of the glass material for its grouped and standalone controls. brrMusic uses a transparent base with a theme tint and a single glass shadow. Player now follows that arrangement and exercises it against a synthetic warm backdrop. Runs 399 and 400 showed invalid color buffers before the test device disconnected in the Cinema route. The art pull now scales only the artwork drawing and CI uses the supported SwiftShader mode with Vulkan disabled. Real Reno10 optics and motion remain to be checked.
+
 ## 2026-12-04 — First local video still unavailable and Android runner disconnected
 
 Run 47389043478 reached the Android 15 suite. The H.264 path decoded a first frame but returned a null PixelCopy still. Later, the emulator disconnected during the Cinema UI test. SurfaceFlinger latching after the decoder callback is a plausible cause of the first failure. The disconnect cause is unconfirmed. Video capture now retries within one bounded interaction. CI collects emulator and crash logs before reporting the signed gate.

@@ -388,7 +388,7 @@ jobs:
           sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;37.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
           timeout 180 adb wait-for-device
           for attempt in $(seq 1 60); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]; then

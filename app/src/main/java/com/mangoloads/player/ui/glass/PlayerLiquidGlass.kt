@@ -15,6 +15,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberEngineExport
 import com.kyant.backdrop.drawBackdrop
@@ -109,7 +110,7 @@ fun Modifier.liquidGlass(
     }
     val backdrop = source ?: LocalAppBackdrop.current
     return liquidSurface(
-        shape, backdrop, surfaceTint ?: Color(0x2E101016), refract,
+        shape, backdrop, surfaceTint, refract,
         exported = if (source == null) LocalGlassExport.current else null,
     )
 }
@@ -119,7 +120,7 @@ fun Modifier.liquidGlass(
 internal fun Modifier.liquidSurface(
     shape: CornerBasedShape,
     source: Backdrop,
-    tint: Color,
+    tint: Color?,
     refract: Boolean = true,
     exported: LayerBackdrop? = null,
 ): Modifier {
@@ -131,7 +132,15 @@ internal fun Modifier.liquidSurface(
     val strength = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
     val saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION]
     val rim = (.38f * appearance[GlassAdjustment.RIM]).coerceIn(0f, 1f)
-    val fill = tint.copy(alpha = (tint.alpha * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, 1f))
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val tintMultiplier = appearance.tintScale * appearance[GlassAdjustment.TINT]
+    val fill = if (tint != null) {
+        tint.copy(alpha = (tint.alpha * tintMultiplier).coerceIn(0f, 1f))
+    } else if (surfaceColor.luminance() > .5f) {
+        Color(0xFFF2F2F7).copy(alpha = (.24f * tintMultiplier).coerceIn(.60f, 1f))
+    } else {
+        lerp(surfaceColor, Color.White, .16f).copy(alpha = (.10f + .24f * tintMultiplier).coerceIn(0f, 1f))
+    }
     val shadowAlpha = .16f * appearance[GlassAdjustment.SHADOW]
     return this.then(coordinates).drawBackdrop(
         backdrop = source,

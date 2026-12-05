@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-05 — Current main includes the amber launcher identity and brrMusic-inspired transparent floating dock. Validate the new optics, artwork pull and emulator retries through the next signed run. Check phone frame pacing, upgrade and final visual parity on Reno10, and retain the safe appearance-only profile boundary.
+
 2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.
 
 2026-12-04 — Current candidate follows v0.1.397 with the brrMusic appearance defaults, spring zoom, slim dock, reduced highlights, local NFO identity and Files. Scope verification to signed CI, real motion/contrast and in-place upgrade on Reno10. Backdrop capture quality and adjustable rainbow intensity, full theme parity, episode-sidecar metadata and broad file-manager tooling remain outside this candidate.
