@@ -143,7 +143,6 @@ internal fun AppearanceSettings(
                         }
                     }
                 }
-                if (matches("Separate Search button")) item { AppearanceSwitch("Separate Search button", appearance.separateSearch) { onChange(appearance.copy(separateSearch = it)) } }
                 if (matches("Full-bleed artwork")) item { AppearanceSwitch("Full-bleed artwork", appearance.fullBleed) { onChange(appearance.copy(fullBleed = it)) } }
                 if (matches("Liquid controls motion")) item { AppearanceSwitch("Liquid controls motion", appearance.glassMotion) { onChange(appearance.copy(glassMotion = it)) } }
                 if (matches("Progressive Blur")) item { AppearanceSwitch("Progressive Blur", appearance.progressiveBlur) { onChange(appearance.copy(progressiveBlur = it)) } }

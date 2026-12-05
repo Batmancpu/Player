@@ -922,18 +922,20 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    Box(heroBounds.reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
-        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).graphicsLayer {
-            if (!reduceMotion && state.firstVisibleItemIndex == 0) {
-                translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
-            }
-        }) {
+    Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
+        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
             val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
-            CinemaArtwork(title, artwork, resolver)
+            Box(Modifier.matchParentSize().cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
+                if (!reduceMotion && state.firstVisibleItemIndex == 0) {
+                    translationY = (state.firstVisibleItemScrollOffset * .20f).coerceAtMost(size.height * .16f)
+                }
+            }) {
+                CinemaArtwork(title, artwork, resolver)
+            }
             Box(Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to Color.Black.copy(alpha = .48f), .29f to Color.Transparent,
-                    .55f to Ink.copy(alpha = .14f), .78f to Ink.copy(alpha = .65f),
-                    .93f to Ink.copy(alpha = .94f), 1f to Ink),
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = .42f), .27f to Color.Transparent,
+                    .52f to Color.Black.copy(alpha = .14f), .79f to Color.Black.copy(alpha = .56f),
+                    .91f to Color.Black.copy(alpha = .7f), 1f to Ink),
             ))
         }
         Column(

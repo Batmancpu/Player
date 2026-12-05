@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-05 — Integrated Search into the expanded dock, added whole-dock drag stretch, staged the corner morph through one spring, and fixed the title artwork runout. Next verify Android 15 and publish the signed candidate.
 2026-12-05 — Hardened optional film-credit cache and SAF artwork child checks after the Bugonia report. Added a Bugonia search and Play regression with an invalid optional cache record. Next verify on Android 15 and compare the user's Reno10 result.
 2026-12-05 — Verified the signed development download in 3m57s and cached full validation in 12m13s. The development signer matches the production certificate and is limited to manual dispatch for the separate package. Next use the signed workflow for phone-test candidates.
 2026-12-05 — ARM64 cache benchmarks passed. Added an isolated, manual device signer for the separate development package to keep phone test updates on the permanent certificate. Next verify signed download and record end-to-end timing.

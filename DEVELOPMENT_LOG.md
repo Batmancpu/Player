@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — Removed the detached Search option and placed Search with Home, Movies and Shows. The dock's spring now drives rail stretch, glyph handoff and both corner controls. Layer properties interpolate without per-frame composition or placement. The brrMusic-derived jelly follows drags on the entire dock. The title poster applies spatial blur to the existing artwork layer and keeps the tone fade fixed at the title boundary while the poster moves. Unsupported or reduced-blur paths keep the fixed tone fade. Next verify the synthetic details and dock journeys in one signed workflow.
+
 2026-12-05 — The reported Bugonia crash prompted a review of the title and Search paths. Opening a film with a malformed cached credits timestamp could throw a ClassCastException from an optional coroutine. Unavailable SAF artwork parent checks also needed to fail safely without dropping tree bounds. Hardened both paths and added a deterministic Bugonia search, detail and Play journey. The fixture does not establish the cause of the reported phone crash.
 
 2026-12-05 — CI 406 completed comprehensive validation in 12m13s, including an unsigned optimized production candidate, all 60 Android tests and the optimized launch. The separately manually requested signed ARM64 development build completed in 3m57s from 9636ee4, run 47515533333. Verified the downloaded APK, package, ABI, alignment, licenses and permanent signature. Its SHA-256 is `6799ff9bda89f66fb54f4e8217aa0d907b71411b36181fc7026d7ad575a42b41`.

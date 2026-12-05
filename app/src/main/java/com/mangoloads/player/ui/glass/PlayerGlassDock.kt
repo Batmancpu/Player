@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -31,13 +32,17 @@ internal fun PlayerGlassDock(
     selected: Int,
     onSelected: (Int) -> Unit,
     scrollConnection: FloatingTabBarScrollConnection? = null,
-    endpointsVisible: Boolean = true,
+    interactive: Boolean = true,
+    endpointAlpha: () -> Float = { 1f },
+    reportAnchors: Boolean = true,
     onAnchor: (Int, Offset) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val staticRail = rememberFloatingTabBarScrollConnection(inlineBehavior = FloatingTabBarInlineBehavior.Never)
     val currentSelect = rememberUpdatedState(onSelected)
-    val showEndpoints = rememberUpdatedState(endpointsVisible)
+    val canSelect = rememberUpdatedState(interactive)
+    val currentEndpointAlpha = rememberUpdatedState(endpointAlpha)
+    val measureAnchors = rememberUpdatedState(reportAnchors)
     val reportAnchor = rememberUpdatedState(onAnchor)
     val labelTexts = listOf(
         stringResource(R.string.nav_home),
@@ -47,7 +52,6 @@ internal fun PlayerGlassDock(
     )
     val icons = listOf(PlayerGlyph.HOME, PlayerGlyph.MOVIES, PlayerGlyph.SHOWS, PlayerGlyph.SEARCH)
     val appearance = LocalPlayerAppearance.current
-    val separateSearch = scrollConnection == null && appearance.separateSearch
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val accent = Color(appearance.accent.argb)
     val selectedColor = if (glass) lerp(accent, Color.White, .06f) else accent
@@ -59,7 +63,6 @@ internal fun PlayerGlassDock(
             selectedTabKey = selected,
             scrollConnection = scrollConnection ?: staticRail,
             modifier = modifier,
-            contentKey = separateSearch,
             tabBarContentModifier = {
                 if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null) else Modifier
             },
@@ -84,37 +87,24 @@ internal fun PlayerGlassDock(
         ) {
             labelTexts.forEachIndexed { index, label ->
                 val endpoint = index == 0 || index == labelTexts.lastIndex
-                val standalone = index == labelTexts.lastIndex && separateSearch
-                val icon: @Composable () -> Unit = {
-                    val tint = when {
-                        endpoint && !showEndpoints.value -> Color.Transparent
-                        selectedState.value == index -> selectedColorState.value
-                        else -> Color.White.copy(alpha = .88f)
-                    }
-                    Box(Modifier.onGloballyPositioned {
-                        if (endpoint && showEndpoints.value) reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
-                    }) { PlayerGlyphIcon(icons[index], label, size = 19.dp, tint = tint) }
-                }
-                val select = { if (showEndpoints.value) currentSelect.value(index) }
-                if (standalone) {
-                    standaloneTab(key = index, icon = icon, onClick = select)
-                } else {
-                    tab(
-                        key = index,
-                        title = {
-                            Text(label,
-                                color = when {
-                                    endpoint && !showEndpoints.value -> Color.Transparent
-                                    selectedState.value == index -> selectedColorState.value
-                                    else -> Color.White.copy(alpha = .88f)
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1)
-                        },
-                        icon = icon,
-                        onClick = select,
-                    )
-                }
+                tab(
+                    key = index,
+                    title = {
+                        Text(label, color = if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    },
+                    icon = {
+                        val tint = if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
+                        Box(Modifier.onGloballyPositioned {
+                            if (endpoint && measureAnchors.value && it.isAttached) {
+                                reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
+                            }
+                        }.graphicsLayer { if (endpoint) alpha = currentEndpointAlpha.value() }) {
+                            PlayerGlyphIcon(icons[index], label, size = 19.dp, tint = tint)
+                        }
+                    },
+                    onClick = { if (canSelect.value) currentSelect.value(index) },
+                )
             }
         }
     }

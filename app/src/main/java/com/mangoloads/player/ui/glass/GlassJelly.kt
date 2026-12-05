@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -36,7 +37,7 @@ import kotlin.math.sign
  * bergoyang. "Reduce animation" mematikannya.
  */
 @Composable
-internal fun Modifier.glassJelly(pressScale: Float = GLASS_JELLY_PRESS): Modifier {
+internal fun Modifier.glassJelly(pressScale: Float = GLASS_JELLY_PRESS, trackChildDrag: Boolean = false): Modifier {
     val reduce = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val scope = rememberCoroutineScope()
     // press 0..1 = progres membesar; stX/stY = regangan tambahan (delta skala).
@@ -51,7 +52,7 @@ internal fun Modifier.glassJelly(pressScale: Float = GLASS_JELLY_PRESS): Modifie
     val maxGrow = (pressScale - 1f).coerceAtLeast(0f)
     val releaseJob = remember { arrayOfNulls<Job>(1) }
     return this
-        .pointerInput(reduce) {
+        .pointerInput(reduce, trackChildDrag) {
             if (reduce) return@pointerInput
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
@@ -69,8 +70,8 @@ internal fun Modifier.glassJelly(pressScale: Float = GLASS_JELLY_PRESS): Modifie
                     val change = event.changes.firstOrNull { it.id == down.id }
                     if (change != null) lastUp = change.uptimeMillis
                     if (change == null || !change.pressed) break
-                    if (change.isConsumed) continue
-                    total += change.positionChange()
+                    if (change.isConsumed && !trackChildDrag) continue
+                    total += if (trackChildDrag) change.positionChangeIgnoreConsumed() else change.positionChange()
                     fun soft(d: Float): Float = if (abs(d) <= slop) 0f else (abs(d) - slop) * sign(d)
                     val dx = soft(total.x)
                     val dy = soft(total.y)

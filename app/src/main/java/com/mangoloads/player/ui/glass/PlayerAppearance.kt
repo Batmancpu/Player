@@ -15,7 +15,6 @@ internal data class PlayerAppearance(
     val fullBleed: Boolean = true,
     val glassMotion: Boolean = true,
     val progressiveBlur: Boolean = false,
-    val separateSearch: Boolean = true,
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
     val accent: AppearanceAccent = AppearanceAccent.RED,
 ) {
@@ -67,7 +66,6 @@ internal data class PlayerAppearance(
         put("fullBleed", fullBleed)
         put("glassMotion", glassMotion)
         put("progressiveBlur", progressiveBlur)
-        put("separateSearch", separateSearch)
         put("settingsTheme", settingsTheme.name)
         put("accent", accent.name)
         GlassAdjustment.entries.forEach { put(it.name, this@PlayerAppearance[it].toDouble()) }
@@ -96,7 +94,6 @@ internal data class PlayerAppearance(
                 fullBleed = json.opt("fullBleed") as? Boolean ?: true,
                 glassMotion = json.opt("glassMotion") as? Boolean ?: true,
                 progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: false,
-                separateSearch = json.opt("separateSearch") as? Boolean ?: true,
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
                 accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.RED,
             )

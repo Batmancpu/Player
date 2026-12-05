@@ -20,7 +20,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
@@ -29,7 +28,6 @@ import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.liquidGlass
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
-import kotlin.math.roundToInt
 
 @Composable
 internal fun CinemaDock(
@@ -41,38 +39,44 @@ internal fun CinemaDock(
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val progress by animateFloatAsState(
+    val progress = animateFloatAsState(
         if (collapsed) 1f else 0f,
-        if (reduceMotion) snap() else spring(dampingRatio = .69f, stiffness = 320f, visibilityThreshold = .005f),
+        if (reduceMotion) snap() else spring(dampingRatio = .83f, stiffness = 195f, visibilityThreshold = .002f),
         label = "Library dock",
     )
     var origin by remember { mutableStateOf(Offset.Zero) }
     val anchors = remember { mutableStateMapOf<Int, Offset>() }
-    val railInteractive = !collapsed && progress <= .015f
+    val railInteractive by remember { derivedStateOf { progress.value < .55f } }
+    val expanded by remember { derivedStateOf { progress.value < .002f } }
+    val railVisible by remember { derivedStateOf { progress.value < .94f } }
+    val cornersVisible by remember { derivedStateOf { progress.value > .025f } }
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(80.dp).onGloballyPositioned { origin = it.positionInRoot() },
+        modifier.fillMaxWidth().height(80.dp).onGloballyPositioned { if (it.isAttached) origin = it.positionInRoot() },
     ) {
         val width = maxWidth
-        if (progress < .98f || !collapsed) {
+        if (railVisible) {
             PlayerGlassDock(
                 selected = selected,
                 onSelected = onSelected,
-                endpointsVisible = railInteractive,
+                interactive = railInteractive,
+                endpointAlpha = { 1f - smoothDockPhase(progress.value, .06f, .31f) },
+                reportAnchors = expanded,
                 onAnchor = { index, center -> anchors[index] = center },
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
                     .then(if (!railInteractive) Modifier.semantics { hideFromAccessibility() } else Modifier)
+                    .glassJelly(trackChildDrag = true)
                     .graphicsLayer {
-                        val p = progress.coerceIn(0f, 1f)
+                        val p = progress.value.coerceIn(0f, 1f)
                         compositingStrategy = CompositingStrategy.ModulateAlpha
-                        transformOrigin = TransformOrigin(.5f, .7f)
-                        alpha = (1f - p * 1.42f).coerceAtLeast(0f)
-                        scaleX = 1f - .095f * p
-                        scaleY = 1f - .12f * p
+                        transformOrigin = TransformOrigin(.5f, .5f)
+                        alpha = 1f - smoothDockPhase(p, .12f, .92f)
+                        scaleX = 1f + .10f * p
+                        scaleY = 1f - .48f * p
                     },
             )
         }
-        if (!railInteractive) {
+        if (cornersVisible) {
             for (home in listOf(true, false)) {
                 val index = if (home) 0 else 3
                 val fallback = if (home) width * .16f else width * .84f
@@ -80,15 +84,23 @@ internal fun CinemaDock(
                 val label = if (home) "Home" else "Search"
                 IconButton(
                     onClick = { onSelected(index) },
+                    enabled = !railInteractive,
                     modifier = Modifier.align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset {
-                            val p = progress.coerceIn(0f, 1f)
+                        .graphicsLayer {
+                            val p = progress.value.coerceIn(0f, 1f)
                             val start = anchors[index]?.minus(origin) ?: Offset(fallback.toPx(), 34.dp.toPx())
                             val x = start.x + (endpoint.toPx() - start.x) * p
-                            val arc = if (reduceMotion) 0f else 6.dp.toPx() * 4f * p * (1f - p)
+                            val arc = if (reduceMotion) 0f else 4.dp.toPx() * 4f * p * (1f - p)
                             val y = start.y + (43.dp.toPx() - start.y) * p - arc
-                            IntOffset((x - 24.dp.toPx()).roundToInt(), (y - 24.dp.toPx()).roundToInt())
-                        }.glassJelly().size(48.dp).semantics { contentDescription = label }.then(
+                            translationX = x - size.width / 2f
+                            translationY = y - size.height / 2f
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                            alpha = smoothDockPhase(p, .035f, .52f)
+                            scaleX = .64f + .36f * smoothDockPhase(p, .14f, .86f)
+                            scaleY = .76f + .24f * smoothDockPhase(p, .14f, .86f)
+                        }.glassJelly().size(48.dp).semantics {
+                            if (railInteractive) hideFromAccessibility() else contentDescription = label
+                        }.then(
                             if (glass) Modifier.liquidGlass(CircleShape, source = source)
                             else Modifier.cinemaGlass(source, enabled = false),
                         ),
@@ -99,4 +111,9 @@ internal fun CinemaDock(
             }
         }
     }
+}
+
+private fun smoothDockPhase(progress: Float, start: Float, end: Float): Float {
+    val t = ((progress - start) / (end - start)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }

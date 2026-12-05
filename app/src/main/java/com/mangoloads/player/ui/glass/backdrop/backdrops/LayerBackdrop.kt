@@ -62,7 +62,7 @@ class LayerBackdrop internal constructor(
         val offset = runCatching {
             layerCoordinates.localPositionOf(coordinates)
         }.getOrElse {
-            coordinates.positionOnScreen() - layerCoordinates.positionOnScreen()
+            runCatching { coordinates.positionOnScreen() - layerCoordinates.positionOnScreen() }.getOrNull() ?: return
         }
         if (!offset.x.isFinite() || !offset.y.isFinite()) return
         withTransform({

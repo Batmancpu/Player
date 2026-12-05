@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.annotation.RequiresApi
 import com.kyant.backdrop.asAndroidRuntimeShader
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -57,6 +58,7 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
                             val shader = obtainRuntimeShader("PlayerScrollEdge", spatialBlur)
                             shader.setFloatUniform("dimensions", size.width, size.height)
                             shader.setFloatUniform("radius", 24.dp.toPx())
+                            shader.setFloatUniform("bottom", 0f)
                             android.graphics.RenderEffect.createRuntimeShaderEffect(
                                 shader.asAndroidRuntimeShader(), "page",
                             ).asComposeRenderEffect()
@@ -80,17 +82,52 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
     }
 }
 
+/** The hero's existing artwork layer is the shader input. No second image or page capture. */
+@Composable
+internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
+    val radius = with(LocalDensity.current) { 35.dp.toPx() }
+    val effect = androidx.compose.runtime.remember(radius) { ArtworkRunoutEffect(radius) }
+    return graphicsLayer {
+        renderEffect = if (size.width > 0f && size.height > 0f) effect.at(size) else null
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class ArtworkRunoutEffect(private val radius: Float) {
+    private var size = androidx.compose.ui.geometry.Size.Zero
+    private var effect: androidx.compose.ui.graphics.RenderEffect? = null
+
+    fun at(dimensions: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.RenderEffect? {
+        if (size != dimensions) {
+            size = dimensions
+            effect = runCatching {
+                val shader = android.graphics.RuntimeShader(spatialBlur)
+                shader.setFloatUniform("dimensions", size.width, size.height)
+                shader.setFloatUniform("radius", radius)
+                shader.setFloatUniform("bottom", 1f)
+                android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "page").asComposeRenderEffect()
+            }.getOrNull()
+        }
+        return effect
+    }
+}
+
 private val spatialBlur = """
     uniform shader page;
     uniform float2 dimensions;
     uniform float radius;
+    uniform float bottom;
 
     half4 edgeSample(float2 point) {
         return page.eval(clamp(point, float2(0.5), max(float2(0.5), dimensions - 0.5)));
     }
 
     half4 main(float2 p) {
-        float r = radius * (1.0 - smoothstep(0.0, dimensions.y, p.y));
+        float edge = p.y / max(1.0, dimensions.y);
+        float strength = bottom > 0.5 ? smoothstep(0.49, 0.95, edge) : 1.0 - smoothstep(0.0, 1.0, edge);
+        float r = radius * strength;
+        if (r < 0.5) return edgeSample(p);
         float2 d = float2(r * 0.42, 0.0);
         float2 q = float2(r * 0.28, r * 0.28);
         return edgeSample(p) * 0.24
