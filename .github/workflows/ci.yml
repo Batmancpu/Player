@@ -33,6 +33,9 @@ jobs:
           persist-credentials: false
           submodules: recursive
       - uses: ./.github/actions/android-toolchain
+        with:
+          cold: 'true'
+      - uses: ./.github/actions/gradle-cache
       - uses: ./.github/actions/native-payload
         id: payload
         with:
@@ -67,6 +70,9 @@ jobs:
           submodules: recursive
 
       - uses: ./.github/actions/android-toolchain
+        with:
+          cold: 'true'
+      - uses: ./.github/actions/gradle-cache
       - uses: actions/download-artifact@v7
         with:
           name: brrPlayer-native-${{ needs.native.outputs.fingerprint }}
@@ -76,10 +82,10 @@ jobs:
         run: python -m unittest discover -s scripts -p 'test_*.py'
 
       - name: Export Room schemas without trusting task cache
-        run: gradle --no-build-cache --max-workers=4 -PplayerNativeAbis=arm64-v8a,x86_64 :app:kspDebugKotlin
+        run: bash scripts/ci_gradle.sh --no-build-cache --max-workers=4 -PplayerNativeAbis=arm64-v8a,x86_64 :app:kspDebugKotlin
 
       - name: Run JVM unit tests
-        run: gradle --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:testDebugUnitTest
+        run: bash scripts/ci_gradle.sh --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:testDebugUnitTest
 
       - name: Verify generated NextLib offline and plugin policy
         run: >-
@@ -175,11 +181,11 @@ jobs:
           retention-days: 14
 
       - name: Build optimized unsigned release APK
-        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
-        run: gradle --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleRelease
+        if: github.event_name == 'workflow_dispatch'
+        run: bash scripts/ci_gradle.sh --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleRelease
 
       - name: Verify release APK before signing
-        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -349,6 +355,8 @@ jobs:
       - uses: ./.github/actions/android-toolchain
         with:
           emulator: 'true'
+          cold: 'true'
+      - uses: ./.github/actions/gradle-cache
       - uses: actions/download-artifact@v7
         with:
           name: brrPlayer-native-${{ needs.native.outputs.fingerprint }}
@@ -384,12 +392,12 @@ jobs:
       - name: Run Room and cursor integration tests
         run: |
           adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
-          gradle --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:connectedDebugAndroidTest
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:connectedDebugAndroidTest
       - name: Build and launch R8 optimized app on Android 15
         shell: bash
         run: |
           set -euo pipefail
-          gradle --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleBenchmark :macrobenchmark:assemble
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleBenchmark :macrobenchmark:assemble
           bash scripts/smoke_minified_app.sh app/build/outputs/apk/benchmark/app-benchmark.apk
       - name: Report benchmark APK size; verify ABIs and 16 KiB alignment
         run: |

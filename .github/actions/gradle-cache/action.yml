@@ -1,0 +1,27 @@
+name: Player Gradle dependency and task cache
+description: Cache Gradle dependencies and outputs by workload and build inputs
+runs:
+  using: composite
+  steps:
+    - name: Restore and save trusted Gradle cache
+      if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/build-cache-1
+          ~/.gradle/caches/9.6.0/transforms
+        key: player-gradle-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('*.gradle.kts', 'gradle.properties', 'app/build.gradle.kts', 'macrobenchmark/build.gradle.kts', 'vendor/nextlib/**/*.gradle.kts', 'vendor/nextlib/gradle/libs.versions.toml') }}
+        restore-keys: |
+          player-gradle-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-
+    - name: Restore Gradle cache read-only
+      if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/build-cache-1
+          ~/.gradle/caches/9.6.0/transforms
+        key: player-gradle-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('*.gradle.kts', 'gradle.properties', 'app/build.gradle.kts', 'macrobenchmark/build.gradle.kts', 'vendor/nextlib/**/*.gradle.kts', 'vendor/nextlib/gradle/libs.versions.toml') }}
+        restore-keys: |
+          player-gradle-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-

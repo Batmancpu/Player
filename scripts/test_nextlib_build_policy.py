@@ -68,7 +68,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn('abiFilters += "arm64-v8a"', release_variant)
         self.assertIn('abiFilters += listOf("arm64-v8a", "x86_64")', benchmark_variant)
         self.assertIn(":app:assembleRelease", workflow)
-        routine_assembly = re.search(r"(?m)^        run: gradle .*:app:testDebugUnitTest.*$", workflow)
+        routine_assembly = re.search(r"(?m)^        run: .*ci_gradle.sh .*:app:testDebugUnitTest.*$", workflow)
         self.assertIsNotNone(routine_assembly)
         self.assertNotIn(":app:assembleRelease", routine_assembly.group(0))
         self.assertIn("scripts/verify_apk_abis.py", workflow)
