@@ -1,5 +1,7 @@
 ## 2026-12-05 — Cinema dock and season popup failed in the first parity run
 
+The recovery passed all 60 Android 15 tests in run 47508189782 and published verified v0.1.404.
+
 Run 47506575031 passed the moving glass and rotation cases. The generic tab-bar handoff left the expanded controls present after a scroll. The emulator later disconnected after the season menu opened. Restored the known measured endpoint path, with one underdamped spring for the fold. The in-list season popup now uses the lightweight material. Verify via the existing Home and series journeys.
 
 ## 2026-12-05 — Frozen player glass and progressive blur mapped to artwork

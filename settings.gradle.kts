@@ -28,7 +28,7 @@ include(":macrobenchmark")
 // native output between invocations.
 val nextlibSource = file("vendor/nextlib")
 val nextlibBuild = file(".gradle/nextlib-patched")
-val nextlibPatchRevision = "brrplayer-nextlib-policy-v6-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
+val nextlibPatchRevision = "brrplayer-nextlib-policy-v7-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime"
 val excludedNextlibDirectories = setOf(".git", ".gradle", "build", "output", "sources")
 
 if (!File(nextlibSource, "settings.gradle.kts").isFile) {
@@ -50,8 +50,11 @@ nextlibFiles.forEach { source ->
     nextlibDigest.update(source.readBytes())
     nextlibDigest.update(0.toByte())
 }
+nextlibDigest.update(file("scripts/player_native_payload.py").readBytes())
+nextlibDigest.update(file("build.gradle.kts").readBytes())
 val nextlibSignature = nextlibDigest.digest().joinToString("") { "%02x".format(it) } + ":" + nextlibPatchRevision
 val nextlibMarker = File(nextlibBuild, ".brrplayer-source-signature")
+val nativePayloadTool = file("scripts/player_native_payload.py")
 
 if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
     nextlibBuild.deleteRecursively()
@@ -70,6 +73,49 @@ if (!nextlibMarker.isFile || nextlibMarker.readText() != nextlibSignature) {
         if (occurrences != 1) throw GradleException("NextLib $label patch expected one match; found $occurrences")
         setup = setup.replace(old, replacement)
     }
+
+    replaceExactlyOnce(
+        "ANDROID_ABIS=\"x86 x86_64 armeabi-v7a arm64-v8a\"",
+        """
+        ANDROID_ABIS=${'$'}{PLAYER_NATIVE_ABIS:-"x86 x86_64 armeabi-v7a arm64-v8a"}
+        if [[ -n "${'$'}{PLAYER_NATIVE_SEED:-}" ]]; then
+          exec python3 "${'$'}BASE_DIR/player_native_payload.py" install "${'$'}PLAYER_NATIVE_SEED" \
+            --key "${'$'}{PLAYER_NATIVE_KEY:?Missing native payload fingerprint}" \
+            --abis "${'$'}ANDROID_ABIS" --output "${'$'}OUTPUT_DIR"
+        fi
+        rm -rf -- "${'$'}OUTPUT_DIR"
+        """.trimIndent(),
+        "trusted native payload and ABI selection",
+    )
+    val nativeTaskScript = File(nextlibBuild, "build.gradle.kts")
+    val nativeTaskSource = nativeTaskScript.readText()
+    val nativeTaskAnchor = "    inputs.file(file(\"ffmpeg/setup.sh\"))"
+    check(nativeTaskSource.lineSequence().count { it == nativeTaskAnchor } == 1)
+    nativeTaskScript.writeText(nativeTaskSource.replace(nativeTaskAnchor, """
+        val abis = providers.gradleProperty("playerNativeAbis").getOrElse("x86,x86_64,armeabi-v7a,arm64-v8a")
+        val validAbis = setOf("x86", "x86_64", "armeabi-v7a", "arm64-v8a")
+        val selectedAbis = abis.split(",")
+        require(selectedAbis.isNotEmpty() && selectedAbis.distinct() == selectedAbis && selectedAbis.all { it in validAbis })
+        val nativeSeed = providers.environmentVariable("PLAYER_NATIVE_SEED").getOrElse("")
+        val nativeKey = providers.environmentVariable("PLAYER_NATIVE_KEY").getOrElse("")
+        inputs.property("nativeAbis", abis)
+        inputs.property("nativeKey", nativeKey)
+        inputs.files(file("ffmpeg/setup.sh"), file("ffmpeg/player_native_payload.py"))
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        if (nativeSeed.isNotBlank()) inputs.dir(file(nativeSeed)).withPathSensitivity(PathSensitivity.RELATIVE)
+        environment("PLAYER_NATIVE_ABIS", selectedAbis.joinToString(" "))
+        environment("PLAYER_NATIVE_SEED", nativeSeed)
+        environment("PLAYER_NATIVE_KEY", nativeKey)
+    """.trimIndent().prependIndent("    ")))
+    val nativeModuleScript = File(nextlibBuild, "media3ext/build.gradle.kts")
+    val nativeModuleSource = nativeModuleScript.readText()
+    val abiAnchor = "abiFilters += listOf(\"x86\", \"x86_64\", \"armeabi-v7a\", \"arm64-v8a\")"
+    check(nativeModuleSource.contains(abiAnchor))
+    nativeModuleScript.writeText(nativeModuleSource.replace(
+        abiAnchor,
+        "abiFilters += providers.gradleProperty(\"playerNativeAbis\").getOrElse(\"x86,x86_64,armeabi-v7a,arm64-v8a\").split(\",\")",
+    ))
+    nativePayloadTool.copyTo(File(nextlibBuild, "ffmpeg/player_native_payload.py"), overwrite = true)
 
     replaceExactlyOnce("FFMPEG_VERSION=9.0.1", "FFMPEG_VERSION=9.0.3", "FFmpeg security update")
     replaceExactlyOnce(

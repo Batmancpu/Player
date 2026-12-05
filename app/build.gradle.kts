@@ -30,8 +30,11 @@ ksp {
 tasks.matching { it.name == "kspBenchmarkKotlin" }.configureEach {
     mustRunAfter("kspDebugKotlin")
 }
-tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+tasks.matching { it.name == "kspDevelopmentKotlin" }.configureEach {
     mustRunAfter("kspDebugKotlin", "kspBenchmarkKotlin")
+}
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin", "kspBenchmarkKotlin", "kspDevelopmentKotlin")
 }
 
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
@@ -92,6 +95,12 @@ android {
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        create("development") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
         create("benchmark") {
             initWith(getByName("release"))

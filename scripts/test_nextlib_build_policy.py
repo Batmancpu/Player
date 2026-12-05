@@ -56,7 +56,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             "The patch anchor must match the exact pinned upstream script",
         )
         self.assertIn("nextlibBuild.deleteRecursively()", settings)
-        self.assertIn('brrplayer-nextlib-policy-v6-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime', settings)
+        self.assertIn('brrplayer-nextlib-policy-v7-ffmpeg-9.0.3-offline-agp-alignment-legacy-decoders-mpeg4-mime', settings)
         self.assertIn('case \\"video/mp4v-es\\" -> \\"mpeg4\\";', settings)
         self.assertIn('case MimeTypes.VIDEO_MPEG -> \\"mpegvideo\\";', settings)
         self.assertIn('NextLib MPEG-4 MIME patch expected one exact codec-map anchor', settings)
@@ -72,16 +72,22 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIsNotNone(routine_assembly)
         self.assertNotIn(":app:assembleRelease", routine_assembly.group(0))
         self.assertIn("scripts/verify_apk_abis.py", workflow)
-        self.assertEqual(workflow.count("submodules: recursive"), 2)
-        self.assertEqual(workflow.count("Install Android SDK package CLI required by NextLib's source build"), 2)
-        self.assertEqual(workflow.count("meson==1.12.0"), 2)
+        self.assertEqual(workflow.count("submodules: recursive"), 3)
+        toolchain = (ROOT / ".github/actions/android-toolchain/action.yml").read_text()
+        native = (ROOT / ".github/actions/native-payload/action.yml").read_text()
+        self.assertIn('"ndk;$ndk"', toolchain)
+        self.assertIn('"cmake;$cmake"', toolchain)
+        self.assertIn("meson==1.12.0", native)
+        self.assertIn("scripts/player_native_payload.py verify", native)
+        self.assertIn("actions/cache/restore@", native)
+        self.assertIn("actions/cache/save@", native)
         self.assertIn(
             ".gradle/nextlib-patched/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java",
             workflow,
         )
         self.assertIn('agp = "9.5.1"', upstream_versions)
-        self.assertIn("Set up Gradle 9.6.0", workflow)
-        self.assertEqual(workflow.count("gradle-version: '9.6.0'"), 2)
+        self.assertIn("gradle-version: '9.6.0'", toolchain)
+        self.assertEqual(workflow.count("./.github/actions/android-toolchain"), 3)
         self.assertIn(".gradle/nextlib-patched/gradle/libs.versions.toml", workflow)
         self.assertIn("build.gradle.kts", workflow)
         checkout_steps = re.findall(
@@ -89,7 +95,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             r"        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
-        self.assertEqual(2, len(checkout_steps))
+        self.assertEqual(3, len(checkout_steps))
         self.assertTrue(
             all(re.search(r"(?m)^          persist-credentials: false$", step) for step in checkout_steps),
             "Each checkout must remove its fetch credential before build/test steps",

@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-05 — Signed and download-verified v0.1.404 carries the live SDR glass and motion changes. See CI_BUILD_PERFORMANCE.md for the separate ARM64 development path and native cache audit. Benchmark the device workflow cold and warm, then verify the optimized comprehensive flow. Device color/codec/frame pacing and full brrMusic settings and shared-cover parity still need verification or implementation.
+
 2026-12-05 — The present candidate integrates the brrMusic dock fold and jelly menu, changes the top-edge blur and artwork zoom geometry, groups appearance and library settings, and removes stills from production playback glass. The new decoder texture compositor targets SDR and uses a direct fallback on unsupported paths. Validate synthetic moving-frame proof and signing through Android CI before reporting a release. Finish full source asset/settings parity, shared card flight and phone verification separately.
 
 2026-12-05 — Signed v0.1.402 from f75577a is published and download-verified. The synthetic Android 15 test captures show live content through the expanded dock and separate corner controls. The 59 Android tests and optimized launch passed. Check bright and dark poster art, motion and in-place upgrade on Reno10. Full brrMusic settings parity remains pending for capture-quality and chromatic-strength controls. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.402/brrPlayer-release-402.apk)

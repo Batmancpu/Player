@@ -1,0 +1,95 @@
+name: Player native media payload
+description: Restore or compile the exact offline FFmpeg payload
+inputs:
+  abis:
+    description: Comma-separated ordered ABI list
+    required: true
+  cold:
+    description: Disable restore for an uncached benchmark
+    default: 'false'
+outputs:
+  key:
+    description: Exact native payload fingerprint
+    value: ${{ steps.identity.outputs.key }}
+  path:
+    description: Verified native payload directory
+    value: ${{ steps.identity.outputs.path }}
+  hit:
+    description: Whether the exact payload was restored
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: identity
+      name: Fingerprint native inputs
+      shell: bash
+      env:
+        PLAYER_ABIS: ${{ inputs.abis }}
+      run: |
+        set -euo pipefail
+        if [[ "$PLAYER_ABIS" != "arm64-v8a" && "$PLAYER_ABIS" != "arm64-v8a,x86_64" ]]; then
+          echo "Unsupported CI ABI set" >&2
+          exit 1
+        fi
+        fingerprint=$(
+          {
+            git rev-parse HEAD:vendor/nextlib
+            sha256sum settings.gradle.kts build.gradle.kts scripts/player_native_payload.py
+            sha256sum .github/actions/native-payload/action.yml .github/actions/android-toolchain/action.yml
+            printf '%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "${ImageOS:-ubuntu24}" "$PLAYER_ABIS"
+          } | sha256sum | cut -d ' ' -f1
+        )
+        echo "key=brrplayer-native-v1-$fingerprint" >> "$GITHUB_OUTPUT"
+        echo "path=$RUNNER_TEMP/brrplayer-native-payload" >> "$GITHUB_OUTPUT"
+    - id: restore
+      name: Restore exact compiled native payload
+      if: inputs.cold != 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.identity.outputs.path }}
+        key: ${{ steps.identity.outputs.key }}
+    - name: Install native host tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        missing=()
+        command -v ninja >/dev/null || missing+=(ninja-build)
+        command -v nasm >/dev/null || missing+=(nasm)
+        command -v gperf >/dev/null || missing+=(gperf)
+        python3 -c "import ensurepip" >/dev/null 2>&1 || missing+=(python3-venv)
+        if (( ${#missing[@]} )); then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "${missing[@]}"
+        fi
+        python3 -m venv "$RUNNER_TEMP/native-build-tools"
+        "$RUNNER_TEMP/native-build-tools/bin/pip" install --disable-pip-version-check meson==1.12.0
+        echo "$RUNNER_TEMP/native-build-tools/bin" >> "$GITHUB_PATH"
+    - name: Compile and stage native libraries
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PLAYER_ABIS: ${{ inputs.abis }}
+        PLAYER_NATIVE_KEY: ${{ steps.identity.outputs.key }}
+        PLAYER_NATIVE_PATH: ${{ steps.identity.outputs.path }}
+      run: |
+        set -euo pipefail
+        gradle --max-workers=4 --stacktrace -PplayerNativeAbis="$PLAYER_ABIS" :nextlib-patched:ffmpegSetup
+        mkdir -p "$PLAYER_NATIVE_PATH"
+        cp -a .gradle/nextlib-patched/ffmpeg/output/. "$PLAYER_NATIVE_PATH/"
+        python scripts/player_native_payload.py record "$PLAYER_NATIVE_PATH" --key "$PLAYER_NATIVE_KEY" --abis "$PLAYER_ABIS"
+    - name: Verify native library headers, ABIs and checksums
+      shell: bash
+      env:
+        PLAYER_ABIS: ${{ inputs.abis }}
+        PLAYER_NATIVE_KEY: ${{ steps.identity.outputs.key }}
+        PLAYER_NATIVE_PATH: ${{ steps.identity.outputs.path }}
+      run: |
+        set -euo pipefail
+        python scripts/player_native_payload.py verify "$PLAYER_NATIVE_PATH" --key "$PLAYER_NATIVE_KEY" --abis "$PLAYER_ABIS"
+    - name: Save native cache from main
+      if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.identity.outputs.path }}
+        key: ${{ steps.identity.outputs.key }}

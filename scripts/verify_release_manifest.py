@@ -4,12 +4,13 @@ import re
 import subprocess
 import sys
 
-if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--benchmark"):
-    raise SystemExit("Usage: verify_release_manifest.py APK AAPT2 [--benchmark]")
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] not in ("--benchmark", "--development")):
+    raise SystemExit("Usage: verify_release_manifest.py APK AAPT2 [--benchmark|--development]")
 
 apk, aapt = sys.argv[1:3]
-benchmark = len(sys.argv) == 4
-expected_application_id = "com.mangoloads.player" + (".benchmark" if benchmark else "")
+kind = {"--benchmark": ("Benchmark", ".benchmark"), "--development": ("Development", ".dev")}
+artifact_kind, suffix = kind[sys.argv[3]] if len(sys.argv) == 4 else ("Release", "")
+expected_application_id = "com.mangoloads.player" + suffix
 
 def dump(*args):
     return subprocess.run([aapt, "dump", *args, apk], check=True, capture_output=True, text=True).stdout
@@ -36,5 +37,4 @@ print("Verified allowBackup representation:", backup[1].strip())
 assert "fullBackupContent" in xml and "dataExtractionRules" in xml, "Explicit legacy/cloud/device-transfer backup rules must be attached"
 print("Verified explicit legacy and modern backup-rule resources are attached.")
 assert "SyntheticSafProvider" not in xml and "com.mangoloads.player.synthetic" not in xml, "Debug provider entered release"
-artifact_kind = "Benchmark" if benchmark else "Release"
 print(f"{artifact_kind} manifest verified: stable identity/version, no broad storage, backup disabled, no debug provider.")

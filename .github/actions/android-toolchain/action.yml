@@ -1,0 +1,46 @@
+name: Player Android toolchain
+description: Install the pinned Android and Gradle tools
+inputs:
+  cold:
+    description: Disable the Gradle cache for a cold benchmark
+    default: 'false'
+  emulator:
+    description: Install Android 15 emulator tools and image
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: android-actions/setup-android@v4
+      with:
+        packages: platform-tools
+    - name: Install pinned SDK packages
+      shell: bash
+      env:
+        PLAYER_EMULATOR: ${{ inputs.emulator }}
+      run: |
+        set -euo pipefail
+        catalog=vendor/nextlib/gradle/libs.versions.toml
+        ndk=$(sed -n 's/^ndk = "\(.*\)"/\1/p' "$catalog")
+        cmake=$(sed -n 's/^cmake = "\(.*\)"/\1/p' "$catalog")
+        sdk=$(sed -n 's/^androidCompileSdk = "\(.*\)"/\1/p' "$catalog")
+        test -n "$ndk" && test -n "$cmake" && test -n "$sdk"
+        packages=("platforms;android-$sdk" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$ndk" "cmake;$cmake")
+        if [[ "$PLAYER_EMULATOR" == true ]]; then
+          packages+=("emulator" "system-images;android-35;google_apis;x86_64")
+        fi
+        missing=()
+        for package in "${packages[@]}"; do
+          location="${package//;/\/}"
+          [[ -f "$ANDROID_HOME/$location/package.xml" ]] || missing+=("$package")
+        done
+        if (( ${#missing[@]} )); then sdkmanager "${missing[@]}"; fi
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        gradle-version: '9.6.0'
+        cache-provider: basic
+        cache-disabled: ${{ inputs.cold == 'true' }}
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
