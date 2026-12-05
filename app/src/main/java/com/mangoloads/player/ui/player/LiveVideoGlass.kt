@@ -1,0 +1,340 @@
+package com.mangoloads.player.ui.player
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.opengl.GLES11Ext
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.view.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.ui.AspectRatioFrameLayout
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.roundToInt
+
+/** Main-thread patch geometry. The GL thread takes an immutable snapshot when a patch moves. */
+internal class VideoGlassPatches {
+    private val bounds = linkedMapOf<Any, Rect>()
+    var view: LiveVideoGlassView? = null
+        set(value) {
+            field = value
+            value?.setPatches(bounds.values.toList())
+        }
+
+    fun put(key: Any, rect: Rect?) {
+        if (bounds[key] == rect) return
+        if (rect == null) bounds.remove(key) else bounds[key] = rect
+        view?.setPatches(bounds.values.toList())
+    }
+}
+
+@Composable
+internal fun Modifier.videoGlassPatch(patches: VideoGlassPatches?): Modifier {
+    if (patches == null) return this
+    val key = remember { Any() }
+    DisposableEffect(patches, key) {
+        onDispose { patches.put(key, null) }
+    }
+    return onGloballyPositioned { coordinates ->
+        val topLeft = coordinates.localToScreen(Offset.Zero)
+        val bottomRight = coordinates.localToScreen(Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+        if (topLeft.x.isFinite() && topLeft.y.isFinite() && bottomRight.x.isFinite() && bottomRight.y.isFinite()) {
+            patches.put(key, Rect(topLeft, bottomRight))
+        }
+    }
+}
+
+/** A single decoder texture feeds both video and the small, scissored glass regions. */
+internal class LiveVideoGlassView(
+    context: Context,
+    private val player: Player,
+    private val failed: () -> Unit,
+) : GLSurfaceView(context) {
+    private val ended = AtomicBoolean()
+    private val failureReported = AtomicBoolean()
+    private val renderer = VideoGlassRenderer(
+        redraw = ::requestRender,
+        inputReady = { input ->
+            post {
+                if (!ended.get()) player.setVideoSurface(input)
+            }
+        },
+        failure = {
+            if (failureReported.compareAndSet(false, true)) post { if (!ended.get()) failed() }
+        },
+    )
+    val videoFrameAvailable: Boolean get() = renderer.hasFrame
+    private var patches = emptyList<Rect>()
+    private val position = IntArray(2)
+    private var lastOriginX = Int.MIN_VALUE
+    private var lastOriginY = Int.MIN_VALUE
+
+    init {
+        setEGLContextClientVersion(2)
+        setEGLConfigChooser(8, 8, 8, 0, 0, 0)
+        preserveEGLContextOnPause = true
+        setRenderer(renderer)
+        renderMode = RENDERMODE_WHEN_DIRTY
+    }
+
+    fun setPatches(updated: List<Rect>) {
+        patches = updated
+        publishPatches()
+    }
+
+    fun updateVideo(size: VideoSize, resize: Int, chromeVisible: Boolean, blur: Float, lens: Float) {
+        val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
+        val state = GlassVideoState(aspect, resize, chromeVisible, blur, lens)
+        if (renderer.state != state) {
+            renderer.state = state
+            requestRender()
+        }
+        getLocationOnScreen(position)
+        if (position[0] != lastOriginX || position[1] != lastOriginY) publishPatches()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) publishPatches()
+    }
+
+    private fun publishPatches() {
+        getLocationOnScreen(position)
+        lastOriginX = position[0]
+        lastOriginY = position[1]
+        renderer.patches = patches.map { rect -> rect.translate(Offset(-lastOriginX.toFloat(), -lastOriginY.toFloat())) }
+        requestRender()
+    }
+
+    fun close() {
+        if (!ended.compareAndSet(false, true)) return
+        renderer.input?.let(player::clearVideoSurface)
+        // SurfaceTexture and the producer wrapper do not require a current EGL context to release.
+        renderer.closeInput()
+    }
+}
+
+private data class GlassVideoState(
+    val aspect: Float = 0f,
+    val resize: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
+    val visible: Boolean = true,
+    val blur: Float = 1f,
+    val lens: Float = 1f,
+)
+
+private class VideoGlassRenderer(
+    private val redraw: () -> Unit,
+    private val inputReady: (Surface) -> Unit,
+    private val failure: () -> Unit,
+) : GLSurfaceView.Renderer {
+    @Volatile var state = GlassVideoState()
+    @Volatile var patches = emptyList<Rect>()
+    @Volatile var input: Surface? = null
+        private set
+    private val textureLock = Any()
+    private var closed = false
+    private var frames: SurfaceTexture? = null
+    private val pending = AtomicBoolean()
+    private val transform = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+    private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+        put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
+        position(0)
+    }
+    private var videoProgram = 0
+    private var texture = 0
+    private var videoRectLocation = -1
+    private var resolutionLocation = -1
+    private var transformLocation = -1
+    private var patchLocation = -1
+    private var opticsLocation = -1
+    private var width = 0
+    private var height = 0
+    @Volatile var hasFrame = false
+        private set
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        try {
+            synchronized(textureLock) {
+                if (closed) return
+                val oldTexture = frames
+                val oldSurface = input
+                oldTexture?.release()
+                oldSurface?.release()
+                videoProgram = createProgram()
+                videoRectLocation = GLES20.glGetUniformLocation(videoProgram, "videoRect")
+                resolutionLocation = GLES20.glGetUniformLocation(videoProgram, "resolution")
+                transformLocation = GLES20.glGetUniformLocation(videoProgram, "textureMatrix")
+                patchLocation = GLES20.glGetUniformLocation(videoProgram, "patch")
+                opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
+                texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
+                check(texture != 0)
+                val external = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
+                GLES20.glBindTexture(external, texture)
+                GLES20.glTexParameteri(external, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(external, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(external, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glTexParameteri(external, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+                pending.set(false)
+                hasFrame = false
+                val next = SurfaceTexture(texture).also { surface ->
+                    surface.setOnFrameAvailableListener {
+                        pending.set(true)
+                        redraw()
+                    }
+                }
+                frames = next
+                input = Surface(next).also(inputReady)
+            }
+        } catch (_: RuntimeException) {
+            failure()
+        }
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        this.width = width
+        this.height = height
+        GLES20.glViewport(0, 0, width, height)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClearColor(0f, 0f, 0f, 1f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        try {
+            synchronized(textureLock) {
+                val frame = frames ?: return
+                if (pending.getAndSet(false)) {
+                    frame.updateTexImage()
+                    frame.getTransformMatrix(transform)
+                    hasFrame = true
+                }
+            }
+            if (!hasFrame || width == 0 || height == 0) return
+            val current = state
+            val screenAspect = width.toFloat() / height
+            val ratio = if (current.aspect > 0f) current.aspect / screenAspect else 1f
+            val videoWidth = when (current.resize) {
+                AspectRatioFrameLayout.RESIZE_MODE_FILL -> 1f
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> maxOf(1f, ratio)
+                else -> minOf(1f, ratio)
+            }
+            val videoHeight = when (current.resize) {
+                AspectRatioFrameLayout.RESIZE_MODE_FILL -> 1f
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> maxOf(1f, 1f / ratio)
+                else -> minOf(1f, 1f / ratio)
+            }
+
+            GLES20.glUseProgram(videoProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
+            GLES20.glEnableVertexAttribArray(0)
+            GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, quad)
+            GLES20.glUniformMatrix4fv(transformLocation, 1, false, transform, 0)
+            GLES20.glUniform2f(resolutionLocation, width.toFloat(), height.toFloat())
+            GLES20.glUniform4f(videoRectLocation, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
+            GLES20.glUniform2f(opticsLocation, 0f, 0f)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            val visiblePatches = patches
+            if (current.visible && visiblePatches.isNotEmpty()) {
+                GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+                GLES20.glUniform2f(opticsLocation, current.blur.coerceIn(.1f, 10f), current.lens.coerceIn(0f, 14f))
+                for (rect in visiblePatches) {
+                    val left = rect.left.roundToInt().coerceIn(0, width)
+                    val right = rect.right.roundToInt().coerceIn(0, width)
+                    val top = rect.top.roundToInt().coerceIn(0, height)
+                    val bottom = rect.bottom.roundToInt().coerceIn(0, height)
+                    if (left >= right || top >= bottom) continue
+                    GLES20.glScissor(left, height - bottom, right - left, bottom - top)
+                    GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+                }
+                GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+            }
+        } catch (_: RuntimeException) {
+            failure()
+        }
+    }
+
+    fun closeInput() = synchronized(textureLock) {
+        closed = true
+        input?.release()
+        frames?.release()
+        input = null
+        frames = null
+    }
+
+    private fun createProgram(): Int {
+        val program = GLES20.glCreateProgram()
+        val vertex = shader(GLES20.GL_VERTEX_SHADER, "attribute vec2 point; void main() { gl_Position = vec4(point, 0., 1.); }")
+        val fragment = shader(GLES20.GL_FRAGMENT_SHADER, fragmentSource)
+        GLES20.glAttachShader(program, vertex)
+        GLES20.glAttachShader(program, fragment)
+        GLES20.glBindAttribLocation(program, 0, "point")
+        GLES20.glLinkProgram(program)
+        GLES20.glDeleteShader(vertex)
+        GLES20.glDeleteShader(fragment)
+        val result = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, result, 0)
+        check(result[0] == GLES20.GL_TRUE)
+        return program
+    }
+
+    private fun shader(type: Int, source: String): Int {
+        val name = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(name, source)
+        GLES20.glCompileShader(name)
+        val result = IntArray(1)
+        GLES20.glGetShaderiv(name, GLES20.GL_COMPILE_STATUS, result, 0)
+        check(result[0] == GLES20.GL_TRUE)
+        return name
+    }
+}
+
+private val fragmentSource = """
+    #extension GL_OES_EGL_image_external : require
+    precision highp float;
+    uniform samplerExternalOES movie;
+    uniform mat4 textureMatrix;
+    uniform vec2 resolution;
+    uniform vec4 videoRect;
+    uniform vec4 patch;
+    uniform vec2 optics;
+
+    vec3 sampleVideo(vec2 position) {
+        vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
+        if (any(lessThan(v, vec2(0.0))) || any(greaterThan(v, vec2(1.0)))) return vec3(0.0);
+        return texture2D(movie, (textureMatrix * vec4(v, 0.0, 1.0)).xy).rgb;
+    }
+
+    void main() {
+        vec2 p = gl_FragCoord.xy;
+        if (optics.x <= 0.0) {
+            gl_FragColor = vec4(sampleVideo(p), 1.0);
+            return;
+        }
+        vec2 halfSize = patch.zw * 0.5;
+        vec2 centered = p - patch.xy - halfSize;
+        float radius = min(halfSize.x, halfSize.y);
+        vec2 edge = abs(centered) - halfSize + radius;
+        float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
+        if (distance > 0.0) discard;
+        vec2 direction = centered / max(length(centered), 1.0);
+        vec2 refracted = p - direction * optics.y * smoothstep(-12.0, 0.0, distance);
+        vec2 delta = vec2(optics.x, 0.0);
+        vec3 base = sampleVideo(refracted) * 0.36;
+        base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
+                 sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.16;
+        gl_FragColor = vec4(mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance)), 1.0);
+    }
+""".trimIndent()

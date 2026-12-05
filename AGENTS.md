@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-05 — Added current-frame playback glass for SDR, a direct path for HDR and surface failures, and a synthetic scene-change test. Next verify Android decode, optical alignment and the signed APK.
 2026-12-05 — Ported anchored jelly menus, shared dock folding, artwork pull layout, progressive scroll-edge blur and grouped settings. Next verify Android interactions and live playback separately.
 2026-12-05 — Published and download-verified v0.1.402 from f75577a. CI 47482665625 passed all 59 Android, 87 JVM and 71 source checks. Permanent signer confirmed. Next verify real artwork and in-place upgrade on Reno10.
 2026-12-05 — CI 401 reached the series detail test before losing the emulator. Removed nested artwork capture and rebound the live dock to one backdrop per route. Added synthetic UI milestone diagnostics. Next rebuild and rerun signing gates.

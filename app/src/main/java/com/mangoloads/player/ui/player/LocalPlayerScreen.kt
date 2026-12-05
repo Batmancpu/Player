@@ -30,7 +30,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.view.SurfaceView
+import android.view.LayoutInflater
+import android.content.pm.PackageManager
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.VideoSize
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
@@ -46,7 +52,8 @@ import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberSnapshotBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
+import com.mangoloads.player.ui.glass.GlassAdjustment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.PlaybackException
@@ -62,7 +69,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
-import java.util.concurrent.atomic.AtomicReference
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -81,11 +87,10 @@ internal fun LocalPlayerScreen(
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
     val glassEnabled = remember(context) { uiSettings.glassEnabled() }
-    val playerBackdrop = rememberSnapshotBackdrop()
+    val playerBackdrop = remember { emptyBackdrop() }
     val appearance = remember(context) { uiSettings.appearance() }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
-    val playerViewReference = remember { AtomicReference<PlayerView?>(null) }
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
@@ -106,7 +111,20 @@ internal fun LocalPlayerScreen(
     // A transient selector is part of player chrome: even if an older timeout
     // races state delivery, its anchor and the transport remain composed.
     val playerChromeVisible = controlsVisible || speedMenuExpanded
-    var hasRenderedFirstFrame by remember(target.uri) { mutableStateOf(false) }
+    var videoSize by remember(target.uri) { mutableStateOf(VideoSize.UNKNOWN) }
+    var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
+    var retryDirectVideo by remember(target.uri) { mutableStateOf(false) }
+    var allowLiveVideo by remember(target.uri) { mutableStateOf(false) }
+    val allowGpu = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_OPENGLES_EXTENSION_PACK) ||
+            context.getSystemService(android.app.ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion
+                ?.let { it >= 0x30000 } == true
+    }
+    val useLiveGlass = glassEnabled && !appearance.reduceBlur && allowGpu && allowLiveVideo &&
+        !liveGlassFailed && !softwareDecoderForced
+    val livePatches = remember(target.uri) { VideoGlassPatches() }
+    val controlPatches = livePatches.takeIf { useLiveGlass }
+    val liveGlassActive by rememberUpdatedState(useLiveGlass)
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var resizeMode by remember(target.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
@@ -156,11 +174,15 @@ internal fun LocalPlayerScreen(
         }
         val listener = object : Player.Listener {
             override fun onPlayerError(failure: PlaybackException) {
+                if (liveGlassActive && !liveGlassFailed) {
+                    liveGlassFailed = true
+                    retryDirectVideo = true
+                    return
+                }
                 error = true
                 decoderRetryAvailable = isDecoderFallbackError(failure.errorCodeName)
             }
             override fun onRenderedFirstFrame() {
-                hasRenderedFirstFrame = true
                 chromeInteractionEpoch++
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -187,9 +209,20 @@ internal fun LocalPlayerScreen(
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                 playbackSpeed = playbackParameters.speed
             }
+            override fun onVideoSizeChanged(size: VideoSize) {
+                videoSize = size
+            }
             override fun onTracksChanged(tracks: Tracks) {
                 chromeInteractionEpoch++
                 availableTracks = tracks
+                val videoTrack = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+                val format = videoTrack?.let { group ->
+                    (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
+                }
+                if (format != null) {
+                    allowLiveVideo = format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION &&
+                        !ColorInfo.isTransferHdr(format.colorInfo)
+                }
                 hasAudioTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_AUDIO)
                 hasSubtitleTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_TEXT)
             }
@@ -206,11 +239,23 @@ internal fun LocalPlayerScreen(
         }
         onDispose {
             saveCurrentCheckpoint(savedPlayIntent)
-            playerBackdrop.release()
-            playerViewReference.set(null)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
+            livePatches.view?.close()
             playbackEngine.release()
+        }
+    }
+    LaunchedEffect(player, retryDirectVideo, useLiveGlass) {
+        if (retryDirectVideo && !useLiveGlass) {
+            withFrameNanos { }
+            retryDirectVideo = false
+            player.prepare()
+        }
+    }
+    LaunchedEffect(player, useLiveGlass, playRequested, playbackState) {
+        if (useLiveGlass && playRequested && playbackState == Player.STATE_READY) {
+            delay(3_000)
+            if (livePatches.view?.videoFrameAvailable != true) liveGlassFailed = true
         }
     }
     LaunchedEffect(player) {
@@ -220,24 +265,6 @@ internal fun LocalPlayerScreen(
                 saveCurrentCheckpoint()
             }
         }
-    }
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    LaunchedEffect(player, configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
-        playerBackdrop.release()
-    }
-    LaunchedEffect(player, playerChromeVisible, chromeInteractionEpoch, hasRenderedFirstFrame, glassEnabled,
-        configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
-        if (!playerChromeVisible || !glassEnabled || appearance.reduceBlur || !isGlassSupported()) {
-            playerBackdrop.release()
-            return@LaunchedEffect
-        }
-        if (!hasRenderedFirstFrame) return@LaunchedEffect
-        // This is event-driven. We copy once after a reveal, seek or track change,
-        // never once per decoded video frame.
-        delay(48)
-        val surface = playerViewReference.get()?.videoSurfaceView as? SurfaceView
-            ?: return@LaunchedEffect
-        copyVideoFrameForGlass(surface)?.let(playerBackdrop::showStill)
     }
     LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing, captionSettingsVisible, trackPickerType, speedMenuExpanded, chromeInteractionEpoch) {
         if (shouldAutoHideControls) {
@@ -261,27 +288,47 @@ internal fun LocalPlayerScreen(
         LocalPlayerAppearance provides appearance,
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView(
-                factory = { viewContext ->
-                    PlayerView(viewContext).apply {
-                        this.player = player
-                        setUseController(false)
-                        playerViewReference.set(this)
-                    }
-                },
-                update = {
-                    playerViewReference.set(it)
-                    it.player = player
-                    it.keepScreenOn = isPlaying
-                    it.setResizeMode(resizeMode)
-                    it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
-                        setFractionalTextSize(captionTextSize, true)
-                        setBottomPaddingFraction(captionBottomPadding)
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
-            )
+            if (useLiveGlass) {
+                AndroidView(
+                    factory = { LiveVideoGlassView(it, player) { liveGlassFailed = true } },
+                    update = { surface ->
+                        if (livePatches.view !== surface) livePatches.view = surface
+                        surface.updateVideo(
+                            videoSize, resizeMode, playerChromeVisible && !error,
+                            blur = 10f * appearance.blurScale * appearance[GlassAdjustment.BLUR],
+                            lens = 14f * appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
+                        )
+                    },
+                    onRelease = { surface ->
+                        if (livePatches.view === surface) livePatches.view = null
+                        surface.close()
+                    },
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                )
+            }
+            key(useLiveGlass) {
+                AndroidView(
+                    factory = { viewContext ->
+                        val view = if (useLiveGlass) {
+                            LayoutInflater.from(viewContext).inflate(R.layout.player_overlay_view, null) as PlayerView
+                        } else PlayerView(viewContext)
+                        view.player = player
+                        view.setUseController(false)
+                        view
+                    },
+                    onRelease = { it.player = null },
+                    update = {
+                        it.player = player
+                        it.keepScreenOn = isPlaying
+                        it.setResizeMode(resizeMode)
+                        it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
+                            setFractionalTextSize(captionTextSize, true)
+                            setBottomPaddingFraction(captionBottomPadding)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                )
+            }
             Box(
                 Modifier.fillMaxSize()
                     .clickable(
@@ -309,8 +356,7 @@ internal fun LocalPlayerScreen(
                 ) {
                     PlayerBackButton(
                         onClick = onClose,
-                        source = playerBackdrop,
-                        glass = glassEnabled && hasRenderedFirstFrame,
+                        patches = controlPatches,
                     )
                     Text(target.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
@@ -320,10 +366,12 @@ internal fun LocalPlayerScreen(
                     Box {
                         IconButton(
                             onClick = { speedMenuExpanded = true; chromeInteractionEpoch++ },
-                            modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame)
+                            modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)
                                 .semantics { contentDescription = "Playback options" },
                         ) { Text("•••", color = Color.White) }
-                        LiquidMenu(expanded = speedMenuExpanded, source = playerBackdrop, onDismissRequest = {
+                        LiquidMenu(expanded = speedMenuExpanded, source = playerBackdrop,
+                            panelModifier = { Modifier.videoControlGlass(controlPatches, RoundedCornerShape(24.dp), tint = Color(0x8C18181C)) },
+                            onDismissRequest = {
                             speedMenuExpanded = false
                             chromeInteractionEpoch++
                         }) {
@@ -382,7 +430,7 @@ internal fun LocalPlayerScreen(
                     chromeInteractionEpoch++
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { jump(-10_000) }, modifier = Modifier.glassJelly().cinemaGlass(playerBackdrop, glassEnabled)
+                    TextButton(onClick = { jump(-10_000) }, modifier = Modifier.glassJelly().videoControlGlass(controlPatches)
                         .semantics { contentDescription = backLabel }) { Text("−10", color = Color.White) }
                     Button(onClick = {
                         if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0L); player.play() }
@@ -390,14 +438,14 @@ internal fun LocalPlayerScreen(
                         chromeInteractionEpoch++
                     }, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                         modifier = Modifier.sizeIn(minWidth = 62.dp, minHeight = 52.dp).glassJelly()
-                            .cinemaGlass(playerBackdrop, glassEnabled && hasRenderedFirstFrame, tint = Color(0x44282830))
+                            .videoControlGlass(controlPatches, tint = Color(0x44282830))
                             .semantics {
                             contentDescription = playLabel
                             stateDescription = playLabel
                         }) {
                         Text(if (active) "Ⅱ" else "▶")
                     }
-                    TextButton(onClick = { jump(10_000) }, modifier = Modifier.glassJelly().cinemaGlass(playerBackdrop, glassEnabled)
+                    TextButton(onClick = { jump(10_000) }, modifier = Modifier.glassJelly().videoControlGlass(controlPatches)
                         .semantics { contentDescription = forwardLabel }) { Text("+10", color = Color.White) }
                 }
             }
@@ -412,6 +460,7 @@ internal fun LocalPlayerScreen(
                         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                         player = player,
                         controlsVisible = playerChromeVisible,
+                        patches = controlPatches,
                         onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
                     )
                 }
@@ -495,6 +544,7 @@ private fun PlayerTransportControls(
     modifier: Modifier,
     player: Player,
     controlsVisible: Boolean,
+    patches: VideoGlassPatches?,
     onScrubbingChanged: (Boolean) -> Unit,
 ) {
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
@@ -522,12 +572,7 @@ private fun PlayerTransportControls(
     Column(modifier
         .windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(horizontal = 18.dp, vertical = 3.dp)
-        .cinemaGlass(
-            LocalAppBackdrop.current,
-            LocalLiquidGlassEnabled.current,
-            shape = RoundedCornerShape(22.dp),
-            tint = Color(0x7015151B),
-        )
+        .videoControlGlass(patches, shape = RoundedCornerShape(22.dp), tint = Color(0x7015151B))
         .padding(horizontal = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -602,11 +647,11 @@ internal fun PlayerResizeButton(resizeMode: Int, onNext: () -> Unit) {
 }
 
 @Composable
-private fun PlayerBackButton(onClick: () -> Unit, source: Backdrop, glass: Boolean) {
+private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
     val label = stringResource(R.string.player_back)
     IconButton(
         onClick = onClick,
-        modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(source, glass).semantics { contentDescription = label },
+        modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(patches).semantics { contentDescription = label },
     ) {
         PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, null, tint = Color.White)
     }
@@ -688,3 +733,12 @@ internal fun formatPlayerSpeed(speed: Float): String =
     if (speed % 1f == 0f) "${speed.toInt()}×" else "${speed}×"
 
 private val PLAYER_SPEED_OPTIONS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+@Composable
+private fun Modifier.videoControlGlass(
+    patches: VideoGlassPatches?,
+    shape: CornerBasedShape = RoundedCornerShape(50),
+    tint: Color = Color(0x4028282E),
+): Modifier = videoGlassPatch(patches)
+    .background(if (patches == null) Color(0xD0252529) else tint, shape)
+    .border(.65.dp, Color.White.copy(alpha = .19f), shape)

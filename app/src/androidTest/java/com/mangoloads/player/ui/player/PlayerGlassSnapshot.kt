@@ -9,18 +9,16 @@ import android.view.SurfaceView
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
-import com.mangoloads.player.ui.glass.backdrop.backdrops.BackdropFrame
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/**
- * Copies one bounded local video frame with its actual on-screen bounds for the short time the
- * playback controls are visible. SurfaceView content is outside Compose's
- * recorded layer, so a live layer backdrop otherwise samples black.
- */
+internal data class BackdropFrame(val bitmap: ImageBitmap, val origin: Offset, val surfaceSize: IntSize)
+
+/** Measures the direct decoder fixture in instrumentation. Playback chrome never calls this. */
 @RequiresApi(Build.VERSION_CODES.O)
 internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): BackdropFrame? {
     // Media3 can report its first decoded frame just before SurfaceFlinger latches it.

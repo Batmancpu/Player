@@ -1,3 +1,7 @@
+## 2026-12-05 — Frozen player glass and progressive blur mapped to artwork
+
+In v0.1.402, video behind the glass continued playing while the menu and buttons sampled a still. The Progressive Blur option controlled a second hero image in the title page. The live playback candidate renders the current video texture and the visible glass patches together, with direct HDR and device fallback. Progressive Blur now affects the status and toolbar region based on scroll. Android CI exercises changing video colors under an already-open patch. Reno10 optical, HDR and GPU behavior remain pending.
+
 ## 2026-12-05 — Series route emulator disconnect
 
 Run 47481103264 completed 39 Android tests without a failure, then lost the emulator in the series detail journey. The earlier PixelCopy failure did not recur. Removed redundant capture on the nested hero surfaces and gave each route its own backdrop lifetime. CI now collects explicit step markers and reports host memory or emulator process errors when available.

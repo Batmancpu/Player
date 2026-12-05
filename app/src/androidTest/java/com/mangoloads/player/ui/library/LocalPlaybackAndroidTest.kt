@@ -743,6 +743,78 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 35_000)
+    fun liveGlassPatchChangesWithTheDecodedFrame() {
+        val fixture = File(context.cacheDir, "synthetic-glass-colors.mp4")
+        instrumentation.context.assets.open("synthetic-glass-colors.mp4").use { input ->
+            fixture.outputStream().use(input::copyTo)
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        var liveRef: LiveVideoGlassView? = null
+        var engineRef: LocalPlaybackEngine? = null
+        val failure = AtomicReference<String?>()
+        val sample = android.graphics.Point()
+        try {
+            instrumentation.runOnMainSync {
+                val engine = createLocalPlaybackEngine(context).also { engineRef = it }
+                val player = engine.player
+                val live = LiveVideoGlassView(activity, player) { failure.set("Live video surface failed") }
+                    .also { liveRef = it }
+                activity.setContentView(live)
+                player.addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                        live.updateVideo(size, androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, true, 5f, 9f)
+                    }
+                    override fun onPlayerError(error: PlaybackException) { failure.set(error.errorCodeName) }
+                })
+                player.setMediaItem(createLocalMediaItem(LocalPlaybackTarget(
+                    tree = "synthetic-tree", documentId = "glass-colors",
+                    uri = "content://com.mangoloads.player.synthetic/video", label = "Glass colors",
+                )))
+                player.prepare()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val live = checkNotNull(liveRef)
+                val origin = IntArray(2).also(live::getLocationOnScreen)
+                sample.set(origin[0] + live.width / 2, origin[1] + live.height / 2)
+                live.setPatches(listOf(androidx.compose.ui.geometry.Rect(
+                    sample.x - 36f, sample.y - 24f, sample.x + 36f, sample.y + 24f,
+                )))
+            }
+            fun awaitColor(isRed: Boolean): Boolean {
+                val until = SystemClock.uptimeMillis() + 8_000
+                while (SystemClock.uptimeMillis() < until) {
+                    if (failure.get() != null) return false
+                    val bitmap = automation.takeScreenshot()
+                    val color = bitmap?.let { image ->
+                        try { image.getPixel(sample.x, sample.y) } finally { image.recycle() }
+                    } ?: continue
+                    val red = android.graphics.Color.red(color)
+                    val blue = android.graphics.Color.blue(color)
+                    if (if (isRed) red > blue + 70 else blue > red + 70) return true
+                    SystemClock.sleep(110)
+                }
+                return false
+            }
+            assertTrue("The open glass patch samples the red frame", awaitColor(true))
+            instrumentation.runOnMainSync { checkNotNull(engineRef).player.play() }
+            assertTrue("The same open glass patch samples the blue frame during playback. ${failure.get()}", awaitColor(false))
+        } finally {
+            instrumentation.runOnMainSync {
+                liveRef?.close()
+                engineRef?.release()
+                activity.finish()
+            }
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test(timeout = 60_000)
     fun playingLocalVideoSurvivesWindowRotation() {
         val fixture = File(context.cacheDir, "synthetic-rotation.mp4")

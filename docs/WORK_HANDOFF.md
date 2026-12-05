@@ -1,5 +1,7 @@
 # Current work handoff — 2026-11-29
 
+2026-12-05 — The present candidate integrates the brrMusic dock fold and jelly menu, changes the top-edge blur and artwork zoom geometry, groups appearance and library settings, and removes stills from production playback glass. The new decoder texture compositor targets SDR and uses a direct fallback on unsupported paths. Validate synthetic moving-frame proof and signing through Android CI before reporting a release. Finish full source asset/settings parity, shared card flight and phone verification separately.
+
 2026-12-05 — Signed v0.1.402 from f75577a is published and download-verified. The synthetic Android 15 test captures show live content through the expanded dock and separate corner controls. The 59 Android tests and optimized launch passed. Check bright and dark poster art, motion and in-place upgrade on Reno10. Full brrMusic settings parity remains pending for capture-quality and chromatic-strength controls. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.402/brrPlayer-release-402.apk)
 
 2026-12-05 — Current main includes the amber launcher identity and brrMusic-inspired transparent floating dock. Validate the new optics, artwork pull and emulator retries through the next signed run. Check phone frame pacing, upgrade and final visual parity on Reno10, and retain the safe appearance-only profile boundary.
