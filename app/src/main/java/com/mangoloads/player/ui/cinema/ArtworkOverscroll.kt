@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -97,4 +98,12 @@ internal fun Modifier.zoomArtworkOnPull(pull: () -> Float): Modifier = drawWithC
     } else {
         drawContent()
     }
+}
+
+/** Gives the enlarged artwork the same additional space as the spring's visible pull. */
+internal fun Modifier.reserveArtworkPull(pull: () -> Float): Modifier = layout { measurable, constraints ->
+    val child = measurable.measure(constraints)
+    val extra = pull().toInt().coerceAtLeast(0)
+    val height = (child.height + extra).coerceAtMost(constraints.maxHeight)
+    layout(child.width, height) { child.placeRelative(0, 0) }
 }

@@ -257,6 +257,7 @@ fun FloatingTabBar(
     modifier: Modifier = Modifier,
     /** true = tab terakhir (Search) dipisah jadi lingkaran sendiri hanya saat bar inline. */
     inlineSplitLast: Boolean = false,
+    inlineHomeKey: Any? = null,
     tabBarContentModifier: @Composable () -> Modifier = DefaultTabBarContentModifier,
     inlineAccessory: (@Composable SharedTransitionScope.(Modifier, AnimatedVisibilityScope) -> Unit)? = null,
     expandedAccessory: (@Composable SharedTransitionScope.(Modifier, AnimatedVisibilityScope) -> Unit)? = null,
@@ -267,8 +268,8 @@ fun FloatingTabBar(
     contentKey: Any? = null,
     content: FloatingTabBarScope.() -> Unit
 ) {
-    val scope = remember(contentKey, inlineSplitLast) {
-        FloatingTabBarScopeImpl(inlineSplitLast).apply { content() }
+    val scope = remember(contentKey, inlineSplitLast, inlineHomeKey) {
+        FloatingTabBarScopeImpl(inlineSplitLast, inlineHomeKey).apply { content() }
     }
 
     val isAccessoryShared = inlineAccessory != null && expandedAccessory != null
@@ -285,6 +286,10 @@ fun FloatingTabBar(
         val target = scrollConnection.isInline
         if (reduceMotion) {
             pull.snapTo(0f)
+            shownInline = target
+            return@LaunchedEffect
+        }
+        if (inlineHomeKey != null && !isAccessoryShared) {
             shownInline = target
             return@LaunchedEffect
         }
@@ -357,7 +362,10 @@ fun FloatingTabBar(
                     selectedTabKey = selectedTabKey,
                     accessory = inlineWithPull,
                     isAccessoryShared = isAccessoryShared,
-                    onInlineTabClick = { scrollConnection.expand() },
+                    onInlineTabClick = {
+                        if (inlineHomeKey != null) scope.getInlineTab(selectedTabKey)?.onClick?.invoke()
+                        else scrollConnection.expand()
+                    },
                     neighbourPull = { pull.value },
                     colors = colors,
                     shapes = shapes,
@@ -603,12 +611,13 @@ private fun SharedTransitionScope.InlineBar(
     // With an accessory the row spans the full width ([tab][accessory][standalone],
     // iOS 26 Apple Music style); without one, the cluster is packed and centered.
     Row(
-        horizontalArrangement = Arrangement.spacedBy(sizes.inlineComponentSpacing),
+        horizontalArrangement = if (scope.inlineHomeKey != null) Arrangement.SpaceBetween
+            else Arrangement.spacedBy(sizes.inlineComponentSpacing),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(sizes.inlineBarPadding)
-            .then(if (accessory == null) Modifier.wrapContentWidth() else Modifier)
+            .then(if (accessory == null && scope.inlineHomeKey == null) Modifier.wrapContentWidth() else Modifier)
             .height(IntrinsicSize.Max)
     ) {
         if (hasInlineTab) {
@@ -1528,6 +1537,7 @@ private const val STANDALONE_DRAG_REACH = 0f
 
 private class FloatingTabBarScopeImpl(
     private val inlineSplitLast: Boolean = false,
+    val inlineHomeKey: Any? = null,
 ) : FloatingTabBarScope {
     val tabs = mutableStateListOf<FloatingTabBarTab>()
     var standaloneTab: FloatingTabBarTab? by mutableStateOf(null)
@@ -1555,6 +1565,7 @@ private class FloatingTabBarScopeImpl(
         }
 
     fun getInlineTab(selectedTabKey: Any?): FloatingTabBarTab? {
+        if (inlineHomeKey != null) return tabs.firstOrNull { it.key == inlineHomeKey }
         return if (selectedTabKey != inlineStandaloneTab?.key) {
             val selectedTab = tabs.find { it.key == selectedTabKey }
             if (selectedTab != null) {

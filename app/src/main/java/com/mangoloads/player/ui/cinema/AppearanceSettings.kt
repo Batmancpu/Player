@@ -36,6 +36,7 @@ internal fun AppearanceSettings(
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var sliderPreview by remember(appearance) { mutableStateOf(appearance) }
     var presets by remember { mutableStateOf(settings.namedAppearances()) }
     var editingName by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,7 +92,11 @@ internal fun AppearanceSettings(
                         singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 if (query.isBlank()) {
-                    item { GlassAppearancePreview() }
+                    item {
+                        CompositionLocalProvider(LocalPlayerAppearance provides sliderPreview) {
+                            GlassAppearancePreview()
+                        }
+                    }
                     item {
                         Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,7 +109,7 @@ internal fun AppearanceSettings(
                 }
                 val firstAdvanced = GlassAdjustment.INDICATOR_BLUR.ordinal
                 items(GlassAdjustment.entries.take(firstAdvanced).filter { matches(it.label) }, key = { it.name }) { field ->
-                    AdjustmentSlider(field, appearance, onChange)
+                    AdjustmentSlider(field, appearance, { sliderPreview = it }, onChange)
                 }
                 if (query.isBlank()) item {
                     TextButton(onClick = { advanced = !advanced }) {
@@ -119,7 +124,7 @@ internal fun AppearanceSettings(
                         AppearanceSwitch("Indicator depth", appearance.indicatorDepth) { onChange(appearance.copy(indicatorDepth = it)) }
                     }
                     items(GlassAdjustment.entries.drop(firstAdvanced).filter { matches(it.label) }, key = { it.name }) { field ->
-                        AdjustmentSlider(field, appearance, onChange)
+                        AdjustmentSlider(field, appearance, { sliderPreview = it }, onChange)
                     }
                 }
                 if (matches("Settings theme")) item {
@@ -141,7 +146,7 @@ internal fun AppearanceSettings(
                 if (matches("Separate Search button")) item { AppearanceSwitch("Separate Search button", appearance.separateSearch) { onChange(appearance.copy(separateSearch = it)) } }
                 if (matches("Full-bleed artwork")) item { AppearanceSwitch("Full-bleed artwork", appearance.fullBleed) { onChange(appearance.copy(fullBleed = it)) } }
                 if (matches("Liquid controls motion")) item { AppearanceSwitch("Liquid controls motion", appearance.glassMotion) { onChange(appearance.copy(glassMotion = it)) } }
-                if (matches("Progressive artwork blur")) item { AppearanceSwitch("Progressive artwork blur", appearance.progressiveBlur) { onChange(appearance.copy(progressiveBlur = it)) } }
+                if (matches("Progressive Blur")) item { AppearanceSwitch("Progressive Blur", appearance.progressiveBlur) { onChange(appearance.copy(progressiveBlur = it)) } }
                 if (matches("Lens depth")) item { AppearanceSwitch("Lens depth", appearance.depth) { onChange(appearance.copy(depth = it)) } }
                 if (matches("Artwork zoom")) item { AppearanceSwitch("Artwork zoom", appearance.artworkMotion) { onChange(appearance.copy(artworkMotion = it)) } }
                 if (matches("Reduce animation")) item { AppearanceSwitch("Reduce animation", appearance.reduceMotion) { onChange(appearance.copy(reduceMotion = it)) } }
@@ -233,12 +238,13 @@ private fun GlassAppearancePreview() {
 }
 
 @Composable
-private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearance, onChange: (PlayerAppearance) -> Unit) {
+private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearance,
+    onPreview: (PlayerAppearance) -> Unit, onChange: (PlayerAppearance) -> Unit) {
     var draft by remember(appearance, field) { mutableFloatStateOf(appearance[field]) }
     Column {
         Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
             style = MaterialTheme.typography.titleSmall)
-        Slider(draft, { draft = it }, valueRange = field.range, onValueChangeFinished = {
+        Slider(draft, { draft = it; onPreview(appearance.with(field, it)) }, valueRange = field.range, onValueChangeFinished = {
             onChange(appearance.with(field, draft))
         })
     }
@@ -246,11 +252,5 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
 
 @Composable
 private fun AppearanceSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null)
-    }
+    CinemaSettingsGroup { CinemaSettingsSwitch(label, checked, onChange) }
 }

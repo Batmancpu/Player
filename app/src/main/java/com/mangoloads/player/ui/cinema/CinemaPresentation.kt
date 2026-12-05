@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -177,22 +178,23 @@ internal fun FeaturedPager(
     val state = rememberPagerState { titles.size }
     val height = (LocalConfiguration.current.screenHeightDp * .76f).dp.coerceIn(340.dp, 700.dp)
     val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    Box(bounds.fillMaxWidth()) {
+    Box(bounds.reserveArtworkPull(pull).fillMaxWidth()) {
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
                 Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
                     CinemaArt(tree, title, resolver, wide = true)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = .55f),
+                        .33f to Color.Transparent,
+                        .58f to Color.Black.copy(alpha = .1f),
+                        1f to Color(0xFF1D1D1F),
+                    )))
                 }
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .55f),
-                    .33f to Color.Transparent,
-                    .58f to Color.Black.copy(alpha = .1f),
-                    1f to Color(0xFF1D1D1F),
-                )))
                 Column(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 35.dp),
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 35.dp)
+                        .graphicsLayer { translationY = pull() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     CinemaTitleMark(title.title, listing?.logo)

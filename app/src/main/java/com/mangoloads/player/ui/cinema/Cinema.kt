@@ -5,10 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -177,6 +174,16 @@ internal fun CinemaLibrary(
         dockScroll.expand()
     }
     val capture = glass && isGlassSupported() && !appearance.reduceBlur
+    val homeScroll = rememberLazyListState()
+    val movieScroll = rememberLazyListState()
+    val showScroll = rememberLazyListState()
+    val searchScroll = rememberLazyListState()
+    val browseScroll = when (tab) {
+        CinemaTab.HOME -> homeScroll
+        CinemaTab.MOVIES -> movieScroll
+        CinemaTab.SHOWS -> showScroll
+        CinemaTab.SEARCH -> searchScroll
+    }
     BackHandler(title != null || settings || showFiles || tab != CinemaTab.HOME) {
         when {
             appearanceSettings -> appearanceSettings = false
@@ -260,6 +267,7 @@ internal fun CinemaLibrary(
                         } else Box(Modifier.fillMaxSize().nestedScroll(dockScroll)) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
+                            state = browseScroll,
                             overscrollEffect = if (home) overscroll else androidx.compose.foundation.rememberOverscrollEffect(),
                             contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -376,14 +384,20 @@ internal fun CinemaLibrary(
                     }
                 }
             }
+            if (title == null && !ime && !settings && !showFiles && capture && appearance.progressiveBlur) {
+                CinemaScrollEdge(backdrop, true, {
+                    if (browseScroll.firstVisibleItemIndex > 0) 1f
+                    else browseScroll.firstVisibleItemScrollOffset / (if (tab == CinemaTab.HOME) 120f else 72f)
+                }, Ink, Modifier.align(Alignment.TopCenter))
+            }
             if (!ime && !settings && !showFiles) {
-                CinemaDock(
+                PlayerGlassDock(
                     selected = tab.ordinal,
-                    collapsed = dockScroll.isInline,
-                    source = backdrop,
-                    glass = capture,
+                    scrollConnection = dockScroll,
+                    cinemaEndpoints = true,
                     onSelected = { chooseTab(CinemaTab.entries[it]) },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
                 )
             }
         }
@@ -744,13 +758,12 @@ private fun TitlePage(
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Information", style = MaterialTheme.typography.titleLarge)
                 DetailFact("Studio", listing?.studio?.ifBlank { null })
-                DetailFact("Rated", listing?.rating?.ifBlank { null })
                 DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
                 val runtime = facts?.runtimeMinutes?.let { minutes ->
                     if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
                 }
                 DetailFact("Run Time", runtime ?: listing?.runtime?.ifBlank { null })
-                DetailFact("Rated", "Unavailable")
+                DetailFact("Rated", listing?.rating?.ifBlank { null } ?: "Unavailable")
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
                 DetailFact("Subtitles available", when {
                     facts == null -> "Checking…"
@@ -769,15 +782,15 @@ private fun TitlePage(
         }
     }
     val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val headerProgress by animateFloatAsState(
-        if (pinned) 1f else 0f,
-        animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else tween(180),
-        label = "Detail toolbar",
-    )
+    CinemaScrollEdge(backdrop, useGlass && LocalPlayerAppearance.current.progressiveBlur, {
+        if (listState.firstVisibleItemIndex > 0) 1f
+        else {
+            val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
+            if (heroHeight == 0) 0f else (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f
+        }
+    }, Ink, Modifier.align(Alignment.TopCenter))
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().background(
-            Brush.verticalGradient(listOf(Ink.copy(alpha = headerProgress * .95f), Ink.copy(alpha = headerProgress * .77f), Color.Transparent)),
-        )
+        Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -881,7 +894,7 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    Box(heroBounds.fillMaxWidth().heightIn(min = 460.dp)) {
+    Box(heroBounds.reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
         Box(Modifier.matchParentSize().zoomArtworkOnPull(pull).graphicsLayer {
             if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                 translationY = (state.firstVisibleItemScrollOffset * .28f).coerceAtMost(size.height * .3f)
@@ -889,26 +902,17 @@ private fun DetailHeader(
         }) {
             val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
             CinemaArtwork(title, artwork, resolver)
-            if (isGlassSupported() && !LocalReduceDynamicBlur.current && LocalLiquidGlassEnabled.current && appearance.progressiveBlur && artwork.isNotEmpty()) {
-                Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.Transparent, .38f to Color.Transparent,
-                            .72f to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn)
-                    }.blur(20.dp)) {
-                    CinemaArtwork(title, artwork, resolver)
-                }
-            }
+            Box(Modifier.matchParentSize().background(
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = .48f), .29f to Color.Transparent,
+                    .55f to Ink.copy(alpha = .14f), .78f to Ink.copy(alpha = .65f),
+                    .93f to Ink.copy(alpha = .94f), 1f to Ink),
+            ))
         }
-        Box(Modifier.matchParentSize().background(
-            Brush.verticalGradient(0f to Color.Black.copy(alpha = .48f), .29f to Color.Transparent,
-                .58f to Ink.copy(alpha = .18f), .85f to Ink.copy(alpha = .89f), 1f to Ink),
-        ))
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 alpha = reveal.value
-                translationY = (1f - reveal.value) * 14.dp.toPx()
+                translationY = pull() + (1f - reveal.value) * 14.dp.toPx()
             },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -983,24 +987,26 @@ private fun LibrarySettings(
     ) {
         item { TextButton(onClick = onBack) { Text("Back to library") } }
         item { Text("Library Settings", style = MaterialTheme.typography.displaySmall) }
-        item { ProfileSettings(profile) }
-        item { Text(folder, color = Muted)
-            Text("Artwork and details are looked up automatically using title names and media type.", color = Muted) }
         item {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(value = glass, role = Role.Switch, onValueChange = onGlass),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(if (glass) "Liquid Glass on" else "Liquid Glass off", Modifier.weight(1f))
-                Switch(checked = glass, onCheckedChange = null)
+            CinemaSettingsGroup("Appearance") {
+                CinemaSettingsSwitch(if (glass) "Liquid Glass on" else "Liquid Glass off", glass, onGlass)
+                HorizontalDivider(Modifier.padding(start = 16.dp))
+                CinemaSettingsAction("Appearance and Liquid Glass", onAppearance)
             }
         }
-        item { TextButton(onClick = onFiles) { Text("Manage files") } }
-        item { TextButton(onClick = onAppearance) { Text("Appearance and Liquid Glass") } }
-        item { TextButton(onClick = { onScan(); onBack() }) { Text("Scan folder") } }
-        item { TextButton(onClick = onChooseFolder) { Text("Change folder") } }
-        item { TextButton(onClick = { confirmForget = true }) { Text("Forget folder") } }
+        item {
+            CinemaSettingsGroup("Library") {
+                Text(folder, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Muted)
+                CinemaSettingsAction("Manage files", onFiles)
+                HorizontalDivider(Modifier.padding(start = 16.dp))
+                CinemaSettingsAction("Scan folder") { onScan(); onBack() }
+                HorizontalDivider(Modifier.padding(start = 16.dp))
+                CinemaSettingsAction("Change folder", onChooseFolder)
+                HorizontalDivider(Modifier.padding(start = 16.dp))
+                CinemaSettingsAction("Forget folder") { confirmForget = true }
+            }
+        }
+        item { ProfileSettings(profile) }
         if (hidden.isNotEmpty()) {
             item { Text("Hidden titles", style = MaterialTheme.typography.titleLarge) }
             items(hidden, key = { it.key }) { entry ->
