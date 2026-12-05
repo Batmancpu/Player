@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-05 — Published and download-verified signed v0.1.409 from df974c9. All 61 Android 15, 87 JVM and 75 source checks passed. Next check the original Bugonia file and dock animation frame pacing on Reno10.
 2026-12-05 — CI 408 verified clear-dock material and the Bugonia journey. The existing red/blue playback test raced the GL surface startup. Synchronize the first frame and viewport, then rerun signing gates.
 2026-12-05 — CI 407 passed the new Bugonia fixture and dock endpoints. Replaced the clear-dock test's one-pixel sample with a bounded interior sample after the integrated four-tab layout changed the sample location. Next verify the signed release gate.
 2026-12-05 — Integrated Search into the expanded dock, added whole-dock drag stretch, staged the corner morph through one spring, and fixed the title artwork runout. Next verify Android 15 and publish the signed candidate.

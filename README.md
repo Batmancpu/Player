@@ -44,9 +44,9 @@ See [storage and privacy rules](docs/UPSTREAM_AND_PRIVACY.md) and [architecture]
 
 The requested identity is **brrPlayer**, package `com.mangoloads.player`. The older signed Player app used `com.batmancpu.player`; Android treats these as separate apps. A brrPlayer release therefore installs alongside the legacy app and cannot automatically inherit its saved folder grant or library database. The existing release signing certificate is preserved.
 
-The first signed brrPlayer identity APK was v0.1.262. The latest signed build is v0.1.404, versionCode 404. CI #404 passed 60 Android 15 tests, optimized launch, JVM and Python checks, Room v1–v6 verification, and the release packaging and signing checks. [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest)
+The first signed brrPlayer identity APK was v0.1.262. The latest signed build is v0.1.409, versionCode 409. CI #409 passed 61 Android 15 tests, optimized launch, JVM and Python checks, Room v1–v6 verification, and the release packaging and signing checks. [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest)
 
-The signed `arm64-v8a` v0.1.404 APK is 21,001,405 bytes. Its SHA-256 is `e824347da8b2daea299263ffffaa2d099c7de090aa93791248ffd5d0965a6b6d`. It targets 64-bit ARM phones, including the OPPO Reno10 5G. [Signed APK](https://github.com/Batmancpu/Player/releases/download/v0.1.404/brrPlayer-release-404.apk)
+The signed `arm64-v8a` v0.1.409 APK is 21,001,405 bytes. Its SHA-256 is `28bbb8eab2370019bf52994651ce836dd5d5cb1352143eb99f855b93d886846f`. It targets 64-bit ARM phones, including the OPPO Reno10 5G. [Signed APK](https://github.com/Batmancpu/Player/releases/download/v0.1.409/brrPlayer-release-409.apk)
 
 The user reported that v0.1.79 found four local videos, displayed their names and years, retained the library after an airplane-mode restart and switched folders correctly. Later catalogue, Media3 playback and caption work has emulator/CI coverage; it still needs real-device checks on the OPPO Reno10 5G. No FPS, heat or battery target is claimed without measurements on that handset.
 

@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-05 — The user reported motion, Search and Bugonia issues. The signed v0.1.409 release contains the integrated dock, artwork blur and optional metadata guards. Run 47543021408 passed all 61 Android 15 tests and published in 9m53s. The separate updated development build took 5m36s with signing. Reno10 frame pacing and the user's original media remain phone checks.
+
 2026-12-05 — The APK pipeline audit measured 5m58s cold and 3m28s cached on the same revision. The manual signed development route took 3m57s. The full cached production validation took 12m13s. The user then reported a choppy dock fold, wanted Search inside the full dock, and identified the Bugonia title crash and gray hero blend.
 
 2026-12-05 — Implemented the next brrMusic-derived motion pass and published v0.1.404 after Android and signing checks. The user then requested a pipeline audit and fast ARM64 device artifacts alongside full release validation.

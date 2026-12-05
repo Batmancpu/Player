@@ -1,6 +1,6 @@
 # Current work handoff — 2026-11-29
 
-2026-12-05 — New runtime candidate places Search inside the expanded dock, stretches the whole dock during drags and springs it into corner buttons. Detail artwork now blurs toward its fixed edge. A Bugonia fixture covers search and title opening when the optional credits cache is invalid. Validate through the signed Android workflow and confirm the exact phone crash and frame pacing on the Reno10.
+2026-12-05 — Verified and published v0.1.409 from df974c9. Search stays inside the expanded dock. The full dock stretches during drags and springs into corner buttons. Detail artwork blurs toward its fixed edge. Android 15 passed the Bugonia cache fixture, dock and playback glass tests. Confirm the original file, visual appearance, frame pacing and in-place update on Reno10. [Release workflow](https://github.com/Batmancpu/Player/actions/runs/47543021408)
 
 2026-12-05 — Signed and download-verified v0.1.404 carries the live SDR glass and motion changes. CI_BUILD_PERFORMANCE.md records the separate ARM64 development path, cold and cached benchmarks, and the verified comprehensive flow. Use the manually signed development artifact for quick phone checks. Device color, codecs, frame pacing, full brrMusic settings parity and shared-cover transitions still need separate verification or implementation.
 

@@ -8,6 +8,8 @@
 
 ### Current implementation truth
 
+2026-12-05 — Signed v0.1.409 from df974c9 is download-verified. The expanded dock includes Search, the dock stretches and transitions into corner buttons, and title artwork blurs into the page. Android 15 passed 61 tests, including the Bugonia optional-cache fixture and live playback glass. The separate signed ARM64 development build completed in 5m36s for this source. Original-file Bugonia behavior, in-place update and frame pacing still need the physical Reno10.
+
 2026-12-05 — Signed v0.1.404 from 56a5735 is download-verified. Its implemented playback glass uses the current SDR frame, with direct local playback for HDR or when the live surface cannot run. This source also includes spring More menus, measured dock motion, progressive scroll-edge blur and grouped settings. Android 15 passed all 60 tests. CI pipeline optimization work follows this build.
 
 2026-12-05 — Latest signed release is v0.1.402. The brrMusic-derived dock uses transparent backing and a theme tint, the artwork pull is visual only, and the production route owns one live backdrop. The release passed Android 15 instrumentation and verified publication. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.402/brrPlayer-release-402.apk)
