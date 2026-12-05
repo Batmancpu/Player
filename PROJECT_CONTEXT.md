@@ -8,6 +8,8 @@
 
 ### Current implementation truth
 
+2026-12-05 — Latest signed release is v0.1.402. The brrMusic-derived dock uses transparent backing and a theme tint, the artwork pull is visual only, and the production route owns one live backdrop. The release passed Android 15 instrumentation and verified publication. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.402/brrPlayer-release-402.apk)
+
 2026-12-04 — Current main follows signed v0.1.397. Production Cinema uses the approved keyless Cinemeta, MetaHub, TVmaze and Wikidata/Commons routes for metadata and credits. The current appearance candidate reuses brrMusic motion and Backdrop 2.0.2. Source media uses the established read-only grant. A separate Files route tracks app-owned marks and safely reads adjacent movie/show NFO data.
 
 Main contains offline brrPlayer (`com.mangoloads.player`): one persisted read-only SAF tree, local catalogue and artwork/frame previews, Media3 with a pinned local NextLib fallback, independent captions, the licensed brrMusic-derived Glass dock, and reversible title hide/restore. The product has no Internet/provider/API key/cloud/backup/telemetry or original-media writes.
@@ -609,4 +611,4 @@ Signed v0.1.392 is now published and download-verified. Source cda3ab0, workflow
 
 Current signed release is v0.1.395, from cf08bfe via run 47298559579. Matched movie credit photos use keyless Wikidata/Wikimedia Commons and retain individual attribution. The glass dock passed compact emulator swipe verification. Real Reno10 appearance and frame pacing await device measurement.
 
-Current signed release is v0.1.397 from 56441af, built and published by CI 47348701081. Active controls use the published Backdrop 2.0.2 engine with bounded source capture. The Android 15 emulator verified the optical fixture, navigation and playback-menu behavior. Physical device performance remains pending.
+The previous signed release was v0.1.397 from 56441af, built and published by CI 47348701081. Active controls use the published Backdrop 2.0.2 engine with bounded source capture. The Android 15 emulator verified the optical fixture, navigation and playback-menu behavior. Physical device performance remains pending.

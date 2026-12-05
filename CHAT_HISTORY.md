@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-05 — The user specified that the floating dock should use the transparent brrMusic material. v0.1.402 removed its opaque underlay and restored the brrMusic tint and selected accent. Android 15 verification and permanent signing passed. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625)
+
 2026-12-04 — User approved the orange/amber glass clapperboard (no center play symbol) as the default brrPlayer identity. The exact approved artwork is cropped to transparent edges and encoded as a 256×256 WebP for the launcher, round launcher, Android 12+ splash and README. Adaptive light/dark backplates and API 33+ monochrome vector use the same clapperboard silhouette. Editable simplified amber/monochrome SVGs and the previous artwork are retained outside the APK. Package, signer, playback, permissions and UI controls are unchanged. Static resource checks added; Android CI and Reno10 launcher/splash/themed-icon verification remain pending. No standalone release requested or published.
 
 2026-12-04 — The user approved implementation of the five-batch appearance, motion and library plan. Use the authorized brrMusic component reference, visual-only artwork pull, folder-only setup and app-owned appearance presets. Finish with the signed package after automated verification.
