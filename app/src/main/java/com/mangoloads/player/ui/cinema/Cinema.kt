@@ -184,6 +184,34 @@ internal fun CinemaLibrary(
         CinemaTab.SHOWS -> showScroll
         CinemaTab.SEARCH -> searchScroll
     }
+    val collapsePx = with(density) { 28.dp.toPx() }
+    val expandPx = with(density) { 36.dp.toPx() }
+    LaunchedEffect(title?.key, settings, showFiles, browseScroll, dockScroll, collapsePx, expandPx) {
+        if (title != null || settings || showFiles) return@LaunchedEffect
+        var last = browseScroll.firstVisibleItemIndex to browseScroll.firstVisibleItemScrollOffset
+        var accumulated = 0f
+        snapshotFlow { browseScroll.firstVisibleItemIndex to browseScroll.firstVisibleItemScrollOffset }
+            .collect { current ->
+                val moved = if (last.first == current.first) {
+                    (current.second - last.second).toFloat()
+                } else if (current.first > last.first) collapsePx else -expandPx
+                last = current
+                if (current.first == 0 && current.second == 0) {
+                    accumulated = 0f
+                    dockScroll.expand()
+                } else if (moved != 0f) {
+                    if (moved * accumulated < 0f) accumulated = 0f
+                    accumulated += moved
+                    if (accumulated >= collapsePx && !dockScroll.isInline) {
+                        dockScroll.inline()
+                        accumulated = 0f
+                    } else if (accumulated <= -expandPx && dockScroll.isInline) {
+                        dockScroll.expand()
+                        accumulated = 0f
+                    }
+                }
+            }
+    }
     BackHandler(title != null || settings || showFiles || tab != CinemaTab.HOME) {
         when {
             appearanceSettings -> appearanceSettings = false
@@ -264,7 +292,7 @@ internal fun CinemaLibrary(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 if (showInitialProgress) ScanIndicator("Scanning folder…")
                             }
-                        } else Box(Modifier.fillMaxSize().nestedScroll(dockScroll)) {
+                        } else Box(Modifier.fillMaxSize()) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             state = browseScroll,
@@ -391,13 +419,13 @@ internal fun CinemaLibrary(
                 }, Ink, Modifier.align(Alignment.TopCenter))
             }
             if (!ime && !settings && !showFiles) {
-                PlayerGlassDock(
+                CinemaDock(
                     selected = tab.ordinal,
-                    scrollConnection = dockScroll,
-                    cinemaEndpoints = true,
+                    collapsed = dockScroll.isInline,
+                    source = backdrop,
+                    glass = capture,
                     onSelected = { chooseTab(CinemaTab.entries[it]) },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                 )
             }
         }
@@ -945,7 +973,14 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
             onClick = { expanded = true },
             modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
         ) { Text("${label(season)} ▾", color = Color.White) }
-        LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        LiquidMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            panelModifier = {
+                Modifier.lightweightLiquidGlass(RoundedCornerShape(24.dp), Panel)
+                    .background(Panel.copy(alpha = .86f), RoundedCornerShape(24.dp))
+            },
+        ) {
             seasons.forEach { number ->
                 DropdownMenuItem(
                     text = { Text(label(number)) },

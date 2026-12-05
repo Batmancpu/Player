@@ -8,6 +8,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,11 +31,14 @@ internal fun PlayerGlassDock(
     selected: Int,
     onSelected: (Int) -> Unit,
     scrollConnection: FloatingTabBarScrollConnection? = null,
-    cinemaEndpoints: Boolean = false,
+    endpointsVisible: Boolean = true,
+    onAnchor: (Int, Offset) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val staticRail = rememberFloatingTabBarScrollConnection(inlineBehavior = FloatingTabBarInlineBehavior.Never)
     val currentSelect = rememberUpdatedState(onSelected)
+    val showEndpoints = rememberUpdatedState(endpointsVisible)
+    val reportAnchor = rememberUpdatedState(onAnchor)
     val labelTexts = listOf(
         stringResource(R.string.nav_home),
         stringResource(R.string.nav_movies),
@@ -40,7 +47,7 @@ internal fun PlayerGlassDock(
     )
     val icons = listOf(PlayerGlyph.HOME, PlayerGlyph.MOVIES, PlayerGlyph.SHOWS, PlayerGlyph.SEARCH)
     val appearance = LocalPlayerAppearance.current
-    val separateSearch = (cinemaEndpoints || scrollConnection == null) && appearance.separateSearch
+    val separateSearch = scrollConnection == null && appearance.separateSearch
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val accent = Color(appearance.accent.argb)
     val selectedColor = if (glass) lerp(accent, Color.White, .06f) else accent
@@ -53,8 +60,6 @@ internal fun PlayerGlassDock(
             scrollConnection = scrollConnection ?: staticRail,
             modifier = modifier,
             contentKey = separateSearch,
-            inlineHomeKey = 0.takeIf { cinemaEndpoints },
-            inlineSplitLast = cinemaEndpoints && !separateSearch,
             tabBarContentModifier = {
                 if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null) else Modifier
             },
@@ -78,12 +83,19 @@ internal fun PlayerGlassDock(
             ),
         ) {
             labelTexts.forEachIndexed { index, label ->
+                val endpoint = index == 0 || index == labelTexts.lastIndex
                 val standalone = index == labelTexts.lastIndex && separateSearch
                 val icon: @Composable () -> Unit = {
-                    val tint = if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
-                    PlayerGlyphIcon(icons[index], label, size = 19.dp, tint = tint)
+                    val tint = when {
+                        endpoint && !showEndpoints.value -> Color.Transparent
+                        selectedState.value == index -> selectedColorState.value
+                        else -> Color.White.copy(alpha = .88f)
+                    }
+                    Box(Modifier.onGloballyPositioned {
+                        if (endpoint && showEndpoints.value) reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
+                    }) { PlayerGlyphIcon(icons[index], label, size = 19.dp, tint = tint) }
                 }
-                val select = { currentSelect.value(index) }
+                val select = { if (showEndpoints.value) currentSelect.value(index) }
                 if (standalone) {
                     standaloneTab(key = index, icon = icon, onClick = select)
                 } else {
@@ -92,6 +104,7 @@ internal fun PlayerGlassDock(
                         title = {
                             Text(label,
                                 color = when {
+                                    endpoint && !showEndpoints.value -> Color.Transparent
                                     selectedState.value == index -> selectedColorState.value
                                     else -> Color.White.copy(alpha = .88f)
                                 },

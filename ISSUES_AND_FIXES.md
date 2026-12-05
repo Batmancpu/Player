@@ -1,3 +1,7 @@
+## 2026-12-05 — Cinema dock and season popup failed in the first parity run
+
+Run 47506575031 passed the moving glass and rotation cases. The generic tab-bar handoff left the expanded controls present after a scroll. The emulator later disconnected after the season menu opened. Restored the known measured endpoint path, with one underdamped spring for the fold. The in-list season popup now uses the lightweight material. Verify via the existing Home and series journeys.
+
 ## 2026-12-05 — Frozen player glass and progressive blur mapped to artwork
 
 In v0.1.402, video behind the glass continued playing while the menu and buttons sampled a still. The Progressive Blur option controlled a second hero image in the title page. The live playback candidate renders the current video texture and the visible glass patches together, with direct HDR and device fallback. Progressive Blur now affects the status and toolbar region based on scroll. Android CI exercises changing video colors under an already-open patch. Reno10 optical, HDR and GPU behavior remain pending.

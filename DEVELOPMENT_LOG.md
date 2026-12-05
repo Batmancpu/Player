@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — CI 403 verified the live texture color change and playback rotation. The shared dock container did not reach its collapsed state in the Cinema fixture. Android then lost the emulator after the season popup opened. Restored the measured Cinema endpoint path with a stronger source-derived spring and an arc on the endpoint travel. The season popup uses inset material without replaying the live list across windows. The release is gated on the full test suite.
+
 2026-12-05 — Added a single decoder SurfaceTexture and GLES composer for SDR playback. The current texture feeds both the video and scissored menu/control patches. HDR and renderer failures keep direct local playback. Removed PixelCopy from production. The instrumentation fixture proves that an open patch changes after a cut without reopening it. Kotlin, JVM and source checks passed before the final viewport-coordinate refinement. Android CI and Reno10 validation remain pending.
 
 2026-12-05 — Cinema uses the brrMusic floating-tab transition for Home and Search at opposite edges, spring-anchored draggable menus, artwork-only zoom with reserved space, and progressive top-edge blur. Grouped settings rows and the capsule switch follow the brrMusic reference, and appearance previews respond to slider edits before persistence. Android CI and Reno10 interaction validation remain pending.
