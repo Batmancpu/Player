@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 
 /** All screenshots and interactions use owned synthetic names, never device media. */
 class PreviewUiAndroidTest {
@@ -576,6 +577,44 @@ class PreviewUiAndroidTest {
             assertEquals(movie, played.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 35_000) fun searchedMovieOpensWithAnUnreadableOptionalCreditsCache() {
+        val tree = "synthetic-credit-cache"
+        val movie = DiscoveredLocalMedia("movie-fixture", "Bugonia.2025.2160p.DV.mkv", LocalMediaKind.VIDEO)
+        val titles = LocalCatalogue.build(listOf(movie))
+        val title = titles.single()
+        val id = "tt12300742"
+        val prefs = context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), 0)
+        prefs.edit().clear().putString(title.key, JSONObject().put("id", id).put("genre", "Comedy, Crime, Sci-Fi")
+            .put("summary", "A synthetic plot summary remains available while optional credits are unavailable. ".repeat(3))
+            .toString()).putString("movie-credits:${title.key}:$id", "invalid old record").commit()
+        val activity = launch()
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree, folderName = "Synthetic movie", titles = titles,
+                            onPlay = { played.set(it) }, onScan = {},
+                        )
+                    }
+                }
+            }
+            click(text("Search"))
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "bugonia")
+            }))
+            click(text("Bugonia"))
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            click(text("Play"))
+            assertEquals(movie, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            prefs.edit().clear().commit()
         }
     }
 

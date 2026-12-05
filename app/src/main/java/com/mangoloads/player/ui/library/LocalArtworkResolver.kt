@@ -143,8 +143,7 @@ internal class LocalArtworkResolver private constructor(
         if ((candidate.sizeBytes ?: 0) > MAX_TITLE_SIDECAR_BYTES) return null
         val child = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
-        if (!DocumentsContract.isChildDocument(resolver, parentUri, child) ||
-            !DocumentsContract.isChildDocument(resolver, rootUri, child)) return null
+        if (!isChild(parentUri, child) || !isChild(rootUri, child)) return null
         return resolver.openInputStream(child)?.use { readLocalTitleSidecar(it, if (title.isSeries) "tvshow" else "movie") }
     }
 
@@ -180,7 +179,7 @@ internal class LocalArtworkResolver private constructor(
                 if (frameOnly) break
                 val chosenId = LocalArtworkMatcher.choose(title, video, siblings, role) ?: continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, chosenId)
-                if (DocumentsContract.isChildDocument(resolver, rootUri, uri)) return uri
+                if (isChild(rootUri, uri)) return uri
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -197,8 +196,7 @@ internal class LocalArtworkResolver private constructor(
         if (!isGrantedParent(parentId)) return null
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
         val videoUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, video.documentId)
-        if (!DocumentsContract.isChildDocument(resolver, parentUri, videoUri) ||
-            !DocumentsContract.isChildDocument(resolver, rootUri, videoUri)) return null
+        if (!isChild(parentUri, videoUri) || !isChild(rootUri, videoUri)) return null
         return LocalVideoArtworkCache.getOrCreate(
             appContext,
             videoUri,
@@ -209,10 +207,20 @@ internal class LocalArtworkResolver private constructor(
         )
     }
 
-    private suspend fun isGrantedParent(parentId: String): Boolean {
+    private fun isGrantedParent(parentId: String): Boolean {
         if (parentId == rootId) return true
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
-        return DocumentsContract.isChildDocument(resolver, rootUri, parent)
+        return isChild(rootUri, parent)
+    }
+
+    private fun isChild(parent: Uri, child: Uri): Boolean = try {
+        DocumentsContract.isChildDocument(resolver, parent, child)
+    } catch (_: IllegalArgumentException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: java.io.FileNotFoundException) {
+        false
     }
 
     private suspend fun siblings(parentId: String): List<LocalArtworkCandidate> = gate.withLock {

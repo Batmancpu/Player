@@ -1,3 +1,7 @@
+## 2026-12-05 — Bugonia may crash on Search or title opening
+
+Reported on the user's handset. No handset trace or source media was available. A deterministic cache fixture covers a title-specific failure on opening optional movie credits. An unexpected preference type formerly escaped the background coroutine. Out-of-scope or unavailable artwork documents now also fail closed if the provider raises a supported URI or permission error. Regression uses synthetic indexed media and credits cache. The exact handset trigger remains unverified.
+
 ## 2026-12-05 — Cinema dock and season popup failed in the first parity run
 
 The recovery passed all 60 Android 15 tests in run 47508189782 and published verified v0.1.404.

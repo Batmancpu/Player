@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — The reported Bugonia crash prompted a review of the title and Search paths. Opening a film with a malformed cached credits timestamp could throw a ClassCastException from an optional coroutine. Unavailable SAF artwork parent checks also needed to fail safely without dropping tree bounds. Hardened both paths and added a deterministic Bugonia search, detail and Play journey. The fixture does not establish the cause of the reported phone crash.
+
 2026-12-05 — CI 406 completed comprehensive validation in 12m13s, including an unsigned optimized production candidate, all 60 Android tests and the optimized launch. The separately manually requested signed ARM64 development build completed in 3m57s from 9636ee4, run 47515533333. Verified the downloaded APK, package, ABI, alignment, licenses and permanent signature. Its SHA-256 is `6799ff9bda89f66fb54f4e8217aa0d907b71411b36181fc7026d7ad575a42b41`.
 
 2026-12-05 — The corrective commit's ARM64 measurements were 5m58s cold and 3m28s with exact native and Gradle cache hits. The warm artifact restored 30 tasks, passed download verification, and matched all eight v0.1.404 ARM64 libraries byte for byte. Added the optional isolated signer to the manually requested development workflow so it produces an upgradeable development-package APK without invoking production release validation or exposing the existing signing secrets to Gradle. Added a workflow isolation regression. Next verify and time the signed device artifact.
