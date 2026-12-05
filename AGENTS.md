@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-05 — ARM64 cache benchmarks passed. Added an isolated, manual device signer for the separate development package to keep phone test updates on the permanent certificate. Next verify signed download and record end-to-end timing.
 2026-12-05 — Scoped Gradle caches to each workload after an exact shared entry lacked app dependencies. Added bounded retries for repository transport failures. Re-measure the cached ARM64 path.
 2026-12-05 — Verified signed v0.1.404 from 56a5735. Split routine ARM64 APK builds from full validation, cached exact native artifacts and removed duplicated native/Room compilation. Next measure cold, primed and cached device runs and verify the optimized release graph.
 2026-12-05 — CI 403 proved moving-frame glass and rotation. Restored the measured dock path with a source-inspired spring after the generic shared route missed collapse. Isolated the season popup from the captured list. Retry the release gate.

@@ -84,6 +84,22 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertIn("brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}", sign)
         self.assertIn("brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}", job_section(workflow, "publish"))
 
+    def test_development_signer_is_manual_isolated_and_identity_bound(self):
+        workflow = (WORKFLOW.parent / "device-apk.yml").read_text(encoding="utf-8")
+        build = job_section(workflow, "apk")
+        signer = job_section(workflow, "sign-device")
+        self.assertNotIn("secrets.", build)
+        self.assertIn("needs: apk", signer)
+        self.assertIn("github.ref == 'refs/heads/main'", signer)
+        self.assertIn("github.event_name == 'workflow_dispatch'", signer)
+        self.assertIn("inputs.sign_device == true", signer)
+        self.assertIn("needs.apk.outputs.candidate-id", signer)
+        self.assertIn("sha256sum --check SHA256SUMS", signer)
+        self.assertIn("name='com.mangoloads.player.dev'", signer)
+        self.assertIn("4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf", signer)
+        self.assertNotIn("actions/checkout@", signer)
+        self.assertNotIn("contents: write", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

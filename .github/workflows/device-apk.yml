@@ -7,16 +7,25 @@ on:
         description: Measure a cold build with Gradle and native caches disabled
         type: boolean
         default: false
+      sign_device:
+        description: Sign the separate development app for phone installation
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
       - 'app/src/main/**'
+      - 'app/src/development/**'
       - 'app/build.gradle.kts'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'vendor/nextlib'
+      - 'scripts/ci_gradle.sh'
       - 'scripts/player_native_payload.py'
+      - 'scripts/verify_apk_abis.py'
+      - 'scripts/verify_native_license_assets.py'
+      - 'scripts/verify_release_manifest.py'
       - '.github/actions/**'
       - '.github/workflows/device-apk.yml'
 
@@ -74,9 +83,72 @@ jobs:
           printf '### ARM64 device APK\n\n- Commit `%s`\n- Cold benchmark `%s`\n- Exact native cache hit `%s`\n' \
             "$GITHUB_SHA" "$COLD_BUILD" "${NATIVE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
+        id: device-candidate
         with:
           name: brrPlayer-device-arm64-${{ github.sha }}
           path: device-output/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+    outputs:
+      candidate-id: ${{ steps.device-candidate.outputs.artifact-id }}
+
+  sign-device:
+    name: Sign installable ARM64 development APK
+    needs: apk
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.sign_device == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.apk.outputs.candidate-id }}
+          path: candidate
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Install pinned signing tools
+        run: sdkmanager 'build-tools;37.0.0'
+      - name: Verify candidate identity and sign development APK
+        env:
+          PLAYER_RELEASE_KEYSTORE_BASE64: ${{ secrets.PLAYER_RELEASE_KEYSTORE_BASE64 }}
+          PLAYER_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEYSTORE_PASSWORD }}
+          PLAYER_RELEASE_KEY_PASSWORD: ${{ secrets.PLAYER_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk="candidate/brrPlayer-device-arm64-${GITHUB_SHA:0:12}.apk"
+          (cd candidate && sha256sum --check SHA256SUMS)
+          badging=$("$tools/aapt2" dump badging "$apk")
+          grep -Fq "package: name='com.mangoloads.player.dev' versionCode='$GITHUB_RUN_NUMBER' " <<< "$badging"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+
+          : "${PLAYER_RELEASE_KEYSTORE_BASE64:?Missing permanent signing key}"
+          : "${PLAYER_RELEASE_KEYSTORE_PASSWORD:?Missing permanent signing password}"
+          export PLAYER_RELEASE_KEY_PASSWORD="${PLAYER_RELEASE_KEY_PASSWORD:-$PLAYER_RELEASE_KEYSTORE_PASSWORD}"
+          keystore="$RUNNER_TEMP/player-device.jks"
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$PLAYER_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          printf '%s  %s\n' c3f17358492299a4adb169f6b726f8211922c094c8acc2c2161b6c6f66933eb9 "$keystore" | sha256sum --check --status
+
+          mkdir -p signed-device
+          signed="signed-device/brrPlayer-dev-arm64-${GITHUB_RUN_NUMBER}.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias player-release \
+            --ks-pass env:PLAYER_RELEASE_KEYSTORE_PASSWORD --key-pass env:PLAYER_RELEASE_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$signed" "$apk"
+          rm -f -- "$keystore"
+          certificate=$("$tools/apksigner" verify --print-certs "$signed" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
+          test "$certificate" = '4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf'
+          "$tools/zipalign" -c -P 16 4 "$signed"
+          (cd signed-device && sha256sum ./*.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-signed-device-arm64-${{ github.sha }}
+          path: signed-device/
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

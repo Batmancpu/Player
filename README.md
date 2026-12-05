@@ -44,15 +44,19 @@ See [storage and privacy rules](docs/UPSTREAM_AND_PRIVACY.md) and [architecture]
 
 The requested identity is **brrPlayer**, package `com.mangoloads.player`. The older signed Player app used `com.batmancpu.player`; Android treats these as separate apps. A brrPlayer release therefore installs alongside the legacy app and cannot automatically inherit its saved folder grant or library database. The existing release signing certificate is preserved.
 
-The first signed brrPlayer identity APK was v0.1.262. The latest signed build is [brrPlayer v0.1.354](https://github.com/Batmancpu/Player/releases/tag/v0.1.354), versionCode 354. CI #354 passed 47 Android 15 tests, R8 launch, 71 Python checks, JVM/build, offline/privacy/license/ABI/alignment and Room v1–v6 checks. It uses the existing signing certificate. Check [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest) for the current signed build.
+The first signed brrPlayer identity APK was v0.1.262. The latest signed build is v0.1.404, versionCode 404. CI #404 passed 60 Android 15 tests, optimized launch, JVM and Python checks, Room v1–v6 verification, and the release packaging and signing checks. [GitHub Releases](https://github.com/Batmancpu/Player/releases/latest)
 
-The signed `arm64-v8a` release APK is 20,697,682 bytes. Its SHA-256 is `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`. It targets current 64-bit ARM phones, including the OPPO Reno10 5G; x86 and 32-bit ARM devices cannot install it.
+The signed `arm64-v8a` v0.1.404 APK is 21,001,405 bytes. Its SHA-256 is `e824347da8b2daea299263ffffaa2d099c7de090aa93791248ffd5d0965a6b6d`. It targets 64-bit ARM phones, including the OPPO Reno10 5G. [Signed APK](https://github.com/Batmancpu/Player/releases/download/v0.1.404/brrPlayer-release-404.apk)
 
 The user reported that v0.1.79 found four local videos, displayed their names and years, retained the library after an airplane-mode restart and switched folders correctly. Later catalogue, Media3 playback and caption work has emulator/CI coverage; it still needs real-device checks on the OPPO Reno10 5G. No FPS, heat or battery target is claimed without measurements on that handset.
 
+## Development APKs
+
+Run [Fast ARM64 device APK](https://github.com/Batmancpu/Player/actions/workflows/device-apk.yml) with **Sign the separate development app for phone installation** enabled for a phone-test build. The signed artifact installs as **brrPlayer Dev** alongside the production release. [Android CI](https://github.com/Batmancpu/Player/actions/workflows/ci.yml) runs the full verification suite and handles production signing when explicitly requested. See [build timings and cache details](docs/CI_BUILD_PERFORMANCE.md).
+
 ## Project checkpoints
 
-Work is grouped into five substantial engineering batches. No APK is produced for each edit; signed releases are published after a substantial integrated batch passes its checks. v0.1.354 is the current offline phone-test build; the six-phase roadmap and actual OPPO acceptance continue:
+Work is grouped into five substantial engineering batches. Signed production releases are published after an integrated batch passes its checks. The six-phase roadmap and physical OPPO acceptance continue.
 
 1. **Identity foundation** — brrPlayer name and package migration, original launcher mark, concept-art README and corrected installation expectations.
 2. **Library and playback** — remaining folder recovery, scan cancellation and bounds, local playback, captions and persistence edge cases.
