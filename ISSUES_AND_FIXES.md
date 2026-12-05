@@ -1,3 +1,7 @@
+## 2026-12-05 — Live-glass regression sampled before video startup
+
+CI 408 passed the catalogue and dock regressions and missed the first red frame in the existing playback fixture. The test used main-thread idleness as a proxy for GL and decoder readiness. It now explicitly awaits first-frame rendering, verifies viewport size, and preserves the original red and blue checks against the same open patch.
+
 ## 2026-12-05 — Clear-dock check failed after Search joined the dock
 
 CI 407 reported one warm-pixel assertion failure. The new four-tab layout and corner controls were present in the synthetic captures, and the Bugonia fixture passed. The previous check depended on a single screen pixel. The current check waits for a rendered frame and verifies a bounded interior patch, with a screenshot and coordinates for diagnosis.

@@ -757,6 +757,7 @@ class LocalPlaybackAndroidTest {
         var liveRef: LiveVideoGlassView? = null
         var engineRef: LocalPlaybackEngine? = null
         val failure = AtomicReference<String?>()
+        val firstFrame = CountDownLatch(1)
         val sample = android.graphics.Point()
         try {
             instrumentation.runOnMainSync {
@@ -769,17 +770,29 @@ class LocalPlaybackAndroidTest {
                     override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
                         live.updateVideo(size, androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, true, 5f, 9f)
                     }
-                    override fun onPlayerError(error: PlaybackException) { failure.set(error.errorCodeName) }
+                    override fun onRenderedFirstFrame() {
+                        if (firstFrame.count > 0L) {
+                            player.pause()
+                            firstFrame.countDown()
+                        }
+                    }
+                    override fun onPlayerError(error: PlaybackException) {
+                        failure.set(error.errorCodeName)
+                        firstFrame.countDown()
+                    }
                 })
                 player.setMediaItem(createLocalMediaItem(LocalPlaybackTarget(
                     tree = "synthetic-tree", documentId = "glass-colors",
                     uri = "content://com.mangoloads.player.synthetic/video", label = "Glass colors",
                 )))
+                player.playWhenReady = true
                 player.prepare()
             }
-            instrumentation.waitForIdleSync()
+            assertTrue("The player rendered a first frame", firstFrame.await(10, TimeUnit.SECONDS))
+            assertNull("Playback failed before the first frame", failure.get())
             instrumentation.runOnMainSync {
                 val live = checkNotNull(liveRef)
+                assertTrue("The glass surface has a viewport", live.width > 0 && live.height > 0)
                 val origin = IntArray(2).also(live::getLocationOnScreen)
                 sample.set(origin[0] + live.width / 2, origin[1] + live.height / 2)
                 live.setPatches(listOf(androidx.compose.ui.geometry.Rect(
@@ -801,7 +814,9 @@ class LocalPlaybackAndroidTest {
                 }
                 return false
             }
-            assertTrue("The open glass patch samples the red frame", awaitColor(true))
+            val redVisible = awaitColor(true)
+            assertTrue("The open glass patch samples the red frame at $sample. " +
+                "Texture ready: ${liveRef?.videoFrameAvailable}. Error: ${failure.get()}", redVisible)
             instrumentation.runOnMainSync { checkNotNull(engineRef).player.play() }
             assertTrue("The same open glass patch samples the blue frame during playback. ${failure.get()}", awaitColor(false))
         } finally {
