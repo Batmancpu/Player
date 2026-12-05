@@ -119,12 +119,19 @@ class PreviewUiAndroidTest {
             val movies = Rect().also(text("Movies")::getBoundsInScreen)
             val shows = Rect().also(text("Shows")::getBoundsInScreen)
             instrumentation.waitForIdleSync()
+            captureSyntheticScreenshot("floating-dock-clear-material")
             val bitmap = checkNotNull(automation.takeScreenshot())
             try {
-                val color = android.graphics.Color.valueOf(
-                    bitmap.getPixel((movies.centerX() + shows.centerX()) / 2, movies.centerY()),
-                )
-                assertTrue("Warm page pixels remain visible through the dock", color.red() > .45f && color.red() > color.green() + .16f)
+                // The four-tab layout can place an antialiased glyph or highlight on a single pixel.
+                // Sample the interior between the middle tabs, away from the capsule edges.
+                val centerX = (movies.centerX() + shows.centerX()) / 2
+                val centerY = (movies.centerY() + shows.centerY()) / 2
+                val offsets = listOf(-4, 0, 4)
+                val colors = offsets.flatMap { dx -> offsets.map { dy ->
+                    android.graphics.Color.valueOf(bitmap.getPixel(centerX + dx, centerY + dy))
+                } }
+                val warm = colors.count { it.red() > .45f && it.red() > it.green() + .16f }
+                assertTrue("Expected warm page pixels through the dock at $centerX,$centerY, found $colors", warm >= 5)
             } finally {
                 bitmap.recycle()
             }

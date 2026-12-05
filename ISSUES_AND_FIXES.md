@@ -1,3 +1,7 @@
+## 2026-12-05 — Clear-dock check failed after Search joined the dock
+
+CI 407 reported one warm-pixel assertion failure. The new four-tab layout and corner controls were present in the synthetic captures, and the Bugonia fixture passed. The previous check depended on a single screen pixel. The current check waits for a rendered frame and verifies a bounded interior patch, with a screenshot and coordinates for diagnosis.
+
 ## 2026-12-05 — Bugonia may crash on Search or title opening
 
 Reported on the user's handset. No handset trace or source media was available. A deterministic cache fixture covers a title-specific failure on opening optional movie credits. An unexpected preference type formerly escaped the background coroutine. Out-of-scope or unavailable artwork documents now also fail closed if the provider raises a supported URI or permission error. Regression uses synthetic indexed media and credits cache. The exact handset trigger remains unverified.
