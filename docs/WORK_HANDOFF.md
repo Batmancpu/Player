@@ -1,6 +1,6 @@
 # Current work handoff — 2026-11-29
 
-2026-12-05 — Signed and download-verified v0.1.404 carries the live SDR glass and motion changes. See CI_BUILD_PERFORMANCE.md for the separate ARM64 development path and native cache audit. Benchmark the device workflow cold and warm, then verify the optimized comprehensive flow. Device color/codec/frame pacing and full brrMusic settings and shared-cover parity still need verification or implementation.
+2026-12-05 — Signed and download-verified v0.1.404 carries the live SDR glass and motion changes. CI_BUILD_PERFORMANCE.md records the separate ARM64 development path, cold and cached benchmarks, and the verified comprehensive flow. Use the manually signed development artifact for quick phone checks. Device color, codecs, frame pacing, full brrMusic settings parity and shared-cover transitions still need separate verification or implementation.
 
 2026-12-05 — The present candidate integrates the brrMusic dock fold and jelly menu, changes the top-edge blur and artwork zoom geometry, groups appearance and library settings, and removes stills from production playback glass. The new decoder texture compositor targets SDR and uses a direct fallback on unsupported paths. Validate synthetic moving-frame proof and signing through Android CI before reporting a release. Finish full source asset/settings parity, shared card flight and phone verification separately.
 

@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-05 — The APK pipeline audit measured 5m58s cold and 3m28s cached on the same revision. The manual signed development route took 3m57s. The full cached production validation took 12m13s. The user then reported a choppy dock fold, wanted Search inside the full dock, and identified the Bugonia title crash and gray hero blend.
+
 2026-12-05 — Implemented the next brrMusic-derived motion pass and published v0.1.404 after Android and signing checks. The user then requested a pipeline audit and fast ARM64 device artifacts alongside full release validation.
 
 2026-12-05 — The user specified that the floating dock should use the transparent brrMusic material. v0.1.402 removed its opaque underlay and restored the brrMusic tint and selected accent. Android 15 verification and permanent signing passed. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47482665625)

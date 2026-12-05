@@ -39,7 +39,12 @@ Run the same commit using a manual `cold=true` device build, then a normal build
 | [Device 4](https://github.com/Batmancpu/Player/actions/runs/47514516708) | ARM64, native hit and fresh job-specific Gradle cache | 5m 01s | 4m 56s | 4m 05s |
 | [Device 5](https://github.com/Batmancpu/Player/actions/runs/47514708644) | ARM64, both caches disabled | 5m 58s | 5m 53s | 2m 42s |
 | [Device 6](https://github.com/Batmancpu/Player/actions/runs/47514968299) | ARM64, exact native and Gradle cache hits | 3m 28s | 3m 24s | 2m 38s |
+| [Device 7](https://github.com/Batmancpu/Player/actions/runs/47515533333) | Cached ARM64 build and permanent signing | 3m 57s | Two jobs | See workflow |
 
 On the first cold device build, preparing and compiling the native payload took 4m 04s. Device 5 took 2m 32s for that stage. Device 6 restored it in about one second and restored 30 of 88 Gradle task outputs. Device 5 and 6 use the same source commit, `7691d59`, and run on separate GitHub-hosted machines. The downloaded Device 6 APK passed checksum, ABI, alignment, manifest, license and signature verification. All eight packaged ARM64 libraries in that artifact matched the signed v0.1.404 libraries byte for byte.
 
 [Full CI 405](https://github.com/Batmancpu/Player/actions/runs/47513029349) passed in 18m 24s with a cold shared dual-ABI native build. It ran 60 Android 15 tests, the optimized startup smoke test, JVM and source tests, and schema and packaging checks. Fresh Room generation fell from 10m 57s in CI 404 to 1m 14s in CI 405. This first validation-only run exercised the release-like benchmark APK. The final validation-only configuration also assembles and inspects the unsigned production candidate.
+
+[Full CI 406](https://github.com/Batmancpu/Player/actions/runs/47514518673) passed in 12m 13s with a cached shared dual-ABI native build. The verifier and emulator ran concurrently. The unsigned optimized production APK passed ABI, privacy and license checks. The emulator passed all 60 tests, optimized launch and benchmark packaging checks. Publication was disabled for these two timing runs.
+
+Device 7 ran on commit `9636ee4`. The downloadable artifact was checked against its published checksum, expected `com.mangoloads.player.dev` package and version code 7, ARM64 ABI, 16 KiB ZIP alignment, native notices and permanent release certificate. [Signed development artifact](https://github.com/Batmancpu/Player/actions/runs/47515533333/artifacts/15930054344)

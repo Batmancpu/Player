@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-05 — CI 406 completed comprehensive validation in 12m13s, including an unsigned optimized production candidate, all 60 Android tests and the optimized launch. The separately manually requested signed ARM64 development build completed in 3m57s from 9636ee4, run 47515533333. Verified the downloaded APK, package, ABI, alignment, licenses and permanent signature. Its SHA-256 is `6799ff9bda89f66fb54f4e8217aa0d907b71411b36181fc7026d7ad575a42b41`.
+
 2026-12-05 — The corrective commit's ARM64 measurements were 5m58s cold and 3m28s with exact native and Gradle cache hits. The warm artifact restored 30 tasks, passed download verification, and matched all eight v0.1.404 ARM64 libraries byte for byte. Added the optional isolated signer to the manually requested development workflow so it produces an upgradeable development-package APK without invoking production release validation or exposing the existing signing secrets to Gradle. Added a workflow isolation regression. Next verify and time the signed device artifact.
 
 2026-12-05 — Fast ARM64 cold completed in 9m16s end to end, and the first native cache hit in 5m19s. The subsequent run restored the same basic Gradle cache populated by the native producer, then hit Maven Central HTTP 429 when needed app dependencies were absent. The open-source cache now scopes Gradle dependencies/transforms/task outputs to each workflow and job. Dependency repository transport failures receive bounded retries. The native cache remains unchanged and valid.
