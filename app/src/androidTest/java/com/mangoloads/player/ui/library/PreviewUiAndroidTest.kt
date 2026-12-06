@@ -595,9 +595,21 @@ class PreviewUiAndroidTest {
             val collapsedHome = clickableDockActionAtEdge("Home", atStart = true)
             assertTrue("Collapsed Home action is live", collapsedHome?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
-            assertTrue("The catalogue accepts a reverse scroll", swipeLargestVerticalCatalogue(upward = false))
+            // Selecting Home preserves its previous catalogue scroll offset. Keep reversing the
+            // list until its header (and settings avatar) has returned before testing settings.
+            var settingsAction = find { it.contentDescription?.toString() == "Open settings" }
+            for (attempt in 0 until 4) {
+                if (settingsAction != null) break
+                assertTrue("The catalogue accepts a reverse scroll to reveal its header",
+                    swipeLargestVerticalCatalogue(upward = false))
+                awaitCondition(750) {
+                    settingsAction = find { it.contentDescription?.toString() == "Open settings" }
+                    settingsAction != null
+                }
+            }
+            assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
             text("Shows")
-            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(checkNotNull(settingsAction))
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
             val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"
             click(text(initialGlass))

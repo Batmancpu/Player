@@ -45,6 +45,14 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent", test)
         self.assertNotIn("GlassLabScreen", source + test)
 
+    def test_home_search_journey_restores_the_header_before_opening_settings(self):
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
+        journey = test.split("fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails()", 1)[1].split("@Test(timeout = 35_000)", 1)[0]
+        self.assertIn("for (attempt in 0 until 4)", journey)
+        self.assertIn('it.contentDescription?.toString() == "Open settings"', journey)
+        self.assertIn("reverse scroll to reveal its header", journey)
+        self.assertIn("Home returns to its header after reverse scrolling", journey)
+
     def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
         track_sheet = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerTrackSelectionSheet.kt").read_text()
@@ -76,6 +84,16 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn(".background(Color.Black.copy(alpha = .76f), topChromeShape)\n                        .liquidGlass", player)
         self.assertNotIn(".background(Color.Black.copy(alpha = .82f), transportShape)\n        .liquidGlass", player)
         self.assertIn('captureSyntheticScreenshot("player-subtitle-picker")', (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text())
+
+    def test_player_subtitles_are_an_inline_nested_glass_menu_page(self):
+        player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        tests = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        selector = player.split("PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES -> PlayerTrackSelectionSheet(", 1)[1].split("PlayerMenuPage.CAPTIONS ->", 1)[0]
+        journey = tests.split("fun playerOverlayFollowsTransportControllerVisibility()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("inline = true", selector)
+        self.assertIn('clickPlayerOption("Subtitles")', journey)
+        self.assertIn('clickPlayerOption("‹  Back")', journey)
+        self.assertIn('captureSyntheticScreenshot("player-subtitles-inline-live-glass")', journey)
 
     def test_player_sliders_use_accessible_active_glass_thumbs_and_motion_fallback(self):
         thumb = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassSliderThumb.kt").read_text()
