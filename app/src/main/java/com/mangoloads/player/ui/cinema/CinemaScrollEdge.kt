@@ -23,10 +23,11 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.annotation.RequiresApi
-import com.kyant.backdrop.asAndroidRuntimeShader
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
+import com.mangoloads.player.ui.glass.GlassAdjustment
+import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 
 private val edgeFalloff = Brush.verticalGradient(
     colorStops = Array(9) { step ->
@@ -39,8 +40,9 @@ private val edgeFalloff = Brush.verticalGradient(
 internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val statusHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-    val band = modifier.fillMaxWidth().height(statusHeight + 68.dp)
-    if (enabled) {
+    val strength = LocalPlayerAppearance.current[GlassAdjustment.BLUR]
+    val band = modifier.fillMaxWidth().height(statusHeight + 34.dp)
+    if (enabled && strength > 0f) {
         // Record only the top strip. Blend it into the sharp page over the runout.
         Canvas(
             band.graphicsLayer {
@@ -52,25 +54,13 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
             }.drawBackdrop(
                 backdrop = source,
                 shape = { RectangleShape },
-                effects = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val effect = runCatching {
-                            val shader = obtainRuntimeShader("PlayerScrollEdge", spatialBlur)
-                            shader.setFloatUniform("dimensions", size.width, size.height)
-                            shader.setFloatUniform("radius", 24.dp.toPx())
-                            shader.setFloatUniform("bottom", 0f)
-                            android.graphics.RenderEffect.createRuntimeShaderEffect(
-                                shader.asAndroidRuntimeShader(), "page",
-                            ).asComposeRenderEffect()
-                        }.getOrNull()
-                        if (effect != null) renderEffect = effect else blur(24.dp.toPx())
-                    } else blur(24.dp.toPx())
-                },
+                effects = { blur(11.dp.toPx() * strength) },
                 highlight = null,
                 shadow = null,
             ),
         ) {}
     } else {
+        if (enabled) return
         Canvas(band) {
             val alpha = opacity().coerceIn(0f, 1f)
             drawRect(Brush.verticalGradient(

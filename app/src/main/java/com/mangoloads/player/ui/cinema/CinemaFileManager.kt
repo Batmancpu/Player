@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.mangoloads.player.ui.glass.LiquidMenu
+import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.library.DiscoveredLocalMedia
 import com.mangoloads.player.ui.library.LocalTitle
 import com.mangoloads.player.ui.library.LocalVideoArtworkCache
@@ -121,8 +123,8 @@ internal fun CinemaFileManager(
                             Text(title.title + title.year?.let { " ($it)" }.orEmpty())
                         }
                         Box {
-                            TextButton(onClick = { menu = true }) { Text("Actions") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            TextButton(onClick = { menu = true }, modifier = Modifier.glassJelly()) { Text("Actions") }
+                            LiquidMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem({ Text("Open title details") }, { menu = false; onTitle(title) })
                                 DropdownMenuItem({ Text(if (title.key in watchlist) "Remove from watchlist" else "Add to watchlist") }, {
                                     watchlist = if (title.key in watchlist) watchlist - title.key else watchlist + title.key

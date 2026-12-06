@@ -635,10 +635,13 @@ private fun TitlePage(
     }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
+    val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur
+    val edgeSource = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(dockScroll)
-            .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
+            .then(if (edgeEnabled) Modifier.layerBackdrop(edgeSource) else Modifier)
             .background(Ink)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
@@ -809,14 +812,15 @@ private fun TitlePage(
             }
         }
     }
-    val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    CinemaScrollEdge(backdrop, useGlass && LocalPlayerAppearance.current.progressiveBlur, {
+    if (edgeEnabled) CinemaScrollEdge(edgeSource, true, {
         if (listState.firstVisibleItemIndex > 0) 1f
         else {
             val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
             if (heroHeight == 0) 0f else (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f
         }
     }, Ink, Modifier.align(Alignment.TopCenter))
+    }
+    val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),

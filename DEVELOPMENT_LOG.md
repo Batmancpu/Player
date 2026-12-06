@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — Title detail draws a shorter softened top band into the page source before toolbar and corner dock lenses sample it. The pinned title remains a separate foreground layer. The dock transfers its endpoint glyphs from measured anchors before the rail fades, and Files uses the existing elastic dropdown. Verify on Android and on the physical screen.
+
 2026-12-06 — Added three-second playback controls, a circular lock and transport, touch seeks and temporary 2×, an anchored nested optical menu, and independent caption style/position. Explicit subtitle import copies a bounded supported file to private storage; Download opens the official provider in the system browser. Player glass takes the current video texture and inherits shared appearance inputs. HDR/Dolby Vision retain the direct decoder path. Android validation and phone measurements are pending.
 
 2026-12-06 — The signed development workflow built brrPlayer Dev v0.1.9 from b66ab9a in 4m21s. Local compilation, 87 JVM tests and 75 Python checks passed. The downloaded ARM64 APK matched its checksum and permanent certificate. Phone appearance remains unverified. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47609987598) · [Signed artifact](https://github.com/Batmancpu/Player/actions/runs/47609987598/artifacts/15970922346)

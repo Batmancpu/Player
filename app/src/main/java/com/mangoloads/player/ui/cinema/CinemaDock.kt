@@ -49,7 +49,7 @@ internal fun CinemaDock(
     val railInteractive by remember { derivedStateOf { progress.value < .55f } }
     val expanded by remember { derivedStateOf { progress.value < .002f } }
     val railVisible by remember { derivedStateOf { progress.value < .94f } }
-    val cornersVisible by remember { derivedStateOf { progress.value > .025f } }
+    val cornersVisible by remember { derivedStateOf { progress.value > .005f } }
     BoxWithConstraints(
         modifier.fillMaxWidth().height(80.dp).onGloballyPositioned { if (it.isAttached) origin = it.positionInRoot() },
     ) {
@@ -59,7 +59,7 @@ internal fun CinemaDock(
                 selected = selected,
                 onSelected = onSelected,
                 interactive = railInteractive,
-                endpointAlpha = { 1f - smoothDockPhase(progress.value, .06f, .31f) },
+                endpointAlpha = { 1f - smoothDockPhase(progress.value, .015f, .16f) },
                 reportAnchors = expanded,
                 onAnchor = { index, center -> anchors[index] = center },
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -70,9 +70,9 @@ internal fun CinemaDock(
                         val p = progress.value.coerceIn(0f, 1f)
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                         transformOrigin = TransformOrigin(.5f, .5f)
-                        alpha = 1f - smoothDockPhase(p, .12f, .92f)
-                        scaleX = 1f + .10f * p
-                        scaleY = 1f - .48f * p
+                        alpha = 1f - smoothDockPhase(p, .21f, .93f)
+                        scaleX = 1f + .035f * p
+                        scaleY = 1f - .32f * p
                     },
             )
         }
@@ -95,16 +95,20 @@ internal fun CinemaDock(
                             translationX = x - size.width / 2f
                             translationY = y - size.height / 2f
                             compositingStrategy = CompositingStrategy.ModulateAlpha
-                            alpha = smoothDockPhase(p, .035f, .52f)
-                            scaleX = .64f + .36f * smoothDockPhase(p, .14f, .86f)
-                            scaleY = .76f + .24f * smoothDockPhase(p, .14f, .86f)
+                            alpha = smoothDockPhase(p, .015f, .16f)
                         }.glassJelly().size(48.dp).semantics {
                             if (railInteractive) hideFromAccessibility() else contentDescription = label
-                        }.then(
-                            if (glass) Modifier.liquidGlass(CircleShape, source = source)
-                            else Modifier.cinemaGlass(source, enabled = false),
-                        ),
+                        },
                 ) {
+                    Box(Modifier.matchParentSize().graphicsLayer {
+                        val bridgeRelease = smoothDockPhase(progress.value, .12f, .76f)
+                        alpha = bridgeRelease
+                        scaleX = .72f + .28f * bridgeRelease
+                        scaleY = .78f + .22f * bridgeRelease
+                    }.then(
+                        if (glass) Modifier.liquidGlass(CircleShape, source = source)
+                        else Modifier.cinemaGlass(source, enabled = false),
+                    ))
                     PlayerGlyphIcon(if (home) PlayerGlyph.HOME else PlayerGlyph.SEARCH,
                         null, size = 19.dp, tint = Color.White)
                 }

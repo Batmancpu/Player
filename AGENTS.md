@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-06 — Shortened the top title blur and supplied the finished backdrop to the overlapping controls. Synced dock icon travel and reused the elastic Files overflow. Next verify title and nav journeys.
 2026-12-06 — Reworked player interaction, same-window live-glass menus, and local subtitle import. Android verification follows the integrated catalogue batches.
 2026-12-06 — Replaced the player’s segmented timeline with a thin continuous rail. Local build and checks passed. The signed ARM64 development artifact from b66ab9a was download-verified. Next validate visuals on Reno10 and follow the Arc layout plan.
 2026-12-05 — Published and download-verified signed v0.1.409 from df974c9. All 61 Android 15, 87 JVM and 75 source checks passed. Next check the original Bugonia file and dock animation frame pacing on Reno10.
