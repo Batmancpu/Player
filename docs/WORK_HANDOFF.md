@@ -37,7 +37,7 @@
 - Latest public signed Release: brrPlayer v0.1.409/versionCode 409 — https://github.com/Batmancpu/Player/releases/tag/v0.1.409.
 - APK asset: `brrPlayer-release-409.apk`, 21,001,405 bytes, SHA-256 `28bbb8eab2370019bf52994651ce836dd5d5cb1352143eb99f855b93d886846f`.
 - Certificate SHA-256 matches the permanent identity: `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
-- CI run `47671819227` passed native packaging, Room v1–v6, offline policy, JVM and optimized unsigned APK checks, but Android 15 passed 58/61 tests; signing/publication were skipped. The working tree contains fixes for the three test failures; one full rerun is still required. The permanent certificate remains `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+- CI run `47671819227` passed native packaging, Room v1–v6, offline policy, JVM and optimized unsigned APK checks, but Android 15 passed 58/61 tests; signing/publication were skipped. Fix commit `3a4ad36` is on `main`; one full rerun is still required. The permanent certificate remains `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
 - The real OPPO phone checklist is still required to record device behavior. CI does not establish CPH2531 codecs, appearance, 60/120-Hz performance, battery, thermals or phase acceptance.
 
 ## Exact next actions

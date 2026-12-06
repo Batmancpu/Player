@@ -53,7 +53,7 @@ Current main adds explicit Android backup exclusions for the legacy mode and And
 Last reviewed: 2026-12-06 (UTC)
 Repository: [Batmancpu/Player](https://github.com/Batmancpu/Player)
 Working title: **Player** (temporary; the user will rename it later)
-Current branch: `main` (only branch; no open PRs). Current head before the next dock-fixture correction: `718cf10`.
+Current branch: `main` (only branch; no open PRs). Latest application/test correction: `3a4ad36`.
 Current state (2026-12-06): latest public release remains signed [brrPlayer v0.1.409](https://github.com/Batmancpu/Player/releases/tag/v0.1.409), package `com.mangoloads.player`, versionCode 409, with permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Workflow 47671819227 passed native packaging, Room v1–v6, offline policy, JVM and optimized unsigned APK checks; Android 15 passed 58/61 tests. Updated tests now check all morphing dock accessibility nodes, retry the actionable player control after a nested menu transition, and sample nine interior pixels from the rendered video. Local Android-test compilation/JVM, 75 Python checks and whitespace pass. New signed workflow pending; no candidate APK was signed/published. Reno10 appearance, codec, thermal and frame-time checks remain separate. Older snapshots below are historical and superseded by this current state.
 
 This is the durable handoff for future ChatGPT/Codex/Claude/other AI agents. It summarizes the project origin, requirements, decisions, references, user context relevant to engineering, and current state. Keep it accurate as the project evolves.
