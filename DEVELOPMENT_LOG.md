@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — Traced the two Android 15 failures in CI #411. Opening the speed selector could race a previously started three-second player timeout, so every top-level player menu now restores control visibility and advances the interaction epoch before showing. The Home/Search dock regression had used a whole-tree search for a tab label; it now checks that full-tab labels are absent specifically in the dock region while retaining the endpoint-position checks. Locally compiled the development app and Android tests, passed JVM tests and all 75 Python source checks. Full emulator and signing validation are pending; no release was published. Next run the complete Android 15 suite and signed release workflow.
+
 2026-12-06 — Reviewed the phone transport dimensions before publication. The main action now uses a 56 dp icon button and original Play, Pause and Replay vectors, with a localized Replay label. This leaves the glyph room at phone sizes.
 
 2026-12-06 — Verified public Wiki identity/portrait data for Bugonia and Heat. Movie portrait lookup now records its cooldown after completing the optional request, repairs eligible legacy credits, and resolves Commons normalization and redirects while retaining licensing checks. The TVmaze path is unaffected.

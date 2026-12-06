@@ -1,3 +1,10 @@
+## 2026-12-06 — CI #411 found player-menu timeout and dock assertion failures
+
+- **Evidence:** The integrated Android 15 run completed 61 tests with 59 passing. `playerOverlayFollowsTransportControllerVisibility` observed controls hidden after opening the speed menu; `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` could not satisfy the collapsed dock predicate even though its captured tree contained Home and Search at the screen edges.
+- **Root cause and confidence:** The menu route relied on the existing visibility state while a three-second timeout could already be queued. A top-level menu action now restores controls and increments the interaction epoch. The dock predicate searched for tab labels across the entire accessibility tree; it now limits the full-tab check to the dock's bottom region. Verify both changes in the next full emulator run.
+- **Regression coverage:** Existing player timeout/menu interaction and Home/Search collapse journeys.
+- **Status:** Development and Android-test Kotlin compilation passed; all 75 Python source checks passed. The Android 15 rerun and release signing are pending. Reno10 remains unverified.
+
 ## 2026-12-05 — Live-glass regression sampled before video startup
 
 CI 408 passed the catalogue and dock regressions and missed the first red frame in the existing playback fixture. The test used main-thread idleness as a proxy for GL and decoder readiness. It now explicitly awaits first-frame rendering, verifies viewport size, and preserves the original red and blue checks against the same open patch.

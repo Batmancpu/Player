@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-06 — CI #411 exposed a player-menu visibility race and a dock assertion that searched outside the dock. Menu opening now restores visible chrome and invalidates the idle timer; the dock test scopes full-tab labels to its bottom region. Local app/test compilation, JVM tests and 75 Python checks passed. Next rerun Android 15 and release gates.
 2026-12-06 — Used an icon button for the circular transport so standard button padding cannot squeeze its glyph. Verify in Android CI.
 2026-12-06 — Versioned film portrait enrichment and resolved Commons canonical titles. Canceled title visits stay eligible for retry. Next verify signed CI, including existing title and season tests.
 2026-12-06 — Shortened the top title blur and supplied the finished backdrop to the overlapping controls. Synced dock icon travel and reused the elastic Files overflow. Next verify title and nav journeys.

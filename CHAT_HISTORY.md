@@ -1,5 +1,9 @@
 # Player — chronological chat and session history
 
+## 2026-12-06 — Continue the Arc playback and glass integration
+
+The user asked to continue without pausing. The integrated candidate keeps the iPad-inspired thin seek rail and seek-on-release behavior while applying the Arc phone layout, lock, speed, touch gestures, nested live-glass menus and independent local caption controls. CI #411 ran 61 Android 15 tests and found two instrumentation failures before signing. Explicitly restore the player chrome when opening a selector and scope the dock collapse assertion to the bottom dock area. Local development and Android-test compilation, JVM tests and 75 Python contracts pass. Next run the full Android 15 and signed release gates; confirm handset appearance and frame pacing on Reno10.
+
 2026-12-05 — The user reported motion, Search and Bugonia issues. The signed v0.1.409 release contains the integrated dock, artwork blur and optional metadata guards. Run 47543021408 passed all 61 Android 15 tests and published in 9m53s. The separate updated development build took 5m36s with signing. Reno10 frame pacing and the user's original media remain phone checks.
 
 2026-12-05 — The APK pipeline audit measured 5m58s cold and 3m28s cached on the same revision. The manual signed development route took 3m57s. The full cached production validation took 12m13s. The user then reported a choppy dock fold, wanted Search inside the full dock, and identified the Bugonia title crash and gray hero blend.

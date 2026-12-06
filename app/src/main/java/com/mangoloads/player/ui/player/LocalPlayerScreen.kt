@@ -206,6 +206,14 @@ internal fun LocalPlayerScreen(
         boostRestore = null
         if (player.playbackParameters.speed == 2f) player.setPlaybackParameters(previous)
     }
+    fun openPlayerMenu(page: PlayerMenuPage) {
+        releaseBoost()
+        // Opening a selector is an explicit interaction. Restore the chrome and
+        // invalidate any idle timeout that may have been queued before this tap.
+        controlsVisible = true
+        menu = page
+        chromeInteractionEpoch++
+    }
     var savedPlayIntent by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     fun saveCurrentCheckpoint(playIntent: Boolean = player.playWhenReady) {
         val (position, effectivePlayIntent) = playbackResumeCheckpoint(
@@ -562,7 +570,7 @@ internal fun LocalPlayerScreen(
                         ))
                     Box {
                         IconButton(
-                            onClick = { releaseBoost(); menu = PlayerMenuPage.MORE; chromeInteractionEpoch++ },
+                            onClick = { openPlayerMenu(PlayerMenuPage.MORE) },
                             modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)
                                 .semantics { contentDescription = "Playback options" },
                         ) { Text("•••", color = Color.White) }
@@ -616,7 +624,7 @@ internal fun LocalPlayerScreen(
                     if (configuration.screenWidthDp >= 660 &&
                         availableTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.sumOf { it.length } > 1) {
                         IconButton(
-                            onClick = { releaseBoost(); menu = PlayerMenuPage.AUDIO; chromeInteractionEpoch++ },
+                            onClick = { openPlayerMenu(PlayerMenuPage.AUDIO) },
                             modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
                                 .semantics { contentDescription = audioTitle },
                         ) { Text("♫", color = Color.White) }
@@ -629,7 +637,7 @@ internal fun LocalPlayerScreen(
                         onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
                     )
                     TextButton(
-                        onClick = { releaseBoost(); menu = PlayerMenuPage.SPEED; chromeInteractionEpoch++ },
+                        onClick = { openPlayerMenu(PlayerMenuPage.SPEED) },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).glassJelly()
                             .videoControlGlass(controlPatches, CircleShape).semantics { contentDescription = "Playback speed" },
                     ) { Text(formatPlayerSpeed(playbackSpeed), color = Color.White) }

@@ -519,10 +519,17 @@ class PreviewUiAndroidTest {
                 val screen = activeScreenBounds()
                 val home = find { it.contentDescription?.toString() == "Home" && it.isClickable }
                 val search = find { it.contentDescription?.toString() == "Search" && it.isClickable }
+                val tabLabelsRemainAtDock = listOf("Movies", "Shows").any { label ->
+                    find {
+                        if (it.text?.toString() != label) return@find false
+                        val bounds = Rect().also(it::getBoundsInScreen)
+                        bounds.centerY() >= screen.bottom - screen.height() / 5
+                    } != null
+                }
                 return home != null && search != null &&
                     Rect().also(home::getBoundsInScreen).centerX() < screen.left + screen.width() / 4 &&
                     Rect().also(search::getBoundsInScreen).centerX() > screen.right - screen.width() / 4 &&
-                    find { it.text?.toString() == "Shows" } == null
+                    !tabLabelsRemainAtDock
             }
             val viewport = activeScreenBounds()
             val x = viewport.left + viewport.width() / 3
