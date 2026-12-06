@@ -1,3 +1,10 @@
+## 2026-12-06 — CI #412 dock test opened the clickable feature hero
+
+- **Evidence:** CI #412 passed all 16 playback tests after the menu fix. The Home/Search collapse test still failed, and its Android accessibility snapshot showed the Amélie `Title details` pane open during the dock assertion.
+- **Root cause and confidence:** High for the test path. Its fixed upward swipe began inside the full-width clickable featured artwork; the short synthetic list and gesture timing could deliver the hero click instead of a reliable list scroll. The test now scrolls from the clear page gutter and prints endpoint clickability/bounds if the dock check fails.
+- **Regression coverage:** The same 61-case Android 15 suite checks Home/Search positions, full dock labels, player controls, subtitles and artwork search.
+- **Status:** The corrected gutter gesture is compiled locally. Android 15 rerun and APK signing remain pending. This does not establish real handset swipe behavior; check poster pull and dock collapse on Reno10.
+
 ## 2026-12-06 — CI #411 found player-menu timeout and dock assertion failures
 
 - **Evidence:** The integrated Android 15 run completed 61 tests with 59 passing. `playerOverlayFollowsTransportControllerVisibility` observed controls hidden after opening the speed menu; `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` could not satisfy the collapsed dock predicate even though its captured tree contained Home and Search at the screen edges.

@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-06 — CI #412 verified that all 16 playback Android tests pass, including the three-second controls and open speed-menu behavior. The remaining dock-collapse test swiped over the tappable feature artwork and opened Amélie details. The next change keeps that navigation test in the safe page gutter and adds diagnostics for the endpoint buttons. Rerun the full 61-test Android 15 suite, then publish the signed APK on a green run.
+
 ## 2026-12-06 — Continue the Arc playback and glass integration
 
 The user asked to continue without pausing. The integrated candidate keeps the iPad-inspired thin seek rail and seek-on-release behavior while applying the Arc phone layout, lock, speed, touch gestures, nested live-glass menus and independent local caption controls. CI #411 ran 61 Android 15 tests and found two instrumentation failures before signing. Explicitly restore the player chrome when opening a selector and scope the dock collapse assertion to the bottom dock area. Local development and Android-test compilation, JVM tests and 75 Python contracts pass. Next run the full Android 15 and signed release gates; confirm handset appearance and frame pacing on Reno10.

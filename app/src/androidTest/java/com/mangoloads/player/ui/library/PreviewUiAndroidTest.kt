@@ -531,8 +531,20 @@ class PreviewUiAndroidTest {
                     Rect().also(search::getBoundsInScreen).centerX() > screen.right - screen.width() / 4 &&
                     !tabLabelsRemainAtDock
             }
+            fun dockEvidence(): String {
+                val screen = activeScreenBounds()
+                fun button(label: String): String {
+                    val node = find { it.contentDescription?.toString() == label }
+                    val bounds = node?.let { Rect().also(it::getBoundsInScreen) }
+                    return "$label(clickable=${node?.isClickable}, bounds=$bounds)"
+                }
+                return "screen=$screen, ${button("Home")}, ${button("Search")}, " +
+                    "titleOpen=${find { it.contentDescription?.toString() == "Back to library" } != null}"
+            }
             val viewport = activeScreenBounds()
-            val x = viewport.left + viewport.width() / 3
+            // Scroll from the page gutter so a short/inexact emulator gesture cannot
+            // release on the full-bleed hero's title-details click target.
+            val x = viewport.left + 8
             fun swipeHome(upward: Boolean) {
                 val low = viewport.top + viewport.height() * 3 / 4
                 val high = viewport.top + viewport.height() / 4
@@ -553,7 +565,7 @@ class PreviewUiAndroidTest {
                 }
             }
             val edgeActionsVisible = awaitCondition(3_000) { dockAtEdges() }
-            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${activeWindowSummary()}", edgeActionsVisible)
+            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
             swipeHome(upward = false)

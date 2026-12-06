@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — CI #412 verified the player-menu timeout correction: all 16 local playback tests passed. One dock test still failed, with the Android accessibility snapshot showing that its upward swipe had opened Amélie details. The automated gesture began on the clickable feature hero and did not reliably scroll the short synthetic home page. Moved this collapse-only test gesture to the page gutter and added Home/Search clickability, bounds and active-title diagnostics. The dock assertion now scopes full-tab labels to the bottom region. Next run the full Android 15 and signing gates.
+
 2026-12-06 — Traced the two Android 15 failures in CI #411. Opening the speed selector could race a previously started three-second player timeout, so every top-level player menu now restores control visibility and advances the interaction epoch before showing. The Home/Search dock regression had used a whole-tree search for a tab label; it now checks that full-tab labels are absent specifically in the dock region while retaining the endpoint-position checks. Locally compiled the development app and Android tests, passed JVM tests and all 75 Python source checks. Full emulator and signing validation are pending; no release was published. Next run the complete Android 15 suite and signed release workflow.
 
 2026-12-06 — Reviewed the phone transport dimensions before publication. The main action now uses a 56 dp icon button and original Play, Pause and Replay vectors, with a localized Replay label. This leaves the glyph room at phone sizes.

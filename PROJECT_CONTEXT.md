@@ -8,7 +8,7 @@
 
 ### Current implementation truth
 
-2026-12-06 — Current main integrates the iPad-inspired continuous seek rail and Arc phone controls with menu-only nested selection, live player glass, independent subtitles and lock/gesture handling. CI #411 exposed two Android 15 instrumentation failures before signing; both are corrected locally, with emulator verification pending. Local Kotlin build, JVM tests and 75 Python contracts pass. The previous signed v0.1.409 remains the latest public release until a corrected signed workflow succeeds. Reno10 appearance, original-file playback and frame pacing remain unverified.
+2026-12-06 — Current main integrates the iPad-inspired continuous seek rail and Arc phone controls with menu-only nested selection, live player glass, independent subtitles and lock/gesture handling. CI #412 passed all 16 playback cases after the menu-visibility fix; one Home dock check opened the clickable Amélie hero during its scripted swipe. The current test moves the scroll gesture into the clear page gutter and logs dock endpoint details. The previous signed v0.1.409 remains the latest public release until a corrected signed workflow succeeds. Reno10 appearance, original-file playback and frame pacing remain unverified.
 
 2026-12-05 — Signed v0.1.409 from df974c9 is download-verified. The expanded dock includes Search, the dock stretches and transitions into corner buttons, and title artwork blurs into the page. Android 15 passed 61 tests, including the Bugonia optional-cache fixture and live playback glass. The separate signed ARM64 development build completed in 5m36s for this source. Original-file Bugonia behavior, in-place update and frame pacing still need the physical Reno10.
 
