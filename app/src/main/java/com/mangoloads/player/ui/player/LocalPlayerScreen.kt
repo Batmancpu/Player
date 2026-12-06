@@ -10,16 +10,23 @@ import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.LayoutInflater
 import android.content.pm.PackageManager
@@ -46,7 +54,6 @@ import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalReduceMotion
-import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.isGlassSupported
 import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.liquidGlassOrFallback
@@ -569,40 +576,85 @@ private fun PlayerTransportControls(
         formatPlaybackTime(duration),
     )
     val seekInteractionSource = remember(player) { MutableInteractionSource() }
-    Column(modifier
-        .windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(horizontal = 18.dp, vertical = 3.dp)
-        .videoControlGlass(patches, shape = RoundedCornerShape(22.dp), tint = Color(0x7015151B))
-        .padding(horizontal = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
-            Slider(
-                value = displayedPositionMs.toFloat(),
-                onValueChange = {
-                    if (!isScrubbing) onScrubbingChanged(true)
-                    isScrubbing = true
-                    scrubPositionMs = it.toLong().coerceIn(0L, duration)
-                },
-                onValueChangeFinished = {
-                    val finalPosition = scrubPositionMs.coerceIn(0L, duration)
-                    player.seekTo(finalPosition)
-                    positionMs = finalPosition
-                    isScrubbing = false
-                    onScrubbingChanged(false)
-                },
-                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                enabled = duration > 0L,
-                colors = playerSliderColors(),
-                interactionSource = seekInteractionSource,
-                thumb = { PlayerGlassSliderThumb(seekInteractionSource, duration > 0L) },
-                modifier = Modifier.weight(1f).semantics {
-                    contentDescription = positionLabel
-                    stateDescription = positionValue
-                },
-            )
-            Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        }
+    Row(
+        modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 18.dp, vertical = 3.dp)
+            .videoControlGlass(patches, tint = Color(0x4015151B))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Slider(
+            value = displayedPositionMs.toFloat(),
+            onValueChange = {
+                if (!isScrubbing) onScrubbingChanged(true)
+                isScrubbing = true
+                scrubPositionMs = it.toLong().coerceIn(0L, duration)
+            },
+            onValueChangeFinished = {
+                val finalPosition = scrubPositionMs.coerceIn(0L, duration)
+                player.seekTo(finalPosition)
+                positionMs = finalPosition
+                isScrubbing = false
+                onScrubbingChanged(false)
+            },
+            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+            enabled = duration > 0L,
+            colors = playerSliderColors(),
+            interactionSource = seekInteractionSource,
+            track = { sliderState ->
+                PlaybackTimelineTrack(
+                    fraction = sliderState.value / duration.coerceAtLeast(1L).toFloat(),
+                    enabled = duration > 0L,
+                )
+            },
+            thumb = { PlaybackTimelineThumb(seekInteractionSource, duration > 0L, patches) },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                contentDescription = positionLabel
+                stateDescription = positionValue
+            },
+        )
+        Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+    }
+}
 
+@Composable
+private fun PlaybackTimelineTrack(fraction: Float, enabled: Boolean) {
+    Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+        val radius = (size.height / 2f).coerceAtMost(size.width / 2f)
+        if (radius <= 0f) return@Canvas
+        val left = radius
+        val right = size.width - radius
+        val start = if (layoutDirection == LayoutDirection.Ltr) left else right
+        val end = if (layoutDirection == LayoutDirection.Ltr) right else left
+        val y = size.height / 2f
+        val played = fraction.coerceIn(0f, 1f)
+        drawLine(Color.White.copy(alpha = if (enabled) .34f else .18f),
+            Offset(left, y), Offset(right, y), radius * 2f, StrokeCap.Round)
+        if (enabled && played > 0f) {
+            drawLine(Color.White.copy(alpha = .9f), Offset(start, y),
+                Offset(start + (end - start) * played, y), radius * 2f, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun PlaybackTimelineThumb(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean,
+    patches: VideoGlassPatches?,
+) {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val dragged by interactionSource.collectIsDraggedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val active = enabled && (pressed || dragged || focused)
+    Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+        if (active) Box(
+            Modifier.size(14.dp)
+                .videoControlGlass(patches, CircleShape, Color.White.copy(alpha = .24f))
+                .border(1.dp, Color.White.copy(alpha = .92f), CircleShape),
+        )
     }
 }
 
