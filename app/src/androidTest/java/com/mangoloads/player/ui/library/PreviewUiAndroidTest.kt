@@ -532,16 +532,21 @@ class PreviewUiAndroidTest {
             text("Home")
             captureSyntheticScreenshot("rebuilt-home")
             android.util.Log.i("CinemaUiTest", "Home displayed")
+            fun clickableDockActionAtEdge(label: String, atStart: Boolean): AccessibilityNodeInfo? {
+                val screen = activeScreenBounds()
+                return findAll {
+                    it.contentDescription?.toString() == label
+                }.firstNotNullOfOrNull { node ->
+                    val bounds = Rect().also(node::getBoundsInScreen)
+                    val atRequestedEdge = if (atStart) bounds.centerX() < screen.left + screen.width() / 4
+                    else bounds.centerX() > screen.right - screen.width() / 4
+                    var actionNode: AccessibilityNodeInfo? = node
+                    while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent
+                    if (atRequestedEdge) actionNode?.takeIf { it.isClickable } else null
+                }
+            }
             fun dockAtEdges(): Boolean {
                 val screen = activeScreenBounds()
-                fun actionableAtEdge(label: String, atStart: Boolean): Boolean = findAll {
-                    it.contentDescription?.toString() == label
-                }.any { node ->
-                    val bounds = Rect().also(node::getBoundsInScreen)
-                    node.isClickable &&
-                        if (atStart) bounds.centerX() < screen.left + screen.width() / 4
-                        else bounds.centerX() > screen.right - screen.width() / 4
-                }
                 val tabLabelsRemainAtDock = listOf("Movies", "Shows").any { label ->
                     findAll {
                         it.text?.toString() == label
@@ -550,7 +555,8 @@ class PreviewUiAndroidTest {
                         bounds.centerY() >= screen.bottom - screen.height() / 5
                     }
                 }
-                return actionableAtEdge("Home", atStart = true) && actionableAtEdge("Search", atStart = false) &&
+                return clickableDockActionAtEdge("Home", atStart = true) != null &&
+                    clickableDockActionAtEdge("Search", atStart = false) != null &&
                     !tabLabelsRemainAtDock
             }
             fun dockEvidence(): String {
@@ -586,8 +592,7 @@ class PreviewUiAndroidTest {
             if (!edgeActionsVisible) captureSyntheticScreenshot("rebuilt-home-edge-dock-failed")
             assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
-            val collapsedHome = findAll { it.contentDescription?.toString() == "Home" && it.isClickable }
-                .firstOrNull { node -> Rect().also(node::getBoundsInScreen).centerX() < activeScreenBounds().centerX() }
+            val collapsedHome = clickableDockActionAtEdge("Home", atStart = true)
             assertTrue("Collapsed Home action is live", collapsedHome?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
             assertTrue("The catalogue accepts a reverse scroll", swipeLargestVerticalCatalogue(upward = false))

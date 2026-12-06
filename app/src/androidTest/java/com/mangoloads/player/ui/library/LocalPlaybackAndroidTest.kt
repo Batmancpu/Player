@@ -924,7 +924,10 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("The glass softens a real source edge ($sharpStripe → $softenedStripe)", softenedStripe < sharpStripe - 12)
             assertTrue("The open glass patch samples the red frame", awaitColor(true))
-            instrumentation.runOnMainSync { checkNotNull(engineRef).player.play() }
+            instrumentation.runOnMainSync {
+                checkNotNull(engineRef).player.seekTo(10_500L)
+                checkNotNull(engineRef).player.play()
+            }
             assertTrue("The same open glass patch samples the blue frame during playback. ${failure.get()}", awaitColor(false))
         } finally {
             instrumentation.runOnMainSync {

@@ -42,6 +42,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("Production dock tabs do not overlap", test)
         self.assertIn("Production dock collapses while scrolling down", test)
         self.assertIn("Production dock expands on reverse scroll", test)
+        self.assertIn("while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent", test)
         self.assertNotIn("GlassLabScreen", source + test)
 
     def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
