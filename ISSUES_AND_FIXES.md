@@ -1,3 +1,10 @@
+## 2026-12-06 — CI #414 swipe started inside dock hit area
+
+- **Evidence:** Optimized build, generated Room v1–v6, offline-policy and JVM jobs passed. Android 15 passed 60/61 tests; only `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` failed. Its failure tree showed the expanded Movies/Shows rail still at the bottom and no Details route. The gesture helper's computed start was y=548 on a 320×640 display, while `CinemaDock` is positioned above the navigation inset and its hit area begins higher.
+- **Root cause and confidence:** High for this test failure: the scripted upward gesture began inside the floating dock rather than the catalogue. The screenshot and accessibility bounds rule out a title-card click or an app navigation regression in this run.
+- **Fix:** Reserve the viewport bottom quarter in the shared center-page swipe helper. This keeps both the upward collapse gesture and reverse expansion gesture clear of the dock/inset while exercising real touch scroll.
+- **Verification:** Android-test Kotlin compilation, the JVM Gradle task, all 75 Python source checks and `git diff --check` pass locally. Fresh Android 15 coverage and signing remain pending. The signed v0.1.409 remains current; phone motion remains unverified.
+
 ## 2026-12-06 — CI #413 dock test did not collapse Home navigation
 
 - **Evidence:** The run passed all playback cases but failed the synthetic Cinema Home dock check. Home and Search remained present at the bottom but `isClickable=false`; the accessibility tree showed the Home hero and no `Back to library` action, so no title was opened. The test's x=8 gesture was not a reliable scroll path for this short layout.

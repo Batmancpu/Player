@@ -376,9 +376,11 @@ class PreviewUiAndroidTest {
         }
         visit(root)
         val listBounds = candidates.maxByOrNull { it.width() * it.height() } ?: return false
-        // Keep the gesture inside the catalogue and above the floating dock/navigation gesture area.
+        // Keep the gesture inside the catalogue, clear of the floating dock and system navigation area.
         val safeTop = maxOf(listBounds.top + listBounds.height() / 8, screen.top + screen.height() / 8)
-        val safeBottom = minOf(listBounds.bottom - listBounds.height() / 8, screen.bottom - screen.height() / 7)
+        // The cinema dock is 80 dp tall and navigationBarsPadding moves it above the system inset;
+        // reserving the bottom quarter avoids starting a vertical drag on its hit region.
+        val safeBottom = minOf(listBounds.bottom - listBounds.height() / 8, screen.bottom - screen.height() / 4)
         if (safeBottom - safeTop < 120) return false
         val startY = if (upward) safeBottom else safeTop
         val endY = if (upward) safeTop else safeBottom
