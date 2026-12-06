@@ -572,21 +572,30 @@ internal fun LocalPlayerScreen(
             AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !speedMenuExpanded, modifier = Modifier.align(Alignment.Center),
                 enter = fadeIn() + scaleIn(initialScale = if (reduceMotion) 1f else .94f),
                 exit = fadeOut() + scaleOut(targetScale = if (reduceMotion) 1f else .97f)) {
-                val active = playRequested && playbackState != Player.STATE_ENDED
-                val playLabel = stringResource(if (active) R.string.player_pause else R.string.player_play)
-                    Button(onClick = {
+                val ended = playbackState == Player.STATE_ENDED
+                val active = playRequested && !ended
+                val playLabel = stringResource(when {
+                    ended -> R.string.player_replay
+                    active -> R.string.player_pause
+                    else -> R.string.player_play
+                })
+                IconButton(
+                    onClick = {
                         if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0L); player.play() }
                         else if (player.playWhenReady) player.pause() else player.play()
                         chromeInteractionEpoch++
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-                        modifier = Modifier.size(56.dp).glassJelly()
-                            .videoControlGlass(controlPatches, CircleShape, tint = Color(0x44282830))
-                            .semantics {
-                            contentDescription = playLabel
-                            stateDescription = playLabel
-                        }) {
-                        Text(if (active) "Ⅱ" else "▶")
+                    },
+                    modifier = Modifier.size(56.dp).glassJelly()
+                        .videoControlGlass(controlPatches, CircleShape, tint = Color(0x44282830))
+                        .semantics { contentDescription = playLabel },
+                ) {
+                    val glyph = when {
+                        ended -> PlayerGlyph.REPLAY
+                        active -> PlayerGlyph.PAUSE
+                        else -> PlayerGlyph.PLAY
                     }
+                    PlayerGlyphIcon(glyph, null, size = 23.dp, tint = Color.White)
+                }
             }
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked && !speedMenuExpanded,

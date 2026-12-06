@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — Reviewed the phone transport dimensions before publication. The main action now uses a 56 dp icon button and original Play, Pause and Replay vectors, with a localized Replay label. This leaves the glyph room at phone sizes.
+
 2026-12-06 — Verified public Wiki identity/portrait data for Bugonia and Heat. Movie portrait lookup now records its cooldown after completing the optional request, repairs eligible legacy credits, and resolves Commons normalization and redirects while retaining licensing checks. The TVmaze path is unaffected.
 
 2026-12-06 — Title detail draws a shorter softened top band into the page source before toolbar and corner dock lenses sample it. The pinned title remains a separate foreground layer. The dock transfers its endpoint glyphs from measured anchors before the rail fades, and Files uses the existing elastic dropdown. Verify on Android and on the physical screen.
