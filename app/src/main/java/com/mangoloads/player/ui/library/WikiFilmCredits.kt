@@ -68,10 +68,13 @@ private fun JSONObject.statementValues(property: String): List<Any> =
 private data class CommonsPortrait(val url: String, val credit: String, val page: String)
 
 private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> {
-    val pages = wikiObject("commons.wikimedia.org", "action" to "query", "prop" to "imageinfo",
-        "titles" to files.joinToString("|") { "File:$it" }, "iiprop" to "url|extmetadata", "iiurlwidth" to "240")
-        .getJSONObject("query").getJSONObject("pages")
-    return buildMap {
+    val query = wikiObject("commons.wikimedia.org", "action" to "query", "prop" to "imageinfo",
+        "titles" to files.joinToString("|") { "File:$it" }, "iiprop" to "url|extmetadata", "iiurlwidth" to "240",
+        "redirects" to "1").getJSONObject("query")
+    val pages = query.getJSONObject("pages")
+    val aliases = (query.optJSONArray("normalized").objects() + query.optJSONArray("redirects").objects())
+        .associate { it.optString("from") to it.optString("to") }
+    val canonical = buildMap {
         for (key in pages.keys()) {
             val entry = pages.optJSONObject(key) ?: continue
             val photo = entry.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
@@ -85,7 +88,14 @@ private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> 
             val html = metadata.optJSONObject("Artist")?.optString("value").orEmpty()
             val artist = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim().take(250)
             val credit = listOf(artist, license).filter(String::isNotBlank).joinToString(" · ")
-            put(entry.optString("title").removePrefix("File:"), CommonsPortrait(url, credit, page))
+            put(entry.optString("title"), CommonsPortrait(url, credit, page))
+        }
+    }
+    return buildMap {
+        for (file in files) {
+            var title = "File:$file"
+            repeat(5) { title = aliases[title] ?: title }
+            canonical[title]?.let { put(file, it) }
         }
     }
 }

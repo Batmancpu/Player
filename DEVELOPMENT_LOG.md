@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — Verified public Wiki identity/portrait data for Bugonia and Heat. Movie portrait lookup now records its cooldown after completing the optional request, repairs eligible legacy credits, and resolves Commons normalization and redirects while retaining licensing checks. The TVmaze path is unaffected.
+
 2026-12-06 — Title detail draws a shorter softened top band into the page source before toolbar and corner dock lenses sample it. The pinned title remains a separate foreground layer. The dock transfers its endpoint glyphs from measured anchors before the rail fades, and Files uses the existing elastic dropdown. Verify on Android and on the physical screen.
 
 2026-12-06 — Added three-second playback controls, a circular lock and transport, touch seeks and temporary 2×, an anchored nested optical menu, and independent caption style/position. Explicit subtitle import copies a bounded supported file to private storage; Download opens the official provider in the system browser. Player glass takes the current video texture and inherits shared appearance inputs. HDR/Dolby Vision retain the direct decoder path. Android validation and phone measurements are pending.

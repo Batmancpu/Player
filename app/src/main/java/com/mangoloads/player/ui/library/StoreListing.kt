@@ -212,12 +212,11 @@ internal suspend fun loadMovieCredits(context: Context, tree: String, title: Loc
     val prefs = preferences(context, tree)
     val cached = runCatching { prefs.getString(title.key, null) }.getOrNull() ?: return
     val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
-    if (row.optString("id") != imdbId || row.has("credits")) return
+    if (row.optString("id") != imdbId || row.optInt("filmPortraitVersion") >= 2) return
     val attempt = "movie-credits:${title.key}:$imdbId"
     val now = System.currentTimeMillis()
     val previousAttempt = runCatching { prefs.getLong(attempt, 0L) }.getOrNull() ?: return
-    if (now - previousAttempt < 43_200_000L) return
-    prefs.edit().putLong(attempt, now).apply()
+    if (now - previousAttempt < 600_000L) return
     val credits = try {
         withContext(Dispatchers.IO) { fetchWikiFilmCredits(imdbId) }
     } catch (_: java.io.IOException) {
@@ -228,10 +227,14 @@ internal suspend fun loadMovieCredits(context: Context, tree: String, title: Loc
         return
     }
     currentCoroutineContext().ensureActive()
-    if (credits.length() == 0) return
     synchronized(prefs) {
         if (runCatching { prefs.getString(title.key, null) }.getOrNull() == cached) {
-            prefs.edit().putString(title.key, row.put("credits", credits).put("creditsSource", "wikidata").toString()).apply()
+            val update = prefs.edit().putLong(attempt, now)
+            if (credits.length() > 0) {
+                row.put("credits", credits).put("creditsSource", "wikidata").put("filmPortraitVersion", 2)
+                update.putString(title.key, row.toString())
+            }
+            update.apply()
         }
     }
 }
