@@ -388,7 +388,7 @@ jobs:
           mkdir -p app/src/androidTest/assets
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart app/src/androidTest/assets/synthetic-video.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=12 -t 4 -an -c:v mpeg4 -vtag XVID -q:v 5 app/src/androidTest/assets/synthetic-xvid.avi
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=320x180:r=24:d=3 -f lavfi -i color=c=blue:s=320x180:r=24:d=4 -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0,drawbox=x=iw/2-8:y=0:w=2:h=ih:color=white:t=fill' -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -movflags +faststart app/src/androidTest/assets/synthetic-glass-colors.mp4
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=320x180:r=24:d=10 -f lavfi -i color=c=blue:s=320x180:r=24:d=4 -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0,drawbox=x=iw/2-8:y=0:w=2:h=ih:color=white:t=fill' -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -movflags +faststart app/src/androidTest/assets/synthetic-glass-colors.mp4
       - name: Run Room and cursor integration tests
         run: |
           adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
@@ -414,11 +414,13 @@ jobs:
         if: always()
         run: |
           adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+          adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           tail -100 "$RUNNER_TEMP/player-emulator.log" || true
           cat "$RUNNER_TEMP/player-crash.log"
           tail -80 "$RUNNER_TEMP/player-test-milestones.log" || true
-          sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -20 || true
+          sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -100 > "$RUNNER_TEMP/player-host-emulator-dmesg.log" || true
+          cat "$RUNNER_TEMP/player-host-emulator-dmesg.log"
       - name: Upload synthetic test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -427,6 +429,11 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/player-emulator.log
+            ${{ runner.temp }}/player-crash.log
+            ${{ runner.temp }}/player-test-milestones.log
+            ${{ runner.temp }}/player-adb-devices.txt
+            ${{ runner.temp }}/player-host-emulator-dmesg.log
             ${{ runner.temp }}/player-screens/
           if-no-files-found: warn
           retention-days: 14

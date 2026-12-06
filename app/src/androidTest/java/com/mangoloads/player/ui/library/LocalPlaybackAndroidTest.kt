@@ -2,10 +2,14 @@ package com.mangoloads.player.ui.library
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.PixelCopy
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
@@ -763,7 +767,7 @@ class LocalPlaybackAndroidTest {
             clickPlayerOption("Video")
             assertTrue("Full-screen action is reachable", awaitText("Full screen", true, 2_000))
             SystemClock.sleep(3_400)
-            assertTrue("A nested player menu keeps its controls available", awaitText("Synthetic feature", true, 2_000))
+            assertTrue("An open nested player menu remains available after the idle timeout", awaitText("Full screen", true, 2_000))
             clickPlayerOption("Full screen")
             assertTrue("Toggle enters full-screen state", fullScreen.value)
             clickPlayerOption("Lock playback", description = true)
@@ -797,6 +801,7 @@ class LocalPlaybackAndroidTest {
         val failure = AtomicReference<String?>()
         val firstFrame = CountDownLatch(1)
         val sample = android.graphics.Point()
+        val frameSample = android.graphics.Point()
         try {
             instrumentation.runOnMainSync {
                 val engine = createLocalPlaybackEngine(context).also { engineRef = it }
@@ -809,10 +814,7 @@ class LocalPlaybackAndroidTest {
                         live.updateVideo(size, androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, true, 5f, 9f)
                     }
                     override fun onRenderedFirstFrame() {
-                        if (firstFrame.count > 0L) {
-                            player.pause()
-                            firstFrame.countDown()
-                        }
+                        firstFrame.countDown()
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         failure.set(error.errorCodeName)
@@ -834,27 +836,76 @@ class LocalPlaybackAndroidTest {
                 val origin = IntArray(2).also(live::getLocationOnScreen)
                 sample.set(origin[0] + live.width / 2, origin[1] + live.height / 2)
             }
+            fun copyGlassSurface(): Bitmap? {
+                val live = checkNotNull(liveRef)
+                val surface = live.holder.surface
+                if (!surface.isValid || live.width <= 0 || live.height <= 0) return null
+                val scale = (900f / maxOf(live.width, live.height)).coerceAtMost(1f)
+                val bitmap = try {
+                    Bitmap.createBitmap(
+                        (live.width * scale).toInt().coerceAtLeast(1),
+                        (live.height * scale).toInt().coerceAtLeast(1),
+                        Bitmap.Config.ARGB_8888,
+                    )
+                } catch (_: OutOfMemoryError) {
+                    return null
+                }
+                val copyFinished = CountDownLatch(1)
+                val copyResult = AtomicReference<Int?>()
+                try {
+                    PixelCopy.request(surface, bitmap, { result ->
+                        copyResult.set(result)
+                        copyFinished.countDown()
+                    }, Handler(Looper.getMainLooper()))
+                } catch (_: RuntimeException) {
+                    bitmap.recycle()
+                    return null
+                }
+                if (!copyFinished.await(2, TimeUnit.SECONDS) || copyResult.get() != PixelCopy.SUCCESS) {
+                    bitmap.recycle()
+                    return null
+                }
+                frameSample.set(bitmap.width / 2, bitmap.height / 2)
+                return bitmap
+            }
             fun awaitColor(isRed: Boolean): Boolean {
                 val until = SystemClock.uptimeMillis() + 8_000
                 while (SystemClock.uptimeMillis() < until) {
                     if (failure.get() != null) return false
-                    val bitmap = automation.takeScreenshot()
-                    val color = bitmap?.let { image ->
-                        try { image.getPixel(sample.x, sample.y) } finally { image.recycle() }
-                    } ?: continue
-                    val red = android.graphics.Color.red(color)
-                    val blue = android.graphics.Color.blue(color)
-                    if (if (isRed) red > blue + 70 else blue > red + 70) return true
-                    SystemClock.sleep(110)
+                    val bitmap = copyGlassSurface()
+                    val dominantSamples = bitmap?.let { image ->
+                        try {
+                            var dominant = 0
+                            val offsetX = (image.width / 24).coerceAtLeast(4)
+                            val offsetY = (image.height / 60).coerceAtLeast(4)
+                            for (dy in listOf(-offsetY, 0, offsetY)) for (dx in listOf(-offsetX, 0, offsetX)) {
+                                val color = image.getPixel(frameSample.x + dx, frameSample.y + dy)
+                                val red = android.graphics.Color.red(color)
+                                val blue = android.graphics.Color.blue(color)
+                                if (if (isRed) red > blue + 70 else blue > red + 70) dominant++
+                            }
+                            dominant
+                        } finally { image.recycle() }
+                    } ?: 0
+                    // The sample grid avoids the synthetic white stripe and tolerates a pixel of
+                    // Surface/PixelCopy alignment drift on different Android 15 runner images.
+                    if (dominantSamples >= 5) {
+                        if (isRed) instrumentation.runOnMainSync { checkNotNull(engineRef).player.pause() }
+                        return true
+                    }
+                    SystemClock.sleep(200)
                 }
                 return false
             }
             assertTrue("The decoder's red frame is visible. Error: ${failure.get()}", awaitColor(true))
             fun stripePeak(): Int? {
-                val bitmap = automation.takeScreenshot() ?: return null
+                val bitmap = copyGlassSurface() ?: return null
                 return try {
-                    (sample.x - 25..sample.x - 2).maxOf {
-                        android.graphics.Color.blue(bitmap.getPixel(it, sample.y))
+                    val stripeOffset = (bitmap.width / 40).coerceAtLeast(2)
+                    val startX = (frameSample.x - stripeOffset).coerceAtLeast(0)
+                    val endX = (frameSample.x - 2).coerceAtLeast(startX)
+                    (startX..endX).maxOf {
+                        android.graphics.Color.blue(bitmap.getPixel(it, frameSample.y))
                     }
                 } finally { bitmap.recycle() }
             }

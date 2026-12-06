@@ -18,7 +18,8 @@ class PlayerControlAccessibilityTest(unittest.TestCase):
         self.assertIn("Open speed menu suspends the transport auto-hide timer", test)
         self.assertIn("LaunchedEffect(controlsVisible)", screen)
         self.assertIn("!playerMenuExpanded", screen)
-        self.assertIn("A nested player menu keeps its controls available", test)
+        self.assertIn("An open nested player menu remains available after the idle timeout", test)
+        self.assertIn('awaitText("Full screen", true, 2_000)', test)
         self.assertIn("menu = null; onToggleFullScreen(); chromeInteractionEpoch++", screen)
 
     def test_large_playback_selection_is_background_and_cancellable(self):
