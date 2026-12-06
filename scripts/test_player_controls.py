@@ -17,7 +17,9 @@ class PlayerControlAccessibilityTest(unittest.TestCase):
         self.assertIn("onControlsVisibilityChanged = controlsVisible::set", test)
         self.assertIn("Open speed menu suspends the transport auto-hide timer", test)
         self.assertIn("LaunchedEffect(controlsVisible)", screen)
-        self.assertIn("!speedMenuExpanded", screen)
+        self.assertIn("!playerMenuExpanded", screen)
+        self.assertIn("A nested player menu keeps its controls available", test)
+        self.assertIn("menu = null; onToggleFullScreen(); chromeInteractionEpoch++", screen)
 
     def test_large_playback_selection_is_background_and_cancellable(self):
         view_model = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LibraryViewModel.kt").read_text(

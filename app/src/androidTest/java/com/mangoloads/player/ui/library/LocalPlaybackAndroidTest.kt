@@ -221,8 +221,12 @@ class LocalPlaybackAndroidTest {
             assertEquals(checkNotNull(videoSurface).width, capturedFrame.surfaceSize.width)
             assertEquals(videoSurface.height, capturedFrame.surfaceSize.height)
             assertTrue(maxOf(capturedFrame.bitmap.width, capturedFrame.bitmap.height) <= 900)
-            val sampledColor = capturedFrame.bitmap.toPixelMap()[1, 1]
-            assertTrue("Glass still contains the rendered blue test frame", sampledColor.blue > sampledColor.red)
+            val framePixels = capturedFrame.bitmap.toPixelMap()
+            val sampleXs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.width * it).toInt() }
+            val sampleYs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.height * it).toInt() }
+            val blueSamples = sampleXs.flatMap { x -> sampleYs.map { y -> framePixels[x, y] } }
+                .count { it.blue > it.red }
+            assertTrue("Glass still contains the rendered blue test frame at interior samples; found $blueSamples/9", blueSamples >= 5)
             instrumentation.runOnMainSync {
                 val player = reference.get()
                 val subtitleGroup = player.currentTracks.groups.firstOrNull {
@@ -703,9 +707,34 @@ class LocalPlaybackAndroidTest {
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
             assertTrue("Compose transport exposes the lock", awaitText("Lock playback", true))
             fun clickPlayerOption(label: String, description: Boolean = false) {
-                var node = awaitNode { if (description) it.contentDescription?.toString() == label else it.text?.toString() == label }
-                while (!node.isClickable && node.parent != null) node = checkNotNull(node.parent)
-                assertTrue("$label is clickable", node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val deadline = SystemClock.uptimeMillis() + 4_000
+                var evidence = "not present"
+                while (SystemClock.uptimeMillis() < deadline) {
+                    val root = automation.rootInActiveWindow
+                    fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                        val matches = if (description) node.contentDescription?.toString() == label
+                            else node.text?.toString() == label
+                        if (matches) return node
+                        for (index in 0 until node.childCount) {
+                            val child = node.getChild(index) ?: continue
+                            visit(child)?.let { return it }
+                        }
+                        return null
+                    }
+                    val descriptionNode = root?.let(::visit)
+                    if (descriptionNode != null) {
+                        var actionNode: AccessibilityNodeInfo? = descriptionNode
+                        while (actionNode != null && !actionNode.isClickable && actionNode.parent != null) {
+                            actionNode = actionNode.parent
+                        }
+                        val bounds = android.graphics.Rect().also(descriptionNode::getBoundsInScreen)
+                        val actionAvailable = actionNode?.isClickable == true
+                        evidence = "node=${descriptionNode.className}, clickable=${descriptionNode.isClickable}, bounds=$bounds, action=$actionAvailable"
+                        if (actionAvailable && checkNotNull(actionNode).performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    }
+                    SystemClock.sleep(50)
+                }
+                throw AssertionError("$label did not become actionable after the player transition; $evidence")
             }
             clickPlayerOption("Playback options", description = true)
             assertTrue("Recognized series playback exposes its previous episode", awaitText("Previous episode", true))
@@ -733,6 +762,8 @@ class LocalPlaybackAndroidTest {
             clickPlayerOption("Playback options", description = true)
             clickPlayerOption("Video")
             assertTrue("Full-screen action is reachable", awaitText("Full screen", true, 2_000))
+            SystemClock.sleep(3_400)
+            assertTrue("A nested player menu keeps its controls available", awaitText("Synthetic feature", true, 2_000))
             clickPlayerOption("Full screen")
             assertTrue("Toggle enters full-screen state", fullScreen.value)
             clickPlayerOption("Lock playback", description = true)

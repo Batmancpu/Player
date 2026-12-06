@@ -4,7 +4,7 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## Active development protocol
 
-## 2026-11-29 — Current remote verification state
+## 2026-11-29 — Historical remote verification snapshot (superseded by Recent agent changes below)
 
 - Latest public signed Release is brrPlayer v0.1.354/versionCode 354: [GitHub Release](https://github.com/Batmancpu/Player/releases/tag/v0.1.354). APK size 20,697,682 bytes; SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
 - CI #354 (`46278088462`, commit `77e00a7`) passed 47/47 Android 15 tests, R8 launch, all 71 Python source contracts, JVM/build checks, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy checks, Room v1–v6 validation, unsigned release inspection and isolated permanent-certificate signing.
@@ -52,7 +52,7 @@ Hard boundaries:
 - Never add advertising, analytics, telemetry, cloud AI, crash-upload services, subscriptions, or unnecessary permissions.
 - Limit Internet permission to user-selected catalogue enrichment.
 - Previously indexed local metadata and artwork remain available offline; only local sidecar art may be associated by bounded filename matching within the granted SAF tree.
-- Local playback is approved product scope (2026-11-14; see D-017). Keep playback, embedded tracks and sidecar subtitles local. No online subtitle lookup or other network feature is approved under D-039.
+- Local playback is approved product scope (2026-11-14; see D-017). Keep playback, embedded tracks and imported sidecar subtitles local. The explicit subtitle Download action opens the public provider in the system browser; do not send media identity or fetch subtitle files automatically. Approved catalogue enrichment uses keyless Cinemeta/MetaHub, TVmaze and licensed Wikidata/Commons lookups only; never require an API key/account or transmit media contents, subtitles or folder paths.
 
 ## Visual quality bar
 
@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-06 — CI #416 (`47671819227`) passed release-side native, Room v1–v6, offline, JVM and optimized unsigned APK gates, but Android 15 found 3/61 test issues. The captured Home frame showed edge controls while the test selected the first duplicate dock accessibility node; the player lock action was queried during the menu-to-control transition; and the live-frame color assertion sampled a single edge pixel. Updated the dock regression to inspect all matching edge nodes and exercise the live Home action, made the player query retry a fresh actionable node and hold a nested menu beyond the timeout, and sample an interior pixel grid. Renamed the menu state to reflect all nested pages and reset the idle epoch after fullscreen selection. Local Android-test compilation/JVM tasks, all 75 Python checks and diff hygiene pass. Run a fresh complete signed workflow; v0.1.409 remains the latest release.
 2026-12-06 — CI #415 passed all release-side gates and 60/61 Android tests; the only failure remained the dock check. Its screenshot shows the center swipe stayed on Home because the two-movie fixture had too little vertical overflow to cross the 28 dp collapse threshold. Added a synthetic Continue Watching shelf through a local resume point to create a deterministic scroll range. Android-test compilation, JVM task, 75 Python checks and diff check pass locally; rerun full CI.
 2026-12-06 — CI #414 passed the optimized build, Room, offline and JVM gates; its Android suite again failed only the Cinema dock test. The diagnostic showed the scroll began at y=548 beside the dock's measured hit region and the full rail remained visible. The shared real-swipe helper now reserves the bottom quarter of the viewport, above the dock and system inset. Updated Android-test Kotlin compilation, JVM task, 75 Python checks and `git diff --check` pass locally; rerun the signed workflow.
 2026-12-06 — CI #413 showed the edge-dock failure is no longer an accidental title-route click: Home and Search remained disabled while the short synthetic Home page never reached the collapsed state. Replaced the x=8 edge swipe with the shared center-page vertical gesture used by the production dock regression, and capture the failing frame plus both full-tab labels. Local Android-test Kotlin compilation, JVM task and all 75 Python checks pass; run the full Android suite and signed workflow next.

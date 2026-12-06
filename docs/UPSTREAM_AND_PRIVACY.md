@@ -2,7 +2,9 @@
 
 2026-12-06 — Playback allows an individually selected local subtitle document in addition to its library tree. Import copies the validated subtitle to private app storage, and an internal content provider exposes only that app-owned directory to its decoder. The explicit Download action opens an external subtitle website in the system browser. Player sends no media identity or data for that action.
 
-2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
+2026-12-06 — The user confirmed folder selection must be the entire setup: title and series metadata/artwork resolve automatically without an account, API key, provider configuration or normal manual match step. Parsed titles go to keyless Cinemeta/MetaHub; confirmed IMDb series IDs go to TVmaze for cast/crew and paired person/character data; confirmed movie IMDb IDs go to Wikidata and appropriately licensed Wikimedia Commons images. Cache successful matches, retain source/attribution, and do not guess portraits from name-only image searches. The only remote payloads are public title/identity identifiers and image URLs. Media bytes, folder paths and subtitle contents stay local. A user-selected subtitle Download action opens a public provider in the system browser; brrPlayer does not submit media identity or fetch subtitles itself.
+
+2026-12-01 — Title details first added a manual Cinemeta lookup. The December 3 user request superseded that interaction with automatic lookup for parsed catalogue titles. Cinemeta receives the title and media type; Coil loads matched images from MetaHub. Video bytes, subtitles, document IDs and folder paths stay on device. See the current provider contract above.
 
 The December 1 decision limits networking to title lookup and artwork. The December 3 request authorizes automatic Cinemeta lookup for parsed catalogue titles. Cinemeta receives the title and media type. Coil loads matched images from MetaHub. Video, subtitles, document IDs and folder paths stay on device.
 
@@ -36,7 +38,7 @@ Review dependency licences, permissions, update activity and APK/thermal costs b
 
 ## Historical provider work (superseded)
 
-Earlier experiments researched and implemented optional TMDB search, cached artwork, encrypted consent/credentials and attribution. They are no longer part of current product scope. The user later declined online metadata and asked not to provide an address or API credential. D-039 supersedes D-034/D-035/D-037 and all keyless Wikidata/Commons proposals. Retained v1–v4 Room snapshots and 1→2→3→4 migration code exist solely so the v5 migration can safely upgrade installed databases; provider tables are removed in v5. Earlier official TMDB authentication/FAQ links are retained as research history, not as permission or an implementation roadmap.
+Earlier experiments researched and implemented optional TMDB search, cached artwork, encrypted consent/credentials and attribution. TMDB credentials are not part of the current product and must not be requested or bundled. The keyless Wikidata/Commons approach was initially deferred under D-039, then specifically authorized for confirmed movie credits on 2026-12-04; TVmaze was likewise authorized for confirmed series credits. Retained v1–v4 Room snapshots and 1→2→3→4 migration code exist solely so the v5 migration can safely upgrade installed databases; obsolete provider tables are removed in v5. Earlier official TMDB authentication/FAQ links are research history, not permission for TMDB credential integration.
 
 ## Device evidence
 

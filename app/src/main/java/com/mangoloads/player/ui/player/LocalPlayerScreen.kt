@@ -131,10 +131,10 @@ internal fun LocalPlayerScreen(
     var playbackSpeed by remember(target.uri) { mutableFloatStateOf(1f) }
     var controlsVisible by remember(target.uri) { mutableStateOf(true) }
     var menu by remember(target.uri) { mutableStateOf<PlayerMenuPage?>(null) }
-    val speedMenuExpanded = menu != null
+    val playerMenuExpanded = menu != null
     // A transient selector is part of player chrome: even if an older timeout
     // races state delivery, its anchor and the transport remain composed.
-    val playerChromeVisible = controlsVisible || speedMenuExpanded
+    val playerChromeVisible = controlsVisible || playerMenuExpanded
     var videoSize by remember(target.uri) { mutableStateOf(VideoSize.UNKNOWN) }
     var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
     var retryDirectVideo by remember(target.uri) { mutableStateOf(false) }
@@ -182,7 +182,7 @@ internal fun LocalPlayerScreen(
     }
     val shouldAutoHideControls by rememberUpdatedState(
         controlsVisible && isPlaying && !isScrubbing && !locked && !surfacePressed && !touchExploration &&
-            !speedMenuExpanded,
+            !playerMenuExpanded,
     )
     var importedSubtitle by remember(target.uri) { mutableStateOf(savedPlayerSubtitle(context, target)) }
     val playbackEngine = remember(target.uri) {
@@ -352,7 +352,7 @@ internal fun LocalPlayerScreen(
             gestureLabel = null
         }
     }
-    val videoInputEnabled = !locked && !speedMenuExpanded && !error
+    val videoInputEnabled = !locked && !playerMenuExpanded && !error
     val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled)
     val configuration = LocalConfiguration.current
     val orientation = configuration.orientation
@@ -577,7 +577,7 @@ internal fun LocalPlayerScreen(
                     }
                 }
             }
-            AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !speedMenuExpanded, modifier = Modifier.align(Alignment.Center),
+            AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !playerMenuExpanded, modifier = Modifier.align(Alignment.Center),
                 enter = fadeIn() + scaleIn(initialScale = if (reduceMotion) 1f else .94f),
                 exit = fadeOut() + scaleOut(targetScale = if (reduceMotion) 1f else .97f)) {
                 val ended = playbackState == Player.STATE_ENDED
@@ -606,7 +606,7 @@ internal fun LocalPlayerScreen(
                 }
             }
             AnimatedVisibility(
-                visible = playerChromeVisible && !locked && !speedMenuExpanded,
+                visible = playerChromeVisible && !locked && !playerMenuExpanded,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 enter = fadeIn() + slideInVertically { it / 6 },
                 exit = fadeOut() + slideOutVertically { it / 6 },
@@ -724,7 +724,7 @@ internal fun LocalPlayerScreen(
                                 }
                                 DropdownMenuItem(text = {
                                     Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
-                                }, onClick = { menu = null; onToggleFullScreen() })
+                                }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
                                 if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
                             }
                             PlayerMenuPage.SPEED -> {

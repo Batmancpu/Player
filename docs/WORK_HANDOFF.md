@@ -1,6 +1,6 @@
 # Current work handoff — 2026-12-06
 
-2026-12-06 — The integrated player includes the iPad-inspired seek track, Arc phone control layout, local subtitle import and appearance controls, three-second playing timeout, live glass, locked gestures, English-first audio selection and brrMusic-style library dock. CI #415 passed production build, Room, offline and JVM checks; 60/61 Android tests passed. The remaining Cinema dock test had too little synthetic Home content to scroll past its 28 dp threshold. Added a synthetic Continue Watching shelf while keeping the swipe above the dock. Android-test compilation, JVM task, 75 Python checks and diff whitespace pass locally. Next: repeat one signed workflow; fix any actionable failure and verify the APK artifact/certificate. Reno10 appearance, frame pacing and original-file reproduction remain device checks.
+2026-12-06 — The integrated player includes the iPad-inspired seek track, Arc phone control layout, local subtitle import and appearance controls, three-second playing timeout, live glass, locked gestures, English-first audio selection and brrMusic-style library dock. Workflow 47671819227 passed native, Room, offline, JVM and optimized APK checks but Android 15 passed 58/61 tests. The saved dock frame showed Home/Search endpoints while the assertion had selected a non-clickable matching semantics node; the player lock action was queried during its menu-return transition; and the live-glass check sampled one edge pixel. Tests now inspect every matching dock node and activate Home, retry the player action against a fresh node, wait through a nested menu, and verify nine video-frame interior samples. Local Android-test compilation/JVM, 75 Python checks and diff whitespace pass. Next: commit the fixes, run a complete signed workflow, repair any actionable failures and verify the APK artifact and certificate. Reno10 appearance, frame pacing and original-file reproduction remain device checks.
 
 2026-12-06 — Candidate `517704c` integrates the iPad-inspired seek rail with the Arc phone player, nested live-glass selectors, local caption controls, film portraits, title blur and the brrMusic dock. CI #411 exposed two instrumentation failures; CI #412 confirmed the playback correction and passed all 16 playback tests, with one dock-collapse test still opening the clickable Amélie hero. The updated test scrolls from the page gutter and logs endpoint bounds. Local compilation, JVM and 75 Python checks pass. No new APK has been released. Next rerun Android 15 and publish one signed release if green. Confirm visuals, playback and upgrade on Reno10 when available.
 
@@ -30,26 +30,26 @@
 
 2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
 
-> **Authoritative continuation state:** the user's requested product is one complete, signed brrPlayer build after the integrated implementation and final privacy/security/license/size/efficiency review. Continue autonomously in small commits on `main`; no intermediate Release APKs and no routine phone-test pauses. Preserve package `com.mangoloads.player`, the permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no writes to selected media. The user rejected online metadata because it can mislead and may incur fees. No metadata provider, Internet permission, credentials, telemetry, ads, cloud or Player backend. Real CPH2531 appearance/performance/acceptance remains unverified and cannot be inferred from CI.
+> **Authoritative continuation state:** the user's requested product is one complete, signed brrPlayer build after the integrated implementation and final privacy/security/license/size/efficiency review. Continue autonomously in small commits on `main`; no intermediate Release APKs and no routine phone-test pauses. Preserve package `com.mangoloads.player`, the permanent signing certificate, increasing versionCode, disabled backup, one persisted read-only SAF tree, and no writes to selected media. Folder selection is the only setup; automatically use keyless Cinemeta/MetaHub title and artwork lookup, TVmaze credits for confirmed IMDb series, and Wikidata/Commons credits and licensed portraits for confirmed matched movies. Do not require an API key/account/provider setup or guess faces. Only public identifiers/image URLs leave the device; media bytes, folder paths and subtitle contents remain local. Real CPH2531 appearance/performance/acceptance remains unverified and cannot be inferred from CI.
 
 ## Live repository and release state
 
-- Latest public signed Release: brrPlayer v0.1.354/versionCode 354 — https://github.com/Batmancpu/Player/releases/tag/v0.1.354.
-- APK asset: `brrPlayer-release-354.apk`, 20,697,682 bytes, SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
+- Latest public signed Release: brrPlayer v0.1.409/versionCode 409 — https://github.com/Batmancpu/Player/releases/tag/v0.1.409.
+- APK asset: `brrPlayer-release-409.apk`, 21,001,405 bytes, SHA-256 `28bbb8eab2370019bf52994651ce836dd5d5cb1352143eb99f855b93d886846f`.
 - Certificate SHA-256 matches the permanent identity: `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
-- CI #354 (`46278088462`, `77e00a7`) passed all 47 Android 15 tests, R8 smoke, 71 Python contracts, JVM/build, offline NextLib policy, benchmark ABI/16 KiB alignment, native license/privacy, Room v1–v6, release APK checks, isolated signing and GitHub publication. H-087 through H-089 are resolved.
+- CI run `47671819227` passed native packaging, Room v1–v6, offline policy, JVM and optimized unsigned APK checks, but Android 15 passed 58/61 tests; signing/publication were skipped. The working tree contains fixes for the three test failures; one full rerun is still required. The permanent certificate remains `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
 - The real OPPO phone checklist is still required to record device behavior. CI does not establish CPH2531 codecs, appearance, 60/120-Hz performance, battery, thermals or phase acceptance.
 
 ## Exact next actions
 
-1. Continue the six-phase plan on `main` in substantial, independently verified batches. Do not create an APK for each edit; publish after meaningful integrated batch gates.
-2. Provide the user the v0.1.354 phone checklist and record their sanitized test results without treating legacy v0.1.79 evidence as brrPlayer acceptance.
-3. Continue safe work independent of phone availability; never claim handset performance or phase acceptance without actual device evidence.
+1. Push the current test fixes on `main` and run the complete release workflow through signing and publication.
+2. Download the published ARM64 APK and verify package, version, SHA-256 and permanent signing certificate before giving its direct link.
+3. Continue safe work independent of Reno10 availability; never claim handset performance or phase acceptance without actual device evidence.
 
 ## Fixed product and release boundaries
 
 - Scan/play/read only the one user-selected local SAF tree and its descendants. Persist only read permission. Forget/reset clears Player-owned index, checkpoints, previews and grant, and never deletes user media.
-- No broad storage permission, backup, network permission, metadata or subtitle requests, embedded credential, analytics, telemetry, ads, crash upload, cloud or server.
+- No broad storage permission, backup, embedded credential, analytics, telemetry, ads, crash upload, cloud or server. Internet is limited to approved keyless catalogue enrichment; subtitle Download opens a public web provider in the external browser and does not submit media identifiers or fetch subtitle data in brrPlayer.
 - Keep upstream modules pinned and source notices in the app/repository; no blind repository copies. FFmpeg's generated build is offline-protocol restricted and needs full CI/native/license/size checks.
 - Synthetic Android 15 coverage is not actual CPH2531 codec, visual, thermal, battery or frame-time evidence. Never claim an FPS target or phase acceptance without real device evidence.
 
