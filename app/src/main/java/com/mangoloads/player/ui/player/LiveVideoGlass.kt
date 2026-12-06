@@ -11,6 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -25,33 +29,39 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.roundToInt
 
 /** Main-thread patch geometry. The GL thread takes an immutable snapshot when a patch moves. */
+internal data class VideoGlassRegion(val bounds: Rect, val radius: Float)
+
 internal class VideoGlassPatches {
-    private val bounds = linkedMapOf<Any, Rect>()
+    private val bounds = linkedMapOf<Any, VideoGlassRegion>()
     var view: LiveVideoGlassView? = null
         set(value) {
             field = value
-            value?.setPatches(bounds.values.toList())
+            value?.setRegions(bounds.values.toList())
         }
 
-    fun put(key: Any, rect: Rect?) {
+    fun put(key: Any, rect: VideoGlassRegion?) {
         if (bounds[key] == rect) return
         if (rect == null) bounds.remove(key) else bounds[key] = rect
-        view?.setPatches(bounds.values.toList())
+        view?.setRegions(bounds.values.toList())
     }
 }
 
 @Composable
-internal fun Modifier.videoGlassPatch(patches: VideoGlassPatches?): Modifier {
+internal fun Modifier.videoGlassPatch(patches: VideoGlassPatches?, shape: CornerBasedShape = CircleShape): Modifier {
     if (patches == null) return this
     val key = remember { Any() }
+    val density = LocalDensity.current
     DisposableEffect(patches, key) {
         onDispose { patches.put(key, null) }
     }
     return onGloballyPositioned { coordinates ->
+        if (!coordinates.isAttached) return@onGloballyPositioned
         val topLeft = coordinates.localToScreen(Offset.Zero)
         val bottomRight = coordinates.localToScreen(Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
         if (topLeft.x.isFinite() && topLeft.y.isFinite() && bottomRight.x.isFinite() && bottomRight.y.isFinite()) {
-            patches.put(key, Rect(topLeft, bottomRight))
+            val bounds = Rect(topLeft, bottomRight)
+            val radius = shape.topStart.toPx(Size(bounds.width, bounds.height), density)
+            patches.put(key, VideoGlassRegion(bounds, radius))
         }
     }
 }
@@ -76,7 +86,7 @@ internal class LiveVideoGlassView(
         },
     )
     val videoFrameAvailable: Boolean get() = renderer.hasFrame
-    private var patches = emptyList<Rect>()
+    private var patches = emptyList<VideoGlassRegion>()
     private val position = IntArray(2)
     private var lastOriginX = Int.MIN_VALUE
     private var lastOriginY = Int.MIN_VALUE
@@ -89,14 +99,20 @@ internal class LiveVideoGlassView(
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    fun setPatches(updated: List<Rect>) {
+    fun setPatches(updated: List<Rect>) =
+        setRegions(updated.map { VideoGlassRegion(it, minOf(it.width, it.height) * .5f) })
+
+    fun setRegions(updated: List<VideoGlassRegion>) {
         patches = updated
         publishPatches()
     }
 
-    fun updateVideo(size: VideoSize, resize: Int, chromeVisible: Boolean, blur: Float, lens: Float) {
+    fun updateVideo(
+        size: VideoSize, resize: Int, chromeVisible: Boolean, blur: Float, lens: Float,
+        saturation: Float = 1f, rim: Float = .26f, edge: Float = 14f,
+    ) {
         val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
-        val state = GlassVideoState(aspect, resize, chromeVisible, blur, lens)
+        val state = GlassVideoState(aspect, resize, chromeVisible, blur, lens, saturation, rim, edge)
         if (renderer.state != state) {
             renderer.state = state
             requestRender()
@@ -114,7 +130,7 @@ internal class LiveVideoGlassView(
         getLocationOnScreen(position)
         lastOriginX = position[0]
         lastOriginY = position[1]
-        renderer.patches = patches.map { rect -> rect.translate(Offset(-lastOriginX.toFloat(), -lastOriginY.toFloat())) }
+        renderer.patches = patches.map { it.copy(bounds = it.bounds.translate(Offset(-lastOriginX.toFloat(), -lastOriginY.toFloat()))) }
         requestRender()
     }
 
@@ -132,6 +148,9 @@ private data class GlassVideoState(
     val visible: Boolean = true,
     val blur: Float = 1f,
     val lens: Float = 1f,
+    val saturation: Float = 1f,
+    val rim: Float = .26f,
+    val edge: Float = 14f,
 )
 
 private class VideoGlassRenderer(
@@ -140,7 +159,7 @@ private class VideoGlassRenderer(
     private val failure: () -> Unit,
 ) : GLSurfaceView.Renderer {
     @Volatile var state = GlassVideoState()
-    @Volatile var patches = emptyList<Rect>()
+    @Volatile var patches = emptyList<VideoGlassRegion>()
     @Volatile var input: Surface? = null
         private set
     private val textureLock = Any()
@@ -159,6 +178,7 @@ private class VideoGlassRenderer(
     private var transformLocation = -1
     private var patchLocation = -1
     private var opticsLocation = -1
+    private var materialLocation = -1
     private var width = 0
     private var height = 0
     @Volatile var hasFrame = false
@@ -178,6 +198,7 @@ private class VideoGlassRenderer(
                 transformLocation = GLES20.glGetUniformLocation(videoProgram, "textureMatrix")
                 patchLocation = GLES20.glGetUniformLocation(videoProgram, "patch")
                 opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
+                materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
                 val external = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
@@ -248,8 +269,9 @@ private class VideoGlassRenderer(
             val visiblePatches = patches
             if (current.visible && visiblePatches.isNotEmpty()) {
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
-                GLES20.glUniform2f(opticsLocation, current.blur.coerceIn(.1f, 10f), current.lens.coerceIn(0f, 14f))
-                for (rect in visiblePatches) {
+                GLES20.glUniform2f(opticsLocation, current.blur.coerceIn(.001f, 24f), current.lens.coerceIn(0f, 24f))
+                for (region in visiblePatches) {
+                    val rect = region.bounds
                     val left = rect.left.roundToInt().coerceIn(0, width)
                     val right = rect.right.roundToInt().coerceIn(0, width)
                     val top = rect.top.roundToInt().coerceIn(0, height)
@@ -257,6 +279,8 @@ private class VideoGlassRenderer(
                     if (left >= right || top >= bottom) continue
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
+                    GLES20.glUniform4f(materialLocation, region.radius, current.saturation.coerceIn(0f, 2.5f),
+                        current.rim.coerceIn(0f, .65f), current.edge.coerceIn(1f, 35f))
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 }
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
@@ -310,6 +334,7 @@ private val fragmentSource = """
     uniform vec4 videoRect;
     uniform vec4 patch;
     uniform vec2 optics;
+    uniform vec4 material;
 
     vec3 sampleVideo(vec2 position) {
         vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
@@ -325,16 +350,22 @@ private val fragmentSource = """
         }
         vec2 halfSize = patch.zw * 0.5;
         vec2 centered = p - patch.xy - halfSize;
-        float radius = min(halfSize.x, halfSize.y);
+        float radius = clamp(material.x, 0.0, min(halfSize.x, halfSize.y));
         vec2 edge = abs(centered) - halfSize + radius;
         float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
         if (distance > 0.0) discard;
         vec2 direction = centered / max(length(centered), 1.0);
-        vec2 refracted = p - direction * optics.y * smoothstep(-12.0, 0.0, distance);
+        vec2 refracted = p - direction * optics.y * smoothstep(-material.w, 0.0, distance);
         vec2 delta = vec2(optics.x, 0.0);
         vec3 base = sampleVideo(refracted) * 0.36;
         base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
                  sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.16;
-        gl_FragColor = vec4(mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance)), 1.0);
+        float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
+        base = mix(vec3(luminance), base, material.y);
+        float directionalLight = max(0.0, dot(direction, vec2(-0.35, 0.94)));
+        float rim = smoothstep(-2.8, 0.0, distance) * directionalLight * material.z;
+        vec3 reflected = sampleVideo(refracted - direction * optics.y * 0.24);
+        base = mix(base, mix(reflected, vec3(1.0), 0.6), rim);
+        gl_FragColor = vec4(clamp(mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance)), 0.0, 1.0), 1.0);
     }
 """.trimIndent()

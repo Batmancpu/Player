@@ -58,7 +58,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("current.visible && visiblePatches.isNotEmpty()", live)
         self.assertNotIn("copyVideoFrameForGlass", player + live)
         self.assertNotIn("PixelCopy", live)
-        self.assertIn("LaunchedEffect(player, controlsVisible, isPlaying, isScrubbing", player)
+        self.assertIn("LaunchedEffect(player, shouldAutoHideControls, chromeInteractionEpoch", player)
         self.assertIn("LocalLiquidGlassEnabled provides glassEnabled", player)
         self.assertIn("AnimatedVisibility(", player)
         self.assertIn("slideInVertically", player)

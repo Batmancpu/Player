@@ -49,6 +49,12 @@ internal class PlayerUiSettingsStore(context: Context) {
         preferences.edit().putFloat(CAPTION_BOTTOM_PADDING_KEY, padding.coerceIn(MIN_CAPTION_BOTTOM_PADDING, MAX_CAPTION_BOTTOM_PADDING)).apply()
     }
 
+    fun captionStyle(): String = preferences.getString("caption_style", "System") ?: "System"
+
+    fun setCaptionStyle(style: String) {
+        preferences.edit().putString("caption_style", style).apply()
+    }
+
     fun captionDelayMs(): Int = preferences.getInt(CAPTION_DELAY_MS_KEY, DEFAULT_CAPTION_DELAY_MS)
         .coerceIn(MIN_CAPTION_DELAY_MS, MAX_CAPTION_DELAY_MS)
         .let(::normalizeCaptionDelay)

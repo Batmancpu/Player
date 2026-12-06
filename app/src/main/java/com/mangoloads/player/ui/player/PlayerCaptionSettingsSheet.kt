@@ -56,6 +56,9 @@ internal fun PlayerCaptionSettingsSheet(
     onSubtitleDelayChange: (Int) -> Unit,
     onSubtitleDelayChangeFinished: (Int) -> Unit,
     onDismiss: () -> Unit,
+    inline: Boolean = false,
+    style: String = "System",
+    onStyleChange: (String) -> Unit = {},
 ) {
     var currentTextSize by remember(textSize) { mutableFloatStateOf(textSize) }
     var currentBottomPadding by remember(bottomPadding) { mutableFloatStateOf(bottomPadding) }
@@ -69,21 +72,16 @@ internal fun PlayerCaptionSettingsSheet(
     val positionInteractionSource = remember { MutableInteractionSource() }
     val delayInteractionSource = remember { MutableInteractionSource() }
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-    ModalBottomSheet(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        onDismissRequest = onDismiss,
-        containerColor = Color.Transparent,
-        shape = sheetShape,
-    ) {
+    val content: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth()
-                .liquidGlassOrFallback(
+                .then(if (inline) Modifier else Modifier.liquidGlassOrFallback(
                     sheetShape,
                     surfaceTint = Color.Black.copy(alpha = .28f),
                     fallbackColor = Color.Black.copy(alpha = .78f),
-                )
+                ))
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .verticalScroll(rememberScrollState())
+                .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -177,7 +175,15 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
 
+            if (inline) {
+                Text("Caption style · $style", color = PlayerPalette.textPrimary)
+                TextButton(onClick = {
+                    val options = listOf("System", "Outline", "Boxed")
+                    onStyleChange(options[(options.indexOf(style) + 1) % options.size])
+                }) { Text("Change caption style", color = PlayerPalette.textPrimary) }
+            }
             TextButton(onClick = {
+                if (inline) onStyleChange("System")
                 currentTextSize = DEFAULT_CAPTION_TEXT_SIZE
                 onTextSizeChange(DEFAULT_CAPTION_TEXT_SIZE)
                 onTextSizeChangeFinished(DEFAULT_CAPTION_TEXT_SIZE)
@@ -192,6 +198,13 @@ internal fun PlayerCaptionSettingsSheet(
             }
         }
     }
+    if (inline) content()
+    else ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = onDismiss,
+        containerColor = Color.Transparent,
+        shape = sheetShape,
+    ) { content() }
 }
 
 internal const val DEFAULT_CAPTION_TEXT_SIZE = PlayerUiSettingsStore.DEFAULT_CAPTION_TEXT_SIZE

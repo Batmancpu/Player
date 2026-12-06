@@ -246,6 +246,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
             try {
                 OfflineLibraryIndex.forgetTree(getApplication(), Uri.parse(tree))
                 ResumePositions.clearAll(getApplication())
+                com.mangoloads.player.ui.player.clearImportedPlayerSubtitles(getApplication())
                 clearTitleListings(getApplication(), tree)
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()

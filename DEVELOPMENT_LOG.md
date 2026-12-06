@@ -1,5 +1,7 @@
 # Development log
 
+2026-12-06 — Added three-second playback controls, a circular lock and transport, touch seeks and temporary 2×, an anchored nested optical menu, and independent caption style/position. Explicit subtitle import copies a bounded supported file to private storage; Download opens the official provider in the system browser. Player glass takes the current video texture and inherits shared appearance inputs. HDR/Dolby Vision retain the direct decoder path. Android validation and phone measurements are pending.
+
 2026-12-06 — The signed development workflow built brrPlayer Dev v0.1.9 from b66ab9a in 4m21s. Local compilation, 87 JVM tests and 75 Python checks passed. The downloaded ARM64 APK matched its checksum and permanent certificate. Phone appearance remains unverified. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47609987598) · [Signed artifact](https://github.com/Batmancpu/Player/actions/runs/47609987598/artifacts/15970922346)
 
 2026-12-06 — Implemented the scoped iPad-inspired timeline update. A custom 5 dp continuous track keeps elapsed and duration labels, a 48 dp seek target, and the existing Material3 range semantics and seek-on-release handler. The idle thumb disappears and press, drag or focus uses a circular indicator with the live video source when available. Playback engine and caption controls carry forward. The broader Arc phone layout, nested menu and caption changes have a separate implementation handoff. Next validate the optimized device build and compare proportions and motion on Reno10.

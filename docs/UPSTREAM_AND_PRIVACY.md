@@ -1,5 +1,7 @@
 # Upstream reuse and privacy boundaries
 
+2026-12-06 — Playback allows an individually selected local subtitle document in addition to its library tree. Import copies the validated subtitle to private app storage, and an internal content provider exposes only that app-owned directory to its decoder. The explicit Download action opens an external subtitle website in the system browser. Player sends no media identity or data for that action.
+
 2026-12-01 — Title details now offer an explicit Cinemeta lookup. The parsed title and media type enter search. Matched listings add a synopsis, genres, poster and backdrop. Local artwork takes priority and playback remains local. The featured hero is taller and uses the existing Glass material on Details. This supersedes D-039 for title lookup and artwork only. All 71 Python contracts passed. Next verify the Android build and the OPPO handset experience.
 
 The December 1 decision limits networking to title lookup and artwork. The December 3 request authorizes automatic Cinemeta lookup for parsed catalogue titles. Cinemeta receives the title and media type. Coil loads matched images from MetaHub. Video, subtitles, document IDs and folder paths stay on device.

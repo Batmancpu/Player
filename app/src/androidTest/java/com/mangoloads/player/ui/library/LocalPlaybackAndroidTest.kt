@@ -701,7 +701,7 @@ class LocalPlaybackAndroidTest {
             assertTrue("Player header should appear with transport controls", awaitText("Synthetic feature", true))
             assertTrue("Compose transport should expose play/pause", awaitText("Pause", true))
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
-            assertTrue("Compose transport should expose a forward seek", awaitText("Seek forward 10 seconds", true))
+            assertTrue("Compose transport exposes the lock", awaitText("Lock playback", true))
             fun clickPlayerOption(label: String, description: Boolean = false) {
                 var node = awaitNode { if (description) it.contentDescription?.toString() == label else it.text?.toString() == label }
                 while (!node.isClickable && node.parent != null) node = checkNotNull(node.parent)
@@ -721,20 +721,27 @@ class LocalPlaybackAndroidTest {
             assertTrue("Video surface exposes an accessible tap action", videoSurface.isClickable)
             assertTrue("Activating the video surface restores player controls", videoSurface.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Touching the video restores the header", awaitText("Synthetic feature", true, 4_000))
-            clickPlayerOption("Playback options", description = true)
+            clickPlayerOption("Playback speed", description = true)
             assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
             captureSyntheticScreenshot("player-speed-menu-glass")
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
-            assertTrue("Transport hides while the glass menu is open", awaitText("Seek forward 10 seconds", false, 2_000))
+            assertTrue("Transport hides while the glass menu is open", awaitText("Playback position", false, 2_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
             assertEquals("Open speed menu suspends the transport auto-hide timer", true, controlsVisible.get())
             clickPlayerOption("1.25×")
             clickPlayerOption("Playback options", description = true)
+            clickPlayerOption("Video")
             assertTrue("Full-screen action is reachable", awaitText("Full screen", true, 2_000))
             clickPlayerOption("Full screen")
             assertTrue("Toggle enters full-screen state", fullScreen.value)
-            assertTrue("Full-screen state changes after activating the player control", fullScreen.value)
+            clickPlayerOption("Lock playback", description = true)
+            assertTrue("Unlock remains reachable", awaitText("Unlock playback", true))
+            assertTrue("Lock removes the seek control", awaitText("Playback position", false))
+            clickPlayerOption("Unlock playback", description = true)
+            clickPlayerOption("Pause", description = true)
+            SystemClock.sleep(3_400)
+            assertTrue("Paused transport stays visible after three seconds", awaitText("Playback position", true))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             uiSettings.setGlassEnabled(originalGlassEnabled)
@@ -795,9 +802,6 @@ class LocalPlaybackAndroidTest {
                 assertTrue("The glass surface has a viewport", live.width > 0 && live.height > 0)
                 val origin = IntArray(2).also(live::getLocationOnScreen)
                 sample.set(origin[0] + live.width / 2, origin[1] + live.height / 2)
-                live.setPatches(listOf(androidx.compose.ui.geometry.Rect(
-                    sample.x - 36f, sample.y - 24f, sample.x + 36f, sample.y + 24f,
-                )))
             }
             fun awaitColor(isRed: Boolean): Boolean {
                 val until = SystemClock.uptimeMillis() + 8_000
@@ -814,9 +818,30 @@ class LocalPlaybackAndroidTest {
                 }
                 return false
             }
-            val redVisible = awaitColor(true)
-            assertTrue("The open glass patch samples the red frame at $sample. " +
-                "Texture ready: ${liveRef?.videoFrameAvailable}. Error: ${failure.get()}", redVisible)
+            assertTrue("The decoder's red frame is visible. Error: ${failure.get()}", awaitColor(true))
+            fun stripePeak(): Int? {
+                val bitmap = automation.takeScreenshot() ?: return null
+                return try {
+                    (sample.x - 25..sample.x - 2).maxOf {
+                        android.graphics.Color.blue(bitmap.getPixel(it, sample.y))
+                    }
+                } finally { bitmap.recycle() }
+            }
+            val sharpStripe = checkNotNull(stripePeak())
+            assertTrue("The sharp source has a bright stripe on red", sharpStripe > 95)
+            instrumentation.runOnMainSync {
+                checkNotNull(liveRef).setPatches(listOf(androidx.compose.ui.geometry.Rect(
+                    sample.x - 36f, sample.y - 24f, sample.x + 36f, sample.y + 24f,
+                )))
+            }
+            var softenedStripe = sharpStripe
+            val settleUntil = SystemClock.uptimeMillis() + 3_000
+            while (softenedStripe >= sharpStripe - 12 && SystemClock.uptimeMillis() < settleUntil) {
+                SystemClock.sleep(80)
+                stripePeak()?.let { softenedStripe = it }
+            }
+            assertTrue("The glass softens a real source edge ($sharpStripe → $softenedStripe)", softenedStripe < sharpStripe - 12)
+            assertTrue("The open glass patch samples the red frame", awaitColor(true))
             instrumentation.runOnMainSync { checkNotNull(engineRef).player.play() }
             assertTrue("The same open glass patch samples the blue frame during playback. ${failure.get()}", awaitColor(false))
         } finally {

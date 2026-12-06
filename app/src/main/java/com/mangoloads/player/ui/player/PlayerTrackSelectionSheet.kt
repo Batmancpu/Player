@@ -55,7 +55,9 @@ internal fun PlayerTrackSelectionSheet(
     tracks: Tracks,
     trackType: Int,
     onDismiss: () -> Unit,
+    inline: Boolean = false,
     onSelectionApplied: () -> Unit = {},
+    subtitleActions: @Composable () -> Unit = {},
 ) {
     var trackParameters by remember(player) { mutableStateOf(player.trackSelectionParameters) }
     var isTrackTypeDisabled by remember(player, trackType) {
@@ -88,21 +90,15 @@ internal fun PlayerTrackSelectionSheet(
     val offSelected = isSubtitle && isTrackTypeDisabled
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        shape = sheetShape,
-        contentColor = PlayerPalette.textPrimary,
-    ) {
+    val content: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth()
-                .liquidGlassOrFallback(
+                .then(if (inline) Modifier else Modifier.liquidGlassOrFallback(
                     sheetShape,
                     surfaceTint = Color.Black.copy(alpha = .28f),
                     fallbackColor = Color.Black.copy(alpha = .78f),
-                )
-                .verticalScroll(rememberScrollState())
+                ))
+                .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -144,11 +140,20 @@ internal fun PlayerTrackSelectionSheet(
                     },
                 )
             }
+            if (isSubtitle) subtitleActions()
             if (options.isEmpty() && !isSubtitle) {
                 Text(stringResource(R.string.player_tracks_unavailable), color = PlayerPalette.textSecondary)
             }
         }
     }
+    if (inline) content()
+    else ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.Transparent,
+        shape = sheetShape,
+        contentColor = PlayerPalette.textPrimary,
+    ) { content() }
 }
 
 @Composable
