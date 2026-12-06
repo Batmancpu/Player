@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-06 — Continuing the Arc/iPad player implementation and final verification. CI #413 passed playback/menu cases but the Cinema Home test again failed at the collapsed dock; this time its tree showed no title route, only disabled edge buttons. The unreliable edge swipe was replaced by the established center-page catalogue gesture and a failure-frame capture. Local Android-test compilation, JVM task, 75 Python checks and whitespace check pass. No new APK has been signed; rerun the full workflow and verify the published APK before delivery. Physical Reno10 checks remain outstanding.
+
 2026-12-06 — CI #412 verified that all 16 playback Android tests pass, including the three-second controls and open speed-menu behavior. The remaining dock-collapse test swiped over the tappable feature artwork and opened Amélie details. The next change keeps that navigation test in the safe page gutter and adds diagnostics for the endpoint buttons. Rerun the full 61-test Android 15 suite, then publish the signed APK on a green run.
 
 ## 2026-12-06 — Continue the Arc playback and glass integration

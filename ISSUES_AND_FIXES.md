@@ -1,3 +1,10 @@
+## 2026-12-06 — CI #413 dock test did not collapse Home navigation
+
+- **Evidence:** The run passed all playback cases but failed the synthetic Cinema Home dock check. Home and Search remained present at the bottom but `isClickable=false`; the accessibility tree showed the Home hero and no `Back to library` action, so no title was opened. The test's x=8 gesture was not a reliable scroll path for this short layout.
+- **Root cause and confidence:** Medium that the regression is in the test gesture, not production dock behavior. This run disproves the prior #412 explanation that the same test opened Amélie Details. Existing production navigation coverage already uses a center-page gesture and validates collapse and reverse expansion.
+- **Fix:** Reuse the center-page catalogue swipe for artwork pull, collapse and expansion. Save an on-device screenshot before asserting and include Movies/Shows bounds in any failure snapshot.
+- **Verification:** The changed Android-test source compiles locally; the JVM Gradle task is up-to-date; all 75 Python source checks and `git diff --check` pass. A complete Android 15 rerun is pending. No APK from this candidate was signed or published. Reno10 testing remains pending.
+
 ## 2026-12-06 — CI #412 dock test opened the clickable feature hero
 
 - **Evidence:** CI #412 passed all 16 playback tests after the menu fix. The Home/Search collapse test still failed, and its Android accessibility snapshot showed the Amélie `Title details` pane open during the dock assertion.

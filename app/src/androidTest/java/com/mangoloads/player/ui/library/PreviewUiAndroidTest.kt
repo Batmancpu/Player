@@ -538,37 +538,27 @@ class PreviewUiAndroidTest {
                     val bounds = node?.let { Rect().also(it::getBoundsInScreen) }
                     return "$label(clickable=${node?.isClickable}, bounds=$bounds)"
                 }
+                fun navLabel(label: String): String {
+                    val node = find { it.text?.toString() == label }
+                    return "$label(bounds=${node?.let { Rect().also(it::getBoundsInScreen) }})"
+                }
                 return "screen=$screen, ${button("Home")}, ${button("Search")}, " +
+                    "${navLabel("Movies")}, ${navLabel("Shows")}, " +
                     "titleOpen=${find { it.contentDescription?.toString() == "Back to library" } != null}"
             }
-            val viewport = activeScreenBounds()
-            // Scroll from the page gutter so a short/inexact emulator gesture cannot
-            // release on the full-bleed hero's title-details click target.
-            val x = viewport.left + 8
-            fun swipeHome(upward: Boolean) {
-                val low = viewport.top + viewport.height() * 3 / 4
-                val high = viewport.top + viewport.height() / 4
-                val start = if (upward) low else high
-                val end = if (upward) high else low
-                ParcelFileDescriptor.AutoCloseInputStream(
-                    automation.executeShellCommand("input swipe $x $start $x $end 300"),
-                ).use { it.readBytes() }
-            }
-            swipeHome(upward = false)
-            swipeHome(upward = false)
+            // The center-page gesture follows the same safe catalogue scroll path used by
+            // production navigation tests; a screen-edge swipe can be captured by artwork.
+            assertTrue("The library accepts a downward artwork pull", swipeLargestVerticalCatalogue(upward = false))
+            assertTrue("The artwork pull never rescans the folder", awaitCondition(1_000) { scans.get() == 0 })
+            assertTrue("The library accepts a second downward artwork pull", swipeLargestVerticalCatalogue(upward = false))
             text("Shows")
-            assertEquals("The artwork pull never rescans the folder", 0, scans.get())
-            repeat(3) {
-                if (!dockAtEdges()) {
-                    swipeHome(upward = true)
-                    awaitCondition(800) { dockAtEdges() }
-                }
-            }
+            assertTrue("The catalogue accepts an upward scroll", swipeLargestVerticalCatalogue(upward = true))
             val edgeActionsVisible = awaitCondition(3_000) { dockAtEdges() }
+            if (!edgeActionsVisible) captureSyntheticScreenshot("rebuilt-home-edge-dock-failed")
             assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
-            swipeHome(upward = false)
+            assertTrue("The catalogue accepts a reverse scroll", swipeLargestVerticalCatalogue(upward = false))
             text("Shows")
             click(awaitNode { it.contentDescription?.toString() == "Open settings" })
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()

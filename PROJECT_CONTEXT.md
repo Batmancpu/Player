@@ -50,11 +50,11 @@ Current main adds explicit Android backup exclusions for the legacy mode and And
 
 # Canonical project context and handoff
 
-Last reviewed: 2026-11-29 (UTC)
+Last reviewed: 2026-12-06 (UTC)
 Repository: [Batmancpu/Player](https://github.com/Batmancpu/Player)
 Working title: **Player** (temporary; the user will rename it later)
-Current branch: `main` (only branch; no open PRs)
-Current state (2026-11-29): signed [brrPlayer v0.1.272](https://github.com/Batmancpu/Player/releases/tag/v0.1.272), versionCode 272, APK SHA-256 `575676d2724ab127c6ec4eb1b672eda981568e9f7e6c103c91c165f20420d21c`, is latest; package `com.mangoloads.player`, permanent certificate SHA-256 `4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF`. CI #324 (`46224175675`, commit `50e45aa`) passed NextLib AGP alignment and native compilation, then failed Kotlin compilation because `DefaultExtractorsFactory` used an obsolete Media3 package. The local correction uses `androidx.media3.extractor` and a regression contract; Python 53/53 passes. Fresh Android tests, R8, manifests, notices and size remain pending. The user previously reported v0.1.79 recognized four local videos, retained the library offline and switched folders; that does not verify this newer package. Catalogue/player/Glass and performance remain untested on OPPO; no phase acceptance. Older snapshots below are superseded by the newest dated entries.
+Current branch: `main` (only branch; no open PRs). Current head before the next dock-test correction: `a13fa98`.
+Current state (2026-12-06): latest public release remains signed [brrPlayer v0.1.409](https://github.com/Batmancpu/Player/releases/tag/v0.1.409), package `com.mangoloads.player`, versionCode 409, with permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. The latest full release workflow #413 (`47667620506`, commit `a13fa98`) built and inspected the ARM64 unsigned candidate but stopped before signing because the Cinema dock Android test failed. All playback tests passed; the failure snapshot showed Home/Search endpoints disabled and no title Details route. A test-only correction now uses the center-page scroll gesture from the passing production dock test and records a failure screenshot. Local Android-test Kotlin compilation, JVM task, 75 Python checks and diff whitespace pass; full Android 15 and release gates remain pending. The Reno10 CPH2531 appearance, codec, thermal and frame-time checks are not inferred from emulator results. Older snapshots below are historical and superseded by this current state.
 
 This is the durable handoff for future ChatGPT/Codex/Claude/other AI agents. It summarizes the project origin, requirements, decisions, references, user context relevant to engineering, and current state. Keep it accurate as the project evolves.
 
