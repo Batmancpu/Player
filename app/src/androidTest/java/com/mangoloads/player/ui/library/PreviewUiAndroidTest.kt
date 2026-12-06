@@ -508,6 +508,9 @@ class PreviewUiAndroidTest {
                             tree = "synthetic-cinema",
                             folderName = "Synthetic movies",
                             titles = LocalCatalogue.build(listOf(movie, other)),
+                            // Give the compact synthetic Home page enough vertical content to
+                            // cross the real dock-collapse threshold during a user-like swipe.
+                            resume = mapOf(movie.documentId to PlaybackResumePoint(30_000L, 120_000L, 123L)),
                             onPlay = { played.set(it) },
                             onScan = { scans.incrementAndGet() },
                         )
@@ -550,6 +553,7 @@ class PreviewUiAndroidTest {
             }
             // The center-page gesture follows the same safe catalogue scroll path used by
             // production navigation tests; a screen-edge swipe can be captured by artwork.
+            text("Continue Watching")
             assertTrue("The library accepts a downward artwork pull", swipeLargestVerticalCatalogue(upward = false))
             assertTrue("The artwork pull never rescans the folder", awaitCondition(1_000) { scans.get() == 0 })
             assertTrue("The library accepts a second downward artwork pull", swipeLargestVerticalCatalogue(upward = false))

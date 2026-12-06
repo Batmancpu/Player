@@ -1,8 +1,15 @@
+## 2026-12-06 — CI #415 dock gesture had too little content to scroll
+
+- **Evidence:** CI #415 passed all release-side checks and 60/61 Android tests. Its only failure was `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails`; the saved frame remained on the original two-movie Home page with the full dock visible. Moving the center swipe above the dock in #415 did not change the page.
+- **Root cause and confidence:** High for the test setup. The test fixture had only a hero and one two-poster movie shelf, so the vertical content ended just above the dock and could not scroll the 28 dp threshold that triggers collapse. The failure does not show a production dock defect; the separate production navigation test has longer content and passes collapse and reverse expansion.
+- **Fix:** Add one synthetic resume position to the fixture so Home renders a Continue Watching shelf and enough vertical content for a real swipe. Keep the gesture clear of the dock/inset and assert that the shelf is present before scrolling.
+- **Verification:** Local Android-test Kotlin compilation, JVM task, all 75 Python checks and `git diff --check` pass. Fresh Android 15 and signing validation remain pending. No APK was signed; v0.1.409 remains latest. Reno10 motion remains unverified.
+
 ## 2026-12-06 — CI #414 swipe started inside dock hit area
 
 - **Evidence:** Optimized build, generated Room v1–v6, offline-policy and JVM jobs passed. Android 15 passed 60/61 tests; only `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` failed. Its failure tree showed the expanded Movies/Shows rail still at the bottom and no Details route. The gesture helper's computed start was y=548 on a 320×640 display, while `CinemaDock` is positioned above the navigation inset and its hit area begins higher.
-- **Root cause and confidence:** High for this test failure: the scripted upward gesture began inside the floating dock rather than the catalogue. The screenshot and accessibility bounds rule out a title-card click or an app navigation regression in this run.
-- **Fix:** Reserve the viewport bottom quarter in the shared center-page swipe helper. This keeps both the upward collapse gesture and reverse expansion gesture clear of the dock/inset while exercising real touch scroll.
+- **Root cause and confidence:** Medium based on that run's y=548 start. CI #415 moved the gesture to y=480, above the dock, but the same assertion still failed while the two-movie Home page remained unchanged. The stronger explanation is insufficient scrollable content in this synthetic fixture; see the CI #415 entry above.
+- **Fix:** Reserve the viewport bottom quarter in the shared center-page swipe helper and add a synthetic Continue Watching shelf so the list exceeds the collapse threshold.
 - **Verification:** Android-test Kotlin compilation, the JVM Gradle task, all 75 Python source checks and `git diff --check` pass locally. Fresh Android 15 coverage and signing remain pending. The signed v0.1.409 remains current; phone motion remains unverified.
 
 ## 2026-12-06 — CI #413 dock test did not collapse Home navigation
