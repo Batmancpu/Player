@@ -37,12 +37,12 @@
 - Latest public signed Release: brrPlayer v0.1.409/versionCode 409 — https://github.com/Batmancpu/Player/releases/tag/v0.1.409.
 - APK asset: `brrPlayer-release-409.apk`, 21,001,405 bytes, SHA-256 `28bbb8eab2370019bf52994651ce836dd5d5cb1352143eb99f855b93d886846f`.
 - Certificate SHA-256 matches the permanent identity: `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
-- CI run `47677246034` passed native preparation, Room v1–v6, offline policy, JVM tests and optimized unsigned APK verification. Android 15 passed 60/61 tests; the one failure was the synthetic Home/search journey looking for Settings before reversing Home's retained scroll offset. The test now scrolls until its real settings action is visible and has a Python source regression. The integrated More → Subtitles → Back route now has Android UI coverage, beyond the standalone component test. Local Android-test Kotlin/JVM compilation and 77 Python contracts pass; both UI corrections await Android CI. Signing/publication were correctly skipped. v0.1.409 remains the latest public APK.
+- CI run `47677246034` passed native preparation, Room v1–v6, offline policy, JVM tests and optimized unsigned APK verification. Android 15 passed 60/61 tests; the one failure was the synthetic Home/search journey looking for Settings before reversing Home's retained scroll offset. The test now scrolls until its real settings action is visible and has a Python source regression. The integrated More → Subtitles → Back route now has Android UI coverage, beyond the standalone component test. Commit `424a7a2` contains both test corrections and is ready to push. Local Android-test Kotlin/JVM compilation and 77 Python contracts pass; both UI corrections await Android CI. Signing/publication were correctly skipped. v0.1.409 remains the latest public APK.
 - The real OPPO phone checklist is still required to record device behavior. CI does not establish CPH2531 codecs, appearance, 60/120-Hz performance, battery, thermals or phase acceptance.
 
 ## Exact next actions
 
-1. Commit/push the H-081 test correction on `main`; run the complete release workflow through signing and publication.
+1. Push commit `424a7a2` on `main`; run the complete release workflow through signing and publication.
 2. Download the published ARM64 APK and verify package, version, SHA-256 and permanent signing certificate before giving its direct link.
 3. Continue safe work independent of Reno10 availability; never claim handset performance or phase acceptance without actual device evidence.
 

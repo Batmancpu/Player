@@ -1273,7 +1273,7 @@ CI #341 (`46248117685`) showed the title-wait attempt had not opened Details: th
 
 The hide-title journey now selects the Movies grid and waits for a unique detail control. For the schema follow-up, the existing CI script checks the generated Room v6 entity/columns/primary key after KSP export. Added a bounded, explicitly delimited JSON print only after those assertions pass, plus a Python source contract. This allows exact schema review without fabricating a snapshot. No release/runtime effect. The next full main CI run must pass the hide test, cancellation tests, migrations and all secondary privacy/license/size checks; then the printed JSON can be committed verbatim and the schema identity assertion expanded to v6.
 
-## 2026-12-06 — H-081: Home-search test opened settings before restoring the header
+## 2026-12-06 — H-083: Home-search test opened settings before restoring the header
 
 - **Evidence:** CI run 47677246034 passed native preparation, Room v1–v6 export/validation, offline NextLib policy, JVM tests and optimized unsigned APK verification. Android 15 passed 60/61 tests; `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` timed out looking for `Open settings`. Its accessibility snapshot showed the Home catalogue still scrolled below the profile/settings header. The product retains Home's scroll offset when switching tabs, so a single reverse gesture did not guarantee that the settings control had returned.
 - **Root cause confidence:** High for an instrumentation sequencing issue; the failing window was the expected Home catalogue, and no production crash or incorrect route was observed.
