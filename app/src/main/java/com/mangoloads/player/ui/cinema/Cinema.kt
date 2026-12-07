@@ -1207,27 +1207,35 @@ private fun LibrarySettings(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Confirmation(title: String, message: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    CinemaActionSheet(title, onCancel, body = { Text(message, color = Muted) }) {
+        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = { onCancel(); onConfirm() }) { Text("Confirm") }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CinemaActionSheet(
+    title: String,
+    onDismissRequest: () -> Unit,
+    body: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     ModalBottomSheet(
-        onDismissRequest = onCancel,
+        onDismissRequest = onDismissRequest,
         containerColor = Ink,
         contentColor = Color.White,
     ) {
         LazyColumn(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Text(title, style = MaterialTheme.typography.headlineSmall) }
-            item { Text(message, color = Muted) }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onCancel) { Text("Cancel") }
-                    TextButton(onClick = { onCancel(); onConfirm() }) { Text("Confirm") }
-                }
-            }
+            item { body() }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = actions) }
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.mangoloads.player.ui.cinema.Cinema
+import com.mangoloads.player.ui.cinema.CinemaActionSheet
 import com.mangoloads.player.ui.player.LocalPlayerScreen
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import com.mangoloads.player.ui.privacy.LegacyProviderDataCleanup
 import com.mangoloads.player.ui.library.LibraryViewModel
 import com.mangoloads.player.ui.theme.PlayerTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -57,6 +59,14 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             val playback by libraryModel.playback.collectAsState()
             val inPlayback = playback.target != null
+            var showOpeningSheet by remember { mutableStateOf(false) }
+            LaunchedEffect(playback.loading) {
+                showOpeningSheet = false
+                if (playback.loading) {
+                    delay(180)
+                    showOpeningSheet = true
+                }
+            }
             LaunchedEffect(inPlayback) { immersivePlayback = true }
             DisposableEffect(inPlayback) {
                 val previousOrientation = requestedOrientation
@@ -101,18 +111,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (playback.loading) AlertDialog(
-                    onDismissRequest = libraryModel::closePlayback,
-                    title = { Text(stringResource(R.string.player_opening)) },
-                    text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-                    confirmButton = { TextButton(onClick = libraryModel::closePlayback) { Text(stringResource(android.R.string.cancel)) } },
-                )
-                if (playback.failed) AlertDialog(
-                    onDismissRequest = libraryModel::closePlayback,
-                    title = { Text(stringResource(R.string.player_unavailable)) },
-                    text = { Text(stringResource(R.string.player_access_error)) },
-                    confirmButton = { TextButton(onClick = libraryModel::closePlayback) { Text(stringResource(android.R.string.ok)) } },
-                )
+                if ((playback.loading && showOpeningSheet) || playback.failed) {
+                    CinemaActionSheet(
+                        title = stringResource(if (playback.loading) R.string.player_opening else R.string.player_unavailable),
+                        onDismissRequest = libraryModel::closePlayback,
+                        body = {
+                            if (playback.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            else Text(stringResource(R.string.player_access_error))
+                        },
+                    ) {
+                        TextButton(onClick = libraryModel::closePlayback) {
+                            Text(stringResource(if (playback.loading) android.R.string.cancel else android.R.string.ok))
+                        }
+                    }
+                }
             }
         }
     }

@@ -178,43 +178,43 @@ internal fun AppearanceSettings(
             var name by rememberSaveable(oldName) { mutableStateOf(oldName) }
             val newName = name.trim()
             val valid = newName.isNotEmpty() && presets.keys.none { it != oldName && it.equals(newName, ignoreCase = true) }
-            AlertDialog(
+            CinemaActionSheet(
+                title = if (oldName.isBlank()) "Save preset" else "Rename preset",
                 onDismissRequest = { editingName = null },
-                title = { Text(if (oldName.isBlank()) "Save preset" else "Rename preset") },
-                text = { OutlinedTextField(name, { name = it.take(48) }, label = { Text("Preset name") }, singleLine = true) },
-                confirmButton = {
-                    TextButton(enabled = valid, onClick = {
-                        settings.saveAppearance(newName, presets[oldName] ?: appearance, oldName.takeIf(String::isNotEmpty))
-                        presets = settings.namedAppearances()
-                        editingName = null
-                    }) { Text("Save") }
+                body = {
+                    OutlinedTextField(
+                        name, { name = it.take(48) },
+                        label = { Text("Preset name") }, singleLine = true,
+                    )
                 },
-                dismissButton = { TextButton(onClick = { editingName = null }) { Text("Cancel") } },
-            )
+            ) {
+                TextButton(onClick = { editingName = null }) { Text("Cancel") }
+                TextButton(enabled = valid, onClick = {
+                    settings.saveAppearance(newName, presets[oldName] ?: appearance, oldName.takeIf(String::isNotEmpty))
+                    presets = settings.namedAppearances()
+                    editingName = null
+                }) { Text("Save") }
+            }
         }
         removing?.let { name ->
-            AlertDialog(
-                onDismissRequest = { removing = null },
-                title = { Text("Remove preset?") },
-                text = { Text(name) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        settings.removeAppearance(name)
-                        presets = settings.namedAppearances()
-                        removing = null
-                    }) { Text("Remove") }
-                },
-                dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
-            )
+            CinemaActionSheet("Remove preset?", { removing = null }, body = { Text(name) }) {
+                TextButton(onClick = { removing = null }) { Text("Cancel") }
+                TextButton(onClick = {
+                    settings.removeAppearance(name)
+                    presets = settings.namedAppearances()
+                    removing = null
+                }) { Text("Remove") }
+            }
         }
         imported?.let { candidate ->
-            AlertDialog(
-                onDismissRequest = { imported = null },
-                title = { Text("Apply imported appearance?") },
-                text = { Text("Clarity · ${String.format(Locale.getDefault(), "%.2f", candidate.clarity)}") },
-                confirmButton = { TextButton(onClick = { onChange(candidate); imported = null }) { Text("Apply") } },
-                dismissButton = { TextButton(onClick = { imported = null }) { Text("Cancel") } },
-            )
+            CinemaActionSheet(
+                "Apply imported appearance?",
+                { imported = null },
+                body = { Text("Clarity · ${String.format(Locale.getDefault(), "%.2f", candidate.clarity)}") },
+            ) {
+                TextButton(onClick = { imported = null }) { Text("Cancel") }
+                TextButton(onClick = { onChange(candidate); imported = null }) { Text("Apply") }
+            }
         }
     }
 }

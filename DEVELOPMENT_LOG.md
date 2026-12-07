@@ -2472,3 +2472,7 @@ Concurrent requests for the same provider, title and IMDb match share one in-fli
 ## 2026-12-07 — Recover correctly attributed Wikimedia thumbnails
 
 Confirmed Blade Runner IMDb tt0083658 against Wikidata Q184843. The director claim resolved to Ridley Scott and Commons returned a CC BY 4.0 portrait with a valid attribution page. Commons currently serves the 250 by 286 JPEG from thumb.wikimedia.org. The old upload-host restriction discarded it. Accept either exact Wikimedia thumbnail host over HTTPS and strip referral parameters. Direct JPEG download and local compilation, JVM, Python and diff checks passed. App rendering remains to be checked on Android.
+
+## 2026-12-07 — Use one surface for confirmation and startup panels
+
+Appearance save, rename, remove and import confirmation, slow playback startup and playback access errors now use a scrollable bottom sheet. The startup sheet waits briefly so a quick Play action goes directly to the player. Existing Android document pickers and preset names are preserved. Local app and Android test Kotlin compilation, JVM tests, all 79 Python checks and diff hygiene passed. Runtime and appearance verification remain pending.
