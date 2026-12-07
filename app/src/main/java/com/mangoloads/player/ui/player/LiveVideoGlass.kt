@@ -29,7 +29,11 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.roundToInt
 
 /** Main-thread patch geometry. The GL thread takes an immutable snapshot when a patch moves. */
-internal data class VideoGlassRegion(val bounds: Rect, val radius: Float)
+internal data class VideoGlassRegion(
+    val bounds: Rect,
+    val radius: Float,
+    val prominent: Boolean = false,
+)
 
 internal class VideoGlassPatches {
     private val bounds = linkedMapOf<Any, VideoGlassRegion>()
@@ -47,7 +51,11 @@ internal class VideoGlassPatches {
 }
 
 @Composable
-internal fun Modifier.videoGlassPatch(patches: VideoGlassPatches?, shape: CornerBasedShape = CircleShape): Modifier {
+internal fun Modifier.videoGlassPatch(
+    patches: VideoGlassPatches?,
+    shape: CornerBasedShape = CircleShape,
+    prominent: Boolean = false,
+): Modifier {
     if (patches == null) return this
     val key = remember { Any() }
     val density = LocalDensity.current
@@ -61,7 +69,7 @@ internal fun Modifier.videoGlassPatch(patches: VideoGlassPatches?, shape: Corner
         if (topLeft.x.isFinite() && topLeft.y.isFinite() && bottomRight.x.isFinite() && bottomRight.y.isFinite()) {
             val bounds = Rect(topLeft, bottomRight)
             val radius = shape.topStart.toPx(Size(bounds.width, bounds.height), density)
-            patches.put(key, VideoGlassRegion(bounds, radius))
+            patches.put(key, VideoGlassRegion(bounds, radius, prominent))
         }
     }
 }
@@ -269,7 +277,6 @@ private class VideoGlassRenderer(
             val visiblePatches = patches
             if (current.visible && visiblePatches.isNotEmpty()) {
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
-                GLES20.glUniform2f(opticsLocation, current.blur.coerceIn(.001f, 24f), current.lens.coerceIn(0f, 24f))
                 for (region in visiblePatches) {
                     val rect = region.bounds
                     val left = rect.left.roundToInt().coerceIn(0, width)
@@ -277,6 +284,11 @@ private class VideoGlassRenderer(
                     val top = rect.top.roundToInt().coerceIn(0, height)
                     val bottom = rect.bottom.roundToInt().coerceIn(0, height)
                     if (left >= right || top >= bottom) continue
+                    GLES20.glUniform2f(
+                        opticsLocation,
+                        (current.blur * if (region.prominent) 1.6f else 1f).coerceIn(.001f, 24f),
+                        (current.lens * if (region.prominent) 1.2f else 1f).coerceIn(0f, 24f),
+                    )
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
                     GLES20.glUniform4f(materialLocation, region.radius, current.saturation.coerceIn(0f, 2.5f),

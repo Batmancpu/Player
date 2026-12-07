@@ -1313,3 +1313,7 @@ The hide-title journey now selects the Movies grid and waits for a unique detail
 - **Fix:** Keep incomplete film results eligible for refresh, rate limit retries for film and series to ten minutes, and retain the verified names while trying again. Expose initials on failed image loads and keep credit tile geometry stable. Cast and subtitle detail dialogs now use a draggable sheet.
 - **Verification:** `:app:compileDebugKotlin :app:testDebugUnitTest` passes. No live provider recovery fixture, Android screenshot, physical device check or signed release has run yet.
 - **Next:** Add source/Android contracts for sparse-to-complete provider responses and image error fallback, then continue artwork/playback transitions and run the signed release after the existing GitHub dispatch blocker is cleared.
+
+## 2026-12-07 — Offline playback assertion and Android test emulator disconnect
+
+Baseline run 47775609968 rendered the offline fixture but failed the immediate isPlaying assertion without a reported player error. The assertion could sample the player before its state changes or after the fixture ends. The test now waits for the media position to advance at least 250 ms while checking playback errors. Android verification remains pending. The separate Android 15 integration emulator went offline after 37 tests during the accented-title search fixture. The run did not establish an app failure or an emulator root cause.

@@ -92,10 +92,16 @@ class OfflinePlaybackAndroidTest {
             assertTrue("The local video did not render a frame while airplane mode was enabled",
                 frameRendered.await(20, TimeUnit.SECONDS))
             assertNull("Offline local playback failed: ${playbackFailure.get()}", playbackFailure.get())
-            instrumentation.runOnMainSync {
-                assertTrue("Local playback should continue after rendering its first frame",
-                    playerReference.get()?.isPlaying == true)
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            var advanced = false
+            while (!advanced && playbackFailure.get() == null && SystemClock.uptimeMillis() < deadline) {
+                instrumentation.runOnMainSync {
+                    advanced = (playerReference.get()?.currentPosition ?: 0L) >= 250L
+                }
+                if (!advanced) SystemClock.sleep(50)
             }
+            assertNull("Offline local playback failed: ${playbackFailure.get()}", playbackFailure.get())
+            assertTrue("Local playback should advance after rendering its first frame", advanced)
         } finally {
             instrumentation.runOnMainSync {
                 engine?.release()

@@ -43,6 +43,8 @@ These checks do not establish visual quality. No Android instrumentation run, sc
 
 Latest signed release remains v0.1.423/versionCode 423, workflow `47752871626`, commit `fd20e09`. APK SHA-256 is `21abb031c879735426c43cf139d4d44f6a224c4f3ef8cf46654410937537163d`. The permanent certificate SHA-256 is `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
 
+The next glass batch raises blur, lens strength and tint only on the center playback control. Python checks passed (79/79). Baseline [Android CI run 47775609968](https://github.com/Batmancpu/Player/actions/runs/47775609968) was dispatched with publication disabled. Capture comparable moving-video frames before assessing the new optics.
+
 ## Work still required
 
 1. Capture synthetic baseline and post-change screenshots/recording for bright and dark video, letterbox, center control, menus, poster tap/back, Play/Resume, cast names and settings. Identify exact emulator/device and refresh rate.

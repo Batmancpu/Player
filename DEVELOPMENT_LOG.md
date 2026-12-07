@@ -2434,3 +2434,13 @@ A subsequent task could not access its selected Cloud environment after startup 
 ## 2026-12-07 — Make GitHub the only durable continuation source
 
 The user clarified that project progress must be available directly from GitHub and reconfirmed `Batmancpu/Player`. Verified public repository visibility and `main` default branch via GitHub API. Updated the tracked continuation handoff to tell agents to use GitHub for repository access and safe file edits without requiring Cloud workspace, workflow artifacts or `/workspace/shared`; build, signing and physical device checks remain explicitly unverified when their required tooling is unavailable. No application code changed.
+
+## 2026-12-07 — Give the center control stronger live glass
+
+The center Play/Pause/Replay control now uses a stronger blur and lens in its existing scissored region, plus a slightly brighter fill. Other regions retain their current settings. The renderer still uses one decoded texture and the same number of samples. The user's blur and lens values still control the effect. All 79 Python checks and diff hygiene passed. Android visual and Reno10 verification are pending. Baseline Android CI was dispatched with publication disabled as run 47775609968.
+
+## 2026-12-07 — Diagnose baseline Android CI failures
+
+Run 47775609968 passed native preparation and the JVM and release candidate job. The isolated offline test rendered a frame before its immediate isPlaying assertion failed. The amended test waits for actual media position advancement. The integration emulator went offline after 37 of 61 tests. Signing and publication were disabled for this baseline. Run Android instrumentation again to verify both gates.
+
+Local Gradle 9.6.0 with JDK 21 passed app Kotlin compilation, Android test Kotlin compilation and JVM unit tests for the glass and offline assertion changes. Python contracts passed 79/79 and git diff hygiene passed. Native FFmpeg setup was excluded from this local check. Android runtime, visuals and Reno10 remain unverified.
