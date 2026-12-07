@@ -33,6 +33,7 @@ Use each ID as a work item. Status is initially **UNVERIFIED against latest main
 | G24 | Menu surface readable over cast/artwork, foreground isolation, accessible hit targets and appropriate z-order. |
 | G25 | Supported Android API, opaque/disabled glass/reduced-motion, accessibility and live backdrop test fixtures. |
 | G26 | Bounded GPU work, no excessive allocations/recomposition, cold/warm first touch and combined optics/scroll verified. |
+| G27 | Source audit gap: the baseline tab-row drag recognizer only exposed horizontal motion, and the lens had no pointer-positioned diffuse light. Verify two-axis pointer-following shape/light, release and cancellation on bright/dark fixtures, while preserving one committed tab and shelf gesture behavior. |
 | N01 | Selected poster expands to detail with source crop/geometry/rounded surface, coordinated dock. |
 | N02 | Reverse to original poster/shelf; preserve vertical/horizontal position, offscreen/missing source fallback. |
 | N03 | No abrupt hard cut, blank hero, stale request, late content reflow; cached poster/fallback and stable reserved bounds. |

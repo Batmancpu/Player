@@ -33,8 +33,8 @@
  * - The expanded tab group's selection pill is a lifted glass lens in motion
  *   (see [GlassSelectionPill]): a tap inflates it past the bar, carries it to
  *   the tab on a spring, squashes it with its acceleration, and sheds the glass
- *   back into a flat fill on landing. Horizontal drags pick it up the same way,
- *   resist at the ends, tick across tab boundaries, and settle on release.
+ *   back into a flat fill on landing. Two-axis drags pick it up the same way,
+ *   resist at the horizontal ends, stretch vertically, and settle on release.
  */
 
 package com.mangoloads.player.ui.glass.floatingtabbar
@@ -62,7 +62,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -1060,6 +1060,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val padTopPx = with(density) { contentPadding.calculateTopPadding().toPx() }
     val padBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() }
     val rowHeightPx = rowSize.height.toFloat()
+    val currentRowHeightPx by rememberUpdatedState(rowHeightPx)
     val restSize = Size(tabWidthPx, rowHeightPx)
     val liftedHeightPx = rowHeightPx + padTopPx + padBottomPx +
         with(density) { PILL_GROW_HEIGHT.toPx() * glassIndicator.lift }
@@ -1166,14 +1167,32 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 // Only the selected tab's pill lifts under a finger; pressing
                                 // another tab leaves the indicator alone until the tap carries it over.
                                 if (tapped != currentSelectedTabIndex) return@awaitEachGesture
+                                pill.beginContact(
+                                    down.position,
+                                    pillCenterInRow(pill.position) + Offset(
+                                        padLeftPx + overShiftPx(),
+                                        padTopPx + pill.verticalOffsetPx,
+                                    ),
+                                )
                                 pill.startDrag()
                                 var dragged = false
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     if (!change.pressed) break
-                                    if (abs(change.position.x - down.position.x) > slop) dragged = true
+                                    val delta = change.position - down.position
+                                    if (abs(delta.x) > slop || abs(delta.y) > slop) dragged = true
+                                    pill.trackContact(
+                                        change.position,
+                                        pillCenterInRow(pill.position) + Offset(
+                                            padLeftPx + overShiftPx(),
+                                            padTopPx + pill.verticalOffsetPx,
+                                        ),
+                                        delta.y,
+                                        currentRowHeightPx * 0.42f,
+                                    )
                                 }
+                                pill.endContact()
                                 // Tap on the selected tab: hold the lift long enough to be seen.
                                 // Tap on another one: the click moves the selection and the travel
                                 // takes the pill over. A drag is released by its own handler below.
@@ -1198,12 +1217,12 @@ private fun SharedTransitionScope.ExpandedTabs(
                             // standalone tab there is no pill in this row to pick up,
                             // but that is no reason to stop listening for good.
                             var holding = false
-                            detectHorizontalDragGestures(
+                            detectDragGestures(
                                 onDragStart = {
                                     step = currentTabStepPx
                                     holding = currentSelectedTabIndex >= 0 && step > 0f &&
                                         pressedTab[0] == currentSelectedTabIndex
-                                    if (!holding) return@detectHorizontalDragGestures
+                                    if (!holding) return@detectDragGestures
                                     // In tab order, whichever way the row runs.
                                     direction = if (currentIsRtl) -1f else 1f
                                     totalDrag = 0f
@@ -1215,7 +1234,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     holding = false
                                 },
                                 onDragEnd = {
-                                    if (!holding) return@detectHorizontalDragGestures
+                                    if (!holding) return@detectDragGestures
                                     holding = false
                                     val standalone = scope.standaloneTab
                                     val dragMax = scope.tabs.lastIndex.toFloat() +
@@ -1229,7 +1248,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     ) {
                                         pill.release(scope.tabs.lastIndex)
                                         standalone.onClick()
-                                        return@detectHorizontalDragGestures
+                                        return@detectDragGestures
                                     }
                                     val newIndex = absoluteIndexFloat.roundToInt()
                                         .coerceAtMost(scope.tabs.lastIndex)
@@ -1238,9 +1257,10 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         scope.tabs[newIndex].onClick()
                                     }
                                 },
-                                onHorizontalDrag = { _, delta ->
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    totalDrag += delta * direction
+                                onDrag = { change, dragAmount ->
+                                    if (!holding) return@detectDragGestures
+                                    change.consume()
+                                    totalDrag += dragAmount.x * direction
                                     val dragMax = scope.tabs.lastIndex.toFloat() +
                                         (if (scope.standaloneTab != null) STANDALONE_DRAG_REACH else 0f)
                                     val rawIndex = dragStartIndex + totalDrag / step
@@ -1364,7 +1384,10 @@ private fun SharedTransitionScope.ExpandedTabs(
                     .matchParentSize()
                     .pillPlacement(
                         center = {
-                            pillCenterInRow(pill.position) + Offset(padLeftPx + overShiftPx(), padTopPx)
+                            pillCenterInRow(pill.position) + Offset(
+                                padLeftPx + overShiftPx(),
+                                padTopPx + pill.verticalOffsetPx,
+                            )
                         },
                         size = {
                             val live = pill.liveSize(restSize, liftedSize)

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -136,6 +137,99 @@ class PreviewUiAndroidTest {
                 bitmap.recycle()
             }
         } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination() {
+        val activity = launch()
+        val downTime = SystemClock.uptimeMillis()
+        var resting: android.graphics.Bitmap? = null
+        var stationary: android.graphics.Bitmap? = null
+        var held: android.graphics.Bitmap? = null
+        var settled: android.graphics.Bitmap? = null
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides emptyBackdrop(),
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize().background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF0B1722), Color(0xFF657E91), Color(0xFFE2A04A)),
+                                    ),
+                                ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PlayerGlassDock(selected = 0, onSelected = {}, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            }
+            val home = text("Home")
+            val bounds = Rect().also(home::getBoundsInScreen)
+            val x = bounds.exactCenterX()
+            val y = bounds.exactCenterY()
+            instrumentation.waitForIdleSync()
+            resting = checkNotNull(automation.takeScreenshot())
+
+            fun inject(action: Int, px: Float, py: Float) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, px, py, 0)
+                try {
+                    assertTrue("Synthetic pointer event should reach the dock", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            inject(MotionEvent.ACTION_DOWN, x, y)
+            SystemClock.sleep(180)
+            stationary = checkNotNull(automation.takeScreenshot())
+            inject(MotionEvent.ACTION_MOVE, x + 2f, y - 26f)
+            SystemClock.sleep(180)
+            held = checkNotNull(automation.takeScreenshot())
+            assertTrue("Vertical dock pull keeps Home as the only committed destination", hasSelectedSemanticsOnLabelOrParent("Home"))
+            inject(MotionEvent.ACTION_UP, x + 2f, y - 26f)
+            SystemClock.sleep(550)
+            settled = checkNotNull(automation.takeScreenshot())
+
+            var changedWhileHeld = 0
+            var changedWithFingerMove = 0
+            var returnedAfterRelease = 0
+            val left = (bounds.left - 18).coerceAtLeast(0)
+            val right = (bounds.right + 18).coerceAtMost(held!!.width)
+            val top = (bounds.top - 18).coerceAtLeast(0)
+            val bottom = (bounds.bottom + 18).coerceAtMost(held!!.height)
+            for (py in top until bottom) for (px in left until right) {
+                val a = resting!!.getPixel(px, py)
+                val s = stationary!!.getPixel(px, py)
+                val b = held!!.getPixel(px, py)
+                val c = settled!!.getPixel(px, py)
+                if (android.graphics.Color.red(a) != android.graphics.Color.red(s) ||
+                    android.graphics.Color.green(a) != android.graphics.Color.green(s) ||
+                    android.graphics.Color.blue(a) != android.graphics.Color.blue(s)
+                ) changedWhileHeld++
+                if (android.graphics.Color.red(s) != android.graphics.Color.red(b) ||
+                    android.graphics.Color.green(s) != android.graphics.Color.green(b) ||
+                    android.graphics.Color.blue(s) != android.graphics.Color.blue(b)
+                ) changedWithFingerMove++
+                if (kotlin.math.abs(android.graphics.Color.red(b) - android.graphics.Color.red(c)) > 8 ||
+                    kotlin.math.abs(android.graphics.Color.green(b) - android.graphics.Color.green(c)) > 8 ||
+                    kotlin.math.abs(android.graphics.Color.blue(b) - android.graphics.Color.blue(c)) > 8
+                ) returnedAfterRelease++
+            }
+            assertTrue("Engagement and finger-linked haze visibly alter the lens; changed=$changedWhileHeld", changedWhileHeld >= 8)
+            assertTrue("Moving the pointer updates the engaged lens; changed=$changedWithFingerMove", changedWithFingerMove >= 4)
+            assertTrue("The moved contact light and lifted geometry settle after release; changed=$returnedAfterRelease", returnedAfterRelease >= 8)
+        } finally {
+            resting?.recycle()
+            stationary?.recycle()
+            held?.recycle()
+            settled?.recycle()
             instrumentation.runOnMainSync { activity.finish() }
         }
     }

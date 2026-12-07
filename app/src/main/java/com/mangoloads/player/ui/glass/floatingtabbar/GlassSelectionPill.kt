@@ -14,6 +14,7 @@ package com.mangoloads.player.ui.glass.floatingtabbar
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,6 +117,8 @@ internal class GlassPillMotion(
     private val liftXAnim = Animatable(0f, 0.001f)
     private val liftYAnim = Animatable(0f, 0.001f)
     private val stretchAnim = Animatable(0f, 0.05f)
+    private val verticalPullAnim = Animatable(0f, 0.5f)
+    private val contactLightAnim = Animatable(0f, 0.01f)
     private val overSpec = spring<Float>(dampingRatio = 0.45f, stiffness = 320f, visibilityThreshold = 0.001f)
     private val overAnim = Animatable(0f, 0.001f)
 
@@ -125,6 +128,7 @@ internal class GlassPillMotion(
     private var settleJob: Job? = null
     private var lastDragPos = 0f
     private var lastDragNs = 0L
+    private var contactJob: Job? = null
 
     /** Where the pill is drawn, in tab steps. */
     val position: Float get() = valueAnim.value
@@ -140,6 +144,56 @@ internal class GlassPillMotion(
      * negatif melewati tab pertama. Nol di tengah; kembali ke nol dengan spring saat dilepas.
      */
     val over: Float get() = overAnim.value
+
+    /** Pointer offset from the moving lens centre; consumed by the surface draw only. */
+    var contactOffset by mutableStateOf(Offset.Zero)
+        private set
+
+    /** Soft contact illumination, independent of the rim and selected accent. */
+    val contactLight: Float get() = contactLightAnim.value
+
+    /** Vertical elastic displacement in pixels, independent of tab selection. */
+    val verticalOffsetPx: Float get() = verticalPullAnim.value
+
+    fun beginContact(pointer: Offset, lensCenter: Offset) {
+        contactOffset = pointer - lensCenter
+        if (reduceMotion) return
+        contactJob?.cancel()
+        contactJob = scope.launch {
+            contactLightAnim.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 480f))
+        }
+    }
+
+    fun trackContact(pointer: Offset, lensCenter: Offset, verticalDelta: Float, maxPull: Float) {
+        contactOffset = pointer - lensCenter
+        pullVertically(verticalDelta, maxPull)
+    }
+
+    fun pullVertically(verticalDelta: Float, maxPull: Float) {
+        if (reduceMotion) return
+        val limit = maxPull.coerceAtLeast(1f)
+        val resisted = limit * (1f - exp(-abs(verticalDelta) / limit))
+        val target = sign(verticalDelta) * resisted
+        scope.launch { verticalPullAnim.snapTo(target) }
+    }
+
+    fun endContact() {
+        contactJob?.cancel()
+        if (reduceMotion) {
+            contactJob = scope.launch {
+                contactLightAnim.snapTo(0f)
+                verticalPullAnim.snapTo(0f)
+                contactOffset = Offset.Zero
+            }
+            return
+        }
+        contactJob = scope.launch {
+            val light = launch { contactLightAnim.animateTo(0f, tween(durationMillis = CONTACT_LIGHT_FADE_MS)) }
+            launch { verticalPullAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 360f)) }
+            light.join()
+            contactOffset = Offset.Zero
+        }
+    }
 
     /** Jari masih menarik setelah mentok di ujung: [value] sudah diberi hambatan oleh pemanggil. */
     fun pullOver(value: Float) {
@@ -213,6 +267,9 @@ internal class GlassPillMotion(
             liftXAnim.snapTo(0f)
             liftYAnim.snapTo(0f)
             stretchAnim.snapTo(0f)
+            verticalPullAnim.snapTo(0f)
+            contactLightAnim.snapTo(0f)
+            contactOffset = Offset.Zero
             flatVisible = true
             isFlat = true
         }
@@ -262,6 +319,7 @@ internal class GlassPillMotion(
     /** The finger let go and the pill is to settle on [next]; it comes down as it lands. */
     fun release(next: Int) {
         if (!held) return
+        endContact()
         held = false
         index = next
         releaseOver()
@@ -347,11 +405,12 @@ internal class GlassPillMotion(
         val w = rest.width + (lifted.width - rest.width) * liftX
         val h = rest.height + (lifted.height - rest.height) * liftY
         val s = stretch()
+        val vertical = (verticalPullAnim.value / rest.height.coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
         val o = abs(overAnim.value)
         // Ditarik melewati ujung: lensa memanjang ke arah tarikan dan sedikit memipih.
         return Size(
-            w * (1f + s) + rest.width * OVER_WIDEN * o,
-            h * (1f - s / 3f) * (1f - OVER_SQUASH * o),
+            w * (1f + s) * (1f - abs(vertical) * VERTICAL_WIDTH_SQUEEZE) + rest.width * OVER_WIDEN * o,
+            h * (1f - s / 3f) * (1f + abs(vertical) * VERTICAL_HEIGHT_STRETCH) * (1f - OVER_SQUASH * o),
         )
     }
 
@@ -368,6 +427,9 @@ internal class GlassPillMotion(
 
         /** Berkurangnya tinggi lensa per langkah tab tarikan melewati ujung. */
         const val OVER_SQUASH = 0.12f
+        const val VERTICAL_WIDTH_SQUEEZE = 0.12f
+        const val VERTICAL_HEIGHT_STRETCH = 0.32f
+        const val CONTACT_LIGHT_FADE_MS = 190
     }
 }
 
@@ -535,10 +597,10 @@ internal fun GlassSelectionPill(
     val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
         PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
     }
-    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, edge, fillMul) {
-        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, edge) {
+    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, edge, fillMul, motion) {
+        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, edge, {
             fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
-        }
+        }, motion)
     }
     Box(
         // Cross-fades into the blurred flat pill underneath as the blur returns.
@@ -635,6 +697,7 @@ private class SelectionPillBackdrop(
     private val tint: Color,
     private val edge: Color,
     private val fill: () -> Color,
+    private val motion: GlassPillMotion,
 ) : Backdrop {
 
     override val isCoordinatesDependent: Boolean = true
@@ -654,6 +717,20 @@ private class SelectionPillBackdrop(
                 color = color,
                 topLeft = Offset(-size.width, -size.height),
                 size = Size(size.width * 3, size.height * 3),
+            )
+        }
+        // A separate diffuse contact reflection, placed below crisp glyphs.
+        val light = (motion.contactLight * motion.material).coerceIn(0f, 1f)
+        if (light > 0.001f) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    0f to Color.White.copy(alpha = 0.18f * light),
+                    0.42f to Color.White.copy(alpha = 0.075f * light),
+                    1f to Color.Transparent,
+                    center = center + motion.contactOffset,
+                    radius = maxOf(size.width, size.height) * 0.92f,
+                ),
+                size = size,
             )
         }
         if (tint != Color.Unspecified) {

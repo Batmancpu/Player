@@ -1,6 +1,16 @@
 # Current work handoff — 2026-12-07
 
-## Separate future UI-fidelity Work handoff
+## Active Work session — full reference-fidelity implementation
+
+The user directly authorized this Work session to implement the full three-batch specification. This supersedes the historical separate-session instruction below. Repository: `Batmancpu/Player`; branch `main`; verified baseline: `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd`. The checkout was clean at baseline; existing source changes remain intact. Pinned `vendor/nextlib` is initialized at `539411ccb4740251252a2cc8896c6579d0c43c3d`.
+
+Current working tree adds two-axis dock drag, resisted vertical lens deformation, pointer-following neutral surface illumination independent from the rim/accent, release/cancel recovery and reduced-motion handling. A synthetic Android pointer/screenshot regression checks the held state, post-release return and single committed destination. The CI workflow now runs on direct `main` pushes; the build/sign/release/upgrade/publication jobs remain manual-dispatch gated.
+
+Local Python checks: 79/79; `python -m py_compile scripts/*.py`; `git diff --check` clean. This environment has no Gradle wrapper/system Gradle/Android SDK/emulator or attached handset, so Android compilation, instrumentation, screenshots, Macrobenchmark/Perfetto and Reno10 measurements are pending CI/device. The six named original reference videos were not found in the repository/workspace; a user attachment request is pending. Do not report independent video-frame review or physical acceptance until completed.
+
+**Exact next action:** finish the current docs/source diff; commit and fast-forward only if GitHub `main` still equals the baseline; inspect and poll the triggered Android CI to completion, repairing failures; inspect the six original recordings once accessible; continue through Batch 1, Batch 2 and Batch 3 without routine approval pauses. Keep issue #9 and `docs/ui-fidelity/UI_IMPLEMENTATION_PROGRESS.md` updated. No release candidate is claimed until release gates pass.
+
+## Historical separate UI-fidelity Work handoff (superseded above)
 
 2026-12-07 — User authorized documentation handoff for one separate ChatGPT Work execution prompt and three internal UI-fidelity batches. Read `docs/ui-fidelity/UI_FIDELITY_MASTER_PLAN.md` and linked specification/checklist/evidence/ledger/launch prompt; original Issue #9 audit preserved verbatim. Goal is one-to-one observable Apple TV fidelity on Android, especially lower-dock compound refraction, finger-following haze, hold/drag, floating Search/top-edge blur, transitions and full typography/icon/layout, with lawful assets/local-first constraints. User launches implementation separately with six original videos. Do not interrupt the existing agent, overwrite changes, or begin implementation solely because docs exist. Baseline current main, reconcile overlapping work, then proceed through all internal batches and record measured results. Documentation-only commit; no app changes/build/device/release test; physical acceptance pending.
 
@@ -176,3 +186,8 @@ The next task could not access its selected Cloud environment after startup and 
 ## 2026-12-07 · GitHub-first continuation
 
 The user confirmed `Batmancpu/Player`. GitHub API confirms it is public and uses `main`. All durable project state is in the repository. Agents should use GitHub tools directly when a Cloud shell is unavailable, avoid asking for repo clarification or shared files, and record any build/signing/device checks that cannot be performed. See [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md).
+## Active continuation — 2026-12-07
+
+Owner authorized implementation through all three UI-fidelity batches in this Work chat. Continue on `main`; this supersedes older handoff language that expected another approval/prompt. Baseline was `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd`; first implementation commit is `a36359433cc1f15efef7fcbbbe58ecab675c3fdf` and the documented checkpoint commit records that code SHA. Upstream `main` matched the baseline immediately before the pending fast-forward push. Push without force; then inspect/poll Android CI through completion and fix genuine failures.
+
+The first patch adds two-axis selected-lens contact tracking, resisted vertical elastic deformation, a separate soft contact haze, and an Android synthetic pointer/screenshot regression. Local Python tests pass 79/79. There is no Gradle wrapper, Gradle, Android SDK, emulator, or connected handset locally, so Kotlin/instrumentation/visual/performance remain unverified until CI/device access. The six requested original recordings were not found locally; owner was asked to attach them. Do not mark reference comparisons complete until actual videos are inspected. Next implement remaining G01–G27 requirements, then navigation and full UI batches, updating this handoff, AGENTS.md, DEVELOPMENT_LOG.md, and the progress ledger every commit.

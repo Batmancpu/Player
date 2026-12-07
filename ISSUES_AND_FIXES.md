@@ -1337,3 +1337,12 @@ The translated Android 15 emulator booted and installed the previous ARM64 APK. 
 ### CI 432 verified the release upgrade
 
 Run 47797952212 passed on attempt 2 after the disconnected Android shard was rerun. The corrected direct launch avoided the emulator launcher ANR. Both signed APKs opened and the update retained the existing package and certificate. The SwiftShader emulator disconnect remains intermittent. Physical device verification is pending.
+
+## 2026-12-07 — H-090: Dock input and surface illumination omitted the vertical/contact channels
+
+- **Evidence:** Baseline commit `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd` source inspection found `ExpandedTabs` wired only to `detectHorizontalDragGestures`; `GlassPillMotion` had independent size axes but no live vertical pointer delta or pointer light position. `GlassSelectionPill` used a static ambient rim. The archived UI audit separately identifies vertical/diagonal pulling and finger-following haze as acceptance requirements. The six original recordings were not accessible in this workspace, so no fresh video comparison or claim about observed pixels is made here.
+- **Affected scope:** Expanded production navigation dock and upper selection lens on supported Glass devices.
+- **Root cause confidence:** High for the code-path gap; visual severity and exact reference calibration remain unverified until the original recordings and handset are available.
+- **Fix in working tree:** Use a two-axis drag detector while keeping horizontal tab selection on X; track vertical displacement with bounded exponential resistance and damped recovery; keep a separate pointer-relative white radial light in the lens material beneath sharp tab glyphs; fade/reset on release and cancellation; suppress new displacement/light animation under Reduce Motion. Add a synthetic Android pointer/screenshot test that checks held visual change, settled recovery and unchanged selected semantics after vertical drag. Add a main-push Android CI trigger; signing and publication remain manual-dispatch gated.
+- **Verification:** Python 79/79, Python bytecode compilation and `git diff --check` pass locally. The new Android instrumentation, Kotlin compilation, visual screenshot and Actions run are not yet verified. No phone/Perfetto/frame-pacing evidence. Status: OPEN pending CI, reference video comparison and device profile.
+- **Next:** Push the working tree to current `main`, poll the triggered Android CI run, correct any test or application finding, then compare actual six-video frames when available.
