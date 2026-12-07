@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+2026-12-07 — User reconfirmed `Batmancpu/Player` and asked that all progress remain directly accessible from GitHub, independent of Cloud environment/workflow. GitHub API confirms the repo is public and `main` is default. Updated the tracked handoff to prohibit unnecessary repository clarification, prefer GitHub tools for safe source/doc work without a shell, and accurately mark build/device checks blocked until required tooling exists.
+
 2026-12-07 — The next task's selected Cloud environment became unavailable after startup and its configured proxy could not be reached. Verified via GitHub API that the source repository and tracked continuation report remain accessible on `main`. Recorded this second environment failure and GitHub-only recovery instructions in the continuation handoff and project records. The work is stored in GitHub, independent of the broken workspace/workflow; implementation/build requires a functioning shell.
 
 2026-12-07 — Fixed the continuation bootstrap failure: the next agent's task workspace was fresh and did not contain `/workspace/Player` or ephemeral `/workspace/shared` handoff files. Restored the repository from GitHub `main` at `2482a6f` and added tracked `docs/CONTINUATION_HANDOFF.md` with the verified checkpoint, remaining implementation/verification work, release limits and exact recovery prompt. No app code or APK changed. Documentation commit `f613312` is pushed to `main`; future agents can clone this repository and resume without the shared directory.
