@@ -14,7 +14,7 @@ Use each ID as a work item. Status is initially **UNVERIFIED against latest main
 | G05 | Touch-following white haze independently moves/falls off, hold stable, release/cancel decay, no stuck light. |
 | G06 | Resting/held optical contrast appropriate on flat black, white, bright, dark and busy artwork. |
 | G07 | Icon AND label enlarge/brighten at hold, baseline/center stable, no double scale, legibility. |
-| G08 | Tint/mask follows moving lens with partial glyph/label coverage; prior item neutral; no double selected appearance. |
+| G08 | Tint/mask follows moving lens with partial glyph/label coverage; prior item neutral; no double selected appearance. Source follow-up uses continuous per-tab lens coverage and the measured cyan reference color; synthetic drag screenshot/semantics check and optical/device comparison pending. |
 | G09 | Committed navigation vs visual preview separate, correct single commit/cancel, one accessibility selection. |
 | G10 | Immediate down feedback and stationary engaged geometry/lift without drag slop; stable held state. |
 | G11 | Horizontal drag low latency, shape evolves with displacement/velocity. |

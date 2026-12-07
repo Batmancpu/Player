@@ -16,7 +16,7 @@ internal data class PlayerAppearance(
     val glassMotion: Boolean = true,
     val progressiveBlur: Boolean = true,
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
-    val accent: AppearanceAccent = AppearanceAccent.RED,
+    val accent: AppearanceAccent = AppearanceAccent.CYAN,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default
     fun with(field: GlassAdjustment, value: Float) =
@@ -97,7 +97,7 @@ internal data class PlayerAppearance(
                 // top-edge treatment by default while preserving an explicit saved choice.
                 progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: true,
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
-                accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.RED,
+                accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.CYAN,
             )
         }.getOrNull()
     }
@@ -106,6 +106,7 @@ internal data class PlayerAppearance(
 internal enum class SettingsTheme(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
 internal enum class AppearanceAccent(val label: String, val argb: Long) {
+    CYAN("Cyan", 0xFF33BBF7),
     RED("Red", 0xFFFA243C), BLUE("Blue", 0xFF4C9EFF), GREEN("Green", 0xFF69BC85),
 }
 

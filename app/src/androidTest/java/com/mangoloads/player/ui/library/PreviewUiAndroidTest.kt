@@ -259,6 +259,75 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 20_000)
+    fun glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted() {
+        val activity = launch()
+        var moving: android.graphics.Bitmap? = null
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides emptyBackdrop(),
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Color(0xFF17212B)), contentAlignment = Alignment.Center) {
+                                PlayerGlassDock(selected = 0, onSelected = {}, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            }
+            val home = Rect().also(text("Home")::getBoundsInScreen)
+            val movies = Rect().also(text("Movies")::getBoundsInScreen)
+            instrumentation.waitForIdleSync()
+            val resting = checkNotNull(automation.takeScreenshot())
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int, x: Float, y: Float) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                try {
+                    assertTrue("Synthetic pointer event should reach the dock", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+            SystemClock.sleep(160)
+            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
+            SystemClock.sleep(220)
+            moving = checkNotNull(automation.takeScreenshot())
+            captureSyntheticScreenshot("dock-transient-selection-tint")
+            assertTrue("A moving tint is only a visual preview; Home remains the committed destination",
+                hasSelectedSemanticsOnLabelOrParent("Home"))
+
+            fun cyanPixels(bitmap: android.graphics.Bitmap, bounds: Rect): Int {
+                var count = 0
+                for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(bitmap.height)) {
+                    for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(bitmap.width)) {
+                        val color = bitmap.getPixel(x, y)
+                        if (android.graphics.Color.green(color) > android.graphics.Color.red(color) + 60 &&
+                            android.graphics.Color.blue(color) > android.graphics.Color.red(color) + 40
+                        ) count++
+                    }
+                }
+                return count
+            }
+            val homeBefore = cyanPixels(resting, home)
+            val homeDuring = cyanPixels(moving!!, home)
+            val moviesBefore = cyanPixels(resting, movies)
+            val moviesDuring = cyanPixels(moving!!, movies)
+            assertTrue("Selected Home is tinted at rest", homeBefore >= 2)
+            assertTrue("The previous Home glyph loses tint as the lens leaves; before=$homeBefore during=$homeDuring",
+                homeDuring < homeBefore / 2)
+            assertTrue("Movies acquires the tint under the lens; before=$moviesBefore during=$moviesDuring",
+                moviesDuring > moviesBefore + 2)
+            inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY())
+        } finally {
+            moving?.recycle()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (predicate(node)) return node

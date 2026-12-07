@@ -23,6 +23,7 @@ import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnect
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarInlineBehavior
 import com.mangoloads.player.ui.glass.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarDefaults
+import com.mangoloads.player.ui.glass.floatingtabbar.LocalTabPillCoverage
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 
@@ -90,11 +91,16 @@ internal fun PlayerGlassDock(
                 tab(
                     key = index,
                     title = {
-                        Text(label, color = if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f),
+                        val coverage = if (glass) LocalTabPillCoverage.current().takeIf { it.isFinite() } else null
+                        val tint = coverage?.let { lerp(Color.White.copy(alpha = .88f), selectedColorState.value, it.coerceIn(0f, 1f)) }
+                            ?: if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
+                        Text(label, color = tint,
                             style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     },
                     icon = {
-                        val tint = if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
+                        val coverage = if (glass) LocalTabPillCoverage.current().takeIf { it.isFinite() } else null
+                        val tint = coverage?.let { lerp(Color.White.copy(alpha = .88f), selectedColorState.value, it.coerceIn(0f, 1f)) }
+                            ?: if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
                         Box(Modifier.onGloballyPositioned {
                             if (endpoint && measureAnchors.value && it.isAttached) {
                                 reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))

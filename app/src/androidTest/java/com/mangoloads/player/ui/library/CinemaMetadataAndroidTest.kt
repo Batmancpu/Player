@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import com.mangoloads.player.ui.glass.GlassAdjustment
+import com.mangoloads.player.ui.glass.AppearanceAccent
 import com.mangoloads.player.ui.glass.PlayerAppearance
 
 class CinemaMetadataAndroidTest {
@@ -46,6 +47,7 @@ class CinemaMetadataAndroidTest {
         assertFalse(initial.depth)
         assertFalse(initial.indicator.restLens)
         assertTrue("The content-reactive top edge is enabled by default", initial.progressiveBlur)
+        assertEquals(AppearanceAccent.CYAN, initial.accent)
         val document = JSONObject(initial.with(GlassAdjustment.CLARITY, 1f).encode())
             .put("unrelatedField", "synthetic marker")
             .put("reduceBlur", "true")
@@ -54,15 +56,24 @@ class CinemaMetadataAndroidTest {
         assertEquals(1f, imported.clarity, .001f)
         assertFalse(imported.reduceBlur)
         assertTrue(imported.progressiveBlur)
+        assertEquals(AppearanceAccent.CYAN, imported.accent)
         assertEquals(initial[GlassAdjustment.RIM], imported[GlassAdjustment.RIM], .001f)
         assertFalse(imported.encode().contains("synthetic marker"))
-        val legacy = JSONObject(initial.encode()).apply { remove("progressiveBlur") }
+        val legacy = JSONObject(initial.encode()).apply {
+            remove("progressiveBlur")
+            remove("accent")
+        }
         assertTrue("Pre-setting documents adopt the progressive top edge", requireNotNull(
             PlayerAppearance.decode(legacy.toString()),
         ).progressiveBlur)
+        assertEquals("Legacy settings without a custom accent adopt reference cyan", AppearanceAccent.CYAN,
+            requireNotNull(PlayerAppearance.decode(legacy.toString())).accent)
+        val savedChoices = JSONObject(legacy.toString()).put("progressiveBlur", false).put("accent", "RED")
         assertFalse("An explicit user opt-out is preserved", requireNotNull(
-            PlayerAppearance.decode(legacy.put("progressiveBlur", false).toString()),
+            PlayerAppearance.decode(savedChoices.toString()),
         ).progressiveBlur)
+        assertEquals("An explicit saved accent is preserved", AppearanceAccent.RED,
+            requireNotNull(PlayerAppearance.decode(savedChoices.toString())).accent)
         assertNull(PlayerAppearance.decode("{}"))
         assertNull(PlayerAppearance.decode(" ".repeat(PlayerAppearance.MAX_DOCUMENT_BYTES) + document))
     }
