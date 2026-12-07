@@ -38,12 +38,14 @@ internal fun parseSeriesCredits(cast: JSONArray, crew: JSONArray): JSONArray {
             val character = row.optJSONObject("character")
             val role = if (acting) character?.optString("name").orEmpty() else row.optString("type")
             if (personId <= 0 || name.isBlank() || !seen.add(personId to role)) continue
-            val portrait = listOf(person, character).firstNotNullOfOrNull {
-                val address = it?.optJSONObject("image")?.optString("medium") ?: return@firstNotNullOfOrNull null
-                val uri = runCatching { URI(address) }.getOrNull()
-                address.takeIf { uri?.scheme == "https" && uri.host == "static.tvmaze.com" && uri.userInfo == null }
-            }
-            credits.put(JSONObject().put("name", name).put("role", role).put("portrait", portrait))
+            val address = person.optJSONObject("image")?.optString("medium").orEmpty()
+            val uri = runCatching { URI(address) }.getOrNull()
+            val portrait = address.takeIf {
+                uri?.scheme == "https" && uri.host == "static.tvmaze.com" && uri.userInfo == null
+            }.orEmpty()
+            credits.put(JSONObject().put("personId", personId.toString())
+                .put("name", name).put("role", role).put("portrait", portrait)
+                .put("portraitResolved", portrait.isNotBlank() || (person.has("image") && person.isNull("image"))))
         }
     }
     return credits

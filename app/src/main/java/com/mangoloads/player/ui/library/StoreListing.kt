@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -209,74 +210,83 @@ internal suspend fun saveListing(
 
 internal suspend fun loadTitleCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
     if (!ListingId.matches(imdbId)) return
-    if (title.isSeries) {
-        enrichSeriesCredits(preferences(context, tree), title.key, imdbId)
-        return
-    }
     val prefs = preferences(context, tree)
-    val cached = runCatching { prefs.getString(title.key, null) }.getOrNull() ?: return
-    val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
-    if (row.optString("id") != imdbId || row.optInt("filmPortraitVersion") >= 2) return
-    val attempt = "movie-credits:${title.key}:$imdbId"
-    val now = System.currentTimeMillis()
-    val previousAttempt = runCatching { prefs.getLong(attempt, 0L) }.getOrNull() ?: return
-    if (now - previousAttempt < 600_000L) return
-    val credits = try {
-        withContext(Dispatchers.IO) { fetchWikiFilmCredits(imdbId) }
-    } catch (_: java.io.IOException) {
-        return
-    } catch (_: org.json.JSONException) {
-        return
-    } catch (_: IllegalArgumentException) {
-        return
-    }
-    currentCoroutineContext().ensureActive()
-    synchronized(prefs) {
-        if (runCatching { prefs.getString(title.key, null) }.getOrNull() == cached) {
-            val update = prefs.edit().putLong(attempt, now)
-            val hasPortrait = (0 until credits.length()).any { index ->
-                credits.optJSONObject(index)?.optString("portrait")?.startsWith("https://") == true
-            }
-            if (credits.length() > 0) {
-                row.put("credits", credits).put("creditsSource", "wikidata")
-                if (hasPortrait) row.put("filmPortraitVersion", 2)
-                update.putString(title.key, row.toString())
-            }
-            update.apply()
-        }
-    }
+    if (title.isSeries) enrichSeriesCredits(prefs, title.key, imdbId)
+    else refreshCredits(prefs, title.key, imdbId, "wikidata", ::fetchWikiFilmCredits)
 }
 
 private val ProductionFetch: (String) -> JSONObject = ::fetchObject
+private val activeCreditRequests = mutableSetOf<Pair<SharedPreferences, String>>()
 
 private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String) {
-    val cached = prefs.getString(key, null) ?: return
+    refreshCredits(prefs, key, id, "tvmaze", ::fetchSeriesCredits)
+}
+
+private suspend fun refreshCredits(
+    prefs: SharedPreferences,
+    key: String,
+    id: String,
+    provider: String,
+    fetch: (String) -> JSONArray,
+) {
+    val cached = runCatching { prefs.getString(key, null) }.getOrNull() ?: return
     val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
     if (row.optString("id") != id) return
     val existing = row.optJSONArray("credits")
-    val hasPortrait = (0 until (existing?.length() ?: 0)).any { index ->
-        existing?.optJSONObject(index)?.optString("portrait")?.startsWith("https://") == true
+    if (row.optString("creditsSource") == provider && existing != null && existing.length() > 0 &&
+        (0 until existing.length()).all { existing.optJSONObject(it)?.optBoolean("portraitResolved") == true }
+    ) return
+
+    // Retain the existing persisted cooldown keys across app upgrades.
+    val attempt = (if (provider == "tvmaze") "series-credits:" else "movie-credits:") + "$key:$id"
+    val request = prefs to attempt
+    synchronized(activeCreditRequests) {
+        val previousAttempt = runCatching { prefs.getLong(attempt, 0L) }.getOrNull() ?: return
+        if (System.currentTimeMillis() - previousAttempt < 600_000L || !activeCreditRequests.add(request)) return
     }
-    if (hasPortrait) return
-    val attempt = "series-credits:$key:$id"
-    val now = System.currentTimeMillis()
-    val previousAttempt = runCatching { prefs.getLong(attempt, 0L) }.getOrNull() ?: return
-    if (now - previousAttempt < 600_000L) return
-    val credits = try {
-        withContext(Dispatchers.IO) { fetchSeriesCredits(id) }
-    } catch (_: java.io.IOException) {
-        return
-    } catch (_: org.json.JSONException) {
-        return
-    }
-    currentCoroutineContext().ensureActive()
-    synchronized(prefs) {
-        if (prefs.getString(key, null) == cached) {
-            val update = prefs.edit().putLong(attempt, now)
-            if (credits.length() > 0) update.putString(key, row.put("credits", credits).toString())
+
+    try {
+        val incoming = try {
+            withContext(Dispatchers.IO) { fetch(id) }
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: org.json.JSONException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        synchronized(prefs) {
+            if (runCatching { prefs.getString(key, null) }.getOrNull() != cached) return
+            val update = prefs.edit().putLong(attempt, System.currentTimeMillis())
+            if (incoming != null && incoming.length() > 0) {
+                val compatible = row.optString("creditsSource") == provider
+                val merged = if (compatible) mergeCredits(existing, incoming) else incoming
+                row.put("credits", merged).put("creditsSource", provider)
+                update.putString(key, row.toString())
+            }
             update.apply()
         }
+    } finally {
+        synchronized(activeCreditRequests) { activeCreditRequests.remove(request) }
     }
+}
+
+internal fun mergeCredits(existing: JSONArray?, incoming: JSONArray): JSONArray {
+    fun JSONArray.rows() = (0 until length()).mapNotNull(::optJSONObject)
+    fun JSONObject.identity() = optString("personId") to optString("role")
+    val old = existing?.rows().orEmpty().filter { it.optString("personId").isNotBlank() }
+        .associateBy { it.identity() }
+    val merged = linkedMapOf<Pair<String, String>, JSONObject>()
+    incoming.rows().forEach { row ->
+        val identity = row.identity()
+        val previous = old[identity]
+        merged[identity] = if (!row.optBoolean("portraitResolved") && previous?.optBoolean("portraitResolved") == true) {
+            previous
+        } else row
+    }
+    old.forEach { (identity, row) -> merged.putIfAbsent(identity, row) }
+    return JSONArray(merged.values.toList())
 }
 
 internal suspend fun lookupListing(

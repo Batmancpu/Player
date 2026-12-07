@@ -42,8 +42,11 @@ internal fun fetchWikiFilmCredits(imdbId: String): JSONArray {
                 labels?.optJSONObject(language)?.optString("value")?.takeIf(String::isNotBlank)
             }.orEmpty()
             if (name.isBlank()) continue
-            val photo = portraits[person.photoFile()]
-            put(JSONObject().put("name", name).put("role", role)
+            val file = person.photoFile()
+            val photo = portraits[file]
+            val claims = person.optJSONObject("claims")
+            put(JSONObject().put("personId", id).put("name", name).put("role", role)
+                .put("portraitResolved", photo != null || (claims != null && !claims.has("P18")))
                 .put("portrait", photo?.url.orEmpty())
                 .put("portraitCredit", photo?.credit.orEmpty())
                 .put("portraitPage", photo?.page.orEmpty()))

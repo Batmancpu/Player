@@ -2464,3 +2464,7 @@ Play, Resume and the title preview hand the existing local frame to the player. 
 ## 2026-12-07 — Share catalogue artwork bounds with the title hero
 
 Compose shares artwork bounds between the tapped Home feature or shelf, Movies, Shows, Search, Recently Searched, Related or Files source and the title hero. Related navigation remembers its source and Files preserves saved route state. Search results remain available during Back. Reduced motion switches immediately. App and Android test Kotlin compilation, JVM tests and 79 Python checks passed. Visual verification is pending.
+
+## 2026-12-07 — Preserve verified credits during portrait recovery
+
+Concurrent requests for the same provider, title and IMDb match share one in-flight attempt. Empty and temporary failures retain the cache and use the existing ten minute cooldown. Responses cannot overwrite a rematched title. Coverage is tracked per provider person ID and role, including explicit no-photo records. A partial refresh keeps previously verified data. TVmaze records use the person's photo, and the credited character remains the role. Public TVmaze data confirmed Alan Ritchson as Jack Reacher and supplied an HTTPS portrait on its approved host. App and Android test Kotlin compilation, JVM tests, 79 Python checks and diff hygiene passed. The new Android tests for duplicate names, character images and partial responses await emulator execution.
