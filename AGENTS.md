@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-07 — Accepted attributed Commons thumbnails from Wikimedia’s current thumbnail host. The Blade Runner film and Ridley Scott portrait were verified directly with Wikidata and Commons. Local Android compilation and JVM checks passed.
 2026-12-07 — Portrait refresh deduplicates concurrent requests, preserves verified credits on partial responses, and records explicit no-image states. Local compilation and tests passed. Next run the Android portrait fixtures and review provider evidence.
 2026-12-07 — Connected catalogue artwork to detail hero bounds on open and Back. Each card has a route and slot identity. Kotlin compilation, JVM tests and 79 Python checks passed. Next verify rapid navigation, Back and Reduce Motion in Android.
 2026-12-07 — Play and Resume carry the local preview into playback and fade it on the first decoded frame. Catalogue confirmations use draggable sheets. App and Android test Kotlin compilation, JVM tests and 79 Python checks passed. Next check the emulator journeys.

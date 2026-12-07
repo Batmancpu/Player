@@ -2468,3 +2468,7 @@ Compose shares artwork bounds between the tapped Home feature or shelf, Movies, 
 ## 2026-12-07 — Preserve verified credits during portrait recovery
 
 Concurrent requests for the same provider, title and IMDb match share one in-flight attempt. Empty and temporary failures retain the cache and use the existing ten minute cooldown. Responses cannot overwrite a rematched title. Coverage is tracked per provider person ID and role, including explicit no-photo records. A partial refresh keeps previously verified data. TVmaze records use the person's photo, and the credited character remains the role. Public TVmaze data confirmed Alan Ritchson as Jack Reacher and supplied an HTTPS portrait on its approved host. App and Android test Kotlin compilation, JVM tests, 79 Python checks and diff hygiene passed. The new Android tests for duplicate names, character images and partial responses await emulator execution.
+
+## 2026-12-07 — Recover correctly attributed Wikimedia thumbnails
+
+Confirmed Blade Runner IMDb tt0083658 against Wikidata Q184843. The director claim resolved to Ridley Scott and Commons returned a CC BY 4.0 portrait with a valid attribution page. Commons currently serves the 250 by 286 JPEG from thumb.wikimedia.org. The old upload-host restriction discarded it. Accept either exact Wikimedia thumbnail host over HTTPS and strip referral parameters. Direct JPEG download and local compilation, JVM, Python and diff checks passed. App rendering remains to be checked on Android.

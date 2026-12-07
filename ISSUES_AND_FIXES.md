@@ -1317,3 +1317,7 @@ The hide-title journey now selects the Movies grid and waits for a unique detail
 ## 2026-12-07 — Offline playback assertion and Android test emulator disconnect
 
 Baseline run 47775609968 rendered the offline fixture but failed the immediate isPlaying assertion without a reported player error. The assertion could sample the player before its state changes or after the fixture ends. The test now waits for the media position to advance at least 250 ms while checking playback errors. Android verification remains pending. The separate Android 15 integration emulator went offline after 37 tests during the accented-title search fixture. The run did not establish an app failure or an emulator root cause.
+
+## 2026-12-07 — Commons thumbnail host caused verified portraits to disappear
+
+Reproduced against the Blade Runner credit lookup. Wikidata and Commons returned a confirmed director and licensed image, but the app rejected the current Commons thumbnail hostname. Allow both exact Wikimedia thumbnail hosts and retain the existing license and attribution checks. Verified the query and thumbnail download independently. App rendering is pending.

@@ -85,9 +85,11 @@ private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> 
             val license = metadata.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
             if (!license.startsWith("CC BY ") && !license.startsWith("CC BY-SA ") &&
                 !license.startsWith("CC0") && !license.equals("Public domain", ignoreCase = true)) continue
-            val url = photo.optString("thumburl")
+            val url = photo.optString("thumburl").substringBefore('?')
             val page = photo.optString("descriptionurl")
-            if (!onHttpsHost(url, "upload.wikimedia.org") || !onHttpsHost(page, "commons.wikimedia.org")) continue
+            if (!onHttpsHost(url, "upload.wikimedia.org", "thumb.wikimedia.org") ||
+                !onHttpsHost(page, "commons.wikimedia.org")
+            ) continue
             val html = metadata.optJSONObject("Artist")?.optString("value").orEmpty()
             val artist = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim().take(250)
             val credit = listOf(artist, license).filter(String::isNotBlank).joinToString(" · ")
@@ -103,9 +105,9 @@ private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> 
     }
 }
 
-private fun onHttpsHost(address: String, host: String): Boolean {
+private fun onHttpsHost(address: String, vararg hosts: String): Boolean {
     val uri = runCatching { URI(address) }.getOrNull() ?: return false
-    return uri.scheme == "https" && uri.host == host && uri.userInfo == null
+    return uri.scheme == "https" && uri.host in hosts && uri.userInfo == null
 }
 
 private fun JSONArray?.objects(): List<JSONObject> =
