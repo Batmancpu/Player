@@ -53,7 +53,7 @@ Current main adds explicit Android backup exclusions for the legacy mode and And
 Last reviewed: 2026-12-06 (UTC)
 Repository: [Batmancpu/Player](https://github.com/Batmancpu/Player)
 Working title: **Player** (temporary; the user will rename it later)
-Current branch: `main` (only branch; no open PRs). Latest application/test correction: `424a7a2` (committed, push pending).
+Current branch: `main` (only branch; no open PRs). Latest application/test correction: `db3245c` (resume action expectation; committed, push pending).
 Current state (2026-12-07): latest public signed release remains signed [brrPlayer v0.1.409](https://github.com/Batmancpu/Player/releases/tag/v0.1.409), package `com.mangoloads.player`, versionCode 409, with permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Latest CI 47679238187 passed native preparation, Room v1–v6, offline policy, JVM and optimized unsigned APK checks; Android 15 passed 60/61. The remaining failure was a UI test expecting Play on a detail page with seeded resume progress; corrected to Resume. Previous Home-header and nested subtitle-route corrections passed Android 15. Python 77/77, Android-test compilation/JVM and diff checks pass locally; the test correction still needs full CI and signing. Reno10 appearance, codecs, thermals and frame-time checks remain separate.
 
 This is the durable handoff for future ChatGPT/Codex/Claude/other AI agents. It summarizes the project origin, requirements, decisions, references, user context relevant to engineering, and current state. Keep it accurate as the project evolves.
