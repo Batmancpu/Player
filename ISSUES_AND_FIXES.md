@@ -1354,16 +1354,7 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Impact:** The top-edge reference effect was unavailable by default even though its renderer was implemented.
 - **Correction:** Default fresh and legacy-missing values to true. Preserve explicit stored false to honor a user's setting. Added Android instrumentation assertions for default-on, legacy migration and explicit opt-out.
 - **Status:** Main commit `84ea12b9f8dd843f795ac035394f2f62000b6ad8`; CI 436 (`47875930901`) passed source/JVM, isolated offline playback, Android 15 shards 0/1/2, optimized R8 launch, Room v1–v6, ABI/16 KiB, native license/privacy and screenshots; signing/publication were skipped on push. Local source suite 79/79 and bytecode/diff checks pass. Renderer remains subject to screenshot and Reno10 performance/visual comparison. No 60 FPS claim.
-- **Next:** Inspect the CI screenshot and compare scroll falloff, status-indicator contrast, reduced blur and the explicit off setting against the reference; physical Reno10 profiling remains pending.
-
-
-## 2026-12-07 — H-091: Progressive top-edge blur defaulted off
-
-- **Evidence:** Direct review of Apple `ScreenRecording_12-07-2026 12-36-09_1.mp4` at 00:00–00:03.25 shows the fixed top header over a softened, content-reactive edge as the page changes beneath it. In source, `CinemaScrollEdge.kt` already had a backdrop blur and gradual mask, but `Cinema.kt` only drew it when `appearance.progressiveBlur` was true; both the fresh `PlayerAppearance` default and missing-key legacy decode returned false.
-- **Impact:** The top-edge reference effect was unavailable by default even though its renderer was implemented.
-- **Correction:** Default fresh and legacy-missing values to true. Preserve explicit stored false to honor a user's setting. Added Android instrumentation assertions for default-on, legacy migration and explicit opt-out.
-- **Status:** Implemented locally on top of `c19c3283b75282550cba3f34014883340fd816ce`; local source tests pass, Android CI is pending. The existing renderer remains subject to screenshot and Reno10 performance/visual comparison. No 60 FPS claim.
-- **Next:** Inspect the CI screenshot and compare scroll falloff, status-indicator contrast, reduced blur and the explicit off setting against the reference; physical Reno10 profiling remains pending.
+- **Next:** Compare the CI capture against the reference for scroll falloff, status-indicator contrast, reduced blur and explicit opt-out behavior; physical Reno10 profiling remains pending.
 
 
 ## 2026-12-07 — H-092: Dock preview tint stayed on the old tab
@@ -1371,5 +1362,5 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Evidence:** Apple `ScreenRecording_12-07-2026 12-26-03_1.mov`, 00:02.00–00:03.50 and 00:08.50–00:11.50: cyan tint follows the moving lens, including partial icon/label coverage, while the previous glyph outside the lens is neutral. The available historical brrPlayer clip instead shows the old red Home and new red preview at once; it is evidence of the defect, not the target.
 - **Source:** `ExpandedTabs` computes `LocalTabPillCoverage`, but `PlayerGlassDock` did not use it. Default selected accent was red.
 - **Correction:** Blend each foreground glyph and label from neutral to the accent by its live lens coverage. Add reference cyan `#33BBF7` as the fresh/missing-accent default; preserve existing explicit accent values and committed navigation semantics. Add synthetic Android drag screenshot/semantics assertions.
-- **Status:** Source and instrumentation changes are authored in the working tree on top of main `84ea12b9f8dd843f795ac035394f2f62000b6ad8`; Python source suite 79/79, bytecode compilation and diff checks pass. Commit and G08 Android CI are pending; earlier G18 CI 436 passed all three shards. Exact optical feathering and Reno10 frame pacing remain unverified.
-- **Next:** Pass CI, inspect the screenshot artifact for tint-follow/old-tab neutrality, test cancel/release and custom colors, then profile on device.
+- **Status:** Main commit `ecdf4d7f66f23eba81f8b31e573499f6caac898c`; Android CI 437 (`47879232696`, attempt 2) passed all three Android 15 shards (26 + 23 + 16 = 65 tests), including `glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted`. Shard 1 lost its emulator on attempt 1 and the isolated retry passed. The synthetic capture was inspected: Movies acquired cyan tint, Home was neutral, and Home semantics stayed selected. ARM64 APK run 25 (`47879233058`) succeeded; push-only signing/publication skipped. Pixel-level partial glyph coverage, artwork-matched comparison and Reno10 timing remain unverified.
+- **Next:** Compare against the Apple movement sequence; assess spatial partial glyph masking, bright/dark content and release/cancel behavior, then profile on Reno10.

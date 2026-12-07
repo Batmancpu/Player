@@ -1202,3 +1202,6 @@ The user confirmed two recordings could not upload and directed continuation fro
 
 
 2026-12-07 — brrPlayer G18 CI 436 completed successfully on `84ea12b9f8dd843f795ac035394f2f62000b6ad8`: source/JVM, isolated offline playback, Android 15 shards 0–2, optimized R8 launch, Room v1–v6, ABI/16 KiB, native license/privacy and screenshot collection passed; push-only run skipped signing/publication. G08 tint-follow patch is locally verified by 79 Python checks, Python bytecode compilation and diff hygiene; Android test awaits its commit CI. The two unavailable recordings and physical Reno10 profile remain open.
+
+
+2026-12-07 — G08 commit `ecdf4d7f66f23eba81f8b31e573499f6caac898c` passed Android CI 437 (`47879232696`, attempt 2). All 65 Android 15 tests passed across shards (26+23+16) after shard 1 emulator disconnection was resolved by isolated retry. Tint-follow screenshot inspected; cyan moves to Movies while Home remains neutral and committed. ARM64 development APK run 25 passed. No signing/publication. Next: implement and test G21 Search material morph; spatial partial-glyph accuracy, two missing recordings and Reno10 profiling remain open.
