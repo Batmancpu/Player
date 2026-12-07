@@ -1346,3 +1346,21 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Fix:** Use a two-axis drag detector while keeping horizontal tab selection on X; track vertical displacement with bounded exponential resistance and damped recovery; keep a separate pointer-relative white radial light in the lens material beneath sharp tab glyphs; fade/reset on release/cancel; suppress new displacement/light animation under Reduce Motion. Added a synthetic Android pointer/screenshot test for hold, vertical pull, release and selected semantics. A subsequent code review found coroutine cancellation could skip the cleanup tail; the current follow-up adds `finally` cleanup and an `ACTION_CANCEL` screenshot/assertion path.
 - **Verification:** For commit `b04cfc5740ec63859dc043b17358df52ae10e293`, Python 79/79, bytecode compilation and `git diff --check` passed locally. GitHub run 433 (`47865542780`) completed successfully: 64/64 Android 15 tests across shards 0/1/2, including the initial G27 synthetic gesture regression; verification and offline playback passed. The cancellation follow-up is committed as `531627fd222da5b6971194046fb9205923ebec4d`, but the first API blob transfer was incomplete. CI 47871142545 caught four Python source-contract failures before Android instrumentation completed; exact local file contents are being restored. CI screenshots use sparse test artwork. No phone/Perfetto/frame-pacing evidence. Status: OPEN; the first cancellation commit needs a transfer repair and green rerun, followed by optical comparison and device profile.
 - **Next:** Repair the truncated transfer, rerun CI for `ACTION_CANCEL` cleanup, inspect evidence, compare the gesture against the four available clips and continue remaining glass requirements. Keep two originals and physical device acceptance open.
+
+
+## 2026-12-07 — H-091: Progressive top-edge blur defaulted off
+
+- **Evidence:** Direct review of Apple `ScreenRecording_12-07-2026 12-36-09_1.mp4` at 00:00–00:03.25 shows the fixed top header over a softened, content-reactive edge as the page changes beneath it. In source, `CinemaScrollEdge.kt` already had a backdrop blur and gradual mask, but `Cinema.kt` only drew it when `appearance.progressiveBlur` was true; both the fresh `PlayerAppearance` default and missing-key legacy decode returned false.
+- **Impact:** The top-edge reference effect was unavailable by default even though its renderer was implemented.
+- **Correction:** Default fresh and legacy-missing values to true. Preserve explicit stored false to honor a user's setting. Added Android instrumentation assertions for default-on, legacy migration and explicit opt-out.
+- **Status:** Implemented locally on top of `c19c3283b75282550cba3f34014883340fd816ce`; local source tests pass, Android CI is pending. The existing renderer remains subject to screenshot and Reno10 performance/visual comparison. No 60 FPS claim.
+- **Next:** Pass Android CI, inspect the top-edge capture and test scroll falloff, status-indicator contrast, reduced blur and the explicit off setting.
+
+
+## 2026-12-07 — H-091: Progressive top-edge blur defaulted off
+
+- **Evidence:** Direct review of Apple `ScreenRecording_12-07-2026 12-36-09_1.mp4` at 00:00–00:03.25 shows the fixed top header over a softened, content-reactive edge as the page changes beneath it. In source, `CinemaScrollEdge.kt` already had a backdrop blur and gradual mask, but `Cinema.kt` only drew it when `appearance.progressiveBlur` was true; both the fresh `PlayerAppearance` default and missing-key legacy decode returned false.
+- **Impact:** The top-edge reference effect was unavailable by default even though its renderer was implemented.
+- **Correction:** Default fresh and legacy-missing values to true. Preserve explicit stored false to honor a user's setting. Added Android instrumentation assertions for default-on, legacy migration and explicit opt-out.
+- **Status:** Implemented locally on top of `c19c3283b75282550cba3f34014883340fd816ce`; local source tests pass, Android CI is pending. The existing renderer remains subject to screenshot and Reno10 performance/visual comparison. No 60 FPS claim.
+- **Next:** Pass Android CI, inspect the top-edge capture and test scroll falloff, status-indicator contrast, reduced blur and the explicit off setting.

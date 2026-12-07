@@ -14,7 +14,7 @@ internal data class PlayerAppearance(
     val indicatorDepth: Boolean = true,
     val fullBleed: Boolean = true,
     val glassMotion: Boolean = true,
-    val progressiveBlur: Boolean = false,
+    val progressiveBlur: Boolean = true,
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
     val accent: AppearanceAccent = AppearanceAccent.RED,
 ) {
@@ -93,7 +93,9 @@ internal data class PlayerAppearance(
                 indicatorDepth = json.opt("indicatorDepth") as? Boolean ?: true,
                 fullBleed = json.opt("fullBleed") as? Boolean ?: true,
                 glassMotion = json.opt("glassMotion") as? Boolean ?: true,
-                progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: false,
+                // Older appearance documents predate this opt-out. Enable the reference
+                // top-edge treatment by default while preserving an explicit saved choice.
+                progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: true,
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
                 accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.RED,
             )

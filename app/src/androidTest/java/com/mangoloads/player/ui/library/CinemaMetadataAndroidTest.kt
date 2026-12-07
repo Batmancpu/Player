@@ -45,6 +45,7 @@ class CinemaMetadataAndroidTest {
         assertEquals(.7986395f, initial[GlassAdjustment.WIDTH], .0000001f)
         assertFalse(initial.depth)
         assertFalse(initial.indicator.restLens)
+        assertTrue("The content-reactive top edge is enabled by default", initial.progressiveBlur)
         val document = JSONObject(initial.with(GlassAdjustment.CLARITY, 1f).encode())
             .put("unrelatedField", "synthetic marker")
             .put("reduceBlur", "true")
@@ -52,8 +53,16 @@ class CinemaMetadataAndroidTest {
         val imported = requireNotNull(PlayerAppearance.decode(document.toString()))
         assertEquals(1f, imported.clarity, .001f)
         assertFalse(imported.reduceBlur)
+        assertTrue(imported.progressiveBlur)
         assertEquals(initial[GlassAdjustment.RIM], imported[GlassAdjustment.RIM], .001f)
         assertFalse(imported.encode().contains("synthetic marker"))
+        val legacy = JSONObject(initial.encode()).apply { remove("progressiveBlur") }
+        assertTrue("Pre-setting documents adopt the progressive top edge", requireNotNull(
+            PlayerAppearance.decode(legacy.toString()),
+        ).progressiveBlur)
+        assertFalse("An explicit user opt-out is preserved", requireNotNull(
+            PlayerAppearance.decode(legacy.put("progressiveBlur", false).toString()),
+        ).progressiveBlur)
         assertNull(PlayerAppearance.decode("{}"))
         assertNull(PlayerAppearance.decode(" ".repeat(PlayerAppearance.MAX_DOCUMENT_BYTES) + document))
     }

@@ -24,7 +24,7 @@ Use each ID as a work item. Status is initially **UNVERIFIED against latest main
 | G15 | Continuous collapse geometry, intermediate icon/label translation/scale/opacity; correct compact controls. |
 | G16 | Search separation and rejoin; reverse collapse/expansion from intermediate state, no pop/ghost/threshold chatter. |
 | G17 | Bottom safe area/clearance, visibility and usable hit targets over contrasting content, all selected destinations. |
-| G18 | Progressive top-edge live blur under Android system status icons; smooth falloff and chroma, no hard band. |
+| G18 | Progressive top-edge live blur under Android system status icons; smooth falloff and chroma, no hard band. New and legacy-missing appearance defaults enable it; an explicit saved opt-out remains respected. Runtime comparison/profile still required. |
 | G19 | Cutout/insets/system glyph contrast, rotation/keyboard, no fake status bar or iPad chrome. |
 | G20 | Top blur separate from localized lens; crisp foreground, no overlapping title/section text, Home header/avatar coordinated. |
 | G21 | Search charcoal rest -> vertical floating lens, live spatial tint/refraction, sharp field glyphs, avatar hides/reappears. |
