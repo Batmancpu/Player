@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-07 — Opening a series title can retry missing TVmaze portraits through the existing timed lookup. Malformed cached JSON leaves the title usable. Next verify retry and cached display in Android.
 2026-12-07 — Added person details inside Cast & Crew, with expanded names, roles and provider attribution. The cast rail grows with font scale and returning from person details restores the list position. Next verify Back and large text on Android.
 2026-12-07 — Baseline CI reproduced an offline playback assertion failure and a separate integration emulator disconnect. The offline test now checks media position advancement. Next run the Android gates. App and Android test Kotlin compile, and JVM tests pass. Device results are unverified.
 2026-12-07 — Increased live blur, lens strength and tint on the center playback control. All 79 Python checks and diff hygiene passed. Next verify Android compilation and compare the center and secondary controls over moving video.

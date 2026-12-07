@@ -2450,3 +2450,9 @@ Local Gradle 9.6.0 with JDK 21 passed app Kotlin compilation, Android test Kotli
 Cast tiles and list rows open a nested person view in the existing draggable sheet. It displays the credit's full name and role, existing portrait or initials, and provider or photo attribution. Cast and person lists retain independent scroll positions. The rail uses equal heights that grow with font scale. No external filmography is inferred. Android interaction and visuals remain unverified.
 
 App Kotlin, Android test Kotlin and JVM unit tests passed locally, along with 79 Python checks and git diff hygiene. Runtime verification follows in Android CI.
+
+## 2026-12-07 — Retry missing TVmaze credits when opening a series
+
+The title detail visit now uses the existing TVmaze enrichment path for confirmed series IDs, including its retry interval and check that the cached match did not change during the request. This gives a cached series another chance to recover after a provider failure without a rescan. A malformed cached row is ignored. Python checks pass 79/79 and diff hygiene passes. Provider and Android runtime verification are pending.
+
+App and Android test Kotlin compilation and JVM tests passed locally.

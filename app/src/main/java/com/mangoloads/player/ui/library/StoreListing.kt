@@ -207,8 +207,12 @@ internal suspend fun saveListing(
     if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id)
 }
 
-internal suspend fun loadMovieCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
-    if (title.isSeries || !ListingId.matches(imdbId)) return
+internal suspend fun loadTitleCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
+    if (!ListingId.matches(imdbId)) return
+    if (title.isSeries) {
+        enrichSeriesCredits(preferences(context, tree), title.key, imdbId)
+        return
+    }
     val prefs = preferences(context, tree)
     val cached = runCatching { prefs.getString(title.key, null) }.getOrNull() ?: return
     val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
@@ -247,7 +251,7 @@ private val ProductionFetch: (String) -> JSONObject = ::fetchObject
 
 private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String) {
     val cached = prefs.getString(key, null) ?: return
-    val row = JSONObject(cached)
+    val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
     if (row.optString("id") != id) return
     val existing = row.optJSONArray("credits")
     val hasPortrait = (0 until (existing?.length() ?: 0)).any { index ->

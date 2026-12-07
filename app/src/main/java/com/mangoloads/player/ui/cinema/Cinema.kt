@@ -566,7 +566,7 @@ private fun TitlePage(
     val scope = rememberCoroutineScope()
     val listing = rememberStoreListing(tree, title)
     LaunchedEffect(tree, title.key, listing?.id) {
-        listing?.id?.let { loadMovieCredits(context.applicationContext, tree, title, it) }
+        listing?.id?.let { loadTitleCredits(context.applicationContext, tree, title, it) }
     }
     var onlineQuery by rememberSaveable(tree, title.key) { mutableStateOf(title.title) }
     var matches by remember(tree, title.key) { mutableStateOf(emptyList<ListingMatch>()) }
