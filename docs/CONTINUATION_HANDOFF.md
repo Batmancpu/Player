@@ -1,5 +1,16 @@
 # brrPlayer continuation handoff
 
+## Current published checkpoint — 2026-12-07
+
+CI [432](https://github.com/Batmancpu/Player/actions/runs/47797952212) published [v0.1.432](https://github.com/Batmancpu/Player/releases/tag/v0.1.432) from `18b43d3`. All 63 integration tests passed across three shards after the retry of a disconnected emulator. Isolated offline H.264 playback, JVM, Room, optimized launch, package checks and permanent signing passed. The Android 15 x86_64 emulator used ARM64 translation and selected `arm64-v8a` for both real signed APKs. It clean-installed v0.1.423, installed v0.1.432 over it and opened the folder chooser on both versions. The public download was verified as `com.mangoloads.player`, versionCode 432, ARM64 only. APK SHA-256 `af6be3944b3e65e72313453edcd0b9ba633d496331d7bf3787400cb8738efa5e`. The permanent signing certificate SHA-256 is `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+
+Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and battery checks remain pending. Static screenshots covered representative routes and controls. A full accessibility and motion sweep, recordings at a measured refresh rate, and a spatial Play/Resume expansion remain open.
+
+## December 7 implementation and verification
+
+The changes on main include source-backed center control tuning, a local preview overlay that exits when playback renders, shared title artwork bounds, draggable catalogue and appearance panels, and nested person details. Credit refresh uses the confirmed public title ID, deduplicates concurrent requests, and retains good rows through partial results. TVmaze verification matched Alan Ritchson to Jack Reacher. Wikidata confirmed Blade Runner as Q184843 and Commons supplied an attributed CC BY 4.0 thumbnail for Ridley Scott.
+
+
 **Updated:** 2026-12-07 UTC  
 **Checkpoint:** `main` at `2482a6f` (`fix: improve glass and credit recovery`).  
 **State:** Implementation in progress. The user authorized the work and expects the agent to continue through completion.

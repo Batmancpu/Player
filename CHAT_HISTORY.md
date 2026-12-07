@@ -1184,3 +1184,7 @@ Published v0.1.397 with Backdrop 2.0.2 as the renderer, clearer glass and spring
 ## 2026-12-07 — Resume implementation toward the Obtainium release
 
 The user authorized working through tool and CI failures until the finished APK is downloadable. Recovered the local Android build, confirmed authenticated Actions dispatch, and pushed the stronger live center control and offline playback test adjustment. Published release verification is still pending. Continue with nested Cast & Crew verification and the title and playback transitions.
+
+## 2026-12-07 — Obtainium release verified
+
+The user asked to continue through all tooling and CI failures. The signed update passed the emulator install and in-place update and the public download was verified as v0.1.432. Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and battery checks remain pending. Static screenshots covered representative routes and controls. A full accessibility and motion sweep, recordings at a measured refresh rate, and a spatial Play/Resume expansion remain open.

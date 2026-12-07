@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-07 — Published and download-verified signed v0.1.432 from 18b43d3. CI 432 passed 63 Android cases, isolated offline playback and the actual 423 → 432 update on Android 15 with ARM64 translation. Next verify physical Reno10 and complete motion and accessibility evidence.
 2026-12-07 — CI 431 installed v0.1.423 with ARM64 selected. A system launcher ANR covered the resumed app. The upgrade test now stops the synthetic launcher and starts MainActivity explicitly. Next verify the full signed install and update.
 2026-12-07 — CI 430 passed 63 Android cases and signed the candidate. Fixed the upgrade SDK arguments and added ABI checks on both real APK installs. Next run the complete signed gate and verify publication.
 2026-12-07 — Sharded the Android 15 suite across three fresh emulators after CI 429 lost its device during search. The isolated offline test passed. All shards still gate signing. Next run the full signed workflow.

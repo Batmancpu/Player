@@ -1333,3 +1333,7 @@ Run 47793526989 reached permanent signing after all three instrumentation shards
 ### CI 431 launcher ANR obscured the installed release
 
 The translated Android 15 emulator booted and installed the previous ARM64 APK. Activity dumps showed brrPlayer resumed behind a Nexus Launcher ANR window. The regression checklist still requires a fresh visible folder-selection node after each install. Stop the emulator launcher and launch the application explicitly. Confirm in the next production run.
+
+### CI 432 verified the release upgrade
+
+Run 47797952212 passed on attempt 2 after the disconnected Android shard was rerun. The corrected direct launch avoided the emulator launcher ANR. Both signed APKs opened and the update retained the existing package and certificate. The SwiftShader emulator disconnect remains intermittent. Physical device verification is pending.
