@@ -14,6 +14,11 @@ A subsequent task could not start its selected Cloud environment: shell access r
 
 The previous agent received a fresh `/workspace` without `/workspace/Player` or `/workspace/shared`. This is an environment reset, not a missing repository. The public source repository is `https://github.com/Batmancpu/Player.git`. If `/workspace/Player` is absent, clone it. The commit at this handoff was confirmed as the remote main HEAD when this note was written. Shared handoff files may be absent from a newly allocated environment, so use this tracked document and the project records below as the durable source of truth.
 
+
+### Repository and GitHub-first continuation
+
+The user has confirmed the repository identity: `Batmancpu/Player`. It is public, with `main` as the default branch. Do not ask which repository they mean or make progress depend on a Cloud workspace, workflow run, or ephemeral shared directory. Treat GitHub as the durable source of code and project state. When a shell checkout is unavailable, use the connected GitHub tools to read this repository and make any safe, reviewable file changes directly in GitHub, following `AGENTS.md` and updating project records. For changes that require Gradle, Android emulator, APK signing or device validation, record precisely which check cannot run; never claim it passed. Resume the pending work listed below as soon as a suitable build environment is available, without asking the user to restore `/workspace/Player`.
+
 ## Product goal
 
 Finish the brrPlayer redesign with stronger live Liquid Glass, continuous poster-to-detail and detail-to-player transitions, robust automatic cast portraits, stable Cast & Crew layout, and Apple TV-like detail sheets. Folder selection remains the only setup. Playback and media access stay local and read-only. Preserve package `com.mangoloads.player`, permanent signing identity, increasing versionCode, current media architecture, accessibility and reduced-motion behavior. Reuse licensed brrMusic components where appropriate and record attribution for any source port.
