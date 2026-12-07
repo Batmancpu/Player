@@ -1180,3 +1180,7 @@ CI 47267589024 completed successfully and published the signed redesign as brrPl
 The v0.1.395 polish release responds to the raised glass tab reference, dock edge behavior, abrupt detail transition, missing credit portraits, repeated Browse covers and English audio default. Emulator suite and signed release gates passed. The Backdrop source carries the 2.0.2 shader correction with local capture optimizations. Refer to DEVELOPMENT_LOG.md for checks and device gaps.
 
 Published v0.1.397 with Backdrop 2.0.2 as the renderer, clearer glass and spring interaction, plus playback-menu readability. Verified the signed APK and all release gates. The Reno10 hardware check is still pending.
+
+## 2026-12-07 — Resume implementation toward the Obtainium release
+
+The user authorized working through tool and CI failures until the finished APK is downloadable. Recovered the local Android build, confirmed authenticated Actions dispatch, and pushed the stronger live center control and offline playback test adjustment. Published release verification is still pending. Continue with nested Cast & Crew verification and the title and playback transitions.

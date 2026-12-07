@@ -2444,3 +2444,9 @@ The center Play/Pause/Replay control now uses a stronger blur and lens in its ex
 Run 47775609968 passed native preparation and the JVM and release candidate job. The isolated offline test rendered a frame before its immediate isPlaying assertion failed. The amended test waits for actual media position advancement. The integration emulator went offline after 37 of 61 tests. Signing and publication were disabled for this baseline. Run Android instrumentation again to verify both gates.
 
 Local Gradle 9.6.0 with JDK 21 passed app Kotlin compilation, Android test Kotlin compilation and JVM unit tests for the glass and offline assertion changes. Python contracts passed 79/79 and git diff hygiene passed. Native FFmpeg setup was excluded from this local check. Android runtime, visuals and Reno10 remain unverified.
+
+## 2026-12-07 — Open person details from Cast & Crew
+
+Cast tiles and list rows open a nested person view in the existing draggable sheet. It displays the credit's full name and role, existing portrait or initials, and provider or photo attribution. Cast and person lists retain independent scroll positions. The rail uses equal heights that grow with font scale. No external filmography is inferred. Android interaction and visuals remain unverified.
+
+App Kotlin, Android test Kotlin and JVM unit tests passed locally, along with 79 Python checks and git diff hygiene. Runtime verification follows in Android CI.

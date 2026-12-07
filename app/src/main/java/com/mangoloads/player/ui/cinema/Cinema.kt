@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -603,6 +604,8 @@ private fun TitlePage(
                 .thenBy { it.title }.thenBy { it.key }).take(12)
     }
     var showCredits by rememberSaveable(title.key) { mutableStateOf(false) }
+    var person by remember(title.key) { mutableStateOf<TitleCredit?>(null) }
+    val creditScroll = key(title.key) { rememberLazyListState() }
     var showLanguages by rememberSaveable(title.key) { mutableStateOf(false) }
     var detailMenu by remember(title.key) { mutableStateOf(false) }
     val detailIme = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -769,7 +772,12 @@ private fun TitlePage(
             Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { showCredits = true }) { Text("Cast & Crew ›", style = MaterialTheme.typography.titleLarge) }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(credits) { credit -> CreditPortrait(credit) }
+                    items(credits) { credit ->
+                        CreditPortrait(credit) {
+                            person = credit
+                            showCredits = true
+                        }
+                    }
                 }
                 if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted, style = MaterialTheme.typography.labelSmall)
                 if (listing?.wikidataCredits == true) Text("Credits from Wikidata · Photo credits in Cast & Crew",
@@ -852,30 +860,56 @@ private fun TitlePage(
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings.", onHide) { confirmHide = false }
     if (showCredits || showLanguages) {
         ModalBottomSheet(
-            onDismissRequest = { showCredits = false; showLanguages = false },
+            onDismissRequest = { person = null; showCredits = false; showLanguages = false },
             containerColor = Ink,
             contentColor = Color.White,
         ) {
+            val selectedPerson = person
+            val personScroll = key(selectedPerson) { rememberLazyListState() }
+            val subtitleScroll = rememberLazyListState()
+            BackHandler(selectedPerson != null) { person = null }
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
-                Text(if (showCredits) "Cast & Crew" else "Subtitle tracks", style = MaterialTheme.typography.headlineSmall)
-                LazyColumn(Modifier.weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (showCredits) items(listing?.credits.orEmpty()) { credit ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            CreditPortrait(credit)
-                            Column(Modifier.weight(1f)) {
-                                Text(credit.name, style = MaterialTheme.typography.titleMedium)
-                                Text(credit.role.ifBlank { "Cast" }, color = Muted)
-                            }
-                            if (credit.portraitCredit.isNotBlank() && credit.portraitPage.isNotBlank()) {
-                                TextButton(onClick = {
+                if (selectedPerson != null) {
+                    TextButton(onClick = { person = null }) { Text("Back to Cast & Crew") }
+                } else {
+                    Text(if (showCredits) "Cast & Crew" else "Subtitle tracks", style = MaterialTheme.typography.headlineSmall)
+                }
+                LazyColumn(
+                    Modifier.weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp),
+                    state = when {
+                        selectedPerson != null -> personScroll
+                        showCredits -> creditScroll
+                        else -> subtitleScroll
+                    },
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (selectedPerson != null) item(key = "person") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CreditImage(selectedPerson)
+                            Text(selectedPerson.name, style = MaterialTheme.typography.headlineSmall)
+                            Text(selectedPerson.role.ifBlank { "Cast" }, color = Muted)
+                            if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted)
+                            if (listing?.wikidataCredits == true) Text("Credits from Wikidata", color = Muted)
+                            if (selectedPerson.portraitCredit.isNotBlank()) {
+                                Text(selectedPerson.portraitCredit, color = Muted)
+                                if (selectedPerson.portraitPage.isNotBlank()) TextButton(onClick = {
                                     try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(credit.portraitPage)))
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(selectedPerson.portraitPage)))
                                     } catch (_: ActivityNotFoundException) {
-                                        // The attribution text remains readable without a browser.
+                                        // Attribution remains visible without a browser.
                                     }
                                 }) { Text("Photo credit") }
                             }
                         }
+                    }
+                    else if (showCredits) items(listing?.credits.orEmpty()) { credit ->
+                        ListItem(
+                            headlineContent = { Text(credit.name) },
+                            supportingContent = { Text(credit.role.ifBlank { "Cast" }) },
+                            leadingContent = { CreditImage(credit) },
+                            modifier = Modifier.clickable(role = Role.Button) { person = credit },
+                            colors = ListItemDefaults.colors(containerColor = Ink),
+                        )
                     }
                     else items(facts?.subtitles.orEmpty().size) { index ->
                         DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
@@ -896,21 +930,33 @@ private fun DetailFact(label: String, value: String?) {
 }
 
 @Composable
-private fun CreditPortrait(credit: TitleCredit) {
-    var portraitFailed by remember(credit.portrait) { mutableStateOf(false) }
-    Column(Modifier.width(94.dp).height(148.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(76.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
-            Text(credit.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) },
-                color = Muted, style = MaterialTheme.typography.titleLarge)
-            if (credit.portrait.isNotBlank() && !portraitFailed) {
-                AsyncImage(credit.portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                    onError = { portraitFailed = true })
-            }
-        }
+private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Column(
+        Modifier.width(94.dp).height(76.dp + 72.dp * fontScale)
+            .clickable(role = Role.Button, onClick = onOpen),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CreditImage(credit)
         Text(credit.name, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (credit.role.isNotBlank()) Text(credit.role, maxLines = 2, color = Muted,
-            style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (credit.role.isNotBlank()) Text(credit.role, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = Muted, style = MaterialTheme.typography.bodySmall,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun CreditImage(credit: TitleCredit) {
+    var portraitFailed by remember(credit.portrait) { mutableStateOf(false) }
+    Box(Modifier.size(76.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
+        Text(credit.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) },
+            Modifier.clearAndSetSemantics {},
+            color = Muted, style = MaterialTheme.typography.titleLarge)
+        if (credit.portrait.isNotBlank() && !portraitFailed) {
+            AsyncImage(credit.portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = { portraitFailed = true })
+        }
     }
 }
 
