@@ -95,4 +95,1254 @@ Run 47389043478 reached the Android 15 suite. The H.264 path decoded a first fra
 ## 2026-11-29 — H-089: Checkout-free publisher omitted repository target
 
 - **Evidence:** CI #353 passed every Android, Python, JVM, offline/privacy/license/ABI/alignment, Room v1–v6, unsigned-release and isolated-signing gate. The publish job then failed at `gh release create` with `fatal: not a git repository`.
-- **Root cause and confidence:** High. The publishe
+- **Root cause and confidence:** High. The publisher intentionally has no checkout to keep its contents-write token away from project-controlled build scripts; GitHub CLI therefore cannot infer the repository from a local Git remote.
+- **Fix:** Pass `--repo "$GITHUB_REPOSITORY"` explicitly to `gh release create` and assert that argument in the static release-workflow test. This preserves the no-checkout permission boundary.
+- **Status:** Fixed by explicit `--repo` plus the static guard; verified in CI #354. Release v0.1.354 was published with the permanent certificate. Candidate SHA-256 `1ef666cd85bf18fcbc28627004bd7d693ef6b86fd4de18bf4a79680824416d91`; final asset SHA-256 `0647e783c72fd8d4d5a843bfcd3b568f8814bd9983bf9f1297265b9cdaf02e06`.
+
+## 2026-11-29 — H-088: Macrobenchmark prose guard is case-sensitive
+
+- **Evidence:** CI #351 passed 47/47 Android 15 instrumentation tests and R8 launch, then failed 1 of 71 Python release-checker tests. `test_player_seek_journeys_compare_glass_and_capture_peak_memory` expected lowercase `peak app memory`; the guide correctly starts its bullet with `Peak app memory`.
+- **Root cause and confidence:** High. The failure is only a case-sensitive test assertion against ordinary prose; no benchmark implementation or runtime behavior failed.
+- **Fix:** Compare against `guide.lower()` so capitalization does not affect the contract.
+- **Verification:** All seven tests in `test_macrobenchmark_setup.py` pass locally against the exact current-main fixtures after this correction. CI #353 and #354 passed all 71 Python source contracts with the corrected matcher. v0.1.354 is published; H-089 was a separate publisher issue and is now fixed.
+
+## 2026-11-29 — H-087: Hide-details test assumes short sheet must scroll
+
+- **Evidence:** CI #350 ran 47 Android 15 tests; 46 passed. The only failing test could not find an accessibility scroll action inside the details pane. Its failure snapshot showed “Hide from brrPlayer” already visible within the app's safe bounds and no scrollable container; the single-title details content fit the synthetic viewport.
+- **Root cause and confidence:** High for the test. It checked immediately after the first details control appeared while the modal sheet/LazyColumn accessibility tree was still settling, and unconditionally required scrolling even when the target was visible.
+- **Fix:** Wait up to one second for an already-visible target to settle in the accessibility tree. Request a forward scroll only if the target remains offscreen. Production UI and media behavior are unchanged.
+- **Status:** Local workflow-isolation tests pass (4/4) and workflow YAML parses. CI #352 and #353 passed the Android suite with the wait-before-scroll helper in place. This instrumentation correction is verified; there was no production behavior change.
+
+## 2026-11-29 — H-086: Release isolation regression expects wrong command spelling
+
+- **Evidence:** The workflow invokes `"$tools/apksigner" sign` and `"$tools/apksigner" verify`. The new static test mistakenly searched for `apksigner sign` / `apksigner verify`, so it would fail despite valid YAML and commands.
+- **Fix:** Match the path-qualified executable string in both assertions.
+- **Status:** Committed in the release-triggered follow-up. The corrected assertion is in commit ae868a9 and run #351; the policy test must pass before release. #351 predates H-087's UI-test timing correction. No app runtime change and no Release APK.
+
+# Issues, risks and fixes
+
+## 2026-11-29 — H-082: Release signing secrets entered the Gradle job environment
+
+- **Evidence:** The previous workflow decoded the permanent JKS and exported its path/passwords to `GITHUB_ENV` before executing project-controlled Gradle and Python code. No disclosure or compromise is evidenced.
+- **Fix:** Verify an unsigned artifact in a read-only job without signing secrets; sign in a separate job with no checkout or Gradle; publish from a separate contents-write job. Secrets are passed only to the signing step and never persisted to `GITHUB_ENV`.
+- **Verification:** Static regression tests enforce permissions, secret isolation, artifact transfer, alignment and gate ordering. End-to-end verification is pending the release-triggered run. Preserve the existing permanent certificate.
+
+## 2026-11-29 — H-083: Room v6 schema export races across Android variants
+
+- **Evidence:** CI #345 (46252459380) passed Android 15 instrumentation and R8 launch, then failed :app:kspDebugKotlin. KSP showed generated v6 JSON ending after identityHash, before the database object closed. Debug, benchmark and Release variants shared app/schemas.
+- **Root cause and confidence:** High. Variant KSP tasks can write the same Room schema JSON concurrently; one processor read the partial file produced by another.
+- **Fix:** Add Gradle task ordering Debug → benchmark → Release and a source contract requiring the order.
+- **Status:** Verified in CI #349 (`46259917351`): serialized export and exact Room v1–v6 validation passed; the generated v6 snapshot is checked in. Do not check in a manually authored v6 snapshot.
+
+## 2026-11-29 — H-084: Preview instrumentation does not import app resources
+
+- **Evidence:** CI #346 (46253602796) failed during `:app:compileDebugAndroidTestKotlin` at `PreviewUiAndroidTest.kt:781`: unresolved reference `R`. The recently added accessibility-pane assertion reads the app string resource.
+- **Impact:** The instrumentation source did not compile, so Android integration assertions were skipped in that run. This is a test-build defect, not evidence of a production runtime failure.
+- **Fix:** Import `com.mangoloads.player.R` in the Android test source.
+- **Status:** Committed for the next run. CI #347 started on the pre-fix source; require a fresh green compile and test run before claiming verification.
+
+## 2026-11-29 — H-085: Hide-title UI test scroll races modal dismissal
+
+- **Evidence:** CI #348 (46258309276) passed Kotlin test compilation and 46/47 Android 15 tests. The only failure occurred after the test tapped **Keep library** in the confirmation sheet; the next scroll ran while that sheet was still the active accessibility window. Its snapshot showed the confirmation text and buttons. The hide action was already reachable; no production defect is established.
+- **Fix:** Wait for the confirmation text to disappear and the details sheet's **Play video** action to return before starting the second accessibility scroll.
+- **Status:** Verified in CI #349 (`46259917351`): all 47 Android 15 tests passed, including hide-confirmation cancellation and restore.
+
+A risk is not a confirmed defect. Record evidence, confidence and status precisely.
+
+## 2026-11-29 — H-081: Details swipe dismisses the synthetic hide-title test
+
+- **Evidence:** CI #344 (`46250836504`) ran 47 Android 15 tests; 46 passed. The corrected test opened the Movies title details, then its generic swipe fallback dismissed the sheet before it could click “Hide from brrPlayer.” The final accessibility snapshot showed the underlying catalogue and no clickable hide action.
+- **Root cause and confidence:** High for the test helper, no confirmed product defect. When it cannot identify the details scroll container, the helper anchors a gesture to arbitrary visible text; Android/Compose may interpret that gesture outside the modal content and close the sheet.
+- **Fix:** Add a descriptive accessibility pane title to the details LazyColumn. Assert that title in the synthetic test, advance the pane's forward-scroll accessibility action only, and include pane/scrollable nodes in failure summaries. Remove the gesture fallback from details scrolling; other separately targeted gesture tests remain unchanged.
+- **Status:** Committed on main in the pane semantics batch; full CI pending. Verify details scroll, hide confirmation/dismissal, restore, lifecycle, privacy and Room v6 before declaring fixed. No claim of OPPO behavior or performance.
+
+## 2026-11-29 — H-069: NextLib rejects Xvid/MPEG-4 Part 2 tracks
+- **Evidence:** Android 15 CI #331 (`46232874243`, source `54d2635`) compiled and ran 39 tests; 38 passed. The synthetic local SAF AVI test reached `STATE_ENDED`, reported no player exception, and never received a rendered frame or supported video track. Its earlier diagnostic was upgraded to capture player state on the application looper, ruling out the old test-thread race as the reported failure.
+- **Root cause and confidence:** High. The pinned NextLib native extractor maps FFmpeg `AV_CODEC_ID_MPEG4` to `video/mp4v-es` (`ffextractor.cpp`), and the FFmpeg build already enables the `mpeg4` decoder. The pinned `FfmpegLibrary.getCodecName()` renderer map has no `video/mp4v-es` case, so FFmpeg reports the extracted video unsupported. Upstream also has issue #110, “Dont work with MPEG4 (mp4v-es)”.
+- **Fix:** Apply one exact downstream mapping from `video/mp4v-es` to FFmpeg `mpeg4` in the content-addressed generated NextLib source copy only. Keep the upstream submodule pristine. Add source-map verification and make Android failure diagnostics list track type/support/MIME/codec/dimensions.
+- **Status:** Fixed and verified in CI #335 (`46235650745`): Android 15 instrumentation rendered the Xvid AVI first frame and delivered the selected same-tree SRT cue. The generated-copy Gradle patch and offline decoder policy also passed. No CPH2531 evidence; do not claim broader format coverage.
+
+## 2026-11-29 — H-076: Resting Glass tab selection was too faint
+- **Evidence:** Visual inspection of the synthetic Android 15 CI #335 Glass-on/off captures showed that the selected Home tab was much harder to distinguish in the layered Glass dock than in the opaque fallback. The accessibility tree still reported Home as selected. This is emulator screenshot evidence, not a CPH2531 report.
+- **Root cause confidence:** Moderate. The resting selection fill used white at 20% opacity; backdrop blur and the dark surface made its boundary weak in the capture.
+- **Fix:** Increase the dock resting indicator fill to 28% and add a source regression. Preserve the brrMusic-derived lifted lens/collapse interaction and opaque fallback.
+- **Verification:** The baseline #335 screenshot reproduces the contrast difference; the source contract passes locally. Updated Glass-on screenshot review is pending fresh CI. No APK or handset performance claim.
+- **Next:** Verify the strengthened selection in the next screenshot set before the final Release.
+
+## 2026-11-29 — H-067: NextLib requires newer Gradle than CI
+- **Evidence:** CI #322 (`46222647312`, source `030a7d5`) failed during composite-build configuration after the source anchor passed. Pinned NextLib applies Android Gradle Plugin 9.5.1, which rejected CI Gradle 9.5.1 and requires 9.6.0. App code and instrumentation never compiled.
+- **Fix:** Both CI jobs now use Gradle 9.6.0, which cleared the minimum-version check in CI #323.
+- **Status:** Gradle compatibility is fixed. The subsequent dependency-resolution step exposed a separate included-build AGP version conflict, tracked in H-068. #323 did not compile app code or run tests; no APK/runtime result.
+
+## 2026-11-29 — H-068: Align included NextLib AGP with the root build
+- **Evidence:** CI #323 (`46223139647`, source `7389291`) failed resolving `nextlib-media3ext`: the root build uses AGP 9.3.1, while the included source build requested 9.5.1. Gradle explicitly disallows both Android Gradle Plugin versions in one build. No Kotlin/NDK compilation, instrumentation, R8 smoke or second verification job ran.
+- **Fix:** Keep the reviewed submodule pin intact and patch only its generated catalog copy to the single AGP version extracted from both root app and benchmark declarations. Bump the generated-copy signature; fail if the exact upstream `agp = "9.5.1"` anchor or root declarations drift. CI now verifies generated catalog/root alignment.
+- **Status:** Local Python 53/53, XML 22/22, Python compilation, YAML parse and diff checks pass. Android/Gradle verification pending a fresh CI run. No APK. Next: commit/push on `main`, inspect full Android/native/privacy/license/size checks, then repair any concrete failure.
+
+## 2026-11-29 — H-066: exact NextLib TLS-removal patch anchor
+- **Evidence:** CI #321 (`46221788703`, commit `cc5415b`) failed before compilation at `settings.gradle.kts`: the generated-source patch expected the mbedTLS CMake command to use an unquoted directory variable, while pinned upstream quotes it. This is a build integration defect, not a native decoder/runtime failure.
+- **Fix:** Match the exact quoted command and add a pinned-submodule regression asserting that the upstream line occurs exactly once. In the same security pass, apply merged-manifest checks to every `.benchmark` APK, requiring its variant identity and receiver permission while retaining the no-network/backup/storage/debug-provider rules.
+- **Status:** Source and tests corrected; Python 52/52, XML 24/24, YAML, `py_compile`, and diff checks pass. Awaiting new Android CI. No Android compile/runtime or APK-size result from #321. Next: inspect fresh Android/native/manifest/license gates and resolve findings.
+
+## 2026-11-22 — Track picker selected-state and Glass settings entrance (resolved in CI #240)
+- CI #236 / 44975472542: the Subtitles Off click action worked and Media3's disabled track type was verified on the player thread, but the test could not find the row with `isSelected=true`. Root cause confidence: moderate; selected-state reporting/recomposition remains to be confirmed by a new run. The Glass settings control test also started while the modal was partway through entrance. A working-tree correction keeps the disabled flag as its own Compose state, accepts the explicit selected `stateDescription` for radio rows, and waits until the heading is settled before gestures.
+- Affected: synthetic Android 15 CI only; no user device reproduction. Fix/regression status: pending CI. Next: inspect Android accessibility tree on failure, then validate all CI gates. No APK or device claim.
+- CI #237 confirmed the picker state fix. The sole remaining test failure exposed that the Liquid Glass switch was below the 32dp safe-bottom boundary (bounds y528–576; boundary y544) in the compact 320×640 settings sheet. The scroll container had only a 28dp content tail and did not account for system navigation insets. Added `WindowInsets.navigationBars` before vertical scrolling. This production fix is pending CI; no OPPO reproduction or APK.
+- CI #238 still failed the Glass-settings test, now on modal entrance: only the heading at y599 was exposed, but `displayMetrics.heightPixels / 2` was a loose threshold compared with the accessibility coordinate scale. Tightened the helper to wait until the heading is above one-third of the reported viewport. Product insets code compiled; selected track test passed. Re-run pending.
+- CI #239 showed a top-third comparison against `heightPixels` still admitted y599 due to the same scale mismatch. The helper now compares accessibility top bounds against `100dp * density`, which separates the observed unsettled y599 from the previously settled y72. CI #240 / 44978138086 passed 53/53 Android 15 tests and all unit/build/schema/privacy gates. The selected-state and Glass reachability regressions are resolved in synthetic CI; no OPPO reproduction/performance claim.
+
+## 2026-11-22 — Automatic TMDB metadata requires app credential (superseded by D-039)
+- This historical investigation is closed by the user's later explicit offline-only decision. Do not add or call TMDB or another provider, ask for credentials/address, or send normalized titles. The associated code, permission, routes, cache and Room tables were removed; CI #271/#272 and later v5 migrations verified the no-network boundary.
+
+## 2026-11-22 — Subtitle appearance batch (verified later in CI #306)
+- Caption text-size, bottom-spacing and delay controls, local bounded persistence/reset and auto-hide suspension are implemented. The earlier #241/#242 compile/test failures were corrected; current CI #306 passed 37/37 Android tests and the caption-control suite. CPH2531 legibility/performance remain unverified.
+
+## Historical device incidents
+
+### H-001 — CurrentLens native SIGSEGV on OPPO Reno10
+- **Status:** Historical warning; root cause not verified in Player.
+- **User-reported profile:** OPPO CPH2531, Android 15, package com.mangoloads.currentlens.stability, version 0.2.2-stability.
+- **Observed marker:** native SIGSEGV after “BrrrNewsApp composition started”.
+- **Source-verified later hardening:** CurrentLens main added local JVM crash diagnostics/recovery in commit 2475970123a2a2fb0e05be25d1d9a45061186c73; defensive preference/cache reads; and reduced repeated GPU luminance sampling.
+- **Evidence missing:** exact native tombstone/backtrace and confirmed causal component.
+- **Lesson:** avoid JNI/NDK and experimental native rendering initially; isolate Glass; retain solid fallback; test on handset. Kotlin uncaught-exception handler does not reliably catch native SIGSEGV.
+- **Player fix:** not applicable; no application code yet.
+
+### H-002 — Live blur varies by Android OEM/device
+- **Status:** Known cross-device risk, not yet tested in Player.
+- **Source:** user's brrrBoard/FrostKeys README documents OEM/hardware limits and crash/rendering risks on unsupported blur paths.
+- **Lesson:** opaque/frosted fallback, no required cross-window blur, handset validation before release.
+- **Player fix:** not applicable; no Glass code yet.
+
+## Design-time risks
+
+### R-011 — Glass Lab dock can appear detached or visually weak
+- **Status:** User-reported on an older installed build. Current code has the documented brrMusic-derived edge/pill/shadow, dock collapse and reduced-opacity Glass treatment; current Android UI tests and screenshots pass. OPPO appearance remains unverified.
+- **Evidence:** The user reported a floating/broken bottom dock in the Glass Lab. CI #308's synthetic screenshot places the dock above Android gesture navigation; instrumentation also exercises dock bounds, selection and scroll-collapse. Emulator layout cannot prove Reno10 placement or premium visual quality.
+- **Mitigation:** Keep dock anchors inset-aware, expose its selected state, preserve an opaque effects-off fallback and avoid a full-screen fade that masks the dock. The earlier 176dp fade was removed; scroll content reserves clearance and continues to scroll above the dock.
+- **Next:** Include the real library dock in the final signed APK test. Revisit only if the user provides current Reno10 evidence; no device appearance claim is made.
+
+
+### R-010 — Persisted subtitle sibling identity can become stale
+- **Status:** Mitigated; CI #132 / 44911456180 passed the external subtitle integration test.
+- **Risk:** A document may be moved, renamed or replaced after the offline scan, and stale parent IDs alone must not make it eligible for playback.
+- **Mitigation:** Playback revalidates the video and each exact subtitle ID/name through a fresh bounded immediate-child SAF listing under the recorded parent. Missing provider access drops sidecars while preserving video playback. Synthetic Android tests exercise external SRT decoding; actual OEM behavior remains unverified.
+
+
+### R-001 — Haze 2.1.0 toolchain alignment
+- **Status:** Closed; obsolete dependency removed from the project.
+- **Risk:** This belonged to the prior Haze experiment. Production now uses the pinned brrMusic-derived renderer; do not reintroduce Haze without a fresh compatibility and performance review.
+- **Mitigation:** Dependency/renderer provenance and notices are in `docs/GLASS_ENGINE_REVIEW.md` and `THIRD_PARTY_NOTICES.md`.
+
+### R-002 — SAF may expose cloud/network providers
+- **Status:** Open.
+- **Risk:** ACTION_OPEN_DOCUMENT_TREE can show more than local storage providers; selected URI alone does not prove local storage.
+- **Mitigation:** default-deny unknown authorities, test OPPO provider, reject known cloud/network providers, never transmit URI or source content.
+
+### R-003 — TMDB client credential in a public APK
+- **Status:** Rejected by D-039; no provider or credential is permitted.
+- **Risk:** Historical; production must stay offline-only and omit network permission. No shared key, user-managed key or metadata request is allowed under the current product decision.
+- **Mitigation:** Removed provider code/settings/tables and enforce the merged-manifest network boundary in CI and release verification.
+
+### R-004 — Metadata false positives/remakes
+- **Status:** Open.
+- **Risk:** same-title remakes, languages, alternate names, anime and poorly named episodes.
+- **Mitigation:** confidence scoring, year/type context, user confirmation and persistent manual override.
+
+### R-005 — Glass GPU cost and scroll jank
+- **Status:** Open.
+- **Risk:** backdrop capture, blur, lens and many concurrent surfaces can cause jank/memory spikes.
+- **Mitigation:** Glass only on functional chrome; benchmark; avoid per-frame pixel sampling; retain fallback.
+
+### R-006 — Flux GPL-3.0-or-later obligations
+- **Status:** Open until source reuse decision.
+- **Risk:** copying Flux app code creates copyleft obligations for distributed derivatives.
+- **Mitigation:** build independently using compatible libraries/architectural ideas, or adopt Flux with full GPL compliance/notices. Do not copy code before reviewing licences.
+
+### R-008 — Local playback engine compatibility and licensing
+- **Status:** Open; evaluation required before adding a playback dependency.
+- **Risk:** no Android engine can universally guarantee every container/codec combination; decoder availability varies by handset and OS. A native engine changes APK/ABI size, performance, crash surface and licence obligations.
+- **Mitigation:** evaluate AndroidX Media3 against a representative local test corpus first; evaluate LibVLC only if Media3 gaps are material. Record exact container/codec/audio/subtitle results and target-device outcomes. Never infer support from extension or claim universal compatibility.
+
+### R-009 — External subtitle provider privacy and availability
+- **Status:** Out of scope under D-039; no online subtitle provider may be added without a new explicit privacy decision.
+- **Risk:** Historical; transmitting normalized identifiers still counts as online metadata activity and can produce misleading matches.
+- **Mitigation:** Use embedded tracks and same-tree local sidecars only; keep captions in app memory/private UI state and never write to original media.
+
+### H-005 — Folder setup launcher imported rememberSaveable from the wrong package
+- **Status:** Fixed and regression verified.
+- **First observed:** 2026-11-14, workflow run 43569596301.
+- **Affected file:** app/src/main/java/com/batmancpu/player/MainActivity.kt.
+- **Expected:** launcher route state compiles and preserves the developer Glass Lab route across configuration changes.
+- **Actual:** Kotlin compiler reported unresolved reference rememberSaveable.
+- **Root cause confidence:** high; it is declared by androidx.compose.runtime.saveable, not androidx.compose.runtime.
+- **Fix:** correct the import; no dependency or runtime behaviour change.
+- **Regression verification:** workflow run 43569710969 succeeded: https://github.com/Batmancpu/Player/actions/runs/43569710969. The subsequent documentation handoff run 43569752178 also succeeded.
+
+## New issue template
+- **ID / title:**
+- **Status:** Open / Investigating / Fixed / Won't fix
+- **First observed:**
+- **App version / commit / workflow:**
+- **Device / OS:**
+- **Severity and impact:**
+- **Expected behaviour:**
+- **Actual behaviour:**
+- **Reproduction steps:**
+- **Logs/evidence:**
+- **Root cause and confidence:**
+- **Fix commit:**
+- **Regression test:**
+- **Verification result:**
+- **Remaining risk:**
+
+Do not erase a failure after a fix. Mark fixed and link the corrective commit.
+
+### H-003 — CI SDK platform package identifier was invalid
+- **Status:** Fixed and regression verified.
+- **First observed:** 2026-11-14, CI run 1 (https://github.com/Batmancpu/Player/actions/runs/43560806966).
+- **Regression verification:** CI run 2 succeeded (https://github.com/Batmancpu/Player/actions/runs/43560868703); Android 37.0 SDK installation and Gradle APK assembly both passed.
+- **Affected component:** .github/workflows/ci.yml, Android SDK installation.
+- **Expected:** SDK manager installs Android API 37 platform.
+- **Actual:** sdkmanager failed with "Failed to find package 'platforms;android-37'" before Gradle ran.
+- **Root cause:** CI used the platform package name without the channel's `.0` suffix.
+- **Fix:** use `platforms;android-37.0`; retain `build-tools;37.0.0`.
+- **Regression test:** following CI run must install the platform and proceed to Gradle; record result in DEVELOPMENT_LOG.md.
+
+
+### R-007 — Apple SF Symbols glyph licence
+- **Status:** Closed by design decision.
+- **Finding:** The SF Symbols Compose repository uses MIT for its generator/source, but explicitly says the actual SF glyph artwork/data are Apple's property and subject to Apple's SF Symbols license. That license restricts use to Apple platforms.
+- **Mitigation:** Do not bundle Apple glyph artwork or SF font files in Android. Use an original or permissively licensed icon set with consistent optical sizing, weight, and animation. The app may be Apple-inspired without reproducing proprietary glyphs.
+
+
+### H-004 — Haze Glass shape API requires RoundedCornerShape
+- **Status:** Fixed and regression verified.
+- **First observed:** 2026-11-14, CI run 12 (https://github.com/Batmancpu/Player/actions/runs/43563048500).
+- **Regression verification:** CI run 13 succeeded (https://github.com/Batmancpu/Player/actions/runs/43563224306); Haze helper compiled and APK upload passed.
+- **Affected file:** app/src/main/java/com/batmancpu/player/ui/glass/PlayerGlass.kt.
+- **Expected:** shared helper accepts a compatible shape and compiles.
+- **Actual:** Kotlin error at line 47: Haze GlassStyle.shape expected RoundedCornerShape, but helper parameter was CornerBasedShape.
+- **Root cause confidence:** high; compiler output explicitly reports the type mismatch.
+- **Fix:** narrow the helper argument to RoundedCornerShape. More complex/custom shapes can be added only if the Haze public API supports them.
+- **Regression test:** next CI run must compile PlayerGlass and complete the debug APK task.
+
+
+### H-006 — First committed Termux signing helper had over-escaped shell sequences
+- **Status:** Closed; helper removed because the user requested a no-Termux workflow. The corrected helper passed CI run 27 before removal.
+- **First observed:** 2026-11-14, during post-commit source review of `df9d62c2ea03fa9fb8da731fc33a9508a7028c94`.
+- **Affected file:** `scripts/generate-release-keystore.sh`.
+- **Expected:** Bash line continuations keep keytool options in one command; printf format strings produce normal newlines.
+- **Actual:** The initial committed text contained doubled backslashes before line breaks and doubled escapes in printf formats. That would split keytool options into separate shell commands and print literal escape sequences.
+- **Root cause confidence:** high; direct inspection of the committed file exposed the exact over-escaping.
+- **Exposure:** The helper was not run on a device; no keystore was generated and no secret was exposed. The defect was caught before use.
+- **Fix:** Replace the script with correctly escaped shell source, add a CI `bash -n` step, and run `bash -n` against the exact corrected file.
+- **Regression verification:** local `bash -n` and GitHub Actions run 28 (`43573474031`) passed. Helper was not run on the user's phone and is no longer part of the project.
+
+
+### H-007 — CI referenced Termux helper after its deletion
+- **Status:** Fixed and regression verified.
+- **First observed:** 2026-11-14, workflow run 29, ID `43574064538`.
+- **Affected file:** `.github/workflows/ci.yml` during the intermediate commit where `scripts/generate-release-keystore.sh` had already been deleted.
+- **Expected:** Removing the unused Termux helper should leave CI independent of that script.
+- **Actual:** Workflow still invoked `bash -n scripts/generate-release-keystore.sh`; GitHub Actions reported `No such file or directory` and exited 127 before Gradle setup.
+- **Root cause confidence:** high; job log confirms the missing path.
+- **Fix:** Remove the obsolete syntax-validation step from the workflow in the next commit.
+- **Regression verification:** workflow run 30 (`43574233803`) passed unit tests, debug APK assembly and artifact upload. Release signing remained skipped because secrets were absent.
+
+### H-008 — Incomplete SAF cursor could replace a complete offline library
+- First observed: source audit 2026-11-14 at acb9829; affects signed v0.1.51/v0.1.53 source. No actual OPPO data-loss report.
+- Severity: high cached-library correctness risk; originals are not modified.
+- Reproduction: a child-directory cursor returns some rows plus EXTRA_LOADING=true or EXTRA_ERROR, or omits mandatory ID/name/MIME. Previously scan could return success and Room removeStale could drop omitted records.
+- Root cause confidence: high from source; Android cursor reproduction still requires instrumentation. Existing tests exercised thrown exceptions, not successful partial cursors.
+- Fix: explicit TreeListing completion flags; throw sanitized IOException for incomplete status/invalid mandatory cursor fields. Existing saveSuccessfulScan call remains reachable only on success.
+- Regression: JVM tests reject loading/error listings after earlier valid rows, avoid further descent/reconciliation and accept a genuinely empty complete directory. Adapter cursor/Room integration tests remain pending.
+- Status: implemented, PR CI pending; not device-verified. See docs/PHASE1_AUDIT.md for remaining independent defects.
+
+
+
+### H-009 — Cached load / scan / folder-selection ordering
+- Status: open; source-confirmed at acb9829, affects v0.1.51/v0.1.53. No OPPO reproduction. Old load may replace newer scan display; scan cancellation is not joined during switching. Root-cause confidence high from independent composable jobs/shared state.
+- Fix pending: lifecycle-owned serialized state. Regression needed: delayed load followed by scan; A→B→A; rotation/background. See docs/PHASE1_AUDIT.md item 2.
+
+### H-010 — Grant restoration/replacement recovery gaps
+- Status: open; source-confirmed at acb9829, affects v0.1.51/v0.1.53. No OPPO reproduction. Stored grant is mistaken for accessible root; ignored release failure/process interruption can retain additional grants. Confidence high from source; actual OEM failure behavior unverified.
+- Fix pending: explicit root validation/reconnect and reconcile grant ownership. Regression needed: unavailable/deleted root, revoked grant, failed release, process death between take/persist. See audit item 3.
+
+### H-011 — Unbounded traversal and blocking-provider cancellation
+- Status: open; source-confirmed at acb9829, affects v0.1.51/v0.1.53. No OPPO ANR/OOM report. Entire child cursors and queue are unbounded; query lacks CancellationSignal and row loop lacks cooperative cancellation. Confidence high from source.
+- Fix pending: query cancellation/budgets with explicit incomplete error preserving cached rows. Regression needed: blocked query, huge cursor, cycles/deep/wide trees, cancellation after partial rows. Existing cancellation test only exercises a suspending callback.
+
+### H-008 verification update
+- PR #1 functional commit 9557723 merged as 79ee09d. Unit/debug CI 43612121975 passed. Android cursor/Room integration and handset evidence remain pending; complete-listing guard is source/build/JVM verified only.
+
+### H-009 implementation update — 2026-11-14
+- Status: implemented, PR CI pending; no OPPO reproduction/acceptance claimed. Retained lifecycle owner plus generation checks and serialized operations prevent old load/scan/finalizer from publishing into new state; cache restoration blocks scan start.
+- A second source-confirmed switching race was found: picker-local forgetTree could run after A→B→A and delete reselected A. Cleanup now belongs to serialized transactional tree activation, not a detached picker coroutine.
+- Regression scenarios implemented in LibrarySessionTest (six cases); Android recreation, Room cancellation/reconciliation and actual grant/provider checks remain pending. H-010 grant acquisition/release/process-death behavior is not resolved by this change.
+
+H-009 regression verification: functional commit 17e46a8 merged via PR #2 as 10dab08; PR CI 43613459732 and main signed CI 43613651152 passed. Marked fixed at source/JVM/build level; actual Android recreation/Room/provider acceptance still pending. H-010/H-011 remain open.
+
+### H-010 implementation update — 2026-11-14
+Serialized FolderAccessManager/AndroidFolderAccessStore now probe actual root availability, persist selection before release, strip writes, clean abandoned grants and refuse activation after cleanup failure. Retained ViewModel owns picker/restoration with stale-completion guard. Nine fake-store regressions added; PR CI pending, OPPO grant/cursor behavior unverified. Next regression layer is Android cursor/Room instrumentation.
+
+### H-011 implementation update — 2026-11-14
+SAF root/child query CancellationSignal and per-row checks added, cursor lifecycle scoped to helper. Explicit row/directory/depth/width budgets throw before reconciliation. Out-of-tree/invalid rows now fail complete scan instead of producing misleading partial success. Added pure budget/cycle regression tests; CI and Android cursor verification pending. isChildDocument binder calls cannot be forcibly cancelled with this API; actual provider behavior remains device-dependent.
+
+### H-012 — Numeric titles and multi-episode parser ambiguity
+- Source-confirmed at 30ea20f; affects prior test releases. Leading year-like titles could become empty; multi-episode names could become movies or one episode. No OPPO report. Fix uses trailing nonleading year and explicitly leaves multi-episode fixtures unrecognized. Source regressions added; CI pending.
+
+### Phase 1 verification follow-up — 2026-11-14
+H-010 fixed at fake/JVM/source level (CI 43614796902); H-011 bounded scan/cursor helper fixed at JVM/build level (CI 43615085618). Android integration CI 43615935921 passed all 9 synthetic cases, including real cursor cancellation/close and launcher recreation. H-012 parser and plain UI/session state regressions passed CI 43616107190. Actual OPPO external-storage provider, permission recovery, media isolation and performance remain unverified until phone report.
+
+### H-013 — Release backup verifier assumed one aapt2 display format
+- First observed: publication workflow 43617409651 (#78), script backup assertion. No new APK was published. App source and merged debug-manifest Android test retain backup disabled; production representation is under verification.
+- Root-cause confidence: format mismatch likely from narrow regex, exact attribute value pending corrected gate output. No signing/app identity change.
+- Fix: recognize only known semantic false representations, log sanitized attribute value, reject true/unknown. Three full-script regression groups pass locally including forbidden network/debug-provider/stale-version checks; CI/publication pending.
+
+### H-013 verified resolution and candidate availability — 2026-11-14
+Publication run 43618442469 passed all gates and published v0.1.79. Actual release aapt2 text is `false`; the original typed-hex-only regex caused #78’s failure. Full-script regression fixtures and actual built-APK assertion now pass without weakening rejection of true/unknown backup. No backup-on defect existed in Player. Source/JVM/Android synthetic tests pass; real OPPO provider/phone acceptance remains pending.
+
+### H-014 — Traversal and index mapping can resume on UI thread
+- First observed: 2026-11-15 source audit at fb78659; affects v0.1.79 code path. No actual OPPO reproduction or measured timing. Potential large-library UI blocking and delayed mapping cancellation.
+- Root-cause confidence high from coroutine boundaries: VM main scope invokes scanner and index callbacks; query/DAO suspend dispatch does not automatically move subsequent traversal/parsing/mapping off caller thread.
+- Fix: whole scan and index entry-point IO dispatch, per-record cancellation checks. No source media write, schema, permission or signing change.
+- Regression: Android main-caller 1,000-item save/activation/load then 100-item reconciliation; existing preservation/rollback/cancellation cases. CI pending; exact frame/memory/thermal outcomes require actual OPPO traces. Unreleased main; v0.1.79 remains current candidate.
+
+H-014 verification: 57e4539 passed full main CI 43667022100, including 10 Android integration cases and signed-build/privacy/certificate checks. Fixed at source/build/functional-test level; unreleased, still present in the older v0.1.79 code path. Actual phone timing/impact is unmeasured.
+
+### H-015 — User-reported broken Glass Lab dock
+- v0.1.79 on OPPO CPH2531: user describes bottom navigation broken/floating in air. Exact pixel defect/renderer cause unverified (no screenshot). Source uses four fixed-width independent clear Glass surfaces merged in a container. Replace with coherent bounded single-surface dock, verify layouts/screenshots/fallback; no claim that library engine itself is proven defective.
+### H-016 — Scan cancellation/rescan feedback is insufficient
+- v0.1.79 user sees no clear effect after cancel. Very short scans can already be complete; current inline state is easy to miss. Keep safe completed-snapshot behavior and add explicit action feedback distinguishing cancelled versus already completed. No source deletion control is wanted.
+
+### H-017 — New fixture generation assumed FFmpeg on hosted runner
+- CI #85 / 43676678448: ubuntu-26.04 image has no ffmpeg, exit127 in fixture generation before any Gradle/test execution. Exact log confirms tooling absence, not a video playback result. Corrective workflow explicitly installs the distribution package when absent, then generates the owned synthetic test asset. No production dependency/source-media access change; full gate pending.
+
+### H-018 — Media3 builder rejects NO_OP bandwidth meter
+- Unpublished preview source 3c62a71/14b0b0b; Android15 first-frame test in CI43676928900 threw IllegalArgumentException at ExoPlayer.Builder.setBandwidthMeter line708. Exact1.11.1 source explicitly disallows the NO_OP singleton. Caught before signed publication; v0.1.79 unaffected.
+- Fixed with a positive fixed local-track bandwidth estimate implementation, no connectivity/transfer monitoring. The generic default meter was rejected as a solution because its constructor registers NetworkTypeObserver. No network/media source expansion or permission added. Actual first-frame test remains the regression gate; 14 other Android cases passed.
+
+### H-019 — Passing UI tests lost screenshots during connected-test teardown
+- CI86 UI cases passed but post-test adb pull had no app external directory. Package-owned external output is removed with AGP connected-test uninstall; no retained screenshots existed to inspect. Test-only UiAutomation shell now captures owned synthetic screens in a shell-owned Download subfolder; CI pulls that path. No production filesystem permission, media write or test fixture in release. Image retrieval/inspection pending.
+
+H-017/H-018 verification: explicit FFmpeg fixture setup and supported fixed local estimate passed full CI #87 / 43677324287. All15 Android cases include actual first-frame decode/seek, deny/ungranted playback, resume isolation and existing SAF/Room tests; JVM and signed manifest/certificate gates passed. H-019 image retention still awaiting CI88 artifact inspection; H-015 actual OPPO appearance remains pending.
+
+H-019 image retention verified in CI88 Android job: all5 PNGs retrieved and visually inspected (owned synthetic catalogue/search/details/Glass on/off). Found narrow320dp single-column/clipped-filter and bright-dock contrast defects despite bounds tests passing. Catalogue cell threshold/filter allocation and deterministic dock text scrim corrected; source screenshot regression strengthened, new image inspection pending. H-015 remains physically unverified on OPPO.
+
+### H-020 — Search UI test did not await asynchronous accessibility edit
+- CI89 second movie is now visible in corrected two-column layout. The absence assertion ran before Compose/accessibility reflected ACTION_SET_TEXT, producing a stale-node failure; old one-column fixture could falsely pass because that movie was offscreen. Fix waits up to10s for actual nonmatching-title disappearance before checking search/details/play. No blanket sleep, retrying a failed workflow or dropping assertions; application search code unchanged. Follow-up CI pending.
+
+
+### H-020 resolution — 2026-11-15
+CI90 / 43678768709 passed the full Android15 integration suite including the corrected asynchronous catalogue-search case, after waiting up to10 seconds for the nonmatching visible title to disappear. Correct-title, details and play-identity assertions remain enabled. Root cause and test-only fix are confirmed; no application behavior change was needed. No OPPO UI result is inferred.
+
+
+### H-021 — Room migration helper crashes before migration execution
+- **Status: resolved and fully verified in CI #97.**
+- First observed: CI #95 / 43734224640, Android 15 instrumentation, commit 76330c96. The new migration case failed in `androidx.room.migration.bundle.SchemaBundle.deserialize` with `AbstractMethodError` for `GeneratedSerializer.typeParametersSerializers()` while `MigrationTestHelper.createDatabase` read the v1 schema. It failed before SQL; 13/17 tests completed with this one failure.
+- Root-cause confidence: high that this was a binary incompatibility between Room schema-serializer bytecode and Android-test kotlinx.serialization runtime; exact resolved runtime versions were not printed.
+- Correction: remove the test-only Room helper dependency. Load the exact committed v1 JSON, use Room-generated CREATE/setup SQL and identity hash to build a version-1 database, then open it through production Room with `MIGRATION_1_2`. The production migration and DAO operations passed in CI #96.
+- Regression evidence: CI #96 Android 15 XML contains 17 tests, zero failures/errors/skips, including `v1MediaSurvivesAndManualOverrideTableWorksAfterMigration`. This resolves the earlier harness failure; the overall workflow was still red at the separate schema-export gate. No APK release, device acceptance or performance result.
+
+### H-022 — Room schema JSON side effect was absent after Gradle task cache restore
+- **Status: resolved in CI #97 / run 43737778787.**
+- First observed: CI #96 / run 43735914768, verify job 132880042081. Android 15 instrumentation succeeded with 17/17 tests. Verify logs show `:app:kspDebugKotlin FROM-CACHE`; the validator found only tracked `1.json` and no generated `2.json`. Unit/build/test-APK tasks passed; the schema gate prevented downstream signed APK and privacy/certificate checks from running.
+- Cause: Room writes schema JSON as a KSP side effect outside the task outputs restored by the Gradle cache, so a cache hit did not put the file in the verify workspace.
+- Correction: force `:app:kspDebugKotlin` execution with Gradle `--rerun-tasks` immediately before schema verification. CI #97 reran KSP, generated both snapshots, passed schema validation, and completed signed APK, production manifest privacy/identity and permanent-certificate gates. The Android 15 XML reports 17 tests with zero failures/errors/skips.
+- Artifact review: v1 remains byte-identical at SHA-256 `820f2e814c9fcc3780be7c4bf6a1cbcb2498d52d1f92a0439b58aef11c9d6d04`; v2 is exactly generated at SHA-256 `6d2a1dd422834f5cadf3e6c4292aed393bf2a784adc3cef1108ba9975c0bd4fe`, with only the intended composite-key `manual_tmdb_matches` entity. The v2 file is committed in main.
+- No app runtime behavior, database migration semantics, permission, network access, signing key or user release changed. VersionCode 97 is a CI-only signed artifact, not a Release. No OPPO acceptance or handset performance result.
+
+
+### H-023 — Android app data can transfer despite allowBackup=false on some OEMs
+- **Status:** Configured Android modes fixed and CI-verified; actual OEM backup/restore behavior remains untested.
+- **Evidence:** Android's official Auto Backup documentation (https://developer.android.com/identity/data/autobackup) states that some Android 12+ manufacturers may allow D2D transfer even with `allowBackup=false`; when a backup mode has no rule section, all app data is enabled by default.
+- **Correction in this commit:** preserve `allowBackup=false`; add legacy `fullBackupContent` exclusions and Android 12+ `dataExtractionRules` exclusions for all nine documented domains under both cloud-backup and device-transfer. Add XML/manifest tests and make the release APK checker require both attached resources.
+- **Regression evidence:** seven focused Python tests passed locally. CI #99 / 43740997631 passed all 17 Android 15 integration tests, the full Python script suite, debug/release builds, schema validation, compiled manifest check (`allowBackup=false`, both rules referenced, no unexpected permissions/debug provider), APK signature and pinned permanent certificate. VersionCode99 APK SHA-256 `29f3945c4c8aa5e1501e90a3f05ad5de7685d7acc543821bb3fc74e57f9296fb` is CI-only; release publishing was skipped. No app runtime, permission, network, schema or signing identity changed.
+- **Remaining limit:** Android 16 QPR2 cross-platform transfer needs real iOS bundle ID/Team ID/content version. There is no iOS Player target; that mode is not claimed as excluded and no placeholder IDs are used.
+- **Next:** keep actual OEM transfer behavior unverified. Continue independent privacy work on explicit opt-in/destinations; do not add persistent credentials or HTTP until their design/tests pass.
+
+
+## H-024 — Room v3 schema and offline metadata reconciliation
+- **Status:** Resolved for schema/migration/cache behavior in CI; provider behavior and OPPO acceptance remain unverified.
+- **Change:** Room v3 adds provider metadata keyed by TMDB ID/type and keeps local SAF document matches separate. The v2-to-v3 migration is explicit; cache visibility requires a user-confirmed binding; stale associations are removed after a successful rescan.
+- **Evidence:** CI #102 / 44888106152 passed 20/20 Android 15 tests, including v1-to-v3 migration, unknown document rejection, unsafe image-path rejection and stale metadata cleanup. CI validated and uploaded v1/v2/v3; the exact generated v3 JSON is committed (SHA-256 a48bab777b7dcad1f02f0e61a1a936b95f91eca61265a1ede03d7cccbc4450db).
+- **Remaining limit:** No live TMDB request or OPPO test is part of this persistence change.
+
+
+## H-025 — No explicit way to remove a selected folder
+- **Status:** Implementation on main; CI #104 manager/build/schema checks passed. Resume/UI coverage is pending CI #105.
+- **User impact:** Changing the selected tree existed, but there was no clear action to remove the library and revoke its persisted access while leaving the original media in place.
+- **Change:** Added a confirmation dialog in Library settings, removal of only Room data, resume checkpoints and saved SAF access, non-cancellable grant reconciliation and retry feedback. Source media are not written or deleted.
+- **Next:** Verify unit/Android CI, then include “remove from Player without deleting originals; reconnect and rescan” in the final OPPO checklist.
+
+
+## 2026-11-21 — bounded Android UI test wait
+Issue: Android 15 PreviewUiAndroidTest intermittently stalled inside Instrumentation.waitForIdleSync during a modal transition; failure cascaded to next test, while identical-source retry passed. Fix: test helper polls accessibility state at 50–100 ms with explicit deadlines; callback checks are bounded. CI verification pending. This changes test synchronization, not production runtime behavior.
+
+
+## 2026-11-21 — H-024: subtitle language suffix can erase simple title
+
+**Symptoms:** `LocalSubtitleMatcherTest.capsSubtitleCandidates` failed when matching `Film.en.srt` to `Film.mp4`; complex-title language/forced tests and same-parent scanner integration passed. Reproduced by CI #128 / 44907892171 unit run.
+
+**Root cause:** `Locale.getAvailableLocales()` includes the root locale; its empty ISO3 language value could enter the three-letter language suffix set. After correctly stripping `.en`, the next matcher iteration treated an empty suffix as a language token and erased the one-component title stem. Root cause confidence: high, based on the suffix loop and root-locale value semantics.
+
+**Fix/regression:** Exclude blank ISO3 values and require a nonblank language token before stripping. Added a direct simple-title `Film.en.srt` regression plus the existing result-cap test with valid matching candidates. Verification pending CI; no device test. No source files/media are touched.
+
+
+### R-012 — Immersive system bars vary by OEM
+- **Status:** Android 15 implementation/tests pass in CI #138; actual OPPO behavior remains unverified.
+- **Change:** Local playback exposes an explicit reversible system-bar toggle and restores bars on exit/composition disposal.
+- **Verification:** CI #138 passed the synthetic enter/exit accessibility state test and all app gates.
+- **Next:** Verify real Android 15 and OPPO window behavior with the single integrated APK; measure whether controls/system bars conflict with video surfaces.
+
+
+### R-013 — Persistent player header obscures video
+- **Status:** Product fix added; CI pending. Actual OPPO behavior remains unverified.
+- **Evidence:** CI #151 / 44931701605 received Media3 isPlaying=true but the Compose header remained visible beyond the 2.5-second controller timeout.
+- **Change:** Add a Compose-owned timeout aligned with PlayerView that explicitly hides both controller and title/track header while playing. Pause retains controls; tap/reveal and fullscreen action restart timeout.
+- **Verification:** CI pending. Earlier CI #149 passed a 45-test suite before this repeatable active-playback report; #151 failed the auto-hide assertion. No APK.
+- **Next:** verify active playback hide, tap restore, pause behavior and full test suite; later verify controller/subtitle layout on OPPO.
+
+
+### R-014 — Auto-hide integration test tapped conditionally
+- **Status:** Test correction committed; CI rerun pending.
+- **Evidence:** CI #145 / 44920952692 had 42/43 Android 15 tests pass; the failing assertion was the final fullscreen exit-label reappearance check.
+- **Root cause:** The test skipped its video tap if the label was already visible, then waited up to three seconds while the expected 2.5-second timeout hid it.
+- **Fix:** Wait for title/header auto-hide after the fullscreen action, then tap the video and verify the exit label reappears. No product playback behavior changed.
+- **Next:** Confirm CI green and continue integrated player/catalogue work. No interim APK.
+
+
+### R-015 — Synthetic metadata details test isolation timeout
+- **Status:** Under investigation; observed once in CI #146 / 44922204439.
+- **Evidence:** `titleMetadataSearchIsManualAndMatchRequiresASecondConfirmation` timed out locating synthetic UI. Failure snapshot showed the active window in the connected one-video library rather than the synthetic test details sheet.
+- **Possible causes:** transient Activity/Compose test setup race or test isolation failure; no product cause established yet.
+- **Next:** rerun and compare active-window snapshot. Do not change metadata production code without reproducible evidence.
+
+
+### R-016 — Subtitle viewport follows video resize frame
+- **Status:** Addressed in source; CI pending; OPPO visual verification unperformed.
+- **Evidence:** Pinned Media3 1.11.1 default `exo_player_view.xml` placed `SubtitleView` inside `AspectRatioFrameLayout` (`exo_content_frame`), so the subtitle viewport shared resize/crop geometry.
+- **Fix:** App's Apache-2.0 layout adaptation moves SubtitleView to a sibling spanning PlayerView; accessible Fit/Fill/Zoom controls target the video frame. Automated test checks sibling hierarchy.
+- **Next:** verify CI, screenshots and later OPPO cue position/legibility. Revalidate layout contract on Media3 upgrade.
+
+
+### R-017 — Player integration test races fullscreen overlay semantics
+- **Status:** Test timing expectation removed; CI #148 includes product subtitle/zoom changes, next corrected full-suite rerun pending.
+- **Evidence:** CI #147 / 44923019327 passed 42/43. The final exit-label lookup failed after the player action changed fullscreen state; #146 showed a related visibility-timer race. The independent UI test verifies enter/exit accessible labels and reversible state.
+- **Fix:** Keep the player integration focused on video auto-hide/reveal, action activation and state callback; do not perform a second accessibility-tree lookup across the controller timer.
+- **Next:** Require green complete CI; do not infer a product defect from this synthetic tree race.
+
+
+### R-018 — Synthetic player fixture may end before auto-hide assertion
+- **Status:** Mitigation added; CI pending.
+- **Evidence:** CI #148 / 44923450336 passed 44/45 tests; only the player header auto-hide assertion failed. The workflow fixture lasted ten seconds and test startup can vary under emulator load.
+- **Mitigation:** Extend test-only fixture to 30 seconds so media cannot reach EOS during the controller timing assertion. Restored Media3 buffering/error placeholders in the custom layout.
+- **Next:** Validate in full Android 15 CI; do not claim OPPO behavior from synthetic playback.
+
+
+### R-018 — Synthetic auto-hide assertion ran before active playback
+- **Status:** Test synchronization added; CI pending.
+- **Evidence:** CI #150 / 44924204549 failed the auto-hide assertion; #149 passed the same 45-test app source. Extending the fixture to 30 seconds did not resolve the variability.
+- **Root cause:** The test did not establish that Media3 had left idle/buffering before expecting the controller to auto-hide; PlayerView may intentionally keep controls visible in idle/non-playing states.
+- **Fix:** Wait on the screen's optional internal isPlaying callback before measuring controller hide. The production callback defaults to no-op.
+- **Next:** Validate all CI gates; if failure repeats after confirmed playback, investigate the actual PlayerView listener path.
+
+
+### R-019 — Series detail sheet exposed release filenames as episode titles
+- **Status:** Improved in source; CI pending.
+- **Risk:** Raw codec/release suffixes made the episode list difficult to scan and provided no season hierarchy. The parser currently does not infer episode title text.
+- **Fix:** Group existing parsed episode records by season and show zero-padded season/episode labels; retain original document identity for playback. No external metadata request is made.
+- **Next:** Verify Android UI and accessibility in CI; later integrate episode titles only from confirmed metadata without guessing.
+
+
+### R-013 — Persistent player header obscures video (interaction refinement)
+- **Status:** Explicit timeout added; CI pending for interaction resets.
+- **Change:** Reset the 2.5-second header/controller timer after seeks, track changes, resize mode changes and fullscreen action. Paused playback retains controls.
+- **Verification:** CI #152's 46/46 suite passed before the interaction-reset change; CI #153 tests the explicit timer.
+- **Next:** Verify all interaction paths, then continue integrated player work.
+
+
+### R-020 — Format compatibility on OPPO remains unmeasured
+- **Status:** Open; no claim of universal format support.
+- **Evidence:** Media3 supports common containers but uses Android platform decoders by default; official docs state sample format support is device dependent. LibVLC is a viable broader candidate but adds native engine and LGPL obligations.
+- **Next:** Create a local representative corpus including container, video codec/profile, audio codec, subtitle format and resolution; exercise the final signed app on OPPO and record decoder errors. Only run LibVLC comparison if material gaps appear. Preserve local-only SAF access and measure APK/memory/battery/thermal before adoption.
+
+
+### R-022 — Flat default grid lacked cinematic collection hierarchy
+- **Status:** Improved in source; CI pending.
+- **Change:** Default catalogue displays separate Movies and TV Shows horizontal shelves. Search and explicit type filters keep the adaptive grid.
+- **Constraints:** No change to local-only indexing, cached artwork, network behavior or selected-document identity.
+- **Next:** Verify shelf scrolling/selection/search and synthetic screenshots across phone widths.
+
+
+## H-026 — Synthetic Compose instrumentation can race MainActivity startup
+- **Status:** Regression guard added; CI verification pending.
+- **Evidence:** CI #155 had a metadata interaction failure whose active accessibility window contained the actual MainActivity library (including a persisted Aurora title) while the test expected synthetic content. A second failure in the same run clicked a season episode after scrolling only its header.
+- **Root-cause confidence:** High that MainActivity lifecycle/startup can race synthetic `setContent`; the exact interleaving was intermittent. The episode row failure is consistent with independent list scrolling.
+- **Fix:** UI tests now launch a debug-only, empty Compose host activity. The season test reveals the exact selected episode before click.
+- **Regression coverage:** Existing metadata synthetic interaction and indexed season-episode playback tests. CI pending.
+
+
+## H-027 — One fullscreen test retained the production activity reference
+- **Status:** Corrected; full CI verification pending.
+- **Evidence:** CI #157 failed Android-test Kotlin compilation at `LocalPlaybackAndroidTest.kt:136` with an unresolved `MainActivity` reference after the host refactor removed that import.
+- **Root cause:** The test-host substitution did not match this line because its long one-line Intent expression differed from the other references.
+- **Fix:** The fullscreen controller integration now launches the debug-only `PreviewTestActivity`.
+- **Regression coverage:** CI #158 must compile and execute the Android 15 integration suite.
+
+
+## H-028 — Debug test host edit removed synthetic SAF fixture provider
+- **Status:** Restored; CI verification pending.
+- **Evidence:** CI #158 Android test report: five failures were consistent with a provider returning null cursors or a missing playback file. Comparing manifests at `11faca5` and `62dbc67` confirmed that adding PreviewTestActivity replaced (rather than extended) the existing debug manifest and removed SyntheticSafProvider registration.
+- **Root cause confidence:** Confirmed from the manifest diff and exact error behavior.
+- **Fix:** Restore the non-exported synthetic provider declaration alongside the debug-only test activity. Both remain in `src/debug` and are absent from release.
+- **Regression coverage:** All player fixture and SAF cursor tests in CI #160.
+
+## H-029 — Season details test can swipe-dismiss its modal while seeking an off-screen episode
+- **Status:** Changed to accessibility scrolling; CI verification pending.
+- **Evidence:** CI #158 diagnostics showed the series details modal was no longer present after repeated shell swipe gestures, so the test searched the underlying library window.
+- **Root-cause confidence:** Medium; gesture coordinates could hit the sheet's dismiss area rather than its nested lazy list.
+- **Fix:** Scroll the smallest accessibility node that advertises ACTION_SCROLL_FORWARD; include scrollable state in failure snapshots.
+- **Regression coverage:** Season/episode indexed-play test and metadata confirmation-sheet tests in CI #160.
+
+
+## H-030 — Nested detail sheets do not expose an accessibility scroll action in CI
+- **Status:** Test interaction correction pending verification.
+- **Evidence:** CI #160 failed only the season-episode and metadata confirmation UI tests. Accessibility snapshots showed sheet content present but all exposed nodes reported `scrollable=false`; fixed-coordinate swipes in #158 dismissed the sheet.
+- **Root-cause confidence:** High for missing scroll action in this test hierarchy; medium that a swipe initiated on bottom-most visible sheet text correctly targets nested scroll content.
+- **Fix:** Test helper tries scroll actions, then swipes upward from the lowest visible text node, keeping the gesture inside sheet content.
+- **Regression coverage:** Season 2 indexed playback and manual metadata confirmation flow in CI #162.
+
+
+## H-031 — Nested detail-sheet scrolling was intercepted by the modal
+- **Status:** Unified lazy content implemented; CI verification pending.
+- **Evidence:** CI #160/#161 failed season-2 and metadata detail tests after the debug fixture provider was restored. CI #162 logs showed repeated sheet-content swipes ended at Pixel Launcher rather than revealing episode/search controls.
+- **Root-cause confidence:** High. Source had a vertically scrollable Column containing another LazyColumn for episodes, causing the sheet and nested scroll containers to compete for vertical drags.
+- **Fix:** One LazyColumn now owns all title, movie/show episode, and metadata content. Episode rows retain stable keys and lazy composition.
+- **Regression coverage:** Season-2 indexed playback and manual metadata search/confirmation cases in CI #163.
+
+
+## H-032 — Detail-sheet refactor retained stale block closures
+- **Status:** Removed; CI verification pending.
+- **Evidence:** Source review after `0f8b514` showed the old outer Column/Modal/if closing braces were carried into the new metadata item, duplicating the replacement structure.
+- **Root-cause confidence:** Confirmed source-edit mistake. CI has not yet established whether the intermediate commit compiled.
+- **Fix:** Remove the obsolete outer closures; retain the metadata Surface and new LazyColumn/Modal/selected-state closures.
+- **Regression coverage:** Kotlin compilation and Android 15 UI tests in CI #164.
+
+### H-033 — Detail sheet scroll gestures dismissed long content (2026-11-21)
+- Evidence: CI #164 (#44938064931), Android 15 instrumentation 45/46 passed; the metadata manual-search flow failed while scrolling to the Search TMDB action. The failure snapshot showed the catalogue after the sheet had closed.
+- Fix committed for verification: disable sheet swipe dismissal for this long-content details sheet and provide an accessible Close action; Android back and outside-tap continue to close it.
+- Status: CI verification pending. Do not publish a release candidate until the full test, manifest/privacy and signing gates pass.
+
+## 2026-11-21 — Android test swipe correction
+- CI #165 identified that the fallback instrumented swipe began near Android's bottom home-gesture area, returning the test to Launcher before sheet content could be checked. Constrain synthetic swipes to visible sheet text above the system gesture region. Restore Material3's normal sheet drag/nested-scroll handling; keep the explicit accessible Close action. CI verification is pending; next rerun Android 15 instrumentation and release gates.
+
+## 2026-11-21 — Screenshot test now checks card bounds
+- CI #166 passed both long-details scroll flows after the harness stopped swiping from Android's Home gesture zone. It then exposed a brittle assertion comparing wrapped title-text y coordinates, which differ when one title wraps. Updated the catalogue check to compare clickable card bounds, preserving the actual two-column layout requirement. CI verification pending.
+
+## 2026-11-21 — Instrumentation now requires visible targets
+- CI #167 passed the two-column card-bound check and all episode/scroll cases, then exposed that the test helper accepted a composed but clipped button as revealed. Constrained both text-target discovery and swipe origins to accessibility nodes visible above the system gesture region. Next run verifies the manual match action is actually onscreen before a test tap.
+
+## 2026-11-21 — Keep long details content scrollable
+- CI #168 showed that restoring ModalBottomSheet drag gestures closes the details sheet during the vertical gesture needed to reveal the metadata action. In CI #166, the same movie metadata and multi-season episode interactions passed with sheet gestures disabled. The details sheet therefore keeps drag-to-dismiss disabled and provides an explicit labeled Close action; system Back and outside tap remain supported. Instrumentation now waits for visible targets and keeps swipe starts out of Android's Home gesture zone. CI verification pending.
+
+## 2026-11-21 — Constrain gestures to the sheet content
+- CI #169: disabling Material3 sheet gestures left the modal open but prevented the test from advancing the inner LazyColumn to the second season; this setting is not suitable for the product. Restored default sheet behavior. Instrumentation now anchors fallback swipes below the actual sheet drag handle and above the Android Home gesture region, using only visible targets. The explicit Close action remains. CI verification pending.
+
+## 2026-11-21 — Expand details sheet for reliable inner scrolling
+- CI #170 showed the short partially expanded sheet gave competing gestures to the parent and its long LazyColumn. Open details with skipPartiallyExpanded = true so the sheet is full-height and the list owns its vertical content scrolling; retain default drag dismissal and the visible Close control. The UI test now verifies Close returns to the catalogue and checks horizontal card bounds without requiring wrapped titles to share the same text baseline. CI verification pending.
+
+## 2026-11-21 — Capture the metadata sheet before interaction
+- CI #171 passed the card separation and long-series episode flows after the details sheet opened expanded. The manual metadata test still exposed only the sheet Close action to accessibility. Added an owned synthetic screenshot immediately after opening that sheet (with the existing finite 400 ms transition settle) to distinguish initial state/render timing from metadata UI state in the next CI artifact. No production behavior changed in this diagnostic commit.
+
+## 2026-11-21 — Use screen bounds for popup visibility in CI
+- CI #172 retained a synthetic screenshot where Search TMDB was clearly visible in the full-height sheet, while Android's `AccessibilityNodeInfo.isVisibleToUser` returned false for the popup node. The test helper now uses actual screen bounds and a 64 dp gesture-area reserve to identify visible targets; fallback swipe origins remain anchored within sheet content. This is a CI semantics correction; no product code changed.
+
+### H-033 resolution status — Detail list scroll and metadata confirmation
+- CI #173 passes all Android 15 interaction tests after expanding the details sheet, keeping its LazyColumn scrollable, validating screen bounds for popup controls, and adding an explicit Close path. The metadata screenshot shows the manual Search TMDB action in the sheet. This verifies emulator UI interaction only; OPPO rendering and gestures remain pending.
+
+### H-034 — Glass Lab has no visible return action and dock obscures demo copy (2026-11-21)
+- Evidence: user reported the lab looked broken with a floating bottom bar; CI synthetic screenshot showed text beneath the dock.
+- Fix committed for verification: add a labeled Back to library action, clarify preview-only tab behavior, add a calm bottom fade and scroll-tail clearance.
+- Status: Android UI CI pending; OPPO appearance/performance not measured.
+
+## 2026-11-21 — Signed APK v0.1.174 verified
+- GitHub Release: https://github.com/Batmancpu/Player/releases/tag/v0.1.174; asset `Player-release-174.apk`, 32,313,420 bytes, versionCode 174, package `com.batmancpu.player`.
+- APK SHA-256: `87d6af82c695ce61a8ca14dd117340086bd085cfe7f2622325152f5e9a1f2eb2`. Permanent certificate SHA-256: `4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF`. CI #174 passed Android 15 integration and signing/privacy/identity checks. This is a progress checkpoint, not final app acceptance; user does not need to test before the next batch.
+- Current main has a Glass Lab navigation/overlay repair committed as `879b19902672d5e2686c628029800f1df6b03c00`; CI #175 is verifying it. Next action: inspect its UI test/screenshot result, then continue player format/subtitle, production Glass, and measured performance work.
+## 2026-11-21 — Glass Lab compile correction
+- CI #175 failed Kotlin compilation because the new explicit return action used Material3 `TextButton` without importing it. Added the missing import. The signed v0.1.174 release is unaffected; next action is rerun the full CI suite for the Glass Lab patch and inspect its screenshot.
+
+## 2026-11-21 — Haze press response connected to dock controls
+- Shared a single dock interaction source between selectable tabs and the bounded Haze material surface. This activates the already-configured Haze pressed lens/highlight/compression response during touch, while the original spring selection pill remains separate and system reduced-motion policy stays active. The effects-off opaque fallback is unchanged. CI and real-device appearance/performance are pending.
+
+## 2026-11-21 — Glass Lab batch verified on Android 15 CI
+- CI #177 passed the Glass Lab return, dock bounds, and effects-off fallback UI checks; its synthetic on/off screenshots were inspected. CI #178 passed the full 46-test Android 15 integration suite plus unit/schema/privacy/identity gates after connecting one shared tab interaction source to the bounded Haze surface.
+- Haze's existing pressed style now animates lens lighting/refraction and subtle scale; `GlassReducedMotionPolicy.System` is retained. The spring selection pill remains original Compose code. Haze is still lab-only; the screenshots are emulator evidence, not OPPO frame-time, thermal, or premium acceptance evidence.
+- Next: apply measured design principles to production navigation and finish player/format/subtitle workflows; then build reproducible Macrobenchmark/Perfetto coverage and do the final release-size/performance audit.
+- Resolution: explicit return, footer fade/scroll room, and pressed material response are verified by CI #177/#178; Haze remains experimental and device appearance is still pending.
+
+## 2026-11-21 — Completed local video reopen bug
+- Issue: resume checkpoints were only saved periodically and on player disposal, so a video that naturally finished could reopen at EOF and appear stuck on its last frame.
+- Change: Media3 STATE_ENDED now records position zero and false play intent and reveals the transport/header. Added an instrumentation test using the synthetic local video to verify the callback.
+- Verification: CI run started; result pending. The change does not alter media files or any network behavior.
+- Next: fix any CI failure, then continue subtitle controls and the production Glass/performance milestones.
+
+## 2026-11-21 — Keep completed video reset durable
+- Review found a follow-up timer could overwrite the initial zero checkpoint with duration. All save paths now share a STATE_ENDED normalizer and clear stored play intent.
+- Added unit-style assertions and a synthetic playback integration assertion after the five-second timer fires. CI pending; source files remain read-only.
+
+## 2026-11-21 — Resolve long-fixture timeout in completion test
+- CI #180: 47 tests ran; the new playback test timed out waiting for the workflow-generated 30-second fixture to end after starting at zero. This is a harness timing defect.
+- The test now starts from 29,000 ms and retains the five-second checkpoint follow-up assertion. CI pending.
+
+## 2026-11-21 — Completed playback resumes from the beginning
+- Failure history: CI #180/#181 used a 20-second wait from the start of a 30-second synthetic clip. CI #181 also surfaced Pixel Launcher ANR dialogs that caused unrelated UI test failures.
+- Resolution: start the synthetic integration case at 29 seconds and verify the post-completion five-second checkpoint. CI #182 / 44949435610 passed all 48 Android 15 tests, plus unit/build and Room v1-v4 checks.
+- Release-only signing/manifest gates were skipped for the normal push. Continue subtitle and production Glass work; phone acceptance remains pending.
+
+## 2026-11-21 — Real catalogue navigation replaces demo-only tabs
+- The production library now has functional Home/Movies/Shows/Search destinations; category tabs filter actual indexed titles and Search focuses local-only title search.
+- Android 15 instrumentation checks content filtering, selected state and search focus. Verification pending. Existing Glass Lab remains a visual renderer preview; production Glass has not been enabled.
+
+## 2026-11-21 — Correct false negative in navigation test
+- CI #184: compilation and 48/49 tests passed; new tab filter behavior passed, but the test helper matched the non-clickable Movies shelf heading before the actual selected tab.
+- Helper now searches every same-label node/ancestor rather than only the first. CI pending.
+
+
+## 2026-11-21 — Navigation selection reporting and playback speed
+- CI #185 failed one Android 15 assertion because Material3's selected navigation destination was not represented as `AccessibilityNodeInfo.isSelected`. The catalogue screen and movie filter passed. Production items now expose explicit selected/not-selected state descriptions; the updated synthetic assertion is pending CI.
+- Added an accessible Media3 playback-speed menu (0.75×, 1×, 1.25×, 1.5×, 2×) and a synthetic selection test. Build/test verification pending; no APK or Reno10 performance result.
+
+
+## 2026-11-21 — Navigation accessibility fix and playback-speed test verified
+- CI #203 / 44952898549 passed the new explicit navigation selected-state test and playback-speed interaction; full suite 50/50, JVM unit tests/build/Room schemas all green.
+- Prior selected-state failure was in the Android accessibility representation of Material3's selected item; adding an explicit `stateDescription` fixed the regression. No release-only gates or handset tests ran on this development push.
+
+
+## 2026-11-21 — Production Glass dock integration (verification pending)
+- CI #203 passed 50/50 Android 15 tests for the functional navigation and speed control baseline. Integrated the existing Haze dock as one bounded production surface, with a persisted private settings toggle and opaque fallback. Disabling effects detaches the Haze source.
+- Added a synthetic test for disabling Glass and preserving the setting through activity recreation. Await CI and inspect safe-area screenshot; actual CPH2531 blur, frame time, heat and battery remain unverified.
+
+
+## 2026-11-21 — Glass switch import failure
+CI #205 failed compilation at LocalLibraryScreen.kt:517 because Compose `contentDescription` was unresolved. Added the semantics import. No tests or release gates ran; re-run pending.
+
+
+### R-036 — Production Glass semantics and Manage-sheet reachability
+- **Status:** Resolved in CI #220; the updated player screenshot capture is independently pending CI #221.
+- **Evidence:** #206 had three failures in 51 tests: selected dock destination not discoverable, switch state not readable via `isChecked`, and setting displaced Forget-folder. In #207 the setting remained offscreen without an accessibility scroll action and Movies selected state remained unassociated with its label.
+- **Verified fix:** Explicit selected semantics/content descriptions and localized switch state; keep Glass after existing Manage actions. CI #214 passed the base checks. CI #216/#217 initially showed only top actions after activity recreation; the settings sheet now starts full-height. CI #218 caught the sheet-entry race (only “Close sheet” in the accessibility tree), fixed by waiting for its visible heading. CI #219's snapshot showed the switch visible and checked; its only remaining failure was a needless swipe helper returning false. The direct node/bounds/state/persistence assertions passed in CI #220.
+- **Next:** Confirm all UI regressions in full CI and inspect screenshots/player controls. No handset observation or Glass performance claim.
+
+### R-040 — Glass Lab content overlapped floating dock
+- **Status:** Resolved by viewport padding and regression in CI #222 Android tests.
+- **Evidence:** CI #220 `glass-on.png` shows the lower generated artwork row continuing behind the floating four-tab dock. Tabs were clickable and in bounds; issue is visual/content occlusion, not dock reachability.
+- **Fix under test:** Reduce the lab's vertical-scroll viewport by 114dp for the dock plus navigation inset; assert all three artwork labels can be scrolled fully above the dock while tab accessibility remains available.
+- **Next:** Inspect the #223 updated screenshot after the next Android run. This is an isolated visual lab, not a claim of production Glass quality or OPPO blur behavior.
+
+### R-041 — Subtitle cue decode and runtime delay API
+- **Status:** Local cue callback is verified in CI #223 after explicit sidecar selection; delay UI remains deferred until stable API availability.
+- **Evidence:** Existing test found a supported local SRT track and opened the Media3 selector, but did not assert cue delivery. Media3 1.11.1 stable is pinned. Official 1.12.0-beta01 release notes add the sideloaded cue offset API; current API reference marks `setTimeOffsetUs` unstable. Do not upgrade production playback to beta for this feature.
+- **CI #222 evidence:** The only failure was the new cue assertion. The SRT track is configured and discoverable, but the synthetic player did not select it automatically. Explicitly select the supported text track in the test, seek back to the opening cue and then wait for cue callback; do not mislabel this as a decoder failure.
+- **Fix under test:** Apply `TrackSelectionOverride` for the discovered sidecar, then assert delivery of the generated phrase in `Player.Listener.onCues`; retain the `SubtitleView` sibling-of-video-frame assertion for Fit/Zoom independence.
+- **Next:** Recheck Media3 stable release notes before implementing adjustable subtitle delay/reset.
+
+### R-042 — Player controls were difficult to restore after auto-hide
+- **Status:** Verified in CI #226.
+- **Evidence:** CI #223's only runtime failure was the overlay test's shell-injected center tap not restoring the header. CI #224 compiled main product sources but stopped compiling Android tests because the new accessibility action check called an `awaitNode` helper not yet defined in that test class. No decoder or playback failure was reported.
+- **Fix under test:** The player surface is an accessible clickable control-restoration target instead of a pointer-only gesture layer. Verbose Back, scaling and Full screen labels are replaced in the narrow top row with original icon buttons and accessible descriptions/state; targets remain at least 48dp. Added a bounded recursive accessibility-node waiter to `LocalPlaybackAndroidTest`.
+- **Verification:** CI #226 passed 53/53 Android 15 tests, including accessible surface restoration, resize/fullscreen actions, and full title display in the captured player header. Unit/build/schema/privacy workflow also passed. Screenshot's synthetic black video does not establish a real codec/first-frame result.
+- **Next:** Keep regression coverage while the Compose track picker is integrated; validate on real device in final checklist.
+
+### R-043 — Native track picker did not match the player presentation
+- **Status:** Compose picker committed in `91aabf2`; CI #227 found and exposed a missing accessibility click action, now fixed in source pending CI #228.
+- **Evidence:** The player transport was Compose-owned while track selection opened a platform dialog. CI #227's only failure showed the subtitle-off label existed in the accessibility tree but `isClickable` was false, so TalkBack could not activate that node. The test did not report Media3 compile or runtime playback failures.
+- **Fix under test:** Add a bounded audio/subtitle selector that lists decoder-supported tracks using labels/languages/channel counts, offers Automatic restore for both types and Subtitles off, announces selected state, and applies Media3 track parameters. Put role, label, selected state and `onClick` into one explicit radio semantics node. The synthetic test selects Off, restores Automatic, selects generated local SRT and AAC. No network subtitle provider or source-file modification is added.
+- **Next:** Verify accessibility action, state transitions, dismissal and full CI #228 against pinned Media3 1.11.1. Keep subtitle offset UI pending stable support.
+
+### R-037 — Resolve localized descriptions outside Compose semantics lambdas
+- **Status:** Compile failures corrected; CI #211 confirms app compilation.
+- **Evidence:** CI #208 found `stringResource` inside the dock semantics lambda; CI #209 found the same in the offline poster semantics lambda. Neither run reached instrumentation.
+- **Fix:** Resolve each localized label in a composable scope and assign its value from the semantics block.
+- **Next:** Corrected source compiled in CI #211; continue semantics validation in CI #212.
+
+
+### R-038 — Android 15 production accessibility semantics and modal scroll
+- **Status:** Iterative correction pending CI #214. CI #212 stopped at compile for the separate missing `role` import; CI #213 compiled but surfaced 4 UI issues.
+- **Evidence:** CI #210 ran 51 tests: 46 passed, 5 failed. CI #211 compiled and ran 51 tests: 47 passed, 4 failed. Explicit dock selected semantics now pass, as does series details. Compose clear semantics on the decorative title initial also removed merged card text; the Glass Switch Android node reported `isChecked=false` despite enabled preference. The metadata journey was blocked by missing accessible card title.
+- **Correction under test:** Add a localized title/type/year description directly to each clickable card; make cards the test accessibility target. Clear and set Role.Switch/ToggleableState plus explicit accessibility click, keep localized On/Off, and verify Android checked fields and preference persistence. Accept exact text or contentDescription in tests; wait for selected semantics; directly activate the metadata confirm only after asserting safe visible bounds.
+- **Next:** Verify all UI tests/screenshots in CI #214. Emulator results do not establish actual TalkBack behavior or OPPO quality.
+
+### R-039 — Larger detail hero and backdrop caching
+- **Status:** Implemented locally, security regression test added, CI pending.
+- **Behavior:** Detail view now renders a wide title hero using a locally generated gradient immediately; when a cached provider backdrop exists it displays that file. Download is attempted only alongside poster fetch after the user explicitly confirms the match. Uses the existing approved CDN, route/type/dimension/size checks, and no-backup cache.
+- **Next:** Ensure CI validates the two-image mock transport, disabled/offline cache reads, compiled app and synthetic screenshots. No provider live request was made.
+
+## 2026-11-22 — Compose picker semantics compile correction
+- CI #227 found missing click semantics on the track option; CI #228 found `role` could not be assigned in `clearAndSetSemantics` using the pinned Compose version.
+- Corrective implementation now lets `selectable` own the RadioButton role and adds merged `semantics` with label, selection state and explicit click. Android CI result pending.
+- No app storage, playback policy, network or permissions changed.
+
+## 2026-11-22 — Fix Home hero test helper reference
+- CI #229 compiled product sources, but `PreviewUiAndroidTest` did not compile because `awaitText` is not defined in that class.
+- Use its existing bounded `text()` accessibility helper for the hero label; full validation is pending.
+
+## 2026-11-22 — Compact Home feature and radio accessibility action
+- CI #230 ran 53 Android tests: 48 passed, 5 failed. The hero displaced poster items on the compact viewport and duplicated “Play video”; test clicked the text child. Compact hero min-height to 188dp, use a distinct “Play” action, and click via the shared accessibility helper.
+- `Subtitles off` label still did not carry click semantics because the merged label was nested beneath the selectable semantics node. Reverse modifier order so the selectable radio owns merged label/state/action. CI verification pending.
+
+## 2026-11-22 — CI #231 radio click and partially visible poster
+- 51/53 Android tests passed. The picker label's semantics were not merged into its selectable action node. Use one explicit semantics node with imported `role`, selected state and onClick.
+- Poster composition assertion measured a dock-clipped partial card. The test now scrolls Home until posters are visible before measuring full card geometry.
+
+## 2026-11-22 — CI #232 state freshness and vertical Home scroll
+- CI #232: 51/53 Android tests passed. Picker click succeeds, but selected state was stale; track picker now observes Media3's parameter-change callback into Compose state.
+- Poster remains clipped after one test swipe; tests now activate the largest accessible scroll container (vertical catalogue), capture the scrolled view and include bounds in failures. CI #233 pending.
+
+## 2026-11-22 — Remove invalid onDispose import
+- CI #233 failed app compilation because `onDispose` is a `DisposableEffectScope` member, not a top-level import. Removed the import; cleanup call stays in the effect receiver. Validation pending.
+
+## 2026-11-22 — CI #234 selected semantics and poster viewport
+- CI #234 compiled and ran 53 tests; 51 passed, 2 failed. Added an immediate Media3 disabled-track assertion after clicking Subtitles Off to distinguish engine selection from accessibility selected-state reporting.
+- Home's inaccessible scroll test action did not move the list. Poster ratio verification now occurs on the Movies tab, where the card is presented fully, with a synthetic `movies.png` capture.
+
+## 2026-11-22 — CI #235 wrong-thread assertion and modal visibility
+- 51/53 tests passed. The Media3 parameter assertion must run on the Player application thread; fixed with `runOnMainSync`.
+- Glass settings test assumed an offscreen switch was visible. It now scrolls the modal to the actual visible switch. Movies-destination poster geometry passed. CI #236 pending.
+
+## 2026-11-22 — CI #245 caption range semantics and compact reset reachability
+- CI #243 passed 54/55; the caption size label lacked range info. CI #244 failed compilation due to a missing Compose extension import. CI #245 compiled, then passed 53/55; explicit range semantics still appeared separately from the label, and one existing metadata test looked for its confirmation without scrolling.
+- CI artifact `caption-settings.png` at 320×640 showed Reset below the usable viewport. CI #246 confirmed one `clearAndSetSemantics` node per slider works, including range and set-progress. Reset still did not appear because Material3 stopped the sheet at its half-expanded state. The current unverified correction opens it fully expanded, retains internal scroll within navigation insets, asserts Reset's visible bounds, and reveals the metadata confirmation through the scroll helper. Next full run pending; no APK has been produced for this batch.
+- CI #247 / 44982837242 verified the correction: 55/55 Android 15 tests passed, the screenshot shows both sliders and Reset in the safe viewport, and unit/build/schema/privacy-checker fixtures passed. Release-only manifest/signing gates were skipped; signed batch APK still pending its release-trigger CI.
+- Release-trigger CI #248 / 44983614803 reran instrumentation and failed the existing metadata-confirmation visibility helper before signing. Snapshot bounds y=535–553 were inside the active 320×640 screen, but the helper mixed DisplayMetrics and AccessibilityNode screen coordinate scales, then attempted a no-op swipe. The test helper now computes its viewport/inset/gesture consistently from the active root rectangle and anchors swipes on `Drag handle`, not the bottom-spanning `Close sheet` action. No product behavior or signed APK changed; CI #249 pending.
+- CI #249 / 44984427809 passed all 55 Android tests, unit/debug build, Room v1–v4 and release-checker fixtures with the helper correction. Because it was not a `release(test):` event, signing/privacy publication checks were skipped. One release-trigger verification remains; no APK asset was published yet.
+
+## 2026-11-22 — Caption batch v0.1.250 signed and published
+- CI #250 / 44985028603 passed all 55 Android 15 tests, JVM/debug build, Room v1–v4, production manifest privacy, APK signature and permanent certificate. Release `v0.1.250` is published at https://github.com/Batmancpu/Player/releases/tag/v0.1.250; APK SHA-256 `445ef633f4ac0f09fb27dfd1affad43e5d250c73cd245b4a17ed266601b964b1`, package `com.batmancpu.player`, versionCode 250. No handset acceptance/FPS claim.
+- Next: continue the user-requested automatic normalized-title/year/type TMDB metadata/artwork batch, with no per-user credential, explicit local opt-in, direct approved hosts, offline cache and safe missing-key behavior. The app-owned TMDB credential is still not configured; do not request it until implementation is ready for live lookup.
+
+## 2026-11-22 — Automatic metadata integration is not yet live
+- User reports the installed app still waits for per-user TMDB setup and does not load posters automatically. Root cause in current source: search is user-triggered and candidate matches require a separate manual confirmation; publisher-wide credential injection/automatic matching is not implemented, and no publisher credential is configured.
+- Added a pure exact-match policy plus six JVM test cases as the first implementation slice. Not run locally (no Android SDK/Gradle wrapper/executable) and not pushed (GitHub proxy unavailable). Do not describe it as an implemented end-to-end feature.
+- Next: implement the app-wide credential fallback/configuration, explicit local consent, automatic unique-match persistence and bounded private artwork caching. Keep no-key behavior offline and no per-user token requirement when a publisher key is configured.
+
+## 2026-11-22 — Automatic metadata source batch (unverified)
+- User reported no posters and per-user TMDB connection prompts. Root cause is the shipped manual search/confirmation path and absent app-owned key. Implemented release-only app credential injection, consent-only settings UI, format-v2 encrypted consent with v1 compatibility, and exact unique title/type/year detail matching with private artwork fetch. No app-wide TMDB credential is configured, so no live query can yet succeed in a release.
+- Six JVM match tests and Android credential/controller integration assertions are added. `git diff --check` passes. There is no local Android SDK/Gradle wrapper or executable, and GitHub push cannot reach the configured proxy; tests/CI are not verified. Do not issue an APK or call this batch complete yet.
+- Next: get the current main-only commits to GitHub, run Android 15 tests and fix any failures, then implement bounded opted-in catalogue poster enrichment and verify keyless/offline/cancellation behavior before the batch Release.
+
+## 2026-11-22 — UI absence assertion helper mismatch
+- The new token-field absence assertions incorrectly used `awaitNode`, a helper that throws if a node is missing. Replaced it with nullable `find`. This was caught by source review while CI #251 was still setting up, before the test executed.
+- Next CI run must verify the correction and the whole automatic-metadata batch. No APK is produced at this intermediate test correction.
+
+## 2026-11-22 — CI #251 test compilation import
+- The automatic-metadata source compiled in CI #251, but Android-test compilation failed on two missing `assertFalse` references in `MetadataLookupControllerAndroidTest`; added the JUnit import. No instrumentation tests or release gates ran.
+- Commit `8f35759` corrected a different UI test helper but does not include this import, so CI #252 may repeat the compile failure. Next run is needed before further feature work is considered verified.
+
+## 2026-11-22 — R-044 Visible catalogue metadata CI regressions
+- **Symptoms/evidence:** CI #253 / 44988296254 compiled application sources and ran 57 Android 15 tests; 55 passed. `automaticLookupRequiresConsentAndOnlyExactUniqueMatchesAreCached` failed because its setup saved `enabled=false` but then asserted settings were enabled. `metadataSettingsOpenCreditsAndShowTheRequiredAttribution` failed because it searched for the missing-key notice with a visible-only helper while the notice had moved below the current viewport.
+- **Classification:** test expectation/viewport regressions; no production compile error or observed Android runtime defect.
+- **Fix under test:** explicitly assert disabled consent while token/title terms remain available; use bounded `revealByScrolling` for the offscreen notice. Added a synthetic test for the new visible-card enrichment path.
+- **Verification status:** fixes and feature unverified until a fresh full CI. No new APK/Release. Local static checks pass (7 Python tests, XML parse, `git diff --check`).
+- **Next:** push focused source+documentation commit and inspect fresh Android 15/JVM/build/schema/privacy run; fix any actual failure before the single batch Release.
+
+## 2026-11-22 — R-045 Coroutine cleanup critical section and stale auto-bind race
+- **Evidence:** CI #254 / 44989496794 stopped during `:app:compileDebugKotlin`; Kotlin disallows `currentCoroutineContext()` inside the controller's `synchronized` cleanup block. No instrumentation ran.
+- **Fix under test:** capture the coroutine Job before entering the monitor and remove only the map entry still owned by that Job.
+- **Race found during review:** title removal persisted an opt-out sentinel but a previously in-flight automatic result could overwrite it at bind time. Automatic detail/catalogue binds now test suppression inside the same Room transaction; manual explicit confirmation remains able to replace suppression. A Room regression assertion and open-sheet state refresh were added.
+- **Verification:** source fix pending CI #255. No APK/Release. Static verification must be rerun for this follow-up.
+- **Next:** validate the fix and the full visible-catalogue test suite in CI; continue the metadata batch only after green.
+
+## 2026-11-22 — R-046 Cancelled lazy-card request could suppress quick re-entry
+- **Root cause:** attempt markers were cleared asynchronously in a cancellation catch, while a newly visible card could register immediately and encounter the still-present marker. It would skip its request until another eligibility event/process restart.
+- **Fix under test:** visibility disposal and Activity-stop synchronously clear eligible attempts before canceling jobs; the old coroutine no longer removes markers after cancellation. Extended fake-transport instrumentation so the first dispatched request is canceled when the card leaves and the same card successfully retries on re-entry.
+- **Verification:** unverified; CI #255 runs the preceding commit. Next fresh full run after this change.
+
+## 2026-11-22 — R-047 CI #255 transient accessibility tests
+- **Evidence:** CI #255 / 44989857527 compiled app/test code and ran 58 Android 15 tests; 56 passed. The Manage node existed but had not yet acquired its clickable ancestor when the test tapped. The expanded credential status was below the current settings viewport. Metadata visible-card matching and transactional explicit-removal protection passed.
+- **Fix under test:** click helper resolves fresh accessibility snapshots for up to 3 seconds until the target is clickable and includes active-window diagnostics; both long status assertions scroll explicitly.
+- **Verification:** pending CI #256; no APK/Release. The separate JVM/debug/schema/privacy job was skipped because instrumentation had failures.
+- **Next:** validate the updated UI helpers together with cancelled card requeue, then continue the metadata batch only after a fully green workflow.
+
+## 2026-11-22 — R-048 Missing publisher key offered a dead-end user connection action
+- **Symptom:** Details could say to open “connection settings” whenever credentials or local consent were absent. In a keyless release the settings screen cannot create publisher-level TMDB access, so it could read as a request for the viewer's personal token.
+- **Root cause:** The UI combined missing shared app credential and disabled local consent into one branch and used old connection-oriented copy.
+- **Fix under test:** Split the states. Missing app key now states no personal account/key is required and offers no dead-end button. Configured key with consent off links to local metadata privacy settings. Settings strings explain the shared key is app-level, public/extractable, and remove unused personal-token entry copy.
+- **Verification:** local/unverified; CI #256 predates this change. Next full CI #257. No APK/Release.
+
+## 2026-11-22 — R-049 CI #256 offscreen credits test
+- Evidence: CI #256 / 44990549563 ran 58 Android 15 tests; 57 passed. The sole failure reused a scrolled activity for two different settings states and attempted an offscreen About row.
+- Fix under test: relaunch between states; exercise About before scrolling the status copy. Product detail states also now separate missing publisher key from disabled consent, avoiding a personal-key prompt/dead-end action. Added a keyless-details regression.
+- Verification: local Python/XML/diff checks pass; next full GitHub Actions run required. No APK/Release.
+
+## 2026-11-22 — R-050 Keyless-detail assertion raced modal entrance
+- Evidence: CI #257 / 44991307788 ran 59 Android 15 tests; 58 passed. The newly added keyless-details regression could not reveal the long message because the bottom-sheet entrance/lazy content had not settled; accessibility showed only the Close action.
+- Fix under test: use the neighboring details test's bounded screenshot transition settle before querying/scrolling modal content.
+- Verification: CI #258 required. No APK/Release.
+
+## 2026-11-22 — R-050 verified by CI #258
+CI #258 (`44991846015`) passed the Android 15 suite (59/59), Python release-checker fixtures, JVM tests, CI-only debug build and Room v1–v4 schema checks. The transition settle fixes the regression. Release-only signing/manifest/certificate/publication gates were skipped on this normal push; no APK/Release exists. No remaining test issue in this batch.
+
+## 2026-11-22 — R-051 brrMusic Glass dock migration awaits Android CI
+- **Context:** User reported the previous Glass Lab/dock looked visually broken and clarified that brrMusic is the only Glass-engine/dock-motion reference; the keyboard app is icon-only inspiration.
+- **Change under verification:** Replaced Haze with the pinned brrMusic-derived Backdrop/FloatingTabBar implementation; detached source recording when Glass is off; adapted Home/Movies/Shows/Search and overlay placement; added system reduce-motion observation, attribution/licensing, and a scroll-collapse Android UI regression.
+- **Local evidence:** 17 Python tests pass, 21 main XML files parse, `git diff --check` passes. This execution environment has no Gradle wrapper/executable or Android SDK.
+- **Status:** Kotlin/Compose compilation, Android instrumentation, synthetic screenshots and signed Glass release are pending. There is no OPPO frame-time/thermal/battery or visual acceptance evidence. Fix all CI failures before producing one Glass-batch APK.
+
+## 2026-11-22 — R-052 CI #270 Glass collapse assertion sampled too early
+CI #270 (`45000255823`) passed 58/59 Android tests; the sole failure measured the floating Home dock bounds before the spring collapse completed. Replaced the immediate assertion with bounded accessibility polling until bounds prove the collapsed state. CI #271 (`45001123629`) passed the full suite and all normal verification checks. No APK in either normal run; next is one signed batch candidate.
+
+## R-053 — Offline Glass batch published
+Resolved the brrMusic integration compiler failures and dock-collapse test timing issue; CI #271 and release run #272 passed. v0.1.272 is signed/published with no Internet permission, permanent certificate and verified APK hash. Remaining: actual Reno10 Glass placement/readability/player behavior; collect user evidence, do not infer it from CI. Continue offline local artwork/sidecar support and release-quality player work.
+
+## H-035 — Player track-sheet palette import removed during Glass integration (2026-11-28)
+- **Symptom:** CI #282 stopped at `:app:compileDebugKotlin` with two unresolved references to `PlayerPalette` in `PlayerTrackSelectionSheet.kt`; Android instrumentation did not run.
+- **Root cause:** the new Glass surface retained palette-based fallback/content colors, but an import cleanup removed the required theme import.
+- **Fix:** restored `com.mangoloads.player.ui.theme.PlayerPalette`. The Glass/fallback rendering code remains unchanged.
+- **Regression coverage:** the affected file compiles with the full app/test module; existing audio/subtitle picker instrumentation now captures the styled sheet after opening. CI #283 must verify compilation and behavior.
+- **Status:** fix committed as `836e057`; CI #283 compiled production and Android tests successfully before a separate RenderThread crash (H-036) aborted instrumentation. Local Python suite 23/23 and `git diff --check` pass; no APK.
+- **Next:** complete and rerun CI #284 after the H-036 graphics-layer correction.
+
+## H-036 — Player glass backdrop and overlay formed a cyclic graphics layer (2026-11-28)
+- **Symptom:** CI #283 (`46173715046`, commit `836e057`) compiled the app, then `playerOverlayFollowsTransportControllerVisibility` crashed the app on Android 15. Logcat reports `SIGSEGV` in `libhwui.so` `computeTransformImpl` with 512 repeated frames and a RenderThread stack overflow. Instrumentation stopped at 8/57 tests; no screenshots from this player-screen test were produced. Subtitle/audio sheet screenshots came from isolated fallback-only tests and do not exercise this path.
+- **Root cause confidence: medium-high.** `layerBackdrop` wrapped the whole player Box, including Glass surfaces that read that same `LayerBackdrop` as their source. The RenderNode transform recursion is consistent with this source layer sampling itself; the video PlayerView/SurfaceView also sat inside that capture boundary.
+- **Fix:** moved `layerBackdrop` from the parent containing Glass controls to the AndroidView/video node alone. This leaves sibling controls outside the recorded source and removed the recursive capture path.
+- **Verification:** CI #284 (`46174644283`, commit `a434b6e`) passed all 57 Android 15 tests and the unit/build/schema/privacy job. The native crash did not recur. Its player capture remains black despite a decoded blue fixture, indicating a separate SurfaceView-to-Compose backdrop sampling gap; this is not evidence of black handset playback.
+- **Status:** resolved for the RenderThread crash. Follow-up visual sampling issue is tracked in H-037. No installable APK or OPPO performance claim.
+- **Next:** verify the H-037 one-shot PixelCopy snapshot in CI #285.
+
+## H-037 — Player Glass backdrop cannot sample native SurfaceView video frames (2026-11-28)
+- **Evidence:** CI #284 passed playback/frame and UI tests, but `player-controls.png` is black even though the Android test fixture is solid blue and Media3 reports `onRenderedFirstFrame`. The library's Compose graphics-layer capture does not include the native SurfaceView pixels, so the player Glass can only sample an empty/black backdrop. This screenshot path does not establish that rendered video is black on-device.
+- **Change under test:** replace continuous LayerBackdrop recording in the player with an Android PixelCopy of the Media3 SurfaceView at one-quarter resolution, triggered on the first frame and user/player chrome interaction while Glass controls are visible. Release the still when controls hide or the screen exits. Add a real fixture-color assertion in playback instrumentation. Remove opaque black underfills below the active Glass renderer and retain them only as a fallback when Glass is off. Also reassign the PlayerView player during AndroidView update so target changes do not leave an old player attached.
+- **Privacy/performance boundary:** PixelCopy reads the currently rendered local frame into a short-lived app-memory bitmap only. It does not write media or files, send data, or poll at frame rate. Glass retains a still only while controls are visible; measured device cost remains unknown.
+- **Verification:** after correcting the non-exported `exo_surface` reference to Media3's public `PlayerView.videoSurfaceView`, CI #286 (`46177555799`, `7f92a34`) passed both jobs and all 57 Android 15 tests. The new PixelCopy assertion sampled the expected blue fixture frame. This is emulator-only capture evidence; handset quality and cost remain unmeasured.
+- **Status:** resolved for synthetic native-surface sampling. No APK or device-performance claim.
+- **Next:** continue the integrated player batch with recognized-series previous/next actions, then resume shelf and final efficiency/privacy review.
+
+## H-038 — Player did not expose adjacent TV episodes (2026-11-28)
+- **Symptom:** the catalogue can parse a series into ordered episodes, but playback exposed no previous/next episode action.
+- **Change under test:** calculate adjacent files only from the existing selected-folder video index and only for a recognized episode in the same case-insensitive parsed series. Order by season, episode, display name and stable document ID. First/last items do not wrap; movies, unknown files and missing/stale IDs have no adjacent action. New selections go through the existing `LibraryViewModel.play`/SAF grant validation and per-document resume loading.
+- **Coverage:** JVM tests assert season order, series isolation, boundaries and missing IDs; Android instrumentation asserts accessible Previous/Next actions and activates Next through accessibility. CI #287 (`46178960135`, `e501bf8`) passed all 57 Android 15 tests plus unit/build/schema/privacy gates. No APK.
+- **Status:** resolved for synthetic Android coverage; OPPO playback behavior remains unverified.
+- **Next:** continue integrated local catalogue/player work and final review.
+
+## H-039 — Resume state was not visible as a library shelf (2026-11-28)
+- **Symptom:** playback checkpoints could resume an individual file when reopened, but the Home catalogue did not show unfinished items or their progress.
+- **Change under test:** checkpoint persistence now records duration and last-played time next to the existing SHA-256 of selected-tree URI plus opaque document ID. Home gathers video IDs off the UI thread, reads only checkpoint keys for currently indexed video documents in that same tree, shows at most 12 most-recent title cards, and resumes the correct latest episode in a locally parsed series. Completed/zero checkpoints remove position/duration/time keys; legacy entries with no time use season/episode ordering. Cards use artwork resolved only from the selected local folder. The “forget library” clear operation serializes with resume writes so late progress does not repopulate the cleared store.
+- **Coverage:** JVM tests cover most-recent episode/title order, stale IDs, completed checkpoints and legacy season fallback. Android coverage checks saved duration/time and completion clearing, plus accessibility discovery/activation and screenshot of the Home resume card. CI #288 (`46181059135`) compiled production and KSP, but Android-test compilation stopped on a missing `android.content.Context` import at the new completion-key assertion; instrumentation and screenshot assertions did not run. Added the import. Local Python source/privacy suite is 24/24, 22 resource XML files parse and `git diff --check` is clean. Full Android/Kotlin verification awaits CI #289.
+- **Status:** implementation committed to remote `main`; one test-compilation repair is pending CI. No APK.
+- **Next:** publish the compile repair plus updated context on `main`, inspect all CI #289 jobs and screenshots, fix every failure, then remove unreachable provider/client UI and persistence left by the superseded no-network decision without breaking Room v1–v4 migration compatibility.
+
+## H-040 — Home navigation test queried a lazy offscreen shelf (2026-11-28)
+- **Symptom:** CI #289 (`46181858335`, `9a234e1`) failed `productionNavigationOpensHomeMoviesShowsAndSearch` at its initial `Aurora` card accessibility lookup; 56 other Android 15 tests passed.
+- **Root cause confidence: high.** The test inserted a Continue Watching shelf ahead of Movies, making the Movies `LazyRow` offscreen and therefore not guaranteed to exist in the accessibility tree. The test queried it immediately after clicking the feature action without scrolling.
+- **Fix:** removed the premature offscreen-node assertion. The test still checks that Home remains selected, then selects Movies and verifies the movie card there; its portrait bounds and accessibility are asserted in the filtered destination.
+- **Regression coverage:** the corrected navigation test covers feature playback callback, Home selected state, Movies/Shows filtering and Search focus. Full CI is pending; no UI code changed.
+- **Status:** diagnosed and corrected in source. Next run must pass before the obsolete provider cleanup starts. No APK or device claim.
+
+## H-041 — Series details instrumentation dismissed its modal while scrolling (2026-11-28)
+- **Symptom:** CI #290 (`46182772558`, `58d729c`) passed 56/57 Android 15 tests. `seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode` could not find Season 2 Episode 1; the accessibility dump showed the app back on Home with no details sheet.
+- **Root cause confidence: medium.** The test opened a series card from the lazy Home shelf, then its general-purpose scroll helper selected any smallest scrollable node and fell back to a shell swipe anchored on whichever visible text was lowest. The sheet was dismissed before the target episode appeared.
+- **Fix:** enter the Shows destination first, wait for selected semantics, then open the unique series card in its filtered grid. Replace the broad fallback for this details assertion with a scroll action constrained to a scrollable node below the modal drag handle. If that action is unavailable, fail with a live accessibility snapshot instead of dragging an ambiguous surface.
+- **Regression coverage:** the same test still checks season grouping, visible episodes and that selecting `S02 · E01` plays `episode-s2e1`. Corrected test is pending full CI; no product UI code changed.
+- **Next:** publish the repair to `main`, inspect every CI job and screenshot, fix any remaining failure, then start the offline provider cleanup. No APK or physical-device claim.
+
+
+## H-042 — Disconnected online-metadata code and private residue remained after D-039 (2026-11-28)
+- **Symptom:** the app had no active approved online-metadata flow, but unreachable transport/settings code, obsolete Room tables, provider branding, encrypted credential residue and cached artwork remained in the package/private data. This contradicted the user's offline-only decision and added maintenance/security surface.
+- **Affected versions:** brrPlayer source following v0.1.272; no cleanup release has been published.
+- **Reproduction/status:** source inspection confirmed dormant implementation in `ui/metadata`, Room v4 match/cache entities and old private paths. Not a reported runtime incident.
+- **Root cause confidence:** high; the feature was removed from reachability before its implementation, persistence and assets were deleted.
+- **Fix in progress:** remove provider source/tests/resources/build configuration; Room 4→5 drops only retired provider tables while retaining indexed media; retryable app-private startup cleanup targets exact former settings/cache/key names.
+- **Regression coverage:** CI #293 passed 36/36 Android 15 tests for v1/v4 upgrades, unrelated-file preservation, symlink refusal and cleanup retry behavior, plus offline source/privacy and Room v1–v5 schema gates.
+- **Status:** cleanup and the checked-in exact v5 schema are verified in CI #294 (`46187829152`, commits `bd6b193`, `7f9f00d`, `25e50ae`). No APK or physical-device claim.
+- **Next:** continue local-only artwork/player work; no provider request is permitted.
+
+
+## H-043 — Room v1/v4 migration instrumentation did not compile (2026-11-28)
+- **Symptom:** CI #292 (`46185956662`, commit `bd6b193`) failed `compileDebugAndroidTestKotlin` at `LibraryDatabaseMigrationAndroidTest.kt:53`; suspend `IndexedMediaDao.forTree` was invoked from a non-suspend helper. Production compiled, but instrumentation did not run.
+- **Affected versions:** current un-released cleanup source only; no APK or user data affected.
+- **Root cause confidence:** high; test helper signature and JUnit entry methods lacked a coroutine boundary.
+- **Fix:** both JUnit methods now enter with `runBlocking`, and `verifyUpgrade` is suspend.
+- **Regression coverage:** CI #293 (`46186833211`) passed Android-test compilation and 36/36 Android 15 tests, including actual v1→v5 and v4→v5 synthetic Room upgrades. JVM tests, debug assembly, schema v1–v5 and privacy checks passed.
+- **Status:** resolved by `7f9f00d031928e8d63350921493dcc791e9e8805`. CI exported the exact v5 schema; repository snapshot verification follows. No APK.
+
+## H-044 — Local catalogue had no artwork when folders lacked sidecar images (2026-11-28)
+- **Symptom:** titles without a matching local poster/backdrop only showed the designed placeholder even when their selected-folder video could provide an offline preview frame.
+- **Change:** after checking exact adjacent artwork, use Android `MediaMetadataRetriever` to decode one scaled frame from the verified video document. Store it in an opaque, bounded app-private cache, scoped by selected tree and document metadata. Remove that tree's generated frames on folder switch or Forget. Never write into the SAF tree or package/use a network transport.
+- **Risk review:** SAF size/last-modified columns are optional; cache identity degrades safely when absent. Asset descriptor offset/length is honored. Extraction is lazy and serialized off the UI thread; each output is at most 480×720 and cache limits are 48 MiB/512 entries. Actual playback competition/thermal cost remains unmeasured.
+- **Coverage added:** JVM cache key/time/LRU/clear tests; Android synthetic SAF frame decode, source byte/mtime immutability, cache reuse and per-tree Forget tests; Python offline/read-only contracts.
+- **Verification:** resolver correction is committed in `687ed71`, and that CI compiled production. CI #296 stopped during JUnit test discovery because the new Android test returned Boolean; its pixel-frame/cache scenario therefore remains unverified. Local source fix and Python signature contract are part of the pending combined subtitle/accessibility batch. No APK.
+- **Status:** generated artwork remains unverified until a clean Android 15 instrumentation run. No CPH2531 quality or thermal claim.
+- **Next:** push the JUnit correction with the integrated subtitle-delay slice, inspect all CI jobs/screenshots and repair genuine failures. No APK.
+
+### H-044 CI #295 compile finding
+CI #295 (`46190052292`, `859b6d7`) failed before instrumentation at `LocalArtworkResolver.kt:173`: a block-bodied suspend function was missing an explicit return for the cache result. Added the return and a source-contract assertion in `687ed71`; CI #296 confirms production compilation passed. No Android frame/cache tests ran in #295 or #296.
+
+## H-045 — Local artwork Android fixture returned the wrong JUnit signature (2026-11-28)
+- **Symptom:** CI #296 (`46190605360`, commit `687ed71`) compiled production but rejected `LocalPlaybackAndroidTest` at test discovery because `localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged` inferred `Boolean` from the last `File.delete()` expression inside `runBlocking`.
+- **Impact:** The artwork fixture did not execute. A subsequent Pixel Launcher ANR dialog contaminated several UI cases; those repeated dialog lookups are not independent product findings and require a clean rerun.
+- **Fix:** Use `runBlocking<Unit>` and assert the JUnit method signature through the source-contract suite.
+- **Verification:** Locally pending; no Android test, cache decode or source-immutability result from #296. No APK.
+- **Next:** Commit the focused correction and context to `main`; inspect complete fresh CI. Preserve actual CPH2531 review/performance as pending.
+
+## H-046 — Captions could not be synchronized independently of playback (2026-11-28)
+- **Symptom:** Users could select local embedded/sidecar subtitles and change their appearance, but had no delay adjustment for imperfectly synchronized text.
+- **Change under test:** add a bounded local delay setting (±10 s, 100 ms), apply cue-time offsets through Media3's maintained `SubtitleParser.Factory`, preserve current item/position/play intent after reparsing, and reset timing with caption appearance controls. Negative offsets retain pre-seek cues to support captions that span the seek position. All changes stay in memory/private app preferences; source subtitle files remain read-only.
+- **Coverage:** JVM bounds/sentinel/parser/SubRip/seek-window checks; synthetic SAF SRT playback cue timing; accessible adjustable range/reset; private preference persistence; Python source and privacy contracts.
+- **Verification:** Python source checks were 30/30 before the import repair; CI #297 stopped at Kotlin compilation on the incorrect `CuesWithTiming` package, so no Kotlin or Android behavior was verified. No APK or handset evidence.
+- **Next:** run local source/XML/diff checks, push the package fix and rerun complete CI. Thumbnail JUnit discovery and subtitle playback remain untested in Actions.
+
+## H-047 — Subtitle timing wrapper imported the wrong Media3 type (2026-11-28)
+- **Symptom:** CI #297 (`46192469798`, commit `97677a3`) failed `compileDebugKotlin` on `Unresolved reference 'CuesWithTiming'` and then reported that `OffsetSubtitleParser.parse` did not implement the Media3 interface.
+- **Root cause:** The pinned Media3 1.11.1 `SubtitleParser` API uses `androidx.media3.extractor.text.CuesWithTiming`, not `androidx.media3.common.text.CuesWithTiming`.
+- **Fix:** Correct the implementation and JVM test imports and assert the expected package in the source contract.
+- **Verification:** CI stopped before instrumentation/JVM/privacy jobs. Local correction is pending checks and a complete new CI run. No subtitle or artwork runtime result and no APK.
+- **Next:** Push the import fix and context to `main`; inspect full CI and screenshots.
+
+
+## H-048 — Caption delay semantics import blocked Kotlin compilation (2026-11-28)
+- **Symptom:** CI #298 (`46193019025`, commit `7d039e7`) stopped at `PlayerCaptionSettingsSheet.kt:143` with `Unresolved reference 'stateDescription'`.
+- **Root cause:** The slider's accessibility state text used a Compose semantics extension that was not imported into this file.
+- **Fix:** Added `androidx.compose.ui.semantics.stateDescription`, matching the imports in adjacent player and library components.
+- **Verification:** The failing run did not reach Android/JVM tests or privacy/build verification. The source correction awaits a new full CI run; no APK or handset evidence.
+- **Next:** Run local source/XML/diff checks, push with current context, then inspect Android 15 instrumentation, screenshots and all secondary checks.
+
+
+## H-049 — Caption UI test missing Compose integer state import (2026-11-28)
+- **Symptom:** CI #299 (`46193872012`, commit `23fcac8`) compiled production but failed `compileDebugAndroidTestKotlin` in `PreviewUiAndroidTest.kt:426` with `Unresolved reference 'mutableIntStateOf'`.
+- **Root cause:** The new caption-delay UI regression test used Compose's integer state helper without importing it.
+- **Fix:** Added `androidx.compose.runtime.mutableIntStateOf` and a Python contract assertion for the instrumentation import.
+- **Verification:** Instrumentation, local artwork decode/cue-delay tests and the secondary JVM/schema/privacy job did not run in #299. The correction awaits a new full CI run; no APK or handset result.
+- **Next:** Run local tests/XML/diff checks, push with current docs, then inspect Android 15 tests, screenshot artifacts and all secondary gates.
+
+
+## H-050 — Subtitle JVM regression cases failed CI #300 (2026-11-28)
+- **Symptom:** CI #300 (`46194515168`, source `269b22e`) passed all 59 Android 15 tests but failed two of 69 JVM tests: `parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched` expected 750 ms after the delay policy normalized to a 100 ms increment, and `maintainedSubripParserReceivesTheSameLocalDelayPath` triggered a `NullPointerException` during Media3 parser initialization on plain JVM.
+- **Affected code:** New local caption-delay behavior in the unreleased integrated source; no release APK or user data affected.
+- **Root cause confidence:** High. The settings policy intentionally normalizes offsets to 100 ms. Media3's production subtitle parser requires Android runtime; a JVM test cannot prove it by invoking Android platform-dependent internals.
+- **Fix:** Use a valid 700 ms unit-test fixture. Remove the Android-dependent parser invocation from the JVM suite; retain actual SubRip parse and delayed cue delivery in the existing synthetic Android playback instrumentation test.
+- **Regression coverage:** Static Python contract now checks the valid-path Android fixture and that JVM tests inject their fake parser. Full JVM + Android CI after the correction is pending.
+- **Status:** source corrected locally; not CI-verified. No APK or CPH2531 report.
+- **Next:** push on `main`; inspect JVM, Android, schema/privacy and benchmark assembly results.
+
+## H-051 — No repeatable Reno10 performance baseline in the repository (2026-11-28)
+- **Symptom:** Performance goals specify Macrobenchmark/Perfetto, but no maintained, runnable release-like Android harness existed for startup or comparing the production Glass dock on/off.
+- **Affected scope:** Performance evidence is unavailable; this is not a measured product defect.
+- **Change under test:** Add an isolated release-like `benchmark` variant and AndroidX Macrobenchmark journeys for cold/warm startup and repeated library scroll with the local Glass preference enabled/disabled; document physical CPH2531 execution and trace review. The setting is restored after comparisons.
+- **Privacy/build risk:** Benchmark-only profileability and ProfileInstaller; no additional network or broad-storage permission. The benchmark test manifest only queries `com.mangoloads.player.benchmark`; that debug-signed app installs alongside the release. CI assembles but does not execute emulator timings.
+- **Coverage/status:** Static configuration contracts are added. CI #303 compiled both benchmark Kotlin source sets and verified manifest merging, but benchmark APK packaging has not completed; the JVM fixture assertion is separately fixed pending CI. No Reno10 timing, FPS, battery or thermal result exists.
+- **Next:** complete benchmark target/test APK assembly and all privacy/schema gates, then collect physical-device traces before tuning effects.
+
+## H-052 — Macrobenchmark module assemble task selector (2026-11-28)
+- **Symptom:** CI #301 (`46196731822`, source `d900b505c0744f4dc2edddb7699bbf0645f0e132`) passed Android 15 instrumentation 59/59, then the JVM/build job failed immediately with `Cannot locate tasks that match ':macrobenchmark:assembleBenchmark' ... task 'assembleBenchmark' not found in project ':macrobenchmark'`.
+- **Affected scope:** The new release-like Macrobenchmark module was not compiled; JVM, Room schema, production privacy, and release-certificate checks did not run. No install APK was produced.
+- **Root cause confidence:** High. Gradle's task selector error names the unsupported task. `com.android.test` does not expose the app's named `assembleBenchmark` task.
+- **Fix:** Changed the workflow to invoke the module aggregate assemble target, `:macrobenchmark:assemble`, which requests available test-module variants along with the app's explicit `:app:assembleBenchmark` target.
+- **Regression verification:** CI #302 accepted the aggregate selector; CI #303 invoked it and reached benchmark app/test Kotlin compilation. APK packaging and full gates remain unverified because a later JVM test failure stopped the task.
+- **Status:** Selector correction is verified; benchmark APK packaging, schemas/privacy and device/performance evidence remain pending.
+- **Next:** Fix the independent JVM subtitle assertion, then inspect benchmark APK assembly and the complete CI gates.
+
+## H-053 — Benchmark-only app label manifest merge conflict (2026-11-28)
+- **Symptom:** CI #302 (`46197802572`, source `bb174c4883794de1dcb66196b1442d27b17cc8a0`) passed Android instrumentation 59/59 and validated the benchmark module assemble task, then failed during `:app:processBenchmarkMainManifest`: the benchmark variant declared `android:label="brrPlayer Benchmark"` while the main app declares `@string/app_name`; the merge tool required an explicit replacement directive.
+- **Affected scope:** Benchmark target APK assembly stopped before Kotlin/JVM tests and the benchmark test APK; Room/privacy/signature checks did not run. No installable release APK was produced.
+- **Root cause confidence:** High. Android manifest merger identifies the conflicting `application@label` attribute and variant source.
+- **Fix:** Added `tools:replace="android:label"` with the tools namespace to the benchmark-only manifest; added a Python contract ensuring the explicit label override stays in place. Normal release manifest is untouched.
+- **Regression verification:** CI #303 passed `:app:processBenchmarkMainManifest` after the override. Full target APK packaging remains pending because the JVM task failure stopped the command; the regression contract passes locally.
+- **Status:** Manifest merge fix is verified in CI. No install APK or handset evidence.
+- **Next:** Verify benchmark package assembly, JVM tests, schemas and privacy gates after the current subtitle-test fix.
+
+## H-054 — Subtitle cue identity assertion used an unstable test fixture (2026-11-28)
+- **Symptom:** CI #303 (`46198470915`, source `c0412f80a7ff6cd14f5fd274e6e92f5cae23f178`) passed Android 15 instrumentation 59/59, merged the benchmark manifest and compiled benchmark Kotlin, then 1/68 JVM tests failed at `LocalSubtitleTimingTest.kt:71`.
+- **Affected scope:** The test `parserReadsLiveDelayAndLeavesCuePayloadAndDurationUntouched` stopped the build before benchmark APK packaging, Room schema, privacy and release-signature checks. No production failure or user APK was involved.
+- **Root cause confidence:** High. `FixedCueParserFactory.parse` constructed a new `Cue` on every call, while the assertion incorrectly required the first and second parse outputs to share object identity.
+- **Fix:** The fixture now owns one stable `fixtureCue`; each parse outputs that object and the test asserts both shifted outputs preserve it. Cue timing assertions remain +700 ms and duration/payload are unchanged.
+- **Regression verification:** CI #304 passed the JVM suite, CI-only app/benchmark assembly and exact Room v1–v5 schema verification; Android 15 passed 37/37. Release-signature and release-manifest shell gates were skipped because no release was requested. No APK was produced.
+- **Status:** Test-only correction is verified in CI. No release APK or CPH2531 evidence.
+- **Next:** Continue the player Glass/contrast correction and later run release-only manifest, signer-continuity and privacy checks on the single final candidate.
+
+## H-055 — Caption sheet text contrast was not explicitly set (2026-11-28)
+- **Symptom:** CI #300's synthetic caption-settings screenshot displayed most labels in near-black against a dark translucent sheet. The accessibility test verified controls could be found and adjusted, but not that explanatory copy could be read.
+- **Affected scope:** Caption appearance and subtitle-delay sheet in source. The latest public APK is v0.1.272 and predates this UI state; no claim is made about its rendering.
+- **Root cause confidence:** High. The sheet uses a transparent Material3 container, then draws a custom dark Glass/fallback surface without setting `LocalContentColor`; Compose defaults it to black when none is supplied.
+- **Fix:** Set the app's `PlayerPalette.textPrimary` on headings/value/reset text and `textSecondary` on explanatory copy, retaining scroll/inset behavior, reset and accessibility range semantics.
+- **Regression verification:** CI #306 (`46202401531`) passed all 37 Android 15 instrumentation cases and JVM checks; inspected the synthetic `caption-settings.png`, and the custom sheet labels/value/reset copy are readable against the dark surface. All 37 Python contracts and 25 XML parses pass. OPPO legibility remains unverified.
+- **Status:** Verified by source, CI and synthetic screenshot at `578a5a4`; handset appearance remains unverified.
+- **Next:** Continue whole-app UI/accessibility work; inspect this surface again on the final candidate/CPH2531.
+
+## H-056 — Production dock tint and Glass Lab preview concealed the backdrop (2026-11-28)
+- **Symptom:** CI #300's synthetic Glass-on screenshot showed a very dark, nearly solid navigation capsule, making source sampling hard to perceive. Glass Lab also drew a 176dp fade to 98% background opacity directly behind the dock.
+- **Affected scope:** brrPlayer navigation dock and Glass Lab; synthetic screenshots only. The latest public APK predates current source and this is not a Reno10 measurement.
+- **Root cause confidence:** High. The explicit tint used alpha `0xC6` (~78%); the preview bottom overlay reached `.98`, obscuring the layer sampled by the backdrop renderer. Seek/caption sliders still used default Material3 thumbs instead of the specified active-only Glass thumb.
+- **Fix:** Reduce the dark dock tint to `.52`, remove the masking fade while retaining reserved scroll clearance, restore a restrained tab-specific preview gradient, and use a shared monochrome slider track with an accessible pressed/dragged/focused Glass thumb and animator-scale reduced-motion fallback. H-055 covers caption text color.
+- **Regression verification:** Added a static contract for slider interaction states/fallback, dock tint and Glass Lab source visibility. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. CI #306 passed 37/37 Android 15 tests plus JVM/build/benchmark/schema/privacy gates. Inspected synthetic Glass-on/off and player screenshots; active seek thumb and dock placement are visible with no system-navigation overlap. Performance/appearance on CPH2531 remain unverified.
+- **Status:** Verified by source, CI and synthetic screenshot at `578a5a4`; target-device visual balance and performance remain unmeasured.
+- **Next:** Continue offline/player quality work and include Glass on/off, reduced-motion and safe-area checks in final candidate/device checklist. No FPS/acceptance claim without handset evidence.
+
+## H-057 — Seek slider ignored the in-progress scrub value (2026-11-28)
+- **Symptom:** Source review found the seek callback updated `scrubPositionMs`, while the controlled Slider and visible elapsed-time label kept reading `positionMs` until `onValueChangeFinished`. The slider could appear stuck during a drag, and its accessible value could stay stale.
+- **Affected scope:** Local player seek control. This was found in source at `c57ba2d`; no claim is made about a published release or a physical-device reproduction.
+- **Root cause confidence:** High. The slider's rendered `value` and state description were bound to playback polling state instead of choosing the active scrub position while dragging.
+- **Fix:** Added a pure `playbackSliderPositionMs` policy to select the scrub value while active, clamp it to the known duration, and use it consistently for thumb, elapsed text and accessibility description. The confirmed seek still occurs at gesture completion.
+- **Regression verification:** Added JVM cases for active scrub, return to playback position after release, duration clamp and unknown/zero duration; the Python source contract checks the Compose binding. All 37 Python contract cases, 25 Android XML parses and `git diff --check` pass. CI #306 passed the JVM suite and all 37 Android 15 integration cases; synthetic player-controls screenshot shows the active thumb and time row.
+- **Status:** Verified at `578a5a4` by source, JVM/Android CI and synthetic screenshot; no current handset reproduction/evidence.
+- **Next:** Continue player interaction/accessibility audit and verify live scrubbing on the final candidate/CPH2531.
+
+## H-058 — Glass Lab backdrop interpolation did not compile (2026-11-28)
+- **Symptom:** CI #305 (`46201664062`, source `89985d3`) failed Kotlin compilation at `GlassLabScreen.kt:286-287` with unresolved `Color.lerp`; Android tests and screenshots did not run.
+- **Affected scope:** Glass Lab's local-only tab-specific backdrop gradient. No installable APK or release was produced.
+- **Root cause confidence:** High. The implementation used `Color.lerp(...)`, while Compose exposes color interpolation as the top-level `androidx.compose.ui.graphics.lerp(...)` function.
+- **Fix:** Import the supported graphics `lerp` function and invoke it directly for the two gradient stops. No dependency, runtime network, storage, player or signing changes.
+- **Verification:** CI #306 (`46202401531`, source `578a5a4`) passed Kotlin compilation and full verification: 37/37 Android 15 tests, JVM/unit tests, CI-only app/benchmark assembly and exact Room v1–v5 schema. The fixed Glass Lab appears in the inspected screenshot set. All 37 Python contracts, 25 XML parses and `git diff --check` pass.
+- **Status:** Fixed and verified at `578a5a4`; no runtime/device appearance or performance claim.
+- **Next:** Continue remaining app work; keep Glass Lab as a local visual test surface, not a product screen.
+
+## H-059 — Series-details UI test intermittently lacked scroll-forward semantics (2026-11-28)
+- **Symptom:** CI #307 (`46203476961`, docs commit `03dfe47`) passed 36/37 Android 15 tests. `seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode` saw the open North Star details sheet and both visible Season 1 episodes, but the accessibility tree did not expose an `ACTION_SCROLL_FORWARD` target, so the test could not reveal Season 2 Episode 1. No crash occurred; CI #306 passed this exact test.
+- **Affected scope:** Synthetic Android instrumentation path for episode-details scrolling. The source UI (`LocalLibraryScreen`) is unchanged; no physical user report or OPPO reproduction exists. This may be an accessibility-action timing/capture issue; real gesture scrollability remains to be verified by the fallback test.
+- **Root cause confidence:** Medium. The test previously required an accessibility scroll action even though its existing safe swipe helper can scroll inside the visible modal content.
+- **Fix:** `revealByScrolling` first tries the modal's accessibility scroll action; if absent, it uses `swipeUpFromVisibleSheetText`, which anchors inside visible modal content and excludes the drag handle and Android bottom-gesture region. It still requires Season 2 Episode 1 to become visible and be playable by indexed document identity.
+- **Regression verification:** CI #308 (`46204365195`, commit `ff09a5f`) passed all 37 Android 15 instrumentation tests, including the formerly flaky test; JVM/unit checks, CI-only app/benchmark assembly, Room v1–v5 and privacy gates passed. Its synthetic screenshots were downloaded and inspected. Static checks passed. This confirms the UI test can reveal and select the indexed episode on the emulator, not on CPH2531.
+- **Status:** Test-only correction verified by CI at `ff09a5f`.
+- **Next:** Continue app work; actual phone series scrolling remains part of final user testing.
+
+## H-060 — Macrobenchmark did not exercise playback seek or peak memory (2026-11-29)
+- **Symptom:** The existing real-device harness measured cold/warm startup and Glass-on/off library scrolling, but omitted the video player slider and app memory despite the target-device quality requirements.
+- **Affected scope:** Release-like `benchmark` variant/Macrobenchmark only. No user-visible playback or privacy behavior changes.
+- **Root cause confidence:** High. The prior test source had no player route selector, seek gesture or memory metric. CI #309 then caught a UI Automator API mismatch: `UiObject2` has `getVisibleBounds()`, not a `bounds` property.
+- **Fix:** Add Glass-on/off playback-seek scenarios requiring a playable local video and enabled `Playback position` control; drag within slider bounds; report `FrameTimingMetric` and AndroidX `MemoryUsageMetric.Mode.Max` for scroll/seek. Keep the local SAF grant private to the separate benchmark package and restore its Glass preference.
+- **Regression verification:** CI #309 (`46205088616`) passed Android instrumentation, but Gradle verification stopped at `LibraryMacrobenchmark.kt:135` because `UiObject2.bounds` is unresolved; unit tests passed before failure, later assembly/Room/privacy steps did not run. Corrected to `getVisibleBounds()` and added a Python assertion. Static checks now pass (38 Python tests, 25 XML parses, clean `git diff --check`); retry CI compilation before treating the batch as verified. CI is compile-only for timings. Actual CPH2531 measurements remain pending; AndroidX peak memory reports process counters and is not a battery/thermal measurement.
+- **Status:** Benchmark batch implementation pushed; compile repair passes static checks and awaits full CI verification.
+- **Next:** Commit/push repair and context on `main`, inspect #310 and repair any further issues; continue performance/reliability work. Do not report benchmark results until run on a physical device.
+
+
+## H-061 — Release build did not shrink code/resources (2026-11-29)
+- **Evidence:** GitHub Release v0.1.272 asset `brrPlayer-release-272.apk` is 31,803,685 bytes; `app/build.gradle.kts` explicitly set release `isMinifyEnabled = false` and did not enable resource shrinking. Size alone does not prove all bytes are removable.
+- **Scope:** Release build and the release-like `.benchmark` variant only. Package ID, signer, permissions and release cadence are unchanged.
+- **Change:** Enable the AGP 9.3.1 `optimization { enable = true }` release DSL, which Android's current documentation says enables R8 code and resource optimization. The `.benchmark` build inherits release and remains separately debug-signed/package-suffixed. CI now prints the resulting benchmark APK size.
+- **Verification:** CI #312 passed Android 15 37/37, unit tests, R8 minified benchmark assembly, Room v1–v5 and privacy gates. CI #315 then passed the R8 install/startup smoke and full Android/JVM/build/schema/privacy suite. Benchmark size moved from 4,724,692 to 4,699,404 bytes (proxies, not exact signed APK sizes); no missing-class/keep warnings were recorded. CI smoke only exercises first-run startup; shrink-sensitive Room/artwork/playback paths are not all run against the minified package. Locally, 40 Python contracts, 24 Android XML parses, workflow YAML, smoke-script syntax and `git diff --check` pass.
+- **Risk/status:** First-run startup is verified; shrinking can still affect runtime paths not visited by that smoke. The benchmark APK is not the final signed APK.
+- **Next:** Keep key Room/index, local artwork and playback paths covered in Android tests; the final signed candidate still needs its manifest, signer, size, and privacy checks.
+
+## H-062 — User-facing Glass Lab tabs do not navigate (2026-11-29)
+- **Report/source evidence:** The user said Glass Lab looked broken. Its demo controls only updated a selected hint and did not navigate the library; they were separate from the functional production dock. This explains the dead-end, but does not establish an OPPO renderer defect or performance issue.
+- **Change:** Commit `fcf1587` removes the fake lab screen and setup/settings routes/resources. Keep Glass preference, production library/player renderer and collapsing dock. Move UI checks to real dock geometry/collapse/expand/selection and catalogue Glass on/off screenshots.
+- **Verification:** CI #315 passed Android 15 instrumentation, including touch-driven collapse/reverse expansion after test-order correction; it also passed R8 startup, JVM/build/benchmark assembly, Room v1–v5 and privacy checks. Focused Glass source contracts 8/8 and the repository Python suite 40/40 pass. No APK/release. Synthetic screenshots remain unreviewed in this environment.
+- **Next:** Continue offline catalogue/player/reliability work. CPH2531 Glass appearance and performance remain unmeasured.
+
+## H-063 — Dock swipe regression journey test ordering (2026-11-29)
+- **Symptom:** CI #313 used accessibility paging and failed to reach the production dock-collapse state. CI #314's real touch swipe moved the Continue Watching card offscreen before the test clicked it, so the collapse/expand assertions again were not reached.
+- **Root cause:** The test attempted to activate a lazy shelf entry after scrolling it out of view; the initial accessibility paging gesture did not guarantee the nested-scroll behavior expected of a finger swipe.
+- **Fix:** CI test now selects/asserts the Continue Watching episode while visible, then separately performs bounded upward/downward touch swipes against catalogue content to check dock collapse and expansion.
+- **Verification:** CI #315 (`46211522069`) passed Android 15 instrumentation, R8 optimized startup, JVM/build/benchmark assembly, Room v1–v5 and privacy checks. This verifies the synthetic test flow only; it does not prove Reno10 smoothness or appearance.
+- **Status/next:** Resolved for synthetic CI; include real dock interaction in the final phone checklist. Continue with the Glass-backed playback-speed popup and accessibility regression; inspect its full CI before the final integrated release.
+
+
+## H-064 — Player speed menu outlives auto-hidden chrome (2026-11-29)
+- **Symptom:** During local playback, opening the speed popup did not pause the 2.5-second player chrome auto-hide timer. If opened near timeout, header/transport could disappear while the menu stayed active.
+- **Affected scope:** `LocalPlayerScreen` playback speed popup and controls visibility; source review confirms the missing state dependency. No physical-device report.
+- **Root cause confidence:** High. The idle effect was keyed to playback/control/caption/track state but the popup's expansion state lived privately inside `PlayerSpeedButton`.
+- **Fix:** Lift popup expansion state to the player screen, pause auto-hide while expanded, and restart the idle timeout after dismiss/selection. Add Android instrumentation that leaves it open for three seconds, confirms the title and menu remain available, and then chooses a speed. The synthetic test enables Glass before composition, captures the popup, and restores its original app-private Glass preference in `finally`.
+- **Verification:** CI #316 compiled `a55036d` but failed a UI assertion in `PreviewUiAndroidTest`; #317 stopped at Android-test compilation because an optional callback changed a trailing-lambda call. CI #318 (`46214655320`, `a9d61e7`) ran 36 Android 15 tests; 35 passed and confirmed the header hid after opening speed. CI #319 (`46215777690`, `ff6e86d`) ran 36; 35 passed. Its after-idle screenshot shows popup and title hidden because the timeout reused captured state. CI #320 (`46216693464`, `4652e45`) ran 36; 33 passed and the title still hid. A live guard alone was insufficient; the follow-up keeps chrome composed while `speedMenuExpanded` and restarts the grace period on dismissal. It awaits fresh CI. #320 also had unrelated Manage Back and dock-collapse assertion failures.
+- **Next:** Verify the derived-visibility repair and the two UI journeys after H-069's compile correction. CI #324 failed before Android tests, so these behaviors remain unverified. No APK.
+
+## H-065 — Bundled FFmpeg build had unnecessary network protocols and stale patch version (2026-11-29)
+- **Evidence:** Review of the exact NextLib `media3ext` v1.11.1-0.19.0 source commit `539411ccb4740251252a2cc8896c6579d0c43c3d` found its setup pinned FFmpeg 9.0.1 and enabled HTTP/HTTPS/RTMP/TLS protocols plus an mbedTLS source/build, despite brrPlayer being offline-only. FFmpeg's official page lists 9.0.3 as the stable 9.0-branch patch release.
+- **Change:** Consume the pinned GPL-3.0 source module rather than the AAR. During standard Gradle settings evaluation, copy the immutable submodule into a source-digest/patch-version keyed `.gradle/nextlib-patched` tree, apply exact-match-checked edits to FFmpeg 9.0.3, disable all network protocols and allow only `file`/`pipe`, and remove mbedTLS download/build. Fail configuration if an upstream anchor is missing or ambiguous. The generated build verifier rejects version drift, TLS and any extra enabled protocol; CI checks its APK notices.
+- **Verification:** 51 Python tests pass, including pinned source commit, patch contract, rejection of network protocols, XML 24/24 and `git diff --check`. Exact patch anchors were applied to a temporary copy of tagged upstream `setup.sh` and passed the offline verifier. Gradle/NDK and full CI are pending because this workspace has no Android SDK/Gradle. No release APK or device claim.
+- **Risk/status:** Native four-ABI source build may materially increase APK size and fallback decoding may increase CPU/heat/battery. The manifest, source build, decoder/ASS tests and exact APK size must pass fresh CI before release; Reno10 measurements remain unverified.
+- **Next:** Push to main; inspect submodule checkout, Kotlin/NDK build, Android 15 tests, release-like size, merged manifest and package notices; fix CI findings.
+
+## H-066 — CI checkout credentials persisted into project build steps (2026-11-29)
+- **Symptom/risk:** Both workflow jobs checked out the repository with the default credential-persistence behavior, then executed project-controlled Gradle/source/test code. No credential exposure or misuse was observed; keeping a write-capable checkout credential available longer than needed expanded the build-step attack surface.
+- **Affected scope:** `.github/workflows/ci.yml` checkout configuration only. Source, app permissions, signing identity and release behavior are unchanged.
+- **Root cause confidence:** High. The checkout action's credential-persistence option was not set on either CI checkout step.
+- **Fix:** Set `persist-credentials: false` on both `actions/checkout@v6` steps. Git fetch/submodule setup still occurs in checkout; Gradle and test steps only need the source. The release workflow continues to set `GH_TOKEN` on the final explicit `gh release create` step. A Python regression checks that both checkout steps opt out.
+- **Reference:** [actions/checkout v6 credential persistence](https://github.com/actions/checkout/blob/v6/README.md#persist-credentials).
+- **Verification:** Python suite 59/59, Python syntax, shell syntax, workflow YAML parse and `git diff --check` pass locally. The new commit's remote workflow verification is pending. This is preventive hardening, not an incident report.
+
+## 2026-11-29 — H-077: Four native decoder ABIs made the APK oversized
+- **Evidence:** CI #335 (`46235650745`) reported a 71,148,087-byte R8 release-like APK with FFmpeg/dav1d native libraries for x86, x86_64, armeabi-v7a and arm64-v8a. The user distributes one APK through GitHub/Obtainium and targets a 64-bit ARM OPPO Reno10 CPH2531.
+- **Cause and confidence:** High. Each ABI bundles another FFmpeg and native subtitle/rendering stack; the normal universal APK contains all four sets even though the target phone uses arm64.
+- **Change:** The pending D-046 slice narrows the sole production APK to arm64-v8a and retains arm64-v8a+x86_64 in the benchmark APK for physical Reno10 profiling and the CI emulator. A new ZIP-based guard checks actual `.so` architecture directories and reports compressed/uncompressed payloads. README/release notes disclose the compatibility trade-off.
+- **Status:** Source and script regressions added. The next routine CI verifies benchmark packaging, actual ABI set and native size; final arm64 Release APK size/installability are gated to the single signed-release run. The current signed v0.1.272 remains unchanged.
+- **Next:** Verify expected ABI sets and compare exact production APK size in CI; repair any packaging or Macrobenchmark issue before creating the final signed release.
+- **Next:** CI #335's Android suite passed, including Xvid/SRT; inspect its pending unit/build/privacy/license/size gates, then commit/push this security slice and require a complete CI run before the single final signed APK.
+
+## 2026-11-29 — H-069: Local playback used an invalid Media3 extractor package
+- **Evidence:** CI #324 (`46224175675`, commit `50e45aa`) passed generated NextLib configuration and native FFmpeg/dav1d compilation, then Kotlin compilation failed with unresolved `androidx.media3.exoplayer.source.DefaultExtractorsFactory`. Android tests never started.
+- **Root cause:** Media3 1.11.1 declares the factory under `androidx.media3.extractor`; the app import used the obsolete/nonexistent `exoplayer.source` package.
+- **Fix:** Correct the import and add a source regression requiring the right package and rejecting the wrong one. The pinned NextLib source already uses the correct package and remains unchanged.
+- **Verification:** Python 54/54, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff hygiene pass. `b40bcd6` is on `main`; CI #325 compiled production Kotlin/native code. The run then found H-070 while compiling androidTest, before instrumentation. R8 launch, Room, merged privacy, license and package-size gates remain pending. No APK/release; v0.1.272 remains current.
+- **Next:** The import fix is on `main`; CI #326 confirmed the Android test now compiles. H-072 records its one runtime false negative. Continue with the visible-window correction and full integrated verification.
+
+## 2026-11-29 — H-070: Decoder-switch Android test omitted the MediaItem import
+- **Evidence:** CI #325 (`46225675237`, commit `b40bcd6`) compiled the native decoder sources and all production Kotlin, then failed `:app:compileDebugAndroidTestKotlin` at `LocalPlaybackAndroidTest.kt:441` with unresolved reference `MediaItem`. No instrumentation or downstream verification ran.
+- **Root cause:** The newly added test directly constructs a Media3 media item but its imports included player/exception/track types, not `androidx.media3.common.MediaItem`.
+- **Fix:** Add the explicit AndroidX Media3 `MediaItem` import and Python source-contract coverage requiring it alongside the local synthetic content URI fixture.
+- **Verification:** CI #326 compiled and ran Android tests; the later single popup-window assertion failure is tracked separately in H-072. Python 54/54, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff hygiene pass. Commit `70a7f11` is on `main`; #326 skipped downstream optimized launch, JVM/Room, manifest/privacy, license and size gates. No APK/release; v0.1.272 remains current.
+- **Next:** Re-run the popup assertion with the focused H-072 visible-window helper and inspect the dependent gates.
+
+## 2026-11-29 — H-071: Explicit FFmpeg fallback omitted common legacy video codecs
+- **Evidence:** Source review of the pinned NextLib setup found its `ENABLED_DECODERS` allowlist covered modern H.264/HEVC/VPx/AV1 and audio/subtitle codecs but omitted MPEG-4 Part 2 (including Xvid/DivX), Microsoft MPEG-4, VC-1/WMV and several familiar legacy formats. This is a source/configuration finding, not a user-device playback report.
+- **Affected scope:** Local fallback decoder configuration and format-coverage regression tests. Platform MediaCodec remains the first choice; no network/provider permission, UI engine or source-media access changes.
+- **Fix:** In the generated exact-patched copy of the pinned NextLib source, add MPEG-1, MPEG-4/MSMPEG-4, VC-1/WMV, MJPEG, H.263/FLV, Cinepak and DV decoders. Keep demuxing and FFmpeg protocols subject to the existing local-only file/pipe policy. The source verifier requires the full decoder allowlist. CI generates a tiny Xvid-tagged AVI and forces the native FFmpeg fallback to decode it from the synthetic SAF content URI.
+- **Verification:** The exact decoder-list patch was simulated against the pinned upstream script and passed the generated-source/offline verifier. Host FFmpeg generated, probed and fully decoded the 12,178-byte test asset as codec `mpeg4`, tag `XVID`, 320×180. Python 57/57, XML 24/24, workflow YAML, Python compilation, smoke syntax and diff checks pass. CI #326 on `70a7f11` did not include this change and skipped downstream release-like checks. No release APK. Real CPH2531 codec compatibility and software-decoding temperature/battery remain unknown.
+- **Next:** Push this decoder configuration and Xvid test with context; require generated-source, native build, Android decode, APK size and offline/license gates before retaining it.
+
+## 2026-11-29 — H-072: Speed-menu Android test inspected only the popup accessibility window
+- **Evidence:** CI #326 (`46226752636`, source `70a7f11`) passed 37/38 Android 15 tests; only `playerOverlayFollowsTransportControllerVisibility` failed when it could not find the title after the speed popup stayed open for three seconds. The captured `player-speed-menu-after-idle-glass.png` visibly shows both the title/header and transport under the open menu, so the failure was inconsistent with the rendered UI.
+- **Root cause confidence:** High. `awaitText` searches only `UiAutomation.rootInActiveWindow`; Compose `DropdownMenu` is a separate popup/accessibility window, so the active root can omit the still-visible player surface behind it.
+- **Fix:** Keep the original active-window query semantics for existing tests, and add a bounded helper for the one overlapping-window assertion which visits each visible `AccessibilityWindowInfo` root as well as the active root. Add a Python source regression to keep the speed-menu test on this helper.
+- **API reference:** Android documents `UiAutomation.getWindows()` and `AccessibilityWindowInfo.getRoot()` (available from API 21) at [UiAutomation](https://developer.android.com/reference/android/app/UiAutomation) and [AccessibilityWindowInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo); the test target is API 35.
+- **Verification:** All 17 CI #326 synthetic screenshots were inspected; the speed-menu capture confirms title and transport remain visible. This is emulator evidence, not physical-device behavior. Local Android compile/runtime for the helper awaits the next CI. Static Python suite includes the source contract; no APK/release. The unrelated legacy decoder expansion also awaits that run.
+- **Next:** Run the combined test/accessibility and Xvid decoder batch on Android 15, inspect every screenshot and dependent R8/Room/privacy/license/size gates, and fix any real failures before final signing.
+
+
+## 2026-11-29 — H-073: Xvid decoder was enabled without an AVI demux path
+- **Evidence:** CI #327 (`46228858353`, source `70c8a54`) built the pinned FFmpeg native library and ran 39 Android 15 tests; 37 passed. `bundledFfmpegDecodesLegacyXvidFromSelectedLocalContentUri` timed out waiting for the first frame. Its fixture is a 320×180 Xvid-tagged MPEG-4 Part 2 AVI; enabling `mpeg4` in FFmpeg did not make Media3's standard extractor parse the AVI. The run never reached R8/JVM/Room/privacy/license/size or signing jobs.
+- **Root cause:** The app configured the NextLib FFmpeg renderers but always built media sources through Media3's default container extractor. Decoder and demuxer are distinct parts of playback; the prior “Xvid decoder support” test only described intended capability.
+- **Fix:** Assign explicit local MIME types to AVI/DIVX/ASF/WMV/FLV items and dispatch only those items to the pinned `FfmpegMediaSourceFactory`, using the existing SAF `ContentDataSource.Factory`. Keep ordinary containers on Media3. The scanner, sidecar matcher and adjacent-art lookup recognize the same extensions; unit/source tests cover routing. Synthetic Xvid playback asserts MIME, video track, first frame, a supported sidecar SRT track and its selected cue, with useful diagnostics.
+- **Privacy/licensing:** No `INTERNET`, alternate provider, additional permission, path or file access is added. NextLib is already pinned/source-built under GPL-3.0 with FFmpeg network protocols disabled; notices must remain in the final APK. Native package size and software-decoding cost still require CI/device evidence.
+- **Verification:** Local source/docs compile-level review and static checks only; Android/Kotlin verification is pending. CI #327 did compile current pre-correction production/native code. No APK was generated; v0.1.272 remains latest Release.
+- **Next:** Push this focused correction and records to `main`; require fresh Android Xvid frame decode, full suites, R8 launch, manifest/privacy, schema, license, size and signer gates before considering a final release.
+
+## 2026-11-29 — H-074: Popup accessibility window obscured a player-state assertion
+- **Evidence:** CI #327 also failed `playerOverlayFollowsTransportControllerVisibility` after opening the speed menu. In CI #326 its captured screenshot showed the header and transport under the popup. A second attempt to query visible automation windows still failed to surface the Compose root, so the window-query helper was not a reliable test oracle.
+- **Fix:** `LocalPlayerScreen` now offers an optional internal controller-visibility callback with a no-op default. The Android regression observes the actual `controlsVisible` state when the speed menu is open. Existing accessibility checks continue to cover rendered buttons and header behavior; screenshot captures remain available for visual inspection. The product's visibility logic is unchanged by the callback.
+- **Verification:** New assertion awaits fresh CI; #327 passed 37/39 Android tests and generated screenshots before stopping. No APK/release. Actual Reno10 Glass rendering is unmeasured.
+- **Next:** Check both the callback transition and popup controls in the next full Android run, inspect the synthetic screenshots, and continue remaining integrated QA.
+
+
+## 2026-11-29 — H-075: Legacy AVI test hid playback outcome with a wrong-thread diagnostic
+
+- **Evidence:** CI #328 (46230848226, commit 4810694) ran 39 Android 15 tests; 38 passed. The Xvid test's timeout assertion accessed ExoPlayer.playbackState and currentTracks from the JUnit timeout thread. Media3 threw Player is accessed on the wrong thread, preventing the assertion from showing whether a first frame or decoder error occurred. This is a test-harness failure and is not evidence by itself that production decoding failed.
+- **Scope:** Synthetic local AVI/SRT integration diagnostics only. No production playback, storage, player threading or permission changes.
+- **Fix:** Capture playback state/tracks/decoder mode in callbacks on the player's application looper; read only atomic snapshots from the test thread. Wait for the supported local subtitle track separately from the video first-frame event.
+- **Verification:** CI #329 (46231857466) completed 38/39 with the same old wrong-thread diagnostic and therefore still does not establish the decoder outcome. Correction 6f600a9 is pushed; CI #331 (46232874243) is running the looper-safe test. Python 58/58, Android XML 24/24, Python compilation, shell syntax and diff hygiene pass; Android SDK/Gradle are absent from this environment. No APK/release was produced. v0.1.272 remains latest.
+- **Next:** Inspect CI #331 and the current batch's Android run, use the atomic failure snapshots to diagnose actual AVI/SRT playback, and repair any genuine decoder/caption issue. Continue downstream optimized build, JVM/Room, manifest, offline, native notices and size gates before final signing.
+
+
+## 2026-11-29 — H-076: Scanner, title parser and playback file types drifted
+- **Evidence:** Source review found `MediaTreeScanner` recognized `.asf` and `.divx`, but `MediaNameParser` omitted both; these playable local titles could retain their container suffix. The scanner also indexed `.sub`, but the sidecar matcher/player had no verified `.sub` MIME path. FFmpeg describes VobSub as an `.idx` plus `.sub` pair; the current SAF resolver supports one subtitle document at a time, so treating either as a verified track is incorrect. No user device report is implied.
+- **Fix:** Add one `LocalMediaFileTypes` source for video extensions, legacy container MIME routes and supported subtitle MIME mappings; use it in scanning, title parsing, local-artwork detection, same-parent subtitle matching and fresh SAF candidate validation. Exclude `.sub` and `.idx` until paired VobSub and MicroDVD-vs-binary detection can be read-only tested. Supported sidecars stay SRT, WebVTT, ASS, SSA and TTML.
+- **References:** Pinned NextLib source README documents its supported text formats; FFmpeg's [general format documentation](https://www.ffmpeg.org/general.html) identifies VobSub's `.idx`/`.sub` pair. Android's [Media3 subtitle configuration guidance](https://developer.android.com/media/media3/exoplayer/media-items) requires one correctly typed subtitle URI.
+- **Verification:** Local Python 63/63, Android resource XML 22/22 and `git diff --check` pass. No local Kotlin/Gradle/Android SDK; fresh CI required. Next: inspect CI #337's parser/scanner/matcher/playback tests and retain only if green.
+
+## 2026-11-29 — H-077: Glass-on screenshot captured before first Compose frame
+- **Evidence:** CI #336 (`46240237819`) passed 39 Android 15 tests and R8 launch. The `catalogue-glass-on.png` artifact had only 115 colors and rendered only the uniform activity background/status/navigation bars, while the later Glass-off/dock/catalogue captures show the complete UI. The test installed `LocalLibraryContent` and immediately requested the first screenshot; the screenshot helper's 400ms transition wait did not guarantee initial Compose layout. The Glass behavior itself is not implicated by these captures.
+- **Fix:** Await the accessible `catalogue_title` after content installation before capturing the Glass-enabled screen; retain the existing capture delay. A Python source contract guards this ordering.
+- **Verification:** Existing CI #336 does not include the fix; local Python 63/63 and diff checks pass. Next: inspect the refreshed #337 capture and assert the first frame is no longer a blank activity window. No APK or CPH2531 appearance claim.
+
+
+## 2026-11-29 — H-078: Library needs non-destructive title removal and recovery
+- **Evidence:** The user confirmed the app offered folder switching and scanning but no per-title remove option. User media must remain read-only, so destructive file deletion is outside the product boundary.
+- **Design and fix:** Add reversible `Hide from brrPlayer` for a movie or all indexed episodes of a show, backed by Room v6 `(treeUri, documentId)` visibility rows. Manage lists hidden titles and restores them; the confirmation states source media/subtitles and playback positions are retained. Successful complete scans prune rows only when the video identity is gone or no longer a video; failed/cancelled scans preserve the last complete index. Folder activation/forget cleans state with the one-tree policy.
+- **Verification:** Feature is `534eedfdbb3c09e6882319da3db0290f6a1db7c4`; follow-up `40625a127e68500008ed0dba5b30b77a1288b9d1` moves grouping off main, covers >400 IDs and asserts failed scans preserve hidden rows. Local Python 64/64, XML 22/22, YAML, SQLite SQL simulation, Python compilation and diff hygiene pass. CI #337 Android 15/R8/screenshot passed but contains the previous file-type fix, not Room v6. Room/Kotlin v6 validation is queued in #339/#340. No APK or handset claim.
+- **Next:** Inspect full v6 CI and schema, repair actual findings, then continue the integrated final review.
+
+
+## 2026-11-29 — H-079: Playback selection did library-wide work on the UI thread
+
+- **Symptom/risk:** Opening a video synchronously searched the full indexed list, parsed/sorted recognized episode names to find previous/next items, and matched adjacent subtitle candidates before the playback spinner appeared. On a large library this could block taps and animations even though scanning and catalogue grouping use background work.
+- **Affected scope:** Playback title selection, local episode navigation and same-parent local subtitle matching. This was found by source inspection; no CPH2531 freeze report is implied.
+- **Root cause confidence:** High. These functions were called directly from `LibraryViewModel.play` / `playDocument` before its `viewModelScope.launch`.
+- **Fix:** Create `LocalPlaybackSelection` and perform video identity lookup, sidecar matching and neighbor parsing/sorting inside `withContext(Dispatchers.Default)`. Move the view-model request into its coroutine first. The three scans check cancellation at 256-row intervals. Cancel the prior selection job when a new title is requested or playback closes, so stale work cannot consume worker time. Keep SAF grant/ancestry revalidation in the existing IO boundary and do not broaden access or alter source files.
+- **Regression coverage:** JVM test for canonical video/stale/non-video requests, same-parent sidecars, episode neighbors and deterministic cancellation; Python contract requires the Default dispatcher and coroutine boundary.
+- **Verification:** The selection implementation's earlier local check reported Python 65/65, XML 22/22, `compileall`, and `git diff --check`. The later cancellation-contract assertions have not been rerun locally. No local Gradle/Android SDK; Kotlin/JVM/Android tests await CI. CI #337 is fully green, #340 is actively testing Room v6, and #341 is queued for the pre-cancellation selection commit; this main update needs a fresh full CI run.
+- **Next:** Inspect the complete fresh Android/JVM/Room/privacy/license/size run for this main update and generated schema, then address findings. No APK; v0.1.272 remains current.
+
+
+## 2026-11-29 — H-080: Hide-title test scrolled before details content appeared
+
+- **Evidence:** CI #340's Android 15 run passed 46/47 tests. `hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation` failed in `revealByScrolling`; the bounded accessibility snapshot contained only “Close sheet,” with no details title/body or scroll node. Existing episode-detail tests wait for visible detail content before scrolling.
+- **Cause confidence:** High for a test synchronization race: the hide test began its gesture immediately after selecting a card, without waiting for the modal's lazy content. CI did not demonstrate a production scrolling defect.
+- **Fix:** Wait for visible `Aurora` details content before each hide-action scroll, including after reopening the sheet. No production UI change.
+- **Verification:** The test-only correction is prepared in the current main update. A new complete Android/JVM/Room v6/privacy/license/size CI run is pending. CI #341 is exercising earlier playback selection code; cancellation fix `4ccdea8` is not in that run. No APK or handset claim.
+- **Next:** Push the correction and required records on main; inspect the complete new run, verify all hide/restore/migration tests, and check in the generated v1–v6 schema only after exact review.
+
+
+### H-080 follow-up — the test was clicking a clipped Home shelf item
+
+CI #341 (`46248117685`) showed the title-wait attempt had not opened Details: the final accessibility snapshot remained on Home and placed the card through the bottom dock's bounds. A plain wait for `Aurora` matched the same Home item. The test now selects Movies, verifies its selected semantics, clicks that visible grid card, and waits for `Play video`—a details-only control—before scrolling. The cancellation branch reuses the still-open details sheet. Production UI is unchanged. Full verification is pending because #340/#341 both skipped their dependent schema/privacy/license/size job after this one Android test failed; #343 (old wait) is queued and the updated main push should supersede it. Continue by checking the complete next run and exact v6 schema.
+
+
+### H-080 / Room schema verification handoff
+
+The hide-title journey now selects the Movies grid and waits for a unique detail control. For the schema follow-up, the existing CI script checks the generated Room v6 entity/columns/primary key after KSP export. Added a bounded, explicitly delimited JSON print only after those assertions pass, plus a Python source contract. This allows exact schema review without fabricating a snapshot. No release/runtime effect. The next full main CI run must pass the hide test, cancellation tests, migrations and all secondary privacy/license/size checks; then the printed JSON can be committed verbatim and the schema identity assertion expanded to v6.
+
+## 2026-12-06 — H-083: Home-search test opened settings before restoring the header
+
+- **Evidence:** CI run 47677246034 passed native preparation, Room v1–v6 export/validation, offline NextLib policy, JVM tests and optimized unsigned APK verification. Android 15 passed 60/61 tests; `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` timed out looking for `Open settings`. Its accessibility snapshot showed the Home catalogue still scrolled below the profile/settings header. The product retains Home's scroll offset when switching tabs, so a single reverse gesture did not guarantee that the settings control had returned.
+- **Root cause confidence:** High for an instrumentation sequencing issue; the failing window was the expected Home catalogue, and no production crash or incorrect route was observed.
+- **Fix:** The synthetic journey now reverse-scrolls up to four times and waits for the actual `Open settings` action before entering settings. It retains the no-rescan check and adds a Python source contract. Production code is unchanged.
+- **Verification:** Android-test Kotlin compilation and JVM tasks pass locally (configuration cache reused); Python 77/77 and `git diff --check` pass. The corrected Android test has not yet run in CI. No APK was signed or published; v0.1.409 remains latest. No Reno10 appearance/performance claim.
+- **Related UI coverage:** Artifact image `player-subtitle-picker.png` is from the isolated picker component test, which intentionally opens the reusable sheet alone. Production sets `inline = true` inside the nested More menu. Added an end-to-end More → Subtitles → Back assertion and screenshot of that integrated live-glass route; runtime visual evidence awaits the next Android run.
+- **Next:** Commit/push the correction and run the complete signed workflow, then inspect test reports, verify the signed download and update the release record.
+
+## 2026-12-07 — H-084: Search journey expected Play with a resume checkpoint
+
+- **Evidence:** Workflow 47679238187 passed native preparation, Room v1–v6, offline policy, JVM checks and optimized unsigned APK verification. Android 15 passed 60/61 tests. The previous Home-header route and the integrated More → Subtitles → Back route both passed. `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` reached the Amélie detail page, where the correct action is “Resume”; the synthetic fixture deliberately supplies a local resume checkpoint, but the test still waited for “Play.”
+- **Root cause confidence:** High; the failure accessibility snapshot contained the movie title and “Resume,” and the test fixture explicitly seeds `PlaybackResumePoint`.
+- **Fix:** Activate “Resume” for the checkpoint-backed fixture and add a Python source contract tying the expected action to the resume fixture. Production code is unchanged.
+- **Verification:** Python contracts pass 77/77; Gradle `:app:compileDebugAndroidTestKotlin :app:testDebugUnitTest` succeeds; `git diff --check` is clean. The Android correction has not yet run in CI. Push it and dispatch a complete signed workflow. No APK was signed or published; v0.1.409 remains latest. No phone result is implied.
+- **Next:** Push this test-only correction and required records to main; inspect every gate and verify the published ARM64 APK, version and permanent certificate.
+
+## 2026-12-07 — H-085: Inline subtitle choices inherited dark text on dark glass
+
+- **Evidence:** Signed run 47750817289 published v0.1.421 and passed all 61 Android 15 tests. Review of `player-subtitles-inline-live-glass.png` showed “Subtitles,” “Automatic,” and “Subtitles off” in near-black over a dark live-glass panel. Caption appearance/import actions were white because `DropdownMenuItem` supplied a content color; the inline `PlayerTrackSelectionSheet` text inherited the default LocalContentColor. The isolated modal sheet supplies its own `contentColor`, so this was specific to production inline mode.
+- **Root cause confidence:** High; the source used `Text` without an explicit color under the custom player menu container, and the integrated screenshot showed the resulting low contrast.
+- **Fix:** Wrap inline track-picker content in `CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary)`. Keep the shared bottom-sheet path unchanged. Add a source regression assertion and recapture the integrated menu during Android CI.
+- **Verification:** Signed run 47752871626 published v0.1.423 and passed 61/61 Android 15 tests and all release gates. The downloaded `player-subtitles-inline-live-glass.png` visibly confirms white readable title and track labels. APK SHA-256 `21abb031c879735426c43cf139d4d44f6a224c4f3ef8cf46654410937537163d`; permanent certificate unchanged. No Reno10 result is implied.
+- **Status:** Resolved in v0.1.423.
+
+## 2026-12-07 — H-086: Add offline playback and actual signed-release upgrade gates
+
+- **Evidence / gap:** v0.1.423 passed 61 Android 15 tests and Room v1–v6 migration coverage, but its local playback fixture ran while online and its R8 smoke installed only the `.benchmark` package. The published APK is arm64-v8a only, so the existing x86_64 emulator cannot actually install that release. Migration tests are not equivalent to applying the prior signed APK to the current signed APK.
+- **Root cause confidence:** High; verified APK contains only `lib/arm64-v8a`, while the CI integration AVD is x86_64.
+- **Fix:** Run the synthetic `content://` H.264 playback case with shell-controlled airplane mode and restore its original state in `finally`. Add a prepublication Android 15 ARM64 AVD job; download the latest real public release, check identity/signature/version, clean-install it, confirm the folder-selection screen, install the current signed APK with `adb install -r`, then verify its higher version and relaunch. This proves a genuine package update from a public signed APK; it does not seed a SAF tree grant or user library data in the old install.
+- **Verification:** Python contracts pass 79/79; Gradle Android-test compilation and JVM tasks pass; upgrade script passes `bash -n`; `git diff --check` passes. The new runtime checks and ARM64 AVD are not yet CI-verified. Physical Reno10 behavior is also unverified.
+- **CI follow-up:** Runs 47755661168 and 47756953898 both passed release preparation and the offline local-playback case, then the Android 15 integration emulator went offline at the same later UI test after 37/61. No app crash/exception/OOM was found; SwiftShader emitted invalid-color-buffer logs, but the trigger is unresolved. To keep airplane-mode validation from destabilizing the long UI run, `OfflinePlaybackAndroidTest` now runs alone on a fresh AVD, while the main suite explicitly excludes that class. Both jobs remain required for signing.
+- **Verification:** The isolated workflow correction compiles locally; Python contracts pass 79/79 and YAML/shell/diff checks pass. A CI run of the separated jobs and the actual ARM64 signed upgrade is pending. Physical Reno10 behavior is unverified.
+- **Next:** `897ea78` is pushed to `main`. The CI workflow requires manual dispatch with `publish_release=true`; the connected browser is signed out and the available CLI/connector cannot dispatch. After user-controlled browser sign-in, run the workflow and inspect offline playback, the full UI suite, ARM64 actual upgrade, signing and publication. Do not call Room migrations an installer upgrade test.
+## 2026-12-07 — H-087: Portrait gaps were treated as completed lookups
+
+- **Evidence:** Film enrichment set `filmPortraitVersion` whenever any cast metadata arrived, including names with no photo. Series enrichment stopped for any existing `credits` field, even if empty or portraitless. `CreditPortrait` had no explicit image-error fallback.
+- **Fix:** Keep incomplete film results eligible for refresh, rate limit retries for film and series to ten minutes, and retain the verified names while trying again. Expose initials on failed image loads and keep credit tile geometry stable. Cast and subtitle detail dialogs now use a draggable sheet.
+- **Verification:** `:app:compileDebugKotlin :app:testDebugUnitTest` passes. No live provider recovery fixture, Android screenshot, physical device check or signed release has run yet.
+- **Next:** Add source/Android contracts for sparse-to-complete provider responses and image error fallback, then continue artwork/playback transitions and run the signed release after the existing GitHub dispatch blocker is cleared.
+
+## 2026-12-07 — Offline playback assertion and Android test emulator disconnect
+
+Baseline run 47775609968 rendered the offline fixture but failed the immediate isPlaying assertion without a reported player error. The assertion could sample the player before its state changes or after the fixture ends. The test now waits for the media position to advance at least 250 ms while checking playback errors. Android verification remains pending. The separate Android 15 integration emulator went offline after 37 tests during the accented-title search fixture. The run did not establish an app failure or an emulator root cause.
+
+## 2026-12-07 — Commons thumbnail host caused verified portraits to disappear
+
+Reproduced against the Blade Runner credit lookup. Wikidata and Commons returned a confirmed director and licensed image, but the app rejected the current Commons thumbnail hostname. Allow both exact Wikimedia thumbnail hosts and retain the existing license and attribution checks. Verified the query and thumbnail download independently. App rendering is pending.
+
+### CI 429 integration emulator disconnected again
+
+Run 47792140647 completed 39 passing Android cases before the test device went offline during accented-title search. The isolated offline playback gate passed. A single integration emulator had failed in the same place on earlier revisions. No app crash or definitive emulator root cause was established. Three fresh emulator shards now preserve the entire suite and allow comparison of failure diagnostics. This change awaits a full run.
+
+### CI 430 signed upgrade setup
+
+Run 47793526989 reached permanent signing after all three instrumentation shards passed. The upgrade job aborted before booting because Android SDK Setup interpreted a comma as part of the package name. Install with individual package arguments. Require ARM64 translation and verify the selected ARM64 package ABI after both installs on the hosted Android 15 emulator. Runtime verification is pending.
+
+### CI 431 launcher ANR obscured the installed release
+
+The translated Android 15 emulator booted and installed the previous ARM64 APK. Activity dumps showed brrPlayer resumed behind a Nexus Launcher ANR window. The regression checklist still requires a fresh visible folder-selection node after each install. Stop the emulator launcher and launch the application explicitly. Confirm in the next production run.
+
+### CI 432 verified the release upgrade
+
+Run 47797952212 passed on attempt 2 after the disconnected Android shard was rerun. The corrected direct launch avoided the emulator launcher ANR. Both signed APKs opened and the update retained the existing package and certificate. The SwiftShader emulator disconnect remains intermittent. Physical device verification is pending.
+
+## 2026-12-07 — H-090: Dock input and surface illumination omitted the vertical/contact channels
+
+- **Evidence:** Baseline commit `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd` source inspection found `ExpandedTabs` wired only to `detectHorizontalDragGestures`; `GlassPillMotion` had independent size axes but no live vertical pointer delta or pointer light position. `GlassSelectionPill` used a static ambient rim. Direct review of the available Apple 12-26-03 clip at 1.75–3.50s confirms a large held lens, partial cyan preview across the moving tab, and separate optical rim/contact response. Four original clips were reviewed; the Apple 13:39 and historical 9181608851565208147 recordings are still unavailable. See `docs/ui-fidelity/UI_REFERENCE_OBSERVATIONS_2026-12-07.md`.
+- **Affected scope:** Expanded production navigation dock and upper selection lens on supported Glass devices.
+- **Root cause confidence:** High for the code-path gap; visual severity and exact reference calibration remain unverified until the original recordings and handset are available.
+- **Fix:** Use a two-axis drag detector while keeping horizontal tab selection on X; track vertical displacement with bounded exponential resistance and damped recovery; keep a separate pointer-relative white radial light in the lens material beneath sharp tab glyphs; fade/reset on release/cancel; suppress new displacement/light animation under Reduce Motion. Added a synthetic Android pointer/screenshot test for hold, vertical pull, release and selected semantics. A subsequent code review found coroutine cancellation could skip the cleanup tail; the current follow-up adds `finally` cleanup and an `ACTION_CANCEL` screenshot/assertion path.
+- **Verification:** For commit `b04cfc5740ec63859dc043b17358df52ae10e293`, Python 79/79, bytecode compilation and `git diff --check` passed locally. GitHub run 433 (`47865542780`) completed successfully: 64/64 Android 15 tests across shards 0/1/2, including the initial G27 synthetic gesture regression; verification and offline playback passed. The cancellation follow-up is committed as `531627fd222da5b6971194046fb9205923ebec4d`, but the first API blob transfer was incomplete. CI 47871142545 caught four Python source-contract failures before Android instrumentation completed; exact local file contents are being restored. CI screenshots use sparse test artwork. No phone/Perfetto/frame-pacing evidence. Status: OPEN; the first cancellation commit needs a transfer repair and green rerun, followed by optical comparison and device profile.
+- **Next:** Repair the truncated transfer, rerun CI for `ACTION_CANCEL` cleanup, inspect evidence, compare the gesture against the four available clips and continue remaining glass requirements. Keep two originals and physical device acceptance open.

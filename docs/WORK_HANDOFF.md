@@ -8,7 +8,7 @@ GitHub `main` includes implementation commit `b04cfc5740ec63859dc043b17358df52ae
 
 Local Python checks: 79/79; `python -m py_compile scripts/*.py`; `git diff --check` clean. No local Gradle wrapper/system Gradle/Android SDK/emulator or handset is available. Downloaded CI screenshots use sparse local-artwork fixtures and are not an artwork-matched Apple comparison. Four original videos have now been directly inspected; the Apple 13:39 and historical brrPlayer `9181608851565208147.mp4` recordings remain unavailable. Detailed timestamps and additional G28 are in `docs/ui-fidelity/UI_REFERENCE_OBSERVATIONS_2026-12-07.md`. Reno10 measurements remain pending.
 
-**Exact next action:** Finish the current uncommitted pointer-cancellation cleanup and `ACTION_CANCEL` visual regression. Run source checks and CI, update the checklist/handoff/logs, then continue Batch 1 optical comparisons before Batch 2 and 3. Keep both unavailable recordings and physical Reno10 timing open; do not claim a final candidate until applicable build/release gates pass.
+**Exact next action:** Restore all eleven exact local file blobs with correctly concatenated base64 blocks, fast-forward from `531627fd222da5b6971194046fb9205923ebec4d`, then poll the complete rerun and repair any source/test failure before continuing Batch 1. Keep both unavailable recordings and physical Reno10 timing open; do not claim a final candidate until applicable build/release gates pass.
 
 ## Historical separate UI-fidelity Work handoff (superseded above)
 
@@ -68,4 +68,126 @@ Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and batte
 1. After user-controlled sign-in in the held browser tab, dispatch `ci.yml` from `main` with `publish_release=true`.
 2. Diagnose the repeated x86_64 emulator drop and any offline/ARM64 install-upgrade failure from retained logs; only publish after the main suite and isolated test pass and the actual signed upgrade succeeds.
 3. Download the resulting ARM64 APK and verify package, version, SHA-256 and permanent signing certificate.
-4. Keep Reno10 appearance, codec, battery/thermal, frame-time and p
+4. Keep Reno10 appearance, codec, battery/thermal, frame-time and physical install checks explicitly unverified until device evidence exists.
+
+## Fixed product and release boundaries
+
+- Scan/play/read only the one user-selected local SAF tree and its descendants. Persist only read permission. Forget/reset clears Player-owned index, checkpoints, previews and grant, and never deletes user media.
+- No broad storage permission, backup, embedded credential, analytics, telemetry, ads, crash upload, cloud or server. Internet is limited to approved keyless catalogue enrichment; subtitle Download opens a public web provider in the external browser and does not submit media identifiers or fetch subtitle data in brrPlayer.
+- Keep upstream modules pinned and source notices in the app/repository; no blind repository copies. FFmpeg's generated build is offline-protocol restricted and needs full CI/native/license/size checks.
+- Synthetic Android 15 coverage is not actual CPH2531 codec, visual, thermal, battery or frame-time evidence. Never claim an FPS target or phase acceptance without real device evidence.
+
+## Product and release constraints
+
+- The user reported that legacy v0.1.79 recognized four local videos, retained the library after an airplane-mode restart and switched folders. This is not acceptance evidence for brrPlayer.
+- Keep AGENTS.md and DEVELOPMENT_LOG.md current for every change, and reconcile CHAT_HISTORY.md, PROJECT_CONTEXT.md, roadmap, architecture, decisions, issue records, notices and test instructions when material changes.
+- Preserve the authorized main-only workflow: no task branches or pull requests.
+
+## Historical CI chronology
+## CI #255–#258 history
+CI #255 (`44989857527`) ran 58 Android 15 tests; 56 passed. Production compiled. The new controller match/cache and Room suppression tests passed. Two UI helper failures (Manage's clickable node timing and an offscreen status row) were corrected; the cancellation/re-entry regression was added. CI #256 (`44990549563`) compiled and ran 58 tests; 57 passed. Its only failure was the test clicking About after scrolling the same activity. The local follow-up relaunches between states and clicks About before scrolling. The publisher-key/consent distinction and keyless-details regression also need the next run. No full JVM/build/schema/privacy suite or APK ran after these instrumentation failures. Next: commit/push this correction directly to main and inspect CI #257.
+CI #257 (`44991307788`) compiled and ran 59 Android 15 tests; 58 passed. The newly added keyless details regression queried long sheet content before the modal entrance/lazy content was accessible. The test was changed to wait with the existing finite screenshot/transition-settle helper. CI #258 (`44991846015`) then passed 59/59 Android tests plus Python release-checker fixtures, JVM unit tests, CI-only debug assembly, and Room v1–v4 schema checks. Release-only stages were skipped on the normal push, so no APK was signed or published.
+
+
+## brrPlayer identity batch — 2026-11-22
+The current work changes display name/package identity to brrPlayer / `com.mangoloads.player`, migrates source/test package paths and Room schema directory, updates CI manifest checks/release metadata, adds an original generated adaptive launcher icon, and replaces README with a premium concept-art overview. The hero art is illustrative, not a screenshot. The regenerated icon has a true transparent alpha channel. brrMusic is the only Glass engine/collapse-motion reference; brrrBoard is icon inspiration only. Static checks now pass: 13 Python tests, `git diff --check`, and XML parsing of 22 Android XML files; production/Kotlin/Android emulator tests remain pending because this workspace has no Gradle executable or Android SDK. CI #261 / `44995172468` compiled the package migration and ran 59 Android 15 tests; 58 passed. One stale legacy-brand assertion failed; UI strings, test wording and TMDB User-Agent are corrected locally. CI skipped release/signing/publication, so no APK exists. Next: commit/push the correction to main, inspect full CI, then one signed batch APK after every gate passes.
+
+
+## Current continuation — 2026-11-22 (main-only)
+- Identity batch commit `5676942` is released as signed brrPlayer v0.1.262 / versionCode 262 / `com.mangoloads.player`: https://github.com/Batmancpu/Player/releases/tag/v0.1.262. CI run #262 passed Android instrumentation, JVM/static checks, privacy manifest, permanent signer certificate and APK hash checks. It is a new app separate from legacy Player and requires one initial folder pick. The APK predates the Glass engine batch.
+- User clarified: only the Music app is a Liquid Glass implementation reference; the keyboard app is used only as broad launcher-icon identity inspiration. No keyboard source/code/art is included. Continue brrMusic renderer + generic collapse/expand dock only; do not import music screens or controls.
+- Glass batch commit `51be014` is pushed to main. It adapts brrMusic pinned commit `654aecdb7b2777363db3585d1f59f3952aabb603`, Kyant0/backdrop 2.0.0, generic floating-tab bar, selected-pill motion, GPL-3.0 root and packaged notices. Haze is removed. `LocalLibraryScreen` and Glass Lab connect the brrPlayer dock with system animator-scale reduced-motion preference. An Android UI regression asserts scroll collapse; CI #263 / `44997836152` is running. Local checks: 17 Python tests pass, 21 Android XML files parse, `git diff --check` passes. No Gradle wrapper/Android SDK exists in this workspace.
+- The code is committed to main, but CI verification and any signed Glass release are pending. Do not claim Glass appearance, Reno10 FPS/battery/thermal performance or phase acceptance. Next: inspect/fix CI #263, verify the single Glass-batch release if green, then provide its APK and checklist.
+
+## 2026-11-22 Glass compiler repair handoff
+CI #263 (`44997836152`) failed at Kotlin compilation due to an invalid stale Glass Lab wrapper, missing reduced-motion helper imports, and missing transforms called by the vendored brrMusic dock. The local fix removes the invalid wrapper, imports the helper, and restores subtle spring stretch/neighbor pull graphics modifiers. 17 Python tests and diff whitespace checks pass; Android compile remains unverified and no Glass APK exists. Next: commit directly on main and inspect the complete CI run; release one signed batch APK only after all gates pass.
+
+## Metadata provider update — 2026-11-22
+The user will not provide a postal address to obtain TMDB credentials. Remove publisher-key availability as a release prerequisite and do not request address/token again. TMDB currently has no anonymous lookup endpoint. Investigate keyless Wikidata title search and Commons image/license metadata (partial coverage; image may not be a poster) as an explicit opt-in option that transmits only normalized title/year/type. Keep Phase 1 offline and local artwork/NFO available. Must validate provider terms, User-Agent/rate limits, license credits, destinations, bounds and cancellation before production network integration.
+
+## Current metadata decision — 2026-11-22
+Supersedes the keyless-provider proposal: the user says online metadata must not be opted in because results can mislead and could cause fees. Do not implement or call TMDB, Wikidata, Commons or any metadata provider; do not ask for an address/key. Plan a local-only privacy cleanup: remove INTERNET permission, metadata online toggles/actions and transport in a focused tested batch, while keeping local media scanning/playback and local artwork/sidecar options. Until removal is verified, do not trigger online requests or claim the shipped app is fully offline.
+
+### CI #270 update
+CI #270 (`45000255823`, commit `180d193`) compiled the offline-only permission/credential source and ran all 59 Android tests; 58 passed. One dock-collapse test sampled accessible bounds before its finite animation settled. The regression now waits for collapsed bounds. Next: run full CI against that test fix and check the release manifest/signature gate. No APK yet.
+
+### CI #271 green; release candidate next
+CI #271 (`45001123629`, commit `0ef027a`) passed Android 15 instrumentation, Kotlin compilation, release-checker fixtures, JVM tests, debug assembly, Room schema v1–v4 and manifest/privacy gates. The merged manifest test confirms no Internet permission. Normal source push did not create an installable release APK. Next: trigger a single signed candidate for the Glass/offline batch; verify package `com.mangoloads.player`, increasing versionCode, permanent certificate, APK hash, manifest and actual GitHub publication. User phone acceptance and Reno10 visual/performance results remain pending.
+
+### Current published candidate — 2026-11-22
+The Glass/offline batch is published as [brrPlayer v0.1.272](https://github.com/Batmancpu/Player/releases/tag/v0.1.272), `com.mangoloads.player`, versionCode 272. CI #272 (`45001848034`, `8abf4a9`) passed all Android and release jobs. APK SHA-256 `575676d2724ab127c6ec4eb1b672eda981568e9f7e6c103c91c165f20420d21c`; permanent signer SHA-256 `4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF`. Release verifier confirmed no Internet permission and backup disabled. User's OPPO test checklist is `docs/PHASE1_PHONE_TEST.md`; do not require routine stop-and-test before continuing engineering. Next engineering: local-only artwork/sidecar improvements, player/accessibility edge cases, then measure performance; preserve real handset acceptance as pending evidence.
+
+### Historical next batch — local artwork (pending CI at the time)
+New `LocalArtworkResolver.kt` performs lazy, read-only lookup of exact-title and safe generic JPG/JPEG/PNG/WebP images beside local media in the selected SAF parent. It validates the persisted tree grant and ancestry, uses bounded cancellation-aware cursor reads, and keeps a small per-screen cache. Matcher JUnit/Python contracts are added and the library's cards/hero now prefer local art. This work is uncommitted to the live GitHub main at this handoff point and has only 19 passing local Python tests plus whitespace checks; no Android compile/instrumentation yet and no APK. Next: commit on main, inspect full CI, repair failures, then one signed APK only after the substantial local-art batch is green.
+
+### Local artwork CI #274 correction pending verification
+CI #274 compiled source, then 7 Android synthetic UI tests failed because their placeholder `synthetic-tree` string is not a DocumentsContract tree URI. A guarded `LocalArtworkResolver.create` now returns null for invalid/non-tree/unsupported-authority fixture values; screen cards fall back to original placeholder visuals. 19 Python tests and diff checks pass. Next: CI #275; inspect compile, unit/JVM matcher and Android suite. This feature remains unreleased.
+
+CI #275 compile correction: Kotlin permits one companion object per class; merged the guarded factory and the bounded listing/cache constants. Also made the SAF row-count bound apply to directories and files. Local 19 Python checks pass; run #276 must verify Android compilation and integration. No APK.
+
+### CI #276 local artwork update
+All Android 15 tests passed under CI #276; JVM unit tests failed only the new poster test's expected document ID (`art-poster`). The test is corrected. Matcher now also refuses a generic TV poster when sibling episodes belong to multiple series, with a regression test. Local Python checks/diff pass; rerun CI #277. No candidate APK.
+
+CI #277 unit tests found/fixed a real matcher bug: a one-episode series could inherit the generic movie poster. The generic one-video cover rule now applies to movies only; series generic art is separately constrained to a single matching sibling show. CI #278 must verify JVM and Android suites. No release APK.
+
+### Historical continuation — Apple TV audit and local hero art (2026-11-22)
+User asked for direct visual research of Apple TV on iOS 27, including Reddit feedback, and for the next release to follow that intent. Browsed Apple's iPhone TV-app screenshots, HIG/WWDC Liquid Glass and playback/focus guidance, iOS 27 update reporting, and several Reddit threads. The practical evidence and itemized acceptance mapping are in `docs/APPLE_TV_REFERENCE_AUDIT.md`; Reddit reports are anecdotal regression risks, not design authority. Updated the current design contract/roadmap for the user's strict no-network/no-provider decision.
+
+The offline artwork batch now distinguishes portrait poster matching from wide hero backdrop matching. The hero queries only locally adjacent image names explicitly suffixed `backdrop`, `background`, `fanart`, `banner`, `wide` or `landscape`, with exact-title-first matching and safe generic use. It no longer crops a portrait poster into the feature-wide hero. New JVM edge cases and Python source-contract tests were added. Local verification: 20 Python tests, diff whitespace and Android XML parse pass; Kotlin/Android tests/screenshots are pending CI. No APK yet. Next: apply the audit's remaining high-impact visual/accessibility items in the existing batch, synchronize with current GitHub main, run full CI, repair all failures, then publish only one signed higher-version APK at this batch boundary. No performance/OPPO acceptance claim.
+
+## 2026-11-28 — Reconnected planning state
+- Added the source-backed component selection and five-batch roadmap in docs/REFERENCE_PROJECTS_AND_IMPLEMENTATION_PLAN.md.
+- Current user decision remains local-only metadata/artwork, no online poster source or API credentials. Media3 stays primary; LibVLC is only a measured fallback.
+- Live GitHub main was checked at 76512fc; CI #277 passed Android instrumentation but failed a JVM matcher case. Proposed fix is pending locally. Multiple old/new checkout directories exist; reconcile the brrPlayer com.mangoloads.player tree before committing.
+- No Android verification or new APK for pending work. Next: verify the artwork correction in CI, then resume-shelf/player-overlay tasks; one installable APK only at an integrated batch boundary.
+
+### CI #278 correction
+Commit b405f1a triggered CI #278. Compose compilation found one extra close brace in LocalLibraryScreen after the metadata UI removal, which moved the dock outside BoxScope and caused cascading syntax failures. The brace is fixed locally. Push and verify CI before starting the next feature; no Android tests or APK for this run.
+
+### CI #279 result and correction
+Commit 6b3bd5d compiled; Android attempt 1 hit Pixel Launcher ANR dialogs and attempt 2 passed 56/57 tests. The only test failure came from an obsolete settings-heading screen-position threshold; the accessibility dump showed the actual Glass switch already visible and checked. Test helper now waits for its bounds to stabilize and scrolls only when the switch is not visible. CI #280 pending. No APK.
+
+### CI #280 result and correction
+Run #280 compiled and 56/57 Android tests passed. The lone settings test raced sheet entrance: its accessibility tree briefly contained only Close sheet, so no safe scroll target existed. Helper now waits for the Library settings heading to appear and stabilize without assuming screen coordinates, then resolves the switch. CI #281 pending.
+
+### CI #289 follow-up — lazy shelf visibility
+CI #289 (`46181858335`, `9a234e1`) compiled and passed 56/57 Android 15 tests; the single failing preview test looked for a Movies shelf card before the lazy row was onscreen. Continue Watching adds a preceding Home shelf, so the old assertion was invalid. It has been removed; Home selection and the later filtered Movies card/accessibility/portrait assertions remain. The corrected run is pending. No APK. Next: publish and verify the correction; only then remove obsolete online provider/cache/credential implementation and migrate Room without losing indexed media or playback checkpoints.
+
+### CI #290 follow-up — series sheet scrolling
+The corrected Home test passed in CI #290 (`46182772558`, `58d729c`), but one series-details test still failed: a broad test swipe dismissed its modal before Season 2 Episode 1 appeared; 56/57 Android 15 tests passed. The test now enters Shows first and scrolls only the modal accessibility list under the drag handle. This changes test behavior only. Run full CI after publishing it. No APK. Then continue provider/code/Room residue removal without affecting indexed local files or resume state.
+
+
+## Immediate continuation
+
+Push the playback-selection cancellation follow-up plus AGENTS/development/handoff records on `main` after checking the current ref is still c757a9d. Inspect its full Actions run alongside CI #340. After Room v6 succeeds, inspect and check in only the exact generated Room v6 schema and update schema-set validation to v1–v6. Continue resolving CI failures and the integrated player/privacy/license/size review. Do not publish a batch APK; prepare one final signed candidate after the work is complete. Physical-device OPPO acceptance/performance remain pending and must be reported as such.
+
+
+## Current next action — exact Room v6 snapshot
+
+The CI verifier now emits the generated `6.json` object between `ROOM_SCHEMA_6_JSON_BEGIN` and `ROOM_SCHEMA_6_JSON_END` after its structural checks. From the complete passing verification job, copy that JSON exactly, add `app/schemas/com.mangoloads.player.ui.library.PlayerLibraryDatabase/6.json`, and update `scripts/test_app_identity.py` to require schemas v1–v6. Do not hand-author the generated snapshot. Commit with AGENTS/development/handoff updates and rerun the complete suite. No APK until final integrated audit.
+
+## 2026-12-04 · Integrated redesign verification
+Run `python -m unittest discover -s scripts -q`, then Kotlin/Android checks and a single signed workflow on the final main head. Compare APK package, version and permanent certificate against v0.1.390. Inspect all instrument failures through the new Cinema route. Android's system keyboard owns its own background. The signed release is ARM64. Record the actual emulator or handset used for each verification.
+
+### Signed result
+v0.1.392 is published from cda3ab09407548568c61ecf9ef23175c71518bdf. The signed package/ABI/certificate and higher version were checked against the v0.1.390 download. Android 15 fixtures verify local playback and rotation. Next check actual Reno10 install over 390, folder grant and resume continuity, IME translucency, and Glass frame timing. [CI](https://github.com/Batmancpu/Player/actions/runs/47267589024) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.392/brrPlayer-release-392.apk)
+
+### Glass and credits release
+v0.1.395 is signed and published from cf08bfefa048a8bd4206f6edfcc849121f326db0. Check real artwork under the dock and toolbar, scroll collapse/expand, first opening of matched film credits, and tagged English preference on a multilingual file. The clip/transition and edge buttons passed compact emulator tests. [CI](https://github.com/Batmancpu/Player/actions/runs/47298559579) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.395/brrPlayer-release-395.apk)
+
+### Published liquid engine
+brrPlayer v0.1.397 uses the pinned published Backdrop engine and keeps the playback transport out of the open menu. The new optical fixture and Android 15 playback checks passed. Download-verified permanent-signed ARM64 APK. Next check the clear material over real artwork and bright/dark playback on Reno10, including press, dock collapse and seek. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47348701081) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.397/brrPlayer-release-397.apk)
+## 2026-12-07 · Fresh-workspace recovery
+
+The continuation failure was an environment issue: a new task workspace had neither `/workspace/Player` nor the former `/workspace/shared` handoff files. The repository was restored from GitHub main at `2482a6f`. Use the tracked [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md) as the detailed checkpoint, including exact bootstrap commands, what remains, test/release constraints and a resume prompt. First check/clone `https://github.com/Batmancpu/Player.git`, read `AGENTS.md` and required context, and reconcile against live `main`. Documentation-only commit `f613312` is pushed to `main`; no new APK or implementation is claimed.
+## 2026-12-07 · Cloud startup error recorded on GitHub
+
+The next task could not access its selected Cloud environment after startup and reported an unreachable proxy. GitHub’s repository API confirms the tracked code and continuation handoff remain on the default branch. Read [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md) directly from GitHub if no shell is available; continue implementation once a working checkout/shell is accessible. Progress does not depend on a workflow artifact or shared task workspace.
+## 2026-12-07 · GitHub-first continuation
+
+The user confirmed `Batmancpu/Player`. GitHub API confirms it is public and uses `main`. All durable project state is in the repository. Agents should use GitHub tools directly when a Cloud shell is unavailable, avoid asking for repo clarification or shared files, and record any build/signing/device checks that cannot be performed. See [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md).
+## Active continuation — 2026-12-07
+
+Owner authorized implementation through all three UI-fidelity batches in this Work chat. Continue on `main`; this supersedes older handoff language that expected another approval/prompt. Baseline was `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd`; first GitHub implementation commit is `b04cfc5740ec63859dc043b17358df52ae10e293`, a fast-forward child of the verified baseline. CI run 433 passed app verification, offline playback, and all three instrumentation shards (64/64 tests); shard 1 was rerun after an emulator disconnect. Four originals were inspected; two remain unavailable.
+
+The first patch adds two-axis selected-lens contact tracking, resisted vertical elastic deformation, a separate soft contact haze, and an Android synthetic pointer/screenshot regression. CI 433 (`47865542780`) passed all 64 Android 15 integration tests; the new G27 hold/move/release screenshot test passed in shard 2. Commit `531627fd222da5b6971194046fb9205923ebec4d` adds pointer-coroutine cancellation cleanup and an `ACTION_CANCEL` screenshot assertion, but the initial API blob transfer truncated files at base64 padding boundaries. CI caught four Python source-contract failures; a fast-forward transfer repair and full rerun are pending. Local Python tests pass 79/79. There is no Gradle wrapper, Gradle, Android SDK, emulator, or connected handset locally. Four requested original recordings are available and directly inspected; timestamped results are in `docs/ui-fidelity/UI_REFERENCE_OBSERVATIONS_2026-12-07.md`. The Apple 13:39 clip and historical 9181608851565208147 remain unavailable. Do not mark P02/reference comparisons complete. A newly observed scroll collapse/rejoin behavior is tracked as G28. Continue G01–G28, then navigation and full UI batches, updating this handoff, AGENTS.md, DEVELOPMENT_LOG.md, and the progress ledger every commit.
