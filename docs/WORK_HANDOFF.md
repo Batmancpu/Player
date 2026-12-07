@@ -159,3 +159,6 @@ brrPlayer v0.1.397 uses the pinned published Backdrop engine and keeps the playb
 ## 2026-12-07 · Fresh-workspace recovery
 
 The continuation failure was an environment issue: a new task workspace had neither `/workspace/Player` nor the former `/workspace/shared` handoff files. The repository was restored from GitHub main at `2482a6f`. Use the tracked [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md) as the detailed checkpoint, including exact bootstrap commands, what remains, test/release constraints and a resume prompt. First check/clone `https://github.com/Batmancpu/Player.git`, read `AGENTS.md` and required context, and reconcile against live `main`. Documentation-only commit `f613312` is pushed to `main`; no new APK or implementation is claimed.
+## 2026-12-07 · Cloud startup error recorded on GitHub
+
+The next task could not access its selected Cloud environment after startup and reported an unreachable proxy. GitHub’s repository API confirms the tracked code and continuation handoff remain on the default branch. Read [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md) directly from GitHub if no shell is available; continue implementation once a working checkout/shell is accessible. Progress does not depend on a workflow artifact or shared task workspace.
