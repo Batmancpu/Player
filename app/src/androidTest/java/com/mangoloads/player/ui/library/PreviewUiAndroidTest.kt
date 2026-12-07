@@ -638,7 +638,8 @@ class PreviewUiAndroidTest {
             captureSyntheticScreenshot("rebuilt-search")
             click(text("Amélie"))
             awaitNode { it.contentDescription?.toString() == "Back to library" }
-            click(text("Play"))
+            // This fixture has a saved checkpoint, so the detail action is Resume.
+            click(text("Resume"))
             assertEquals(movie, played.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

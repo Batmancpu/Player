@@ -1281,3 +1281,11 @@ The hide-title journey now selects the Movies grid and waits for a unique detail
 - **Verification:** Android-test Kotlin compilation and JVM tasks pass locally (configuration cache reused); Python 77/77 and `git diff --check` pass. The corrected Android test has not yet run in CI. No APK was signed or published; v0.1.409 remains latest. No Reno10 appearance/performance claim.
 - **Related UI coverage:** Artifact image `player-subtitle-picker.png` is from the isolated picker component test, which intentionally opens the reusable sheet alone. Production sets `inline = true` inside the nested More menu. Added an end-to-end More → Subtitles → Back assertion and screenshot of that integrated live-glass route; runtime visual evidence awaits the next Android run.
 - **Next:** Commit/push the correction and run the complete signed workflow, then inspect test reports, verify the signed download and update the release record.
+
+## 2026-12-07 — H-084: Search journey expected Play with a resume checkpoint
+
+- **Evidence:** Workflow 47679238187 passed native preparation, Room v1–v6, offline policy, JVM checks and optimized unsigned APK verification. Android 15 passed 60/61 tests. The previous Home-header route and the integrated More → Subtitles → Back route both passed. `rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails` reached the Amélie detail page, where the correct action is “Resume”; the synthetic fixture deliberately supplies a local resume checkpoint, but the test still waited for “Play.”
+- **Root cause confidence:** High; the failure accessibility snapshot contained the movie title and “Resume,” and the test fixture explicitly seeds `PlaybackResumePoint`.
+- **Fix:** Activate “Resume” for the checkpoint-backed fixture and add a Python source contract tying the expected action to the resume fixture. Production code is unchanged.
+- **Verification:** Python contracts pass 77/77; Gradle `:app:compileDebugAndroidTestKotlin :app:testDebugUnitTest` succeeds; `git diff --check` is clean. The Android correction has not yet run in CI. Push it and dispatch a complete signed workflow. No APK was signed or published; v0.1.409 remains latest. No phone result is implied.
+- **Next:** Push this test-only correction and required records to main; inspect every gate and verify the published ARM64 APK, version and permanent certificate.

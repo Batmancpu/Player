@@ -52,6 +52,8 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('it.contentDescription?.toString() == "Open settings"', journey)
         self.assertIn("reverse scroll to reveal its header", journey)
         self.assertIn("Home returns to its header after reverse scrolling", journey)
+        self.assertIn('resume = mapOf(movie.documentId to PlaybackResumePoint', journey)
+        self.assertIn('click(text("Resume"))', journey)
 
     def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
