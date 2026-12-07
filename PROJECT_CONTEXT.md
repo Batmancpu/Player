@@ -628,3 +628,6 @@ The reported “files missing” error came from a fresh task workspace: `/works
 ## 2026-12-07 — Cloud startup recovery status
 
 A later task reported that its selected Cloud environment became unavailable after startup and its configured proxy could not be reached. GitHub’s repository API confirms the source and `docs/CONTINUATION_HANDOFF.md` are available on the default branch. Future agents can read the project state directly from the repo without `/workspace/shared` or workflow artifacts. Continue implementation after obtaining any working checkout and shell; do not treat the environment error as lost project work.
+## 2026-12-07 — GitHub-first continuation
+
+The user reconfirmed `Batmancpu/Player` and requires project state to be available directly in GitHub, not dependent on a Cloud workspace or workflow. GitHub API verified public visibility and default branch `main`. The tracked continuation handoff now instructs agents to inspect and make safe, reviewable changes through GitHub tools when shell access is unavailable, and to report Gradle/emulator/signing/device checks as unverified when they cannot run. Do not ask the user to re-identify the repository or restore a task-local workspace.
