@@ -156,3 +156,6 @@ v0.1.395 is signed and published from cf08bfefa048a8bd4206f6edfcc849121f326db0. 
 
 ### Published liquid engine
 brrPlayer v0.1.397 uses the pinned published Backdrop engine and keeps the playback transport out of the open menu. The new optical fixture and Android 15 playback checks passed. Download-verified permanent-signed ARM64 APK. Next check the clear material over real artwork and bright/dark playback on Reno10, including press, dock collapse and seek. [Workflow](https://github.com/Batmancpu/Player/actions/runs/47348701081) · [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.397/brrPlayer-release-397.apk)
+## 2026-12-07 · Fresh-workspace recovery
+
+The continuation failure was an environment issue: a new task workspace had neither `/workspace/Player` nor the former `/workspace/shared` handoff files. The repository was restored from GitHub main at `2482a6f`. Use the tracked [`CONTINUATION_HANDOFF.md`](CONTINUATION_HANDOFF.md) as the detailed checkpoint, including exact bootstrap commands, what remains, test/release constraints and a resume prompt. First check/clone `https://github.com/Batmancpu/Player.git`, read `AGENTS.md` and required context, and reconcile against live `main`. Documentation-only; no new APK or implementation is claimed.
