@@ -1,6 +1,6 @@
 # Current work handoff — 2026-12-07
 
-2026-12-07 — The integrated player includes the iPad-inspired seek track, Arc phone control layout, local subtitle import and appearance controls, three-second playing timeout, live glass, locked gestures, English-first audio selection and brrMusic-style library dock. Run 47750817289 passed all release gates and published v0.1.421 from `749f32c`; all 61 Android 15 tests passed. APK SHA-256 is `fb9491149be49f1f32610ffc6979ab5c0e1a06a49e19ccc631dde33f8c7243a3`, with the permanent certificate. Visual review of the integrated subtitle screenshot found near-black inline track text on dark glass. Inline picker content now provides the Player palette text color; Python 77/77 and Gradle Android-test compile/JVM pass. Full signed verification and screenshot review are next. v0.1.421 remains current until the correction is released. Reno10 appearance, frame pacing and original-file reproduction remain device checks.
+2026-12-07 — The integrated player includes the iPad-inspired seek track, Arc phone control layout, local subtitle import and appearance controls, three-second playing timeout, live glass, locked gestures, English-first audio selection and brrMusic-style library dock. Run 47752871626 passed all release gates and published v0.1.423 from `fd20e09`; all 61 Android 15 tests passed. APK SHA-256 is `21abb031c879735426c43cf139d4d44f6a224c4f3ef8cf46654410937537163d`, with the permanent certificate. Visual review confirmed the integrated subtitle menu's white title and track labels are readable. Current source adds local playback with airplane mode enabled and a signed ARM64 prior-release install/in-place-upgrade gate before publication. Python 79/79, Gradle Android-test compile/JVM and shell syntax pass locally; the two runtime checks await CI. Reno10 appearance, frame pacing and actual media-file reproduction remain device checks.
 
 2026-12-06 — Candidate `517704c` integrates the iPad-inspired seek rail with the Arc phone player, nested live-glass selectors, local caption controls, film portraits, title blur and the brrMusic dock. CI #411 exposed two instrumentation failures; CI #412 confirmed the playback correction and passed all 16 playback tests, with one dock-collapse test still opening the clickable Amélie hero. The updated test scrolls from the page gutter and logs endpoint bounds. Local compilation, JVM and 75 Python checks pass. No new APK has been released. Next rerun Android 15 and publish one signed release if green. Confirm visuals, playback and upgrade on Reno10 when available.
 
@@ -34,17 +34,18 @@
 
 ## Live repository and release state
 
-- Latest public signed Release: brrPlayer v0.1.409/versionCode 409 — https://github.com/Batmancpu/Player/releases/tag/v0.1.409.
-- APK asset: `brrPlayer-release-409.apk`, 21,001,405 bytes, SHA-256 `28bbb8eab2370019bf52994651ce836dd5d5cb1352143eb99f855b93d886846f`.
+- Latest public signed Release: brrPlayer v0.1.423/versionCode 423 — https://github.com/Batmancpu/Player/releases/tag/v0.1.423.
+- APK asset: `brrPlayer-release-423.apk`, 21,034,510 bytes, SHA-256 `21abb031c879735426c43cf139d4d44f6a224c4f3ef8cf46654410937537163d`.
 - Certificate SHA-256 matches the permanent identity: `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
-- CI run `47677246034` passed native preparation, Room v1–v6, offline policy, JVM tests and optimized unsigned APK verification. Android 15 passed 60/61 tests; the one failure was the synthetic Home/search journey looking for Settings before reversing Home's retained scroll offset. The test now scrolls until its real settings action is visible and has a Python source regression. The integrated More → Subtitles → Back route now has Android UI coverage, beyond the standalone component test. Commit `424a7a2` contains both test corrections and is ready to push. Local Android-test Kotlin/JVM compilation and 77 Python contracts pass; both UI corrections await Android CI. Signing/publication were correctly skipped. v0.1.409 remains the latest public APK.
+- CI run `47752871626` passed 61/61 Android 15 tests plus release preparation, JVM, Room v1–v6, offline policy, R8 startup, ABI/alignment, native license/privacy, signing and publication. The production inline Subtitles screenshot was inspected after download. Current follow-up adds a `withAirplaneMode` synthetic local playback test and an ARM64 emulator upgrade job which installs the actual last public signed APK, checks its clean first-run folder picker, then applies the candidate with `adb install -r` and verifies version/signature continuity. Local Python 79/79 and Gradle Android-test compile/JVM pass. These runtime checks are not yet CI-verified; the next action is to commit/push and monitor the full signed workflow, including ARM64 emulator boot.
 - The real OPPO phone checklist is still required to record device behavior. CI does not establish CPH2531 codecs, appearance, 60/120-Hz performance, battery, thermals or phase acceptance.
 
 ## Exact next actions
 
-1. Push commit `424a7a2` on `main`; run the complete release workflow through signing and publication.
-2. Download the published ARM64 APK and verify package, version, SHA-256 and permanent signing certificate before giving its direct link.
-3. Continue safe work independent of Reno10 availability; never claim handset performance or phase acceptance without actual device evidence.
+1. Commit and push the airplane-mode playback test and ARM64 release-upgrade gate on `main`; dispatch the full signed workflow.
+2. Diagnose any Android 15 ARM64 emulator, offline playback or install-upgrade failure from its logs; only publish after both new gates pass.
+3. Download the resulting ARM64 APK and verify package, version, SHA-256 and permanent signing certificate.
+4. Keep Reno10 appearance, codec, battery/thermal, frame-time and physical install checks explicitly unverified until device evidence exists.
 
 ## Fixed product and release boundaries
 

@@ -54,7 +54,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
     def test_only_publish_job_gets_write_permission_and_release_token(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         publish = job_section(workflow, "publish")
-        self.assertIn("needs: sign", publish)
+        self.assertIn("needs: [sign, upgrade]", publish)
         self.assertIn("github.ref == 'refs/heads/main'", publish)
         self.assertIn("publish_release == true", publish)
         self.assertIn("contents: write", publish)
@@ -66,6 +66,23 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertNotIn("secrets.", publish)
         self.assertNotIn("actions/checkout@", publish)
         self.assertNotIn("gradle ", publish.lower())
+
+    def test_publish_requires_a_real_previous_release_install_upgrade(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        upgrade = job_section(workflow, "upgrade")
+        script = (ROOT / "scripts/verify_release_upgrade.sh").read_text(encoding="utf-8")
+        self.assertIn("needs: sign", upgrade)
+        self.assertIn("system-images;android-35;google_apis;arm64-v8a", upgrade)
+        self.assertIn("platform-tools, emulator, build-tools;37.0.0", upgrade)
+        self.assertIn("gh api \"repos/$GITHUB_REPOSITORY/releases/latest\"", upgrade)
+        self.assertIn("gh release download", upgrade)
+        self.assertIn("scripts/verify_release_upgrade.sh", upgrade)
+        self.assertIn('adb install "$previous_apk"', script)
+        self.assertIn('adb install -r "$current_apk"', script)
+        self.assertIn("Choose library folder", script)
+        self.assertIn("versionCode", script)
+        self.assertIn("certificate SHA-256 digest", script)
+        self.assertEqual(workflow.count("contents: write"), 1)
 
     def test_release_candidate_is_built_only_after_all_verification_gates(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")

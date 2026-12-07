@@ -79,6 +79,13 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("import androidx.media3.common.MediaItem", playback_test)
         self.assertIn('player.setMediaItem(MediaItem.Builder().setUri("content://com.mangoloads.player.synthetic/video").build())', playback_test)
 
+    def test_synthetic_local_playback_runs_with_airplane_mode_enabled_and_restores_connectivity(self):
+        playback_test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        self.assertIn("cmd connectivity airplane-mode enable", playback_test)
+        self.assertIn("cmd connectivity airplane-mode disable", playback_test)
+        self.assertIn("Settings.Global.AIRPLANE_MODE_ON", playback_test)
+        self.assertIn("contentOnlyEngineRendersOwnedH264Fixture() = withAirplaneMode", playback_test)
+
     def test_nextlib_native_notices_have_sources_and_final_apk_gate(self):
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
         dependencies = (ROOT / "app/src/main/assets/licenses/DEPENDENCIES.md").read_text(encoding="utf-8")

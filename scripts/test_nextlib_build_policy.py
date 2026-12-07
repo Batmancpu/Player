@@ -95,7 +95,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             r"        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
-        self.assertEqual(3, len(checkout_steps))
+        self.assertEqual(4, len(checkout_steps))
         self.assertTrue(
             all(re.search(r"(?m)^          persist-credentials: false$", step) for step in checkout_steps),
             "Each checkout must remove its fetch credential before build/test steps",

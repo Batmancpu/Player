@@ -289,9 +289,84 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  upgrade:
+    name: Install and upgrade signed ARM64 release
+    needs: sign
+    if: ${{ needs.sign.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools, emulator, build-tools;37.0.0, system-images;android-35;google_apis;arm64-v8a'
+      - name: Download current signed APK
+        uses: actions/download-artifact@v7
+        with:
+          name: brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}
+          path: current
+      - name: Download the latest previously published signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          echo "Installing published baseline $latest_tag before testing the current candidate."
+          mkdir -p previous
+          gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'brrPlayer-release-*.apk' --dir previous
+          test "$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f | wc -l)" -eq 1
+      - name: Boot Android 15 ARM64 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo no | avdmanager create avd --force --name player-release-upgrade \
+            --package "system-images;android-35;google_apis;arm64-v8a" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd player-release-upgrade -no-window -no-audio \
+            -no-snapshot -no-boot-anim -gpu swiftshader -accel off \
+            > "$RUNNER_TEMP/player-upgrade-emulator.log" 2>&1 &
+          timeout 120 adb wait-for-device
+          booted=false
+          for attempt in $(seq 1 120); do
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+              booted=true
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$booted" != true ]]; then
+            cat "$RUNNER_TEMP/player-upgrade-emulator.log"
+            exit 1
+          fi
+          adb shell input keyevent 82
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
+      - name: Verify clean first launch and in-place release upgrade
+        run: |
+          set -euo pipefail
+          previous_apk="$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f -print -quit)"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt" \
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner" \
+            bash scripts/verify_release_upgrade.sh "$previous_apk" current/app-release.apk
+      - name: Upload release upgrade diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-release-upgrade-${{ github.sha }}
+          path: ${{ runner.temp }}/player-upgrade-emulator.log
+          if-no-files-found: warn
+          retention-days: 14
+
   publish:
     name: Publish final signed APK
-    needs: sign
+    needs: [sign, upgrade]
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
     permissions:
       contents: write

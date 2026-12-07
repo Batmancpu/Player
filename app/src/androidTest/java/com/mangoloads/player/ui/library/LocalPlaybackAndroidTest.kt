@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.provider.Settings
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +43,37 @@ class LocalPlaybackAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val automation get() = instrumentation.uiAutomation
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .bufferedReader().use { it.readText().trim() }
+
+    private inline fun withAirplaneMode(block: () -> Unit) {
+        val wasEnabled = shell("settings get global airplane_mode_on") == "1"
+        try {
+            shell("cmd connectivity airplane-mode enable")
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            while (SystemClock.uptimeMillis() < deadline &&
+                Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 1
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertEquals("Airplane mode must be enabled before local playback", 1,
+                Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0))
+            block()
+        } finally {
+            shell(if (wasEnabled) "cmd connectivity airplane-mode enable" else "cmd connectivity airplane-mode disable")
+            val expected = if (wasEnabled) 1 else 0
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            while (SystemClock.uptimeMillis() < deadline &&
+                Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != expected
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertEquals("Restore emulator connectivity after offline playback", expected,
+                Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0))
+        }
+    }
 
     private fun containsText(value: String): Boolean {
         return automation.rootInActiveWindow?.let { treeContainsText(it, value) } == true
@@ -169,7 +201,7 @@ class LocalPlaybackAndroidTest {
         }
     }
 
-    @Test(timeout = 30_000) fun contentOnlyEngineRendersOwnedH264Fixture() {
+    @Test(timeout = 45_000) fun contentOnlyEngineRendersOwnedH264Fixture() = withAirplaneMode {
         val fixture = File(context.cacheDir, "synthetic-video.mp4")
         instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use { output -> input.copyTo(output) } }
         SyntheticSafProvider.reset()
