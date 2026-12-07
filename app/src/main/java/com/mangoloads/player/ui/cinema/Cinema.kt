@@ -545,6 +545,7 @@ private fun LocalTitle.caption(): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun TitlePage(
     tree: String,
     title: LocalTitle,
@@ -850,14 +851,21 @@ private fun TitlePage(
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings.", onHide) { confirmHide = false }
     if (showCredits || showLanguages) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showCredits = false; showLanguages = false },
-            title = { Text(if (showCredits) "Cast & Crew" else "Subtitle tracks") },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            containerColor = Ink,
+            contentColor = Color.White,
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
+                Text(if (showCredits) "Cast & Crew" else "Subtitle tracks", style = MaterialTheme.typography.headlineSmall)
+                LazyColumn(Modifier.weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (showCredits) items(listing?.credits.orEmpty()) { credit ->
-                        Column {
-                            DetailFact(credit.name, credit.role.ifBlank { "Cast" })
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            CreditPortrait(credit)
+                            Column(Modifier.weight(1f)) {
+                                Text(credit.name, style = MaterialTheme.typography.titleMedium)
+                                Text(credit.role.ifBlank { "Cast" }, color = Muted)
+                            }
                             if (credit.portraitCredit.isNotBlank() && credit.portraitPage.isNotBlank()) {
                                 TextButton(onClick = {
                                     try {
@@ -865,7 +873,7 @@ private fun TitlePage(
                                     } catch (_: ActivityNotFoundException) {
                                         // The attribution text remains readable without a browser.
                                     }
-                                }) { Text(credit.portraitCredit) }
+                                }) { Text("Photo credit") }
                             }
                         }
                     }
@@ -873,9 +881,8 @@ private fun TitlePage(
                         DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showCredits = false; showLanguages = false }) { Text("Done") } },
-        )
+            }
+        }
     }
 }
 
@@ -890,11 +897,15 @@ private fun DetailFact(label: String, value: String?) {
 
 @Composable
 private fun CreditPortrait(credit: TitleCredit) {
-    Column(Modifier.width(94.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    var portraitFailed by remember(credit.portrait) { mutableStateOf(false) }
+    Column(Modifier.width(94.dp).height(148.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(76.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
             Text(credit.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) },
                 color = Muted, style = MaterialTheme.typography.titleLarge)
-            if (credit.portrait.isNotBlank()) AsyncImage(credit.portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (credit.portrait.isNotBlank() && !portraitFailed) {
+                AsyncImage(credit.portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                    onError = { portraitFailed = true })
+            }
         }
         Text(credit.name, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

@@ -594,7 +594,7 @@ internal fun LocalPlayerScreen(
                         chromeInteractionEpoch++
                     },
                     modifier = Modifier.size(56.dp).glassJelly()
-                        .videoControlGlass(controlPatches, CircleShape, tint = Color(0x44282830))
+                        .videoControlGlass(controlPatches, CircleShape, tint = Color.White.copy(alpha = .18f))
                         .semantics { contentDescription = playLabel },
                 ) {
                     val glyph = when {

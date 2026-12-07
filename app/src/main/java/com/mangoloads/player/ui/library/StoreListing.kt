@@ -230,8 +230,12 @@ internal suspend fun loadMovieCredits(context: Context, tree: String, title: Loc
     synchronized(prefs) {
         if (runCatching { prefs.getString(title.key, null) }.getOrNull() == cached) {
             val update = prefs.edit().putLong(attempt, now)
+            val hasPortrait = (0 until credits.length()).any { index ->
+                credits.optJSONObject(index)?.optString("portrait")?.startsWith("https://") == true
+            }
             if (credits.length() > 0) {
-                row.put("credits", credits).put("creditsSource", "wikidata").put("filmPortraitVersion", 2)
+                row.put("credits", credits).put("creditsSource", "wikidata")
+                if (hasPortrait) row.put("filmPortraitVersion", 2)
                 update.putString(title.key, row.toString())
             }
             update.apply()
@@ -244,7 +248,16 @@ private val ProductionFetch: (String) -> JSONObject = ::fetchObject
 private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String) {
     val cached = prefs.getString(key, null) ?: return
     val row = JSONObject(cached)
-    if (row.optString("id") != id || row.has("credits")) return
+    if (row.optString("id") != id) return
+    val existing = row.optJSONArray("credits")
+    val hasPortrait = (0 until (existing?.length() ?: 0)).any { index ->
+        existing?.optJSONObject(index)?.optString("portrait")?.startsWith("https://") == true
+    }
+    if (hasPortrait) return
+    val attempt = "series-credits:$key:$id"
+    val now = System.currentTimeMillis()
+    val previousAttempt = runCatching { prefs.getLong(attempt, 0L) }.getOrNull() ?: return
+    if (now - previousAttempt < 600_000L) return
     val credits = try {
         withContext(Dispatchers.IO) { fetchSeriesCredits(id) }
     } catch (_: java.io.IOException) {
@@ -255,7 +268,9 @@ private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, i
     currentCoroutineContext().ensureActive()
     synchronized(prefs) {
         if (prefs.getString(key, null) == cached) {
-            prefs.edit().putString(key, row.put("credits", credits).toString()).apply()
+            val update = prefs.edit().putLong(attempt, now)
+            if (credits.length() > 0) update.putString(key, row.put("credits", credits).toString())
+            update.apply()
         }
     }
 }
