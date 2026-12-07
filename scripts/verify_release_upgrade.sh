@@ -36,8 +36,9 @@ fi
 ui_dump=/sdcard/brrplayer-release-upgrade.xml
 await_first_run_folder_screen() {
   for attempt in $(seq 1 60); do
-    adb shell uiautomator dump "$ui_dump" >/dev/null 2>&1 || true
-    if adb shell cat "$ui_dump" 2>/dev/null | tr -d '\r' | grep -Fq 'Choose library folder'; then
+    adb shell rm -f "$ui_dump"
+    if adb shell uiautomator dump "$ui_dump" >/dev/null 2>&1 &&
+      adb shell cat "$ui_dump" 2>/dev/null | tr -d '\r' | grep -Fq 'Choose library folder'; then
       return 0
     fi
     sleep 1
@@ -48,13 +49,24 @@ await_first_run_folder_screen() {
   return 1
 }
 
+assert_arm64_install() {
+  local info
+  info="$(adb shell dumpsys package "$package" | tr -d '\r')"
+  if ! grep -Eq '^[[:space:]]*primaryCpuAbi=arm64-v8a([[:space:]]|$)' <<< "$info"; then
+    echo "Package $package did not select ARM64 native code." >&2
+    return 1
+  fi
+}
+
 adb uninstall "$package" >/dev/null 2>&1 || true
 adb install "$previous_apk"
+assert_arm64_install
 adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
 await_first_run_folder_screen
 echo "Previous signed release $old_version clean-installed and opened folder selection."
 
 adb install -r "$current_apk"
+assert_arm64_install
 installed_version="$(adb shell dumpsys package "$package" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')"
 if [[ "$installed_version" != "$new_version" ]]; then
   echo "Updated package reports versionCode=$installed_version; expected $new_version." >&2

@@ -307,7 +307,9 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools, emulator, build-tools;37.0.0, system-images;android-35;google_apis;arm64-v8a'
+          packages: platform-tools
+      - name: Install upgrade emulator and build tools
+        run: sdkmanager 'emulator' 'build-tools;37.0.0' 'system-images;android-35;google_apis;x86_64'
       - name: Download current signed APK
         uses: actions/download-artifact@v7
         with:
@@ -324,14 +326,15 @@ jobs:
           gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
             --pattern 'brrPlayer-release-*.apk' --dir previous
           test "$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f | wc -l)" -eq 1
-      - name: Boot Android 15 ARM64 emulator
+      - name: Boot Android 15 emulator with ARM64 translation
         shell: bash
         run: |
           set -euo pipefail
+          sudo chmod 666 /dev/kvm
           echo no | avdmanager create avd --force --name player-release-upgrade \
-            --package "system-images;android-35;google_apis;arm64-v8a" --device pixel_6
+            --package "system-images;android-35;google_apis;x86_64" --device pixel_6
           "$ANDROID_HOME/emulator/emulator" -avd player-release-upgrade -no-window -no-audio \
-            -no-snapshot -no-boot-anim -gpu swiftshader -accel off \
+            -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan \
             > "$RUNNER_TEMP/player-upgrade-emulator.log" 2>&1 &
           timeout 120 adb wait-for-device
           booted=false
@@ -347,7 +350,9 @@ jobs:
             exit 1
           fi
           adb shell input keyevent 82
-          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
+          abi_list="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
+          echo "Upgrade emulator supported ABIs: $abi_list"
+          grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$abi_list"
       - name: Verify clean first launch and in-place release upgrade
         run: |
           set -euo pipefail

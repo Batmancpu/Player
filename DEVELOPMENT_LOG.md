@@ -2480,3 +2480,7 @@ Appearance save, rename, remove and import confirmation, slow playback startup a
 ## 2026-12-07 — Isolate Android integration test groups on fresh emulators
 
 CI 429 passed native, JVM, schema, unsigned APK and offline playback checks. The Android 15 integration emulator went offline during the accented-title search test after 39 passing cases. Run the Android runner's three shards on independent devices and retain all three as signing prerequisites. Run optimized APK checks once on shard 0. Include the shard index in artifact names. All 79 Python checks and diff hygiene passed. No package was signed or published by run 47792140647.
+
+## 2026-12-07 — Repair the signed upgrade environment
+
+CI 430 passed 63/63 Android integration tests across three fresh emulator shards, isolated offline H.264 playback, the optimized launch and package checks, and permanent signing. The upgrade stopped during SDK setup because the action passed the literal name platform-tools, to sdkmanager. Use separate SDK arguments and the x86_64 Android 15 Google APIs image on the hosted x86_64 runner. Require ARM64 translation support, then verify Android selected arm64-v8a after both the clean install of the public APK and the in-place signed update. Clear the old UI hierarchy before each launch check. This tests the actual ARM64 release artifacts with translation and does not substitute for a physical ARM64 phone. Python 79/79, shell syntax and diff checks passed. Upgrade and publication remain pending.

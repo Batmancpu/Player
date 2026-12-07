@@ -1325,3 +1325,7 @@ Reproduced against the Blade Runner credit lookup. Wikidata and Commons returned
 ### CI 429 integration emulator disconnected again
 
 Run 47792140647 completed 39 passing Android cases before the test device went offline during accented-title search. The isolated offline playback gate passed. A single integration emulator had failed in the same place on earlier revisions. No app crash or definitive emulator root cause was established. Three fresh emulator shards now preserve the entire suite and allow comparison of failure diagnostics. This change awaits a full run.
+
+### CI 430 signed upgrade setup
+
+Run 47793526989 reached permanent signing after all three instrumentation shards passed. The upgrade job aborted before booting because Android SDK Setup interpreted a comma as part of the package name. Install with individual package arguments. Require ARM64 translation and verify the selected ARM64 package ABI after both installs on the hosted Android 15 emulator. Runtime verification is pending.
