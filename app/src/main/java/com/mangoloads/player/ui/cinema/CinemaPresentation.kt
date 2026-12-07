@@ -183,7 +183,7 @@ internal fun FeaturedPager(
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
-                Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
+                Box(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
                     CinemaArt(tree, title, resolver, wide = true)
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = .55f),

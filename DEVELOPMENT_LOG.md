@@ -2460,3 +2460,7 @@ App and Android test Kotlin compilation and JVM tests passed locally.
 ## 2026-12-07 — Carry the local preview into the player
 
 Play, Resume and the title preview hand the existing local frame to the player. It fades on the first frame or after a two second timeout and is skipped with Reduce Motion. Startup uses the existing engine and local playback selection. Hide and Forget confirmations now use the same draggable surface as the cast panel. Local app and Android test Kotlin compilation, JVM tests and 79 Python checks passed. Android visuals and device checks remain pending. The earlier CI run 47777785693 passed Android integration and isolated offline playback on commit 9a36d10.
+
+## 2026-12-07 — Share catalogue artwork bounds with the title hero
+
+Compose shares artwork bounds between the tapped Home feature or shelf, Movies, Shows, Search, Recently Searched, Related or Files source and the title hero. Related navigation remembers its source and Files preserves saved route state. Search results remain available during Back. Reduced motion switches immediately. App and Android test Kotlin compilation, JVM tests and 79 Python checks passed. Visual verification is pending.

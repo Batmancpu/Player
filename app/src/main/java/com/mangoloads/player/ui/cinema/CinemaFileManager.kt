@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LiquidMenu
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.library.DiscoveredLocalMedia
+import com.mangoloads.player.ui.library.LocalArtworkResolver
 import com.mangoloads.player.ui.library.LocalTitle
 import com.mangoloads.player.ui.library.LocalVideoArtworkCache
 import com.mangoloads.player.ui.library.rememberStoreListing
@@ -44,6 +45,7 @@ internal fun CinemaFileManager(
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onHide: (LocalTitle) -> Unit,
     onBack: () -> Unit,
+    resolver: LocalArtworkResolver? = null,
 ) {
     val context = LocalContext.current
     val marks = remember(context, tree) { LibraryMarks(context, tree) }
@@ -119,6 +121,9 @@ internal fun CinemaFileManager(
                         Checkbox(checked = title.key in selected, onCheckedChange = { checked ->
                             selected = (if (checked) selected.toSet() + title.key else selected.toSet() - title.key).toTypedArray()
                         })
+                        Box(Modifier.size(30.dp, 45.dp).cinemaPosterBounds("files:${title.key}")) {
+                            CinemaArt(tree, title, resolver, wide = false)
+                        }
                         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
                             Text(title.title + title.year?.let { " ($it)" }.orEmpty())
                         }
