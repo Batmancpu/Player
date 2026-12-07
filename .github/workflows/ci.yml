@@ -413,12 +413,16 @@ jobs:
             --target "${GITHUB_SHA}"
 
   instrumentation:
-    name: Android 15 persistence and SAF integration
+    name: Android 15 persistence and SAF integration (shard ${{ matrix.shard }})
     permissions:
       contents: read
     needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
@@ -469,21 +473,26 @@ jobs:
           adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
             -PplayerNativeAbis=arm64-v8a,x86_64 \
+            -Pandroid.testInstrumentationRunnerArguments.numShards=3 \
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
             -Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
             :app:connectedDebugAndroidTest
       - name: Build and launch R8 optimized app on Android 15
+        if: matrix.shard == 0
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleBenchmark :macrobenchmark:assemble
           bash scripts/smoke_minified_app.sh app/build/outputs/apk/benchmark/app-benchmark.apk
       - name: Report benchmark APK size; verify ABIs and 16 KiB alignment
+        if: matrix.shard == 0
         run: |
           echo "Release-like benchmark APK size: $(stat -c '%s' app/build/outputs/apk/benchmark/app-benchmark.apk) bytes"
           python scripts/verify_apk_abis.py app/build/outputs/apk/benchmark/app-benchmark.apk arm64-v8a,x86_64
           "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 app/build/outputs/apk/benchmark/app-benchmark.apk
 
       - name: Verify release-like benchmark APK native license assets and privacy manifest
+        if: matrix.shard == 0
         run: |
           python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
           python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
@@ -503,7 +512,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: brrPlayer-Android15-tests-${{ github.sha }}
+          name: brrPlayer-Android15-tests-${{ github.sha }}-shard-${{ matrix.shard }}
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/

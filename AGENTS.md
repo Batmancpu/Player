@@ -152,6 +152,7 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+2026-12-07 — Sharded the Android 15 suite across three fresh emulators after CI 429 lost its device during search. The isolated offline test passed. All shards still gate signing. Next run the full signed workflow.
 2026-12-07 — Appearance preset actions and slow playback startup use the same draggable panel as catalogue confirmations. Local Kotlin and JVM checks passed. Next verify keyboard, Back and signed release gates.
 2026-12-07 — Accepted attributed Commons thumbnails from Wikimedia’s current thumbnail host. The Blade Runner film and Ridley Scott portrait were verified directly with Wikidata and Commons. Local Android compilation and JVM checks passed.
 2026-12-07 — Portrait refresh deduplicates concurrent requests, preserves verified credits on partial responses, and records explicit no-image states. Local compilation and tests passed. Next run the Android portrait fixtures and review provider evidence.

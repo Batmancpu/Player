@@ -2476,3 +2476,7 @@ Confirmed Blade Runner IMDb tt0083658 against Wikidata Q184843. The director cla
 ## 2026-12-07 — Use one surface for confirmation and startup panels
 
 Appearance save, rename, remove and import confirmation, slow playback startup and playback access errors now use a scrollable bottom sheet. The startup sheet waits briefly so a quick Play action goes directly to the player. Existing Android document pickers and preset names are preserved. Local app and Android test Kotlin compilation, JVM tests, all 79 Python checks and diff hygiene passed. Runtime and appearance verification remain pending.
+
+## 2026-12-07 — Isolate Android integration test groups on fresh emulators
+
+CI 429 passed native, JVM, schema, unsigned APK and offline playback checks. The Android 15 integration emulator went offline during the accented-title search test after 39 passing cases. Run the Android runner's three shards on independent devices and retain all three as signing prerequisites. Run optimized APK checks once on shard 0. Include the shard index in artifact names. All 79 Python checks and diff hygiene passed. No package was signed or published by run 47792140647.

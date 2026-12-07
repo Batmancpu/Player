@@ -1321,3 +1321,7 @@ Baseline run 47775609968 rendered the offline fixture but failed the immediate i
 ## 2026-12-07 — Commons thumbnail host caused verified portraits to disappear
 
 Reproduced against the Blade Runner credit lookup. Wikidata and Commons returned a confirmed director and licensed image, but the app rejected the current Commons thumbnail hostname. Allow both exact Wikimedia thumbnail hosts and retain the existing license and attribution checks. Verified the query and thumbnail download independently. App rendering is pending.
+
+### CI 429 integration emulator disconnected again
+
+Run 47792140647 completed 39 passing Android cases before the test device went offline during accented-title search. The isolated offline playback gate passed. A single integration emulator had failed in the same place on earlier revisions. No app crash or definitive emulator root cause was established. Three fresh emulator shards now preserve the entire suite and allow comparison of failure diagnostics. This change awaits a full run.
