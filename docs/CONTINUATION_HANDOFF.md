@@ -6,6 +6,12 @@
 
 ## Workspace recovery
 
+
+### Latest environment startup failure — 2026-12-07
+
+A subsequent task could not start its selected Cloud environment: shell access returned “Selected environment … is unavailable,” and its configured proxy was unreachable. This did not remove or roll back the repository work. The current handoff was verified through GitHub’s repository API on the default branch and is directly readable at `https://github.com/Batmancpu/Player/blob/main/docs/CONTINUATION_HANDOFF.md`; the latest prior documentation commits are `f613312` and `ce5a11d`. If an agent cannot get a shell, it should first read this handoff and `AGENTS.md` from GitHub. Do not depend on `/workspace/shared`, a particular Cloud environment, or a workflow to retain source and progress. Implementation/build verification still requires a functioning checkout and shell; continue when one is available, without repeating work already documented here. No agent invitation or workflow is required to access this repository.
+
+
 The previous agent received a fresh `/workspace` without `/workspace/Player` or `/workspace/shared`. This is an environment reset, not a missing repository. The public source repository is `https://github.com/Batmancpu/Player.git`. If `/workspace/Player` is absent, clone it. The commit at this handoff was confirmed as the remote main HEAD when this note was written. Shared handoff files may be absent from a newly allocated environment, so use this tracked document and the project records below as the durable source of truth.
 
 ## Product goal
