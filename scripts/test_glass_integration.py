@@ -89,10 +89,12 @@ class GlassIntegrationTest(unittest.TestCase):
 
     def test_player_subtitles_are_an_inline_nested_glass_menu_page(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        tracks = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerTrackSelectionSheet.kt").read_text()
         tests = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
         selector = player.split("PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES -> PlayerTrackSelectionSheet(", 1)[1].split("PlayerMenuPage.CAPTIONS ->", 1)[0]
         journey = tests.split("fun playerOverlayFollowsTransportControllerVisibility()", 1)[1].split("@Test", 1)[0]
         self.assertIn("inline = true", selector)
+        self.assertIn("CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary)", tracks)
         self.assertIn('clickPlayerOption("Subtitles")', journey)
         self.assertIn('clickPlayerOption("‹  Back")', journey)
         self.assertIn('captureSyntheticScreenshot("player-subtitles-inline-live-glass")', journey)
