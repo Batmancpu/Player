@@ -1,0 +1,73 @@
+# UI acceptance checklist — all batches
+
+Use each ID as a work item. Status is initially **UNVERIFIED against latest main**; historical evidence does not prove present state. Add rows/IDs for new observations; don't delete or conflate items. Each result requires commit/APK, relevant video+time/crop or source, test/trace and actual disposition. See archive for exact times and original claims. Gate each batch, then re-run integrated tests.
+
+| ID | Acceptance requirement |
+|---|---|
+| P01 | Read current AGENTS/decisions/handoff/source; reconcile other agent, baseline SHA and release; no overwrite/rewrite. |
+| P02 | Reopen six videos; map normalized viewports and states, exclude iPad chrome, extract frames at source cadence. |
+| P03 | Inventory all actual components, source files, renderer dependencies, API paths, privacy/licensing, tests; log newly discovered mismatches. |
+| G01 | Upper lens preserves lower dock blur/tint/shape/edge lighting and bends/squeezes dock boundaries. |
+| G02 | No raw scene replacement, fake stripe, double blur/refraction, self-capture, ghost edge, stale sample or seam. |
+| G03 | Overhang across top/bottom/end and inside/outside mask continuous; nonuniform curvature and optical compression. |
+| G04 | Restrained specular/dispersion, material thickness, locally varying live tint, no hard white streak/dark contour or face swirl. |
+| G05 | Touch-following white haze independently moves/falls off, hold stable, release/cancel decay, no stuck light. |
+| G06 | Resting/held optical contrast appropriate on flat black, white, bright, dark and busy artwork. |
+| G07 | Icon AND label enlarge/brighten at hold, baseline/center stable, no double scale, legibility. |
+| G08 | Tint/mask follows moving lens with partial glyph/label coverage; prior item neutral; no double selected appearance. |
+| G09 | Committed navigation vs visual preview separate, correct single commit/cancel, one accessibility selection. |
+| G10 | Immediate down feedback and stationary engaged geometry/lift without drag slop; stable held state. |
+| G11 | Horizontal drag low latency, shape evolves with displacement/velocity. |
+| G12 | Upward/vertical/diagonal rubbery deformation; independent width/height/curvature, realistic edge resistance. |
+| G13 | Slow/fast reversals, release/damped recovery, cancel, interrupt/re-enter preserving velocity. |
+| G14 | Stable hitboxes, multi-touch/back/cancel, no gesture conflicts or unintended page/shelf actions. |
+| G15 | Continuous collapse geometry, intermediate icon/label translation/scale/opacity; correct compact controls. |
+| G16 | Search separation and rejoin; reverse collapse/expansion from intermediate state, no pop/ghost/threshold chatter. |
+| G17 | Bottom safe area/clearance, visibility and usable hit targets over contrasting content, all selected destinations. |
+| G18 | Progressive top-edge live blur under Android system status icons; smooth falloff and chroma, no hard band. |
+| G19 | Cutout/insets/system glyph contrast, rotation/keyboard, no fake status bar or iPad chrome. |
+| G20 | Top blur separate from localized lens; crisp foreground, no overlapping title/section text, Home header/avatar coordinated. |
+| G21 | Search charcoal rest -> vertical floating lens, live spatial tint/refraction, sharp field glyphs, avatar hides/reappears. |
+| G22 | No iPad-driven horizontal narrowing; reverse, focus/keyboard/query/history/empty, preserve local state. |
+| G23 | Header/back/share/ellipsis/other functional glass controls adapt to local content, consistent icon weights, press states. |
+| G24 | Menu surface readable over cast/artwork, foreground isolation, accessible hit targets and appropriate z-order. |
+| G25 | Supported Android API, opaque/disabled glass/reduced-motion, accessibility and live backdrop test fixtures. |
+| G26 | Bounded GPU work, no excessive allocations/recomposition, cold/warm first touch and combined optics/scroll verified. |
+| N01 | Selected poster expands to detail with source crop/geometry/rounded surface, coordinated dock. |
+| N02 | Reverse to original poster/shelf; preserve vertical/horizontal position, offscreen/missing source fallback. |
+| N03 | No abrupt hard cut, blank hero, stale request, late content reflow; cached poster/fallback and stable reserved bounds. |
+| N04 | Cold/warm/offline/error artwork and metadata/preview arrival graceful, truthful, canceled when stale. |
+| N05 | Nested local collections/cast push/pop and source-linked portrait return where relevant; parent position retained. |
+| N06 | Info sheets rise/reverse with scrim, rounded top, centered title/close, independent text scroll, dock hidden/covered. |
+| N07 | Anchored overflow entry/exit, outside/back dismiss, no underlay accidental action, appropriate native share if available. |
+| N08 | Rapid tap, interrupt, back stack, orientation/lifecycle, native back and keyboard/insets safe. |
+| N09 | Horizontal/vertical scrolling momentum, retained position and coordinated header/dock, no accidental navigation. |
+| N10 | Playback/seek/track controls unaffected, overlays and subtitles stable, reduced-motion alternatives. |
+| V01 | Full type inventory: family/size/weight/tracking/line-height/baseline/contrast/truncation and text scaling measured; lawful assets. |
+| V02 | Icon inventory: generic matching silhouettes, stroke/negative-space/filled selection, size, optical center, gap, states and license. |
+| V03 | Component-specific padding/margins/gaps/shape, responsive density/insets, accessible touch targets; original amber identity. |
+| V04 | Home top title and legitimate local profile/settings action, no iPad traffic lights or unnecessary mute/mic. |
+| V05 | Hero focal crop, artwork/title sizing, seamless gradient, verified metadata, clear high-contrast Play/Resume, meaningful info. |
+| V06 | Carousel indicators accurate count, elongated active/smaller inactive, consistent spacing/motion; no fake page count. |
+| V07 | Continue Watching thumbnails/progress/title, local resume truth, card tap/scroll states. |
+| V08 | Movie/show shelves headings/chevrons only meaningful, aspect/corners/gap/partial card/title/year/genre, local featured content. |
+| V09 | Movie/series detail hero, title/logo fallback, layout/metadata/primary and legitimate secondary actions. |
+| V10 | Synopsis MORE when needed, About cards, description sheet, truthful technical information/languages/unknown values. |
+| V11 | Local preview, episodes/extras only when available; no misleading Watch Trailer/remote playback; preserve local function. |
+| V12 | Related locally available posters, cast circular actual licensed portraits from approved source, stable initials fallback, names/roles/credit and verified local navigation. |
+| V13 | Search history/Clear/recent row, results, genre tile layout/labels/contrast/rounded corners/real local categories, no commercial categories. |
+| V14 | Overflow actions Find artwork/details, reversible Hide; no action regression; menus/sheets typography, icons, padding, close. |
+| V15 | Settings/manage/folder/hidden titles/scanning/loading/error/empty, actual existing screens polished and tested, no fake functionality. |
+| V16 | Actual playback interface portrait/landscape, seek, play/pause, skip, audio/subtitle, local import, zoom/rotation, existing controls and accessibility preserved. No unsupported claim of Apple playback match. |
+| V17 | Check every screen/state including unrecorded ones against existing design or additional lawfully sourced reference, label evidence vs inference. |
+| F01 | One read-only SAF tree, approved subtitle import, offline local playback, correct metadata provider boundary, no media upload/streaming, no broad permissions/backup/ads/account/cloud. |
+| F02 | Preserve package/signer/version, schema/data/credentials, licence notices/attribution, no proprietary Apple bundled assets. |
+| F03 | JVM/Python/instrumentation/optimized startup/Room/manifest/native licence/privacy/regression and current CI gates; exact results. |
+| F04 | Actual Reno10 60 Hz frame timing: P95 overrun <=0 ms target, P99/missed deadlines, pointer latency, cold/warm, glass on/off, 100/500/1000 fixture if feasible. |
+| F05 | Combined scrolling/search/dock/lens/top blur/transitions/playback/seek/track load, memory/GPU/CPU, thermal/battery long session, fallback, optional 120Hz stretch. |
+| F06 | Final reference-vs-current evidence and residual mismatch list, all IDs disposition, no fabricated FPS or exact match. |
+| F07 | Verified integrated candidate artifact, commit/version/tests/hash/signer if applicable, safe release gates; physical-device acceptance explicitly pending if inaccessible. |
+| F08 | Durable progress log, AGENTS/DEVELOPMENT_LOG/handoff updated each commit as required, issue linked, remaining actions exact. |
+
+## Progress format
+ID | status (UNVERIFIED/IN PROGRESS/PASS/ALREADY PASS/FAIL/BLOCKED/N/A) | source/video timestamp | current evidence and test | commit/artifact | next action. Use status N/A only with explained functional/platform distinction, not as a shortcut. Failures and external blockers do not count as passed. No claim of perfect replication if evidence missing. 

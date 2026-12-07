@@ -152,6 +152,9 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+- 2026-12-07 — User authorized documentation handoff for one separate ChatGPT Work execution prompt and three internal UI-fidelity batches. Read `docs/ui-fidelity/UI_FIDELITY_MASTER_PLAN.md` and linked specification/checklist/evidence/ledger/launch prompt; original Issue #9 audit preserved verbatim. Goal is one-to-one observable Apple TV fidelity on Android, especially lower-dock compound refraction, finger-following haze, hold/drag, floating Search/top-edge blur, transitions and full typography/icon/layout, with lawful assets/local-first constraints. User launches implementation separately with six original videos. Do not interrupt the existing agent, overwrite changes, or begin implementation solely because docs exist. Baseline current main, reconcile overlapping work, then proceed through all internal batches and record measured results. Documentation-only commit; no app changes/build/device/release test; physical acceptance pending.
+
 2026-12-07 — Published and download-verified signed v0.1.432 from 18b43d3. CI 432 passed 63 Android cases, isolated offline playback and the actual 423 → 432 update on Android 15 with ARM64 translation. Next verify physical Reno10 and complete motion and accessibility evidence.
 2026-12-07 — CI 431 installed v0.1.423 with ARM64 selected. A system launcher ANR covered the resumed app. The upgrade test now stops the synthetic launcher and starts MainActivity explicitly. Next verify the full signed install and update.
 2026-12-07 — CI 430 passed 63 Android cases and signed the candidate. Fixed the upgrade SDK arguments and added ABI checks on both real APK installs. Next run the complete signed gate and verify publication.
