@@ -78,6 +78,8 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertIn("primaryCpuAbi=arm64-v8a", script)
         self.assertEqual(script.count("\nassert_arm64_install\n"), 2)
         self.assertIn('adb shell rm -f "$ui_dump"', script)
+        self.assertIn("adb shell am force-stop com.google.android.apps.nexuslauncher", script)
+        self.assertIn('adb shell am start -W -n "$package/.MainActivity"', script)
         self.assertIn("packages: platform-tools", upgrade)
         self.assertIn("sdkmanager 'emulator' 'build-tools;37.0.0'", upgrade)
         self.assertIn("gh api \"repos/$GITHUB_REPOSITORY/releases/latest\"", upgrade)

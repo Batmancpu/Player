@@ -1329,3 +1329,7 @@ Run 47792140647 completed 39 passing Android cases before the test device went o
 ### CI 430 signed upgrade setup
 
 Run 47793526989 reached permanent signing after all three instrumentation shards passed. The upgrade job aborted before booting because Android SDK Setup interpreted a comma as part of the package name. Install with individual package arguments. Require ARM64 translation and verify the selected ARM64 package ABI after both installs on the hosted Android 15 emulator. Runtime verification is pending.
+
+### CI 431 launcher ANR obscured the installed release
+
+The translated Android 15 emulator booted and installed the previous ARM64 APK. Activity dumps showed brrPlayer resumed behind a Nexus Launcher ANR window. The regression checklist still requires a fresh visible folder-selection node after each install. Stop the emulator launcher and launch the application explicitly. Confirm in the next production run.

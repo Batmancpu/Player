@@ -58,10 +58,16 @@ assert_arm64_install() {
   fi
 }
 
+launch_player() {
+  # A launcher ANR can remain focused even when MainActivity is resumed.
+  adb shell am force-stop com.google.android.apps.nexuslauncher
+  timeout 30 adb shell am start -W -n "$package/.MainActivity"
+}
+
 adb uninstall "$package" >/dev/null 2>&1 || true
 adb install "$previous_apk"
 assert_arm64_install
-adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+launch_player
 await_first_run_folder_screen
 echo "Previous signed release $old_version clean-installed and opened folder selection."
 
@@ -73,6 +79,6 @@ if [[ "$installed_version" != "$new_version" ]]; then
   exit 1
 fi
 adb shell am force-stop "$package"
-adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+launch_player
 await_first_run_folder_screen
 echo "Signed update $old_version -> $new_version installed in place and launched successfully."

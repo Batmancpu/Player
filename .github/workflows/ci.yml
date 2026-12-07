@@ -354,6 +354,7 @@ jobs:
           echo "Upgrade emulator supported ABIs: $abi_list"
           grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$abi_list"
       - name: Verify clean first launch and in-place release upgrade
+        timeout-minutes: 7
         run: |
           set -euo pipefail
           previous_apk="$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f -print -quit)"
