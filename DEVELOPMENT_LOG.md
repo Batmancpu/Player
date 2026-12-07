@@ -2456,3 +2456,7 @@ App Kotlin, Android test Kotlin and JVM unit tests passed locally, along with 79
 The title detail visit now uses the existing TVmaze enrichment path for confirmed series IDs, including its retry interval and check that the cached match did not change during the request. This gives a cached series another chance to recover after a provider failure without a rescan. A malformed cached row is ignored. Python checks pass 79/79 and diff hygiene passes. Provider and Android runtime verification are pending.
 
 App and Android test Kotlin compilation and JVM tests passed locally.
+
+## 2026-12-07 — Carry the local preview into the player
+
+Play, Resume and the title preview hand the existing local frame to the player. It fades on the first frame or after a two second timeout and is skipped with Reduce Motion. Startup uses the existing engine and local playback selection. Hide and Forget confirmations now use the same draggable surface as the cast panel. Local app and Android test Kotlin compilation, JVM tests and 79 Python checks passed. Android visuals and device checks remain pending. The earlier CI run 47777785693 passed Android integration and isolated offline playback on commit 9a36d10.

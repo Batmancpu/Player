@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.player
 
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +110,7 @@ internal fun LocalPlayerScreen(
     onRotate: (() -> Unit)? = null,
     onIsPlayingChanged: (Boolean) -> Unit = {},
     onControlsVisibilityChanged: (Boolean) -> Unit = {},
+    openingArtwork: android.net.Uri? = null,
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -123,6 +126,8 @@ internal fun LocalPlayerScreen(
     var isPlaying by remember(target.uri) { mutableStateOf(false) }
     var playRequested by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     var playbackState by remember(target.uri) { mutableIntStateOf(Player.STATE_IDLE) }
+    var firstFrame by remember(target.uri) { mutableStateOf(false) }
+    var artworkExpired by remember(target.uri) { mutableStateOf(false) }
     var error by remember(target.uri) { mutableStateOf(false) }
     var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
@@ -234,6 +239,7 @@ internal fun LocalPlayerScreen(
             }
         }
         val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { firstFrame = true }
             override fun onPlayerError(failure: PlaybackException) {
                 if (liveGlassActive && !liveGlassFailed) {
                     liveGlassFailed = true
@@ -294,6 +300,12 @@ internal fun LocalPlayerScreen(
             player.removeListener(listener)
             livePatches.view?.close()
             playbackEngine.release()
+        }
+    }
+    LaunchedEffect(player, openingArtwork) {
+        if (openingArtwork != null) {
+            delay(2_000)
+            artworkExpired = true
         }
     }
     LaunchedEffect(player, retryDirectVideo, useLiveGlass) {
@@ -467,6 +479,17 @@ internal fun LocalPlayerScreen(
                     },
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 )
+            }
+            if (openingArtwork != null && !reduceMotion) {
+                AnimatedVisibility(
+                    visible = !firstFrame && !artworkExpired && !error,
+                    modifier = Modifier.matchParentSize(),
+                    enter = androidx.compose.animation.EnterTransition.None,
+                    exit = fadeOut(),
+                ) {
+                    AsyncImage(openingArtwork, null, Modifier.fillMaxSize().background(Color.Black),
+                        contentScale = ContentScale.Fit)
+                }
             }
             if (videoInputEnabled) Box(
                 Modifier.fillMaxSize()

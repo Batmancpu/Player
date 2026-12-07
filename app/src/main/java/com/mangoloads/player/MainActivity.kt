@@ -4,12 +4,14 @@ import android.graphics.Color as AndroidColor
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var immersivePlayback by rememberSaveable { mutableStateOf(true) }
 
+            var playbackArtwork by remember { mutableStateOf<Pair<String, Uri>?>(null) }
             val screens = rememberSaveableStateHolder()
             val playback by libraryModel.playback.collectAsState()
             val inPlayback = playback.target != null
@@ -76,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     target != null -> LocalPlayerScreen(
                         target = target,
+                        openingArtwork = playbackArtwork?.takeIf { it.first == target.documentId }?.second,
                         lifecycle = lifecycle,
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
                         onClose = libraryModel::closePlayback,
@@ -91,7 +95,11 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     )
-                    else -> screens.SaveableStateProvider("library") { Cinema(libraryModel) }
+                    else -> screens.SaveableStateProvider("library") {
+                        Cinema(libraryModel) { documentId, artwork ->
+                            playbackArtwork = artwork?.let { documentId to it }
+                        }
+                    }
                 }
                 if (playback.loading) AlertDialog(
                     onDismissRequest = libraryModel::closePlayback,

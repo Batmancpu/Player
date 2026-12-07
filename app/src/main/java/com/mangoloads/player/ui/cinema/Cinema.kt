@@ -68,7 +68,10 @@ private val Capsule = RoundedCornerShape(50)
 internal enum class CinemaTab(val label: String) { HOME("Home"), MOVIES("Movies"), SHOWS("Shows"), SEARCH("Search") }
 
 @Composable
-internal fun Cinema(model: LibraryViewModel) {
+internal fun Cinema(
+    model: LibraryViewModel,
+    onPlaybackArtwork: (String, Uri?) -> Unit = { _, _ -> },
+) {
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
     val snapshot by model.catalogue.collectAsState()
@@ -104,7 +107,14 @@ internal fun Cinema(model: LibraryViewModel) {
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
-        onPlay = model::play,
+        onPlay = {
+            onPlaybackArtwork(it.documentId, null)
+            model.play(it)
+        },
+        onPlayWithArtwork = { media, artwork ->
+            onPlaybackArtwork(media.documentId, artwork)
+            model.play(media)
+        },
         onScan = model.session::startScan,
         indexedMedia = library.media,
         onChooseFolder = { picker.launch(Uri.parse(folder.tree)) },
@@ -131,6 +141,7 @@ internal fun CinemaLibrary(
     onForget: () -> Unit = {},
     onHide: (LocalTitle) -> Unit = {},
     onRestore: (LocalTitle) -> Unit = {},
+    onPlayWithArtwork: (DiscoveredLocalMedia, Uri?) -> Unit = { media, _ -> onPlay(media) },
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -255,7 +266,7 @@ internal fun CinemaLibrary(
                         settings = false
                         showFiles = true
                     }, { settings = false })
-                    title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlay, {
+                    title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                         onHide(title)
                         selection = null
                     }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume, dockScroll, backdrop, { related ->
@@ -551,7 +562,7 @@ private fun TitlePage(
     tree: String,
     title: LocalTitle,
     resolver: LocalArtworkResolver?,
-    onPlay: (DiscoveredLocalMedia) -> Unit,
+    onPlay: (DiscoveredLocalMedia, Uri?) -> Unit,
     onHide: () -> Unit,
     onBack: () -> Unit,
     otherTitles: List<LocalTitle>,
@@ -641,6 +652,10 @@ private fun TitlePage(
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur
     val edgeSource = rememberLayerBackdrop()
+    val preview by produceState<Uri?>(null, resolver, title.key, playFile) {
+        value = null
+        value = resolver?.findVideoFrame(title.copy(files = listOf(playFile)))
+    }
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
     LazyColumn(
@@ -654,7 +669,7 @@ private fun TitlePage(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
-            DetailHeader(tree, title, resolver, listing, listState, { onPlay(playFile) },
+            DetailHeader(tree, title, resolver, listing, listState, { onPlay(playFile, preview) },
                 playFile.documentId in resume, pull = { overscroll?.pullDownPx ?: 0f })
         }
         if (showLookup) item {
@@ -700,17 +715,14 @@ private fun TitlePage(
             )
         }
         item(key = "video-preview") {
-            val frame by produceState<Uri?>(null, resolver, title.key) {
-                value = resolver?.findVideoFrame(title.copy(files = listOf(playFile)))
-            }
-            frame?.let { image ->
+            preview?.let { image ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Video preview", style = MaterialTheme.typography.titleMedium)
                     AsyncImage(
                         image,
                         "Frame from ${title.title}",
                         Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(playFile) },
+                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(playFile, preview) },
                         contentScale = ContentScale.Fit,
                     )
                 }
@@ -749,7 +761,7 @@ private fun TitlePage(
                         )
                     },
                     modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                        .clickable(enabled = local != null, role = Role.Button) { local?.let(onPlay) },
+                        .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlay(it, null) } },
                     colors = ListItemDefaults.colors(containerColor = Panel),
                 )
             }
@@ -1120,13 +1132,27 @@ private fun LibrarySettings(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Confirmation(title: String, message: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onCancel,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = { onCancel(); onConfirm() }) { Text("Confirm") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
-    )
+        containerColor = Ink,
+        contentColor = Color.White,
+    ) {
+        LazyColumn(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { Text(title, style = MaterialTheme.typography.headlineSmall) }
+            item { Text(message, color = Muted) }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onCancel) { Text("Cancel") }
+                    TextButton(onClick = { onCancel(); onConfirm() }) { Text("Confirm") }
+                }
+            }
+        }
+    }
 }
