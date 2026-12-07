@@ -72,7 +72,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIsNotNone(routine_assembly)
         self.assertNotIn(":app:assembleRelease", routine_assembly.group(0))
         self.assertIn("scripts/verify_apk_abis.py", workflow)
-        self.assertEqual(workflow.count("submodules: recursive"), 3)
+        self.assertEqual(workflow.count("submodules: recursive"), 4)
         toolchain = (ROOT / ".github/actions/android-toolchain/action.yml").read_text()
         native = (ROOT / ".github/actions/native-payload/action.yml").read_text()
         self.assertIn('"ndk;$ndk"', toolchain)
@@ -87,7 +87,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         )
         self.assertIn('agp = "9.5.1"', upstream_versions)
         self.assertIn("gradle-version: '9.6.0'", toolchain)
-        self.assertEqual(workflow.count("./.github/actions/android-toolchain"), 3)
+        self.assertEqual(workflow.count("./.github/actions/android-toolchain"), 4)
         self.assertIn(".gradle/nextlib-patched/gradle/libs.versions.toml", workflow)
         self.assertIn("build.gradle.kts", workflow)
         checkout_steps = re.findall(
@@ -95,7 +95,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             r"        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
-        self.assertEqual(4, len(checkout_steps))
+        self.assertEqual(5, len(checkout_steps))
         self.assertTrue(
             all(re.search(r"(?m)^          persist-credentials: false$", step) for step in checkout_steps),
             "Each checkout must remove its fetch credential before build/test steps",

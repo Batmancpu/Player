@@ -31,7 +31,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
     def test_sign_job_only_signs_verified_artifact(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         sign = job_section(workflow, "sign")
-        self.assertIn("needs: [verify, instrumentation]", sign)
+        self.assertIn("needs: [verify, instrumentation, offline_playback]", sign)
         self.assertIn("needs.instrumentation.result == 'success'", sign)
         self.assertIn("needs.verify.result == 'success'", sign)
         self.assertIn("github.ref == 'refs/heads/main'", sign)
@@ -50,6 +50,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertNotIn("GH_TOKEN", sign)
         self.assertIn("${{ secrets.PLAYER_RELEASE_KEYSTORE_BASE64 }}", sign)
         self.assertIn("${{ secrets.PLAYER_RELEASE_KEYSTORE_PASSWORD }}", sign)
+        self.assertIn("needs.offline_playback.result == 'success'", sign)
 
     def test_only_publish_job_gets_write_permission_and_release_token(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")

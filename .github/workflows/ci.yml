@@ -207,8 +207,8 @@ jobs:
 
   sign:
     name: Sign verified release APK
-    needs: [verify, instrumentation]
-    if: ${{ needs.instrumentation.result == 'success' && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
+    needs: [verify, instrumentation, offline_playback]
+    if: ${{ needs.instrumentation.result == 'success' && needs.offline_playback.result == 'success' && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -467,7 +467,10 @@ jobs:
       - name: Run Room and cursor integration tests
         run: |
           adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
-          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:connectedDebugAndroidTest
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+            -PplayerNativeAbis=arm64-v8a,x86_64 \
+            -Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
+            :app:connectedDebugAndroidTest
       - name: Build and launch R8 optimized app on Android 15
         shell: bash
         run: |
@@ -510,5 +513,73 @@ jobs:
             ${{ runner.temp }}/player-adb-devices.txt
             ${{ runner.temp }}/player-host-emulator-dmesg.log
             ${{ runner.temp }}/player-screens/
+          if-no-files-found: warn
+          retention-days: 14
+
+  offline_playback:
+    name: Verify local playback with connectivity disabled
+    needs: native
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
+      PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: ./.github/actions/android-toolchain
+        with:
+          emulator: 'true'
+          cold: 'true'
+      - uses: ./.github/actions/gradle-cache
+      - uses: actions/download-artifact@v7
+        with:
+          name: brrPlayer-native-${{ needs.native.outputs.fingerprint }}
+          path: ${{ env.PLAYER_NATIVE_SEED }}
+      - name: Boot isolated Android 15 test device
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo no | avdmanager create avd --force --name player-offline-test --package "system-images;android-35;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd player-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-offline-emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          for attempt in $(seq 1 60); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]; then
+              adb shell input keyevent 82
+              exit 0
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/player-offline-emulator.log"
+          exit 1
+      - name: Generate local H.264 playback fixture
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          mkdir -p app/src/androidTest/assets
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast \
+            -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart app/src/androidTest/assets/synthetic-video.mp4
+      - name: Play a synthetic SAF video with airplane mode enabled
+        run: |
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+            -PplayerNativeAbis=arm64-v8a,x86_64 \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
+            :app:connectedDebugAndroidTest
+      - name: Upload isolated offline playback results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-offline-playback-${{ github.sha }}
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/player-offline-emulator.log
           if-no-files-found: warn
           retention-days: 14

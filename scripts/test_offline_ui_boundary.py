@@ -80,11 +80,15 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn('player.setMediaItem(MediaItem.Builder().setUri("content://com.mangoloads.player.synthetic/video").build())', playback_test)
 
     def test_synthetic_local_playback_runs_with_airplane_mode_enabled_and_restores_connectivity(self):
-        playback_test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
+        playback_test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/OfflinePlaybackAndroidTest.kt").read_text()
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("cmd connectivity airplane-mode enable", playback_test)
         self.assertIn("cmd connectivity airplane-mode disable", playback_test)
         self.assertIn("Settings.Global.AIRPLANE_MODE_ON", playback_test)
-        self.assertIn("contentOnlyEngineRendersOwnedH264Fixture() = withAirplaneMode", playback_test)
+        self.assertIn("localH264RendersAndPlaysWithAirplaneModeEnabled", playback_test)
+        self.assertIn("-Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest", workflow)
+        self.assertIn("-Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest", workflow)
+        self.assertIn("offline_playback", workflow)
 
     def test_nextlib_native_notices_have_sources_and_final_apk_gate(self):
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
