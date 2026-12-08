@@ -21,7 +21,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -174,7 +173,7 @@ internal fun Cinema(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun CinemaLibrary(
     tree: String,
@@ -423,7 +422,7 @@ internal fun CinemaLibrary(
                                             }
                                         }
                                         if (tab == CinemaTab.SEARCH) {
-                                            stickyHeader(key = "search-field-anchor") {
+                                            item(key = "search-field-anchor") {
                                                 SearchFieldAnchorContent { position, size, topInset ->
                                                     if (searchRestingTop < 0 || searchRestingWidth != size.width) {
                                                         searchRestingTop = position.y.toInt()

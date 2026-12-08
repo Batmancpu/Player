@@ -281,6 +281,8 @@ class PreviewUiAndroidTest {
             val home = Rect().also(text("Home")::getBoundsInScreen)
             val movies = Rect().also(text("Movies")::getBoundsInScreen)
             instrumentation.waitForIdleSync()
+            // Let the initially selected lens finish its mount-time material reveal.
+            SystemClock.sleep(450)
             val resting = checkNotNull(automation.takeScreenshot())
             val downTime = SystemClock.uptimeMillis()
             fun inject(action: Int, x: Float, y: Float) {

@@ -1,7 +1,9 @@
-Warning: truncated output (original token count: 117055)
-Total output lines: 2532
+Warning: truncated output (original token count: 117236)
+Total output lines: 2534
 
 # Development log
+
+2026-12-08 — CI 443 (`47985134103`) verified app/JVM source and offline playback; ARM64 run 28 (`47985134149`) succeeded for commit `9553d2ec9f6ee7f76b1895f79917080b3f65debf`. The Search y clamp alone did not move the field: its test still reports resting=148/floating=148 and the post-scroll screenshot shows the field fixed at y=148 with content moving underneath. The current follow-up makes the placeholder a regular `LazyColumn.item` so global position tracks scroll, then clamps the sibling overlay to the status-bar inset. Shard 1 failed the G08 initial tint count; the test now waits 450 ms for the mount-time material reveal before measuring. Shard 0 was still in R8 launch when inspected; complete its result.
 
 2026-12-08 — CI 442 (`47983745196`) on diagnostic commit `1afdc53ae40a03166647c0254d511f7b5c253707` passed source/JVM and offline playback, but the Search UI test showed the list scrolled and the field overlay vanished beyond the viewport; its accessibility bounds remained at 148 px. The captured `search-after-scroll.png` confirms cards moved while the field was absent. A production source fix now clamps the overlay y position to at least the status-bar inset and continues deriving float progress from that clamped position. Android CI also recorded a Pixel Launcher ANR and unrelated route/playback assertion failures on shard 0, plus one search-journey failure on shard 1 with no assertion details; rerun before attributing these to app source. No device/Reno performance evidence.
 
@@ -698,7 +700,106 @@ Implement one isolated Glass laboratory screen with a fixed local gradient/artwo
 - Next: implement Android SAF adapter + scanner list UI and build gate, then parser, Room, incremental reconciler. Add manual signed release publication workflow; user must configure four signing secrets before publishing.
 
 ## 2026-11-14 — Connect scanner to actual Android local folder (phase 1 substep)
-- Base commit 6c1c616442b335d9d999dcb96608f7842702db2b. Added SafLocalMediaSource rea…62055 tokens truncated… and remaining player/catalogue completeness.
+- Base commit 6c1c616442b335d9d999dcb96608f7842702db2b. Added SafLocalMediaSource reading DocumentsContract immediate-child queries using the one persisted read-only tree URI and Android external-storage provider allowlist. No broad permissions, media reads/writes or network calls.
+- DocumentsContract.isChildDocument verifies each returned opaque ID remains inside the chosen root; unsupported/failed checks fail closed. The scanner itself handles deduplication, filtering and cancellation between queries.
+- FolderSetupScreen now exposes manual Scan, Cancel, counts and a basic display of up to 100 discovered video filenames; errors do not silently masquerade as successful empty scans. This is a phase 1 prototype, **not** a persisted Room library yet. Device provider support remains unverified.
+- Validation: CI pending; no release APK or OPPO handset test claimed. Next add filename parser, Room persistence and a scalable results screen, then signed milestone release.
+
+## 2026-11-14 — Manual GitHub Release publication workflow for Obtainium
+- Base commit 6ce3329ba44058d0e8102dca83f760307f5a7cee. CI workflow gains a manual publish_release input. Ordinary main pushes still compile/test and upload artifacts but do not publish every small change.
+- A requested publish without permanent signing secrets fails. Signed APK certificate SHA-256 is checked against the project's public fingerprint.
+- A successful manual publish will create GitHub Release v0.1.<run number> with a single signed APK asset, SHA-256 and package/signature/update instructions. The run number is APK versionCode.
+- Verification via CI pending; no signed APK produced or claimed. User secret setup required.
+
+## 2026-11-14 — Deterministic filename parser for offline Phase 1
+- Base commit 6b77a1b6aafad8ded973fe882dab97ab4b48e728. Added JVM-only MediaNameParser (movies with optional year; SxxExx, 1x02, Season 2/05 episodes; Unicode names; release-tag trimming) and dedicated tests.
+- Parser is local-only and never calls TMDB. Ambiguous cases remain unrecognized instead of inventing identities.
+- This initial corpus is intentionally modest; later phase 1 work must add multi-episode, anime, duplicate remake and alternate naming tests before declaring parsing complete.
+- CI pending. Next persist and present parsed library through Room rather than displaying only raw filenames.
+
+## 2026-11-14 — Room persistence dependency gate
+- Base commit 79150479be412fb76e1f429dfc3dda6f02eada22. Added KSP Gradle plugin 2.3.12 and AndroidX Room runtime/ktx/compiler 2.8.5 as dependencies only, in an isolated build commit before adding entities/DAOs.
+- Version choice follows current Kotlin KSP quickstart (2.3.12) and AndroidX Room stable documentation (2.8.5) on 2026-11-14.
+- CI pending; no database generated or shipped yet. Do not add database source before this dependency compile gate passes.
+
+## 2026-11-14 — Phase 1 Room offline index and successful-scan reconciliation
+- Base commit 476ac20a2feeea133fafe4df971f2dd5f53d618d. Added initial Room database IndexedMedia with per-tree/document identity, classified media and parsed name fields, plus DAO.
+- Only after SafLocalMediaSource.scan completes, OfflineLibraryIndex atomically upserts discovered entries and removes records missing from the completed scan. Failed/cancelled provider enumerations leave previous Room rows untouched.
+- UI loads the cached index at startup for the selected tree, saves scan results, shows parsed movie/episode labels; switching folders removes cached rows from the old tree. No original media files are written.
+- Initial DB schema version 1; explicit migrations are mandatory before any future schema version change. Exported schema setup and instrumentation migration test still pending.
+- CI verification pending and CPH2531 testing unverified. Do not declare phase 1 complete until the release APK and on-device acceptance gate.
+
+## 2026-11-14 — Scalable Phase 1 offline library list
+- Base commit 7779b701761a697500f72531519158d59a52446e. Replaced the first scan UI's 100-item truncation and eager text list with a height-bounded Compose LazyColumn. It displays all indexed video entries lazily in separate movie/unmatched and TV-episode groups with normalized labels.
+- Updated the folder-grant instruction from future-tense scanning to the now-implemented Scan command. The list can read from offline Room rows after restart.
+- Verification: CI pending; local handset scrolling and nested-scroll behavior are not yet verified.
+
+## 2026-11-14 — Six-phase Work handoff and Phase 1 code progress
+
+- User explicitly requests that each phase culminate in an installable, permanently signed APK in GitHub Releases for Obtainium, and that the phase is not marked complete until the OPPO handset installation/test is verified.
+- Phase 1 merges one-folder local SAF access, nested video scanning, filename parsing, a Room offline index and incremental rescans. Later phases cover TMDB artwork/metadata, cinematic catalogue, local playback, audio/subtitles and production Liquid Glass/performance.
+- New canonical docs/ROADMAP.md replaces ten-phase delivery order; docs/WORK_HANDOFF.md contains session continuation and operational rules for ChatGPT Work.
+- Implemented after old main 95881e4: scanner Android SAF adapter, manual scan/cancel UI, local filename parser with tests, Room/KSP dependency setup and offline Room index, lazy grouped video list. Room only deletes stale rows in an atomic transaction following a completed scan; reads/writes are app-private only.
+- CI: #37 docs plan passed; #38 Android SAF UI passed; #39 manual publication workflow passed normal CI; #40 parser passed; #41 Room deps passed; #42 offline DB passed; #43 lazy grouped list passed. Latest tested code commit: d3ecc17c0036f4ef2f5db036c970d9c810b2f206. CI evidence https://github.com/Batmancpu/Player/actions/runs/43582079994
+- NOT verified: real device, provider compatibility, large-library scrolling, selected folder restricted access, permission-loss handling, manual release publication signing branch, full parser corpus or Room migrations.
+- GitHub Releases was empty and no signed Release APK existed at review; user still needs to provide existing key through GitHub Actions secrets. Do not create a new signing identity, do not publish debug APK and do not claim a phase test happened.
+- Next action for AI: strengthen Phase 1 acceptance tests and review actual provider behavior when the user has an installed signed APK. Next action for user: add the four existing release secrets as described in docs/ANDROID_SIGNING.md; no key/password material in chat.
+
+## 2026-11-14 — User-authorized signing reset before first release
+- At the user's explicit request, replaced the former **unreleased** signing identity with a newly generated JKS/RSA-3072 key. No GitHub Release previously existed (public Releases API empty), and no published signed APK had been produced. Do not claim a previously installed package was checked on-device.
+- A new key was generated and re-opened with keytool. Public certificate SHA-256: 4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF. Private key and password are distributed as private ChatGPT conversation files, NOT GitHub commits.
+- Updated the release workflow's certificate pin (lowercase hex) and release-note fingerprint; docs/ANDROID_SIGNING.md is the current source of truth. Old key/fingerprint historical records remain for audit but are superseded.
+- The user must back up the new JKS, store password in Proton Pass and enter four repository Actions secrets manually. No signed APK has been produced with this new key yet; CI pending for documentation/workflow update.
+
+## 2026-11-14 — Add safe commit-triggered first signed Obtainium test publication
+- User reported adding four Actions secrets and requested a real installable GitHub Release APK to test Obtainium in-place updates. The GitHub connector cannot directly trigger Actions manual workflows.
+- Added a narrowly scoped signed Release publication trigger for `main` commit subject prefix `release(test):`, in addition to the existing manual workflow_dispatch option. No ordinary push publishes a GitHub Release.
+- Signing secret validation, tests, certificate verification, versionCode, signed APK hash and GitHub Release publication remain required; release notes identify Phase 1 as incomplete.
+- This workflow edit must pass its own CI before a separate explicit test-publish commit is made.
+
+## 2026-11-14 — Signing gate fixed for identical store/key password
+- User reported four secrets configured. Test workflow run 47 (43583692161) failed before Gradle: the Base64 key, store password and alias were present, but GitHub passed an empty PLAYER_RELEASE_KEY_PASSWORD. No private values were printed.
+- The current generated permanent JKS is documented with identical store and key passwords. Updated CI to reuse the store password if the optional separate key password secret is empty. The first three secrets remain mandatory; no key regeneration or manual replacement needed.
+- This does not bypass key verification: keytool, signed Release build, apksigner certificate verification and SHA-256 pin still gate publication. CI re-verification pending. Do not mark an APK released until a real GitHub Release asset exists.…57236 tokens truncated…ludes brrMusic's Glass renderer/collapsing dock and offline-only release boundary. No brrMusic visuals, FPS, OPPO battery/thermal behavior or device acceptance are claimed. Next: continue local artwork discovery and full player controls/tests; the phone checklist is updated in `docs/PHASE1_PHONE_TEST.md`.
+
+### Local artwork discovery — initial implementation pending CI
+After publishing the offline Glass batch, started a local-only artwork improvement. `LocalArtworkMatcher` ranks exact adjacent image/video stem first, supports safe title-specific poster/cover/thumb suffixes, and avoids applying a generic movie poster to a multi-movie directory. Series can use `poster`, `cover`, `folder`, `series` or `season` image names. Only JPG/JPEG/PNG/WebP siblings are considered. `LocalArtworkResolver` checks the persisted tree grant and SAF ancestry, queries a bounded immediate sibling listing through the cancellation-aware cursor helper, caches only small listings for the current screen and returns a content URI; no images are added to the persistent index and no source/video bytes are opened or written. Cards and the featured hero prefer local tree art; existing fallback placeholders remain. Added pure matcher JUnit tests and Python privacy/source contract checks. Verification so far: 19 Python tests pass and `git diff --check` passes. This workspace cannot run Gradle/Android SDK, so Kotlin, Room integration and visual tests await CI. No APK. Next: CI verify and refine local artwork UI before the next single release batch.
+
+### CI #274 — guard synthetic and malformed tree identifiers
+CI #274 (`45003978652`, commit `9908617`) compiled the local art implementation but failed 7 synthetic UI cases because preview fixtures use opaque `synthetic-tree` identifiers, while the artwork resolver immediately invoked `DocumentsContract.getTreeDocumentId`. The resolver is now constructed via a guarded factory that returns null unless the URI is a valid external-storage SAF tree; cards and hero use their standard generated placeholder when unavailable. Valid persisted SAF trees retain the resolver. Local 19 Python tests and whitespace checks pass; no Android rerun yet and no APK. Next: commit and run complete CI.
+
+### CI #275 — one companion object and row-count bound
+CI #275 (`45004500275`, commit `9c833d1`) failed at Kotlin compile because the guarded factory companion and constants companion conflicted. Combined the factory and constants in one companion object. The same correction counts all cursor rows toward the 2,048 sibling limit, so directories/non-media entries cannot bypass the query bound. Updated Python source-contract test. Local suite: 19/19; diff whitespace passes; Android/Kotlin still awaits CI #276. No APK.
+
+### CI #276 — Android UI passed; matcher expectation and mixed-series safety
+CI #276 (`45010374889`, `d6934c5`) passed Kotlin compile and all 59 Android 15 tests, including invalid synthetic-tree fallback. The separate unit test job failed one matcher assertion because it expected `poster` rather than the fixture's document ID `art-poster`; implementation behavior was correct. Corrected the expected ID. Additional edge review found a generic series poster could apply in a directory containing episodes from multiple different shows. It now permits generic series art only if sibling episodes resolve to that one series, and a JVM regression covers mixed shows. Local 19 Python checks and diff check pass; Android/JVM rerun pending, no APK.
+
+### CI #277 — prevent generic movie artwork from matching TV episodes
+CI #277 (`45011122372`, commit `76512fc`) passed Android 15 instrumentation and compile. JVM tests then exposed a real false-positive: `videoCount == 1` generic movie cover rule also matched a series with one episode, making a shared-directory poster appear to override the series-specific guard. The movie generic rule now requires `!title.isSeries`; series art uses only exact/title-specific files or generic names when sibling episode parsing proves a single matching series. Multi-movie test now supplies the video sibling records, and the Python contract checks the movie-only gate. 19 Python tests and `git diff --check` pass; CI #278 is needed. No APK.
+
+## 2026-11-22 — Apple TV reference audit and landscape-aware local hero
+Researched Apple's current iPhone Apple TV screens, official HIG/WWDC materials and playback/focus guidance, iOS 27 updates, and Reddit user feedback on clipped episode names, unstable controls, large focus movement, low Glass contrast and artwork loading. Saved source links, a comprehensive screen/motion/accessibility checklist and brrPlayer acceptance mapping in `docs/APPLE_TV_REFERENCE_AUDIT.md`; community posts are treated as anecdotal failure signals. Updated the binding design specification and roadmap to use the audit and current offline-only product decision.
+
+Implemented a separate local `BACKDROP` matcher role for explicit landscape filename suffixes (`backdrop`, `background`, `fanart`, `banner`, `wide`, `landscape`). The featured wide hero now requests a matching backdrop instead of cropping a portrait poster. Generic art remains gated on unambiguous siblings. Lookup stays filename-only, bounded, read-only and inside the persisted SAF tree. Added two JVM matcher cases and a Python source contract. Verification: Python suite 20/20, `git diff --check`, and all Android source XML parses. Kotlin/JVM and screenshot CI remain pending; no APK. Next: use the audit to finish the catalogue/player visual batch, then run full CI and publish one signed APK only when the complete batch is green.
+
+### 2026-11-28 — Reference-project selection and implementation sequence
+Reviewed maintained GitHub projects and primary Apple design guidance. Added docs/REFERENCE_PROJECTS_AND_IMPLEMENTATION_PLAN.md with a component/license/privacy matrix and five batches from SAF/artwork correctness through integrated player, glass and measured efficiency. Kept AndroidX Media3, Coil, and the already-integrated brrMusic Glass renderer as the selected stack. VLC/LibVLC is only a measured fallback after reproducible format failure; Next Player is a GPL behavior reference; Jellyfin/Findroid's server metadata/poster workflow conflicts with offline single-folder privacy. No provider networking or dependency was added. Docs-only; no Android build or APK. Local Python checks passed earlier in this session; full Kotlin/Android CI remains the immediate gate for pending code.
+
+### CI #278 — Compose scope error and correction
+The first integrated CI after removing reachable metadata UI found an extra closing brace in LocalLibraryScreen. The Glass dock was outside BoxScope, so Modifier.align failed compilation and later settings-sheet declarations produced parser errors. Removed the single misplaced brace; this restores the intended Box child scope. CI #278's Android instrumentation job stopped at compile, so no Android tests ran. Next push the precise correction, run full CI, inspect screenshots and JVM matcher results. No APK.
+
+### CI #279 — Emulator rerun exposed a stale Glass-sheet threshold
+CI #279 compiled the brace repair. Attempt 1 hit repeated Pixel Launcher ANR dialogs before the test UI launched; rerunning only the failed job isolated one failure out of 57 tests. In attempt 2, the accessibility snapshot showed the Glass switch visible and checked, but the test helper timed out waiting for the settings heading to be above a 100dp threshold; actual heading y was 144px in this emulator layout. Removed that geometry assumption. The helper now waits for the switch's accessible node to be within app bounds at stable bounds over three samples and scrolls only if it is not visible. Preference-off and activity-reopen assertions remain unchanged. Next: CI #280 verifies; no APK.
+
+### CI #280 — wait for the modal's heading before searching switch
+CI #280 completed Kotlin compilation and ran 57 Android tests; 56 passed. One run reached the settings modal before its content entered the accessibility tree, whose only node was “Close sheet”; test fallback then attempted a swipe without visible sheet text. Added a bounded, geometry-independent wait for “Library settings” to appear and hold stable bounds for three samples before looking for the switch. Settings and preference assertions stay unchanged. Next: CI #281; no APK.
+
+### 2026-11-28 — Integrate Glass and reveal motion into the Media3 player
+CI #281 (`46171461177`, main commit `724383d`) passed Android 15 integration/screenshot collection, JVM/unit/build, Room schema and privacy checks. Reviewed its synthetic `player-controls.png`: playback worked and labels were present, but its panels read as dark opaque chrome. The player now uses the already pinned brrMusic-derived renderer for the bounded top and bottom control surfaces. Capture is enabled only when the user's Glass preference is on, the platform supports the renderer and controls are visible; it shuts down again after auto-hide. Short fade/slide transitions reveal and dismiss the control rows. Track/audio and caption appearance sheets now use the same frosted glass treatment with dark readable fallback; existing subtitle/audio picker instrumentation captures screenshots for visual review.
+
+The same change reconciles conflicting old handoff text: D-039/no network is authoritative; TMDB and other online metadata, remote subtitle service and credentials are excluded. Current context documents now record the user's request for one installable APK after the integrated app and final optimization/privacy checks; normal pushes still build unpublished CI debug artifacts.
+
+Local verification: Python suite 23/23, `git diff --check` clean. Android compile/instrumentation and updated player/track/caption screenshot review await CI #282. No installable APK or Reno10 performance claim. Next: push this focused main commit, inspect complete CI and screenshots, fix any regressions, then proceed to resume/playlist and remaining player/catalogue completeness.
 
 ### CI #282 — restore player-sheet palette import
 CI #282 (`46173207985`, source commit `bbbd88c`) stopped in Kotlin compilation before Android instrumentation. `PlayerTrackSelectionSheet.kt` still references `PlayerPalette.textPrimary` and `textSecondary`; the cleanup removed its import. Restored `com.mangoloads.player.ui.theme.PlayerPalette`. No production behavior change was needed beyond making the new sheet styles compile. Android instrumentation did not execute and no player screenshot artifact was produced for this attempt. Next: run local 23-test source suite and whitespace checks, push the correction, then inspect CI #283 and new screenshots. No installable APK.
