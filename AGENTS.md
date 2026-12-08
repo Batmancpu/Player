@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-08 — V06 Home pagination source audit found instantaneous active-dot changes and no accessible page state. `FeaturedPager` now animates active width/opacity with Reduce Motion support and reports `Spotlight page X of Y`; the bounded Home input remains six local titles. Added Android test with eight synthetic local titles, asserting page 1 of 6 and a swipe to page 2 of 6. Local Python/static checks pending; Android build/run pending. Next verify the semantics, captures and animation in CI, then continue V requirements.
+
 - 2026-12-08 — N03 artwork fallback is committed on GitHub as `73cd087e8a2c8ebfa2661ec79077adec0b412783`: keep the title initial below pending local poster/frame loads and clear placeholder semantics; added a Python source regression. Python 80/80, `py_compile`, and `git diff --check` pass. ARM64 run 36 (`48002617856`) is in progress; Android CI #454 is queued. Next inspect both CI gates, then continue N01–N03 acceptance and use the G21 trace before geometry changes.
 
 - 2026-12-08 — N03 source inventory found that `CinemaArtwork` drew the title initial only when no image URI existed, leaving a blank poster/hero while a valid local artwork or bounded frame request was still loading. It now keeps that original-letter fallback beneath the async image with semantics cleared; added a Python source contract. This preserves existing art selection and geometry. Android screenshot/runtime verification pending; continue N01/N02 CI and inspect G21 trace.

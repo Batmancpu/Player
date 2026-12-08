@@ -2,7 +2,7 @@
 
 ## Active implementation state
 
-The authorized implementation continues on `main`. User checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was verified. Current GitHub main is `73cd087e8a2c8ebfa2661ec79077adec0b412783`; it includes the diagnostic BuildConfig repair and the full documentation restoration. N02/G21 diagnostic changes are at `b42baf97a37dc43fe28ddbfd158753beebf3061f`. Its Git tree matches the intact local files. No reset, force push, or history rewrite occurred. Current G21 accessibility tracing and N02 instrumentation are local changes pending commit.
+The authorized implementation continues on `main`. User checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was verified. Current GitHub main is `73cd087e8a2c8ebfa2661ec79077adec0b412783`; it includes the diagnostic BuildConfig repair and the full documentation restoration. N02/G21 diagnostic changes are at `b42baf97a37dc43fe28ddbfd158753beebf3061f`. Its Git tree matches the intact local files. No reset, force push, or history rewrite occurred. G21 accessibility tracing and N02 instrumentation are committed at `b42baf97a37dc43fe28ddbfd158753beebf3061f`; N01 captures/geometry are at `24caf314` with the test compile repair at `c3d683a`. N03 fallback is on main at `73cd087e8a2c8ebfa2661ec79077adec0b412783`. Current V06 pagination and swipe test are local and pending commit/CI.
 
 ### G21 — Search float diagnosis
 

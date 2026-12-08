@@ -1,3 +1,7 @@
+## 2026-12-08 — V06 accessible animated Home pagination
+
+The Home spotlight dots used the correct six real local pages but switched shape/opacity instantly and exposed no page status. Added spring animation, obeying Reduce Motion, and semantics `Spotlight page X of Y`. New Android journey supplies eight synthetic local titles, verifies the bounded six-page count and swipes to page two; it captures screenshots. CI verification pending.
+
 ## 2026-12-08 — N03 artwork fallback checkpoint committed
 
 The shared async artwork fallback change is committed on main at `73cd087e8a2c8ebfa2661ec79077adec0b412783`. The title initial remains beneath the local image request and is hidden from accessibility to prevent duplicate announcement. New source contract passes. Python suite 80/80, bytecode compilation and diff checks pass. ARM64 run 36 (`48002617856`) is in progress; Android CI #454 remains queued. Next inspect those results and the new N01/N02 screenshots/G21 coordinate trace.

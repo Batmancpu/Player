@@ -2548,3 +2548,6 @@ Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and batte
 
 
 2026-12-08 — Commit `73cd087e8a2c8ebfa2661ec79077adec0b412783` adds N03 async-artwork placeholder continuity. `CinemaArtwork` now keeps the title initial underneath a pending local poster or bounded video frame; placeholder semantics are cleared. Added a Python source contract. Verification: Python 80/80, `python -m py_compile scripts/*.py`, and `git diff --check` pass. ARM64 run 36 is in progress and Android CI #454 is queued; Android runtime and screenshot check remain pending.
+
+
+2026-12-08 — V06 Home spotlight pagination: existing indicators already represented the actual six-item local hero, but width/opacity changed immediately and had no accessible page status. Added spring-driven active width and opacity with Reduce Motion switching directly to target values, plus `Spotlight page X of Y` semantics. The count remains sourced from `PagerState.pageCount`; Home still limits spotlight to six real local titles. Added `homeSpotlightPaginationTracksItsBoundedLocalPages` with eight local fixtures, checks `1 of 6`, swipes and checks `2 of 6`, and saves screenshots. Android CI pending; no visual/physical acceptance yet.

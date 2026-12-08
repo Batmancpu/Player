@@ -212,12 +212,21 @@ internal fun FeaturedPager(
             ProfileButton(profile, onSettings)
         }
         if (titles.size > 1) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).semantics {
+                contentDescription = "Spotlight page ${state.currentPage + 1} of ${state.pageCount}"
+            },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             repeat(titles.size) { page ->
-                Box(Modifier.size(if (state.currentPage == page) 15.dp else 5.dp, 5.dp)
-                    .clip(CircleShape).background(Color.White.copy(alpha = if (page == state.currentPage) .9f else .36f)))
+                val selected = state.currentPage == page
+                val targetWidth = if (selected) 15.dp else 5.dp
+                val targetAlpha = if (selected) .9f else .36f
+                val width = if (LocalReduceMotion.current) targetWidth else
+                    animateDpAsState(targetWidth, spring(stiffness = Spring.StiffnessMedium), label = "Spotlight dot width").value
+                val alpha = if (LocalReduceMotion.current) targetAlpha else
+                    animateFloatAsState(targetAlpha, spring(stiffness = Spring.StiffnessMedium), label = "Spotlight dot opacity").value
+                Box(Modifier.width(width).height(5.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = alpha)))
             }
         }
     }

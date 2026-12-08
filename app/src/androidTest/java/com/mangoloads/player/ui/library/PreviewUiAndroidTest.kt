@@ -1706,4 +1706,41 @@ class PreviewUiAndroidTest {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
+
+    @Test(timeout = 35_000) fun homeSpotlightPaginationTracksItsBoundedLocalPages() {
+        val activity = launch()
+        val files = (1..8).map { index ->
+            DiscoveredLocalMedia("spotlight-$index", "Spotlight Film $index 2024.mp4", LocalMediaKind.VIDEO)
+        }
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-spotlight", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-spotlight", media = files, hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-spotlight", LocalCatalogue.build(files)),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            val first = awaitNode { it.contentDescription?.toString() == "Spotlight page 1 of 6" }
+            assertTrue("The accessible page state is attached to the visible spotlight indicator", isInsideVisibleAppBounds(first))
+            captureSyntheticScreenshot("spotlight-pagination-first")
+
+            val hero = awaitNode { it.contentDescription?.toString() == "Title details" }
+            val bounds = Rect().also(hero::getBoundsInScreen)
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input swipe ${bounds.centerX() + 90} ${bounds.centerY()} ${bounds.centerX() - 90} ${bounds.centerY()} 260"),
+            ).use { it.readBytes() }
+            assertNotNull("A horizontal hero swipe advances the local page count", awaitNode {
+                it.contentDescription?.toString() == "Spotlight page 2 of 6"
+            })
+            captureSyntheticScreenshot("spotlight-pagination-second")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
 }

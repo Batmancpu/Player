@@ -1402,3 +1402,13 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Correction:** Keep the existing title initial behind the asynchronous image until it draws; clear placeholder semantics so the decorative letter is not separately announced. Added a Python contract that the fallback precedes the image request.
 - **Status:** Source change committed at `73cd087e8a2c8ebfa2661ec79077adec0b412783`; Python 80/80, bytecode and diff checks pass. Android runtime screenshots pending CI.
 - **Next:** Inspect cold/warm local artwork captures and ensure successful opaque artwork fully covers the fallback, with no duplicate screen-reader output.
+
+
+## 2026-12-08 — H-096: Home spotlight page state lacked accessible motion
+
+- **Evidence:** `FeaturedPager` displayed six real local-page dots, but selection updated width/opacity directly and the indicator Row had no page-status semantics.
+- **Affected scope:** Home hero page navigation and accessibility.
+- **Root-cause confidence:** High; direct source audit.
+- **Correction:** Animate dot width/opacity with spring under normal motion, snap under Reduce Motion, and expose `Spotlight page X of Y` sourced from the bounded PagerState. Add an Android swipe test using eight synthetic local titles, confirming six real pages and page 1→2 state.
+- **Status:** Local/unverified, Android CI pending. Reference's tapered end marker and real-device appearance remain open.
+- **Next:** Commit and inspect Android test screenshots/semantics; test reduced-motion and a one-title empty-pagination case before marking accepted.

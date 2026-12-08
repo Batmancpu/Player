@@ -50,7 +50,7 @@ Use each ID as a work item. Status is initially **UNVERIFIED against latest main
 | V03 | Component-specific padding/margins/gaps/shape, responsive density/insets, accessible touch targets; original amber identity. |
 | V04 | Home top title and legitimate local profile/settings action, no iPad traffic lights or unnecessary mute/mic. |
 | V05 | Hero focal crop, artwork/title sizing, seamless gradient, verified metadata, clear high-contrast Play/Resume, meaningful info. |
-| V06 | Carousel indicators accurate count, elongated active/smaller inactive, consistent spacing/motion; no fake page count. |
+| V06 | Carousel indicators accurate count, elongated active/smaller inactive, consistent spacing/motion; no fake page count. IN PROGRESS: the six local spotlight dots now animate width/opacity with Reduce Motion support and expose truthful `Spotlight page X of 6` semantics. Android swipe coverage with eight local titles checks page 1→2; CI/screenshots pending. Reference tapered-end detail remains unverified. |
 | V07 | Continue Watching thumbnails/progress/title, local resume truth, card tap/scroll states. |
 | V08 | Movie/show shelves headings/chevrons only meaningful, aspect/corners/gap/partial card/title/year/genre, local featured content. |
 | V09 | Movie/series detail hero, title/logo fallback, layout/metadata/primary and legitimate secondary actions. |
