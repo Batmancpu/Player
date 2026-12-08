@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
@@ -82,6 +83,7 @@ internal fun CinemaDock(
                 val fallback = if (home) width * .16f else width * .84f
                 val endpoint = if (home) 40.dp else width - 40.dp
                 val label = if (home) "Home" else "Search"
+                val isSelected = index == selected
                 IconButton(
                     onClick = { onSelected(index) },
                     enabled = !railInteractive,
@@ -97,7 +99,10 @@ internal fun CinemaDock(
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = smoothDockPhase(p, .015f, .16f)
                         }.glassJelly().size(48.dp).semantics {
-                            if (railInteractive) hideFromAccessibility() else contentDescription = label
+                            if (railInteractive) hideFromAccessibility() else {
+                                contentDescription = label
+                                this.selected = isSelected
+                            }
                         },
                 ) {
                     Box(Modifier.matchParentSize().graphicsLayer {

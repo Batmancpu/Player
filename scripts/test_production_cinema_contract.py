@@ -5,6 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CINEMA = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text(encoding="utf-8")
 MAIN_ACTIVITY = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text(encoding="utf-8")
+DOCK = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text(encoding="utf-8")
 ANDROID_TEST = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text(encoding="utf-8")
 
 
@@ -48,6 +49,16 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn('hasSelectedSemanticsOnLabelOrParent("Search")', search)
         self.assertNotIn("focusedInput.windowToken", search)
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
+
+    def test_collapsed_dock_preserves_selected_destination_semantics(self):
+        self.assertIn("val isSelected = index == selected", DOCK)
+        self.assertIn("this.selected = isSelected", DOCK)
+
+    def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
+        self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)
+        self.assertIn('heroBounds.width() > sourceBounds.width() && heroBounds.height() > sourceBounds.height()', ANDROID_TEST)
+        self.assertIn('revealByScrolling("Episode 2 · Play")', ANDROID_TEST)
+        self.assertIn('revealByScrolling("Season 1 ▾", forward = false)', ANDROID_TEST)
 
     def test_g08_synchronizes_to_rendered_glass_instead_of_fixed_sleeps(self):
         gesture = ANDROID_TEST.split("fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination()", 1)[1]

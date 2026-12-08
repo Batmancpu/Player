@@ -594,23 +594,11 @@ jobs:
         with:
           name: brrPlayer-native-${{ needs.native.outputs.fingerprint }}
           path: ${{ env.PLAYER_NATIVE_SEED }}
-      - name: Boot isolated Android 15 test device
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo no | avdmanager create avd --force --name player-offline-test --package "system-images;android-35;google_apis;x86_64"
-          sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd player-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-offline-emulator.log" 2>&1 &
-          timeout 180 adb wait-for-device
-          for attempt in $(seq 1 60); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]; then
-              adb shell input keyevent 82
-              exit 0
-            fi
-            sleep 3
-          done
-          cat "$RUNNER_TEMP/player-offline-emulator.log"
-          exit 1
+      - name: Compile offline playback app and instrumentation before emulator startup
+        run: >-
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace
+          -PplayerNativeAbis=arm64-v8a,x86_64
+          :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin
       - name: Generate local H.264 playback fixture
         run: |
           if ! command -v ffmpeg >/dev/null; then
@@ -621,6 +609,23 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 \
             -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast \
             -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart app/src/androidTest/assets/synthetic-video.mp4
+      - name: Boot isolated Android 15 test device
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo no | avdmanager create avd --force --name player-offline-test --package "system-images;android-35;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd player-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-offline-emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          for attempt in $(seq 1 60); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && adb shell pm path android >/dev/null 2>&1; then
+              adb shell input keyevent 82
+              exit 0
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/player-offline-emulator.log"
+          exit 1
       - name: Play a synthetic SAF video with airplane mode enabled
         run: |
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \

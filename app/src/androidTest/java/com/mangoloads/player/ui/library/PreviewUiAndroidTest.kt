@@ -785,7 +785,7 @@ class PreviewUiAndroidTest {
         return true
     }
 
-    private fun revealByScrolling(value: String): AccessibilityNodeInfo {
+    private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
             // ModalBottomSheet and LazyColumn semantics can settle after the first content node
@@ -802,23 +802,25 @@ class PreviewUiAndroidTest {
                 return visibleTarget
                     ?: error("Visible details action disappeared after settling; ${activeWindowSummary()}")
             }
-            val moved = scrollForwardWithinModalSheet()
+            val moved = scrollWithinDetailsPane(forward)
             assertTrue(
-                "The accessibility details pane must expose forward scrolling to reveal $value; ${activeWindowSummary()}",
+                "The accessibility details pane must expose ${if (forward) "forward" else "backward"} scrolling to reveal $value; ${activeWindowSummary()}",
                 moved,
             )
             SystemClock.sleep(150)
         }
         return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
     }
-    private fun scrollForwardWithinModalSheet(): Boolean {
+    private fun scrollWithinDetailsPane(forward: Boolean): Boolean {
+        val scrollAction = if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+            else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
         val root = automation.rootInActiveWindow ?: return false
         val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
         fun visit(node: AccessibilityNodeInfo, insideDetailsPane: Boolean) {
             val inDetailsPane = insideDetailsPane || !node.paneTitle.isNullOrBlank()
             val bounds = Rect().also(node::getBoundsInScreen)
             if (inDetailsPane && node.isScrollable && bounds.height() > 0 &&
-                node.actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id }
+                node.actionList.any { it.id == scrollAction }
             ) {
                 scrollableNodes += bounds.width() * bounds.height() to node
             }
@@ -826,7 +828,7 @@ class PreviewUiAndroidTest {
         }
         visit(root, insideDetailsPane = false)
         return scrollableNodes.minByOrNull { it.first }?.second
-            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+            ?.performAction(scrollAction) == true
     }
 
     private fun screenshot(name: String) {
@@ -1347,10 +1349,12 @@ class PreviewUiAndroidTest {
             })
             clickTitleCard("North Star")
             text("Season 1 ▾")
-            text("Episode 1 · Play")
-            text("Episode 2 · Play")
-            click(text("Season 1 ▾"))
+            // The full-height production detail hero puts episodes below the first viewport.
+            revealByScrolling("Episode 1 · Play")
+            revealByScrolling("Episode 2 · Play")
+            click(revealByScrolling("Season 1 ▾", forward = false))
             click(text("Season 2"))
+            text("Season 2 ▾")
             click(revealByScrolling("Episode 1 · Play"))
             assertTrue(
                 "Episode button must play its indexed document",
@@ -1747,7 +1751,7 @@ class PreviewUiAndroidTest {
                 }
                 imeHidden
             })
-            assertTrue("Dismissing the keyboard keeps Search selected and restores its dock", awaitCondition(3_000) {
+            val searchDockRestored = awaitCondition(5_000) {
                 val searchButton = findAll { it.contentDescription?.toString() == "Search" }.any { node ->
                     var action: AccessibilityNodeInfo? = node
                     while (action != null && !action.isClickable) action = action.parent
@@ -1755,7 +1759,10 @@ class PreviewUiAndroidTest {
                 }
                 find { it.className?.toString()?.contains("EditText") == true } != null && searchButton &&
                     hasSelectedSemanticsOnLabelOrParent("Search")
-            })
+            }
+            if (!searchDockRestored) captureSyntheticScreenshot("search-ime-dismissal-failed", settleMs = 0)
+            assertTrue("Dismissing the keyboard keeps Search selected and restores its dock; ${activeWindowSummary()}",
+                searchDockRestored)
             val restingTop = Rect().also {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
             }.top
@@ -1833,12 +1840,17 @@ class PreviewUiAndroidTest {
 
             click(checkNotNull(target))
             captureSyntheticScreenshot("navigation-poster-expanding", settleMs = 90)
-            val hero = awaitNode {
-                it.contentDescription?.toString() == "Title artwork for $targetName"
+            val heroBounds = Rect()
+            // The production detail uses a full-width, tall hero, not the legacy landscape artwork.
+            val expanded = awaitCondition(5_000) {
+                val hero = find { it.contentDescription?.toString() == "Title artwork for $targetName" }
+                    ?: return@awaitCondition false
+                hero.getBoundsInScreen(heroBounds)
+                heroBounds.width() > sourceBounds.width() && heroBounds.height() > sourceBounds.height()
             }
-            val heroBounds = Rect().also(hero::getBoundsInScreen)
-            assertTrue("The selected portrait expands into the wide detail hero",
-                heroBounds.width() > heroBounds.height() && heroBounds.width() > sourceBounds.width())
+            if (!expanded) captureSyntheticScreenshot("navigation-poster-hero-failed", settleMs = 0)
+            assertTrue("The selected poster expands into the larger production detail hero; source=$sourceBounds hero=$heroBounds; ${activeWindowSummary()}",
+                expanded)
             captureSyntheticScreenshot("navigation-poster-details")
             click(text("Back to library"))
             captureSyntheticScreenshot("navigation-poster-returning", settleMs = 90)

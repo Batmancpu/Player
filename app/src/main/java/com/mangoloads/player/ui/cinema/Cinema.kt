@@ -1260,7 +1260,9 @@ private fun DetailHeader(
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
         Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
             val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
-            Box(Modifier.matchParentSize().cinemaPosterBounds("hero:${title.key}").cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
+            Box(Modifier.matchParentSize().cinemaPosterBounds("hero:${title.key}")
+                .semantics { contentDescription = "Title artwork for ${title.title}" }
+                .cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
                 if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                     translationY = (state.firstVisibleItemScrollOffset * .20f).coerceAtMost(size.height * .16f)
                 }

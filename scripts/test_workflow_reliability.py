@@ -43,6 +43,13 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertLess(fixture_step, emulator_step)
         self.assertIn(":app:compileDebugAndroidTestKotlin", CI)
         self.assertIn("adb shell pm path android", CI)
+        offline = CI.split("  offline_playback:\n", 1)[1]
+        self.assertLess(offline.index("Compile offline playback app and instrumentation before emulator startup"),
+                        offline.index("Generate local H.264 playback fixture"))
+        self.assertLess(offline.index("Generate local H.264 playback fixture"),
+                        offline.index("Boot isolated Android 15 test device"))
+        self.assertIn(":app:compileDebugAndroidTestKotlin", offline)
+        self.assertIn("adb shell pm path android", offline)
 
 
 if __name__ == "__main__":
