@@ -1,5 +1,7 @@
 # UI reference fidelity — live progress ledger
 
+CI #463 (`48019296927`, source `3f918ec4ba3804ae0f6451f0366670e775769615`) compiled and passed native preparation, source/JVM/Room checks, and isolated offline playback. Android shard 1 exposed an invalid gesture target: the test chose the full-screen scrollable decor wrapper instead of the smaller production LazyColumn, so the attempted swipe did not collapse the dock. The screenshot confirms the navigation rail stayed expanded; this is a test-helper defect, not evidence against the dock renderer. The swipe and accessibility-scroll helpers now prefer the actual catalogue viewport above the dock, with a source contract. Other failures remain open: N02 poster viewport, production tab/series navigation, Search scroll/field, G08 interaction-pixel evidence, and one H.264 rendered-frame assertion. Shards 0 and 2 booted and compiled; no emulator disconnect occurred. #463 produced no accepted APK. Targeted recheck is required before broader CI.
+
 CI #462 (`48018451087`) exposed a source-level regression from the added test callback: `MainActivity`'s trailing lambda no longer bound to the artwork callback. Fixed by naming `onPlaybackArtwork`; no Android test or APK came from the compile-failed run. Added source contracts for callback binding, poster semantics, and seeded catalogue readiness. Current source checks are rerunning; full Android CI remains necessary.
 
 ## 2026-12-08 — CI #461 surfaced semantic route-test defects

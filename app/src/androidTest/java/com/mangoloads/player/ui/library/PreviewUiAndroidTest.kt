@@ -669,6 +669,7 @@ class PreviewUiAndroidTest {
 
     private fun scrollLargestVerticalCatalogueForward(): Boolean {
         val root = automation.rootInActiveWindow ?: return false
+        val screen = activeScreenBounds()
         val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isScrollable && node.actionList.any {
@@ -681,7 +682,15 @@ class PreviewUiAndroidTest {
             for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
         }
         visit(root)
-        return candidates.maxByOrNull { it.first }?.second
+        // Accessibility can expose the whole decor/content wrapper as scrollable in
+        // addition to the actual LazyColumn. Prefer the largest scrollable viewport
+        // that ends above the dock/system gesture area; otherwise a successful
+        // ACTION_SCROLL can target a wrapper that cannot move the catalogue.
+        val catalogueCandidates = candidates.filter { (_, node) ->
+            val bounds = Rect().also(node::getBoundsInScreen)
+            bounds.height() < screen.height() * .96f && bounds.bottom <= screen.bottom - screen.height() / 12
+        }
+        return (catalogueCandidates.ifEmpty { candidates }).maxByOrNull { it.first }?.second
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
@@ -690,19 +699,25 @@ class PreviewUiAndroidTest {
         val root = automation.rootInActiveWindow ?: return false
         val screen = activeScreenBounds()
         if (screen.isEmpty) return false
-        val candidates = mutableListOf<Rect>()
+        val candidates = mutableListOf<Pair<Int, Rect>>()
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isScrollable && node.actionList.any {
                     it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
                 }) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
-                if (bounds.height() > bounds.width()) candidates += bounds
+                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to bounds
             }
             for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
         }
         visit(root)
-        val listBounds = candidates.maxByOrNull { it.width() * it.height() } ?: return false
+        // Do not mistake Android's full-screen decor wrapper for the catalogue.
+        // The wrapper may advertise scrolling while the actual Compose LazyColumn
+        // is a smaller child above the floating navigation dock.
+        val catalogueCandidates = candidates.filter { (_, bounds) ->
+            bounds.height() < screen.height() * .96f && bounds.bottom <= screen.bottom - screen.height() / 12
+        }
+        val listBounds = (catalogueCandidates.ifEmpty { candidates }).maxByOrNull { it.first }?.second ?: return false
         // Keep the gesture inside the catalogue, clear of the floating dock and system navigation area.
         val safeTop = maxOf(listBounds.top + listBounds.height() / 8, screen.top + screen.height() / 8)
         // The cinema dock is 80 dp tall and navigationBarsPadding moves it above the system inset;

@@ -29,6 +29,13 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("productionCinemaSeriesDetailsPlaySelectedEpisode", ANDROID_TEST)
         self.assertNotIn("legacyLocalLibrarySeriesDetailsPlaySelectedEpisode", ANDROID_TEST)
 
+    def test_gesture_helpers_target_the_catalogue_not_fullscreen_decor(self):
+        helper = ANDROID_TEST.split("private fun scrollLargestVerticalCatalogueForward()", 1)[1]
+        helper = helper.split("private fun swipeUpFromVisibleSheetText()", 1)[0]
+        self.assertIn("bounds.height() < screen.height() * .96f", helper)
+        self.assertIn("bounds.bottom <= screen.bottom - screen.height() / 12", helper)
+        self.assertIn("catalogueCandidates.ifEmpty { candidates }", helper)
+
 
 if __name__ == "__main__":
     unittest.main()
