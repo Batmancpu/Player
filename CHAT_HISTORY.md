@@ -1,3 +1,7 @@
+## 2026-12-08 — N03 artwork fallback checkpoint committed
+
+The shared async artwork fallback change is committed on main at `73cd087e8a2c8ebfa2661ec79077adec0b412783`. The title initial remains beneath the local image request and is hidden from accessibility to prevent duplicate announcement. New source contract passes. Python suite 80/80, bytecode compilation and diff checks pass. ARM64 run 36 (`48002617856`) is in progress; Android CI #454 remains queued. Next inspect those results and the new N01/N02 screenshots/G21 coordinate trace.
+
 ## 2026-12-08 — N03 stable placeholder during artwork loading
 
 Source review found that `CinemaArtwork` only drew a letter fallback when no URI existed; with a known local poster/frame URI, asynchronous loading could briefly leave a blank surface. The initial is now always drawn under the image request and its semantics cleared. Added a Python contract. This affects Home, Search, shelf, detail and local-frame artwork via the shared renderer and preserves the existing image sources. Runtime screenshots/CI pending; no device claim. Next verify N01/N02 integer-range test and G21 trace in #454, and inspect the N03 screen state.

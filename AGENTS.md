@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-08 — N03 artwork fallback is committed on GitHub as `73cd087e8a2c8ebfa2661ec79077adec0b412783`: keep the title initial below pending local poster/frame loads and clear placeholder semantics; added a Python source regression. Python 80/80, `py_compile`, and `git diff --check` pass. ARM64 run 36 (`48002617856`) is in progress; Android CI #454 is queued. Next inspect both CI gates, then continue N01–N03 acceptance and use the G21 trace before geometry changes.
+
 - 2026-12-08 — N03 source inventory found that `CinemaArtwork` drew the title initial only when no image URI existed, leaving a blank poster/hero while a valid local artwork or bounded frame request was still loading. It now keeps that original-letter fallback beneath the async image with semantics cleared; added a Python source contract. This preserves existing art selection and geometry. Android screenshot/runtime verification pending; continue N01/N02 CI and inspect G21 trace.
 
 - 2026-12-08 — CI #452 (`48000950340`) confirmed the N02 tolerance did not compile: Kotlin resolved the integer/double comparison to an incompatible overload at `PreviewUiAndroidTest.kt:1695-1696`; shard 0/shard 2/offline playback stopped before test execution, while app/JVM/schema succeeded. Replaced all screen-coordinate tolerances with inclusive integer ranges. CI #453 (`48001473491`) contains the prior version. Next commit the correction/context and inspect CI #454; G21 remains unmeasured.

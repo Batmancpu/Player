@@ -2545,3 +2545,6 @@ Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and batte
 
 
 2026-12-08 — N03 artwork-loading continuity correction: `CinemaArtwork` previously drew the local title initial only when the image URI was null. A known local poster or video frame could therefore leave a blank card/hero until Coil or the bounded frame cache completed. Keep the original initial visible underneath asynchronous artwork and clear its placeholder semantics so accessibility does not announce a duplicate. Added a Python source contract. Python suite/bytecode/diff checks pass; Android runtime screenshots are pending CI. No art source, privacy boundary or geometry changed.
+
+
+2026-12-08 — Commit `73cd087e8a2c8ebfa2661ec79077adec0b412783` adds N03 async-artwork placeholder continuity. `CinemaArtwork` now keeps the title initial underneath a pending local poster or bounded video frame; placeholder semantics are cleared. Added a Python source contract. Verification: Python 80/80, `python -m py_compile scripts/*.py`, and `git diff --check` pass. ARM64 run 36 is in progress and Android CI #454 is queued; Android runtime and screenshot check remain pending.

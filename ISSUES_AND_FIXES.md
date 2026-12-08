@@ -1400,5 +1400,5 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Affected scope:** Shared Home/Search/poster/detail cards and local video-frame artwork.
 - **Root-cause confidence:** High for the code path; runtime duration/visual impact unmeasured.
 - **Correction:** Keep the existing title initial behind the asynchronous image until it draws; clear placeholder semantics so the decorative letter is not separately announced. Added a Python contract that the fallback precedes the image request.
-- **Status:** Source change committed pending Android CI screenshots; local Python/source checks only.
+- **Status:** Source change committed at `73cd087e8a2c8ebfa2661ec79077adec0b412783`; Python 80/80, bytecode and diff checks pass. Android runtime screenshots pending CI.
 - **Next:** Inspect cold/warm local artwork captures and ensure successful opaque artwork fully covers the fallback, with no duplicate screen-reader output.
