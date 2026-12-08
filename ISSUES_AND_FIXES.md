@@ -1382,4 +1382,4 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Root cause confidence:** High; compiler errors directly identify disabled generated class.
 - **Correction:** `buildFeatures.buildConfig = true` was committed on GitHub (`bfdc352f9546aa22143292c6f68b365959698f6c`).
 - **Status:** ARM64 run 33 (`47998429111`) passed. Android CI #449 (`47998429070`) confirmed the diagnostic source compiles; source/JVM, offline playback and shard 0 passed. The remaining shard-2 G21 failure has a new debug-only accessibility trace pending CI. CI shard 1 lost its emulator at 12/23 tests; no product exception was recorded.
-- **Next:** inspect #450's full G21 failure assertion/artifact and diagnose only from its measured values.
+- **Next:** inspect CI #451's full G21 failure assertion/artifact and diagnose only from its measured values.
