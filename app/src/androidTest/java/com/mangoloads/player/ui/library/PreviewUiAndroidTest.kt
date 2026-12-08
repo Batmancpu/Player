@@ -421,8 +421,8 @@ class PreviewUiAndroidTest {
     }
     private fun clickTitleCard(value: String) = click(titleCard(value))
 
-    private fun captureSyntheticScreenshot(name: String) {
-        SystemClock.sleep(350)
+    private fun captureSyntheticScreenshot(name: String, settleMs: Long = 350) {
+        SystemClock.sleep(settleMs)
         fun shell(command: String) {
             ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
         }
@@ -1674,11 +1674,16 @@ class PreviewUiAndroidTest {
             captureSyntheticScreenshot("navigation-poster-source")
 
             click(checkNotNull(target))
-            assertNotNull("Poster selection opens its matching title details", awaitNode {
+            captureSyntheticScreenshot("navigation-poster-expanding", settleMs = 90)
+            val hero = awaitNode {
                 it.contentDescription?.toString() == "Title artwork for $targetName"
-            })
+            }
+            val heroBounds = Rect().also(hero::getBoundsInScreen)
+            assertTrue("The selected portrait expands into the wide detail hero",
+                heroBounds.width() > heroBounds.height() && heroBounds.width() > sourceBounds.width())
             captureSyntheticScreenshot("navigation-poster-details")
             click(text("Back to library"))
+            captureSyntheticScreenshot("navigation-poster-returning", settleMs = 90)
 
             assertTrue("Back restores the scrolled Movies poster", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } != null

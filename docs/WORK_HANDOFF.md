@@ -2,7 +2,7 @@
 
 ## Active implementation state
 
-The authorized implementation continues on `main`. User checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was verified. Current GitHub main includes the diagnostic BuildConfig repair and full documentation restoration at `bfdc352f9546aa22143292c6f68b365959698f6c`. Its Git tree matches the intact local files. No reset, force push, or history rewrite occurred. Current G21 accessibility tracing and N02 instrumentation are local changes pending commit.
+The authorized implementation continues on `main`. User checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was verified. Current GitHub main is `ddbc87e19b154abc4f75ece54d7980a1718181b3`; it includes the diagnostic BuildConfig repair and the full documentation restoration. N02/G21 diagnostic changes are at `b42baf97a37dc43fe28ddbfd158753beebf3061f`. Its Git tree matches the intact local files. No reset, force push, or history rewrite occurred. Current G21 accessibility tracing and N02 instrumentation are local changes pending commit.
 
 ### G21 — Search float diagnosis
 
@@ -10,7 +10,7 @@ CI 445 (`47987997615`) and CI 446 (`47995065814`) both fail only in Android shar
 
 The source-only snapshotFlow fix in `33ad3f0` did not change the result. Therefore missed state observation is not a sufficient root cause. The specific transform/viewport/clip error remains unproven. A diagnostic follow-up now records, on a single test run, raw `LazyListItemInfo.offset`, resting root top, LazyColumn root/window top, anchor root/window top, requested overlay x/y, actual overlay root/window position, overlay size, and status-bar inset. The Android CI logcat filter includes the debug-only `G21Search` tag and uploads it in the shard artifact. Do not alter the assertion; use the trace before another geometry correction.
 
-ARM64 run 32 (`47997440489`) and Android CI #448 (`47997440632`) failed at Kotlin compilation with unresolved `BuildConfig`; H-093 diagnosed AGP 9.3's default-off generation and `bfdc352` enables it. ARM64 run 33 (`47998429111`) succeeded. CI #449 (`47998429070`) compiled/source/JVM/offline and shard 0 passed; shard 2 still fails G21 (`resting=148 floating=148`), shard 1 lost its emulator at 12/23 tests. Shard-2 artifact `16139493668` shows the capsule absent after scroll and no `G21Search` lines in the 120-byte milestone log. The debug-only accessibility coordinate trace and N02 scrolled-poster-return test are committed as `b42baf97a37dc43fe28ddbfd158753beebf3061f`; CI #451 (`48000317143`) is pending with both changes.
+ARM64 run 32 (`47997440489`) and Android CI #448 (`47997440632`) failed at Kotlin compilation with unresolved `BuildConfig`; H-093 diagnosed AGP 9.3's default-off generation and `bfdc352` enables it. ARM64 run 33 (`47998429111`) succeeded. CI #449 (`47998429070`) compiled/source/JVM/offline and shard 0 passed; shard 2 still fails G21 (`resting=148 floating=148`), shard 1 lost its emulator at 12/23 tests. Shard-2 artifact `16139493668` shows the capsule absent after scroll and no `G21Search` lines in the 120-byte milestone log. The debug-only accessibility coordinate trace and N02 scrolled-poster-return test are committed as `b42baf97a37dc43fe28ddbfd158753beebf3061f`; CI #451 (`48000317143`) is pending with those changes. A local follow-up adds N01 early-transition screenshots, endpoint geometry assertion and correct baseline trace recording; it needs its own CI.
 
 ### Verification snapshot
 
@@ -19,7 +19,7 @@ ARM64 run 32 (`47997440489`) and Android CI #448 (`47997440632`) failed at Kotli
 - Local Python: 79/79; `py_compile` and `git diff --check` pass. No local Gradle or Android SDK.
 - Latest signed release checked via GitHub API: v0.1.432. Two original recordings remain inaccessible; Reno10 optics, performance, thermal/battery and device acceptance are pending.
 
-**Exact next action:** inspect CI #451 (`48000317143`) for the trace embedded in the G21 failure and inspect its poster-return screenshots. Determine the item/list/overlay/inset relationship from actual values before changing geometry. Keep G21 assertion intact and continue independent requirements while CI runs. The new coordinate trace and N02 regression have not run. The local Gradle/SDK are unavailable.
+**Exact next action:** poll CI #451 (`48000317143`) and inspect its G21 trace/N02 results. Commit the current N01/G21 follow-up with its handoff records and run fresh Android CI for the transition frame/endpoint checks. Determine the item/list/overlay/inset relationship from actual values before changing geometry. Keep G21 assertion intact and continue independent requirements while CI runs. The new coordinate trace and N02 regression have not run. The local Gradle/SDK are unavailable.
 
 ## Historical separate UI-fidelity Work handoff (superseded above)
 

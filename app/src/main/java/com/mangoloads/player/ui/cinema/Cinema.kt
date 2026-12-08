@@ -302,18 +302,17 @@ internal fun CinemaLibrary(
         }.collect { (itemOffset, restingTop, anchorWidth) ->
             if (restingTop < 0 || anchorWidth <= 0) return@collect
             searchFieldAnchor.itemOffset = itemOffset ?: Int.MIN_VALUE
-            searchFieldAnchor.baselineOffset = searchRestingItemOffset
             if (itemOffset == null) {
+                searchFieldAnchor.baselineOffset = searchRestingItemOffset
                 if (searchRestingItemOffset != Int.MIN_VALUE) {
                     searchFieldAnchor.pin(searchTopInset, restingTop)
                 }
             } else {
                 if (searchRestingItemOffset == Int.MIN_VALUE) {
                     searchRestingItemOffset = itemOffset
-                    searchFieldAnchor.updateFromList(restingTop, itemOffset, itemOffset, searchTopInset)
-                } else {
-                    searchFieldAnchor.updateFromList(restingTop, itemOffset, searchRestingItemOffset, searchTopInset)
                 }
+                searchFieldAnchor.baselineOffset = searchRestingItemOffset
+                searchFieldAnchor.updateFromList(restingTop, itemOffset, searchRestingItemOffset, searchTopInset)
             }
             if (BuildConfig.DEBUG) Log.i(
                 "G21Search",
