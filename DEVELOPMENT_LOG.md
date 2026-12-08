@@ -1,7 +1,9 @@
-Warning: truncated output (original token count: 116857)
-Total output lines: 2530
+Warning: truncated output (original token count: 117055)
+Total output lines: 2532
 
 # Development log
+
+2026-12-08 — CI 442 (`47983745196`) on diagnostic commit `1afdc53ae40a03166647c0254d511f7b5c253707` passed source/JVM and offline playback, but the Search UI test showed the list scrolled and the field overlay vanished beyond the viewport; its accessibility bounds remained at 148 px. The captured `search-after-scroll.png` confirms cards moved while the field was absent. A production source fix now clamps the overlay y position to at least the status-bar inset and continues deriving float progress from that clamped position. Android CI also recorded a Pixel Launcher ANR and unrelated route/playback assertion failures on shard 0, plus one search-journey failure on shard 1 with no assertion details; rerun before attributing these to app source. No device/Reno performance evidence.
 
 2026-12-08 — CI 441 (`47982489746`) on `58e2e733a89033dbc00f8818f4a2194bbdf0f15c` confirms the G08 test now passes after waiting for the pill spring to settle; shard 1 passed. The G21 test now scrolls after dismissing IME, but fails the floating-position assertion, so G21 is not verified. Shard 0 separately reports `playerOverlayFollowsTransportControllerVisibility`: Playback speed was absent during its 4-second lookup; investigate via retry before changing playback code. The next diagnostic test records the actual resting/floating field bounds and captures the post-scroll screen before asserting. Android app/JVM verification and offline playback passed. No new ARM64 workflow was triggered for this instrumentation-only change; the app source is unchanged from the successful ARM64 run 27.
 
@@ -696,10 +698,7 @@ Implement one isolated Glass laboratory screen with a fixed local gradient/artwo
 - Next: implement Android SAF adapter + scanner list UI and build gate, then parser, Room, incremental reconciler. Add manual signed release publication workflow; user must configure four signing secrets before publishing.
 
 ## 2026-11-14 — Connect scanner to actual Android local folder (phase 1 substep)
-- Base commit 6c1c616442b335d9d999dcb96608f7842702db2b. Added SafLocalMediaSource reading DocumentsContract immediate-child queries using the one persisted read-only tree URI and Android external-storage provider allowlist. No broad permissions, media reads/writes or network calls.
-- DocumentsContract.isChildDocument verifies each returned opaque ID remains inside the chosen root; unsupported/failed checks fail closed. The scanner itself handles deduplication, filtering and cancellation between queries.
-- FolderSetupScreen now exposes manual Scan, Cancel, counts and a basic display of up to 100 discovered video filenames; errors do not silently masquerade as successful empty scans. This is a phase 1 prototype, **not** a persisted Room library yet. Device provider support remains unverified.
-- Validation: CI pending; no release APK or OPPO handset test claimed. Next…61857 tokens truncated… and remaining player/catalogue completeness.
+- Base commit 6c1c616442b335d9d999dcb96608f7842702db2b. Added SafLocalMediaSource rea…62055 tokens truncated… and remaining player/catalogue completeness.
 
 ### CI #282 — restore player-sheet palette import
 CI #282 (`46173207985`, source commit `bbbd88c`) stopped in Kotlin compilation before Android instrumentation. `PlayerTrackSelectionSheet.kt` still references `PlayerPalette.textPrimary` and `textSecondary`; the cleanup removed its import. Restored `com.mangoloads.player.ui.theme.PlayerPalette`. No production behavior change was needed beyond making the new sheet styles compile. Android instrumentation did not execute and no player screenshot artifact was produced for this attempt. Next: run local 23-test source suite and whitespace checks, push the correction, then inspect CI #283 and new screenshots. No installable APK.

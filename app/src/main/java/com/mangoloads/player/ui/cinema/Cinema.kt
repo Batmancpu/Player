@@ -102,11 +102,14 @@ private class SearchFieldAnchor {
 
     fun update(position: Offset, size: IntSize, restTop: Int, topInset: Int) {
         x = position.x.toInt()
-        y = position.y.toInt()
+        // The placeholder may leave the LazyColumn viewport before its next global
+        // position callback. Keep the rendered field pinned once it reaches the safe top.
+        val pinnedY = position.y.toInt().coerceAtLeast(topInset)
+        y = pinnedY
         width = size.width
         height = size.height
         val travel = (restTop - topInset).coerceAtLeast(1)
-        floating = ((restTop - y).toFloat() / travel).coerceIn(0f, 1f)
+        floating = ((restTop - pinnedY).toFloat() / travel).coerceIn(0f, 1f)
     }
 }
 private val LocalPosterBounds = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }

@@ -1,5 +1,7 @@
 # Player — chronological chat and session history
 
+CI 442 (`47983745196`) shows the catalogue moved but the sibling Search field disappeared above the viewport; field accessibility bounds remained stale at y=148. The `search-after-scroll` capture was inspected. Production placement now clamps the overlay at the status-bar inset after the field reaches the top, while preserving anchor progress. Shard 0 also hit a Pixel Launcher ANR and unrelated failures; shard 1 had a search-journey failure without useful assertion output. The next CI run must verify the clamp and re-evaluate the emulator failures.
+
 ## 2026-12-08 — Recover and continue brrPlayer reference fidelity
 
 CI 441 (`47982489746`) verifies the G08 tint-settle fix (shard 1 passed), and Search now scrolls after the test dismisses IME. However, shard 2 failed the floating Search field bounds assertion; the test was extended to record resting/floating coordinates and capture immediately after scroll for diagnosis. Shard 0 also failed a separate player test because Playback speed was not exposed during a 4-second wait; no playback source was changed, and this requires a retry/reproduction. App/JVM source verification and offline playback passed.
