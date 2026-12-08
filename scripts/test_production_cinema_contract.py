@@ -1,0 +1,34 @@
+"""Guards for the production Cinema route and the tests that exercise it."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CINEMA = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text(encoding="utf-8")
+MAIN_ACTIVITY = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text(encoding="utf-8")
+ANDROID_TEST = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text(encoding="utf-8")
+
+
+class ProductionCinemaContractTest(unittest.TestCase):
+    def test_posters_have_stable_accessible_identity_and_button_role(self):
+        poster = CINEMA.split("private fun Poster(", 1)[1].split("private fun rememberCinemaArtwork", 1)[0]
+        self.assertIn("add(title.title)", poster)
+        self.assertIn("title.year?.let", poster)
+        self.assertIn('if (title.isSeries) "TV show" else "Movie"', poster)
+        self.assertIn('"${title.files.size} episodes"', poster)
+        self.assertIn("semantics { contentDescription = accessibilityLabel }", poster)
+        self.assertIn("clickable(role = Role.Button, onClick = onOpen)", poster)
+
+    def test_home_preserves_the_named_playback_artwork_callback(self):
+        self.assertIn("Cinema(libraryModel, onPlaybackArtwork = {", MAIN_ACTIVITY)
+
+    def test_production_fixture_waits_for_seeded_catalogue_before_interaction(self):
+        fixture = ANDROID_TEST.split("private fun setProductionCinema(", 1)[1].split("@Test", 1)[0]
+        self.assertIn("model.session.state.value.tree == tree", fixture)
+        self.assertIn("model.catalogue.value.tree == tree", fixture)
+        self.assertIn("model.catalogue.value.titles.size == expectedTitleCount", fixture)
+        self.assertIn("productionCinemaSeriesDetailsPlaySelectedEpisode", ANDROID_TEST)
+        self.assertNotIn("legacyLocalLibrarySeriesDetailsPlaySelectedEpisode", ANDROID_TEST)
+
+
+if __name__ == "__main__":
+    unittest.main()

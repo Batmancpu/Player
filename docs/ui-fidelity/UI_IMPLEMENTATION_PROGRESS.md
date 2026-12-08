@@ -1,5 +1,7 @@
 # UI reference fidelity — live progress ledger
 
+CI #462 (`48018451087`) exposed a source-level regression from the added test callback: `MainActivity`'s trailing lambda no longer bound to the artwork callback. Fixed by naming `onPlaybackArtwork`; no Android test or APK came from the compile-failed run. Added source contracts for callback binding, poster semantics, and seeded catalogue readiness. Current source checks are rerunning; full Android CI remains necessary.
+
 ## 2026-12-08 — CI #461 surfaced semantic route-test defects
 
 CI #461 (`48015749474`, source `4c4732f`) passed production/test compilation, source/JVM/Room validation, isolated airplane-mode playback, and shard 1 (18/18 Android tests). The G08 screenshot `16147713813` was inspected: Movies has transient tint while Home remains committed. Shards 0 and 2 found missing poster identity semantics in real Cinema, which made visible movie/search/detail items unqueryable by accessibility and by tests; one Shows journey still used the legacy interface. Added semantic title/year/type/series-count labels, a catalogue-ready barrier in the reusable fixture, and moved that journey to Cinema. The G21 trace at rest is itemOffset=98/baseline=98, restRootY=122, anchorRootY=122, statusInset=24; results were not found, so no scroll geometry was measured. N02 failed at target discovery and has no transition result. Focused regression and complete CI pending; no artifact/batch acceptance.

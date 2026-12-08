@@ -1,3 +1,7 @@
+## 2026-12-08 — CI #462 test-hook callback binding compile error (open)
+
+- 2026-12-08 — CI #462 (`48018451087`, head `0cb7900`) caught a Kotlin API binding regression in `MainActivity.kt:109`: appending the test-only `onSelectMediaToPlay` callback made the old trailing lambda bind to the wrong parameter. Android compile stopped in 15 seconds; no device/UI test result or APK. The call now names `onPlaybackArtwork` explicitly, preserving the existing media artwork handoff. Added a source contract for the named call, production poster semantics, and catalogue-ready fixture. Fresh full CI is needed to verify compilation and the poster/Search/series fixes; targeted execution can follow if UI assertions still fail.
+
 ## 2026-12-08 — CI #461 production poster semantics and fixture migration (open)
 
 - Run `48015749474`, source `4c4732f`; native/source/JVM/Room/offline playback passed. Instrumentation shard 1 passed 18/18 tests including G08; shards 0 and 2 reached test completion with four UI assertion failures and no emulator disconnect.

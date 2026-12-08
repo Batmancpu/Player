@@ -106,9 +106,9 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     else -> screens.SaveableStateProvider("library") {
-                        Cinema(libraryModel) { documentId, artwork ->
+                        Cinema(libraryModel, onPlaybackArtwork = { documentId, artwork ->
                             playbackArtwork = artwork?.let { documentId to it }
-                        }
+                        })
                     }
                 }
                 if ((playback.loading && showOpeningSheet) || playback.failed) {
