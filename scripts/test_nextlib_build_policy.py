@@ -95,7 +95,9 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             r"        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
-        self.assertEqual(5, len(checkout_steps))
+        self.assertEqual(6, len(checkout_steps))
+        self.assertEqual(workflow.count('uses: actions/checkout@v6'), len(checkout_steps),
+                         'Every checkout must be included in the credential-isolation audit')
         self.assertTrue(
             all(re.search(r"(?m)^          persist-credentials: false$", step) for step in checkout_steps),
             "Each checkout must remove its fetch credential before build/test steps",
@@ -181,7 +183,10 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         android_test = (
             ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt"
         ).read_text(encoding="utf-8")
-        self.assertIn("-c:v mpeg4 -vtag XVID", workflow)
+        generator = (ROOT / "scripts/generate_ci_fixtures.sh").read_text(encoding="utf-8")
+        self.assertIn("scripts/generate_ci_fixtures.sh", workflow)
+        self.assertIn("-c:v mpeg4 -vtag XVID", generator)
+        self.assertIn('"$out/synthetic-xvid.avi"', generator)
         self.assertIn('assets.open("synthetic-xvid.avi")', android_test)
         self.assertIn('selectVideoDecoder(DecoderMode.FFMPEG)', android_test)
         self.assertIn('content://com.mangoloads.player.synthetic/video', android_test)

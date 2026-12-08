@@ -714,34 +714,61 @@ class LocalPlaybackAndroidTest {
             assertTrue("Compose transport should expose play/pause", awaitText("Pause", true))
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
             assertTrue("Compose transport exposes the lock", awaitText("Lock playback", true))
+            fun awaitControlsState(expected: Boolean, timeoutMs: Long = 4_000): Boolean {
+                val deadline = SystemClock.uptimeMillis() + timeoutMs
+                while (SystemClock.uptimeMillis() < deadline) {
+                    if (controlsVisible.get() == expected) return true
+                    SystemClock.sleep(50)
+                }
+                return controlsVisible.get() == expected
+            }
             fun clickPlayerOption(label: String, description: Boolean = false) {
                 val deadline = SystemClock.uptimeMillis() + 4_000
+                val actionId = AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id
                 var evidence = "not present"
                 while (SystemClock.uptimeMillis() < deadline) {
                     val root = automation.rootInActiveWindow
-                    fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if (root == null || root.packageName?.toString() != context.packageName) {
+                        evidence = "active package=${root?.packageName}"
+                        SystemClock.sleep(50)
+                        continue
+                    }
+                    val rootBounds = android.graphics.Rect().also(root::getBoundsInScreen)
+                    val candidates = mutableListOf<AccessibilityNodeInfo>()
+                    fun visit(node: AccessibilityNodeInfo) {
                         val matches = if (description) node.contentDescription?.toString() == label
                             else node.text?.toString() == label
-                        if (matches) return node
-                        for (index in 0 until node.childCount) {
-                            val child = node.getChild(index) ?: continue
-                            visit(child)?.let { return it }
-                        }
-                        return null
+                        if (matches) candidates += node
+                        for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
                     }
-                    val descriptionNode = root?.let(::visit)
-                    if (descriptionNode != null) {
-                        var actionNode: AccessibilityNodeInfo? = descriptionNode
-                        while (actionNode != null && !actionNode.isClickable && actionNode.parent != null) {
-                            actionNode = actionNode.parent
+                    visit(root)
+                    for (candidate in candidates) {
+                        if (!candidate.refresh() || !candidate.isVisibleToUser || !candidate.isEnabled) continue
+                        val labelBounds = android.graphics.Rect().also(candidate::getBoundsInScreen)
+                        var actionNode: AccessibilityNodeInfo? = candidate
+                        // Inspect the real advertised action rather than a stale isClickable flag.
+                        // A text/glyph child may belong to a larger row, but never click the
+                        // fullscreen video surface just because it is a clickable ancestor.
+                        while (actionNode != null) {
+                            val node = actionNode
+                            if (!node.refresh()) break
+                            val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                            if (bounds == rootBounds || !bounds.contains(labelBounds)) break
+                            val available = node.isVisibleToUser && node.isEnabled &&
+                                node.actionList.any { it.id == actionId }
+                            evidence = "label=$labelBounds node=${node.className} bounds=$bounds clickable=${node.isClickable} action=$available visible=${controlsVisible.get()}"
+                            if (available) {
+                                if (node.performAction(actionId)) return
+                                // The node may be invalidated by a transition. Re-read the tree,
+                                // do not fall through to unrelated ancestors.
+                                break
+                            }
+                            actionNode = node.parent
                         }
-                        val bounds = android.graphics.Rect().also(descriptionNode::getBoundsInScreen)
-                        val actionAvailable = actionNode?.isClickable == true
-                        evidence = "node=${descriptionNode.className}, clickable=${descriptionNode.isClickable}, bounds=$bounds, action=$actionAvailable"
-                        if (actionAvailable && checkNotNull(actionNode).performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
                     }
                     SystemClock.sleep(50)
                 }
+                captureSyntheticScreenshot("player-option-${label.lowercase().replace(Regex("[^a-z0-9]+"), "-")}-failed")
                 throw AssertionError("$label did not become actionable after the player transition; $evidence")
             }
             clickPlayerOption("Playback options", description = true)
@@ -759,12 +786,14 @@ class LocalPlaybackAndroidTest {
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
             assertTrue("Header should auto-hide during active playback", awaitText("Synthetic feature", false, 8_000))
+            assertTrue("The live controller reports its hidden state", awaitControlsState(false))
             val videoSurface = awaitNode {
                 it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_video_surface)
             }
             assertTrue("Video surface exposes an accessible tap action", videoSurface.isClickable)
             assertTrue("Activating the video surface restores player controls", videoSurface.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Touching the video restores the header", awaitText("Synthetic feature", true, 4_000))
+            assertTrue("The live controller reports its restored state", awaitControlsState(true))
             clickPlayerOption("Playback speed", description = true)
             assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
             captureSyntheticScreenshot("player-speed-menu-glass")

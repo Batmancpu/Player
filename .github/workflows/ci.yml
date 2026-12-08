@@ -69,7 +69,7 @@ jobs:
   fixtures:
     name: Prepare verified synthetic Android test media
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -84,12 +84,12 @@ jobs:
           key: brrplayer-fixtures-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/generate_ci_fixtures.sh') }}
       - name: Install bounded fixture encoder and generate once
         if: steps.fixture-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 5
+        timeout-minutes: 23
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             timeout 90 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update
-            timeout 120 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends ffmpeg
+            timeout 1200 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends ffmpeg
           fi
           bash scripts/generate_ci_fixtures.sh "${RUNNER_TEMP}/player-test-fixtures"
       - name: Validate fixture inventory and checksums

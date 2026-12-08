@@ -43,7 +43,8 @@ class WorkflowReliabilityTest(unittest.TestCase):
 
     def test_android_fixtures_are_generated_once_and_bound_to_the_commit(self):
         fixture = CI.split("  fixtures:\n", 1)[1].split("  verify:\n", 1)[0]
-        self.assertIn("timeout-minutes: 7", fixture)
+        self.assertIn("timeout-minutes: 25", fixture)
+        self.assertIn("timeout 1200 sudo apt-get", fixture)
         self.assertIn("scripts/generate_ci_fixtures.sh", fixture)
         self.assertIn("sha256sum --check --strict SHA256SUMS", fixture)
         self.assertIn("brrPlayer-fixtures-${{ github.sha }}", fixture)

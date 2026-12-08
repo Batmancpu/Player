@@ -22,6 +22,16 @@ class PlayerControlAccessibilityTest(unittest.TestCase):
         self.assertIn('awaitText("Full screen", true, 2_000)', test)
         self.assertIn("menu = null; onToggleFullScreen(); chromeInteractionEpoch++", screen)
 
+    def test_transport_option_actions_use_fresh_visible_control_nodes(self):
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text(encoding="utf-8")
+        helper = test.split("fun clickPlayerOption(", 1)[1].split('clickPlayerOption("Playback options"', 1)[0]
+        self.assertIn("candidate.refresh()", helper)
+        self.assertIn("node.actionList.any { it.id == actionId }", helper)
+        self.assertIn("node.performAction(actionId)", helper)
+        self.assertIn("bounds == rootBounds", helper)
+        self.assertIn("awaitControlsState(false)", test)
+        self.assertIn("awaitControlsState(true)", test)
+
     def test_large_playback_selection_is_background_and_cancellable(self):
         view_model = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LibraryViewModel.kt").read_text(
             encoding="utf-8"
