@@ -62,6 +62,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -372,7 +373,7 @@ internal fun CinemaLibrary(
         LocalGlassIndicator provides appearance.indicator,
         LocalReduceDynamicBlur provides appearance.reduceBlur,
     ) {
-        Box(Modifier.fillMaxSize().background(Ink)) {
+        Box(Modifier.fillMaxSize().background(Ink).semantics { paneTitle = "Library" }) {
             SharedTransitionLayout(Modifier.fillMaxSize()) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink

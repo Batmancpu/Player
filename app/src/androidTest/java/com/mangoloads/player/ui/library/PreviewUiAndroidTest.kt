@@ -29,6 +29,8 @@ import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
@@ -41,6 +43,7 @@ import com.mangoloads.player.ui.theme.PlayerTheme
 import android.os.ParcelFileDescriptor
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.json.JSONObject
@@ -50,6 +53,25 @@ class PreviewUiAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val automation get() = instrumentation.uiAutomation
+    private var uiPreferencesSnapshot: SharedPreferencesSnapshot? = null
+
+    private fun isolateUiPreferences(): android.content.SharedPreferences {
+        val preferences = context.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
+            android.content.Context.MODE_PRIVATE,
+        )
+        val snapshot = uiPreferencesSnapshot ?: SharedPreferencesSnapshot(preferences).also {
+            uiPreferencesSnapshot = it
+        }
+        snapshot.clearForTest()
+        return preferences
+    }
+
+    @After
+    fun restoreUiPreferences() {
+        uiPreferencesSnapshot?.restore()
+        uiPreferencesSnapshot = null
+    }
 
     private fun launch() = instrumentation.startActivitySync(
         Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -62,7 +84,17 @@ class PreviewUiAndroidTest {
             context.applicationContext as android.app.Application,
             FolderUiState(folder = LocalFolder(tree, "Synthetic local folder"), busy = false),
             LibrarySessionState(tree = tree, media = files, hasCompletedScan = true),
+            restorePersistedFolder = false,
+            enableCatalogueEnrichment = false,
         )
+        isolateUiPreferences()
+        val activityScopedModel = ViewModelProvider(activity, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                check(modelClass.isAssignableFrom(LibraryViewModel::class.java))
+                return model as T
+            }
+        })[LibraryViewModel::class.java]
         instrumentation.runOnMainSync {
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.window, false)
             activity.window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -72,9 +104,16 @@ class PreviewUiAndroidTest {
                 isAppearanceLightNavigationBars = false
             }
             activity.setContent {
-                PlayerTheme { com.mangoloads.player.ui.cinema.Cinema(model) }
+                PlayerTheme { com.mangoloads.player.ui.cinema.Cinema(activityScopedModel) }
             }
         }
+        assertNotNull(
+            "The production Cinema route must publish its Library pane before navigation assertions; ${activeWindowSummary()}",
+            awaitNode { it.paneTitle?.toString() == "Library" },
+        )
+        assertTrue("The seeded production Cinema route selects Home before interaction", awaitCondition(3_000) {
+            hasSelectedSemanticsOnLabelOrParent("Home")
+        })
     }
 
     @Test(timeout = 20_000)
@@ -284,7 +323,9 @@ class PreviewUiAndroidTest {
     @Test(timeout = 20_000)
     fun glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted() {
         val activity = launch()
+        var resting: android.graphics.Bitmap? = null
         var moving: android.graphics.Bitmap? = null
+        var cancelled: android.graphics.Bitmap? = null
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
@@ -302,10 +343,10 @@ class PreviewUiAndroidTest {
             }
             val home = Rect().also(text("Home")::getBoundsInScreen)
             val movies = Rect().also(text("Movies")::getBoundsInScreen)
-            instrumentation.waitForIdleSync()
-            // Let the initially selected lens finish its mount-time material reveal.
-            SystemClock.sleep(450)
-            val resting = checkNotNull(automation.takeScreenshot())
+            assertTrue("Home glyph bounds are visible", isInsideVisibleAppBounds(text("Home")))
+            assertTrue("Movies glyph bounds are visible", isInsideVisibleAppBounds(text("Movies")))
+            val dockRegions = listOf(home, movies)
+            resting = awaitStableScreenshot(dockRegions)
             val downTime = SystemClock.uptimeMillis()
             fun inject(action: Int, x: Float, y: Float) {
                 val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
@@ -316,40 +357,45 @@ class PreviewUiAndroidTest {
                 }
             }
             inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
-            SystemClock.sleep(160)
             inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
-            // The pill position has a damped travel spring; sample after it settles so this
-            // checks the destination tint rather than a deliberately transient midpoint.
-            SystemClock.sleep(560)
-            moving = checkNotNull(automation.takeScreenshot())
-            captureSyntheticScreenshot("dock-transient-selection-tint")
+            moving = awaitStableScreenshot(dockRegions)
+            captureSyntheticScreenshot("dock-transient-selection-tint", settleMs = 0)
             assertTrue("A moving tint is only a visual preview; Home remains the committed destination",
                 hasSelectedSemanticsOnLabelOrParent("Home"))
 
-            fun cyanPixels(bitmap: android.graphics.Bitmap, bounds: Rect): Int {
-                var count = 0
+            fun cyanSignal(bitmap: android.graphics.Bitmap, bounds: Rect): Long {
+                var signal = 0L
                 for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(bitmap.height)) {
                     for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(bitmap.width)) {
                         val color = bitmap.getPixel(x, y)
-                        if (android.graphics.Color.green(color) > android.graphics.Color.red(color) + 60 &&
-                            android.graphics.Color.blue(color) > android.graphics.Color.red(color) + 40
-                        ) count++
+                        val red = android.graphics.Color.red(color)
+                        val green = android.graphics.Color.green(color)
+                        val blue = android.graphics.Color.blue(color)
+                        signal += minOf(green - red, blue - red).minus(24).coerceAtLeast(0)
                     }
                 }
-                return count
+                return signal
             }
-            val homeBefore = cyanPixels(resting, home)
-            val homeDuring = cyanPixels(moving!!, home)
-            val moviesBefore = cyanPixels(resting, movies)
-            val moviesDuring = cyanPixels(moving!!, movies)
-            assertTrue("Selected Home is tinted at rest", homeBefore >= 2)
-            assertTrue("The previous Home glyph loses tint as the lens leaves; before=$homeBefore during=$homeDuring",
-                homeDuring < homeBefore / 2)
-            assertTrue("Movies acquires the tint under the lens; before=$moviesBefore during=$moviesDuring",
-                moviesDuring > moviesBefore + 2)
+            val homeBefore = cyanSignal(checkNotNull(resting), home)
+            val homeDuring = cyanSignal(moving!!, home)
+            val moviesBefore = cyanSignal(checkNotNull(resting), movies)
+            val moviesDuring = cyanSignal(moving!!, movies)
+            assertTrue("Selected Home is tinted at rest; signal=$homeBefore", homeBefore > 100)
+            assertTrue(
+                "Home foreground tint leaves with the stable lens; before=$homeBefore during=$homeDuring, " +
+                    "pointerStart=${home.exactCenterX()},${home.exactCenterY()} " +
+                    "pointerEnd=${movies.exactCenterX()},${movies.exactCenterY()}",
+                homeDuring < homeBefore / 2,
+            )
+            assertTrue("Movies acquires tint under the stable lens; before=$moviesBefore during=$moviesDuring",
+                moviesDuring > moviesBefore + 100)
             inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY())
+            cancelled = awaitStableScreenshot(dockRegions)
+            val homeAfterCancel = cyanSignal(checkNotNull(cancelled), home)
+            assertTrue("Cancel returns Home tint without committing Movies; before=$homeBefore after=$homeAfterCancel",
+                hasSelectedSemanticsOnLabelOrParent("Home") && homeAfterCancel > homeBefore / 2)
         } finally {
-            moving?.recycle()
+            listOfNotNull(resting, moving, cancelled).forEach(android.graphics.Bitmap::recycle)
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
@@ -385,6 +431,35 @@ class PreviewUiAndroidTest {
             SystemClock.sleep(50)
         }
         return predicate()
+    }
+
+    /** Wait for rendered geometry to stop changing instead of guessing a spring duration. */
+    private fun awaitStableScreenshot(regions: List<Rect>, timeoutMs: Long = 6_000): android.graphics.Bitmap {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        var previous: Long? = null
+        var stableSamples = 0
+        var latest: android.graphics.Bitmap? = null
+        while (SystemClock.uptimeMillis() < deadline) {
+            val bitmap = checkNotNull(automation.takeScreenshot()) { "Screenshot capture returned no frame" }
+            var signature = -3750763034362895579L
+            for (region in regions) {
+                val left = region.left.coerceIn(0, bitmap.width)
+                val right = region.right.coerceIn(left, bitmap.width)
+                val top = region.top.coerceIn(0, bitmap.height)
+                val bottom = region.bottom.coerceIn(top, bitmap.height)
+                for (y in top until bottom step 2) for (x in left until right step 2) {
+                    signature = (signature xor bitmap.getPixel(x, y).toLong()) * 1099511628211L
+                }
+            }
+            latest?.recycle()
+            latest = bitmap
+            if (signature == previous) stableSamples++ else stableSamples = 0
+            if (stableSamples >= 2) return checkNotNull(latest)
+            previous = signature
+            SystemClock.sleep(40)
+        }
+        latest?.recycle()
+        error("Rendered dock did not stabilize within ${timeoutMs}ms; ${activeWindowSummary()}")
     }
 
     private fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
@@ -487,17 +562,22 @@ class PreviewUiAndroidTest {
     }
 
     private fun clickLastClickableLabel(label: String) {
-        var target: AccessibilityNodeInfo? = null
-        fun visit(node: AccessibilityNodeInfo) {
-            if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
-                var clickable: AccessibilityNodeInfo? = node
-                while (clickable != null && !clickable.isClickable) clickable = clickable.parent
-                if (clickable != null) target = clickable
+        val deadline = SystemClock.uptimeMillis() + 3_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var target: AccessibilityNodeInfo? = null
+            fun visit(node: AccessibilityNodeInfo) {
+                if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
+                    var clickable: AccessibilityNodeInfo? = node
+                    while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+                    if (clickable != null) target = clickable
+                }
+                for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
             }
-            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+            automation.rootInActiveWindow?.let(::visit)
+            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            SystemClock.sleep(50)
         }
-        automation.rootInActiveWindow?.let(::visit)
-        assertTrue("No clickable navigation item for $label", target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+        error("No clickable navigation item for $label; ${activeWindowSummary()}")
     }
 
     private fun visibleGlassSetting(): AccessibilityNodeInfo {
@@ -867,7 +947,9 @@ class PreviewUiAndroidTest {
         val title = titles.single()
         val id = "tt12300742"
         val prefs = context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), 0)
-        prefs.edit().clear().putString(title.key, JSONObject().put("id", id).put("genre", "Comedy, Crime, Sci-Fi")
+        val prefsSnapshot = SharedPreferencesSnapshot(prefs)
+        prefsSnapshot.clearForTest()
+        prefs.edit().putString(title.key, JSONObject().put("id", id).put("genre", "Comedy, Crime, Sci-Fi")
             .put("summary", "A synthetic plot summary remains available while optional credits are unavailable. ".repeat(3))
             .toString()).putString("movie-credits:${title.key}:$id", "invalid old record").commit()
         val activity = launch()
@@ -894,7 +976,7 @@ class PreviewUiAndroidTest {
             assertEquals(movie, played.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
-            prefs.edit().clear().commit()
+            prefsSnapshot.restore()
         }
     }
 
@@ -1076,12 +1158,8 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 40_000) fun productionGlassCanBeDisabledAndPreferenceSurvivesReopen() {
-        val preferences = context.getSharedPreferences(
-            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
-            android.content.Context.MODE_PRIVATE,
-        )
-        preferences.edit().clear().commit()
+    @Test(timeout = 40_000) fun legacyLocalLibraryGlassPreferenceSurvivesReopen() {
+        val preferences = isolateUiPreferences()
         val files = listOf(DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO))
         fun install(activity: PreviewTestActivity) {
             instrumentation.runOnMainSync {
@@ -1145,11 +1223,10 @@ class PreviewUiAndroidTest {
             assertTrue(restoredSwitch.isClickable)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
-            preferences.edit().clear().commit()
         }
     }
 
-    @Test(timeout = 45_000) fun catalogueSearchDetailsAndPlayUseIndexedIdentity() {
+    @Test(timeout = 45_000) fun legacyLocalLibrarySearchDetailsAndPlayUseIndexedIdentity() {
         val activity = launch()
         val files = listOf(
             DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
@@ -1214,7 +1291,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 35_000) fun seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode() {
+    @Test(timeout = 35_000) fun legacyLocalLibrarySeriesDetailsPlaySelectedEpisode() {
         val activity = launch()
         val files = listOf(
             DiscoveredLocalMedia("episode-s2e1", "North.Star.S02E01.mkv", LocalMediaKind.VIDEO),
@@ -1256,7 +1333,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000) fun removeFolderRequiresClearConfirmationAndDoesNotCallDeleteWhenCancelled() {
+    @Test(timeout = 25_000) fun legacyLocalLibraryFolderForgetCancellationDoesNotDelete() {
         val activity = launch()
         val files = listOf(DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO))
         val forgotten = AtomicInteger(0)
@@ -1288,7 +1365,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000) fun localTitleDetailsDoNotOfferRemoteMetadataActions() {
+    @Test(timeout = 25_000) fun legacyLocalLibraryTitleDetailsDoNotOfferRemoteActions() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         try {
@@ -1319,7 +1396,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 30_000) fun hidingATitleExplainsOriginalFilesStayUntouchedAndRequiresConfirmation() {
+    @Test(timeout = 30_000) fun legacyLocalLibraryHideExplainsOriginalFilesStayUntouched() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         val hidden = AtomicReference<LocalTitle?>()
@@ -1371,7 +1448,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 30_000) fun hiddenItemsManagementCanRestoreTheIndexedTitle() {
+    @Test(timeout = 30_000) fun legacyLocalLibraryHiddenItemsCanRestoreTheIndexedTitle() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         val title = LocalCatalogue.build(listOf(file)).single()
@@ -1401,7 +1478,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000) fun allHiddenLibraryOffersDirectPathToRestore() {
+    @Test(timeout = 25_000) fun legacyLocalLibraryAllHiddenStateOffersRestore() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         val hiddenTitle = LocalCatalogue.build(listOf(file)).single()
@@ -1430,7 +1507,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000) fun cancelledScanExplainsThatCachedLibraryIsStillAvailable() {
+    @Test(timeout = 25_000) fun legacyLocalLibraryCancelledScanKeepsCachedLibraryAvailable() {
         val activity = launch()
         val file = DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
         val played = AtomicReference<String?>()
@@ -1466,7 +1543,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 35_000) fun productionNavigationOpensHomeMoviesShowsAndSearch() {
+    @Test(timeout = 35_000) fun legacyLocalLibraryNavigationAndPlaybackContract() {
         val activity = launch()
         val files = listOf(
             DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
@@ -1498,11 +1575,11 @@ class PreviewUiAndroidTest {
             val tabs = listOf("Home", "Movies", "Shows", "Search").map { label ->
                 Rect().also { awaitNode { it.contentDescription?.toString() == label }.getBoundsInScreen(it) }
             }
-            assertTrue("Production Glass dock stays inside the visible safe app bounds", isInsideVisibleAppBounds(
+            assertTrue("Legacy Glass dock stays inside the visible safe app bounds", isInsideVisibleAppBounds(
                 awaitNode { it.contentDescription?.toString() == "Home" },
             ))
-            assertTrue("Production dock tabs have visible bounds", tabs.all { it.width() > 0 && it.height() > 0 })
-            assertTrue("Production dock tabs do not overlap", tabs.zipWithNext().all { (left, right) -> left.right <= right.left })
+            assertTrue("Legacy dock tabs have visible bounds", tabs.all { it.width() > 0 && it.height() > 0 })
+            assertTrue("Legacy dock tabs do not overlap", tabs.zipWithNext().all { (left, right) -> left.right <= right.left })
             val expandedDockHeight = tabs.first().height()
             screenshot("catalogue-glass-home")
 
@@ -1531,7 +1608,7 @@ class PreviewUiAndroidTest {
                 assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
                 SystemClock.sleep(100)
             }
-            assertTrue("Production dock collapses while scrolling down", awaitCondition(3_000) {
+            assertTrue("Legacy dock collapses while scrolling down", awaitCondition(3_000) {
                 dockHeight()?.let { it < expandedDockHeight } == true
             })
             screenshot("dock-collapsed")
@@ -1540,7 +1617,7 @@ class PreviewUiAndroidTest {
                 assertTrue("Home catalogue accepts a real reverse swipe", swipeLargestVerticalCatalogue(upward = false))
                 SystemClock.sleep(100)
             }
-            assertTrue("Production dock expands on reverse scroll", awaitCondition(3_000) {
+            assertTrue("Legacy dock expands on reverse scroll", awaitCondition(3_000) {
                 dockHeight()?.let { it >= expandedDockHeight } == true
             })
 
@@ -1574,6 +1651,38 @@ class PreviewUiAndroidTest {
                 find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
             })
             assertTrue("Search tab exposes selected semantics", hasSelectedSemanticsOnLabelOrParent("Search"))
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000) fun productionCinemaNavigationUsesVisibleDestinationsAndKeepsSelectionState() {
+        val activity = launch()
+        val files = listOf(
+            DiscoveredLocalMedia("cinema-movie", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
+            DiscoveredLocalMedia("cinema-episode", "North.Star.S01E01.mkv", LocalMediaKind.VIDEO),
+        )
+        try {
+            setProductionCinema(activity, "synthetic-production-navigation", files)
+            assertTrue("Home starts selected", hasSelectedSemanticsOnLabelOrParent("Home"))
+            clickLastClickableLabel("Movies")
+            assertTrue("Movies shows the movie and excludes the series", awaitCondition(3_000) {
+                find { it.contentDescription?.toString()?.startsWith("Aurora,") == true } != null &&
+                    find { it.contentDescription?.toString()?.startsWith("North Star,") == true } == null
+            })
+            assertTrue("Movies selection is committed", hasSelectedSemanticsOnLabelOrParent("Movies"))
+
+            clickLastClickableLabel("Shows")
+            assertTrue("Shows exposes the indexed series", awaitCondition(3_000) {
+                find { it.contentDescription?.toString()?.startsWith("North Star,") == true } != null
+            })
+            assertTrue("Shows selection is committed", hasSelectedSemanticsOnLabelOrParent("Shows"))
+
+            clickLastClickableLabel("Search")
+            assertTrue("Search focuses its accessible field", awaitCondition(3_000) {
+                find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
+            })
+            assertTrue("Search selection is committed", hasSelectedSemanticsOnLabelOrParent("Search"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1705,25 +1814,13 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 35_000) fun homeSpotlightPaginationTracksItsBoundedLocalPages() {
+    @Test(timeout = 45_000) fun homeSpotlightPaginationTracksItsBoundedLocalPages() {
         val activity = launch()
         val files = (1..8).map { index ->
             DiscoveredLocalMedia("spotlight-$index", "Spotlight Film $index 2024.mp4", LocalMediaKind.VIDEO)
         }
         try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        LocalLibraryContent(
-                            LocalFolder("synthetic-spotlight", "Synthetic local folder"),
-                            LibrarySessionState(tree = "synthetic-spotlight", media = files, hasCompletedScan = true),
-                            CatalogueSnapshot("synthetic-spotlight", LocalCatalogue.build(files)),
-                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {},
-                        )
-                    }
-                }
-            }
+            setProductionCinema(activity, "synthetic-spotlight", files)
             val first = awaitNode { it.contentDescription?.toString() == "Spotlight page 1 of 6" }
             assertTrue("The accessible page state is attached to the visible spotlight indicator", isInsideVisibleAppBounds(first))
             captureSyntheticScreenshot("spotlight-pagination-first")

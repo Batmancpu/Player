@@ -47,6 +47,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
     application: Application,
     initialFolder: FolderUiState = FolderUiState(),
     initialLibrary: LibrarySessionState = LibrarySessionState(),
+    private val restorePersistedFolder: Boolean = true,
+    private val enableCatalogueEnrichment: Boolean = true,
 ) : AndroidViewModel(application) {
     private val access = FolderAccessManager(AndroidFolderAccessStore(application))
     private val mutableFolder = MutableStateFlow(initialFolder)
@@ -219,13 +221,13 @@ internal class LibraryViewModel @JvmOverloads constructor(
     }
 
     init {
-        restoreFolder()
+        if (restorePersistedFolder) restoreFolder()
         viewModelScope.launch {
             combine(catalogue, session.state) { snapshot, state ->
                 snapshot.takeIf { it.tree == state.tree && !state.isLoading && !state.isScanning && !state.isMutating }
             }.distinctUntilChanged().collectLatest { snapshot ->
                 val tree = snapshot?.tree ?: return@collectLatest
-                enrichCatalogue(application, tree, snapshot.titles)
+                if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles)
             }
         }
     }

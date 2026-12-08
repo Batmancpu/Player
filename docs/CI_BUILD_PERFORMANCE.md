@@ -1,8 +1,10 @@
 # Android build pipeline and timing
 
-Use [Fast ARM64 device APK](https://github.com/Batmancpu/Player/actions/workflows/device-apk.yml) for routine OPPO/Reno10 builds. The workflow runs on relevant main pushes and can be dispatched manually. Select its default signing input on manual main dispatch to get `brrPlayer-signed-device-arm64`, an optimized ARM64 APK and SHA-256 file. Android installs **brrPlayer Dev** under `com.mangoloads.player.dev` alongside the production app. Its Android signature uses the existing permanent certificate, so subsequent signed development builds can update it. Push artifacts use ephemeral debug keys and are for CI. Production releases retain their separate package and version sequence.
+Use [Fast ARM64 device APK](https://github.com/Batmancpu/Player/actions/workflows/device-apk.yml) for user-facing phone builds at completed implementation checkpoints. It is manual-dispatch only; source edits no longer trigger redundant APK workflows. Select its default signing input on main to get `brrPlayer-signed-device-arm64`, an optimized ARM64 APK and SHA-256 file. Android installs **brrPlayer Dev** under `com.mangoloads.player.dev` alongside the production app. Its Android signature uses the existing permanent certificate, so subsequent signed development builds can update it. Production releases retain their separate package and version sequence.
 
 Use [Android CI](https://github.com/Batmancpu/Player/actions/workflows/ci.yml) for full validation. A dispatch with publication disabled exercises validation without issuing an update. Publication is an explicit main dispatch. Pull requests retain comprehensive checks and receive read-only access to existing caches.
+
+For a focused Android regression, dispatch Android CI from `main` with `instrumentation_test` set to an app test class or `fully.qualified.Class#method`. That path runs only instrumentation shard 0, skips the full app/JVM/release verification and offline playback jobs, and cannot sign or publish. Use it to isolate a demonstrated Android failure; run a normal push/full CI after correction before accepting a batch or requesting an APK. Normal source pushes retain all validation. Documentation-only pushes are ignored; changes mixed with code still run CI. Both CI workflows use `queue: max` with `cancel-in-progress: false` to retain pending work instead of replacing it. Android instrumentation compiles production and androidTest Kotlin and creates owned test assets before starting an emulator; boot waits for Android boot completion and Package Manager readiness.
 
 ## Baseline
 
@@ -31,6 +33,10 @@ The verifier waited for the emulator job. Both compiled the four-ABI FFmpeg and 
 Run the same commit using a manual `cold=true` device build, then a normal build to measure the exact native hit. A second ordinary build measures reuse after the Gradle workflow has populated its job-specific caches. Use run start-to-finish and job start-to-finish separately. Compare the native compile or restore step and APK Gradle step. Cold mode bypasses both native restore and the Gradle cache. A cold build on main may populate a missing native cache, and the hosted image may still supply preinstalled SDK packages. Warm runs increment the version code, so APK assembly and signing still execute. Changes to the native fingerprint require a new compile.
 
 ## Optimization measurements
+
+### 2026-12-08 workflow stabilization
+
+CI #458 (`48005957349`) demonstrated that all three instrumentation shards reached assertion failures while native, source/JVM/schema and isolated offline-playback stages passed. The workflow audit found a second avoidable workload: every relevant source push also launched a standalone device APK build, and progress-only records triggered full CI. The device workflow is now manual at completed batch checkpoints, docs-only main pushes are filtered, and Android CI exposes focused class/method dispatch. Kotlin compilation and synthetic fixture generation now precede emulator startup. These changes are pending Actions verification; no before/after runtime or duration measurement is yet available. Existing cache keys, pinned toolchain, native artifact validation, read-only build permissions, isolated signing, permanent certificate, candidate hashes, ABI/alignment/privacy/license/schema/upgrade gates and explicit publication dispatch remain intact.
 
 | Run | Mode | Wall time | Job time | Gradle APK step |
 | --- | --- | ---: | ---: | ---: |

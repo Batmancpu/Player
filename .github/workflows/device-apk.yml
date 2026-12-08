@@ -11,30 +11,14 @@ on:
         description: Sign the separate development app for phone installation
         type: boolean
         default: true
-  push:
-    branches: [main]
-    paths:
-      - 'app/src/main/**'
-      - 'app/src/development/**'
-      - 'app/build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'vendor/nextlib'
-      - 'scripts/ci_gradle.sh'
-      - 'scripts/player_native_payload.py'
-      - 'scripts/verify_apk_abis.py'
-      - 'scripts/verify_native_license_assets.py'
-      - 'scripts/verify_release_manifest.py'
-      - '.github/actions/**'
-      - '.github/workflows/device-apk.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: player-device-apk-${{ github.ref }}-${{ github.event_name }}-${{ inputs.cold || false }}
+  group: player-device-apk-${{ github.ref }}-${{ inputs.cold || false }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   apk:

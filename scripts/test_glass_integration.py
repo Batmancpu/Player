@@ -38,11 +38,14 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("rememberFloatingTabBarScrollConnection", source)
         self.assertIn("scrollConnection = dockScroll", source)
         self.assertIn("glassEnabled && isGlassSupported()", source)
-        self.assertIn("productionNavigationOpensHomeMoviesShowsAndSearch", test)
-        self.assertIn("Production dock tabs do not overlap", test)
-        self.assertIn("Production dock collapses while scrolling down", test)
-        self.assertIn("Production dock expands on reverse scroll", test)
-        self.assertIn("while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent", test)
+        self.assertIn("legacyLocalLibraryNavigationAndPlaybackContract", test)
+        self.assertIn("productionCinemaNavigationUsesVisibleDestinationsAndKeepsSelectionState", test)
+        self.assertIn("Legacy dock tabs do not overlap", test)
+        self.assertIn("Legacy dock collapses while scrolling down", test)
+        self.assertIn("Legacy dock expands on reverse scroll", test)
+        self.assertIn('paneTitle = "Library"', (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text())
+        self.assertIn("restorePersistedFolder = false", test)
+        self.assertNotIn("GlassLabScreen", source + test)
         self.assertNotIn("GlassLabScreen", source + test)
 
     def test_home_search_journey_restores_the_header_before_opening_settings(self):
@@ -138,7 +141,7 @@ class GlassIntegrationTest(unittest.TestCase):
 
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
-        case = test.split("fun productionGlassCanBeDisabledAndPreferenceSurvivesReopen()", 1)[1].split("@Test(timeout = 45_000)", 1)[0]
+        case = test.split("fun legacyLocalLibraryGlassPreferenceSurvivesReopen()", 1)[1].split("@Test(timeout = 45_000)", 1)[0]
         self.assertLess(
             case.index("awaitNode { it.text?.toString() == context.getString(com.mangoloads.player.R.string.catalogue_title) }"),
             case.index('screenshot("catalogue-glass-on")'),

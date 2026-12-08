@@ -1,3 +1,7 @@
+## 2026-12-08 — Restore deterministic production UI verification
+
+Recovered live `main` at `d5e4faac4411ac01fc57e7ca21eeee07064c59af` after CI #458. Three UI failures exposed a production fixture whose seeded SAF folder was asynchronously overwritten, a V06 test still aimed at legacy LocalLibraryContent, and a G08 screenshot count too sensitive to tiny changes. Updated the fixture to own its ViewModel lifecycle and preserve synthetic catalogue state, added route identity, moved V06 to Cinema, and made G08 wait on stable pixels and check cancellation. Audited workflows: device APK builds now wait for batch checkpoints; docs-only pushes are filtered; queued checks use queue max; focused test dispatch avoids unrelated release work; compile and fixture preparation happen before emulator startup. Local source suite is 87/87; Android is pending Actions. No APK has been signed or published.
+
 ## 2026-12-08 — V06 accessible animated Home pagination
 
 The Home spotlight dots used the correct six real local pages but switched shape/opacity instantly and exposed no page status. Added spring animation, obeying Reduce Motion, and semantics `Spotlight page X of Y`. New Android journey supplies eight synthetic local titles, verifies the bounded six-page count and swipes to page two; it captures screenshots. CI verification pending.

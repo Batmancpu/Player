@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -42,6 +43,13 @@ class LocalPlaybackAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val automation get() = instrumentation.uiAutomation
+    private var uiPreferencesSnapshot: SharedPreferencesSnapshot? = null
+
+    @After
+    fun restoreUiPreferences() {
+        uiPreferencesSnapshot?.restore()
+        uiPreferencesSnapshot = null
+    }
 
     private fun containsText(value: String): Boolean {
         return automation.rootInActiveWindow?.let { treeContainsText(it, value) } == true
@@ -643,31 +651,27 @@ class LocalPlaybackAndroidTest {
             com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
             android.content.Context.MODE_PRIVATE,
         )
-        preferences.edit().clear().commit()
-        try {
-            val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
-            assertEquals(0.0533f, store.captionTextSize(), 0.0001f)
-            assertEquals(0.08f, store.captionBottomPadding(), 0.0001f)
-            assertEquals(0, store.captionDelayMs())
-            store.setCaptionTextSize(0.072f)
-            store.setCaptionBottomPadding(0.16f)
-            store.setCaptionDelayMs(1_250)
-            store.setCaptionTextSize(0.4f)
-            val reopened = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
-            assertEquals(0.09f, reopened.captionTextSize(), 0.0001f)
-            assertEquals(1_300, reopened.captionDelayMs())
-            reopened.setCaptionTextSize(0.072f)
-            assertEquals(0.072f, reopened.captionTextSize(), 0.0001f)
-            assertEquals(0.16f, reopened.captionBottomPadding(), 0.0001f)
-            reopened.setCaptionBottomPadding(-0.5f)
-            assertEquals(0f, com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context).captionBottomPadding(), 0.0001f)
-            reopened.setCaptionDelayMs(-1_250)
-            assertEquals(-1_300, reopened.captionDelayMs())
-            reopened.setCaptionDelayMs(Int.MAX_VALUE)
-            assertEquals(10_000, reopened.captionDelayMs())
-        } finally {
-            preferences.edit().clear().commit()
-        }
+        uiPreferencesSnapshot = SharedPreferencesSnapshot(preferences).also { it.clearForTest() }
+        val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        assertEquals(0.0533f, store.captionTextSize(), 0.0001f)
+        assertEquals(0.08f, store.captionBottomPadding(), 0.0001f)
+        assertEquals(0, store.captionDelayMs())
+        store.setCaptionTextSize(0.072f)
+        store.setCaptionBottomPadding(0.16f)
+        store.setCaptionDelayMs(1_250)
+        store.setCaptionTextSize(0.4f)
+        val reopened = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        assertEquals(0.09f, reopened.captionTextSize(), 0.0001f)
+        assertEquals(1_300, reopened.captionDelayMs())
+        reopened.setCaptionTextSize(0.072f)
+        assertEquals(0.072f, reopened.captionTextSize(), 0.0001f)
+        assertEquals(0.16f, reopened.captionBottomPadding(), 0.0001f)
+        reopened.setCaptionBottomPadding(-0.5f)
+        assertEquals(0f, com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context).captionBottomPadding(), 0.0001f)
+        reopened.setCaptionDelayMs(-1_250)
+        assertEquals(-1_300, reopened.captionDelayMs())
+        reopened.setCaptionDelayMs(Int.MAX_VALUE)
+        assertEquals(10_000, reopened.captionDelayMs())
     }
 
     @Test(timeout = 45_000) fun playerOverlayFollowsTransportControllerVisibility() {

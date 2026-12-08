@@ -3,6 +3,16 @@ name: Android CI
 on:
   push:
     branches: [main]
+    # Progress records do not change code, contracts, workflows, or fixtures.
+    # Any mixed documentation and source push still runs the full validation.
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - 'CHAT_HISTORY.md'
+      - 'DEVELOPMENT_LOG.md'
+      - 'ISSUES_AND_FIXES.md'
+      - 'PROJECT_CONTEXT.md'
+      - 'README.md'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,6 +22,11 @@ on:
         type: boolean
         required: true
         default: false
+      instrumentation_test:
+        description: "Optional focused Android test (fully qualified class or class#method); disables release gates"
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -19,6 +34,7 @@ permissions:
 concurrency:
   group: player-android-ci-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   native:
@@ -57,6 +73,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' }}
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
@@ -183,11 +200,11 @@ jobs:
           retention-days: 14
 
       - name: Build optimized unsigned release APK
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' }}
         run: bash scripts/ci_gradle.sh --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleRelease
 
       - name: Verify release APK before signing
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -199,7 +216,7 @@ jobs:
           python scripts/verify_native_license_assets.py "$apk"
 
       - name: Upload verified unsigned release candidate
-        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true }}
         uses: actions/upload-artifact@v7
         with:
           name: brrPlayer-unsigned-release-${{ github.sha }}
@@ -210,7 +227,7 @@ jobs:
   sign:
     name: Sign verified release APK
     needs: [verify, instrumentation, offline_playback]
-    if: ${{ needs.instrumentation.result == 'success' && needs.offline_playback.result == 'success' && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
+    if: ${{ needs.instrumentation.result == 'success' && needs.offline_playback.result == 'success' && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -294,7 +311,7 @@ jobs:
   upgrade:
     name: Install and upgrade signed ARM64 release
     needs: sign
-    if: ${{ needs.sign.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
+    if: ${{ needs.sign.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -375,7 +392,7 @@ jobs:
   publish:
     name: Publish final signed APK
     needs: [sign, upgrade]
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true}}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -425,6 +442,7 @@ jobs:
     permissions:
       contents: read
     needs: native
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -448,23 +466,11 @@ jobs:
         with:
           name: brrPlayer-native-${{ needs.native.outputs.fingerprint }}
           path: ${{ env.PLAYER_NATIVE_SEED }}
-      - name: Start synthetic Android 15 test device
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
-          sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
-          timeout 180 adb wait-for-device
-          for attempt in $(seq 1 60); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]; then
-              adb shell input keyevent 82
-              exit 0
-            fi
-            sleep 3
-          done
-          cat "$RUNNER_TEMP/player-emulator.log"
-          exit 1
+      - name: Compile app and instrumentation tests before emulator startup
+        run: >-
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace
+          -PplayerNativeAbis=arm64-v8a,x86_64
+          :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin
       - name: Generate owned local video fixture
         shell: bash
         run: |
@@ -476,31 +482,62 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart app/src/androidTest/assets/synthetic-video.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=12 -t 4 -an -c:v mpeg4 -vtag XVID -q:v 5 app/src/androidTest/assets/synthetic-xvid.avi
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=320x180:r=24:d=10 -f lavfi -i color=c=blue:s=320x180:r=24:d=4 -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0,drawbox=x=iw/2-8:y=0:w=2:h=ih:color=white:t=fill' -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -movflags +faststart app/src/androidTest/assets/synthetic-glass-colors.mp4
+      - name: Start synthetic Android 15 test device
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          for attempt in $(seq 1 60); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && adb shell pm path android >/dev/null 2>&1; then
+              adb shell input keyevent 82
+              exit 0
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/player-emulator.log"
+          exit 1
       - name: Run Room and cursor integration tests
+        env:
+          PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
         run: |
           adb logcat -v brief CinemaUiTest:I G21Search:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
-          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
-            -PplayerNativeAbis=arm64-v8a,x86_64 \
-            -Pandroid.testInstrumentationRunnerArguments.numShards=3 \
-            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
-            -Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
-            :app:connectedDebugAndroidTest
+          if [[ -n "$PLAYER_TEST_TARGET" ]]; then
+            target="$PLAYER_TEST_TARGET"
+            if [[ ! "$target" =~ ^com\.mangoloads\.player\.[A-Za-z0-9_.]+(#[A-Za-z0-9_]+)?$ ]]; then
+              echo "Invalid instrumentation target: use a fully qualified app test class or class#method" >&2
+              exit 2
+            fi
+            bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+              -PplayerNativeAbis=arm64-v8a,x86_64 \
+              "-Pandroid.testInstrumentationRunnerArguments.class=$target" \
+              :app:connectedDebugAndroidTest
+          else
+            bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+              -PplayerNativeAbis=arm64-v8a,x86_64 \
+              -Pandroid.testInstrumentationRunnerArguments.numShards=3 \
+              -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
+              -Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
+              :app:connectedDebugAndroidTest
+          fi
       - name: Build and launch R8 optimized app on Android 15
-        if: matrix.shard == 0
+        if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleBenchmark :macrobenchmark:assemble
           bash scripts/smoke_minified_app.sh app/build/outputs/apk/benchmark/app-benchmark.apk
       - name: Report benchmark APK size; verify ABIs and 16 KiB alignment
-        if: matrix.shard == 0
+        if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}
         run: |
           echo "Release-like benchmark APK size: $(stat -c '%s' app/build/outputs/apk/benchmark/app-benchmark.apk) bytes"
           python scripts/verify_apk_abis.py app/build/outputs/apk/benchmark/app-benchmark.apk arm64-v8a,x86_64
           "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 app/build/outputs/apk/benchmark/app-benchmark.apk
 
       - name: Verify release-like benchmark APK native license assets and privacy manifest
-        if: matrix.shard == 0
+        if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}
         run: |
           python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
           python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
@@ -536,6 +573,7 @@ jobs:
   offline_playback:
     name: Verify local playback with connectivity disabled
     needs: native
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
