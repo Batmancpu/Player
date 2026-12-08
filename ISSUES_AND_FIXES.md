@@ -1392,3 +1392,13 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Correction:** Use inclusive integer ranges for the ±12 screen-coordinate tolerance in both the settling condition and final return checks. The transition assertion remains active.
 - **Status:** Fixed locally/committed pending CI. CI #453 (`48001473491`) contains the same pre-fix source; #454 must compile and execute it.
 - **Next:** Inspect #454 Android test results and N01/N02 screenshots; G21 trace remains unverified until its failing test reports the semantics coordinates.
+
+
+## 2026-12-08 — H-095: Blank poster/hero while known local artwork loads
+
+- **Evidence:** Source audit of shared `CinemaArtwork` found the initial-letter fallback was conditioned on `image == null`. When a valid local image URI exists but the asynchronous Coil request is still pending, the card/hero contains only the dark backing. No user-specific media is needed to identify this state; physical/report reproduction remains pending.
+- **Affected scope:** Shared Home/Search/poster/detail cards and local video-frame artwork.
+- **Root-cause confidence:** High for the code path; runtime duration/visual impact unmeasured.
+- **Correction:** Keep the existing title initial behind the asynchronous image until it draws; clear placeholder semantics so the decorative letter is not separately announced. Added a Python contract that the fallback precedes the image request.
+- **Status:** Source change committed pending Android CI screenshots; local Python/source checks only.
+- **Next:** Inspect cold/warm local artwork captures and ensure successful opaque artwork fully covers the fallback, with no duplicate screen-reader output.

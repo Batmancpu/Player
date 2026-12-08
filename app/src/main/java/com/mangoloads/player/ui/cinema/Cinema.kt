@@ -772,8 +772,14 @@ private fun CinemaArtwork(title: LocalTitle, images: List<Any>, resolver: LocalA
     var frameFailed by remember(frame) { mutableStateOf(false) }
     val image = images.getOrNull(index) ?: frame.takeUnless { frameFailed }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
-        if (image == null) Text(title.title.take(1).uppercase(),
-            style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
+        // Keep a stable local fallback visible beneath an async poster/frame request.
+        // This avoids a blank hero/card while Coil or the bounded frame cache resolves.
+        Text(
+            title.title.take(1).uppercase(),
+            Modifier.clearAndSetSemantics { },
+            style = MaterialTheme.typography.displayLarge,
+            color = Color.White.copy(alpha = .35f),
+        )
         if (image != null) {
             val attempt = index
             AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,

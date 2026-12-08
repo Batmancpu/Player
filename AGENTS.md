@@ -153,6 +153,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-08 — N03 source inventory found that `CinemaArtwork` drew the title initial only when no image URI existed, leaving a blank poster/hero while a valid local artwork or bounded frame request was still loading. It now keeps that original-letter fallback beneath the async image with semantics cleared; added a Python source contract. This preserves existing art selection and geometry. Android screenshot/runtime verification pending; continue N01/N02 CI and inspect G21 trace.
+
 - 2026-12-08 — CI #452 (`48000950340`) confirmed the N02 tolerance did not compile: Kotlin resolved the integer/double comparison to an incompatible overload at `PreviewUiAndroidTest.kt:1695-1696`; shard 0/shard 2/offline playback stopped before test execution, while app/JVM/schema succeeded. Replaced all screen-coordinate tolerances with inclusive integer ranges. CI #453 (`48001473491`) contains the prior version. Next commit the correction/context and inspect CI #454; G21 remains unmeasured.
 
 - 2026-12-08 — Expanded the N02 route-state journey to cover N01 endpoints: capture source poster, 90 ms expansion frame, wide detail hero, and 90 ms return frame; assert detail hero is landscape and wider than source poster, then assert parent grid coordinates restore. Fixed trace baseline state recording so its value updates after the first offset sample. Local Python/bytecode/diff checks pass; Android CI #451 (`48000317143`) is still pending and will not contain this refinement. Next run fresh CI, inspect actual N01/N02 screenshots and G21 trace, then adjust only measured defects.

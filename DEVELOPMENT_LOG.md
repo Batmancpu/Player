@@ -2542,3 +2542,6 @@ Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and batte
 
 
 2026-12-08 — CI #452 (`48000950340`) failed Android-test Kotlin compilation at `PreviewUiAndroidTest.kt:1695-1696`: screen coordinates are `Int`, and the comparison against the numeric tolerance resolved to an incompatible `Double` overload. Shards 0/2 and isolated offline playback stopped at test compilation; app/JVM and Room verification passed. Replaced the four coordinate tolerance comparisons with inclusive Int ranges, retaining ±12 px tolerance. CI #453 (`48001473491`) contains the pre-fix source. The next run must compile and execute the N01/N02 journeys and G21 diagnostic.
+
+
+2026-12-08 — N03 artwork-loading continuity correction: `CinemaArtwork` previously drew the local title initial only when the image URI was null. A known local poster or video frame could therefore leave a blank card/hero until Coil or the bounded frame cache completed. Keep the original initial visible underneath asynchronous artwork and clear its placeholder semantics so accessibility does not announce a duplicate. Added a Python source contract. Python suite/bytecode/diff checks pass; Android runtime screenshots are pending CI. No art source, privacy boundary or geometry changed.

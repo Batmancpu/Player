@@ -65,6 +65,14 @@ class LocalArtworkContractTest(unittest.TestCase):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text()
         self.assertIn("localVideoArtworkUsesBoundedPrivateCacheAndLeavesSourceUnchanged", test)
 
+    def test_title_initial_remains_behind_pending_async_artwork(self):
+        screen = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text()
+        artwork = screen.split("private fun CinemaArtwork(", 1)[1].split("private fun LocalTitle.caption()", 1)[0]
+        fallback = artwork.index("title.title.take(1).uppercase()")
+        image_request = artwork.index("if (image != null)")
+        self.assertLess(fallback, image_request)
+        self.assertIn("Modifier.clearAndSetSemantics { }", artwork)
+
 
 if __name__ == "__main__":
     unittest.main()

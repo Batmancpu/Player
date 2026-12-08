@@ -1,3 +1,7 @@
+## 2026-12-08 — N03 stable placeholder during artwork loading
+
+Source review found that `CinemaArtwork` only drew a letter fallback when no URI existed; with a known local poster/frame URI, asynchronous loading could briefly leave a blank surface. The initial is now always drawn under the image request and its semantics cleared. Added a Python contract. This affects Home, Search, shelf, detail and local-frame artwork via the shared renderer and preserves the existing image sources. Runtime screenshots/CI pending; no device claim. Next verify N01/N02 integer-range test and G21 trace in #454, and inspect the N03 screen state.
+
 ## 2026-12-08 — CI #452 N02 test compile repair
 
 CI #452 (`48000950340`) reports a Kotlin type mismatch in the bounds tolerance: the screen coordinates are `Int`, but the `<= 12` expression resolved against a `Double` overload. App/JVM and schema gates passed; Android shards and isolated offline playback failed before tests at `compileDebugAndroidTestKotlin`. Replaced coordinate tolerance comparisons with inclusive integer ranges. CI #453 (`48001473491`) contains the pre-fix source; fresh run #454 will verify. The N02 test and N01 screenshot captures remain enabled. G21 trace still awaits a test run reaching the assertion.
