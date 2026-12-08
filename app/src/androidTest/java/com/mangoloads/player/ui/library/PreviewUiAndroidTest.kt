@@ -1691,14 +1691,16 @@ class PreviewUiAndroidTest {
             assertTrue("The shared return transition settles onto the saved parent coordinates", awaitCondition(4_000) {
                 val poster = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } ?: return@awaitCondition false
                 val bounds = Rect().also(poster::getBoundsInScreen)
-                kotlin.math.abs(bounds.top - sourceBounds.top) <= 12 &&
-                    kotlin.math.abs(bounds.left - sourceBounds.left) <= 12
+                bounds.top in (sourceBounds.top - 12)..(sourceBounds.top + 12) &&
+                    bounds.left in (sourceBounds.left - 12)..(sourceBounds.left + 12)
             })
             val returned = awaitNode { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
             val returnedBounds = Rect().also(returned::getBoundsInScreen)
             assertTrue("The original selected poster remains visible after returning", isInsideVisibleAppBounds(returned))
-            assertEquals("The parent vertical position is retained", sourceBounds.top, returnedBounds.top, 12)
-            assertEquals("The poster returns to the same horizontal shelf position", sourceBounds.left, returnedBounds.left, 12)
+            assertTrue("The parent vertical position is retained",
+                returnedBounds.top in (sourceBounds.top - 12)..(sourceBounds.top + 12))
+            assertTrue("The poster returns to the same horizontal shelf position",
+                returnedBounds.left in (sourceBounds.left - 12)..(sourceBounds.left + 12))
             captureSyntheticScreenshot("navigation-poster-return")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

@@ -1,3 +1,7 @@
+## 2026-12-08 — CI #452 N02 test compile repair
+
+CI #452 (`48000950340`) reports a Kotlin type mismatch in the bounds tolerance: the screen coordinates are `Int`, but the `<= 12` expression resolved against a `Double` overload. App/JVM and schema gates passed; Android shards and isolated offline playback failed before tests at `compileDebugAndroidTestKotlin`. Replaced coordinate tolerance comparisons with inclusive integer ranges. CI #453 (`48001473491`) contains the pre-fix source; fresh run #454 will verify. The N02 test and N01 screenshot captures remain enabled. G21 trace still awaits a test run reaching the assertion.
+
 ## 2026-12-08 — N01 transition capture and trace baseline correction
 
 Extended the existing N02 test for N01 source-to-detail bounds: it captures the selected poster, 90 ms expansion frame, detail hero, and 90 ms reverse frame; it asserts the hero is landscape and wider than the selected portrait, then checks the source grid returns to matching bounds. Updated the Search diagnostic to record the initialized list baseline after the first measurement. Python/py_compile/diff checks remain the local gate; Android CI #451 is running older source and cannot verify this follow-up. Fresh CI and screenshot review are required.

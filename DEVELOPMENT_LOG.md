@@ -2539,3 +2539,6 @@ Physical Reno10 CPH2531 install, optics, frame pacing, codecs, thermal and batte
 
 
 2026-12-08 — Added N01 transition evidence to the N02 scrolled poster journey: source poster capture, early 90 ms expansion frame, detail hero capture, early 90 ms reverse frame, and an assertion that the wide hero exceeds the source poster's width. The N02 parent-coordinate return assertion remains. Also corrected the G21 baseline offset diagnostic to store the post-initialization value. Existing CI #451 predates these refinements; fresh Android CI is required. This is not yet shared-image or optical visual acceptance.
+
+
+2026-12-08 — CI #452 (`48000950340`) failed Android-test Kotlin compilation at `PreviewUiAndroidTest.kt:1695-1696`: screen coordinates are `Int`, and the comparison against the numeric tolerance resolved to an incompatible `Double` overload. Shards 0/2 and isolated offline playback stopped at test compilation; app/JVM and Room verification passed. Replaced the four coordinate tolerance comparisons with inclusive Int ranges, retaining ±12 px tolerance. CI #453 (`48001473491`) contains the pre-fix source. The next run must compile and execute the N01/N02 journeys and G21 diagnostic.

@@ -1383,3 +1383,12 @@ Run 47797952212 passed on attempt 2 after the disconnected Android shard was rer
 - **Correction:** `buildFeatures.buildConfig = true` was committed on GitHub (`bfdc352f9546aa22143292c6f68b365959698f6c`).
 - **Status:** ARM64 run 33 (`47998429111`) passed. Android CI #449 (`47998429070`) confirmed the diagnostic source compiles; source/JVM, offline playback and shard 0 passed. The remaining shard-2 G21 failure has a new debug-only accessibility trace pending CI. CI shard 1 lost its emulator at 12/23 tests; no product exception was recorded.
 - **Next:** inspect CI #451's full G21 failure assertion/artifact and diagnose only from its measured values.
+
+
+## 2026-12-08 — N02 Android-test coordinate tolerance type error
+
+- **Evidence:** CI #452 (`48000950340`) failed `:app:compileDebugAndroidTestKotlin` at `PreviewUiAndroidTest.kt:1695-1696` with “actual type is Int, but Double was expected.” The app/JVM/schema job passed; Android shard and isolated playback jobs stopped at test compilation.
+- **Root cause confidence:** High; compiler points to the new poster-position tolerance comparison.
+- **Correction:** Use inclusive integer ranges for the ±12 screen-coordinate tolerance in both the settling condition and final return checks. The transition assertion remains active.
+- **Status:** Fixed locally/committed pending CI. CI #453 (`48001473491`) contains the same pre-fix source; #454 must compile and execute it.
+- **Next:** Inspect #454 Android test results and N01/N02 screenshots; G21 trace remains unverified until its failing test reports the semantics coordinates.
