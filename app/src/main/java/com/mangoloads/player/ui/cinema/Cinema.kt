@@ -103,6 +103,10 @@ private class SearchFieldAnchor {
     var floating by mutableFloatStateOf(0f)
     var anchorRootY by mutableIntStateOf(-1)
     var anchorWindowY by mutableIntStateOf(-1)
+    var itemOffset by mutableIntStateOf(Int.MIN_VALUE)
+    var baselineOffset by mutableIntStateOf(Int.MIN_VALUE)
+    var actualRootY by mutableIntStateOf(Int.MIN_VALUE)
+    var actualWindowY by mutableIntStateOf(Int.MIN_VALUE)
 
     fun updateGeometry(position: Offset, windowPosition: Offset, size: IntSize) {
         x = position.x.toInt()
@@ -297,6 +301,8 @@ internal fun CinemaLibrary(
             Triple(itemOffset, searchRestingTop, searchFieldAnchor.width)
         }.collect { (itemOffset, restingTop, anchorWidth) ->
             if (restingTop < 0 || anchorWidth <= 0) return@collect
+            searchFieldAnchor.itemOffset = itemOffset ?: Int.MIN_VALUE
+            searchFieldAnchor.baselineOffset = searchRestingItemOffset
             if (itemOffset == null) {
                 if (searchRestingItemOffset != Int.MIN_VALUE) {
                     searchFieldAnchor.pin(searchTopInset, restingTop)
@@ -613,14 +619,25 @@ internal fun CinemaLibrary(
                         val placeable = measurable.measure(Constraints.fixed(width, height))
                         layout(width, height) { placeable.place(anchor.x, anchor.y) }
                     }.onGloballyPositioned { coordinates ->
+                        anchor.actualRootY = coordinates.positionInRoot().y.toInt()
+                        anchor.actualWindowY = coordinates.positionInWindow().y.toInt()
                         if (BuildConfig.DEBUG) Log.i(
                             "G21Search",
-                            "actualRootY=${coordinates.positionInRoot().y.toInt()} " +
-                                "actualWindowY=${coordinates.positionInWindow().y.toInt()} " +
+                            "actualRootY=${anchor.actualRootY} actualWindowY=${anchor.actualWindowY} " +
                                 "requestedRootY=${anchor.y} requestedX=${anchor.x} " +
                                 "listRootY=$searchListRootTop listWindowY=$searchListWindowTop statusInset=$searchTopInset",
                         )
-                    }.zIndex(2f),
+                    }
+                        .semantics {
+                            if (BuildConfig.DEBUG) contentDescription =
+                                "G21 trace itemOffset=${anchor.itemOffset} baseline=${anchor.baselineOffset} " +
+                                    "restRootY=$searchRestingTop listRootY=$searchListRootTop " +
+                                    "listWindowY=$searchListWindowTop anchorRootY=${anchor.anchorRootY} " +
+                                    "anchorWindowY=${anchor.anchorWindowY} requestedX=${anchor.x} requestedY=${anchor.y} " +
+                                    "actualRootY=${anchor.actualRootY} actualWindowY=${anchor.actualWindowY} " +
+                                    "width=${anchor.width} height=${anchor.height} statusInset=$searchTopInset"
+                        }
+                        .zIndex(2f),
                 ) {
                     CinemaSearchField(
                         query,

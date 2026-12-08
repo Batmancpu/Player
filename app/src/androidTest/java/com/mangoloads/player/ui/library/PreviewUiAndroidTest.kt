@@ -1609,8 +1609,11 @@ class PreviewUiAndroidTest {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
             }.top
             captureSyntheticScreenshot("search-after-scroll")
+            val coordinateTrace = find { it.contentDescription?.toString()?.startsWith("G21 trace ") == true }
+                ?.contentDescription?.toString() ?: "not emitted by the app debug build"
             assertTrue(
-                "The live Search field follows its sticky content anchor upward; resting=$restingTop floating=$floatingTop",
+                "The live Search field follows its sticky content anchor upward; " +
+                    "resting=$restingTop floating=$floatingTop; $coordinateTrace",
                 floatingTop < restingTop - 12,
             )
             assertTrue("The pinned field remains in the visible app viewport", floatingTop >= activeScreenBounds().top)
@@ -1632,6 +1635,66 @@ class PreviewUiAndroidTest {
                 it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Film"
             } != null)
             captureSyntheticScreenshot("search-restored")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 45_000) fun detailsReturnToTheSameScrolledPosterAndShelfPosition() {
+        val activity = launch()
+        val files = (1..18).map { index ->
+            DiscoveredLocalMedia("nav-$index", "Film $index 2024.mp4", LocalMediaKind.VIDEO)
+        }
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-navigation", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-navigation", media = files, hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-navigation", LocalCatalogue.build(files)),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            click(awaitNode { it.contentDescription?.toString() == "Movies" })
+            val targetName = "Film 9"
+            var target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+            for (attempt in 0 until 6) {
+                if (target != null) break
+                assertTrue("The movie grid accepts vertical scrolling", swipeLargestVerticalCatalogue(upward = true))
+                SystemClock.sleep(250)
+                target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+            }
+            assertNotNull("The target poster is visible after scrolling", target)
+            val sourceBounds = Rect().also { checkNotNull(target).getBoundsInScreen(it) }
+            assertTrue("The selected source poster is inside the visible viewport", isInsideVisibleAppBounds(checkNotNull(target)))
+            captureSyntheticScreenshot("navigation-poster-source")
+
+            click(checkNotNull(target))
+            assertNotNull("Poster selection opens its matching title details", awaitNode {
+                it.contentDescription?.toString() == "Title artwork for $targetName"
+            })
+            captureSyntheticScreenshot("navigation-poster-details")
+            click(text("Back to library"))
+
+            assertTrue("Back restores the scrolled Movies poster", awaitCondition(5_000) {
+                find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } != null
+            })
+            assertTrue("The shared return transition settles onto the saved parent coordinates", awaitCondition(4_000) {
+                val poster = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } ?: return@awaitCondition false
+                val bounds = Rect().also(poster::getBoundsInScreen)
+                kotlin.math.abs(bounds.top - sourceBounds.top) <= 12 &&
+                    kotlin.math.abs(bounds.left - sourceBounds.left) <= 12
+            })
+            val returned = awaitNode { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+            val returnedBounds = Rect().also(returned::getBoundsInScreen)
+            assertTrue("The original selected poster remains visible after returning", isInsideVisibleAppBounds(returned))
+            assertEquals("The parent vertical position is retained", sourceBounds.top, returnedBounds.top, 12)
+            assertEquals("The poster returns to the same horizontal shelf position", sourceBounds.left, returnedBounds.left, 12)
+            captureSyntheticScreenshot("navigation-poster-return")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
