@@ -108,7 +108,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertIn("shardIndex=${{ matrix.shard }}", instrumentation)
         self.assertIn("fail-fast: false", instrumentation)
         self.assertIn("needs: native", verify)
-        self.assertIn("needs: native", instrumentation)
+        self.assertIn("needs: [native, fixtures]", instrumentation)
         self.assertIn("brrPlayer-unsigned-release-${{ github.sha }}", verify)
         self.assertIn("brrPlayer-unsigned-release-${{ github.sha }}", sign)
         self.assertIn("brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}", sign)

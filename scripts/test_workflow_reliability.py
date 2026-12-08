@@ -41,9 +41,20 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("player-anr-events.log", CI)
         self.assertIn("player-last-anr.log", CI)
 
+    def test_android_fixtures_are_generated_once_and_bound_to_the_commit(self):
+        fixture = CI.split("  fixtures:\n", 1)[1].split("  verify:\n", 1)[0]
+        self.assertIn("timeout-minutes: 7", fixture)
+        self.assertIn("scripts/generate_ci_fixtures.sh", fixture)
+        self.assertIn("sha256sum --check --strict SHA256SUMS", fixture)
+        self.assertIn("brrPlayer-fixtures-${{ github.sha }}", fixture)
+        self.assertEqual(CI.count("sudo apt-get -o Acquire::Retries=2"), 2)
+        self.assertEqual(CI.count("needs: [native, fixtures]"), 2)
+        self.assertEqual(CI.count('test "$(cat "$fixtures/SOURCE_COMMIT")" = "$GITHUB_SHA"'), 2)
+        self.assertEqual(CI.count("Download commit-linked synthetic video fixtures"), 2)
+
     def test_android_compilation_and_fixture_preparation_precede_emulator_boot(self):
         compile_step = CI.index("Compile app and instrumentation tests before emulator startup")
-        fixture_step = CI.index("Generate owned local video fixture")
+        fixture_step = CI.index("Verify and stage owned local video fixtures")
         emulator_step = CI.index("Start synthetic Android 15 test device")
         self.assertLess(compile_step, fixture_step)
         self.assertLess(fixture_step, emulator_step)
@@ -51,8 +62,8 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("adb shell pm path android", CI)
         offline = CI.split("  offline_playback:\n", 1)[1]
         self.assertLess(offline.index("Compile offline playback app and instrumentation before emulator startup"),
-                        offline.index("Generate local H.264 playback fixture"))
-        self.assertLess(offline.index("Generate local H.264 playback fixture"),
+                        offline.index("Verify and stage isolated H.264 playback fixture"))
+        self.assertLess(offline.index("Verify and stage isolated H.264 playback fixture"),
                         offline.index("Boot isolated Android 15 test device"))
         self.assertIn(":app:compileDebugAndroidTestKotlin", offline)
         self.assertIn("adb shell pm path android", offline)
