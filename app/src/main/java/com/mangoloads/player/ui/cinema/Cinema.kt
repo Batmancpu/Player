@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.cinema
 import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -54,6 +55,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
@@ -72,6 +74,7 @@ import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.player.PlaybackResumePoint
+import com.mangoloads.player.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,9 +101,13 @@ private class SearchFieldAnchor {
     var width by mutableIntStateOf(0)
     var height by mutableIntStateOf(0)
     var floating by mutableFloatStateOf(0f)
+    var anchorRootY by mutableIntStateOf(-1)
+    var anchorWindowY by mutableIntStateOf(-1)
 
-    fun updateGeometry(position: Offset, size: IntSize) {
+    fun updateGeometry(position: Offset, windowPosition: Offset, size: IntSize) {
         x = position.x.toInt()
+        anchorRootY = position.y.toInt()
+        anchorWindowY = windowPosition.y.toInt()
         width = size.width
         height = size.height
     }
@@ -225,6 +232,8 @@ internal fun CinemaLibrary(
     var searchRestingTop by remember(tree) { mutableIntStateOf(-1) }
     var searchRestingWidth by remember(tree) { mutableIntStateOf(-1) }
     var searchRestingItemOffset by remember(tree) { mutableIntStateOf(Int.MIN_VALUE) }
+    var searchListRootTop by remember(tree) { mutableIntStateOf(-1) }
+    var searchListWindowTop by remember(tree) { mutableIntStateOf(-1) }
     var history by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
         if (tab == CinemaTab.SEARCH) {
@@ -300,6 +309,15 @@ internal fun CinemaLibrary(
                     searchFieldAnchor.updateFromList(restingTop, itemOffset, searchRestingItemOffset, searchTopInset)
                 }
             }
+            if (BuildConfig.DEBUG) Log.i(
+                "G21Search",
+                "offset=$itemOffset baseline=${searchRestingItemOffset} restRootY=$restingTop " +
+                    "listRootY=$searchListRootTop listWindowY=$searchListWindowTop " +
+                    "anchorRootY=${searchFieldAnchor.anchorRootY} anchorWindowY=${searchFieldAnchor.anchorWindowY} " +
+                    "targetX=${searchFieldAnchor.x} targetY=${searchFieldAnchor.y} " +
+                    "overlayWidth=${searchFieldAnchor.width} overlayHeight=${searchFieldAnchor.height} " +
+                    "statusInset=$searchTopInset",
+            )
         }
     }
     val collapsePx = with(density) { 28.dp.toPx() }
@@ -444,7 +462,12 @@ internal fun CinemaLibrary(
                                         }
                                     } else Box(Modifier.fillMaxSize()) {
                                     LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+                                            val rootY = coordinates.positionInRoot().y.toInt()
+                                            val windowY = coordinates.positionInWindow().y.toInt()
+                                            if (searchListRootTop != rootY) searchListRootTop = rootY
+                                            if (searchListWindowTop != windowY) searchListWindowTop = windowY
+                                        },
                                         state = browseScroll,
                                         overscrollEffect = if (home) overscroll else androidx.compose.foundation.rememberOverscrollEffect(),
                                         contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
@@ -459,12 +482,12 @@ internal fun CinemaLibrary(
                                         }
                                         if (tab == CinemaTab.SEARCH) {
                                             item(key = "search-field-anchor") {
-                                                SearchFieldAnchorContent { position, size ->
+                                                SearchFieldAnchorContent { position, windowPosition, size ->
                                                     if (searchRestingTop < 0 || searchRestingWidth != size.width) {
                                                         searchRestingTop = position.y.toInt()
                                                         searchRestingWidth = size.width
                                                     }
-                                                    searchFieldAnchor.updateGeometry(position, size)
+                                                    searchFieldAnchor.updateGeometry(position, windowPosition, size)
                                                 }
                                             }
                                             if (genre != null) item {
@@ -589,6 +612,14 @@ internal fun CinemaLibrary(
                         val height = anchor.height
                         val placeable = measurable.measure(Constraints.fixed(width, height))
                         layout(width, height) { placeable.place(anchor.x, anchor.y) }
+                    }.onGloballyPositioned { coordinates ->
+                        if (BuildConfig.DEBUG) Log.i(
+                            "G21Search",
+                            "actualRootY=${coordinates.positionInRoot().y.toInt()} " +
+                                "actualWindowY=${coordinates.positionInWindow().y.toInt()} " +
+                                "requestedRootY=${anchor.y} requestedX=${anchor.x} " +
+                                "listRootY=$searchListRootTop listWindowY=$searchListWindowTop statusInset=$searchTopInset",
+                        )
                     }.zIndex(2f),
                 ) {
                     CinemaSearchField(
@@ -627,11 +658,11 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<Loc
 }
 
 @Composable
-private fun SearchFieldAnchorContent(onPositioned: (Offset, IntSize) -> Unit) {
+private fun SearchFieldAnchorContent(onPositioned: (Offset, Offset, IntSize) -> Unit) {
     Box(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp).height(56.dp)
             .onGloballyPositioned { coordinates: LayoutCoordinates ->
-                onPositioned(coordinates.positionInRoot(), coordinates.size)
+                onPositioned(coordinates.positionInRoot(), coordinates.positionInWindow(), coordinates.size)
             },
     )
 }

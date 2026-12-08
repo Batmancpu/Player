@@ -478,7 +478,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=320x180:r=24:d=10 -f lavfi -i color=c=blue:s=320x180:r=24:d=4 -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0,drawbox=x=iw/2-8:y=0:w=2:h=ih:color=white:t=fill' -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -movflags +faststart app/src/androidTest/assets/synthetic-glass-colors.mp4
       - name: Run Room and cursor integration tests
         run: |
-          adb logcat -v brief CinemaUiTest:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
+          adb logcat -v brief CinemaUiTest:I G21Search:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
             -PplayerNativeAbis=arm64-v8a,x86_64 \
             -Pandroid.testInstrumentationRunnerArguments.numShards=3 \

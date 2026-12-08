@@ -2,25 +2,24 @@
 
 ## Active implementation state
 
-The authorized implementation is continuing on `main`. The requested checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was retrieved and verified; current source is commit `33ad3f08eb4423a3da7419bd11a069f039070f95`. No reset or history rewrite occurred. The previously dirty workspace edits were inspected; after fast-forward they matched the GitHub implementation, and the only conflict was resolved in favor of the new upstream snapshotFlow source.
+The authorized implementation continues on `main`. User checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was verified. Source follow-up `33ad3f08eb4423a3da7419bd11a069f039070f95` and documentation recovery `52c3f4aa970ad550c2c499d6191a7bd2d7703b65` are on main. No reset, force push, or history rewrite occurred. The previously dirty workspace edits were inspected and found to match intervening GitHub commits.
 
 ### G21 — Search float diagnosis
 
-CI 445 (`47987997615`) failed only in Android shard 2 at `PreviewUiAndroidTest.searchFieldFloatsOverResultsAndReturnsWithReverseScroll` line 1612: `resting=148 floating=148`. I inspected shard artifact `16134579254`: `search-resting.png` shows the editable capsule at rest; `search-after-scroll.png` shows the result list scrolled and no visible capsule, while the test’s accessibility bounds still report y=148. Thus the failure is a rendered-placement/semantics mismatch, not evidence that the lens simply stayed visible in place.
+CI 445 (`47987997615`) and CI 446 (`47995065814`) both fail only in Android shard 2 at `PreviewUiAndroidTest.searchFieldFloatsOverResultsAndReturnsWithReverseScroll` line 1612: `resting=148 floating=148`. I inspected artifacts `16134579254` and `16138223831`: each resting frame shows the editable capsule; each post-scroll frame shows result cards moved and the Search lens absent, while the accessibility node retains y=148. This is a rendered-placement/semantics mismatch.
 
-The old source read `searchScroll.layoutInfo.visibleItemsInfo` during composition and passed the value into a keyed `LaunchedEffect`; it did not explicitly collect layout-phase changes. Commit `33ad3f0` changes that to a `snapshotFlow` collector and initializes the resting list-item offset. This is a source-grounded candidate correction, not yet a proven root cause. CI 445 did not record raw list-item offset, LazyColumn root/window origin, actual overlay root/window bounds, or status-bar inset at failure. CI 446 (`47995065814`) is running the Android assertions. ARM64 run 31 (`47995065562`) succeeded for the app source.
+The source-only snapshotFlow fix in `33ad3f0` did not change the result. Therefore missed state observation is not a sufficient root cause. The specific transform/viewport/clip error remains unproven. A diagnostic follow-up now records, on a single test run, raw `LazyListItemInfo.offset`, resting root top, LazyColumn root/window top, anchor root/window top, requested overlay x/y, actual overlay root/window position, overlay size, and status-bar inset. The Android CI logcat filter includes the debug-only `G21Search` tag and uploads it in the shard artifact. Do not alter the assertion; use the trace before another geometry correction.
 
-If CI 446 still fails, instrument and report those coordinates from one frame before another placement correction. Preserve the test; do not reduce the assertion. Keep G21 open until resting/floating/reverse captures, query retention, keyboard focus/dismissal, status insets, foreground readability and material transition pass.
+CI 447 (`47996481064`) is running on the previous source and was triggered by doc recovery. Diagnostic source/workflow commit is being prepared from current main `52c3f4aa970ad550c2c499d6191a7bd2d7703b65`.
 
 ### Verification snapshot
 
-- CI 445: app/JVM, offline playback, shards 0/1 passed; shard 2 G21 assertion failed; signing/publication skipped.
-- CI 446: source/JVM, Room schemas and offline policy passed at last poll; Android shards 0/1/2 and isolated offline playback were running.
-- ARM64 run 31 succeeded; its installable artifact is a development candidate, not a release. No batch is complete yet.
+- CI 445/446: app/JVM, offline playback and shards 0/1 passed; shard 2 failed G21; signing/publication skipped.
+- ARM64 development run 31 (`47995065562`) succeeded. It is a signed installable development artifact, not a release; no implementation batch is complete.
 - Local Python: 79/79; `py_compile` and `git diff --check` pass. No local Gradle or Android SDK.
-- Latest signed release verified through GitHub API: v0.1.432. Two original reference recordings remain unavailable; do not claim direct inspection. OPPO Reno10 frame pacing, optical fidelity, thermal/battery and on-device checks remain pending.
+- Latest signed release checked via GitHub API: v0.1.432. Two original recordings remain inaccessible; Reno10 optics, performance, thermal/battery and device acceptance are pending.
 
-**Exact next action:** inspect CI 446 and its Search screenshots; if the assertion fails, add direct coordinate diagnostics and fix the actual coordinate transform. Then continue nonconflicting Batch 1, Batch 2 and Batch 3 requirements.
+**Exact next action:** finish and commit coordinate diagnostics, then inspect the CI trace. Fix the actual root/window mapping or clipping cause and keep the G21 test. Continue independent acceptance requirements after recording the cause.
 
 ## Historical separate UI-fidelity Work handoff (superseded above)
 
