@@ -276,18 +276,30 @@ internal fun CinemaLibrary(
         CinemaTab.SHOWS -> showScroll
         CinemaTab.SEARCH -> searchScroll
     }
-    val searchAnchorItemOffset = searchScroll.layoutInfo.visibleItemsInfo
-        .firstOrNull { it.key == "search-field-anchor" }?.offset
     val searchTopInset = WindowInsets.statusBars.getTop(density)
-    LaunchedEffect(tab, searchAnchorItemOffset, searchRestingTop, searchRestingItemOffset, searchTopInset) {
-        if (tab != CinemaTab.SEARCH || searchRestingTop < 0 || searchFieldAnchor.width <= 0) return@LaunchedEffect
-        val currentOffset = searchAnchorItemOffset
-        if (currentOffset == null) {
-            if (searchRestingItemOffset != Int.MIN_VALUE) searchFieldAnchor.pin(searchTopInset, searchRestingTop)
-        } else if (searchRestingItemOffset == Int.MIN_VALUE) {
-            searchRestingItemOffset = currentOffset
-        } else {
-            searchFieldAnchor.updateFromList(searchRestingTop, currentOffset, searchRestingItemOffset, searchTopInset)
+    LaunchedEffect(tab, searchScroll, searchTopInset) {
+        if (tab != CinemaTab.SEARCH) return@LaunchedEffect
+        // LazyListState.layoutInfo changes on every measure/scroll. Collect it as a
+        // snapshot stream so overlay placement follows the measured item offset,
+        // instead of relying on a composition key to relay layout-phase updates.
+        snapshotFlow {
+            val itemOffset = searchScroll.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "search-field-anchor" }?.offset
+            Triple(itemOffset, searchRestingTop, searchFieldAnchor.width)
+        }.collect { (itemOffset, restingTop, anchorWidth) ->
+            if (restingTop < 0 || anchorWidth <= 0) return@collect
+            if (itemOffset == null) {
+                if (searchRestingItemOffset != Int.MIN_VALUE) {
+                    searchFieldAnchor.pin(searchTopInset, restingTop)
+                }
+            } else {
+                if (searchRestingItemOffset == Int.MIN_VALUE) {
+                    searchRestingItemOffset = itemOffset
+                    searchFieldAnchor.updateFromList(restingTop, itemOffset, itemOffset, searchTopInset)
+                } else {
+                    searchFieldAnchor.updateFromList(restingTop, itemOffset, searchRestingItemOffset, searchTopInset)
+                }
+            }
         }
     }
     val collapsePx = with(density) { 28.dp.toPx() }
