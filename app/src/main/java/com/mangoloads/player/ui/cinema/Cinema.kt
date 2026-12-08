@@ -694,8 +694,8 @@ private fun CinemaSearchField(
     onChange: (String) -> Unit,
     hint: String,
     source: com.mangoloads.player.ui.glass.backdrop.Backdrop,
-    floating: () -> Float,
     focusOnMount: Boolean = false,
+    floating: () -> Float,
 ) {
     val shape = Capsule
     val focusRequester = remember { FocusRequester() }

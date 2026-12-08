@@ -43,6 +43,12 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("hideSoftInputFromWindow(focusedInput.windowToken, 0)", ANDROID_TEST)
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
 
+    def test_g08_synchronizes_to_rendered_glass_instead_of_fixed_sleeps(self):
+        gesture = ANDROID_TEST.split("fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination()", 1)[1]
+        gesture = gesture.split("@Test", 1)[0]
+        self.assertIn("awaitStableScreenshot(listOf(bounds))", gesture)
+        self.assertNotIn("SystemClock.sleep", gesture)
+
 
 if __name__ == "__main__":
     unittest.main()

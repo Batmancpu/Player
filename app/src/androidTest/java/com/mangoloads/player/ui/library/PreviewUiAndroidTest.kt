@@ -257,11 +257,17 @@ class PreviewUiAndroidTest {
                 }
             }
             val home = text("Home")
-            val bounds = Rect().also(home::getBoundsInScreen)
-            val x = bounds.exactCenterX()
-            val y = bounds.exactCenterY()
-            instrumentation.waitForIdleSync()
-            resting = checkNotNull(automation.takeScreenshot())
+            val homeBounds = Rect().also(home::getBoundsInScreen)
+            val searchBounds = Rect().also(text("Search")::getBoundsInScreen)
+            val bounds = Rect(
+                homeBounds.left - 24,
+                minOf(homeBounds.top, searchBounds.top) - 24,
+                searchBounds.right + 24,
+                maxOf(homeBounds.bottom, searchBounds.bottom) + 24,
+            )
+            val x = homeBounds.exactCenterX()
+            val y = homeBounds.exactCenterY()
+            resting = awaitStableScreenshot(listOf(bounds))
 
             fun inject(action: Int, px: Float, py: Float) {
                 val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, px, py, 0)
@@ -272,27 +278,22 @@ class PreviewUiAndroidTest {
                 }
             }
             inject(MotionEvent.ACTION_DOWN, x, y)
-            SystemClock.sleep(180)
-            stationary = checkNotNull(automation.takeScreenshot())
+            stationary = awaitStableScreenshot(listOf(bounds))
             inject(MotionEvent.ACTION_MOVE, x + 2f, y - 26f)
-            SystemClock.sleep(180)
-            held = checkNotNull(automation.takeScreenshot())
+            held = awaitStableScreenshot(listOf(bounds))
             assertTrue("Vertical dock pull keeps Home as the only committed destination", hasSelectedSemanticsOnLabelOrParent("Home"))
             inject(MotionEvent.ACTION_UP, x + 2f, y - 26f)
-            SystemClock.sleep(550)
-            settled = checkNotNull(automation.takeScreenshot())
+            settled = awaitStableScreenshot(listOf(bounds))
 
             // A framework cancellation must settle the exact same lens without committing
             // navigation or leaving the contact illumination attached to an absent finger.
             downTime = SystemClock.uptimeMillis()
             inject(MotionEvent.ACTION_DOWN, x, y)
-            SystemClock.sleep(180)
+            awaitStableScreenshot(listOf(bounds)).also { it.recycle() }
             inject(MotionEvent.ACTION_MOVE, x - 3f, y - 30f)
-            SystemClock.sleep(180)
-            cancelledHeld = checkNotNull(automation.takeScreenshot())
+            cancelledHeld = awaitStableScreenshot(listOf(bounds))
             inject(MotionEvent.ACTION_CANCEL, x - 3f, y - 30f)
-            SystemClock.sleep(550)
-            cancelledSettled = checkNotNull(automation.takeScreenshot())
+            cancelledSettled = awaitStableScreenshot(listOf(bounds))
             assertTrue("Pointer cancellation preserves the single committed Home destination", hasSelectedSemanticsOnLabelOrParent("Home"))
 
             var changedWhileHeld = 0
