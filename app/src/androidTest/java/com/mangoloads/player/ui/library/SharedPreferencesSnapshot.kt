@@ -4,8 +4,9 @@ import android.content.SharedPreferences
 
 /** Restore target-app preferences after a test so running instrumentation cannot erase user state. */
 internal class SharedPreferencesSnapshot(private val preferences: SharedPreferences) {
-    private val values = preferences.all.mapValues { (_, value) ->
-        if (value is Set<*>) value.filterIsInstance<String>().toSet() else value
+    private val values: Map<String, Any> = preferences.all.mapValues { (key, value) ->
+        val present = requireNotNull(value) { "SharedPreferences returned null for key $key" }
+        if (present is Set<*>) present.filterIsInstance<String>().toSet() else present
     }
 
     fun clearForTest() {

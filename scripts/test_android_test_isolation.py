@@ -19,6 +19,7 @@ class AndroidTestIsolationTest(unittest.TestCase):
 
     def test_preferences_snapshot_restores_each_android_supported_value_type(self):
         self.assertIn("preferences.all.mapValues", SNAPSHOT)
+        self.assertIn("requireNotNull(value)", SNAPSHOT)
         self.assertIn("fun clearForTest()", SNAPSHOT)
         self.assertIn("fun restore()", SNAPSHOT)
         for value_type in ("String", "Boolean", "Int", "Long", "Float", "Set<*>"):

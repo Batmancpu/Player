@@ -1,5 +1,9 @@
 # UI reference fidelity — live progress ledger
 
+## 2026-12-08 — CI #460 preference snapshot compile failure
+
+CI #460 (`48014439340`) materialized the expected jobs; native preparation and verify/JVM/schema/source checks passed. All three instrumentation shards and isolated offline playback failed during Android-test compilation at `SharedPreferencesSnapshot.kt:25:84` because a value from `SharedPreferences.all` has nullable type `Any?` and was used in `value::class`. The playback emulator booted successfully; the failure preceded instrumentation execution and was not an emulator failure. The helper now requires non-null values when copying its map, and a source contract guards that narrowing. No instrumentation assertions or screenshots ran on the failed shard. Local source suite 87/87, Python compilation, shell syntax, YAML and diff checks pass. Commit the correction, rerun CI, then inspect G21/G08/N02/V06 evidence. No APK or batch acceptance yet.
+
 ## 2026-12-08 — CI #459 workflow planning failure
 
 - Commit `0ed4b337c203675f98a0b54747f43be3e7e5b847` produced run #459 (`48013789479`), which failed before any jobs were created; API reports zero jobs and no job artifacts/logs. This is workflow planning, not an emulator or test failure.
