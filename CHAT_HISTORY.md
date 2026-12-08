@@ -4,6 +4,8 @@ CI 442 (`47983745196`) shows the catalogue moved but the sibling Search field di
 
 CI 443 (`47985134103`) shows the safe-top clamp alone did not make the field float: bounds remain y=148 and the captured field stays at that coordinate while cards scroll behind it. The follow-up changes the placeholder to a normal scrolling list item and lets the sibling glass overlay track it, clamping only after it reaches the status-bar inset. The G08 initial tint sample failed before the selected tint had appeared; the test now waits 450 ms after initial idle. ARM64 run 28 succeeded.
 
+CI 444 (`47986493776`) passed Android shards 0/1, app/JVM and offline playback; the G08 tint check now passes. G21 still failed with field bounds unchanged at y=148 after the regular item scroll. The next implementation reads the anchor item’s keyed offset from LazyListState layoutInfo and derives the field y from its movement; this is the proper list coordinate for the scroll transition. ARM64 run 29 succeeded.
+
 ## 2026-12-08 — Recover and continue brrPlayer reference fidelity
 
 CI 441 (`47982489746`) verifies the G08 tint-settle fix (shard 1 passed), and Search now scrolls after the test dismisses IME. However, shard 2 failed the floating Search field bounds assertion; the test was extended to record resting/floating coordinates and capture immediately after scroll for diagnosis. Shard 0 also failed a separate player test because Playback speed was not exposed during a 4-second wait; no playback source was changed, and this requires a retry/reproduction. App/JVM source verification and offline playback passed.

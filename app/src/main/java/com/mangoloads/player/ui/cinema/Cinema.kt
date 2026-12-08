@@ -99,16 +99,25 @@ private class SearchFieldAnchor {
     var height by mutableIntStateOf(0)
     var floating by mutableFloatStateOf(0f)
 
-    fun update(position: Offset, size: IntSize, restTop: Int, topInset: Int) {
+    fun updateGeometry(position: Offset, size: IntSize) {
         x = position.x.toInt()
-        // The placeholder may leave the LazyColumn viewport before its next global
-        // position callback. Keep the rendered field pinned once it reaches the safe top.
-        val pinnedY = position.y.toInt().coerceAtLeast(topInset)
-        y = pinnedY
         width = size.width
         height = size.height
+    }
+
+    fun updateFromList(restTop: Int, itemOffset: Int, restingItemOffset: Int, topInset: Int) {
+        // LazyListItemInfo follows the actual content scroll; global coordinates of
+        // sticky/animated children can remain unchanged while the list is moving.
+        val contentY = restTop + itemOffset - restingItemOffset
+        val pinnedY = contentY.coerceAtLeast(topInset)
+        y = pinnedY
         val travel = (restTop - topInset).coerceAtLeast(1)
         floating = ((restTop - pinnedY).toFloat() / travel).coerceIn(0f, 1f)
+    }
+
+    fun pin(topInset: Int, restTop: Int) {
+        y = topInset
+        floating = ((restTop - topInset).toFloat() / (restTop - topInset).coerceAtLeast(1)).coerceIn(0f, 1f)
     }
 }
 private val LocalPosterBounds = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
@@ -212,9 +221,10 @@ internal fun CinemaLibrary(
     val ime = imeHeight > 0
     var recentSearches by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     var genre by rememberSaveable(tree) { mutableStateOf<String?>(null) }
-    val searchFieldAnchor = remember { SearchFieldAnchor() }
-    var searchRestingTop by remember { mutableIntStateOf(-1) }
-    var searchRestingWidth by remember { mutableIntStateOf(-1) }
+    val searchFieldAnchor = remember(tree) { SearchFieldAnchor() }
+    var searchRestingTop by remember(tree) { mutableIntStateOf(-1) }
+    var searchRestingWidth by remember(tree) { mutableIntStateOf(-1) }
+    var searchRestingItemOffset by remember(tree) { mutableIntStateOf(Int.MIN_VALUE) }
     var history by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
         if (tab == CinemaTab.SEARCH) {
@@ -265,6 +275,20 @@ internal fun CinemaLibrary(
         CinemaTab.MOVIES -> movieScroll
         CinemaTab.SHOWS -> showScroll
         CinemaTab.SEARCH -> searchScroll
+    }
+    val searchAnchorItemOffset = searchScroll.layoutInfo.visibleItemsInfo
+        .firstOrNull { it.key == "search-field-anchor" }?.offset
+    val searchTopInset = WindowInsets.statusBars.getTop(density)
+    LaunchedEffect(tab, searchAnchorItemOffset, searchRestingTop, searchRestingItemOffset, searchTopInset) {
+        if (tab != CinemaTab.SEARCH || searchRestingTop < 0 || searchFieldAnchor.width <= 0) return@LaunchedEffect
+        val currentOffset = searchAnchorItemOffset
+        if (currentOffset == null) {
+            if (searchRestingItemOffset != Int.MIN_VALUE) searchFieldAnchor.pin(searchTopInset, searchRestingTop)
+        } else if (searchRestingItemOffset == Int.MIN_VALUE) {
+            searchRestingItemOffset = currentOffset
+        } else {
+            searchFieldAnchor.updateFromList(searchRestingTop, currentOffset, searchRestingItemOffset, searchTopInset)
+        }
     }
     val collapsePx = with(density) { 28.dp.toPx() }
     val expandPx = with(density) { 36.dp.toPx() }
@@ -423,17 +447,12 @@ internal fun CinemaLibrary(
                                         }
                                         if (tab == CinemaTab.SEARCH) {
                                             item(key = "search-field-anchor") {
-                                                SearchFieldAnchorContent { position, size, topInset ->
+                                                SearchFieldAnchorContent { position, size ->
                                                     if (searchRestingTop < 0 || searchRestingWidth != size.width) {
                                                         searchRestingTop = position.y.toInt()
                                                         searchRestingWidth = size.width
                                                     }
-                                                    searchFieldAnchor.update(
-                                                        position,
-                                                        size,
-                                                        searchRestingTop.takeIf { it >= 0 } ?: position.y.toInt(),
-                                                        topInset,
-                                                    )
+                                                    searchFieldAnchor.updateGeometry(position, size)
                                                 }
                                             }
                                             if (genre != null) item {
@@ -596,13 +615,11 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<Loc
 }
 
 @Composable
-private fun SearchFieldAnchorContent(onPositioned: (Offset, IntSize, Int) -> Unit) {
-    val density = LocalDensity.current
-    val topInset = WindowInsets.statusBars.getTop(density)
+private fun SearchFieldAnchorContent(onPositioned: (Offset, IntSize) -> Unit) {
     Box(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp).height(56.dp)
             .onGloballyPositioned { coordinates: LayoutCoordinates ->
-                onPositioned(coordinates.positionInRoot(), coordinates.size, topInset)
+                onPositioned(coordinates.positionInRoot(), coordinates.size)
             },
     )
 }
