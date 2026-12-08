@@ -141,6 +141,7 @@ internal fun Modifier.cinemaPosterBounds(key: String): Modifier = then(LocalPost
 internal fun Cinema(
     model: LibraryViewModel,
     onPlaybackArtwork: (String, Uri?) -> Unit = { _, _ -> },
+    onSelectMediaToPlay: (DiscoveredLocalMedia) -> Unit = model::play,
 ) {
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
@@ -183,7 +184,7 @@ internal fun Cinema(
         },
         onPlayWithArtwork = { media, artwork ->
             onPlaybackArtwork(media.documentId, artwork)
-            model.play(media)
+            onSelectMediaToPlay(media)
         },
         onScan = model.session::startScan,
         indexedMedia = library.media,
@@ -733,7 +734,17 @@ private fun PosterShelf(label: String, slot: String, tree: String, titles: List<
 
 @Composable
 private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, modifier: Modifier, slot: String, onOpen: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onOpen)) {
+    val accessibilityLabel = buildList {
+        add(title.title)
+        title.year?.let { add(it.toString()) }
+        add(if (title.isSeries) "TV show" else "Movie")
+        if (title.isSeries) add("${title.files.size} episodes")
+    }.joinToString(", ")
+    Column(
+        modifier.semantics { contentDescription = accessibilityLabel }
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onOpen),
+    ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).cinemaPosterBounds("$slot:${title.key}").clip(RoundedCornerShape(16.dp))) {
             CinemaArt(tree, title, resolver, wide = false)
         }

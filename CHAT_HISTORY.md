@@ -1,3 +1,7 @@
+## 2026-12-08 — Production accessibility and fixture results
+
+CI #461 (`48015749474`) confirmed all three shards compile, offline playback passes and Android emulator startup is stable. Shard 1 passed 18/18 tests and its transient tint screenshot shows tint on Movies while Home remains committed. Shards 0 and 2 failed because production Cinema posters lacked semantic labels that tests and accessibility users need; one series test also exercised `LocalLibraryContent` while asking for Cinema Shows navigation. Added title/year/type/episode semantics, deterministic catalogue readiness, and migrated series selection/playback verification to production Cinema. Search has not yet reached its scroll geometry assertions; poster selection/return still needs CI proof.
+
 ## 2026-12-08 — Repair the preference snapshot compile failure
 
 CI #460 passed workflow planning and source/JVM/schema checks, then caught an `Any?` class-literal compile error in the new SharedPreferences snapshot helper across all three shards and offline playback before tests ran. The playback emulator did boot successfully. The helper now checks values non-null before capturing; a source test locks the condition in. No UI test or APK came from #460’s failed shard. Push the exact correction and rerun.

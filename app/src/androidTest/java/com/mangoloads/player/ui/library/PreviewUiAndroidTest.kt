@@ -78,7 +78,12 @@ class PreviewUiAndroidTest {
     ) as PreviewTestActivity
 
     /** Compose the real MainActivity catalogue route with only owned local fixtures. */
-    private fun setProductionCinema(activity: PreviewTestActivity, treeId: String, files: List<DiscoveredLocalMedia>) {
+    private fun setProductionCinema(
+        activity: PreviewTestActivity,
+        treeId: String,
+        files: List<DiscoveredLocalMedia>,
+        onPlay: (DiscoveredLocalMedia) -> Unit = {},
+    ) {
         val tree = "content://$treeId/tree/library"
         val model = LibraryViewModel(
             context.applicationContext as android.app.Application,
@@ -104,7 +109,12 @@ class PreviewUiAndroidTest {
                 isAppearanceLightNavigationBars = false
             }
             activity.setContent {
-                PlayerTheme { com.mangoloads.player.ui.cinema.Cinema(activityScopedModel) }
+                PlayerTheme {
+                    com.mangoloads.player.ui.cinema.Cinema(
+                        activityScopedModel,
+                        onSelectMediaToPlay = onPlay,
+                    )
+                }
             }
         }
         assertNotNull(
@@ -114,6 +124,17 @@ class PreviewUiAndroidTest {
         assertTrue("The seeded production Cinema route selects Home before interaction", awaitCondition(3_000) {
             hasSelectedSemanticsOnLabelOrParent("Home")
         })
+        val expectedTitleCount = LocalCatalogue.build(files).size
+        assertTrue("Production Cinema publishes the complete seeded catalogue before interaction; " +
+            "folder=${model.folder.value.folder?.tree}, session=${model.session.state.value.tree}, " +
+            "loading=${model.session.state.value.isLoading}, titles=${model.catalogue.value.titles.size}, " +
+            "expected=$expectedTitleCount", awaitCondition(5_000) {
+                model.folder.value.folder?.tree == tree &&
+                    model.session.state.value.tree == tree &&
+                    !model.session.state.value.isLoading &&
+                    model.catalogue.value.tree == tree &&
+                    model.catalogue.value.titles.size == expectedTitleCount
+            })
     }
 
     @Test(timeout = 20_000)
@@ -1291,7 +1312,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 35_000) fun legacyLocalLibrarySeriesDetailsPlaySelectedEpisode() {
+    @Test(timeout = 35_000) fun productionCinemaSeriesDetailsPlaySelectedEpisode() {
         val activity = launch()
         val files = listOf(
             DiscoveredLocalMedia("episode-s2e1", "North.Star.S02E01.mkv", LocalMediaKind.VIDEO),
@@ -1300,19 +1321,7 @@ class PreviewUiAndroidTest {
         )
         val played = AtomicReference<DiscoveredLocalMedia?>()
         try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        LocalLibraryContent(
-                            LocalFolder("synthetic-tree", "Synthetic local folder"),
-                            LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
-                            CatalogueSnapshot("synthetic-tree", LocalCatalogue.build(files)),
-                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = { played.set(it) },
-                        )
-                    }
-                }
-            }
+            setProductionCinema(activity, "synthetic-series-details", files) { played.set(it) }
             clickLastClickableLabel("Shows")
             assertTrue("Shows destination is selected", awaitCondition(3_000) {
                 hasSelectedSemanticsOnLabelOrParent("Shows")
@@ -1700,7 +1709,7 @@ class PreviewUiAndroidTest {
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Film")
             }))
-            assertTrue("Search results are populated before scrolling", awaitCondition(5_000) {
+            assertTrue("Search results are populated before scrolling; ${activeWindowSummary()}", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
             })
             // Search opens with the keyboard focused; dismiss it so the scroll fixture uses

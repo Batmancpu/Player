@@ -1,5 +1,9 @@
 # UI reference fidelity — live progress ledger
 
+## 2026-12-08 — CI #461 surfaced semantic route-test defects
+
+CI #461 (`48015749474`, source `4c4732f`) passed production/test compilation, source/JVM/Room validation, isolated airplane-mode playback, and shard 1 (18/18 Android tests). The G08 screenshot `16147713813` was inspected: Movies has transient tint while Home remains committed. Shards 0 and 2 found missing poster identity semantics in real Cinema, which made visible movie/search/detail items unqueryable by accessibility and by tests; one Shows journey still used the legacy interface. Added semantic title/year/type/series-count labels, a catalogue-ready barrier in the reusable fixture, and moved that journey to Cinema. The G21 trace at rest is itemOffset=98/baseline=98, restRootY=122, anchorRootY=122, statusInset=24; results were not found, so no scroll geometry was measured. N02 failed at target discovery and has no transition result. Focused regression and complete CI pending; no artifact/batch acceptance.
+
 ## 2026-12-08 — CI #460 preference snapshot compile failure
 
 CI #460 (`48014439340`) materialized the expected jobs; native preparation and verify/JVM/schema/source checks passed. All three instrumentation shards and isolated offline playback failed during Android-test compilation at `SharedPreferencesSnapshot.kt:25:84` because a value from `SharedPreferences.all` has nullable type `Any?` and was used in `value::class`. The playback emulator booted successfully; the failure preceded instrumentation execution and was not an emulator failure. The helper now requires non-null values when copying its map, and a source contract guards that narrowing. No instrumentation assertions or screenshots ran on the failed shard. Local source suite 87/87, Python compilation, shell syntax, YAML and diff checks pass. Commit the correction, rerun CI, then inspect G21/G08/N02/V06 evidence. No APK or batch acceptance yet.

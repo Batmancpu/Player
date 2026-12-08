@@ -1,3 +1,10 @@
+## 2026-12-08 — CI #461 production poster semantics and fixture migration (open)
+
+- Run `48015749474`, source `4c4732f`; native/source/JVM/Room/offline playback passed. Instrumentation shard 1 passed 18/18 tests including G08; shards 0 and 2 reached test completion with four UI assertion failures and no emulator disconnect.
+- Exact failures: `productionCinemaNavigationUsesVisibleDestinationsAndKeepsSelectionState` could not find movie cards; `searchFieldFloatsOverResultsAndReturnsWithReverseScroll` could not find results before measuring; `detailsReturnToTheSameScrolledPosterAndShelfPosition` could not discover the selected card; `legacyLocalLibrarySeriesDetailsPlaySelectedEpisode` asked a legacy screen for a Cinema Shows destination.
+- Production `Poster` had no semantic title/year/type label. The relevant tests and assistive technology therefore lacked a stable card identity even though cards were rendered. The series test was validating production functionality through the wrong composable.
+- Fix: add merged button semantics to the actual Cinema poster; wait until the seeded model's session and catalogue tree/title count are ready; test the series route, details and selected episode in Cinema. Re-run focused Android coverage then complete CI. G21's initial trace had restRootY=122 and statusInset=24 but did not reach the scroll assertion; no Search geometry defect is confirmed.
+
 ## 2026-12-08 — CI #460 caught nullable preference snapshot value (open)
 
 - Run `48014439340`; native and source/JVM/schema verification passed. All three instrumentation shards and isolated playback failed during Android-test Kotlin compilation before device execution at `SharedPreferencesSnapshot.kt:25:84`: nullable `Any?` cannot be used in `value::class`. The playback emulator booted successfully, so this is not an emulator failure.
