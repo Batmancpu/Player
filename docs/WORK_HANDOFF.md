@@ -10,7 +10,7 @@ CI 445 (`47987997615`) and CI 446 (`47995065814`) both fail only in Android shar
 
 The source-only snapshotFlow fix in `33ad3f0` did not change the result. Therefore missed state observation is not a sufficient root cause. The specific transform/viewport/clip error remains unproven. A diagnostic follow-up now records, on a single test run, raw `LazyListItemInfo.offset`, resting root top, LazyColumn root/window top, anchor root/window top, requested overlay x/y, actual overlay root/window position, overlay size, and status-bar inset. The Android CI logcat filter includes the debug-only `G21Search` tag and uploads it in the shard artifact. Do not alter the assertion; use the trace before another geometry correction.
 
-CI 447 (`47996481064`) is running on the previous source and was triggered by doc recovery. Diagnostic source/workflow commit is being prepared from current main `52c3f4aa970ad550c2c499d6191a7bd2d7703b65`.
+ARM64 run 32 (`47997440489`) failed at `:app:compileDevelopmentKotlin`: unresolved `BuildConfig` at `Cinema.kt` lines 77, 312 and 616, because AGP 9.3 has generation disabled by default. Android CI #448 (`47997440632`) uses the same diagnostic source and must be checked for its terminal result; it cannot produce the trace if compilation fails. Current local correction explicitly enables `buildFeatures.buildConfig`.
 
 ### Verification snapshot
 
@@ -19,7 +19,7 @@ CI 447 (`47996481064`) is running on the previous source and was triggered by do
 - Local Python: 79/79; `py_compile` and `git diff --check` pass. No local Gradle or Android SDK.
 - Latest signed release checked via GitHub API: v0.1.432. Two original recordings remain inaccessible; Reno10 optics, performance, thermal/battery and device acceptance are pending.
 
-**Exact next action:** finish and commit coordinate diagnostics, then inspect the CI trace. Fix the actual root/window mapping or clipping cause and keep the G21 test. Continue independent acceptance requirements after recording the cause.
+**Exact next action:** update local `main` from GitHub if it advanced, commit the BuildConfig fix with all required records, and trigger a fresh ARM64/Android run. Inspect its full G21Search log and screenshots. Use measured item/list/overlay/inset coordinates to establish whether placement, coordinate-space conversion or clipping is wrong; retain the assertion. Continue independent requirements while the run proceeds. Current G21 diagnostic state is not yet verified. The local Gradle/SDK are unavailable.
 
 ## Historical separate UI-fidelity Work handoff (superseded above)
 

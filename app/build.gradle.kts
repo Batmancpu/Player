@@ -121,6 +121,9 @@ android {
     }
 
     buildFeatures {
+        // AGP 9 no longer generates BuildConfig unless explicitly requested.
+        // Keep it for debug-only G21 layout tracing in Android CI.
+        buildConfig = true
         compose = true
     }
 

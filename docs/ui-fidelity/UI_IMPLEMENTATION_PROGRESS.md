@@ -1,13 +1,13 @@
 # UI reference fidelity — live progress ledger
 
-2026-12-08: source `33ad3f08eb4423a3da7419bd11a069f039070f95` follows the user's `ff6609c` checkpoint; docs/history recovery is `52c3f4aa970ad550c2c499d6191a7bd2d7703b65`. Complete Development Log history has been restored without rewriting history. CI 445 and 446 (`47987997615`, `47995065814`) both fail the G21 float assertion. Inspected artifacts `16134579254` and `16138223831`: cards move, lens disappears, semantics remain at y=148. snapshotFlow did not fix it. Coordinate instrumentation is being added; CI 447 (`47996481064`) runs the source before that diagnostic. ARM64 run 31 (`47995065562`) succeeded. Latest signed release: v0.1.432. Local Gradle/Android SDK and Reno10 remain unavailable.
+2026-12-08 current checkpoint: `b13ccebdfc148bc8488c4ba4cc9ebf4822fe95dc`. Coordinate diagnostics in `Cinema.kt` did not reach Android tests: ARM64 run 32 (`47997440489`) failed compilation because AGP 9.3 has `BuildConfig` generation disabled unless `buildFeatures.buildConfig=true`; the unresolved symbol occurred at three `BuildConfig.DEBUG` guards. The Android CI #448 run (`47997440632`) was still running when diagnosed and uses the same source, so expect the same compile failure; inspect final status/logs. Corrected `app/build.gradle.kts` to enable generated BuildConfig. This is diagnostic infrastructure only; G21 root cause remains unknown and no overlay geometry correction is justified. Next commit this fix with the updated records, then inspect fresh CI's G21Search logcat and screenshots before changing coordinates. Do not stop independent Batch 1/2/3 work while the G21 CI runs.
 
 | Batch | Status | Resume action |
 |---|---|---|
 | Baseline P01–P03 | IN PROGRESS | P01 baseline verified at `169bee46e8e4eaffbfbc9ae3203a2626c47f8efd`; P02 four originals inspected, two unavailable; P03 source inventory underway. |
-| 1 G01–G28 | IN PROGRESS | Prior G27/G18/G08 checkpoints retain their CI evidence. G21 source is committed at `3342dcf`/`2a2699c`; an externally rendered overlay samples the route backdrop behind a transparent list anchor. CI 445 (`47987997615`) failed in shard 2: `resting=148 floating=148`; artifact `16134579254` confirms the lens is absent after scroll although cards moved, while accessibility bounds stay stale. Source commit `33ad3f0` switches from composition/key sampling to `snapshotFlow` for `LazyListItemInfo.offset`. CI 446 (`47995065814`) is in progress; ARM64 run 31 (`47995065562`) succeeded. Python 79/79, py_compile and diff checks pass. G21 runtime coordinate cause and rendered/reverse/keyboard evidence remain pending. |
-| 2 N01–N10 | UNVERIFIED | Map routing/loading and inspect existing transitions; implement only remaining discrepancies. |
-| 3 V01–V17/F01–F08 | UNVERIFIED | Full inventory and visual/functional work, integrated verification. |
+| 1 G01–G28 | IN PROGRESS | G21 trace is instrumented but unverified; next get actual raw list item offset, list root/window origin, anchor/overlay root/window positions and status inset from CI. Previous #445/446 artifacts show moved results and absent lens with stale y=148 semantics; snapshotFlow alone was insufficient. |
+| 2 N01–N10 | UNVERIFIED | Map routing/loading and inspect existing transitions; implement remaining discrepancies. |
+| 3 V01–V17/F01–F08 | UNVERIFIED | Continue full inventory and visual/functional implementation. |
 
 ### 2026-12-07 — Baseline and first Batch 1 implementation checkpoint
 
