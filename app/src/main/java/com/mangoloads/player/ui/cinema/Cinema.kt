@@ -21,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +51,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +93,22 @@ private data class CinemaRoute(
 )
 
 private data class PosterLink(val key: String, val source: CinemaRoute, val title: String)
+private class SearchFieldAnchor {
+    var x by mutableIntStateOf(0)
+    var y by mutableIntStateOf(0)
+    var width by mutableIntStateOf(0)
+    var height by mutableIntStateOf(0)
+    var floating by mutableFloatStateOf(0f)
+
+    fun update(position: Offset, size: IntSize, restTop: Int, topInset: Int) {
+        x = position.x.toInt()
+        y = position.y.toInt()
+        width = size.width
+        height = size.height
+        val travel = (restTop - topInset).coerceAtLeast(1)
+        floating = ((restTop - y).toFloat() / travel).coerceIn(0f, 1f)
+    }
+}
 private val LocalPosterBounds = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
 
 @Composable
@@ -146,7 +171,7 @@ internal fun Cinema(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun CinemaLibrary(
     tree: String,
@@ -185,6 +210,9 @@ internal fun CinemaLibrary(
     val ime = imeHeight > 0
     var recentSearches by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     var genre by rememberSaveable(tree) { mutableStateOf<String?>(null) }
+    val searchFieldAnchor = remember { SearchFieldAnchor() }
+    var searchRestingTop by remember { mutableIntStateOf(-1) }
+    var searchRestingWidth by remember { mutableIntStateOf(-1) }
     var history by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
         if (tab == CinemaTab.SEARCH) {
@@ -391,10 +419,25 @@ internal fun CinemaLibrary(
                                                 ProfileButton(profile) { settings = true }
                                             }
                                         }
-                                        if (tab == CinemaTab.SEARCH) item {
-                                            Column(Modifier.padding(horizontal = 18.dp)) {
-                                                CinemaSearchField(query, { query = it; genre = null }, "Search your library")
-                                                genre?.let { category -> TextButton(onClick = { genre = null }) { Text("$category ×") } }
+                                        if (tab == CinemaTab.SEARCH) {
+                                            stickyHeader(key = "search-field-anchor") {
+                                                SearchFieldAnchorContent { position, size, topInset ->
+                                                    if (searchRestingTop < 0 || searchRestingWidth != size.width) {
+                                                        searchRestingTop = position.y.toInt()
+                                                        searchRestingWidth = size.width
+                                                    }
+                                                    searchFieldAnchor.update(
+                                                        position,
+                                                        size,
+                                                        searchRestingTop.takeIf { it >= 0 } ?: position.y.toInt(),
+                                                        topInset,
+                                                    )
+                                                }
+                                            }
+                                            if (genre != null) item {
+                                                Row(Modifier.padding(horizontal = 18.dp)) {
+                                                    TextButton(onClick = { genre = null }) { Text("$genre ×") }
+                                                }
                                             }
                                         }
                                         if (tab == CinemaTab.SEARCH && query.isBlank() && genre == null) {
@@ -505,6 +548,25 @@ internal fun CinemaLibrary(
                     else browseScroll.firstVisibleItemScrollOffset / (if (tab == CinemaTab.HOME) 120f else 72f)
                 }, Ink, Modifier.align(Alignment.TopCenter))
             }
+            if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
+                val anchor = searchFieldAnchor
+                Box(
+                    Modifier.layout { measurable, _ ->
+                        val width = anchor.width
+                        val height = anchor.height
+                        val placeable = measurable.measure(Constraints.fixed(width, height))
+                        layout(width, height) { placeable.place(anchor.x, anchor.y) }
+                    }.zIndex(2f),
+                ) {
+                    CinemaSearchField(
+                        query,
+                        { query = it; genre = null },
+                        "Search your library",
+                        source = backdrop,
+                        floating = { anchor.floating },
+                    )
+                }
+            }
             if (!ime && !settings && !showFiles) {
                 CinemaDock(
                     selected = tab.ordinal,
@@ -532,7 +594,26 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<Loc
 }
 
 @Composable
-private fun CinemaSearchField(value: String, onChange: (String) -> Unit, hint: String) {
+private fun SearchFieldAnchorContent(onPositioned: (Offset, IntSize, Int) -> Unit) {
+    val density = LocalDensity.current
+    val topInset = WindowInsets.statusBars.getTop(density)
+    Box(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp).height(56.dp)
+            .onGloballyPositioned { coordinates: LayoutCoordinates ->
+                onPositioned(coordinates.positionInRoot(), coordinates.size, topInset)
+            },
+    )
+}
+
+@Composable
+private fun CinemaSearchField(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    source: Backdrop,
+    floating: () -> Float,
+) {
+    val shape = Capsule
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -540,11 +621,11 @@ private fun CinemaSearchField(value: String, onChange: (String) -> Unit, hint: S
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
         cursorBrush = SolidColor(Color.White),
-        modifier = Modifier.fillMaxWidth().semantics { testTag = hint },
+        modifier = Modifier.fillMaxWidth().height(56.dp).semantics { testTag = hint },
         decorationBox = { input ->
             Row(
-                Modifier.fillMaxWidth().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
-                    .lightweightLiquidGlass(Capsule, Panel).padding(start = 16.dp, end = 6.dp),
+                Modifier.fillMaxSize().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
+                    .searchFieldMaterial(shape, source, floating, Panel).padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -750,7 +831,7 @@ private fun TitlePage(
         if (showLookup) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Search sends this title to Cinemeta.", color = Muted)
-                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up")
+                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop(), 0f)
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
                     onClick = {

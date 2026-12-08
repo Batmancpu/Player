@@ -165,3 +165,58 @@ internal fun Modifier.liquidSurface(
         onDrawSurface = { drawRect(fill) },
     )
 }
+
+/**
+ * Search's pinned field transitions from an opaque resting capsule to a live,
+ * spatially sampled surface. Its source must be recorded behind the field.
+ */
+@Composable
+internal fun Modifier.searchFieldMaterial(
+    shape: CornerBasedShape,
+    source: Backdrop,
+    floating: () -> Float,
+    fallbackColor: Color,
+): Modifier {
+    if (!LocalLiquidGlassEnabled.current || !isGlassSupported() || LocalReduceDynamicBlur.current) {
+        return background(fallbackColor, shape)
+    }
+    if (source === emptyBackdrop()) {
+        return liquidSurface(shape, source, Color(0x262E2E34), refract = false)
+    }
+    val appearance = LocalPlayerAppearance.current
+    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR]
+    val refraction = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
+    val width = appearance[GlassAdjustment.WIDTH] * appearance.lensScale
+    return drawBackdrop(
+        backdrop = source,
+        shape = { shape },
+        effects = {
+            val progress = floating().coerceIn(0f, 1f)
+            if (progress > 0f) {
+                colorControls(saturation = 1f + .12f * progress)
+                if (blurScale > 0f) blur(9.dp.toPx() * blurScale * progress)
+                if (width > 0f && refraction > 0f) lens(
+                    refractionHeight = (10.dp.toPx() * width * progress).coerceAtMost(size.minDimension * .2f),
+                    refractionAmount = 8.dp.toPx() * refraction * progress,
+                    depthEffect = appearance.depth,
+                )
+            }
+        },
+        highlight = {
+            val progress = floating().coerceIn(0f, 1f)
+            EngineHighlight.Default.copy(
+                width = .6.dp,
+                alpha = ((.18f + .34f * progress) * appearance[GlassAdjustment.RIM]).coerceIn(0f, 1f),
+                style = EngineHighlightStyle.Default(angle = 90f, falloff = 3f),
+            )
+        },
+        shadow = { Shadow.Default.copy(alpha = .12f * floating().coerceIn(0f, 1f)) },
+        onDrawSurface = {
+            drawRect(androidx.compose.ui.graphics.lerp(
+                fallbackColor,
+                Color.White.copy(alpha = .17f),
+                floating().coerceIn(0f, 1f),
+            ))
+        },
+    )
+}

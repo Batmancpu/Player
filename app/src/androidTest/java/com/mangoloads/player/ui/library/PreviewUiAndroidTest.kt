@@ -1552,4 +1552,72 @@ class PreviewUiAndroidTest {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
+
+    @Test(timeout = 45_000) fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll() {
+        val activity = launch()
+        val files = (1..20).map { index ->
+            DiscoveredLocalMedia("search-$index", "Film $index 2024.mp4", LocalMediaKind.VIDEO)
+        }
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalLibraryContent(
+                            LocalFolder("synthetic-search", "Synthetic local folder"),
+                            LibrarySessionState(tree = "synthetic-search", media = files, hasCompletedScan = true),
+                            CatalogueSnapshot("synthetic-search", LocalCatalogue.build(files)),
+                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            clickLastClickableLabel("Search")
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Film")
+            }))
+            assertTrue("Search results are populated before scrolling", awaitCondition(5_000) {
+                find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
+            })
+            val restingTop = Rect().also {
+                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
+            }.top
+            captureSyntheticScreenshot("search-resting")
+
+            for (attempt in 0 until 5) {
+                if (awaitCondition(450) {
+                    Rect().also {
+                        awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
+                    }.top < restingTop - 12
+                }) break
+                assertTrue("Search results accept vertical scrolling", swipeLargestVerticalCatalogue(upward = true))
+            }
+            val floatingTop = Rect().also {
+                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
+            }.top
+            assertTrue("The live Search field follows its sticky content anchor upward", floatingTop < restingTop - 12)
+            assertTrue("The pinned field remains in the visible app viewport", floatingTop >= activeScreenBounds().top)
+            captureSyntheticScreenshot("search-floating")
+
+            for (attempt in 0 until 5) {
+                if (awaitCondition(450) {
+                    Rect().also {
+                        awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
+                    }.top >= restingTop - 8
+                }) break
+                assertTrue("Search field accepts reverse scrolling", swipeLargestVerticalCatalogue(upward = false))
+            }
+            val returned = Rect().also {
+                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
+            }
+            assertTrue("Reverse scroll returns the Search field to its resting position", returned.top >= restingTop - 8)
+            assertTrue("Reverse scroll preserves the query", awaitNode {
+                it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Film"
+            } != null)
+            captureSyntheticScreenshot("search-restored")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
 }
