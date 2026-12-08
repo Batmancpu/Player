@@ -60,6 +60,7 @@ import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -117,6 +118,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.res.stringResource
+import com.mangoloads.player.R
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -1291,6 +1297,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                 ) {
                     scope.tabs.forEachIndexed { tabIndex, tab ->
                         val isSelected = tab.key == selectedTabKey
+                        val selectionState = stringResource(if (isSelected) R.string.nav_item_selected else R.string.nav_item_not_selected)
                         val tabCoverage = remember(tabIndex) {
                             {
                                 // Tanpa tab terpilih (mis. Search, tab standalone) pill
@@ -1371,14 +1378,19 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 .weight(1f)
                                 .skipToLookaheadSize()
                                 .clip(shapes.tabShape)
-                                .clickable(
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
                                     onClick = tab.onClick,
                                     indication = tab.indication?.invoke(),
                                     interactionSource = remember { MutableInteractionSource() }
                                 )
                                 .semantics(mergeDescendants = true) {
-                                    role = Role.Tab
-                                    selected = isSelected
+                                    // Expose the actual selectable control, not its independently
+                                    // animated glyph/text descendants, to accessibility and UI tests.
+                                    stateDescription = selectionState
+                                    testTagsAsResourceId = true
+                                    testTag = "player-dock-tab-${tab.key}"
                                 }
                                 .padding(sizes.tabExpandedContentPadding)
                         )

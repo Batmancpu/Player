@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CINEMA = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text(encoding="utf-8")
 MAIN_ACTIVITY = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text(encoding="utf-8")
 DOCK = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text(encoding="utf-8")
+FLOATING = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar/FloatingTabBar.kt").read_text(encoding="utf-8")
 ANDROID_TEST = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text(encoding="utf-8")
 
 
@@ -42,17 +43,30 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("focusOnMount = true", CINEMA)
         self.assertIn("Modifier.focusRequester(focusRequester)", CINEMA)
         search = ANDROID_TEST.split("fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll()", 1)[1].split("@Test", 1)[0]
-        self.assertIn("WindowInsetsControllerCompat(activity.window, activity.window.decorView)", search)
-        self.assertIn(".hide(WindowInsetsCompat.Type.ime())", search)
-        self.assertIn("ViewCompat.getRootWindowInsets(activity.window.decorView)", search)
-        self.assertIn("?.isVisible(WindowInsetsCompat.Type.ime()) == false", search)
-        self.assertIn('hasSelectedSemanticsOnLabelOrParent("Search")', search)
+        dismiss = ANDROID_TEST.split("private fun dismissKeyboard(", 1)[1].split("private fun hasSelectedSemanticsOnLabelOrParent", 1)[0]
+        self.assertIn("WindowInsetsControllerCompat(activity.window, activity.window.decorView)", dismiss)
+        self.assertIn(".hide(WindowInsetsCompat.Type.ime())", dismiss)
+        self.assertIn("ViewCompat.getRootWindowInsets(activity.window.decorView)", dismiss)
+        self.assertIn("?.isVisible(WindowInsetsCompat.Type.ime()) == false", dismiss)
+        self.assertIn("dismissKeyboard(activity)", search)
+        self.assertIn("hasCommittedDockSelection(3)", search)
         self.assertNotIn("focusedInput.windowToken", search)
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
 
     def test_collapsed_dock_preserves_selected_destination_semantics(self):
         self.assertIn("val isSelected = index == selected", DOCK)
         self.assertIn("this.selected = isSelected", DOCK)
+
+    def test_dock_controls_expose_actual_selection_and_stable_ids(self):
+        self.assertIn(".selectable(", FLOATING)
+        self.assertIn("selected = isSelected", FLOATING)
+        self.assertIn('testTag = "player-dock-tab-${tab.key}"', FLOATING)
+        self.assertIn('testTag = "player-dock-tab-$index"', DOCK)
+        for source in (FLOATING, DOCK):
+            self.assertIn("testTagsAsResourceId = true", source)
+            self.assertIn("stateDescription = selectionState", source)
+        self.assertIn("selectedTabs.size == 1", ANDROID_TEST)
+        self.assertIn("viewIdResourceName == dockTabId(index)", ANDROID_TEST)
 
     def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
         self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)

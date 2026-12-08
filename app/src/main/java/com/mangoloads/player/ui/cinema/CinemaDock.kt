@@ -21,6 +21,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.res.stringResource
+import com.mangoloads.player.R
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
@@ -84,6 +89,7 @@ internal fun CinemaDock(
                 val endpoint = if (home) 40.dp else width - 40.dp
                 val label = if (home) "Home" else "Search"
                 val isSelected = index == selected
+                val selectionState = stringResource(if (isSelected) R.string.nav_item_selected else R.string.nav_item_not_selected)
                 IconButton(
                     onClick = { onSelected(index) },
                     enabled = !railInteractive,
@@ -102,6 +108,9 @@ internal fun CinemaDock(
                             if (railInteractive) hideFromAccessibility() else {
                                 contentDescription = label
                                 this.selected = isSelected
+                                stateDescription = selectionState
+                                testTagsAsResourceId = true
+                                testTag = "player-dock-tab-$index"
                             }
                         },
                 ) {

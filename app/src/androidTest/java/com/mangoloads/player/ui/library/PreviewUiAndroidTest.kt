@@ -125,7 +125,7 @@ class PreviewUiAndroidTest {
             awaitNode { it.paneTitle?.toString() == "Library" },
         )
         assertTrue("The seeded production Cinema route selects Home before interaction", awaitCondition(3_000) {
-            hasSelectedSemanticsOnLabelOrParent("Home")
+            hasCommittedDockSelection(0)
         })
         val expectedTitleCount = LocalCatalogue.build(files).size
         assertTrue("Production Cinema publishes the complete seeded catalogue before interaction; " +
@@ -508,9 +508,10 @@ class PreviewUiAndroidTest {
             val label = node.text?.toString()?.take(80)
             val description = node.contentDescription?.toString()?.take(80)
             val pane = node.paneTitle?.toString()?.take(80)
-            if (!label.isNullOrBlank() || !description.isNullOrBlank() || !pane.isNullOrBlank() || node.isScrollable) {
+            if (!label.isNullOrBlank() || !description.isNullOrBlank() || !pane.isNullOrBlank() || node.isScrollable ||
+                node.isClickable || node.viewIdResourceName != null || node.stateDescription != null) {
                 val bounds = Rect().also(node::getBoundsInScreen)
-                entries += "${node.className}[text=$label, description=$description, pane=$pane, bounds=$bounds, selected=${node.isSelected}, checkable=${node.isCheckable}, checked=${node.isChecked}, state=${node.stateDescription}, scrollable=${node.isScrollable}]"
+                entries += "${node.className}[text=$label, description=$description, pane=$pane, id=${node.viewIdResourceName}, clickable=${node.isClickable}, visible=${node.isVisibleToUser}, bounds=$bounds, selected=${node.isSelected}, checkable=${node.isCheckable}, checked=${node.isChecked}, state=${node.stateDescription}, scrollable=${node.isScrollable}]"
             }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
@@ -550,6 +551,44 @@ class PreviewUiAndroidTest {
         }
         shell("mkdir -p /sdcard/Download/player-preview-screens")
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
+    }
+
+    private fun dockTabId(index: Int) = "player-dock-tab-$index"
+
+    private fun visibleDockTabs(): List<AccessibilityNodeInfo> = findAll {
+        it.viewIdResourceName?.startsWith("player-dock-tab-") == true &&
+            it.isVisibleToUser && it.isEnabled && it.isClickable
+    }
+
+    private fun hasCommittedDockSelection(index: Int): Boolean {
+        val selectedState = context.getString(com.mangoloads.player.R.string.nav_item_selected)
+        val selectedTabs = visibleDockTabs().filter {
+            it.refresh() && (it.isSelected || it.stateDescription?.toString() == selectedState)
+        }
+        return selectedTabs.size == 1 && selectedTabs.single().viewIdResourceName == dockTabId(index)
+    }
+
+    private fun clickDockTab(index: Int) {
+        assertTrue("The visible selectable dock tab $index accepts click; ${activeWindowSummary()}", awaitCondition(5_000) {
+            visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) }
+                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        })
+    }
+
+    private fun dismissKeyboard(activity: PreviewTestActivity) {
+        // Hide only the IME. Back can also navigate away from Search.
+        instrumentation.runOnMainSync {
+            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        assertTrue("The activity window reports that the IME is hidden", awaitCondition(5_000) {
+            var imeHidden = false
+            instrumentation.runOnMainSync {
+                imeHidden = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+            }
+            imeHidden
+        })
     }
 
     private fun hasSelectedSemanticsOnLabelOrParent(value: String): Boolean {
@@ -1343,9 +1382,9 @@ class PreviewUiAndroidTest {
         val played = AtomicReference<DiscoveredLocalMedia?>()
         try {
             setProductionCinema(activity, "synthetic-series-details", files) { played.set(it) }
-            clickLastClickableLabel("Shows")
-            assertTrue("Shows destination is selected", awaitCondition(3_000) {
-                hasSelectedSemanticsOnLabelOrParent("Shows")
+            clickDockTab(2)
+            assertTrue("Shows destination is selected", awaitCondition(5_000) {
+                hasCommittedDockSelection(2)
             })
             clickTitleCard("North Star")
             text("Season 1 ▾")
@@ -1696,25 +1735,28 @@ class PreviewUiAndroidTest {
         )
         try {
             setProductionCinema(activity, "synthetic-production-navigation", files)
-            assertTrue("Home starts selected", hasSelectedSemanticsOnLabelOrParent("Home"))
-            clickLastClickableLabel("Movies")
+            assertTrue("Home starts selected", awaitCondition(5_000) { hasCommittedDockSelection(0) })
+            clickDockTab(1)
             assertTrue("Movies shows the movie and excludes the series", awaitCondition(3_000) {
                 find { it.contentDescription?.toString()?.startsWith("Aurora,") == true } != null &&
                     find { it.contentDescription?.toString()?.startsWith("North Star,") == true } == null
             })
-            assertTrue("Movies selection is committed", hasSelectedSemanticsOnLabelOrParent("Movies"))
+            assertTrue("Movies selection is committed", awaitCondition(5_000) { hasCommittedDockSelection(1) })
 
-            clickLastClickableLabel("Shows")
+            clickDockTab(2)
             assertTrue("Shows exposes the indexed series", awaitCondition(3_000) {
                 find { it.contentDescription?.toString()?.startsWith("North Star,") == true } != null
             })
-            assertTrue("Shows selection is committed", hasSelectedSemanticsOnLabelOrParent("Shows"))
+            assertTrue("Shows selection is committed", awaitCondition(5_000) { hasCommittedDockSelection(2) })
 
-            clickLastClickableLabel("Search")
+            clickDockTab(3)
             assertTrue("Search focuses its accessible field", awaitCondition(3_000) {
                 find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
             })
-            assertTrue("Search selection is committed", hasSelectedSemanticsOnLabelOrParent("Search"))
+            // The production dock intentionally hides while the IME is visible.
+            dismissKeyboard(activity)
+            assertTrue("Search selection is committed after IME dismissal; ${activeWindowSummary()}",
+                awaitCondition(5_000) { hasCommittedDockSelection(3) })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1727,7 +1769,7 @@ class PreviewUiAndroidTest {
         }
         try {
             setProductionCinema(activity, "synthetic-search", files)
-            clickLastClickableLabel("Search")
+            clickDockTab(3)
             assertTrue("Production Search initially focuses its title field", awaitCondition(3_000) {
                 find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
             })
@@ -1738,27 +1780,10 @@ class PreviewUiAndroidTest {
             assertTrue("Search results are populated before scrolling; ${activeWindowSummary()}", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
             })
-            // Hide only the IME; Back is a navigation action too and must not return Home.
-            instrumentation.runOnMainSync {
-                WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                    .hide(WindowInsetsCompat.Type.ime())
-            }
-            assertTrue("The activity window reports that the IME is hidden", awaitCondition(5_000) {
-                var imeHidden = false
-                instrumentation.runOnMainSync {
-                    imeHidden = ViewCompat.getRootWindowInsets(activity.window.decorView)
-                        ?.isVisible(WindowInsetsCompat.Type.ime()) == false
-                }
-                imeHidden
-            })
+            dismissKeyboard(activity)
             val searchDockRestored = awaitCondition(5_000) {
-                val searchButton = findAll { it.contentDescription?.toString() == "Search" }.any { node ->
-                    var action: AccessibilityNodeInfo? = node
-                    while (action != null && !action.isClickable) action = action.parent
-                    action != null
-                }
-                find { it.className?.toString()?.contains("EditText") == true } != null && searchButton &&
-                    hasSelectedSemanticsOnLabelOrParent("Search")
+                find { it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Film" } != null &&
+                    hasCommittedDockSelection(3)
             }
             if (!searchDockRestored) captureSyntheticScreenshot("search-ime-dismissal-failed", settleMs = 0)
             assertTrue("Dismissing the keyboard keeps Search selected and restores its dock; ${activeWindowSummary()}",
@@ -1818,7 +1843,7 @@ class PreviewUiAndroidTest {
         }
         try {
             setProductionCinema(activity, "synthetic-navigation", files)
-            click(awaitNode { it.contentDescription?.toString() == "Movies" })
+            clickDockTab(1)
             val targetName = "Film 9"
             var target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
             for (attempt in 0 until 10) {
