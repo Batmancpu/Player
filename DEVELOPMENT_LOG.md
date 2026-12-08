@@ -1,7 +1,9 @@
-Warning: truncated output (original token count: 116657)
-Total output lines: 2528
+Warning: truncated output (original token count: 116857)
+Total output lines: 2530
 
 # Development log
+
+2026-12-08 — CI 441 (`47982489746`) on `58e2e733a89033dbc00f8818f4a2194bbdf0f15c` confirms the G08 test now passes after waiting for the pill spring to settle; shard 1 passed. The G21 test now scrolls after dismissing IME, but fails the floating-position assertion, so G21 is not verified. Shard 0 separately reports `playerOverlayFollowsTransportControllerVisibility`: Playback speed was absent during its 4-second lookup; investigate via retry before changing playback code. The next diagnostic test records the actual resting/floating field bounds and captures the post-scroll screen before asserting. Android app/JVM verification and offline playback passed. No new ARM64 workflow was triggered for this instrumentation-only change; the app source is unchanged from the successful ARM64 run 27.
 
 2026-12-08 — G21 Search overlay and material are on main at `3342dcf8371ca4fc147957661bdb92d1433eecbb`; Kotlin correction is on main at `2a2699c00081ee0334fdda9b01473d1c905c5382`. CI 439 (`47979761229`) failed compiling the earlier G21 commit. CI 440 (`47980608940`) compiled the corrected source and passed JVM/source checks and offline playback, but shard 1 failed a G08 tint-pixel assertion sampled during the selection spring and shard 2 failed G21 scroll setup because Search's IME reduced usable list space. The saved G08 capture shows Movies tinted and Home visually neutral after settling. The regression now dismisses the keyboard before testing Search scroll/reverse, and the G08 test waits 560 ms after drag to measure the stable destination. Python tests pass 79/79; py_compile and diff hygiene pass. ARM64 development APK run 27 (`47980608955`) succeeded and emitted an installable artifact; no signed release was initiated. CI 438 remains queued with zero jobs since 2026-12-07 19:29 UTC. Next: commit the two test fixes and handoff updates, poll fresh CI to success, then inspect Search captures. No Reno10/device performance evidence.
 
@@ -635,7 +637,108 @@ Implement one isolated Glass laboratory screen with a fixed local gradient/artwo
 - Validation: `bash -n scripts/generate-release-keystore.sh` passed in the authoring environment. The helper has **not** been run on the user's phone; no real keystore or certificate fingerprint exists yet.
 - Remaining user action: run the script in Termux, make at least one additional secure backup of the JKS and password, and add the four repository Actions secrets. The GitHub connector does not expose repository secret-write APIs, so this final settings operation must be done by the repository owner.
 - `applicationId` remains `com.batmancpu.player`; it is still provisional until the first signed APK is installed. Decide whether to retain it before that installation.
-- **Next engineering milestone after the signing setup is in place:** v…66657 tokens truncated…SelectedIndexedEpisode` initially opened a title from the Home shelf and its generic scroll/shell-swipe helper closed the details sheet before the Season 2 episode became visible. The failure dump shows the app back on Home and no sheet; it is an instrumentation navigation/scroll issue, not a media/playback exception. The test now selects Shows first, opens the unique card from the filtered grid, and scrolls only a modal list positioned below the sheet drag handle. It no longer performs an ambiguous fallback drag for this assertion. The production screen is unchanged. Python/Android verification is pending; no APK.
+- **Next engineering milestone after the signing setup is in place:** validate the folder picker on CPH2531, then implement the cancellable read-only recursive scanner bounded to the saved SAF tree. Do not jump to TMDB/database/player before scanner privacy and boundary tests.
+
+
+## 2026-11-14 — Corrected signing-helper shell escaping before device use
+- Post-commit review of `df9d62c2ea03fa9fb8da731fc33a9508a7028c94` found that the helper's shell line-continuation and printf escapes had been doubled while creating the GitHub blob.
+- This would have split the keytool command and printed literal escape sequences. It was caught before the helper was run; no keystore or password was created or exposed.
+- Replaced the helper with correct Bash line continuations and printf formats.
+- Added a CI step to run `bash -n scripts/generate-release-keystore.sh` on every build.
+- Validation: `bash -n` on the exact corrected source passed locally. GitHub Actions regression run pending.
+- The key remains a user-side operation on the OPPO phone through Termux; do not use the earlier script revision.
+
+
+## 2026-11-14 — Permanent signing key generated directly; Termux approach retired
+- The user rejected a Termux-based setup and explicitly asked the agent to create the key directly. A permanent JKS keystore was generated using `keytool` in the current session workspace.
+- Verified by reopening the JKS with `keytool -list -v`, confirming alias `player-release`, password, certificate and SHA-256 fingerprint.
+- Key parameters: RSA-2048, SHA256withRSA, 10,000-day validity. Public certificate SHA-256 fingerprint: `62:A0:97:B7:BE:7D:22:A9:88:3D:9E:09:01:5C:04:17:72:72:16:D7:3E:25:06:ED:F4:70:B2:4A:61:CD:AD:C0`.
+- Delivered private files separately in this conversation: `player-release.jks`, `PLAYER_RELEASE_KEYSTORE_BASE64.txt`, `PLAYER_RELEASE_CREDENTIALS.txt`, and the public `PLAYER_RELEASE_CERTIFICATE_FINGERPRINT.txt`. No keystore bytes, base64 or password were committed to GitHub.
+- User should save the JKS in at least two secure locations and store the password in Proton Pass. The four repository Actions secrets remain to be created manually because the GitHub connector has no repository-secret write action.
+- Explained that changing the Android applicationId later does not require a new signing key; it creates a distinct installed app. User wants branding/package cleanup deferred while the app's core functionality is built.
+- Removed the no-longer-needed Termux script and its CI syntax step from the repository. Earlier helper CI workflow run 28 (`43573474031`) passed; that check was for the now-retired script. The cleanup commit must be CI-verified independently.
+- Next: user downloads/backups the key, stores password in Proton Pass and creates the four GitHub repository secrets. Then trigger Android CI to verify Release APK signature. Continue the functional foundation; do not wait on branding or app-ID finalization.
+
+
+
+## 2026-11-14 — CI handoff after Termux removal
+- The first cleanup commit removed `scripts/generate-release-keystore.sh` before removing the workflow's syntax-check step. Its run (workflow run 29, ID `43574064538`) failed exactly at `bash -n scripts/generate-release-keystore.sh`: file not found. This was a sequencing error, not an Android/Kotlin failure.
+- The following focused workflow update removed the obsolete syntax-check step and completed successfully: run 30, ID `43574233803`, https://github.com/Batmancpu/Player/actions/runs/43574233803. Unit tests and CI-only debug APK assembly/artifact upload passed; Release signing was correctly skipped because repository secrets are not configured.
+- The later chat-history/handoff commit triggered run 31, ID `43574286284`; its status must be checked before proceeding.
+- The helper and Termux flow are fully removed. Do not reintroduce them.
+- Added `CHAT_HISTORY.md` as the cumulative chronological session record. Future agents must read and append to it, while keeping all credentials out of the log.
+
+
+## 2026-11-14 — Signing and handoff documentation CI verified through run 34
+- Corrected run-number references in the handoff docs. Actual CI run mapping: run 28 = `43573474031` (helper syntax passed); run 29 = `43574064538` (temporary missing-helper failure); run 30 = `43574233803` (workflow fix passed); run 31 = `43574286284` (chat-history handoff passed); run 32 = `43574384432` (agent/history corrections passed); run 33 = `43574452938` (mandatory chat-log handoff passed); run 34 = `43574546390` (historical signing context clarification passed).
+- Runs 30–34 completed successfully with JVM tests, debug APK assembly and artifact upload. Release assembly, signature verification and Release artifact upload were correctly skipped because the four repository secrets had not yet been configured.
+- The only failed run in this cleanup sequence was run 29, caused by the deleted Termux helper still being referenced for one intermediate commit. The stale workflow step was removed in run 30 and all subsequent runs passed.
+- Current main before this log update: `260adf70469f36f8dbed4a797c0899a5529e4aba`; latest verified workflow run 34: https://github.com/Batmancpu/Player/actions/runs/43574546390.
+- Permanent key is generated/verified and delivered. User-side outstanding tasks: save the JKS and backup, store its password in Proton Pass, add the four repository Actions secrets. No signed Release APK exists yet.
+- Exact next engineering task after secret setup is complete: validate the selected-folder provider on CPH2531, then implement a cancellable read-only recursive scanner and tests. Avoid branding/applicationId work until core app functionality is ready.
+
+## 2026-11-14 — Start of recursive scanner (pure traversal and JVM tests)
+- Starting main commit: 2f37020d8923f9f8e1d76c45270210cd7b25d5a3. Previous GitHub Actions run 35 (43574688992) passed.
+- Added a small sequential, cancellable, read-only traversal engine that takes an explicit selected-root containment validator and provider child-query function. It discovers common videos and subtitle sidecars by extension/MIME, skips hidden/unsupported entries and de-duplicates by document ID.
+- The engine deliberately propagates permission and provider errors rather than returning a partial scan that could be treated as authoritative by a future index.
+- Added JVM tests for nested discovery, duplicates, root containment, provider failure and cancellation.
+- This commit does not access Android storage yet; the next focused step is to wire a SAF DocumentsContract adapter and then expose scan results on the setup screen. No TMDB, playback engine or additional permission is introduced.
+- Verification: GitHub Actions CI is pending for this commit; target OPPO device testing has not occurred.
+
+## 2026-11-14 — User-approved six phone-verified phases and Obtainium release handoff
+
+- User requested that one-folder access and offline file discovery/filename parsing/Room persistence be merged into Phase 1 rather than separate milestones.
+- Adopted six deliverable phases recorded in docs/ROADMAP.md: (1) one-folder offline library; (2) TMDB identification and cached artwork; (3) cinematic real catalogue; (4) local video playback; (5) audio and subtitles; (6) polished Glass, QA and launch.
+- At the end of each phase: pass CI and signing checks; publish a distinct Release APK on GitHub Releases with changelog; user tests on OPPO CPH2531; record evidence and gate acceptance before next phase.
+- User intends to track released APK updates through Obtainium. Preserve existing permanent signing key and stable package identity and monotonically increase versionCode. Never use a debug APK as install/update channel.
+- The canonical instructions for a future ChatGPT Work agent are docs/WORK_HANDOFF.md and AGENTS.md; all product history remains in existing repo Markdown.
+- Checked main 95881e4 and CI #36 passed. GitHub Releases was empty; signed release steps were skipped because Actions signing secrets were not configured. No signed installable APK can be claimed now.
+- Next: implement Android SAF adapter + scanner list UI and build gate, then parser, Room, incremental reconciler. Add manual signed release publication workflow; user must configure four signing secrets before publishing.
+
+## 2026-11-14 — Connect scanner to actual Android local folder (phase 1 substep)
+- Base commit 6c1c616442b335d9d999dcb96608f7842702db2b. Added SafLocalMediaSource reading DocumentsContract immediate-child queries using the one persisted read-only tree URI and Android external-storage provider allowlist. No broad permissions, media reads/writes or network calls.
+- DocumentsContract.isChildDocument verifies each returned opaque ID remains inside the chosen root; unsupported/failed checks fail closed. The scanner itself handles deduplication, filtering and cancellation between queries.
+- FolderSetupScreen now exposes manual Scan, Cancel, counts and a basic display of up to 100 discovered video filenames; errors do not silently masquerade as successful empty scans. This is a phase 1 prototype, **not** a persisted Room library yet. Device provider support remains unverified.
+- Validation: CI pending; no release APK or OPPO handset test claimed. Next…61857 tokens truncated… and remaining player/catalogue completeness.
+
+### CI #282 — restore player-sheet palette import
+CI #282 (`46173207985`, source commit `bbbd88c`) stopped in Kotlin compilation before Android instrumentation. `PlayerTrackSelectionSheet.kt` still references `PlayerPalette.textPrimary` and `textSecondary`; the cleanup removed its import. Restored `com.mangoloads.player.ui.theme.PlayerPalette`. No production behavior change was needed beyond making the new sheet styles compile. Android instrumentation did not execute and no player screenshot artifact was produced for this attempt. Next: run local 23-test source suite and whitespace checks, push the correction, then inspect CI #283 and new screenshots. No installable APK.
+
+### CI #283 — RenderThread recursion while playback Glass was enabled
+CI #283 (`46173715046`, commit `836e057`) verified the restored `PlayerPalette` import at compile time, then `playerOverlayFollowsTransportControllerVisibility` crashed the Android 15 emulator. Logcat shows `SIGSEGV` in `libhwui.so` `computeTransformImpl`, 512 repeated frames, and a RenderThread stack overflow. The run ended at 8/57 instrumentation tests; its isolated subtitle/audio screenshots use the sheet's non-Glass fallback and are not evidence for the live player Glass appearance.
+
+The most likely source is the `LayerBackdrop` graphics layer enclosing the top/bottom Glass surfaces that read from that same layer, making source capture recursive. It also enclosed the Media3 AndroidView. Moved the capture modifier onto the AndroidView/video node alone so sibling Glass controls are outside the recording boundary. Added a source-contract check protecting this composition scope. This fix must be confirmed on CI #284; if the crash persists, stop capturing the SurfaceView and switch to a bounded still frame/local-artwork backdrop. Python/diff validation for this correction is pending. No installable APK or device-performance claim.
+
+## 2026-11-28 — CI #284 green; sample native video for player Glass
+- **Verified main state:** CI #284 (`46174644283`, `a434b6e`) passed the Android 15 integration job (57/57), JVM/unit/debug build, Room v1–v4 schemas and privacy checks. The H-036 `libhwui` recursive transform crash did not recur.
+- **Visual finding:** the synthetic player-controls screenshot remains black even though its fixture is generated as a blue 320×180 H.264 video and Media3's first-frame callback succeeds. Compose graphics-layer recording cannot see native SurfaceView pixels, so the capture does not prove live-video Glass sampling or broken handset playback.
+- **Implementation under test:** added `PlayerGlassSnapshot.kt`, which requests one quarter-resolution `PixelCopy` into app memory after a video frame and relevant player/control interaction while Glass controls are visible. It does not poll decoded frames; the still is released when controls hide and when the player screen disposes. Replaced the player's live LayerBackdrop source with this SnapshotBackdrop still, reassigned `PlayerView.player` in AndroidView updates so changing a target attaches the new player, and removed opaque black underfills from live Glass surfaces while preserving solid fallback surfaces when Glass is disabled. Added an instrumentation assertion that samples the copied still and checks the blue fixture channel; the existing player screenshot now exercises this path.
+- **Verification:** Python suite 24/24 and `git diff --check` pass locally. The workspace lacks a Gradle wrapper/executable and Android SDK; Kotlin compile/runtime remain pending CI #285. No installable APK, OPPO check or performance claim.
+- **Next exact action:** commit and push this source, test and context correction on `main`; inspect CI #285's compile, PixelCopy assertion, all Android tests, release-checker/build/schema/privacy jobs and new player screenshot. Fix failures before starting resume/playlist behavior.
+
+### CI #285 compile correction — Media3 surface accessor
+CI #285 (`46176999548`, commit `54fd6ad`) stopped during `compileDebugKotlin` because Media3 1.11.1 does not export `R.id.exo_surface`. No Android instrumentation ran, and its screenshot step therefore produced no player artifact. Upstream `androidx/media` confirms `PlayerView.videoSurfaceView` is public; both product and instrumentation code now use that accessor and cast to `SurfaceView`. The PixelCopy behavior remains unverified. Local Python suite stays 24/24 and `git diff --check` is rerun before the correction commit. Next: push the compile repair and context update on main, then inspect full CI #286. No APK.
+
+### CI #286 — native player-frame snapshot verified; episode navigation added
+CI #286 (`46177555799`, commit `7f92a34`) passed its Android 15 instrumentation job (57/57) and the complete unit/build/Room-schema/privacy job. The new PixelCopy test sampled the blue channel from the synthetic local video frame; this confirms the emulator capture path only and does not establish handset Glass appearance, cost, or frame rate. No signed APK was requested or produced.
+
+Added previous/next episode actions to the player transport only when the opened file is a recognized episode. Neighbor selection uses the already indexed local video names, case-insensitive series identity, season/episode/display-name ordering, and stable document-ID tie breaks; first/last episodes do not wrap, and movies/unrecognized files do not get episode controls. The actions reopen the chosen local document through the existing read-grant validation and resume-position path. Added JVM ordering/boundary coverage and an Android accessibility action regression. Local Python source/privacy suite passes 24/24, all 22 Android resource XML files parse, and `git diff --check` passes; Kotlin/Android verification is pending CI #287. No new APK. Next: inspect complete CI #287 and screenshots, fix any failure, then continue resume shelf and integrated player completeness.
+## 2026-11-28 — CI #287 green; offline Continue Watching shelf pending
+
+CI #287 (`46178960135`, commit `e501bf85367e64e527e96f4fd27d22bcc2b53876`) passed both Actions jobs: all 57 Android 15 instrumentation tests and the unit/debug build, Room v1–v4 schema and privacy gates. H-038 adjacent-episode navigation is verified in CI; this is emulator evidence only.
+
+The next integrated catalogue change stores checkpoint duration and last-played time alongside the existing SHA-256-keyed tree/document resume position. The library gathers video IDs off the UI thread, loads only keys for videos indexed under the current tree and derives one most recently checkpointed item per parsed local title; legacy checkpoints without timestamps use parsed season/episode order. The Home shelf is capped at 12 cards, uses only same-tree local artwork, has accessible title/episode/position descriptions and a progress bar when duration is known, and opens through the normal validated local playback path. Completed/zero checkpoints remove position, duration and time keys. The selected-folder forget path clears checkpoint storage; writes and clear-all are serialized to prevent a late checkpoint from restoring data after deletion.
+
+Regression coverage adds ordering/legacy/JVM cases, Android persistence checks and an accessibility-driven Home test that scrolls to the card, captures `continue-watching`, and activates the resumed episode. User-facing local artwork copy now accurately says all artwork comes from the selected folder. Python source/privacy tests pass 24/24; all 22 Android resource XML files parse; `git diff --check` passes. The workspace has no Gradle wrapper/executable or Android SDK, so Kotlin compilation, Android behavior and screenshot inspection await CI #288. No installable APK is produced at this intermediate feature edit. Exact next action: commit this batch with updated context on `main`, inspect CI #288's Android results and screenshots plus build/schema/privacy jobs, fix any failure, then begin the no-network dead-metadata source/schema audit.
+
+### CI #288 — Continue Watching test-import correction
+CI #288 (`46181059135`, remote main `723f23d4f0464e50a084cf31d194f6d95f311196`) compiled the production app and KSP outputs, then stopped in `compileDebugAndroidTestKotlin`: `LocalPlaybackAndroidTest.kt` referenced `Context.MODE_PRIVATE` in the new completion-key removal assertion without importing `android.content.Context`. No Android instrumentation, Room migration/runtime checks or screenshots ran, and the dependent unit/build/privacy job was skipped. Added the missing import. Python source/privacy checks and whitespace checks remain green; this compile-only correction awaits a new full CI. No APK. Next: publish the correction on `main`, inspect CI #289 completely, and only then treat the shelf batch as verified.
+
+## 2026-11-28 — CI #289 diagnosed: lazy Home shelf test assumed an offscreen row was composed
+CI #289 (`46181858335`, main `9a234e189d287122fcf251f9437478d11d379951`) compiled production and instrumentation sources and completed 56/57 Android 15 tests. The only failure was `PreviewUiAndroidTest.productionNavigationOpensHomeMoviesShowsAndSearch` expecting the Movie card accessibility node immediately after feature Play. The new Continue Watching shelf moves the Movies shelf farther down a `LazyColumn`; an offscreen nested `LazyRow` is not guaranteed to be composed. The app's Home selection and later filtered Movies card checks already cover the intended behavior. Removed only the invalid initial offscreen-node assertion and documented why. This is a test assumption correction, not evidence of a user-visible catalogue defect. Local Python/Android verification and full CI for this correction are pending. No APK.
+
+### CI #290 — second offscreen/modal test assumption
+CI #290 (`46182772558`, commit `58d729c91a9edf3fc0edd063f0f9e54ffe2c05db`) verified the initial Home navigation fix but still failed one Android 15 test (56/57 passed). `seriesDetailsGroupSeasonsAndPlaySelectedIndexedEpisode` initially opened a title from the Home shelf and its generic scroll/shell-swipe helper closed the details sheet before the Season 2 episode became visible. The failure dump shows the app back on Home and no sheet; it is an instrumentation navigation/scroll issue, not a media/playback exception. The test now selects Shows first, opens the unique card from the filtered grid, and scrolls only a modal list positioned below the sheet drag handle. It no longer performs an ambiguous fallback drag for this assertion. The production screen is unchanged. Python/Android verification is pending; no APK.
 
 
 ## 2026-11-28 — Offline provider removal and local-state cleanup (verification pending)

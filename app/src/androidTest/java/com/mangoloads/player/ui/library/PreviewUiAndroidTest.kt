@@ -1606,7 +1606,11 @@ class PreviewUiAndroidTest {
             val floatingTop = Rect().also {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
             }.top
-            assertTrue("The live Search field follows its sticky content anchor upward", floatingTop < restingTop - 12)
+            captureSyntheticScreenshot("search-after-scroll")
+            assertTrue(
+                "The live Search field follows its sticky content anchor upward; resting=$restingTop floating=$floatingTop",
+                floatingTop < restingTop - 12,
+            )
             assertTrue("The pinned field remains in the visible app viewport", floatingTop >= activeScreenBounds().top)
             captureSyntheticScreenshot("search-floating")
 
