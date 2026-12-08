@@ -547,6 +547,8 @@ jobs:
           adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
           adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
+          timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-anr-events.log" || true
+          timeout 15 adb shell dumpsys activity lastanr > "$RUNNER_TEMP/player-last-anr.log" || true
           tail -100 "$RUNNER_TEMP/player-emulator.log" || true
           cat "$RUNNER_TEMP/player-crash.log"
           tail -80 "$RUNNER_TEMP/player-test-milestones.log" || true
@@ -562,6 +564,8 @@ jobs:
             app/build/outputs/androidTest-results/connected/
             ${{ runner.temp }}/player-emulator.log
             ${{ runner.temp }}/player-crash.log
+            ${{ runner.temp }}/player-anr-events.log
+            ${{ runner.temp }}/player-last-anr.log
             ${{ runner.temp }}/player-test-milestones.log
             ${{ runner.temp }}/player-adb-devices.txt
             ${{ runner.temp }}/player-host-emulator-dmesg.log

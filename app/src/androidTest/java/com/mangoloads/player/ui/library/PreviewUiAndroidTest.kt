@@ -793,6 +793,41 @@ class PreviewUiAndroidTest {
         return true
     }
 
+    /** Read a fresh accessibility snapshot: a selected or end-of-list node need not offer forward scroll. */
+    private fun freshVisibleBounds(resourceId: String): Rect? {
+        val node = find { it.viewIdResourceName == resourceId } ?: return null
+        if (!node.refresh() || !node.isVisibleToUser) return null
+        return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+    }
+
+    private fun searchFieldBounds(): Rect? = freshVisibleBounds("Search your library")
+
+    private fun firstSearchPosterBounds(): Rect? {
+        val node = find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } ?: return null
+        if (!node.refresh() || !node.isVisibleToUser) return null
+        return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+    }
+
+    /** Swipe within the tagged production LazyColumn, below the live field and above the dock. */
+    private fun swipeProductionSearch(upward: Boolean): Boolean {
+        if (automation.rootInActiveWindow?.packageName?.toString() != context.packageName) return false
+        val viewport = freshVisibleBounds("cinema-catalogue-SEARCH") ?: return false
+        val field = searchFieldBounds() ?: return false
+        val screen = activeScreenBounds()
+        if (!viewport.intersect(screen)) return false
+        val margin = maxOf(8, screen.height() / 40)
+        val top = maxOf(viewport.top + margin, field.bottom + margin)
+        val bottom = minOf(viewport.bottom - margin, screen.bottom - screen.height() / 4)
+        if (bottom - top < screen.height() / 5) return false
+        val startY = if (upward) bottom else top
+        val endY = if (upward) top else bottom
+        // Use real touch input, not ACTION_SCROLL_FORWARD (which is absent at a list boundary).
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe ${viewport.centerX()} $startY ${viewport.centerX()} $endY 280"),
+        ).use { it.readBytes() }
+        return true
+    }
+
     private fun swipeUpFromVisibleSheetText(): Boolean {
         val root = automation.rootInActiveWindow ?: return false
         val screen = activeScreenBounds()
@@ -1806,48 +1841,69 @@ class PreviewUiAndroidTest {
             if (!searchDockRestored) captureSyntheticScreenshot("search-ime-dismissal-failed", settleMs = 0)
             assertTrue("Dismissing the keyboard keeps Search selected and restores its dock; ${activeWindowSummary()}",
                 searchDockRestored)
-            val restingTop = Rect().also {
-                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
-            }.top
+            assertTrue("Production Search viewport and field are visible; ${activeWindowSummary()}", awaitCondition(5_000) {
+                freshVisibleBounds("cinema-catalogue-SEARCH") != null && searchFieldBounds() != null &&
+                    firstSearchPosterBounds() != null
+            })
+            val resting = checkNotNull(searchFieldBounds())
+            val firstPoster = checkNotNull(firstSearchPosterBounds())
             captureSyntheticScreenshot("search-resting")
 
-            for (attempt in 0 until 5) {
-                if (awaitCondition(450) {
-                    Rect().also {
-                        awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
-                    }.top < restingTop - 12
-                }) break
-                assertTrue("Search results accept vertical scrolling", swipeLargestVerticalCatalogue(upward = true))
+            fun resultsMoved(): Boolean {
+                val first = firstSearchPosterBounds()
+                return if (first != null) first.top < firstPoster.top - 12
+                else find { it.contentDescription?.toString()?.matches(Regex("Film [0-9]+,.*")) == true && it.isVisibleToUser } != null
             }
-            val floatingTop = Rect().also {
-                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
-            }.top
-            captureSyntheticScreenshot("search-after-scroll")
+            var moved = false
+            for (attempt in 0 until 5) {
+                if (awaitCondition(2_000) {
+                    (searchFieldBounds()?.top ?: resting.top) < resting.top - 12 && resultsMoved()
+                }) { moved = true; break }
+                if (!swipeProductionSearch(upward = true)) {
+                    // A transition can invalidate a node between measurements; re-check the
+                    // actual outcome rather than treating a missing forward action as failure.
+                    moved = awaitCondition(2_000) {
+                        (searchFieldBounds()?.top ?: resting.top) < resting.top - 12 && resultsMoved()
+                    }
+                    break
+                }
+            }
+            moved = moved || awaitCondition(2_000) {
+                (searchFieldBounds()?.top ?: resting.top) < resting.top - 12 && resultsMoved()
+            }
+            captureSyntheticScreenshot("search-after-scroll", settleMs = 0)
+            val floating = searchFieldBounds()
             val coordinateTrace = find { it.contentDescription?.toString()?.startsWith("G21 trace ") == true }
                 ?.contentDescription?.toString() ?: "not emitted by the app debug build"
-            assertTrue(
-                "The live Search field follows its sticky content anchor upward; " +
-                    "resting=$restingTop floating=$floatingTop; $coordinateTrace",
-                floatingTop < restingTop - 12,
-            )
-            assertTrue("The pinned field remains in the visible app viewport", floatingTop >= activeScreenBounds().top)
+            assertTrue("The live Search field and results move upward; resting=$resting floating=$floating; $coordinateTrace; ${activeWindowSummary()}",
+                moved)
+            val pinned = checkNotNull(floating)
+            assertTrue("The pinned field remains fully inside the visible app viewport",
+                activeScreenBounds().contains(pinned))
             captureSyntheticScreenshot("search-floating")
 
+            fun restored(): Boolean {
+                val field = searchFieldBounds() ?: return false
+                val first = firstSearchPosterBounds() ?: return false
+                return kotlin.math.abs(field.top - resting.top) <= 8 &&
+                    kotlin.math.abs(first.top - firstPoster.top) <= 12
+            }
+            var returned = false
             for (attempt in 0 until 5) {
-                if (awaitCondition(450) {
-                    Rect().also {
-                        awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
-                    }.top >= restingTop - 8
-                }) break
-                assertTrue("Search field accepts reverse scrolling", swipeLargestVerticalCatalogue(upward = false))
+                if (awaitCondition(2_000) { restored() }) { returned = true; break }
+                if (!swipeProductionSearch(upward = false)) {
+                    returned = awaitCondition(2_000) { restored() }
+                    break
+                }
             }
-            val returned = Rect().also {
-                awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
-            }
-            assertTrue("Reverse scroll returns the Search field to its resting position", returned.top >= restingTop - 8)
-            assertTrue("Reverse scroll preserves the query", awaitNode {
-                it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Film"
-            } != null)
+            returned = returned || awaitCondition(2_000) { restored() }
+            if (!returned) captureSyntheticScreenshot("search-reverse-failed", settleMs = 0)
+            assertTrue("Reverse scroll restores both field and results; resting=$resting returned=${searchFieldBounds()}; ${activeWindowSummary()}",
+                returned)
+            assertTrue("Reverse scroll preserves the query and selected Search destination", awaitCondition(3_000) {
+                find { it.viewIdResourceName == "Search your library" && it.text?.toString() == "Film" } != null &&
+                    hasCommittedDockSelection(3)
+            })
             captureSyntheticScreenshot("search-restored")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

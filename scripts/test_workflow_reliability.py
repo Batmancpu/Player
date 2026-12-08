@@ -35,6 +35,12 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertNotIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}", instrumentation)
         self.assertIn("needs: [verify, instrumentation, offline_playback]", CI)
 
+    def test_instrumentation_collects_system_anr_evidence_without_suppressing_failures(self):
+        self.assertIn("logcat -b events -d -s am_anr", CI)
+        self.assertIn("dumpsys activity lastanr", CI)
+        self.assertIn("player-anr-events.log", CI)
+        self.assertIn("player-last-anr.log", CI)
+
     def test_android_compilation_and_fixture_preparation_precede_emulator_boot(self):
         compile_step = CI.index("Compile app and instrumentation tests before emulator startup")
         fixture_step = CI.index("Generate owned local video fixture")

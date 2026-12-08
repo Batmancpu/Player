@@ -38,6 +38,17 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("bounds.bottom <= screen.bottom - screen.height() / 12", helper)
         self.assertIn("catalogueCandidates.ifEmpty { candidates }", helper)
 
+    def test_search_swipes_target_tagged_production_viewport_and_verify_results(self):
+        self.assertIn('testTag = "cinema-catalogue-${tab.name}"', CINEMA)
+        helper = ANDROID_TEST.split("private fun swipeProductionSearch(", 1)[1].split("private fun swipeUpFromVisibleSheetText", 1)[0]
+        self.assertIn('freshVisibleBounds("cinema-catalogue-SEARCH")', helper)
+        self.assertIn("field.bottom + margin", helper)
+        self.assertNotIn("node.actionList", helper)
+        search = ANDROID_TEST.split("fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("resultsMoved()", search)
+        self.assertIn("kotlin.math.abs(first.top - firstPoster.top) <= 12", search)
+        self.assertIn("swipeProductionSearch(upward = false)", search)
+
     def test_production_search_focuses_and_hides_ime_without_navigation_back(self):
         self.assertIn('"Search your library",', CINEMA)
         self.assertIn("focusOnMount = true", CINEMA)

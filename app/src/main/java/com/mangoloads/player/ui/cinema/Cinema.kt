@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -471,7 +472,10 @@ internal fun CinemaLibrary(
                                         }
                                     } else Box(Modifier.fillMaxSize()) {
                                     LazyColumn(
-                                        modifier = Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+                                        modifier = Modifier.fillMaxSize().semantics {
+                                            testTagsAsResourceId = true
+                                            testTag = "cinema-catalogue-${tab.name}"
+                                        }.onGloballyPositioned { coordinates ->
                                             val rootY = coordinates.positionInRoot().y.toInt()
                                             val windowY = coordinates.positionInWindow().y.toInt()
                                             if (searchListRootTop != rootY) searchListRootTop = rootY
@@ -711,7 +715,10 @@ private fun CinemaSearchField(
         cursorBrush = SolidColor(Color.White),
         modifier = Modifier.fillMaxWidth().height(56.dp)
             .then(if (focusOnMount) Modifier.focusRequester(focusRequester) else Modifier)
-            .semantics { testTag = hint },
+            .semantics {
+                testTagsAsResourceId = true
+                testTag = hint
+            },
         decorationBox = { input ->
             Row(
                 Modifier.fillMaxSize().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
