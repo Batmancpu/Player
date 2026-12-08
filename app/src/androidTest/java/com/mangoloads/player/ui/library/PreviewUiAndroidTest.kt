@@ -294,7 +294,9 @@ class PreviewUiAndroidTest {
             inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
             SystemClock.sleep(160)
             inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
-            SystemClock.sleep(220)
+            // The pill position has a damped travel spring; sample after it settles so this
+            // checks the destination tint rather than a deliberately transient midpoint.
+            SystemClock.sleep(560)
             moving = checkNotNull(automation.takeScreenshot())
             captureSyntheticScreenshot("dock-transient-selection-tint")
             assertTrue("A moving tint is only a visual preview; Home remains the committed destination",
@@ -1579,6 +1581,14 @@ class PreviewUiAndroidTest {
             }))
             assertTrue("Search results are populated before scrolling", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
+            })
+            // Search opens with the keyboard focused; dismiss it so the scroll fixture uses
+            // the full catalogue viewport and exercises the floating material transition.
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input keyevent 4"),
+            ).use { it.readBytes() }
+            assertTrue("The Search field stays mounted after dismissing the keyboard", awaitCondition(3_000) {
+                find { it.className?.toString()?.contains("EditText") == true } != null
             })
             val restingTop = Rect().also {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
