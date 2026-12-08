@@ -610,7 +610,7 @@ private fun CinemaSearchField(
     value: String,
     onChange: (String) -> Unit,
     hint: String,
-    source: Backdrop,
+    source: com.mangoloads.player.ui.glass.backdrop.Backdrop,
     floating: () -> Float,
 ) {
     val shape = Capsule
@@ -831,7 +831,7 @@ private fun TitlePage(
         if (showLookup) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Search sends this title to Cinemeta.", color = Muted)
-                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop(), 0f)
+                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop()) { 0f }
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
                     onClick = {
