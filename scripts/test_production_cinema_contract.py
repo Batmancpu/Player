@@ -40,7 +40,13 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn('"Search your library",', CINEMA)
         self.assertIn("focusOnMount = true", CINEMA)
         self.assertIn("Modifier.focusRequester(focusRequester)", CINEMA)
-        self.assertIn("hideSoftInputFromWindow(focusedInput.windowToken, 0)", ANDROID_TEST)
+        search = ANDROID_TEST.split("fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("WindowInsetsControllerCompat(activity.window, activity.window.decorView)", search)
+        self.assertIn(".hide(WindowInsetsCompat.Type.ime())", search)
+        self.assertIn("ViewCompat.getRootWindowInsets(activity.window.decorView)", search)
+        self.assertIn("?.isVisible(WindowInsetsCompat.Type.ime()) == false", search)
+        self.assertIn('hasSelectedSemanticsOnLabelOrParent("Search")', search)
+        self.assertNotIn("focusedInput.windowToken", search)
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
 
     def test_g08_synchronizes_to_rendered_glass_instead_of_fixed_sleeps(self):

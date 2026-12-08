@@ -1,5 +1,10 @@
 # Current work handoff — 2026-12-08
 
+## Batch 1 — 2026-12-08
+
+2026-12-08 — Batch 1 stabilization: CI #466 (`48025003381`, `7ebd2b5870dc17cecf354632e0d4c1d69be91750`) passed native and app/JVM/Room verification but all three instrumentation shards and isolated offline playback failed at `:app:compileDebugAndroidTestKotlin` with `PreviewUiAndroidTest.kt:1735:55 Unresolved reference 'windowToken'` on `AccessibilityNodeInfo`. All four job logs confirm the same source compilation defect; no runtime verdict. The G21 test now uses the activity-owned AndroidX window insets controller on the UI thread, waits for actual IME inset invisibility and checks initial focus and retained Search selection before measuring scrolling. Updated the production Cinema source contract that previously required the invalid API. No production renderer or playback change. Android compile and full runtime verification pending on this correction; no signed APK or physical-device claim. Next: poll push-triggered Android CI for the correction, inspect any failed jobs, then complete all Batch 1 gates before requesting the signed development APK.
+
+
 ## Latest recovered state — stabilization in progress
 
 CI #465 (`48024038796`, source `8d27b378eff44d90dcd536255d193004b771ff79`) failed before instrumentation because adding `focusOnMount` after the `floating` callback changed a trailing-lambda call in the detail lookup to bind against the Boolean parameter. Exact Kotlin diagnostics: `Cinema.kt:940:17 No value passed for parameter 'floating'` and `Cinema.kt:940:107 ... () -> Float ... Boolean`. All three shards stopped at `compileDebugKotlin`; they did not boot emulators. The verify job failed in `testDebugUnitTest` for the same source compile error. Native preparation passed; isolated offline playback was still running at triage. Reordered the optional flag before the callback so the callback remains last, preserving legacy trailing-lambda callers. Local regression suite: 93/93; CI rerun required.

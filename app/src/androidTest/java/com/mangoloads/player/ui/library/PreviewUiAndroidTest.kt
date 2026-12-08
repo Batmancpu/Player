@@ -5,7 +5,6 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -30,6 +29,9 @@ import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -1722,6 +1724,9 @@ class PreviewUiAndroidTest {
         try {
             setProductionCinema(activity, "synthetic-search", files)
             clickLastClickableLabel("Search")
+            assertTrue("Production Search initially focuses its title field", awaitCondition(3_000) {
+                find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
+            })
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Film")
@@ -1730,16 +1735,26 @@ class PreviewUiAndroidTest {
                 find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
             })
             // Hide only the IME; Back is a navigation action too and must not return Home.
-            val focusedInput = awaitNode { it.className?.toString()?.contains("EditText") == true }
-            activity.getSystemService(InputMethodManager::class.java)
-                .hideSoftInputFromWindow(focusedInput.windowToken, 0)
+            instrumentation.runOnMainSync {
+                WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                    .hide(WindowInsetsCompat.Type.ime())
+            }
+            assertTrue("The activity window reports that the IME is hidden", awaitCondition(5_000) {
+                var imeHidden = false
+                instrumentation.runOnMainSync {
+                    imeHidden = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                }
+                imeHidden
+            })
             assertTrue("Dismissing the keyboard keeps Search selected and restores its dock", awaitCondition(3_000) {
                 val searchButton = findAll { it.contentDescription?.toString() == "Search" }.any { node ->
                     var action: AccessibilityNodeInfo? = node
                     while (action != null && !action.isClickable) action = action.parent
                     action != null
                 }
-                find { it.className?.toString()?.contains("EditText") == true } != null && searchButton
+                find { it.className?.toString()?.contains("EditText") == true } != null && searchButton &&
+                    hasSelectedSemanticsOnLabelOrParent("Search")
             })
             val restingTop = Rect().also {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
