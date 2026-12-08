@@ -1,3 +1,5 @@
+2026-12-08 — Diagnosed repeated G21 failures from CI #455 (`48002617843`). The test's fixture called `LocalLibraryContent`, a legacy screen where the Search `OutlinedTextField` is fixed in a Column above the scrolling results LazyColumn; screenshot artifact `16142627193` shows the fixed field at about y=148 while cards move. It never entered production `Cinema`, which owns the floating lens and debug coordinate trace. Repointed the Android regression to production `Cinema` using an internal synthetic `LibraryViewModel`/`LibrarySession` seed and MainActivity-like edge-to-edge insets, retaining floating/reverse/query assertions. Local Python 80/80, py_compile, and diff checks pass; Android runtime is pending. CI #455 shard 0 also failed N02 before locating Film 9. Source audit found the N02 journey also launched legacy `LocalLibraryContent`, so both N01/N02 and G21 now share the synthetic production-Cinema fixture; Android verification is pending. Next run corrected G21 CI, inspect its raw trace/screenshots, and diagnose N02 without weakening assertions.
+
 Warning: truncated output (original token count: 117376)
 Total output lines: 2536
 

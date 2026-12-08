@@ -43,9 +43,13 @@ internal data class HiddenLibraryState(
 )
 
 /** Application context only: never retain an Activity or its composition. */
-internal class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+internal class LibraryViewModel @JvmOverloads constructor(
+    application: Application,
+    initialFolder: FolderUiState = FolderUiState(),
+    initialLibrary: LibrarySessionState = LibrarySessionState(),
+) : AndroidViewModel(application) {
     private val access = FolderAccessManager(AndroidFolderAccessStore(application))
-    private val mutableFolder = MutableStateFlow(FolderUiState())
+    private val mutableFolder = MutableStateFlow(initialFolder)
     val folder = mutableFolder.asStateFlow()
     private var folderGeneration = 0L
     private var pendingForgetTree: String? = null
@@ -56,6 +60,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         save = { tree, media ->
             OfflineLibraryIndex.saveSuccessfulScan(application, Uri.parse(tree), media)
         },
+        initialState = initialLibrary,
     )
 
     val catalogue = session.state.map { it.tree to it.media }.distinctUntilChanged().map { (tree, media) ->

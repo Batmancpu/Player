@@ -655,3 +655,7 @@ Main is at G08 commit `ecdf4d7f66f23eba81f8b31e573499f6caac898c`, parent G18 `84
 
 
 2026-12-07 — G08 is on main as `ecdf4d7f66f23eba81f8b31e573499f6caac898c`. Android CI 437 (`47879232696`, attempt 2) passed 65/65 Android 15 tests across three shards; shard 1 was rerun alone after its emulator disconnected. The tint-follow test passed and its synthetic screenshot was inspected. Fast ARM64 development APK run 25 (`47879233058`) succeeded; no signing or publication occurred. Next work: G21 Search lens transition. The Search source clip and one historical clip are unavailable; Reno10/Mali-G68 performance is unmeasured.
+
+
+## 2026-12-08 — G21 test-route correction
+The repeated Search `148→148` instrumentation failure was traced to a wrong test fixture: it composed legacy `LocalLibraryContent` (fixed `Column` search field plus separate results list), not the production `Cinema` route. CI #455 artifact 16142627193 shows the fixed field while result cards move. This does not prove a production geometry defect. The regression has been redirected locally to production `Cinema` with synthetic seeded view-model state and the MainActivity edge-to-edge insets; Android runtime trace is pending. CI #455 also exposed an independent N02 test failure before Film 9 selection; inspect its artifact before correcting.

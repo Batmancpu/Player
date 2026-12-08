@@ -55,6 +55,28 @@ class PreviewUiAndroidTest {
         Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     ) as PreviewTestActivity
 
+    /** Compose the real MainActivity catalogue route with only owned local fixtures. */
+    private fun setProductionCinema(activity: PreviewTestActivity, treeId: String, files: List<DiscoveredLocalMedia>) {
+        val tree = "content://$treeId/tree/library"
+        val model = LibraryViewModel(
+            context.applicationContext as android.app.Application,
+            FolderUiState(folder = LocalFolder(tree, "Synthetic local folder"), busy = false),
+            LibrarySessionState(tree = tree, media = files, hasCompletedScan = true),
+        )
+        instrumentation.runOnMainSync {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+            activity.window.statusBarColor = android.graphics.Color.TRANSPARENT
+            activity.window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            androidx.core.view.WindowInsetsControllerCompat(activity.window, activity.window.decorView).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+            activity.setContent {
+                PlayerTheme { com.mangoloads.player.ui.cinema.Cinema(model) }
+            }
+        }
+    }
+
     @Test(timeout = 20_000)
     fun liquidLensRefractsARecordedSiblingAndKeepsTheActionClickable() {
         val activity = launch()
@@ -1563,19 +1585,7 @@ class PreviewUiAndroidTest {
             DiscoveredLocalMedia("search-$index", "Film $index 2024.mp4", LocalMediaKind.VIDEO)
         }
         try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        LocalLibraryContent(
-                            LocalFolder("synthetic-search", "Synthetic local folder"),
-                            LibrarySessionState(tree = "synthetic-search", media = files, hasCompletedScan = true),
-                            CatalogueSnapshot("synthetic-search", LocalCatalogue.build(files)),
-                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {},
-                        )
-                    }
-                }
-            }
+            setProductionCinema(activity, "synthetic-search", files)
             clickLastClickableLabel("Search")
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -1646,19 +1656,7 @@ class PreviewUiAndroidTest {
             DiscoveredLocalMedia("nav-$index", "Film $index 2024.mp4", LocalMediaKind.VIDEO)
         }
         try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        LocalLibraryContent(
-                            LocalFolder("synthetic-navigation", "Synthetic local folder"),
-                            LibrarySessionState(tree = "synthetic-navigation", media = files, hasCompletedScan = true),
-                            CatalogueSnapshot("synthetic-navigation", LocalCatalogue.build(files)),
-                            onScan = {}, onCancel = {}, scanStillRunning = { false }, onChooseFolder = {},
-                            onPlay = {},
-                        )
-                    }
-                }
-            }
+            setProductionCinema(activity, "synthetic-navigation", files)
             click(awaitNode { it.contentDescription?.toString() == "Movies" })
             val targetName = "Film 9"
             var target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }

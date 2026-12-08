@@ -34,8 +34,9 @@ internal class LibrarySession(
     private val load: suspend (String) -> List<DiscoveredLocalMedia>,
     private val scan: suspend (String) -> List<DiscoveredLocalMedia>,
     private val save: suspend (String, List<DiscoveredLocalMedia>) -> Unit,
+    initialState: LibrarySessionState = LibrarySessionState(),
 ) {
-    private val mutableState = MutableStateFlow(LibrarySessionState())
+    private val mutableState = MutableStateFlow(initialState)
     val state: StateFlow<LibrarySessionState> = mutableState.asStateFlow()
     private val operationMutex = Mutex()
     private var operation: Job? = null
