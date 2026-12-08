@@ -67,6 +67,11 @@ class ProductionCinemaContractTest(unittest.TestCase):
             self.assertIn("stateDescription = selectionState", source)
         self.assertIn("selectedTabs.size == 1", ANDROID_TEST)
         self.assertIn("viewIdResourceName == dockTabId(index)", ANDROID_TEST)
+        self.assertIn("AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS", ANDROID_TEST)
+        state_lookup = ANDROID_TEST.split("private fun visibleDockTabs()", 1)[1].split("private fun hasCommittedDockSelection", 1)[0]
+        self.assertNotIn("isClickable", state_lookup, "Selected Role.Tab nodes need not expose ACTION_CLICK")
+        action_lookup = ANDROID_TEST.split("private fun clickDockTab(", 1)[1].split("private fun dismissKeyboard", 1)[0]
+        self.assertIn("it.isClickable", action_lookup)
 
     def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
         self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)

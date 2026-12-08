@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
@@ -57,6 +58,7 @@ class PreviewUiAndroidTest {
     private val context get() = instrumentation.targetContext
     private val automation get() = instrumentation.uiAutomation
     private var uiPreferencesSnapshot: SharedPreferencesSnapshot? = null
+    private var originalAutomationFlags: Int? = null
 
     private fun isolateUiPreferences(): android.content.SharedPreferences {
         val preferences = context.getSharedPreferences(
@@ -74,6 +76,12 @@ class PreviewUiAndroidTest {
     fun restoreUiPreferences() {
         uiPreferencesSnapshot?.restore()
         uiPreferencesSnapshot = null
+        originalAutomationFlags?.let { flags ->
+            val info = automation.serviceInfo
+            info.flags = flags
+            automation.serviceInfo = info
+        }
+        originalAutomationFlags = null
     }
 
     private fun launch() = instrumentation.startActivitySync(
@@ -87,6 +95,12 @@ class PreviewUiAndroidTest {
         files: List<DiscoveredLocalMedia>,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
+        val info = automation.serviceInfo
+        if (originalAutomationFlags == null) originalAutomationFlags = info.flags
+        if (info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            automation.serviceInfo = info
+        }
         val tree = "content://$treeId/tree/library"
         val model = LibraryViewModel(
             context.applicationContext as android.app.Application,
@@ -124,9 +138,10 @@ class PreviewUiAndroidTest {
             "The production Cinema route must publish its Library pane before navigation assertions; ${activeWindowSummary()}",
             awaitNode { it.paneTitle?.toString() == "Library" },
         )
-        assertTrue("The seeded production Cinema route selects Home before interaction", awaitCondition(3_000) {
-            hasCommittedDockSelection(0)
-        })
+        val homeSelected = awaitCondition(5_000) { hasCommittedDockSelection(0) }
+        if (!homeSelected) captureSyntheticScreenshot("production-home-selection-failed", settleMs = 0)
+        assertTrue("The seeded production Cinema route selects Home before interaction; ${activeWindowSummary()}",
+            homeSelected)
         val expectedTitleCount = LocalCatalogue.build(files).size
         assertTrue("Production Cinema publishes the complete seeded catalogue before interaction; " +
             "folder=${model.folder.value.folder?.tree}, session=${model.session.state.value.tree}, " +
@@ -555,9 +570,12 @@ class PreviewUiAndroidTest {
 
     private fun dockTabId(index: Int) = "player-dock-tab-$index"
 
+    // Compose intentionally removes ACTION_CLICK from an already-selected Role.Tab.
+    // Inspect selection independently of clickability; only the action lookup below
+    // requires a clickable node.
     private fun visibleDockTabs(): List<AccessibilityNodeInfo> = findAll {
         it.viewIdResourceName?.startsWith("player-dock-tab-") == true &&
-            it.isVisibleToUser && it.isEnabled && it.isClickable
+            it.isVisibleToUser && it.isEnabled
     }
 
     private fun hasCommittedDockSelection(index: Int): Boolean {
@@ -570,7 +588,7 @@ class PreviewUiAndroidTest {
 
     private fun clickDockTab(index: Int) {
         assertTrue("The visible selectable dock tab $index accepts click; ${activeWindowSummary()}", awaitCondition(5_000) {
-            visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) }
+            visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) && it.isClickable }
                 ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         })
     }
