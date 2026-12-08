@@ -29,7 +29,10 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn('"-Pandroid.testInstrumentationRunnerArguments.class=$target"', CI)
         self.assertIn("class or class#method", CI)
         self.assertIn("inputs.instrumentation_test == ''", CI)
-        self.assertIn("matrix.shard == 0", CI)
+        instrumentation = CI.split("  instrumentation:\n", 1)[1].split("  offline_playback:\n", 1)[0]
+        self.assertIn("fromJSON((github.event_name == 'workflow_dispatch'", instrumentation)
+        self.assertIn("'[0, 1, 2]'", instrumentation)
+        self.assertNotIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}", instrumentation)
         self.assertIn("needs: [verify, instrumentation, offline_playback]", CI)
 
     def test_android_compilation_and_fixture_preparation_precede_emulator_boot(self):

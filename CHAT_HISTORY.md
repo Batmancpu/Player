@@ -1,3 +1,7 @@
+## 2026-12-08 — Repair CI #459 workflow planning
+
+Run #459 (`48013789479`) failed before any jobs existed. The run API has no logs because the job matrix was not created. GitHub evaluates job-level conditions before expanding a matrix; the targeted shard condition used `matrix.shard` too early. The workflow now computes one or three shard entries in the matrix expression. Push and confirm valid job creation before using the focused test path. No Android result or APK from #459.
+
 ## 2026-12-08 — Restore deterministic production UI verification
 
 Recovered live `main` at `d5e4faac4411ac01fc57e7ca21eeee07064c59af` after CI #458. Three UI failures exposed a production fixture whose seeded SAF folder was asynchronously overwritten, a V06 test still aimed at legacy LocalLibraryContent, and a G08 screenshot count too sensitive to tiny changes. Updated the fixture to own its ViewModel lifecycle and preserve synthetic catalogue state, added route identity, moved V06 to Cinema, and made G08 wait on stable pixels and check cancellation. Audited workflows: device APK builds now wait for batch checkpoints; docs-only pushes are filtered; queued checks use queue max; focused test dispatch avoids unrelated release work; compile and fixture preparation happen before emulator startup. Local source suite is 87/87; Android is pending Actions. No APK has been signed or published.

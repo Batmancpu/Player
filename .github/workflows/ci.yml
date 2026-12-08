@@ -442,13 +442,12 @@ jobs:
     permissions:
       contents: read
     needs: native
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.instrumentation_test != '') && '[0]' || '[0, 1, 2]') }}
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}

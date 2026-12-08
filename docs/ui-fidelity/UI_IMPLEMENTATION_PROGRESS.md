@@ -1,5 +1,11 @@
 # UI reference fidelity — live progress ledger
 
+## 2026-12-08 — CI #459 workflow planning failure
+
+- Commit `0ed4b337c203675f98a0b54747f43be3e7e5b847` produced run #459 (`48013789479`), which failed before any jobs were created; API reports zero jobs and no job artifacts/logs. This is workflow planning, not an emulator or test failure.
+- GitHub evaluates the job `if` before applying its matrix. The focused-run condition referenced `matrix.shard`, so it was invalid at that stage. The corrected workflow moves selection into the matrix expression using `fromJSON`, choosing only shard 0 for a focused test and all three shards otherwise. Static workflow regression added.
+- **Next:** push correction, verify Actions now materializes jobs, then run focused G21/G08/N02/V06 and full CI. No app validation, APK or batch acceptance came from #459.
+
 ## 2026-12-08 — Production fixture and workflow stabilization (local, CI pending)
 
 - **Recovered baseline:** live `main` was `d5e4faac4411ac01fc57e7ca21eeee07064c59af`; CI #458 (`48005957349`) source/JVM/schema and isolated offline playback passed, all three instrumentation shards failed.

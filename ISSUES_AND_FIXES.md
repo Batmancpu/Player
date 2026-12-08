@@ -1,3 +1,10 @@
+## 2026-12-08 — CI #459 failed before job planning (open)
+
+- Commit `0ed4b337c203675f98a0b54747f43be3e7e5b847`; run `48013789479`; conclusion `failure`, zero jobs, no logs/artifacts. This does not indicate Android/emulator behavior.
+- Root cause: `instrumentation.if` referenced `matrix.shard`; GitHub evaluates job-level `if` before matrix application.
+- Correction: choose focused `[0]` or full `[0, 1, 2]` shard values in the matrix expression using `fromJSON`; a source contract guards this behavior.
+- Next: push and verify the workflow creates its jobs. Then run focused Android regressions and full CI. No verification result or APK.
+
 ## 2026-12-08 — CI #458 production test fixture and G08 assertion (open pending rerun)
 
 - CI #458 (`48005957349`) passed native preparation, app/JVM/schema and isolated offline playback. All three Android instrumentation shards failed; release signing correctly did not run.
