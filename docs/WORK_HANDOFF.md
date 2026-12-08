@@ -1,14 +1,26 @@
 # Current work handoff — 2026-12-08
 
-## Active Work session — full reference-fidelity implementation
+## Active implementation state
 
-The user authorized continuation of the complete three-batch implementation. Live `main` was recovered at the expected checkpoint `23307b8aa603fddf8ce0c58d6d6913f3d177a62b`; G21 implementation is committed as `3342dcf8371ca4fc147957661bdb92d1433eecbb`, and Kotlin repair as `2a2699c00081ee0334fdda9b01473d1c905c5382`. The pinned `vendor/nextlib` SHA is `539411ccb4740251252a2cc8896c6579d0c43c3d`.
+The authorized implementation is continuing on `main`. The requested checkpoint `ff6609c7a954deae4f5b86aeab707edd486ff73b` was retrieved and verified; current source is commit `33ad3f08eb4423a3da7419bd11a069f039070f95`. No reset or history rewrite occurred. The previously dirty workspace edits were inspected; after fast-forward they matched the GitHub implementation, and the only conflict was resolved in favor of the new upstream snapshotFlow source.
 
-G21 separates the sticky transparent list anchor from the single editable field drawn above the captured page, avoiding recursive backdrop sampling. The field transitions from charcoal to live page blur/refraction/tint as its anchor floats. CI 439 (`47979761229`) failed at compile before the public-backdrop type/lambda correction. CI 442 (`47983745196`) passed source/JVM and offline playback but not the Android shards. The Search diagnostic screenshot confirms cards moved while the sibling field disappeared above the viewport; bounds stayed stale at y=148. Production fix now clamps overlay y at the status-bar inset. Shard 0 also showed a Pixel Launcher ANR with playback/route failures; shard 1 had one search journey failure with no useful assertion body. Re-evaluate on the next full run before changing unrelated app code. ARM64 development run 27 (`47980608955`) succeeded and uploaded an installable development APK; signing/publication were correctly skipped. CI 438 (`47884087126`) remains queued with zero jobs since 2026-12-07 19:29 UTC. Latest signed Release v0.1.432. Python 79/79, `py_compile`, `git diff --check` pass. No local Gradle/SDK/emulator/phone.
+### G21 — Search float diagnosis
 
-CI shard-1's synthetic `dock-transient-selection-tint.png` was inspected: Movies is cyan and Home neutral after the capture delay; raw pixel sampling occurred before the transition settled, so the failure is test timing evidence, not proof of a user-visible regression. The G21 failing report confirms `searchFieldFloatsOverResultsAndReturnsWithReverseScroll` stopped at the scroll-gesture helper before the float assertion. New Search floating/restored screenshots have not yet been produced. Original Search footage and historical brrPlayer `9181608851565208147.mp4` remain inaccessible; do not claim direct inspection. Reno10 frame pacing/performance remains pending. No signed release was started.
+CI 445 (`47987997615`) failed only in Android shard 2 at `PreviewUiAndroidTest.searchFieldFloatsOverResultsAndReturnsWithReverseScroll` line 1612: `resting=148 floating=148`. I inspected shard artifact `16134579254`: `search-resting.png` shows the editable capsule at rest; `search-after-scroll.png` shows the result list scrolled and no visible capsule, while the test’s accessibility bounds still report y=148. Thus the failure is a rendered-placement/semantics mismatch, not evidence that the lens simply stayed visible in place.
 
-**Exact next action:** Run `git diff --check` and Python checks, commit the IME-dismissal and tint-settle instrumentation fixes plus updated records as a child of current `main` `2a2699c`, inspect new CI and ARM64 runs, download and inspect resting/floating/restored Search captures, fix any new failure, then continue G01–G28, N01–N10 and V01–V17/F01–F08. Keep reference/video/device gaps explicit.
+The old source read `searchScroll.layoutInfo.visibleItemsInfo` during composition and passed the value into a keyed `LaunchedEffect`; it did not explicitly collect layout-phase changes. Commit `33ad3f0` changes that to a `snapshotFlow` collector and initializes the resting list-item offset. This is a source-grounded candidate correction, not yet a proven root cause. CI 445 did not record raw list-item offset, LazyColumn root/window origin, actual overlay root/window bounds, or status-bar inset at failure. CI 446 (`47995065814`) is running the Android assertions. ARM64 run 31 (`47995065562`) succeeded for the app source.
+
+If CI 446 still fails, instrument and report those coordinates from one frame before another placement correction. Preserve the test; do not reduce the assertion. Keep G21 open until resting/floating/reverse captures, query retention, keyboard focus/dismissal, status insets, foreground readability and material transition pass.
+
+### Verification snapshot
+
+- CI 445: app/JVM, offline playback, shards 0/1 passed; shard 2 G21 assertion failed; signing/publication skipped.
+- CI 446: source/JVM, Room schemas and offline policy passed at last poll; Android shards 0/1/2 and isolated offline playback were running.
+- ARM64 run 31 succeeded; its installable artifact is a development candidate, not a release. No batch is complete yet.
+- Local Python: 79/79; `py_compile` and `git diff --check` pass. No local Gradle or Android SDK.
+- Latest signed release verified through GitHub API: v0.1.432. Two original reference recordings remain unavailable; do not claim direct inspection. OPPO Reno10 frame pacing, optical fidelity, thermal/battery and on-device checks remain pending.
+
+**Exact next action:** inspect CI 446 and its Search screenshots; if the assertion fails, add direct coordinate diagnostics and fix the actual coordinate transform. Then continue nonconflicting Batch 1, Batch 2 and Batch 3 requirements.
 
 ## Historical separate UI-fidelity Work handoff (superseded above)
 

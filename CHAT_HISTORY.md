@@ -1217,3 +1217,8 @@ The user confirmed two recordings could not upload and directed continuation fro
 
 
 2026-12-07 — G08 commit `ecdf4d7f66f23eba81f8b31e573499f6caac898c` passed Android CI 437 (`47879232696`, attempt 2). All 65 Android 15 tests passed across shards (26+23+16) after shard 1 emulator disconnection was resolved by isolated retry. Tint-follow screenshot inspected; cyan moves to Movies while Home remains neutral and committed. ARM64 development APK run 25 passed. No signing/publication. Next: implement and test G21 Search material morph; spatial partial-glyph accuracy, two missing recordings and Reno10 profiling remain open.
+
+
+## 2026-12-08 — Resume brrPlayer after interrupted Work session
+
+Fetched actual `main` at `ff6609c7a954deae4f5b86aeab707edd486ff73b` and fast-forwarded the local `23307b8` checkout to `33ad3f08eb4423a3da7419bd11a069f039070f95`. Preserved then compared the pre-existing dirty workspace; implementation edits duplicated the intervening GitHub commits. Restored the full historical `DEVELOPMENT_LOG.md` after finding prior remote Search updates had truncated its history. Inspected Android CI 445 job log and shard-2 artifact `16134579254`. Exact test failure: Search field `resting=148 floating=148`; screenshot after scroll shows rows moved and lens absent while semantics bounds stayed stale. Source now collects `LazyListState.layoutInfo` via snapshotFlow. CI 446 is in progress and ARM64 run 31 succeeded. Python 79/79, py_compile and diff checks pass; no local Gradle/SDK/device. Next inspect CI 446; capture item/list/overlay/inset coordinates if it fails, then continue other acceptance requirements. Release remains v0.1.432; physical Reno10 and missing reference clips remain open.
