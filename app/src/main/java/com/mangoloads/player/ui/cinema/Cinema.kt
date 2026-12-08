@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -646,6 +648,7 @@ internal fun CinemaLibrary(
                         "Search your library",
                         source = backdrop,
                         floating = { anchor.floating },
+                        focusOnMount = true,
                     )
                 }
             }
@@ -692,8 +695,13 @@ private fun CinemaSearchField(
     hint: String,
     source: com.mangoloads.player.ui.glass.backdrop.Backdrop,
     floating: () -> Float,
+    focusOnMount: Boolean = false,
 ) {
     val shape = Capsule
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusOnMount) {
+        if (focusOnMount) focusRequester.requestFocus()
+    }
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -701,7 +709,9 @@ private fun CinemaSearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
         cursorBrush = SolidColor(Color.White),
-        modifier = Modifier.fillMaxWidth().height(56.dp).semantics { testTag = hint },
+        modifier = Modifier.fillMaxWidth().height(56.dp)
+            .then(if (focusOnMount) Modifier.focusRequester(focusRequester) else Modifier)
+            .semantics { testTag = hint },
         decorationBox = { input ->
             Row(
                 Modifier.fillMaxSize().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)

@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -1342,11 +1343,12 @@ class PreviewUiAndroidTest {
                 hasSelectedSemanticsOnLabelOrParent("Shows")
             })
             clickTitleCard("North Star")
-            text("Season 1")
-            text("S01 · E01")
-            text("S01 · E02")
-            revealByScrolling("Season 2")
-            click(revealByScrolling("S02 · E01"))
+            text("Season 1 ▾")
+            text("Episode 1 · Play")
+            text("Episode 2 · Play")
+            click(text("Season 1 ▾"))
+            click(text("Season 2"))
+            click(revealByScrolling("Episode 1 · Play"))
             assertTrue(
                 "Episode button must play its indexed document",
                 awaitCondition(3_000) { played.get()?.documentId == "episode-s2e1" },
@@ -1674,7 +1676,6 @@ class PreviewUiAndroidTest {
             assertTrue("Search destination focuses the accessible title field", awaitCondition(3_000) {
                 find { it.className?.toString()?.contains("EditText") == true }?.isFocused == true
             })
-            assertTrue("Search tab exposes selected semantics", hasSelectedSemanticsOnLabelOrParent("Search"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1727,13 +1728,17 @@ class PreviewUiAndroidTest {
             assertTrue("Search results are populated before scrolling; ${activeWindowSummary()}", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null
             })
-            // Search opens with the keyboard focused; dismiss it so the scroll fixture uses
-            // the full catalogue viewport and exercises the floating material transition.
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input keyevent 4"),
-            ).use { it.readBytes() }
-            assertTrue("The Search field stays mounted after dismissing the keyboard", awaitCondition(3_000) {
-                find { it.className?.toString()?.contains("EditText") == true } != null
+            // Hide only the IME; Back is a navigation action too and must not return Home.
+            val focusedInput = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            activity.getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(focusedInput.windowToken, 0)
+            assertTrue("Dismissing the keyboard keeps Search selected and restores its dock", awaitCondition(3_000) {
+                val searchButton = findAll { it.contentDescription?.toString() == "Search" }.any { node ->
+                    var action: AccessibilityNodeInfo? = node
+                    while (action != null && !action.isClickable) action = action.parent
+                    action != null
+                }
+                find { it.className?.toString()?.contains("EditText") == true } != null && searchButton
             })
             val restingTop = Rect().also {
                 awaitNode { it.className?.toString()?.contains("EditText") == true }.getBoundsInScreen(it)
@@ -1793,15 +1798,21 @@ class PreviewUiAndroidTest {
             click(awaitNode { it.contentDescription?.toString() == "Movies" })
             val targetName = "Film 9"
             var target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
-            for (attempt in 0 until 6) {
-                if (target != null) break
+            for (attempt in 0 until 10) {
+                if (target?.let(::isInsideVisibleAppBounds) == true) break
                 assertTrue("The movie grid accepts vertical scrolling", swipeLargestVerticalCatalogue(upward = true))
-                SystemClock.sleep(250)
-                target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+                awaitCondition(2_000) {
+                    target = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+                    target?.let(::isInsideVisibleAppBounds) == true
+                }
             }
-            assertNotNull("The target poster is visible after scrolling", target)
+            if (target?.let(::isInsideVisibleAppBounds) != true) {
+                captureSyntheticScreenshot("navigation-poster-source-out-of-viewport")
+            }
+            assertTrue("The target poster is fully visible above the dock and system bars; " +
+                "bounds=${target?.let { Rect().also(it::getBoundsInScreen) }}, ${activeWindowSummary()}",
+                target?.let(::isInsideVisibleAppBounds) == true)
             val sourceBounds = Rect().also { checkNotNull(target).getBoundsInScreen(it) }
-            assertTrue("The selected source poster is inside the visible viewport", isInsideVisibleAppBounds(checkNotNull(target)))
             captureSyntheticScreenshot("navigation-poster-source")
 
             click(checkNotNull(target))

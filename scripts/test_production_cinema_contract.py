@@ -36,6 +36,13 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("bounds.bottom <= screen.bottom - screen.height() / 12", helper)
         self.assertIn("catalogueCandidates.ifEmpty { candidates }", helper)
 
+    def test_production_search_focuses_and_hides_ime_without_navigation_back(self):
+        self.assertIn('"Search your library",', CINEMA)
+        self.assertIn("focusOnMount = true", CINEMA)
+        self.assertIn("Modifier.focusRequester(focusRequester)", CINEMA)
+        self.assertIn("hideSoftInputFromWindow(focusedInput.windowToken, 0)", ANDROID_TEST)
+        self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
+
 
 if __name__ == "__main__":
     unittest.main()
