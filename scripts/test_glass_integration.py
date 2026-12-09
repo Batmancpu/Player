@@ -131,7 +131,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn("Glass preview", strings)
         self.assertIn("Liquid Glass effects", strings)
         self.assertIn("PlayerGlassDock(", library)
-        self.assertIn("if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null)", dock)
+        self.assertIn("if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null, dockMaterial = true)", dock)
         self.assertIn("io.github.kyant0:backdrop-android:2.0.2", (ROOT / "app/build.gradle.kts").read_text())
         self.assertIn("backgroundColor = if (glass) Color.Transparent", dock)
         self.assertIn("accessoryBackgroundColor = Color.Transparent", dock)
@@ -191,6 +191,20 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('ICON_LIFT("Icon lift", 0f..2f, .7f)', appearance)
         self.assertIn('LIFT("Indicator lift", 0f..2f, .75f)', appearance)
         self.assertIn("value in field.range", appearance)
+
+    def test_dock_optics_use_bounded_nonfolding_sampling_and_local_contrast(self):
+        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass"
+        optics = (folder / "floatingtabbar/DockOptics.kt").read_text()
+        lens = (folder / "floatingtabbar/GlassSelectionPill.kt").read_text()
+        material = (folder / "PlayerLiquidGlass.kt").read_text()
+        self.assertIn("band * .55f", optics)
+        self.assertIn("runtimeShaderEffect(", optics)
+        self.assertIn("1.0 - t * t * (3.0 - 2.0 * t)", optics)
+        self.assertIn("content.eval(sampled)", optics)
+        self.assertIn("optics.displacement * .06f", optics)
+        self.assertGreaterEqual(lens.count("dockCapsuleLens("), 2)
+        self.assertIn("if (dockMaterial) .46f else 1f", material)
+        self.assertIn("brightness = -(1f - contrast) * .5f", material)
 
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()

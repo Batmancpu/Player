@@ -65,7 +65,7 @@ internal fun PlayerGlassDock(
             scrollConnection = scrollConnection ?: staticRail,
             modifier = modifier,
             tabBarContentModifier = {
-                if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null) else Modifier
+                if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null, dockMaterial = true) else Modifier
             },
             colors = FloatingTabBarDefaults.colors(
                 // The recorded page and the lens provide the background, as in brrMusic.

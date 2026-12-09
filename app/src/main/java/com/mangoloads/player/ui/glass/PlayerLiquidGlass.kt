@@ -123,6 +123,7 @@ internal fun Modifier.liquidSurface(
     tint: Color?,
     refract: Boolean = true,
     exported: LayerBackdrop? = null,
+    dockMaterial: Boolean = false,
 ): Modifier {
     val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
     val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
@@ -147,7 +148,15 @@ internal fun Modifier.liquidSurface(
         shape = { shape },
         effects = {
             if (source !== emptyBackdrop()) {
-                colorControls(saturation = saturation)
+                // Keep the white/cyan dock foreground readable on bright artwork.
+                // A single spatial color transform preserves local hue/detail without
+                // an opaque global overlay or any CPU sampling of the scene.
+                val contrast = if (dockMaterial) .46f else 1f
+                colorControls(
+                    brightness = -(1f - contrast) * .5f,
+                    contrast = contrast,
+                    saturation = saturation,
+                )
                 if (blurScale > 0f) blur((if (refract) 10.dp else 18.dp).toPx() * blurScale)
             }
             if (refract && width > 0f && strength > 0f) lens(

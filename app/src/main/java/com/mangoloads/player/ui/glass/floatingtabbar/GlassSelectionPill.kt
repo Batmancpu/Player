@@ -63,7 +63,6 @@ import com.kyant.backdrop.effects.colorControls
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
@@ -600,11 +599,10 @@ internal fun FlatSelectionPill(
                 blur(blurPx)
                 // Lengkung lensa tetap ada saat indikator diam, tidak hanya saat digeser.
                 if (ind.restLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(
+                    dockCapsuleLens(
                         refractionHeight = PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth,
                         refractionAmount = PILL_LENS_AMOUNT.toPx() * ind.restRefraction,
                         depthEffect = ind.depth > 0f,
-                        chromaticAberration = false,
                     )
                 }
             },
@@ -703,11 +701,11 @@ internal fun GlassSelectionPill(
                     val restHeight = if (raisedAtRest) 8.dp.toPx() else if (ind.restLens) PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth else 0f
                     val liftAmount = PILL_LENS_AMOUNT.toPx() * ind.liftRefraction
                     val liftHeight = PILL_LENS_HEIGHT.toPx() * ind.liftRefractionWidth
-                    lens(
+                    dockCapsuleLens(
                         refractionHeight = restHeight + (liftHeight - restHeight) * motion.glassPresence,
                         refractionAmount = restAmount + (liftAmount - restAmount) * motion.material,
                         depthEffect = ind.depth > 0f,
-                        chromaticAberration = false,
+                        dispersion = motion.material,
                     )
                 }
             },

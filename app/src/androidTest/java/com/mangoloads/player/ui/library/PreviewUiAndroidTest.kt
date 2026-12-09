@@ -323,8 +323,103 @@ class PreviewUiAndroidTest {
             val lensDrop = medianLight(checkNotNull(raw), lensX, y) -
                 medianLight(checkNotNull(held), lensX, y)
             assertTrue("Lower dock must attenuate the white fixture; baseDrop=$baseDrop", baseDrop > 12)
+            assertTrue("Dock material keeps neutral foreground readable on white; baseDrop=$baseDrop",
+                medianLight(checkNotNull(rest), baseX, y) <= 110)
             assertTrue("Held lens must retain the lower material instead of replacing it with raw white; " +
                 "baseDrop=$baseDrop lensDrop=$lensDrop", lensDrop >= baseDrop / 3)
+        } finally {
+            listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 25_000)
+    fun compoundDockPreservesSpatialHueAcrossSharpArtworkBoundaries() {
+        val activity = launch()
+        val showDock = mutableStateOf(true)
+        var rest: android.graphics.Bitmap? = null
+        var held: android.graphics.Bitmap? = null
+        var raw: android.graphics.Bitmap? = null
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides source,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
+                                    val mid = size.width / 2f
+                                    drawRect(Color(0xFFFF7043))
+                                    drawRect(Color(0xFF36A5FF),
+                                        topLeft = androidx.compose.ui.geometry.Offset(mid, 0f),
+                                        size = androidx.compose.ui.geometry.Size(mid, size.height))
+                                    // Sharp horizontal and vertical boundaries expose any false
+                                    // replacement, duplicated edge or rectangular texture seam.
+                                    drawRect(Color.White,
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, center.y - 18.dp.toPx()),
+                                        size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
+                                    drawRect(Color.Black,
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, center.y + 18.dp.toPx()),
+                                        size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
+                                })
+                                if (showDock.value) PlayerGlassDock(selected = 0, onSelected = {},
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            val home = Rect().also(text("Home")::getBoundsInScreen)
+            val movies = Rect().also(text("Movies")::getBoundsInScreen)
+            val shows = Rect().also(text("Shows")::getBoundsInScreen)
+            val search = Rect().also(text("Search")::getBoundsInScreen)
+            val region = Rect(home.left, home.top - 20, search.right, home.bottom + 20)
+            rest = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-split-rest", settleMs = 0)
+            val split = (movies.exactCenterX() + shows.exactCenterX()) / 2f
+            val y = home.exactCenterY()
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int, x: Float) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                try {
+                    assertTrue(automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX())
+            inject(MotionEvent.ACTION_MOVE, split)
+            held = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-split-crossing", settleMs = 0)
+            assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
+            inject(MotionEvent.ACTION_CANCEL, split)
+            instrumentation.runOnMainSync { showDock.value = false }
+            raw = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-split-raw", settleMs = 0)
+
+            fun redMinusBlue(bitmap: android.graphics.Bitmap, x: Int): Int {
+                val samples = (-2..2).flatMap { dx -> (-2..2).map { dy ->
+                    val c = bitmap.getPixel(x + dx, y.toInt() + dy)
+                    android.graphics.Color.red(c) - android.graphics.Color.blue(c)
+                } }.sorted()
+                return samples[samples.size / 2]
+            }
+            val left = ((home.centerX() + movies.centerX()) / 2)
+            val right = ((shows.centerX() + search.centerX()) / 2)
+            assertTrue(redMinusBlue(checkNotNull(raw), left) > 80)
+            assertTrue(redMinusBlue(checkNotNull(raw), right) < -80)
+            assertTrue("The actual lower material retains warm local chroma",
+                redMinusBlue(checkNotNull(rest), left) > 20)
+            assertTrue("The actual lower material retains cool local chroma",
+                redMinusBlue(checkNotNull(rest), right) < -20)
+            val leftOfSplit = split.toInt() - 10
+            val rightOfSplit = split.toInt() + 10
+            assertTrue("Held lens samples warm and cool regions separately across the artwork boundary",
+                redMinusBlue(checkNotNull(held), leftOfSplit) > 10 &&
+                    redMinusBlue(checkNotNull(held), rightOfSplit) < -10)
         } finally {
             listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
             instrumentation.runOnMainSync { activity.finish() }
