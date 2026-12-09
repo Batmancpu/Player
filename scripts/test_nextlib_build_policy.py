@@ -95,7 +95,8 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             r"        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
-        self.assertEqual(6, len(checkout_steps))
+        self.assertGreater(len(checkout_steps), 0)
+        # Audit every checkout without freezing the job count.
         self.assertEqual(workflow.count('uses: actions/checkout@v6'), len(checkout_steps),
                          'Every checkout must be included in the credential-isolation audit')
         self.assertTrue(

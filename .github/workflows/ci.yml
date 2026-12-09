@@ -523,10 +523,15 @@ jobs:
           echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
+          emulator_pid=$!
           timeout 180 adb wait-for-device
           for attempt in $(seq 1 60); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && adb shell pm path android >/dev/null 2>&1; then
-              adb shell input keyevent 82
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "Emulator exited before Android became ready" >&2
+              break
+            fi
+            if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && timeout 10 adb shell pm path android >/dev/null 2>&1; then
+              timeout 15 adb shell input keyevent 82
               exit 0
             fi
             sleep 3
@@ -579,15 +584,15 @@ jobs:
       - name: Collect synthetic interface screenshots
         if: always()
         run: |
-          adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
-          adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
+          timeout 45 adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+          timeout 10 adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-anr-events.log" || true
           timeout 15 adb shell dumpsys activity lastanr > "$RUNNER_TEMP/player-last-anr.log" || true
           tail -100 "$RUNNER_TEMP/player-emulator.log" || true
           cat "$RUNNER_TEMP/player-crash.log"
           tail -80 "$RUNNER_TEMP/player-test-milestones.log" || true
-          sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -100 > "$RUNNER_TEMP/player-host-emulator-dmesg.log" || true
+          timeout 10 sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -100 > "$RUNNER_TEMP/player-host-emulator-dmesg.log" || true
           cat "$RUNNER_TEMP/player-host-emulator-dmesg.log"
       - name: Upload synthetic test results
         if: always()
@@ -659,10 +664,15 @@ jobs:
           echo no | avdmanager create avd --force --name player-offline-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd player-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-offline-emulator.log" 2>&1 &
+          emulator_pid=$!
           timeout 180 adb wait-for-device
           for attempt in $(seq 1 60); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && adb shell pm path android >/dev/null 2>&1; then
-              adb shell input keyevent 82
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "Emulator exited before Android became ready" >&2
+              break
+            fi
+            if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && timeout 10 adb shell pm path android >/dev/null 2>&1; then
+              timeout 15 adb shell input keyevent 82
               exit 0
             fi
             sleep 3
@@ -675,6 +685,15 @@ jobs:
             -PplayerNativeAbis=arm64-v8a,x86_64 \
             -Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
             :app:connectedDebugAndroidTest
+      - name: Collect isolated emulator failure evidence
+        if: always()
+        run: |
+          timeout 10 adb devices -l > "$RUNNER_TEMP/player-offline-adb-devices.txt" || true
+          timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-offline-crash.log" || true
+          timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-offline-anr-events.log" || true
+          timeout 15 adb shell dumpsys activity lastanr > "$RUNNER_TEMP/player-offline-last-anr.log" || true
+          timeout 10 sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -100 > "$RUNNER_TEMP/player-offline-host-emulator-dmesg.log" || true
+          tail -100 "$RUNNER_TEMP/player-offline-emulator.log" || true
       - name: Upload isolated offline playback results
         if: always()
         uses: actions/upload-artifact@v7
@@ -683,5 +702,10 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/
             ${{ runner.temp }}/player-offline-emulator.log
+            ${{ runner.temp }}/player-offline-adb-devices.txt
+            ${{ runner.temp }}/player-offline-crash.log
+            ${{ runner.temp }}/player-offline-anr-events.log
+            ${{ runner.temp }}/player-offline-last-anr.log
+            ${{ runner.temp }}/player-offline-host-emulator-dmesg.log
           if-no-files-found: warn
           retention-days: 14

@@ -43,6 +43,11 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("dumpsys activity lastanr", CI)
         self.assertIn("player-anr-events.log", CI)
         self.assertIn("player-last-anr.log", CI)
+        self.assertIn("player-offline-anr-events.log", CI)
+        self.assertIn("player-offline-host-emulator-dmesg.log", CI)
+        self.assertEqual(CI.count('kill -0 "$emulator_pid"'), 2)
+        self.assertEqual(CI.count("timeout 10 adb shell pm path android"), 2)
+        self.assertIn("timeout 45 adb pull", CI)
 
     def test_android_fixtures_are_staged_offline_and_bound_to_the_commit(self):
         fixture = CI.split("  fixtures:\n", 1)[1].split("  verify:\n", 1)[0]
