@@ -38,6 +38,20 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("bounds.bottom <= screen.bottom - screen.height() / 12", helper)
         self.assertIn("catalogueCandidates.ifEmpty { candidates }", helper)
 
+    def test_home_dock_journey_uses_the_tagged_list_and_observes_pull_settling(self):
+        helper = ANDROID_TEST.split("private fun swipeProductionHome(", 1)[1].split("private fun searchFieldBounds", 1)[0]
+        self.assertIn('freshVisibleBounds("cinema-catalogue-HOME")', helper)
+        self.assertIn("dockTop - margin", helper)
+        self.assertNotIn("node.actionList", helper)
+        journey = ANDROID_TEST.split("fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("isolateUiPreferences()", journey)
+        self.assertIn("settledSamples >= 3", journey)
+        self.assertIn("current.top < resting.top - 28", journey)
+        self.assertIn("swipeProductionHome(upward = true)", journey)
+        self.assertIn("dockAtEdges()", journey)
+        self.assertIn('assertEquals("The artwork pull never rescans the folder", 0, scans.get())', journey)
+        self.assertNotIn("swipeLargestVerticalCatalogue", journey)
+
     def test_search_swipes_target_tagged_production_viewport_and_verify_results(self):
         self.assertIn('testTag = "cinema-catalogue-${tab.name}"', CINEMA)
         helper = ANDROID_TEST.split("private fun swipeProductionSearch(", 1)[1].split("private fun swipeUpFromVisibleSheetText", 1)[0]

@@ -88,6 +88,15 @@ class PreviewUiAndroidTest {
         Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     ) as PreviewTestActivity
 
+    private fun enableAutomationViewIds() {
+        val info = automation.serviceInfo
+        if (originalAutomationFlags == null) originalAutomationFlags = info.flags
+        if (info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            automation.serviceInfo = info
+        }
+    }
+
     /** Compose the real MainActivity catalogue route with only owned local fixtures. */
     private fun setProductionCinema(
         activity: PreviewTestActivity,
@@ -95,12 +104,7 @@ class PreviewUiAndroidTest {
         files: List<DiscoveredLocalMedia>,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
-        val info = automation.serviceInfo
-        if (originalAutomationFlags == null) originalAutomationFlags = info.flags
-        if (info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS == 0) {
-            info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-            automation.serviceInfo = info
-        }
+        enableAutomationViewIds()
         val tree = "content://$treeId/tree/library"
         val model = LibraryViewModel(
             context.applicationContext as android.app.Application,
@@ -800,6 +804,27 @@ class PreviewUiAndroidTest {
         return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
     }
 
+    /** Use the actual Home LazyColumn, not its nested horizontally scrollable spotlight. */
+    private fun swipeProductionHome(upward: Boolean): Boolean {
+        if (automation.rootInActiveWindow?.packageName?.toString() != context.packageName) return false
+        val viewport = freshVisibleBounds("cinema-catalogue-HOME") ?: return false
+        val screen = activeScreenBounds()
+        if (!viewport.intersect(screen)) return false
+        val margin = maxOf(8, screen.height() / 40)
+        val dockTop = visibleDockTabs().map { Rect().also(it::getBoundsInScreen).top }.minOrNull()
+            ?: screen.bottom - screen.height() / 5
+        val top = maxOf(viewport.top + margin, screen.top + screen.height() / 8)
+        val bottom = minOf(viewport.bottom - margin, dockTop - margin, screen.bottom - screen.height() / 5)
+        if (bottom - top < screen.height() / 5) return false
+        val x = viewport.left + viewport.width() / 4
+        val startY = if (upward) bottom else top
+        val endY = if (upward) top else bottom
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe $x $startY $x $endY 280"),
+        ).use { it.readBytes() }
+        return true
+    }
+
     private fun searchFieldBounds(): Rect? = freshVisibleBounds("Search your library")
 
     private fun firstSearchPosterBounds(): Rect? {
@@ -938,16 +963,19 @@ class PreviewUiAndroidTest {
         val activity = launch()
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
         val other = DiscoveredLocalMedia("movie-other", "Arrival.2016.mp4", LocalMediaKind.VIDEO)
+        val series = DiscoveredLocalMedia("home-scroll-series", "North.Star.S01E01.mkv", LocalMediaKind.VIDEO)
         val played = AtomicReference<DiscoveredLocalMedia?>()
         val scans = AtomicInteger()
         try {
+            enableAutomationViewIds()
+            isolateUiPreferences()
             instrumentation.runOnMainSync {
                 activity.setContent {
                     PlayerTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-cinema",
                             folderName = "Synthetic movies",
-                            titles = LocalCatalogue.build(listOf(movie, other)),
+                            titles = LocalCatalogue.build(listOf(movie, other, series)),
                             // Give the compact synthetic Home page enough vertical content to
                             // cross the real dock-collapse threshold during a user-like swipe.
                             resume = mapOf(movie.documentId to PlaybackResumePoint(30_000L, 120_000L, 123L)),
@@ -1008,15 +1036,37 @@ class PreviewUiAndroidTest {
                     "${navLabel("Movies")}, ${navLabel("Shows")}, " +
                     "titleOpen=${find { it.contentDescription?.toString() == "Back to library" } != null}"
             }
-            // The center-page gesture follows the same safe catalogue scroll path used by
-            // production navigation tests; a screen-edge swipe can be captured by artwork.
+            // Observe the actual catalogue geometry, and let each artwork-pull spring
+            // settle before sending a new gesture. A reverse drag otherwise pays off the
+            // remaining overscroll distance before the vertical list can move.
+            fun continueWatchingBounds(): Rect? {
+                val node = find { it.text?.toString() == "Continue Watching" && it.isVisibleToUser } ?: return null
+                if (!node.refresh() || !node.isVisibleToUser) return null
+                return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+            }
             text("Continue Watching")
-            assertTrue("The library accepts a downward artwork pull", swipeLargestVerticalCatalogue(upward = false))
-            assertTrue("The artwork pull never rescans the folder", awaitCondition(1_000) { scans.get() == 0 })
-            assertTrue("The library accepts a second downward artwork pull", swipeLargestVerticalCatalogue(upward = false))
+            val resting = checkNotNull(continueWatchingBounds())
+            repeat(2) {
+                assertTrue("The library accepts a downward artwork pull", swipeProductionHome(upward = false))
+                var settledSamples = 0
+                assertTrue("Artwork pull returns to the resting catalogue geometry; ${activeWindowSummary()}",
+                    awaitCondition(5_000) {
+                        val current = continueWatchingBounds()
+                        settledSamples = if (current != null && kotlin.math.abs(current.top - resting.top) <= 2) {
+                            settledSamples + 1
+                        } else 0
+                        settledSamples >= 3
+                    })
+                assertEquals("The artwork pull never rescans the folder", 0, scans.get())
+            }
             text("Shows")
-            assertTrue("The catalogue accepts an upward scroll", swipeLargestVerticalCatalogue(upward = true))
-            val edgeActionsVisible = awaitCondition(3_000) { dockAtEdges() }
+            assertTrue("The tagged Home catalogue accepts an upward swipe", swipeProductionHome(upward = true))
+            assertTrue("A real Home swipe moves the catalogue rather than the artwork pager; ${activeWindowSummary()}",
+                awaitCondition(5_000) {
+                    val current = continueWatchingBounds()
+                    current == null || current.top < resting.top - 28
+                })
+            val edgeActionsVisible = awaitCondition(5_000) { dockAtEdges() }
             if (!edgeActionsVisible) captureSyntheticScreenshot("rebuilt-home-edge-dock-failed")
             assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
@@ -1029,7 +1079,7 @@ class PreviewUiAndroidTest {
             for (attempt in 0 until 4) {
                 if (settingsAction != null) break
                 assertTrue("The catalogue accepts a reverse scroll to reveal its header",
-                    swipeLargestVerticalCatalogue(upward = false))
+                    swipeProductionHome(upward = false))
                 awaitCondition(750) {
                     settingsAction = find { it.contentDescription?.toString() == "Open settings" }
                     settingsAction != null
