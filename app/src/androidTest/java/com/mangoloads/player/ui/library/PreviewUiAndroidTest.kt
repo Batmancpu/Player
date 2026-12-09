@@ -16,6 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.mangoloads.player.ui.glass.floatingtabbar.dockForegroundMask
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -447,6 +451,66 @@ class PreviewUiAndroidTest {
     }
 
     @Test(timeout = 20_000)
+    fun dockForegroundMaskSplitsOneCrispGlyphWithoutTintingTheBackground() {
+        val activity = launch()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val lensWidth = with(density) { 60.dp.toPx() }
+                        val lensHeight = with(density) { 56.dp.toPx() }
+                        Box(Modifier.fillMaxSize().background(Color(0xFF17212B)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(120.dp, 56.dp)
+                                .semantics { contentDescription = "Foreground mask fixture" }
+                                .dockForegroundMask(
+                                    accent = Color(0xFF33BBF7),
+                                    active = { true },
+                                    bounds = { androidx.compose.ui.geometry.Rect(0f, 0f, lensWidth, lensHeight) },
+                                )
+                                .drawBehind {
+                                    // A single continuous, high-contrast synthetic glyph stroke
+                                    // crosses the capsule edge at its center.
+                                    drawRect(Color.White,
+                                        topLeft = androidx.compose.ui.geometry.Offset(size.width * .2f, size.height * .43f),
+                                        size = androidx.compose.ui.geometry.Size(size.width * .6f, size.height * .14f))
+                                })
+                        }
+                    }
+                }
+            }
+            val region = Rect().also(text("Foreground mask fixture")::getBoundsInScreen)
+            val screenshot = awaitStableScreenshot(listOf(region))
+            try {
+                fun pixel(x: Float, y: Float): Int = screenshot.getPixel(
+                    region.left + (region.width() * x).toInt(),
+                    region.top + (region.height() * y).toInt(),
+                )
+                val inside = pixel(.35f, .5f)
+                val outside = pixel(.65f, .5f)
+                val background = pixel(.35f, .25f)
+                assertTrue("Inside the lens the glyph acquires the accent",
+                    android.graphics.Color.red(inside) < 100 &&
+                        android.graphics.Color.green(inside) > 150 &&
+                        android.graphics.Color.blue(inside) > 200)
+                assertTrue("The same glyph outside the lens stays white",
+                    android.graphics.Color.red(outside) > 230 &&
+                        android.graphics.Color.green(outside) > 230 &&
+                        android.graphics.Color.blue(outside) > 230)
+                assertTrue("The foreground tint cannot paint over transparent pixels",
+                    android.graphics.Color.red(background) < 60 &&
+                        android.graphics.Color.green(background) < 60 &&
+                        android.graphics.Color.blue(background) < 80)
+                captureSyntheticScreenshot("dock-foreground-mask-split", settleMs = 0)
+            } finally {
+                screenshot.recycle()
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 25_000)
     fun glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted() {
         val activity = launch()
         var resting: android.graphics.Bitmap? = null
@@ -483,6 +547,10 @@ class PreviewUiAndroidTest {
                 }
             }
             inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+            val partialX = home.exactCenterX() + (movies.exactCenterX() - home.exactCenterX()) * .40f
+            inject(MotionEvent.ACTION_MOVE, partialX, home.exactCenterY())
+            awaitStableScreenshot(dockRegions).recycle()
+            captureSyntheticScreenshot("dock-partial-glyph-mask", settleMs = 0)
             inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
             moving = awaitStableScreenshot(dockRegions)
             captureSyntheticScreenshot("dock-transient-selection-tint", settleMs = 0)

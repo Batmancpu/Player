@@ -150,10 +150,23 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("measurable.measure(constraints)", capture)
         expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
         self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("FlatSelectionPill("))
-        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index(".layerBackdrop(tabRow)"))
+        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("GlassSelectionPill("))
+        self.assertLess(expanded.index("GlassSelectionPill("), expanded.index(".dockForegroundMask("))
         self.assertNotIn("LocalGlassExport provides barGlass", expanded)
-        composition = lens.split("private class SelectionPillBackdrop(", 1)[1]
-        self.assertLess(composition.index("with(page) { drawBackdrop"), composition.index("with(bar) { drawBackdrop"))
+        composition = lens.split("private class PageAndBarBackdrop(", 1)[1].split("@Composable", 1)[0]
+        self.assertLess(composition.index("with(page) { drawBackdrop"), composition.index("bar?.let"))
+        self.assertNotIn("PillTabsBackdrop", lens)
+        self.assertNotIn("SelectionPillBackdrop", lens)
+        self.assertIn("pointerInLens = { pill.contactPosition - livePillBounds().topLeft }", expanded)
+        self.assertIn("center = pointerInLens()", lens)
+        mask = lens.split("internal fun Modifier.dockForegroundMask(", 1)[1].split("/**", 1)[0]
+        self.assertIn("rowLayer.record", mask)
+        self.assertIn("clipPath(mask, ClipOp.Difference)", mask)
+        self.assertIn("clipPath(mask)", mask)
+        self.assertIn("RoundRect(capsule, CornerRadius(radius))", mask)
+        self.assertIn("bounds = livePillBounds", expanded)
+        self.assertIn("center = livePillCenter", expanded)
+        self.assertIn("size = livePillSize", expanded)
         self.assertNotIn("drawBarRim", lens)
         self.assertNotIn("BAR_HALO_STEPS", lens)
 

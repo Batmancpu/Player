@@ -6,8 +6,8 @@
  * Copyright (c) 2025 Ahmed Gamil, MIT License.
  *
  * The rendering uses the upstream Backdrop library: the lens
- * refracts the tab bar's exported glass and its recorded tab row rather than a
- * screen capture.
+ * refracts the recorded lower glass and page. Foreground glyphs are rendered
+ * separately with a spatial mask, never sampled by the optical shader.
  */
 package com.mangoloads.player.ui.glass.floatingtabbar
 
@@ -21,24 +21,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -139,8 +144,8 @@ internal class GlassPillMotion(
      */
     val over: Float get() = overAnim.value
 
-    /** Pointer offset from the moving lens centre; consumed by the surface draw only. */
-    var contactOffset by mutableStateOf(Offset.Zero)
+    /** Latest pointer in the tab row's local coordinates; mapped at draw time. */
+    var contactPosition by mutableStateOf(Offset.Zero)
         private set
 
     /** Soft contact illumination, independent of the rim and selected accent. */
@@ -149,8 +154,8 @@ internal class GlassPillMotion(
     /** Vertical elastic displacement in pixels, independent of tab selection. */
     val verticalOffsetPx: Float get() = verticalPullAnim.value
 
-    fun beginContact(pointer: Offset, lensCenter: Offset) {
-        contactOffset = pointer - lensCenter
+    fun beginContact(pointer: Offset) {
+        contactPosition = pointer
         if (reduceMotion) return
         contactJob?.cancel()
         contactJob = scope.launch {
@@ -158,8 +163,8 @@ internal class GlassPillMotion(
         }
     }
 
-    fun trackContact(pointer: Offset, lensCenter: Offset, verticalDelta: Float, maxPull: Float) {
-        contactOffset = pointer - lensCenter
+    fun trackContact(pointer: Offset, verticalDelta: Float, maxPull: Float) {
+        contactPosition = pointer
         pullVertically(verticalDelta, maxPull)
     }
 
@@ -177,7 +182,7 @@ internal class GlassPillMotion(
             contactJob = scope.launch {
                 contactLightAnim.snapTo(0f)
                 verticalPullAnim.snapTo(0f)
-                contactOffset = Offset.Zero
+                contactPosition = Offset.Zero
             }
             return
         }
@@ -185,7 +190,7 @@ internal class GlassPillMotion(
             val light = launch { contactLightAnim.animateTo(0f, tween(durationMillis = CONTACT_LIGHT_FADE_MS)) }
             launch { verticalPullAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 360f)) }
             light.join()
-            contactOffset = Offset.Zero
+            contactPosition = Offset.Zero
         }
     }
 
@@ -263,7 +268,7 @@ internal class GlassPillMotion(
             stretchAnim.snapTo(0f)
             verticalPullAnim.snapTo(0f)
             contactLightAnim.snapTo(0f)
-            contactOffset = Offset.Zero
+            contactPosition = Offset.Zero
             flatVisible = true
             isFlat = true
         }
@@ -427,11 +432,18 @@ internal class GlassPillMotion(
     }
 }
 
+/** The exact rounded pixel bounds used by both layout and the foreground mask. */
+internal fun dockPillBounds(center: Offset, size: Size): Rect {
+    val w = size.width.roundToInt().coerceAtLeast(1)
+    val h = size.height.roundToInt().coerceAtLeast(1)
+    val left = (center.x - w / 2f).roundToInt().toFloat()
+    val top = (center.y - h / 2f).roundToInt().toFloat()
+    return Rect(left, top, left + w, top + h)
+}
+
 /**
- * Places a pill-sized child centred on [center] at [size], inside a parent it
- * matches the size of — so the pill can move and grow past that parent's
- * edges without ever changing its measured size. Both read on layout, not
- * composition, so a frame of motion is a relayout and nothing more.
+ * Places the lens without changing its parent's measured dimensions.
+ * Geometry is read during measurement/placement rather than composition.
  */
 internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Modifier =
     layout { measurable, constraints ->
@@ -440,10 +452,48 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
         val h = s.height.roundToInt().coerceAtLeast(1)
         val placeable = measurable.measure(Constraints.fixed(w, h))
         layout(constraints.minWidth, constraints.minHeight) {
-            val c = center()
-            placeable.place((c.x - w / 2f).roundToInt(), (c.y - h / 2f).roundToInt())
+            val bounds = dockPillBounds(center(), Size(w.toFloat(), h.toFloat()))
+            placeable.place(bounds.left.toInt(), bounds.top.toInt())
         }
     }
+
+/**
+ * One recorded foreground, split by the exact moving capsule into disjoint
+ * neutral and accent regions. No glyph is refracted or drawn twice at a pixel.
+ * The extra bounded layer is used only while the lens moves; resting text and
+ * fallback controls keep their ordinary Compose drawing path.
+ */
+@Composable
+internal fun Modifier.dockForegroundMask(
+    accent: Color,
+    active: () -> Boolean,
+    bounds: () -> Rect,
+): Modifier {
+    val rowLayer = rememberGraphicsLayer()
+    return drawWithCache {
+        val mask = Path()
+        val paint = Paint().apply { colorFilter = ColorFilter.tint(accent, BlendMode.SrcIn) }
+        val rowBounds = Rect(Offset.Zero, size)
+        onDrawWithContent {
+            if (!active() || size.width < 1f || size.height < 1f) {
+                drawContent()
+            } else {
+                val capsule = bounds()
+                val radius = minOf(capsule.width, capsule.height) / 2f
+                mask.reset()
+                mask.addRoundRect(RoundRect(capsule, CornerRadius(radius)))
+                rowLayer.record { this@onDrawWithContent.drawContent() }
+                clipPath(mask, ClipOp.Difference) { drawLayer(rowLayer) }
+                clipPath(mask) {
+                    val canvas = drawContext.canvas
+                    canvas.saveLayer(rowBounds, paint)
+                    drawLayer(rowLayer)
+                    canvas.restore()
+                }
+            }
+        }
+    }
+}
 
 /** The flat pill: a fill and nothing else. */
 @Composable
@@ -549,45 +599,24 @@ private class PageAndBarBackdrop(
 }
 
 /**
- * The lifted pill: a lens over the tab bar that refracts the bar's own glass
- * and its tab row, drawn above both and free to stand past the bar's edges.
- *
- * Clear while it is lifted — the selection fill fades out as the material
- * comes on and back in as it goes — with a rim and a contact shadow that are
- * the first things shed on landing, and refraction that eases out behind them.
- * At the end of that it is drawing the bar, the fill and the tabs with no lens,
- * which is exactly what [FlatSelectionPill] under the tabs draws.
+ * The raised optical surface samples only the live page and lower material.
+ * Tint and diffuse contact light are applied after refraction. The independent
+ * foreground row is drawn later using the same capsule geometry.
  */
 @Composable
 internal fun GlassSelectionPill(
     motion: GlassPillMotion,
     fillColor: Color,
     barGlass: LayerBackdrop,
-    tabRow: LayerBackdrop,
+    pointerInLens: () -> Offset,
     modifier: Modifier,
-    /**
-     * Colour the tab row is masked to inside the pill: the accent copy of the
-     * row that Kyant's LiquidBottomTabs records for its lens. Unspecified keeps
-     * the row's own colours.
-     */
-    iconTint: Color = Color.Unspecified,
     raisedAtRest: Boolean = false,
 ) {
     val page = LocalAppBackdrop.current
     val ind = LocalGlassIndicator.current
     val shape = remember { RoundedCornerShape(percent = 50) }
-    // The tab row is drawn on top of the lens, not through it: refracting it
-    // stretched the glyphs and flipped the labels near the pill's edge.
-    val iconLiftMul = ind.iconLift
     val fillMul = if (raisedAtRest) ind.fill * .38f else ind.fill
-    val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
-        PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
-    }
-    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, fillMul, motion) {
-        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, {
-            fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
-        }, motion)
-    }
+    val backdrop = remember(page, barGlass) { PageAndBarBackdrop(page, barGlass) }
     Box(
         // Cross-fades into the blurred flat pill underneath as the blur returns.
         modifier.graphicsLayer { alpha = if (raisedAtRest) 1f else 1f - motion.blurMix }.drawBackdrop(
@@ -617,7 +646,7 @@ internal fun GlassSelectionPill(
                     style = HighlightStyle.Default(angle = 90f, falloff = 3f),
                 ) else Highlight.Ambient.copy(
                     width = 1.dp,
-                    alpha = restBlend((REST_RIM_ALPHA * ind.rim).coerceIn(0f, 1f), live),
+                    alpha = restBlend((REST_RIM_ALPHA * ind.rim).coerceIn(0f, 1f), live * .65f),
                 )
             },
             shadow = {
@@ -632,6 +661,22 @@ internal fun GlassSelectionPill(
                     alpha = restBlend((REST_INNER_ALPHA * ind.innerShadow).coerceIn(0f, 1f), live),
                 )
             },
+            onDrawSurface = {
+                val fill = fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
+                if (fill.alpha > 0f) drawRect(fill)
+                // Light is applied to the deformed surface, not warped by its shader.
+                // Map the last row-local pointer against the actual current lens bounds.
+                val light = (motion.contactLight * motion.material).coerceIn(0f, 1f)
+                if (light > .001f) {
+                    drawRect(brush = Brush.radialGradient(
+                        0f to Color.White.copy(alpha = .18f * light),
+                        .42f to Color.White.copy(alpha = .075f * light),
+                        1f to Color.Transparent,
+                        center = pointerInLens(),
+                        radius = maxOf(size.width, size.height) * .92f,
+                    ))
+                }
+            },
         ),
     )
 }
@@ -645,11 +690,6 @@ internal fun GlassSelectionPill(
 private val PILL_LENS_HEIGHT = 16.dp
 private val PILL_LENS_AMOUNT = 32.dp
 
-/** Ikon dan label di dalam pill terangkat membesar sebesar ini pada material penuh (Kyant: 1 -> 1.2). */
-private const val PILL_ICON_LIFT_SCALE = 0.2f
-
-
-
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
@@ -661,97 +701,3 @@ private val PILL_SHADOW = Shadow(
     offset = DpOffset(0.dp, 2.dp),
     color = Color.Black.copy(alpha = 0.3f),
 )
-
-/**
- * What the pill refracts, bottom to top: the page, the bar's glass, the
- * selection fill, and the tab row. The fill sits under the tabs here for the
- * same reason the flat pill does — over them it would grey the glyphs.
- */
-private class SelectionPillBackdrop(
-    private val page: Backdrop,
-    private val bar: LayerBackdrop,
-    private val tabs: Backdrop,
-    private val tint: Color,
-    private val fill: () -> Color,
-    private val motion: GlassPillMotion,
-) : Backdrop {
-
-    override val isCoordinatesDependent: Boolean = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
-        with(page) { drawBackdrop(density, coordinates, layerBlock) }
-        with(bar) { drawBackdrop(density, coordinates, layerBlock) }
-        val color = fill()
-        if (color.alpha > 0f) {
-            // Past every edge: the recorded area includes the lens's padding.
-            drawRect(
-                color = color,
-                topLeft = Offset(-size.width, -size.height),
-                size = Size(size.width * 3, size.height * 3),
-            )
-        }
-        // A separate diffuse contact reflection, placed below crisp glyphs.
-        val light = (motion.contactLight * motion.material).coerceIn(0f, 1f)
-        if (light > 0.001f) {
-            drawOval(
-                brush = Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.18f * light),
-                    0.42f to Color.White.copy(alpha = 0.075f * light),
-                    1f to Color.Transparent,
-                    center = center + motion.contactOffset,
-                    radius = maxOf(size.width, size.height) * 0.92f,
-                ),
-                size = size,
-            )
-        }
-        if (tint != Color.Unspecified) {
-            // The tab row, masked to one colour: what the pill shows of the
-            // tabs under it, refracted by the lens.
-            drawTinted(tint) { with(tabs) { drawBackdrop(density, coordinates, layerBlock) } }
-        } else {
-            with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
-        }
-    }
-}
-
-/**
- * The tab row under the lifted pill, masked to [tint] when set, with no
- * refraction. Digambar diperbesar terhadap pusat pill sebesar [iconScale],
- * jadi ikon dan label di dalam lens ikut membesar saat pill terangkat,
- * seperti LiquidBottomTab Kyant (1 -> 1.2 mengikuti tekanan).
- */
-private class PillTabsBackdrop(
-    private val tabs: Backdrop,
-    private val tint: Color,
-    private val iconScale: () -> Float = { 1f },
-) : Backdrop {
-
-    override val isCoordinatesDependent: Boolean = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
-        val s = iconScale()
-        val draw: DrawScope.() -> Unit = {
-            scale(s, pivot = center) {
-                with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
-            }
-        }
-        if (tint != Color.Unspecified) drawTinted(tint, draw) else draw()
-    }
-}
-
-/** Draws [block] and recolours everything it painted to [tint], keeping its alpha. */
-private fun DrawScope.drawTinted(tint: Color, block: DrawScope.() -> Unit) {
-    val paint = Paint().apply { colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn) }
-    val canvas = drawContext.canvas
-    canvas.saveLayer(Rect(-size.width, -size.height, size.width * 2f, size.height * 2f), paint)
-    block()
-    canvas.restore()
-}

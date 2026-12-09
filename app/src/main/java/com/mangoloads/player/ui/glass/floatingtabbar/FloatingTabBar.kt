@@ -1055,7 +1055,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val glassPill = isGlassSupported() && !reduceDynamicBlur &&
         com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled.current
     val barGlass = rememberLayerBackdrop()
-    val tabRow = rememberLayerBackdrop()
+    val currentGlassPill by rememberUpdatedState(glassPill)
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
         var lastSelectedTabIndex by remember { mutableIntStateOf(selectedTabIndex) }
@@ -1086,7 +1086,6 @@ private fun SharedTransitionScope.ExpandedTabs(
     // The pill rests in its tab's cell and lifts to stand [PILL_GROW_HEIGHT]
     // taller than the whole bar, keeping the cell's proportions as it grows.
     val contentPadding = sizes.tabBarContentPadding
-    val padLeftPx = with(density) { contentPadding.calculateLeftPadding(layoutDirection).toPx() }
     val padTopPx = with(density) { contentPadding.calculateTopPadding().toPx() }
     val padBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() }
     val rowHeightPx = rowSize.height.toFloat()
@@ -1111,6 +1110,18 @@ private fun SharedTransitionScope.ExpandedTabs(
     val overShiftPx: () -> Float = {
         (if (isRtl) -1f else 1f) * pill.over * (tabWidthPx * 0.3f + tabStepPx * 0.1f)
     }
+
+    // Both the optical surface and the foreground mask use these exact row-local bounds.
+    val livePillCenter: () -> Offset = {
+        pillCenterInRow(pill.position) + Offset(overShiftPx(), pill.verticalOffsetPx)
+    }
+    val livePillSize: () -> Size = {
+        val live = pill.liveSize(restSize, liftedSize)
+        if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
+    }
+    val livePillBounds = { dockPillBounds(livePillCenter(), livePillSize()) }
+    val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
+    val currentMaskForeground by rememberUpdatedState(maskForeground)
 
     LaunchedEffect(selectedTabIndex) {
         if (selectedTabIndex >= 0) {
@@ -1177,13 +1188,30 @@ private fun SharedTransitionScope.ExpandedTabs(
                     )
                 }
 
+                if (glassPill && showPill && (raisedAtRest || !pill.isFlat)) {
+                    GlassSelectionPill(
+                        motion = pill,
+                        fillColor = colors.indicatorColor,
+                        barGlass = barGlass,
+                        pointerInLens = { pill.contactPosition - livePillBounds().topLeft },
+                        raisedAtRest = raisedAtRest,
+                        modifier = Modifier.matchParentSize().pillPlacement(
+                            center = livePillCenter,
+                            size = livePillSize,
+                        ),
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
                     modifier = Modifier
                         .animateContentSize()
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .layerBackdrop(tabRow)
+                        .dockForegroundMask(
+                            accent = colors.selectedContentColor,
+                            active = maskForeground,
+                            bounds = livePillBounds,
+                        )
                         // A press lifts the pill the moment the finger lands, as a drag does,
                         // and letting go sets it back down. Watched on the Initial pass and
                         // never consumed, so the tabs' own clicks and the drag below still run.
@@ -1201,13 +1229,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 // Only the selected tab's pill lifts under a finger; pressing
                                 // another tab leaves the indicator alone until the tap carries it over.
                                 if (tapped != currentSelectedTabIndex) return@awaitEachGesture
-                                pill.beginContact(
-                                    down.position,
-                                    pillCenterInRow(pill.position) + Offset(
-                                        padLeftPx + overShiftPx(),
-                                        padTopPx + pill.verticalOffsetPx,
-                                    ),
-                                )
+                                pill.beginContact(down.position)
                                 pill.startDrag()
                                 var dragged = false
                                 var pointerSequenceEnded = false
@@ -1224,10 +1246,6 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         if (abs(delta.x) > slop || abs(delta.y) > slop) dragged = true
                                         pill.trackContact(
                                             change.position,
-                                            pillCenterInRow(pill.position) + Offset(
-                                                padLeftPx + overShiftPx(),
-                                                padTopPx + pill.verticalOffsetPx,
-                                            ),
                                             delta.y,
                                             currentRowHeightPx * 0.42f,
                                         )
@@ -1326,17 +1344,17 @@ private fun SharedTransitionScope.ExpandedTabs(
                     scope.tabs.forEachIndexed { tabIndex, tab ->
                         val isSelected = tab.key == selectedTabKey
                         val selectionState = stringResource(if (isSelected) R.string.nav_item_selected else R.string.nav_item_not_selected)
+                        val visualCoverage = remember(tabIndex) {
+                            {
+                                if (currentSelectedTabIndex < 0) 0f
+                                else (1f - abs(pill.position - tabIndex)).coerceIn(0f, 1f)
+                            }
+                        }
                         val tabCoverage = remember(tabIndex) {
                             {
-                                // Tanpa tab terpilih (mis. Search, tab standalone) pill
-                                // disembunyikan, tapi posisi terakhirnya tetap di tab
-                                // sebelumnya. Tanpa pengecekan ini ikon tab itu tetap
-                                // berwarna aktif.
-                                if (currentSelectedTabIndex < 0) {
-                                    0f
-                                } else {
-                                    (1f - abs(pill.position - tabIndex)).coerceIn(0f, 1f)
-                                }
+                                // While the upper lens is active the row is neutral;
+                                // its actual silhouette supplies the accent pixel mask.
+                                if (currentGlassPill && currentMaskForeground()) 0f else visualCoverage()
                             }
                         }
                         val tabPillGeometry = remember(tabIndex) {
@@ -1371,8 +1389,12 @@ private fun SharedTransitionScope.ExpandedTabs(
                                             animatedVisibilityScope = animatedVisibilityScope
                                         )
                                     }).graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
+                                        val coverage = visualCoverage()
+                                        val scale = if (glassPill) {
+                                            1f + .08f * coverage + .20f * glassIndicator.iconLift * pill.material * coverage
+                                        } else iconScale
+                                        scaleX = scale
+                                        scaleY = scale
                                     }
                                 ) {
                                     CompositionLocalProvider(
@@ -1388,7 +1410,13 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     Modifier.animateEnterExitTab(
                                         sharedTransitionScope = this@ExpandedTabs,
                                         animatedVisibilityScope = animatedVisibilityScope
-                                    )
+                                    ).graphicsLayer {
+                                        val scale = if (glassPill) {
+                                            1f + .16f * glassIndicator.iconLift * pill.material * visualCoverage()
+                                        } else 1f
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
                                 ) {
                                     CompositionLocalProvider(
                                         LocalTabPillCoverage provides tabCoverage,
@@ -1427,30 +1455,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             }
         }
 
-        if (glassPill && showPill && (raisedAtRest || !pill.isFlat)) {
-            GlassSelectionPill(
-                motion = pill,
-                fillColor = colors.indicatorColor,
-                barGlass = barGlass,
-                tabRow = tabRow,
-                iconTint = colors.selectedContentColor,
-                raisedAtRest = raisedAtRest,
-                modifier = Modifier
-                    .matchParentSize()
-                    .pillPlacement(
-                        center = {
-                            pillCenterInRow(pill.position) + Offset(
-                                padLeftPx + overShiftPx(),
-                                padTopPx + pill.verticalOffsetPx,
-                            )
-                        },
-                        size = {
-                            val live = pill.liveSize(restSize, liftedSize)
-                            if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
-                        },
-                    ),
-            )
-        }
+
     }
 }
 
