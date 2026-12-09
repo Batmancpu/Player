@@ -155,7 +155,13 @@ import kotlinx.coroutines.launch
  */
 private fun Modifier.recordDockMaterial(backdrop: LayerBackdrop): Modifier =
     layout { measurable, constraints ->
-        // Used only by a matchParentSize child: both dimensions are fixed.
+        // Intrinsic queries (including shared-transition lookahead) may supply
+        // Infinity even for a matchParentSize child. Do not add to that sentinel.
+        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+            val natural = measurable.measure(constraints)
+            return@layout layout(natural.width, natural.height) { natural.place(0, 0) }
+        }
+        // Actual match-parent measurement has a finite capture rectangle.
         val gutter = 12.dp.roundToPx()
         val w = constraints.maxWidth
         val h = constraints.maxHeight

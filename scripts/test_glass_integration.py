@@ -145,6 +145,9 @@ class GlassIntegrationTest(unittest.TestCase):
         lens = (folder / "GlassSelectionPill.kt").read_text()
         capture = dock.split("private fun Modifier.recordDockMaterial", 1)[1].split("/**", 1)[0]
         self.assertIn(".layerBackdrop(backdrop).padding(12.dp)", capture)
+        self.assertLess(capture.index("!constraints.hasBoundedHeight"), capture.index("Constraints.fixed("))
+        self.assertIn("!constraints.hasBoundedWidth", capture)
+        self.assertIn("measurable.measure(constraints)", capture)
         expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
         self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("FlatSelectionPill("))
         self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index(".layerBackdrop(tabRow)"))

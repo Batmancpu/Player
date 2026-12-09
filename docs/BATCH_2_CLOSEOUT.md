@@ -8,3 +8,7 @@
 - Full Android CI on integrated source, including compile-before-emulator, existing tests and new fixture. Poll exact run, diagnose failure with job logs, bounded retries only for demonstrated infrastructure issues.
 - Original recordings not present in current file search; archived timestamped observations used. No handset access or actual FPS measurement. No proprietary Apple source or assets.
 - Signed development artifact only after green integrated source; manual workflow dispatch if connector cannot dispatch. No automatic release. See docs/WORK_HANDOFF.md and UI acceptance ledger.
+
+
+### 2026-12-09 — Batch 2 checkpoint 1 runtime correction
+CI #479 (`48257560970`, `fa153192b4f86ae38ed8ffba710cb272e98a7d9c`) passed 104 Python checks, JVM/Room verification, native preparation, media preparation and airplane-mode SAF playback. Shards 0 and 2 failed with the same production crash: `Constraints.fixed` received negative height after adding capture gutter to the intrinsic Infinity sentinel (`recordDockMaterial`, FloatingTabBar.kt:162). Shard 1 was still in progress at diagnosis. Fix: bypass overscan during unbounded intrinsic queries and return the natural measurement; retain 12 dp overscan for finite capture measurements. Added source guard regression; existing real-dock instrumentation remains unchanged. No visual acceptance or new signed APK. Next: inspect terminal #479 and full new CI for this correction, then remaining Batch 2 optical/gesture/collapse gates. Issue #9 checkpoint comment 7544719414.
