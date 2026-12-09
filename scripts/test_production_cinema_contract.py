@@ -49,6 +49,12 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("current.top < resting.top - 28", journey)
         self.assertIn("swipeProductionHome(upward = true)", journey)
         self.assertIn("dockAtEdges()", journey)
+        collapse = journey.split("fun dockAtEdges()", 1)[1].split("fun dockEvidence()", 1)[0]
+        self.assertIn("visibleDockTabs()", collapse)
+        self.assertIn("listOf(dockTabId(0), dockTabId(3))", collapse)
+        self.assertIn("hasCommittedDockSelection(0)", collapse)
+        self.assertNotIn("it.text", collapse)
+        self.assertNotIn("tabLabelsRemainAtDock", journey)
         self.assertIn('assertEquals("The artwork pull never rescans the folder", 0, scans.get())', journey)
         self.assertNotIn("swipeLargestVerticalCatalogue", journey)
 

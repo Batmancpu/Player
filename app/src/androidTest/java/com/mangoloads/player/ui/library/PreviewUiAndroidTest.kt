@@ -1070,52 +1070,29 @@ class PreviewUiAndroidTest {
             text("Home")
             captureSyntheticScreenshot("rebuilt-home")
             android.util.Log.i("CinemaUiTest", "Home displayed")
-            fun clickableDockActionAtEdge(label: String, atStart: Boolean): AccessibilityNodeInfo? {
+            fun clickableDockActionAtEdge(index: Int, atStart: Boolean): AccessibilityNodeInfo? {
                 val screen = activeScreenBounds()
-                return findAll {
-                    it.contentDescription?.toString() == label
-                }.firstNotNullOfOrNull { node ->
+                return visibleDockTabs().firstOrNull { node ->
                     val bounds = Rect().also(node::getBoundsInScreen)
                     val atRequestedEdge = if (atStart) bounds.centerX() < screen.left + screen.width() / 4
                     else bounds.centerX() > screen.right - screen.width() / 4
-                    var actionNode: AccessibilityNodeInfo? = node
-                    while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent
-                    if (atRequestedEdge) actionNode?.takeIf { it.isClickable } else null
+                    node.viewIdResourceName == dockTabId(index) && node.isClickable &&
+                        atRequestedEdge && bounds.centerY() >= screen.bottom - screen.height() / 5 &&
+                        !bounds.isEmpty
                 }
             }
             fun dockAtEdges(): Boolean {
-                val screen = activeScreenBounds()
-                val tabLabelsRemainAtDock = listOf("Movies", "Shows").any { label ->
-                    findAll {
-                        it.text?.toString() == label
-                    }.any { node ->
-                        val bounds = Rect().also(node::getBoundsInScreen)
-                        bounds.centerY() >= screen.bottom - screen.height() / 5
-                    }
-                }
-                return clickableDockActionAtEdge("Home", atStart = true) != null &&
-                    clickableDockActionAtEdge("Search", atStart = false) != null &&
-                    !tabLabelsRemainAtDock
+                val visibleIds = visibleDockTabs().map { checkNotNull(it.viewIdResourceName) }.sorted()
+                return visibleIds == listOf(dockTabId(0), dockTabId(3)).sorted() &&
+                    clickableDockActionAtEdge(0, atStart = true) != null &&
+                    clickableDockActionAtEdge(3, atStart = false) != null &&
+                    hasCommittedDockSelection(0)
             }
             fun dockEvidence(): String {
-                val screen = activeScreenBounds()
-                fun button(label: String): String {
-                    val nodes = findAll { it.contentDescription?.toString() == label }
-                    val states = nodes.map { node ->
-                        var actionNode: AccessibilityNodeInfo? = node
-                        while (actionNode != null && !actionNode.isClickable) actionNode = actionNode.parent
-                        val bounds = Rect().also(node::getBoundsInScreen)
-                        "clickable=${actionNode != null}, bounds=$bounds"
-                    }
-                    return "$label=${states.ifEmpty { listOf("missing") }}"
+                val tabs = visibleDockTabs().map { node ->
+                    "${node.viewIdResourceName}(clickable=${node.isClickable}, bounds=${Rect().also(node::getBoundsInScreen)}, state=${node.stateDescription})"
                 }
-                fun navLabel(label: String): String {
-                    val bounds = findAll { it.text?.toString() == label }
-                        .map { Rect().also(it::getBoundsInScreen) }
-                    return "$label(bounds=$bounds)"
-                }
-                return "screen=$screen, ${button("Home")}, ${button("Search")}, " +
-                    "${navLabel("Movies")}, ${navLabel("Shows")}, " +
+                return "screen=${activeScreenBounds()}, dockTabs=$tabs, " +
                     "titleOpen=${find { it.contentDescription?.toString() == "Back to library" } != null}"
             }
             // Observe the actual catalogue geometry, and let each artwork-pull spring
@@ -1152,7 +1129,7 @@ class PreviewUiAndroidTest {
             if (!edgeActionsVisible) captureSyntheticScreenshot("rebuilt-home-edge-dock-failed")
             assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
             captureSyntheticScreenshot("rebuilt-home-edge-dock")
-            val collapsedHome = clickableDockActionAtEdge("Home", atStart = true)
+            val collapsedHome = clickableDockActionAtEdge(0, atStart = true)
             assertTrue("Collapsed Home action is live", collapsedHome?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
             // Selecting Home preserves its previous catalogue scroll offset. Keep reversing the
