@@ -1,3 +1,7 @@
+## 2026-12-09 — Batch 1 verified engineering checkpoint; signed device artifact pending
+
+2026-12-09 — Five-batch programme, Batch 1 engineering stabilization: Android CI #476 (48247669360, attempt 1, commit 80e605c17a462942cc12964d8f78b077fc64c72d) terminal SUCCESS. All seven required push-validation jobs passed: native, offline fixture preparation, 103 Python contracts, JVM, Room v1–v6, NextLib offline policy, 30/30 + 18/18 + 21/21 main Android tests and 1/1 isolated offline playback (70/70 total), all four app/test compilation gates, R8 optimized benchmark launch, ABI/16 KiB alignment, native notices and benchmark privacy. Home collapsed and settings opened in shard 1; G21 actual root/window Y=122→24→122 in shard 2. #475 had a shard-1 failure and ADB emulator loss; #476 passed on its first attempt. Production release assembly/sign/upgrade/publication were intentionally skipped on this push; no production APK or handset acceptance is inferred. Engineering stabilization is verified; final signed development APK remains an explicit manual-only closeout gate. See docs/BATCH_1_CLOSEOUT.md for evidence, exact dispatch and remaining items. The GitHub connection used for this session cannot dispatch workflows. Preserve the manual-only signer, never distribute debug-signed APKs, and keep the earlier three-batch UI-fidelity checklist separate from the new five-batch programme. No production code changed during this documentation closeout.
+
 # UI reference fidelity — live progress ledger
 
 ## Batch 1 — CI #471 and #472 terminal follow-up
