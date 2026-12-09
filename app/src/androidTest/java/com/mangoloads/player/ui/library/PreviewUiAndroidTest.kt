@@ -594,6 +594,91 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 35_000)
+    fun dockDiagonalReversalCancellationAndInterruptedRecoveryCommitOnlyOnRelease() {
+        val activity = launch()
+        val selected = mutableIntStateOf(0)
+        val commits = AtomicInteger()
+        var downTime = SystemClock.uptimeMillis()
+        try {
+            enableAutomationViewIds()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val backdrop = rememberLayerBackdrop()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides backdrop,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(backdrop).background(
+                                    Brush.linearGradient(listOf(Color(0xFF16222B), Color(0xFF465966), Color(0xFF18334A)))
+                                ))
+                                PlayerGlassDock(selected = selected.intValue, onSelected = {
+                                    commits.incrementAndGet()
+                                    selected.intValue = it
+                                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            fun bounds(index: Int) = Rect().also(awaitNode {
+                it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser
+            }::getBoundsInScreen)
+            val home = bounds(0)
+            val movies = bounds(1)
+            val shows = bounds(2)
+            val regions = listOf(home, movies, shows)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
+            fun inject(action: Int, x: Float, y: Float) {
+                if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                try {
+                    assertTrue("Pointer event reaches the real dock", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            fun uncommitted() {
+                assertEquals("An uncompleted gesture never calls navigation", 0, commits.get())
+                assertTrue("Home remains the single committed destination", hasCommittedDockSelection(0))
+            }
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+            inject(MotionEvent.ACTION_MOVE, shows.exactCenterX(), shows.exactCenterY() - 25f)
+            awaitStableScreenshot(regions).recycle()
+            captureSyntheticScreenshot("dock-diagonal-preview", settleMs = 0)
+            uncommitted()
+            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY() + 18f)
+            awaitStableScreenshot(regions).recycle()
+            captureSyntheticScreenshot("dock-reversal-preview", settleMs = 0)
+            uncommitted()
+            inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY() + 18f)
+            // Re-enter while the previous spring is still recovering, then cancel
+            // an endpoint pull. The preview may move but cannot change the route.
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+            inject(MotionEvent.ACTION_MOVE, home.exactCenterX() - 30f, home.exactCenterY() - 18f)
+            awaitStableScreenshot(regions).recycle()
+            captureSyntheticScreenshot("dock-interrupted-endpoint-pull", settleMs = 0)
+            uncommitted()
+            inject(MotionEvent.ACTION_CANCEL, home.exactCenterX() - 30f, home.exactCenterY() - 18f)
+            awaitStableScreenshot(regions).recycle()
+            uncommitted()
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
+            uncommitted()
+            inject(MotionEvent.ACTION_UP, movies.exactCenterX(), movies.exactCenterY())
+            assertTrue("Release commits Movies exactly once", awaitCondition(5_000) {
+                commits.get() == 1 && hasCommittedDockSelection(1)
+            })
+            awaitStableScreenshot(regions).recycle()
+            assertEquals("Recovery cannot commit again", 1, commits.get())
+            captureSyntheticScreenshot("dock-committed-after-recovery", settleMs = 0)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (predicate(node)) return node

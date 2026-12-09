@@ -170,6 +170,28 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertNotIn("drawBarRim", lens)
         self.assertNotIn("BAR_HALO_STEPS", lens)
 
+    def test_dock_pointer_has_one_owner_and_no_per_event_animation_launch(self):
+        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
+        dock = (folder / "FloatingTabBar.kt").read_text()
+        motion = (folder / "GlassSelectionPill.kt").read_text()
+        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1].split("private fun SharedTransitionScope.ExpandedStandaloneTab", 1)[0]
+        self.assertEqual(1, expanded.count(".pointerInput(Unit)"))
+        self.assertIn("pill.position + inverseRubberOvershoot(pill.over)", expanded)
+        self.assertIn("initialPosition + delta.x * direction / step", expanded)
+        self.assertIn("if (!normalUp)", expanded)
+        self.assertIn("it.id != down.id && it.pressed", expanded)
+        for method, following in (("fun dragTo(", "private fun decayStoppedVelocity"), ("fun pullVertically(", "fun endContact"), ("fun pullOver(", "private fun releaseOver")):
+            body = motion.split(method, 1)[1].split(following, 1)[0]
+            self.assertNotIn("scope.launch", body)
+            self.assertNotIn(".snapTo(", body)
+        self.assertIn("if (!contactActive) return", motion)
+        self.assertIn("decayStoppedVelocity()", motion)
+        self.assertIn("initialVelocity = initialVelocity", motion)
+        appearance = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerAppearance.kt").read_text()
+        self.assertIn('ICON_LIFT("Icon lift", 0f..2f, .7f)', appearance)
+        self.assertIn('LIFT("Indicator lift", 0f..2f, .75f)', appearance)
+        self.assertIn("value in field.range", appearance)
+
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
         case = test.split("fun legacyLocalLibraryGlassPreferenceSurvivesReopen()", 1)[1].split("@Test(timeout = 45_000)", 1)[0]

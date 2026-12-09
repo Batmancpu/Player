@@ -63,7 +63,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -775,9 +774,6 @@ private fun SharedTransitionScope.InlineStandaloneTab(
 /** Minimum time a tap keeps the lens lifted, so a quick tap still shows it rising. */
 private const val MIN_LIFT_HOLD_MS = 260L
 
-/** How long a press waits for the tab's click to change the selection before the pill is set back down. */
-private const val TAP_SELECT_GRACE_MS = 140L
-
 /** How much the whole circle swells while the lens is lifted. */
 private const val STANDALONE_SWELL = 0.05f
 
@@ -1080,8 +1076,6 @@ private fun SharedTransitionScope.ExpandedTabs(
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentIsRtl by rememberUpdatedState(isRtl)
     val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
-    // The tab a finger last landed on, so a drag can tell whether it began on the selected one.
-    val pressedTab = remember { IntArray(1) { -1 } }
 
     // The pill rests in its tab's cell and lifts to stand [PILL_GROW_HEIGHT]
     // taller than the whole bar, keeping the cell's proportions as it grows.
@@ -1120,6 +1114,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
     }
     val livePillBounds = { dockPillBounds(livePillCenter(), livePillSize()) }
+    val currentLivePillBounds by rememberUpdatedState(livePillBounds)
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
     val currentMaskForeground by rememberUpdatedState(maskForeground)
 
@@ -1212,133 +1207,99 @@ private fun SharedTransitionScope.ExpandedTabs(
                             active = maskForeground,
                             bounds = livePillBounds,
                         )
-                        // A press lifts the pill the moment the finger lands, as a drag does,
-                        // and letting go sets it back down. Watched on the Initial pass and
-                        // never consumed, so the tabs' own clicks and the drag below still run.
+                        // One pointer owner handles press, two-axis drag, commit and
+                        // cancellation. Ordinary taps on other tabs remain selectable.
                         .pointerInput(Unit) {
                             val slop = viewConfiguration.touchSlop
                             var pending: Job? = null
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                if (currentSelectedTabIndex < 0 || currentTabStepPx <= 0f) return@awaitEachGesture
                                 pending?.cancel()
-                                val pressedAt = SystemClock.uptimeMillis()
+                                val committed = currentSelectedTabIndex
+                                val step = currentTabStepPx
+                                if (committed < 0 || step <= 0f) return@awaitEachGesture
+                                val direction = if (currentIsRtl) -1f else 1f
                                 val x = if (currentIsRtl) size.width - down.position.x else down.position.x
-                                val tapped = (x / currentTabStepPx).toInt().coerceIn(0, scope.tabs.lastIndex)
-                                pressedTab[0] = tapped
-                                // Only the selected tab's pill lifts under a finger; pressing
-                                // another tab leaves the indicator alone until the tap carries it over.
-                                if (tapped != currentSelectedTabIndex) return@awaitEachGesture
+                                val tapped = (x / step).toInt().coerceIn(0, scope.tabs.lastIndex)
+                                val pickingUpMovingLens = !pill.isFlat && currentLivePillBounds().contains(down.position)
+                                if (down.isConsumed || (tapped != committed && !pickingUpMovingLens)) {
+                                    if (pill.isHeld) pill.release(committed)
+                                    return@awaitEachGesture
+                                }
+
+                                // Pick up the actual current position, not the committed tab's
+                                // center; undo endpoint resistance to keep the first move continuous.
+                                val initialPosition = pill.position + inverseRubberOvershoot(pill.over)
+                                val dragMax = scope.tabs.lastIndex.toFloat() +
+                                    if (scope.standaloneTab != null) STANDALONE_DRAG_REACH else 0f
+                                var rawPosition = initialPosition
+                                var dragged = false
+                                var normalUp = false
+                                val pressedAt = SystemClock.uptimeMillis()
                                 pill.beginContact(down.position)
                                 pill.startDrag()
-                                var dragged = false
-                                var pointerSequenceEnded = false
                                 try {
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id }
-                                        if (change == null) break
-                                        if (!change.pressed) {
-                                            pointerSequenceEnded = true
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (event.changes.any { it.id != down.id && it.pressed }) {
+                                            // A second pointer cannot inherit or commit this preview.
+                                            event.changes.forEach { it.consume() }
                                             break
                                         }
+                                        if (change.isConsumed) break
                                         val delta = change.position - down.position
-                                        if (abs(delta.x) > slop || abs(delta.y) > slop) dragged = true
-                                        pill.trackContact(
-                                            change.position,
-                                            delta.y,
-                                            currentRowHeightPx * 0.42f,
-                                        )
+                                        if (change.pressed && delta.getDistance() > slop) dragged = true
+                                        if (dragged) {
+                                            // Full displacement from contact, including the initial
+                                            // slop distance, so fast motion and reversals do not lag.
+                                            change.consume()
+                                            rawPosition = initialPosition + delta.x * direction / step
+                                            val clamped = rawPosition.coerceIn(0f, dragMax)
+                                            pill.pullOver(rubberOvershoot(rawPosition - clamped))
+                                            pill.dragTo(clamped)
+                                        }
+                                        if (!change.pressed) {
+                                            normalUp = true
+                                            break
+                                        }
+                                        pill.trackContact(change.position, delta.y, currentRowHeightPx * .42f)
+                                        if (!dragged) {
+                                            // A parent that won a gesture must cancel the preview.
+                                            val finalChange = awaitPointerEvent(PointerEventPass.Final)
+                                                .changes.firstOrNull { it.id == down.id }
+                                            if (finalChange?.isConsumed == true) break
+                                        }
                                     }
                                 } finally {
-                                    // A route/key change can cancel this pointer coroutine before
-                                    // the normal up path. Never leave a held lens or contact haze
-                                    // behind; the second drag recognizer's cancel callback is
-                                    // deliberately safe to call after this idempotent release.
                                     pill.endContact()
-                                    if (!pointerSequenceEnded && pill.isHeld) {
-                                        pill.release(currentSelectedTabIndex)
+                                    if (!normalUp && pill.isHeld) {
+                                        pill.release(currentSelectedTabIndex.coerceAtLeast(0))
                                     }
                                 }
-                                // Tap on the selected tab: hold the lift long enough to be seen.
-                                // Tap on another one: the click moves the selection and the travel
-                                // takes the pill over. A drag is released by its own handler below.
-                                val wait = if (!dragged && tapped == currentSelectedTabIndex) {
-                                    (MIN_LIFT_HOLD_MS - (SystemClock.uptimeMillis() - pressedAt)).coerceAtLeast(0L)
-                                } else {
-                                    TAP_SELECT_GRACE_MS
-                                }
-                                // Safety net: if nothing took the pill over, put it down.
-                                pending = coroutineScope.launch {
-                                    if (wait > 0L) delay(wait)
-                                    if (pill.isHeld) pill.release(currentSelectedTabIndex)
-                                }
-                            }
-                        }
-                        .pointerInput(Unit) {
-                            var totalDrag = 0f
-                            var dragStartIndex = currentSelectedTabIndex
-                            var direction = 1f
-                            var step = 0f
-                            // Decided per drag, not once for the coroutine: on the
-                            // standalone tab there is no pill in this row to pick up,
-                            // but that is no reason to stop listening for good.
-                            var holding = false
-                            detectDragGestures(
-                                onDragStart = {
-                                    step = currentTabStepPx
-                                    holding = currentSelectedTabIndex >= 0 && step > 0f &&
-                                        pressedTab[0] == currentSelectedTabIndex
-                                    if (!holding) return@detectDragGestures
-                                    // In tab order, whichever way the row runs.
-                                    direction = if (currentIsRtl) -1f else 1f
-                                    totalDrag = 0f
-                                    dragStartIndex = currentSelectedTabIndex
-                                    pill.startDrag()
-                                },
-                                onDragCancel = {
-                                    if (holding) pill.release(currentSelectedTabIndex)
-                                    holding = false
-                                },
-                                onDragEnd = {
-                                    if (!holding) return@detectDragGestures
-                                    holding = false
+                                if (!normalUp) return@awaitEachGesture
+                                if (dragged) {
+                                    val absoluteIndex = rawPosition.coerceIn(0f, dragMax)
                                     val standalone = scope.standaloneTab
-                                    val dragMax = scope.tabs.lastIndex.toFloat() +
-                                        (if (standalone != null) STANDALONE_DRAG_REACH else 0f)
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, dragMax)
-                                    // Carried past the last tab, the indicator was dragged onto
-                                    // the standalone tab (Search): choose it.
-                                    if (standalone != null &&
-                                        absoluteIndexFloat > scope.tabs.lastIndex + 0.5f
-                                    ) {
+                                    if (standalone != null && absoluteIndex > scope.tabs.lastIndex + .5f) {
                                         pill.release(scope.tabs.lastIndex)
                                         standalone.onClick()
-                                        return@detectDragGestures
+                                    } else {
+                                        val next = absoluteIndex.roundToInt().coerceIn(0, scope.tabs.lastIndex)
+                                        pill.release(next)
+                                        if (next != currentSelectedTabIndex) scope.tabs[next].onClick()
                                     }
-                                    val newIndex = absoluteIndexFloat.roundToInt()
-                                        .coerceAtMost(scope.tabs.lastIndex)
-                                    pill.release(newIndex)
-                                    if (newIndex != currentSelectedTabIndex) {
-                                        scope.tabs[newIndex].onClick()
+                                } else {
+                                    // Keep a very short tap visible; a new pointer cancels this
+                                    // delayed release and takes ownership of the existing shape.
+                                    val wait = (MIN_LIFT_HOLD_MS - (SystemClock.uptimeMillis() - pressedAt))
+                                        .coerceAtLeast(0L)
+                                    pending = coroutineScope.launch {
+                                        if (wait > 0L) delay(wait)
+                                        if (pill.isHeld) pill.release(currentSelectedTabIndex.coerceAtLeast(0))
                                     }
-                                },
-                                onDrag = { change, dragAmount ->
-                                    if (!holding) return@detectDragGestures
-                                    change.consume()
-                                    totalDrag += dragAmount.x * direction
-                                    val dragMax = scope.tabs.lastIndex.toFloat() +
-                                        (if (scope.standaloneTab != null) STANDALONE_DRAG_REACH else 0f)
-                                    val rawIndex = dragStartIndex + totalDrag / step
-                                    val absoluteIndexFloat = rawIndex.coerceIn(0f, dragMax)
-                                    // Mentok di ujung tapi jari masih menarik: lensa tertarik
-                                    // seperti karet, lalu memantul kembali saat dilepas.
-                                    pill.pullOver(rubberOvershoot(rawIndex - absoluteIndexFloat))
-                                    pill.dragTo(absoluteIndexFloat)
-
                                 }
-                            )
+                            }
                         }
                 ) {
                     scope.tabs.forEachIndexed { tabIndex, tab ->
@@ -1604,6 +1565,12 @@ private fun rubberOvershoot(over: Float): Float {
     val r = abs(over) / OVERSHOOT_LIMIT
     val v = OVERSHOOT_LIMIT * (r / (r + 1f))
     return if (over < 0f) -v else v
+}
+
+/** Inverse of the bounded rubber curve, for picking up an interrupted endpoint recovery. */
+private fun inverseRubberOvershoot(over: Float): Float {
+    val magnitude = abs(over).coerceAtMost(OVERSHOOT_LIMIT * .99f)
+    return kotlin.math.sign(over) * OVERSHOOT_LIMIT * magnitude / (OVERSHOOT_LIMIT - magnitude)
 }
 
 /** How far past the last tab, in tab steps, a drag may carry the indicator towards the standalone tab. */

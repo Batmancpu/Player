@@ -21,9 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -109,28 +111,38 @@ internal class GlassPillMotion(
     private val pressSpec = spring<Float>(dampingRatio = 1f, stiffness = 1000f / slowSq, visibilityThreshold = 0.001f)
     private val liftXSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 250f / slowSq, visibilityThreshold = 0.001f)
     private val liftYSpec = spring<Float>(dampingRatio = 0.7f, stiffness = 250f / slowSq, visibilityThreshold = 0.001f)
-    private val stretchSpec = spring<Float>(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.05f)
 
     private val valueAnim = Animatable(initialIndex.toFloat(), 0.001f)
     private val pressAnim = Animatable(0f, 0.001f)
     private val liftXAnim = Animatable(0f, 0.001f)
     private val liftYAnim = Animatable(0f, 0.001f)
-    private val stretchAnim = Animatable(0f, 0.05f)
     private val verticalPullAnim = Animatable(0f, 0.5f)
     private val contactLightAnim = Animatable(0f, 0.01f)
     private val overSpec = spring<Float>(dampingRatio = 0.45f, stiffness = 320f, visibilityThreshold = 0.001f)
     private val overAnim = Animatable(0f, 0.001f)
 
+    // Pointer-owned values are written synchronously; springs update the same
+    // values only during recovery. No coroutine launch or snapTo per pointer event.
+    private var positionValue by mutableFloatStateOf(initialIndex.toFloat())
+    private var verticalValue by mutableFloatStateOf(0f)
+    private var overValue by mutableFloatStateOf(0f)
+    private var travelVelocity by mutableFloatStateOf(0f)
     private var held = false
+    private var contactActive = false
+    private var liftTargetRaised = false
     private var liftJob: Job? = null
     private var dropJob: Job? = null
     private var settleJob: Job? = null
+    private var resetJob: Job? = null
+    private var speedDecayJob: Job? = null
+    private var overJob: Job? = null
     private var lastDragPos = 0f
     private var lastDragNs = 0L
+    private var verticalStart = 0f
     private var contactJob: Job? = null
 
     /** Where the pill is drawn, in tab steps. */
-    val position: Float get() = valueAnim.value
+    val position: Float get() = positionValue
 
     /** The width lift, `0` at rest and `1` at the raised size; overshoots both. */
     val liftX: Float get() = liftXAnim.value
@@ -142,7 +154,7 @@ internal class GlassPillMotion(
      * Tarikan karet melewati ujung pill, dalam langkah tab: positif melewati tab terakhir,
      * negatif melewati tab pertama. Nol di tengah; kembali ke nol dengan spring saat dilepas.
      */
-    val over: Float get() = overAnim.value
+    val over: Float get() = overValue
 
     /** Latest pointer in the tab row's local coordinates; mapped at draw time. */
     var contactPosition by mutableStateOf(Offset.Zero)
@@ -152,14 +164,18 @@ internal class GlassPillMotion(
     val contactLight: Float get() = contactLightAnim.value
 
     /** Vertical elastic displacement in pixels, independent of tab selection. */
-    val verticalOffsetPx: Float get() = verticalPullAnim.value
+    val verticalOffsetPx: Float get() = verticalValue
 
     fun beginContact(pointer: Offset) {
         contactPosition = pointer
-        if (reduceMotion) return
+        contactActive = true
+        verticalStart = verticalValue
+        val initialLightVelocity = contactLightAnim.velocity
         contactJob?.cancel()
+        if (reduceMotion) return
         contactJob = scope.launch {
-            contactLightAnim.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 480f))
+            contactLightAnim.animateTo(1f, spring(dampingRatio = .9f, stiffness = 480f),
+                initialVelocity = initialLightVelocity)
         }
     }
 
@@ -172,36 +188,48 @@ internal class GlassPillMotion(
         if (reduceMotion) return
         val limit = maxPull.coerceAtLeast(1f)
         val resisted = limit * (1f - exp(-abs(verticalDelta) / limit))
-        val target = sign(verticalDelta) * resisted
-        scope.launch { verticalPullAnim.snapTo(target) }
+        // A new touch during recovery starts at the current deformation.
+        verticalValue = (verticalStart + sign(verticalDelta) * resisted).coerceIn(-limit, limit)
     }
 
     fun endContact() {
+        if (!contactActive) return
+        contactActive = false
         contactJob?.cancel()
+        val start = verticalValue
         if (reduceMotion) {
-            contactJob = scope.launch {
-                contactLightAnim.snapTo(0f)
-                verticalPullAnim.snapTo(0f)
-                contactPosition = Offset.Zero
-            }
+            verticalValue = 0f
+            contactPosition = Offset.Zero
+            contactJob = scope.launch { contactLightAnim.snapTo(0f) }
             return
         }
         contactJob = scope.launch {
             val light = launch { contactLightAnim.animateTo(0f, tween(durationMillis = CONTACT_LIGHT_FADE_MS)) }
-            launch { verticalPullAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 360f)) }
+            launch {
+                verticalPullAnim.snapTo(start)
+                verticalPullAnim.animateTo(0f, spring(dampingRatio = .72f, stiffness = 360f)) {
+                    verticalValue = value
+                }
+                verticalValue = 0f
+            }
             light.join()
             contactPosition = Offset.Zero
         }
     }
 
-    /** Jari masih menarik setelah mentok di ujung: [value] sudah diberi hambatan oleh pemanggil. */
+    /** Bounded elastic pull past either endpoint, with immediate pointer ownership. */
     fun pullOver(value: Float) {
-        if (reduceMotion) return
-        scope.launch { overAnim.snapTo(value) }
+        if (!reduceMotion) overValue = value
     }
 
     private fun releaseOver() {
-        scope.launch { overAnim.animateTo(0f, overSpec) }
+        overJob?.cancel()
+        val start = overValue
+        overJob = scope.launch {
+            overAnim.snapTo(start)
+            overAnim.animateTo(0f, overSpec) { overValue = value }
+            overValue = 0f
+        }
     }
 
     /** How much of the glass is on, `0`..`1`: quick with the press, gone only as the pill shrinks back. */
@@ -250,6 +278,8 @@ internal class GlassPillMotion(
         }
         index = next
         held = false
+        endContact()
+        releaseOver()
         settleTo(next.toFloat(), null)
     }
 
@@ -257,20 +287,27 @@ internal class GlassPillMotion(
     fun snapTo(target: Int) {
         index = target
         held = false
+        contactActive = false
+        liftTargetRaised = false
         settleJob?.cancel()
         liftJob?.cancel()
         dropJob?.cancel()
-        scope.launch {
-            valueAnim.snapTo(target.toFloat())
+        contactJob?.cancel()
+        overJob?.cancel()
+        speedDecayJob?.cancel()
+        resetJob?.cancel()
+        positionValue = target.toFloat()
+        travelVelocity = 0f
+        verticalValue = 0f
+        overValue = 0f
+        contactPosition = Offset.Zero
+        flatVisible = true
+        isFlat = true
+        resetJob = scope.launch {
             pressAnim.snapTo(0f)
             liftXAnim.snapTo(0f)
             liftYAnim.snapTo(0f)
-            stretchAnim.snapTo(0f)
-            verticalPullAnim.snapTo(0f)
             contactLightAnim.snapTo(0f)
-            contactPosition = Offset.Zero
-            flatVisible = true
-            isFlat = true
         }
     }
 
@@ -288,38 +325,62 @@ internal class GlassPillMotion(
         settleTo(next.toFloat(), from.toFloat())
     }
 
-    /** A finger has picked the pill up where it stands. */
+    /** Pick up the pill at its actual current position, including an interrupted spring. */
     fun startDrag() {
+        if (held) return
         held = true
         settleJob?.cancel()
-        scope.launch { valueAnim.stop() }
-        lastDragPos = valueAnim.value
-        lastDragNs = 0L
-        if (!reduceMotion) raise()
+        overJob?.cancel()
+        speedDecayJob?.cancel()
+        resetJob?.cancel()
+        lastDragPos = positionValue
+        lastDragNs = System.nanoTime()
+        if (!reduceMotion) {
+            raise()
+            decayStoppedVelocity()
+        }
     }
 
-    /** The finger is over [position] tab steps. The finger owns the position: no smoothing. */
+    /** Pointer movement owns position immediately; velocity changes only deformation. */
     fun dragTo(position: Float) {
         if (!held) return
         val now = System.nanoTime()
-        if (lastDragNs != 0L) {
-            val dt = (now - lastDragNs) / 1e9f
-            if (dt > 0f) {
-                val raw = (position - lastDragPos) / dt
-                val smoothed = stretchAnim.value + (raw - stretchAnim.value) * 0.35f
-                scope.launch { stretchAnim.snapTo(smoothed) }
-            }
+        val dt = (now - lastDragNs) / 1e9f
+        if (dt > 0f) {
+            val raw = ((position - lastDragPos) / dt).coerceIn(-32f, 32f)
+            travelVelocity += (raw - travelVelocity) * .45f
         }
         lastDragPos = position
         lastDragNs = now
-        scope.launch { valueAnim.snapTo(position) }
+        positionValue = position
+        if (!reduceMotion) decayStoppedVelocity()
     }
 
-    /** The finger let go and the pill is to settle on [next]; it comes down as it lands. */
+    /** A stationary finger must not freeze a previous high-speed deformation. */
+    private fun decayStoppedVelocity() {
+        if (speedDecayJob?.isActive == true || abs(travelVelocity) <= .01f) return
+        speedDecayJob = scope.launch {
+            var previous = System.nanoTime()
+            while (held && abs(travelVelocity) > .01f) {
+                withFrameNanos {
+                    val now = System.nanoTime()
+                    val dt = ((now - previous) / 1e9f).coerceIn(0f, .1f)
+                    previous = now
+                    if (now - lastDragNs > 40_000_000L) {
+                        travelVelocity *= exp(-dt / .065f)
+                        if (abs(travelVelocity) <= .01f) travelVelocity = 0f
+                    }
+                }
+            }
+        }
+    }
+
+    /** Release or cancellation settles exactly once, from the current geometry. */
     fun release(next: Int) {
         if (!held) return
         endContact()
         held = false
+        speedDecayJob?.cancel()
         index = next
         releaseOver()
         if (reduceMotion) {
@@ -330,61 +391,73 @@ internal class GlassPillMotion(
     }
 
     private fun settleTo(target: Float, from: Float?) {
+        val initialVelocity = if (from != null) 0f else travelVelocity.coerceIn(-6f, 6f)
+        val start = from ?: positionValue
         settleJob?.cancel()
+        resetJob?.cancel()
+        if (from != null) positionValue = from
+        var landed = abs(start - target) < LAND_STEPS
+        if (landed) lower() else raise()
         settleJob = scope.launch {
-            raise()
-            if (from != null) valueAnim.snapTo(from)
-            var landed = false
-            valueAnim.animateTo(target, valueSpec) {
+            valueAnim.snapTo(start)
+            valueAnim.animateTo(target, valueSpec, initialVelocity = initialVelocity) {
+                positionValue = value
+                travelVelocity = velocity
                 if (!landed && abs(value - target) < LAND_STEPS) {
                     landed = true
                     lower()
                 }
             }
+            positionValue = target
+            travelVelocity = 0f
             if (!landed) lower()
         }
     }
 
-    /** The press: glass on fast, size up on the two under-damped springs. */
+    /** Reverse from the current spring position and velocity, never restart a completed lift. */
     private fun raise() {
+        if (liftTargetRaised) return
+        liftTargetRaised = true
+        val pressVelocity = pressAnim.velocity
+        val xVelocity = liftXAnim.velocity
+        val yVelocity = liftYAnim.velocity
         dropJob?.cancel()
         liftJob?.cancel()
         isFlat = false
         liftJob = scope.launch {
             launch {
-                pressAnim.animateTo(1f, pressSpec)
+                pressAnim.animateTo(1f, pressSpec, initialVelocity = pressVelocity)
                 flatVisible = false
             }
-            launch { liftXAnim.animateTo(1f, liftXSpec) }
-            launch { liftYAnim.animateTo(1f, liftYSpec) }
+            launch { liftXAnim.animateTo(1f, liftXSpec, initialVelocity = xVelocity) }
+            launch { liftYAnim.animateTo(1f, liftYSpec, initialVelocity = yVelocity) }
         }
     }
 
-    /** The release: everything springs back to rest together. */
+    /** The release overlaps travel and retains spring velocity on interruption. */
     private fun lower() {
+        if (!liftTargetRaised) return
+        liftTargetRaised = false
+        val pressVelocity = pressAnim.velocity
+        val xVelocity = liftXAnim.velocity
+        val yVelocity = liftYAnim.velocity
         liftJob?.cancel()
         dropJob?.cancel()
         flatVisible = true
         dropJob = scope.launch {
-            val a = launch { pressAnim.animateTo(0f, pressSpec) }
-            val b = launch { liftXAnim.animateTo(0f, liftXSpec) }
-            val c = launch { liftYAnim.animateTo(0f, liftYSpec) }
-            val d = launch { stretchAnim.animateTo(0f, stretchSpec) }
+            val a = launch { pressAnim.animateTo(0f, pressSpec, initialVelocity = pressVelocity) }
+            val b = launch { liftXAnim.animateTo(0f, liftXSpec, initialVelocity = xVelocity) }
+            val c = launch { liftYAnim.animateTo(0f, liftYSpec, initialVelocity = yVelocity) }
             a.join()
             b.join()
             c.join()
-            d.join()
-            if (!held) isFlat = true
+            if (!held && !liftTargetRaised) isFlat = true
         }
     }
 
-    /** Speed stretch, from the spring's own velocity or the finger's. */
-    private fun stretch(): Float {
-        // Reading the value subscribes the caller to every frame of the spring.
-        if (valueAnim.value.isNaN()) return 0f
-        val speed = abs(valueAnim.velocity) + abs(stretchAnim.value)
-        return (speed * STRETCH_PER_STEP_PER_S).coerceAtMost(MAX_STRETCH) * squashScale
-    }
+    /** Speed-dependent elasticity, with bounded deformation and decay on pauses. */
+    private fun stretch(): Float =
+        (abs(travelVelocity) * STRETCH_PER_STEP_PER_S).coerceAtMost(MAX_STRETCH) * squashScale
 
     /**
      * [liveSize] for the flat pill, which is drawn inside the bar's clip: it
@@ -404,8 +477,8 @@ internal class GlassPillMotion(
         val w = rest.width + (lifted.width - rest.width) * liftX
         val h = rest.height + (lifted.height - rest.height) * liftY
         val s = stretch()
-        val vertical = (verticalPullAnim.value / rest.height.coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
-        val o = abs(overAnim.value)
+        val vertical = (verticalValue / rest.height.coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
+        val o = abs(overValue)
         // Ditarik melewati ujung: lensa memanjang ke arah tarikan dan sedikit memipih.
         return Size(
             w * (1f + s) * (1f - abs(vertical) * VERTICAL_WIDTH_SQUEEZE) + rest.width * OVER_WIDEN * o,
