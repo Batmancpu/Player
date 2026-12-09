@@ -112,6 +112,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -124,6 +125,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.stringResource
 import com.mangoloads.player.R
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -134,7 +136,7 @@ import com.mangoloads.player.ui.glass.LocalReduceMotion
 
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
-import com.mangoloads.player.ui.glass.LocalGlassExport
+import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.mangoloads.player.ui.glass.PILL_INSET
 import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
@@ -144,6 +146,22 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Record the actual visible lower material once, including its shape, tint and rim.
+ * Keep a small transparent gutter for its shadow, rather than exporting an
+ * unclipped effect rectangle or painting a second rim in the upper lens.
+ * The selection and tab row are siblings, never part of this source.
+ */
+private fun Modifier.recordDockMaterial(backdrop: LayerBackdrop): Modifier =
+    layout { measurable, constraints ->
+        // Used only by a matchParentSize child: both dimensions are fixed.
+        val gutter = 12.dp.roundToPx()
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val layer = measurable.measure(Constraints.fixed(w + 2 * gutter, h + 2 * gutter))
+        layout(w, h) { layer.place(-gutter, -gutter) }
+    }.layerBackdrop(backdrop).padding(12.dp)
 
 /** Small vertical overshoot used by the brrMusic dock's spring morph. */
 private fun Modifier.rubberStretch(distancePx: Float, fraction: () -> Float): Modifier =
@@ -1120,22 +1138,26 @@ private fun SharedTransitionScope.ExpandedTabs(
                 scaleY = 1f + 0.06f * swell
             }
     ) {
-        // The bar's glass is exported for the lens to refract.
-        CompositionLocalProvider(LocalGlassExport provides barGlass) {
+        // The actual rendered lower glass is a separate sibling: its recorded
+        // pixels are composited over the live page before the selection lens.
+        Box(
+            modifier = Modifier
+                .shadow(
+                    shape = shapes.tabBarShape,
+                    elevation = elevations.expandedElevation,
+                    clip = false
+                )
+                .background(
+                    color = colors.backgroundColor,
+                    shape = shapes.tabBarShape
+                )
+        ) {
             Box(
-                modifier = Modifier
-                    .shadow(
-                        shape = shapes.tabBarShape,
-                        elevation = elevations.expandedElevation,
-                        clip = false
-                    )
-                    .background(
-                        color = colors.backgroundColor,
-                        shape = shapes.tabBarShape
-                    )
+                Modifier.matchParentSize()
+                    .then(if (glassPill) Modifier.recordDockMaterial(barGlass) else Modifier)
                     .then(tabBarContentModifier())
-                    .padding(contentPadding)
-            ) {
+            )
+            Box(Modifier.padding(contentPadding)) {
                 if (showPill && !raisedAtRest && (!glassPill || pill.isFlat || pill.flatVisible)) {
                     FlatSelectionPill(
                         color = colors.indicatorColor,

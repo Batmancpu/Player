@@ -245,6 +245,88 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 25_000)
+    fun heldDockLensRetainsRenderedLowerMaterialOnWhiteFixture() {
+        val activity = launch()
+        val showDock = mutableStateOf(true)
+        var rest: android.graphics.Bitmap? = null
+        var held: android.graphics.Bitmap? = null
+        var raw: android.graphics.Bitmap? = null
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides source,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color.White))
+                                if (showDock.value) {
+                                    PlayerGlassDock(selected = 0, onSelected = {},
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val home = Rect().also(text("Home")::getBoundsInScreen)
+            val movies = Rect().also(text("Movies")::getBoundsInScreen)
+            val shows = Rect().also(text("Shows")::getBoundsInScreen)
+            val region = Rect(home.left, home.top - 12, shows.right, home.bottom + 12)
+            rest = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-white-rest", settleMs = 0)
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                    home.exactCenterX(), home.exactCenterY(), 0)
+                try {
+                    assertTrue(automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            inject(MotionEvent.ACTION_DOWN)
+            held = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-white-held", settleMs = 0)
+            inject(MotionEvent.ACTION_CANCEL)
+            assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
+            instrumentation.runOnMainSync { showDock.value = false }
+            raw = awaitStableScreenshot(listOf(region))
+            captureSyntheticScreenshot("compound-dock-white-raw", settleMs = 0)
+
+            // Compare glyph-free inter-tab areas in the same viewport. The middle
+            // gap is an unselected lower-material control; the first gap sits
+            // inside the lifted Home lens. A raw white replacement loses the
+            // lower layer's attenuation even though its artificial rim may bend.
+            fun medianLight(bitmap: android.graphics.Bitmap, x: Int, y: Int): Int {
+                val samples = (-3..3).flatMap { dx ->
+                    (-3..3).map { dy ->
+                        val pixel = bitmap.getPixel(x + dx, y + dy)
+                        (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) +
+                            android.graphics.Color.blue(pixel)) / 3
+                    }
+                }.sorted()
+                return samples[samples.size / 2]
+            }
+            val y = home.centerY()
+            val baseX = (movies.centerX() + shows.centerX()) / 2
+            val lensX = (home.centerX() + movies.centerX()) / 2
+            val baseDrop = medianLight(checkNotNull(raw), baseX, y) -
+                medianLight(checkNotNull(rest), baseX, y)
+            val lensDrop = medianLight(checkNotNull(raw), lensX, y) -
+                medianLight(checkNotNull(held), lensX, y)
+            assertTrue("Lower dock must attenuate the white fixture; baseDrop=$baseDrop", baseDrop > 12)
+            assertTrue("Held lens must retain the lower material instead of replacing it with raw white; " +
+                "baseDrop=$baseDrop lensDrop=$lensDrop", lensDrop >= baseDrop / 3)
+        } finally {
+            listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 20_000)
     fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination() {
         val activity = launch()

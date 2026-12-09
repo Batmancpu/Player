@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -39,23 +38,18 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
-import com.mangoloads.player.ui.glass.glassContentColor
 import com.mangoloads.player.ui.glass.isGlassSupported
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
@@ -582,14 +576,6 @@ internal fun GlassSelectionPill(
     val page = LocalAppBackdrop.current
     val ind = LocalGlassIndicator.current
     val shape = remember { RoundedCornerShape(percent = 50) }
-    // White rim on a dark bar, dark rim on a light one: a white edge over a
-    // light page is invisible, so the lens would have nothing to bend.
-    val darkGlass = glassContentColor() == Color.White
-    val edge = if (darkGlass) {
-        Color.White.copy(alpha = BAR_RIM_ALPHA)
-    } else {
-        Color.Black.copy(alpha = BAR_RIM_ALPHA * 0.7f)
-    }
     // The tab row is drawn on top of the lens, not through it: refracting it
     // stretched the glyphs and flipped the labels near the pill's edge.
     val iconLiftMul = ind.iconLift
@@ -597,8 +583,8 @@ internal fun GlassSelectionPill(
     val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
         PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
     }
-    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, edge, fillMul, motion) {
-        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, edge, {
+    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, fillMul, motion) {
+        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, {
             fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
         }, motion)
     }
@@ -670,15 +656,6 @@ private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceI
 /** [rest] at `live` 0, up to 1 at `live` 1. */
 private fun restBlend(rest: Float, live: Float): Float = (rest + (1f - rest) * live).coerceIn(0f, 1f)
 
-/** The bar's own edge, drawn into what the lens refracts so the lens bends it too. */
-private val BAR_RIM_WIDTH = 1.dp
-private const val BAR_RIM_ALPHA = 0.35f
-
-/** How far the bar's shadow halo reaches past its edge, and how dark it starts. */
-private val BAR_HALO_REACH = 8.dp
-private const val BAR_HALO_ALPHA = 0.10f
-private const val BAR_HALO_STEPS = 7
-
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,
     offset = DpOffset(0.dp, 2.dp),
@@ -695,7 +672,6 @@ private class SelectionPillBackdrop(
     private val bar: LayerBackdrop,
     private val tabs: Backdrop,
     private val tint: Color,
-    private val edge: Color,
     private val fill: () -> Color,
     private val motion: GlassPillMotion,
 ) : Backdrop {
@@ -709,7 +685,6 @@ private class SelectionPillBackdrop(
     ) {
         with(page) { drawBackdrop(density, coordinates, layerBlock) }
         with(bar) { drawBackdrop(density, coordinates, layerBlock) }
-        drawBarRim(bar, coordinates, edge)
         val color = fill()
         if (color.alpha > 0f) {
             // Past every edge: the recorded area includes the lens's padding.
@@ -740,58 +715,6 @@ private class SelectionPillBackdrop(
         } else {
             with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
         }
-    }
-}
-
-/**
- * The exported bar glass has no rim (it is recorded without one), so the lens
- * would refract a bar with no visible edge. This strokes the bar's pill edge at
- * the bar's own position, inside the pill's coordinate space, before the lens
- * bends everything.
- */
-private fun DrawScope.drawBarRim(bar: LayerBackdrop, coordinates: LayoutCoordinates?, edge: Color) {
-    val barCoordinates = bar.layerCoordinates ?: return
-    val here = coordinates ?: return
-    if (!barCoordinates.isAttached || !here.isAttached) return
-    val offset = try {
-        barCoordinates.localPositionOf(here)
-    } catch (_: Exception) {
-        here.positionInWindow() - barCoordinates.positionInWindow()
-    }
-    val barSize = barCoordinates.size.toSize()
-    if (barSize.width <= 0f || barSize.height <= 0f) return
-    val strokeWidth = BAR_RIM_WIDTH.toPx()
-    val radius = minOf(barSize.width, barSize.height) / 2f
-    val haloReach = BAR_HALO_REACH.toPx()
-    val ring = haloReach / BAR_HALO_STEPS
-    // Bright along the top and bottom edges, dim between.
-    val rim = Brush.verticalGradient(
-        colors = listOf(edge, edge.copy(alpha = edge.alpha * 0.3f), edge),
-        startY = 0f,
-        endY = barSize.height,
-    )
-    translate(-offset.x, -offset.y) {
-        // The bar's soft shadow, which the exported glass leaves out: a dark
-        // halo fading outward from the edge, so the pill's lens has something
-        // to bend on the far side of the edge as well as on the near side.
-        for (i in 1..BAR_HALO_STEPS) {
-            val t = i / BAR_HALO_STEPS.toFloat()
-            val grow = haloReach * t
-            drawRoundRect(
-                color = Color.Black.copy(alpha = BAR_HALO_ALPHA * (1f - t)),
-                topLeft = Offset(-grow, -grow),
-                size = Size(barSize.width + grow * 2f, barSize.height + grow * 2f),
-                cornerRadius = CornerRadius(radius + grow, radius + grow),
-                style = Stroke(width = ring),
-            )
-        }
-        drawRoundRect(
-            brush = rim,
-            topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-            size = Size(barSize.width - strokeWidth, barSize.height - strokeWidth),
-            cornerRadius = CornerRadius(radius - strokeWidth / 2f, radius - strokeWidth / 2f),
-            style = Stroke(width = strokeWidth),
-        )
     }
 }
 

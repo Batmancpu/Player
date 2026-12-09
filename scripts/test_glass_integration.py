@@ -139,6 +139,21 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("expandedElevation = 0.dp", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 
+    def test_dock_records_visible_lower_material_before_selection(self):
+        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
+        dock = (folder / "FloatingTabBar.kt").read_text()
+        lens = (folder / "GlassSelectionPill.kt").read_text()
+        capture = dock.split("private fun Modifier.recordDockMaterial", 1)[1].split("/**", 1)[0]
+        self.assertIn(".layerBackdrop(backdrop).padding(12.dp)", capture)
+        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
+        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("FlatSelectionPill("))
+        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index(".layerBackdrop(tabRow)"))
+        self.assertNotIn("LocalGlassExport provides barGlass", expanded)
+        composition = lens.split("private class SelectionPillBackdrop(", 1)[1]
+        self.assertLess(composition.index("with(page) { drawBackdrop"), composition.index("with(bar) { drawBackdrop"))
+        self.assertNotIn("drawBarRim", lens)
+        self.assertNotIn("BAR_HALO_STEPS", lens)
+
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
         case = test.split("fun legacyLocalLibraryGlassPreferenceSurvivesReopen()", 1)[1].split("@Test(timeout = 45_000)", 1)[0]
