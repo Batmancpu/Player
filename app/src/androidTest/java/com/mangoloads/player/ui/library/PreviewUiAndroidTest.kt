@@ -1421,10 +1421,13 @@ class PreviewUiAndroidTest {
             text("Amélie")
             assertTrue(awaitCondition(10_000) { find { it.text?.toString() == "Arrival" } == null })
             captureSyntheticScreenshot("rebuilt-search")
+            // The result may be opened while the IME still occupies the bottom half
+            // of a small emulator. Establish the full details viewport explicitly.
+            dismissKeyboard(activity)
             click(text("Amélie"))
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             // This fixture has a saved checkpoint, so the detail action is Resume.
-            click(text("Resume"))
+            click(revealByScrolling("Resume"))
             assertEquals(movie, played.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
