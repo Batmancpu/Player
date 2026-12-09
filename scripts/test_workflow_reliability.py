@@ -1,6 +1,9 @@
 """Guards for the observed Android CI queue and test-selection failure modes."""
 from pathlib import Path
 import unittest
+from tempfile import TemporaryDirectory
+
+from stage_ci_fixtures import ARCHIVE, EXPECTED, stage
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
@@ -41,17 +44,32 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("player-anr-events.log", CI)
         self.assertIn("player-last-anr.log", CI)
 
-    def test_android_fixtures_are_generated_once_and_bound_to_the_commit(self):
+    def test_android_fixtures_are_staged_offline_and_bound_to_the_commit(self):
         fixture = CI.split("  fixtures:\n", 1)[1].split("  verify:\n", 1)[0]
-        self.assertIn("timeout-minutes: 25", fixture)
-        self.assertIn("timeout 1200 sudo apt-get", fixture)
-        self.assertIn("scripts/generate_ci_fixtures.sh", fixture)
+        self.assertIn("timeout-minutes: 5", fixture)
+        self.assertIn("python3 scripts/stage_ci_fixtures.py", fixture)
+        self.assertNotIn("apt-get", fixture)
+        self.assertNotIn("actions/cache", fixture)
+        self.assertNotIn("generate_ci_fixtures.sh", fixture)
         self.assertIn("sha256sum --check --strict SHA256SUMS", fixture)
         self.assertIn("brrPlayer-fixtures-${{ github.sha }}", fixture)
-        self.assertEqual(CI.count("sudo apt-get -o Acquire::Retries=2"), 2)
         self.assertEqual(CI.count("needs: [native, fixtures]"), 2)
         self.assertEqual(CI.count('test "$(cat "$fixtures/SOURCE_COMMIT")" = "$GITHUB_SHA"'), 2)
         self.assertEqual(CI.count("Download commit-linked synthetic video fixtures"), 2)
+
+    def test_checked_in_fixture_archive_is_complete_and_tampering_fails_closed(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "valid"
+            stage(output)
+            self.assertEqual({p.name for p in output.iterdir()}, set(EXPECTED) | {"SHA256SUMS"})
+            damaged = root / "damaged.tar.xz"
+            data = ARCHIVE.read_bytes()
+            damaged.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+            rejected = root / "rejected"
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                stage(rejected, damaged)
+            self.assertFalse(rejected.exists())
 
     def test_android_compilation_and_fixture_preparation_precede_emulator_boot(self):
         compile_step = CI.index("Compile app and instrumentation tests before emulator startup")

@@ -184,7 +184,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
             ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt"
         ).read_text(encoding="utf-8")
         generator = (ROOT / "scripts/generate_ci_fixtures.sh").read_text(encoding="utf-8")
-        self.assertIn("scripts/generate_ci_fixtures.sh", workflow)
+        self.assertIn("scripts/stage_ci_fixtures.py", workflow)
         self.assertIn("-c:v mpeg4 -vtag XVID", generator)
         self.assertIn('"$out/synthetic-xvid.avi"', generator)
         self.assertIn('assets.open("synthetic-xvid.avi")', android_test)

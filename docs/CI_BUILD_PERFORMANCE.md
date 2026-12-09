@@ -1,3 +1,7 @@
+## 2026-12-09 — CI fixture provisioning recovery (pending integrated verification)
+
+2026-12-09 — Batch 1 CI #473 (`48085114988`, `dea7056`) failed solely at fixture provisioning: exact cache miss, Ubuntu mirror package downloads stalled, exit 124 after 1200s; native and verify passed (100/100 Python checks). Replace runtime FFmpeg installation/cache with a 7,284-byte repository-owned compressed synthetic fixture archive; stage offline using exact archive and per-file SHA-256, strict regular-file inventory/size checks, commit-bound artifact and existing consumer checks. Maintainer generator retains 320×180 H.264 baseline/30s/AAC (short repeated 440 Hz mono tone), XVID AVI and 14s red/blue glass fixture; local FFmpeg decode and ffprobe validation performed, no user media or production assets. Runtime gates and signed development APK still unverified; next inspect push CI, run focused transport regression if needed, classify emulator failure independently, and require all integrated gates before signing. No production release or Batch 2 authorization.
+
 # Android build pipeline and timing
 
 ## Batch 1 — CI #471 and #472 terminal follow-up

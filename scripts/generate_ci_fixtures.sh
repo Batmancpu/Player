@@ -5,10 +5,17 @@ out=${1:?Usage: generate_ci_fixtures.sh OUTPUT_DIRECTORY}
 mkdir -p "$out"
 command -v ffmpeg >/dev/null
 command -v ffprobe >/dev/null
-# Bound each encoder so a runner cannot remain stuck indefinitely.
+# Maintainer-only generator; routine CI stages the reviewed archive instead.
+# A short repeated 440 Hz AAC tone keeps the test archive small while exercising
+# the same real H.264 video and selectable AAC audio track for 30 seconds.
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+timeout 60 ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi \
+  -i sine=frequency=440:sample_rate=44100 -t 0.25 -c:a aac -b:a 32k "$tmp/tone.m4a"
 timeout 60 ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=24 \
-  -f lavfi -i sine=frequency=440:sample_rate=44100 -t 30 -c:v libx264 -preset ultrafast \
-  -profile:v baseline -pix_fmt yuv420p -c:a aac -movflags +faststart "$out/synthetic-video.mp4"
+  -stream_loop -1 -i "$tmp/tone.m4a" -t 30 -map 0:v:0 -map 1:a:0 \
+  -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p \
+  -c:a copy -movflags +faststart "$out/synthetic-video.mp4"
 timeout 60 ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi -i color=c=0x31415a:s=320x180:r=12 \
   -t 4 -an -c:v mpeg4 -vtag XVID -q:v 5 "$out/synthetic-xvid.avi"
 timeout 60 ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi -i color=c=red:s=320x180:r=24:d=10 \

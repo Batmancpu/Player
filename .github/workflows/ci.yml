@@ -69,29 +69,15 @@ jobs:
   fixtures:
     name: Prepare verified synthetic Android test media
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Restore exact synthetic fixture cache
-        id: fixture-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ runner.temp }}/player-test-fixtures
-          key: brrplayer-fixtures-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/generate_ci_fixtures.sh') }}
-      - name: Install bounded fixture encoder and generate once
-        if: steps.fixture-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 23
-        run: |
-          set -euo pipefail
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            timeout 90 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update
-            timeout 1200 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends ffmpeg
-          fi
-          bash scripts/generate_ci_fixtures.sh "${RUNNER_TEMP}/player-test-fixtures"
+      - name: Stage repository-owned synthetic test media without network or encoder
+        run: python3 scripts/stage_ci_fixtures.py "${RUNNER_TEMP}/player-test-fixtures"
       - name: Validate fixture inventory and checksums
         run: |
           set -euo pipefail
@@ -102,12 +88,6 @@ jobs:
             grep -Eq "^[0-9a-f]{64}  $file$" SHA256SUMS
           done
           sha256sum --check --strict SHA256SUMS
-      - name: Save exact fixture cache from main
-        if: steps.fixture-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ runner.temp }}/player-test-fixtures
-          key: ${{ steps.fixture-cache.outputs.cache-primary-key }}
       - name: Bind fixtures to the current commit
         run: printf '%s\n' "$GITHUB_SHA" > "${RUNNER_TEMP}/player-test-fixtures/SOURCE_COMMIT"
       - uses: actions/upload-artifact@v7
