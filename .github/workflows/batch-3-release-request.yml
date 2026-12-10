@@ -17,7 +17,7 @@ concurrency:
 jobs:
   request:
     if: >-
-      ${{ github.repository == 'Batmancpu/Player' && github.ref == 'refs/heads/main' && github.event.before == 'f1f9cc2fb028a3bf8a5d03734e59e3668a0dc459' && github.event.head_commit.message == 'ci: request owner-authorized Batch 3 production release' }}
+      ${{ github.repository == 'Batmancpu/Player' && github.ref == 'refs/heads/main' && github.event.before == '48107024d284d29ebe6cc5c4bb618ec676d74a05' && github.event.head_commit.message == 'ci: retry owner-authorized Batch 3 release after IME synchronization fix' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

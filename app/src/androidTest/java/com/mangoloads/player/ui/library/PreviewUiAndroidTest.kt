@@ -1172,18 +1172,39 @@ class PreviewUiAndroidTest {
     }
 
     private fun dismissKeyboard(activity: PreviewTestActivity) {
+        // All callers have just entered the autofocus Search field. A focused
+        // EditText or populated results do not guarantee the pending IME show
+        // has completed. Observe actual stable visible insets before hiding;
+        // otherwise Android may cancel the hide and finish the earlier show.
+        var previousBottom = -1
+        var shownSamples = 0
+        assertTrue("The Search keyboard has visibly settled before dismissal", awaitCondition(8_000) {
+            var bottom = 0
+            instrumentation.runOnMainSync {
+                val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                if (insets?.isVisible(WindowInsetsCompat.Type.ime()) == true) {
+                    bottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                }
+            }
+            shownSamples = if (bottom > 0 && bottom == previousBottom) shownSamples + 1 else 0
+            previousBottom = bottom
+            shownSamples >= 3
+        })
         // Hide only the IME. Back can also navigate away from Search.
         instrumentation.runOnMainSync {
             WindowInsetsControllerCompat(activity.window, activity.window.decorView)
                 .hide(WindowInsetsCompat.Type.ime())
         }
+        var hiddenSamples = 0
         assertTrue("The activity window reports that the IME is hidden", awaitCondition(5_000) {
             var imeHidden = false
             instrumentation.runOnMainSync {
-                imeHidden = ViewCompat.getRootWindowInsets(activity.window.decorView)
-                    ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                imeHidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
+                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
             }
-            imeHidden
+            hiddenSamples = if (imeHidden) hiddenSamples + 1 else 0
+            hiddenSamples >= 3
         })
     }
 
