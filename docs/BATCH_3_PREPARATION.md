@@ -13,3 +13,8 @@ G15–G17/G28, applicable G25/G26 only. Inspect Cinema.kt, CinemaDock.kt, Player
 3. Evidence and closeout: add focused Android/JVM/source checks for intermediate geometry, all destinations, reverse while moving, actual selection and navigation, bright/dark contrast and fallbacks; inspect screenshots and exact workflow logs, poll terminal CI after each small coherent correction, diagnose failures rather than blind retry. Finish integrated verification and signed dev artifact if authorized; document source/hash/signing and remaining Reno10/reference limitations. No broad redesign, no Batch 4 Search-field/top-blur or other scope.
 
 Archived reference: collapse ~1.93–2.20 s and expand ~5.40–5.70 s; these are observed intervals, not prescribed animation constants. Compare captured intermediate frames against archived observations; no original recordings or real handset traces currently available. Do not claim FPS, exact fidelity, or physical acceptance from emulator results.
+
+
+### Exact post-delivery CI checkpoint
+
+The signed APK workflow #39 is terminal success and the dispatcher is removed. At last poll, [Android CI #489](https://github.com/Batmancpu/Player/actions/runs/48503757189) on APK source `25045a08fce5ac9c6a60c6c528ecaeea80ebded9` had six of seven verification jobs successful; shard 0 job 149004778315 was at R8 optimized build/launch. [CI #490](https://github.com/Batmancpu/Player/actions/runs/48504975944) on cleanup `25c821fc6fc0bc32a86453b88ff2d9d16bd51ad8` was queued behind #489. Neither changes the application or tests verified by #488. Next session: retrieve both terminal outcomes, inspect failures if any, then begin only authorized Batch 3. No additional APK build is requested for documentation/dispatcher cleanup.
