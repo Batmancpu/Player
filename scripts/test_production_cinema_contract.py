@@ -134,11 +134,16 @@ class ProductionCinemaContractTest(unittest.TestCase):
         choose = CINEMA.split("val chooseTab:", 1)[1].split("val capture", 1)[0]
         self.assertNotIn("dockScroll.expand()", choose)
         self.assertIn("nestedScroll(detailDockObserver)", CINEMA)
-        journey = ANDROID_TEST.split("fun productionCatalogueDockReversesAndKeepsMovieShowSearchIdentity()", 1)[1].split("@Test", 1)[0]
-        self.assertIn('0 to "HOME", 1 to "MOVIES", 2 to "SHOWS", 3 to "SEARCH"', journey)
+        for destination, tag in enumerate(("HOME", "MOVIES", "SHOWS", "SEARCH")):
+            self.assertIn(f'exerciseProductionDockBoundary({destination}, "{tag}")', ANDROID_TEST)
+        journey = ANDROID_TEST.split("private fun exerciseProductionDockBoundary(", 1)[1].split("@Test", 1)[0]
         self.assertIn("position(tag) == atTop", journey)
-        self.assertIn("it != deep && it != atTop", journey)
-        self.assertIn("hasCommittedDockSelection(index)", journey)
+        self.assertIn("partial != deep && partial != atTop", journey)
+        self.assertIn("hasCommittedDockSelection(destination)", journey)
+        self.assertIn("flingEnd != flingStart && flingEnd != atTop", journey)
+        self.assertIn("enterSearch(populate = false)", journey)
+        self.assertIn("retained, stablePosition(tag)", journey)
+        self.assertIn("Horizontal artwork movement cannot displace the vertical list", journey)
 
     def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
         self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)

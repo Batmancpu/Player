@@ -2550,42 +2550,71 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 150_000)
-    fun productionCatalogueDockReversesAndKeepsMovieShowSearchIdentity() {
+    @Test(timeout = 80_000)
+    fun productionDockHomeExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(0, "HOME")
+
+    @Test(timeout = 80_000)
+    fun productionDockMoviesExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(1, "MOVIES")
+
+    @Test(timeout = 80_000)
+    fun productionDockShowsExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(2, "SHOWS")
+
+    @Test(timeout = 80_000)
+    fun productionDockSearchExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(3, "SEARCH")
+
+    /** Separate activity/fixture lifetimes keep the four real destination journeys diagnosable. */
+    private fun exerciseProductionDockBoundary(index: Int, tag: String) {
         val activity = launch()
-        val files = (1..14).flatMap { index ->
+        val files = (1..14).flatMap { number ->
             listOf(
-                DiscoveredLocalMedia("dock-film-$index", "Dock Film $index 2024.mp4", LocalMediaKind.VIDEO),
-                DiscoveredLocalMedia("dock-show-$index", "Dock Show $index.S01E01.mkv", LocalMediaKind.VIDEO),
+                DiscoveredLocalMedia("dock-film-$number", "Dock Film $number 2024.mp4", LocalMediaKind.VIDEO),
+                DiscoveredLocalMedia("dock-show-$number", "Dock Show $number.S01E01.mkv", LocalMediaKind.VIDEO),
             )
         }
         try {
-            setProductionCinema(activity, "synthetic-production-dock-direction", files)
-            fun expect(index: Int, compact: Boolean) {
-                val expected = if (compact) setOf(dockTabId(if (index == 3) 0 else index), dockTabId(3))
+            setProductionCinema(activity, "synthetic-production-dock-$tag", files)
+            fun expect(destination: Int, compact: Boolean) {
+                val expected = if (compact) setOf(dockTabId(if (destination == 3) 0 else destination), dockTabId(3))
                     else (0..3).map(::dockTabId).toSet()
-                assertTrue("Expected destination=$index compact=$compact; ${activeWindowSummary()}",
-                    awaitCondition(5_000) {
-                        val tabs = visibleDockTabs()
-                        tabs.size == expected.size && tabs.map { it.viewIdResourceName }.toSet() == expected &&
-                            hasCommittedDockSelection(index)
-                    })
+                val reached = awaitCondition(5_000) {
+                    val tabs = visibleDockTabs()
+                    tabs.size == expected.size && tabs.map { it.viewIdResourceName }.toSet() == expected &&
+                        hasCommittedDockSelection(destination)
+                }
+                if (!reached) {
+                    captureSyntheticScreenshot("production-dock-$tag-expected-state-failed", settleMs = 0)
+                    fail("Expected destination=$destination compact=$compact; ${activeWindowSummary()}")
+                }
             }
-            fun position(tag: String): Pair<Int, Int>? {
-                val description = find { it.viewIdResourceName == "cinema-catalogue-$tag" }
+            fun position(route: String): Pair<Int, Int>? {
+                val description = find { it.viewIdResourceName == "cinema-catalogue-$route" }
                     ?.stateDescription?.toString()?.removePrefix("Dock scroll ") ?: return null
                 val parts = description.split(':')
                 return if (parts.size == 2) {
-                    val index = parts[0].toIntOrNull() ?: return null
+                    val item = parts[0].toIntOrNull() ?: return null
                     val offset = parts[1].toIntOrNull() ?: return null
-                    index to offset
+                    item to offset
                 } else null
             }
-            fun swipe(tag: String, upward: Boolean, duration: Int, partial: Boolean = false) {
-                val viewport = checkNotNull(freshVisibleBounds("cinema-catalogue-$tag"))
+            fun stablePosition(route: String): Pair<Int, Int> {
+                var previous: Pair<Int, Int>? = null
+                var samples = 0
+                assertTrue("The actual $route scroll position settles", awaitCondition(5_000) {
+                    val now = position(route)
+                    samples = if (now != null && now == previous) samples + 1 else 0
+                    previous = now
+                    samples >= 4
+                })
+                return checkNotNull(previous)
+            }
+            fun milestone(stage: String) {
+                android.util.Log.i("CinemaUiTest", "Dock $tag $stage position=${position(tag)}")
+            }
+            fun swipe(route: String, upward: Boolean, duration: Int, partial: Boolean = false) {
+                val viewport = checkNotNull(freshVisibleBounds("cinema-catalogue-$route"))
                 val screen = activeScreenBounds()
                 val margin = maxOf(12, screen.height() / 30)
-                val fieldBottom = if (tag == "SEARCH") searchFieldBounds()?.bottom ?: viewport.top else viewport.top
+                val fieldBottom = if (route == "SEARCH") searchFieldBounds()?.bottom ?: viewport.top else viewport.top
                 val top = maxOf(viewport.top + screen.height() / 5, fieldBottom + margin)
                 val bottom = minOf(viewport.bottom - margin, screen.bottom - screen.height() / 4)
                 assertTrue("Usable scroll viewport $viewport field=$fieldBottom", bottom - top > 60)
@@ -2596,58 +2625,105 @@ class PreviewUiAndroidTest {
                     automation.executeShellCommand("input swipe ${viewport.centerX()} $start ${viewport.centerX()} $end $duration"),
                 ).use { it.readBytes() }
             }
-            val atTop = 0 to 0
-            for ((index, tag) in listOf(0 to "HOME", 1 to "MOVIES", 2 to "SHOWS", 3 to "SEARCH")) {
-                if (index != 0) clickDockTab(index)
-                if (index == 3) {
-                    val input = awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+            fun enterSearch(populate: Boolean) {
+                clickDockTab(3)
+                val input = awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+                if (populate) {
                     assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Dock")
                     }))
                     assertTrue(awaitCondition(5_000) {
                         find { it.contentDescription?.toString()?.startsWith("Dock Film", true) == true } != null
                     })
-                    dismissKeyboard(activity)
                 }
-                assertTrue(awaitCondition(5_000) { freshVisibleBounds("cinema-catalogue-$tag") != null })
-                assertTrue("Actual list starts at its leading boundary", awaitCondition(5_000) { position(tag) == atTop })
-                expect(index, false)
-                // Move deep enough to reverse without reaching the true boundary.
-                repeat(3) { swipe(tag, true, 650) }
-                assertTrue("Real content left the top", awaitCondition(5_000) {
-                    position(tag)?.let { it != atTop } == true
-                })
-                expect(index, true)
-                captureSyntheticScreenshot("production-dock-$tag-compact", settleMs = 0)
-                val deep = checkNotNull(position(tag))
-                swipe(tag, false, 650, partial = true)
-                assertTrue("Partial upward movement displaces content without reaching top; deep=$deep current=${position(tag)}",
-                    awaitCondition(3_000) { position(tag)?.let { it != deep && it != atTop } == true })
-                expect(index, true)
-                captureSyntheticScreenshot("production-dock-$tag-partial-reverse", settleMs = 0)
-                swipe(tag, true, 650)
-                expect(index, true)
-                val secondDeep = checkNotNull(position(tag))
-                swipe(tag, false, 650, partial = true)
-                assertTrue("Repeated reversal remains away from top", awaitCondition(3_000) {
-                    position(tag)?.let { it != secondDeep && it != atTop } == true
-                })
-                expect(index, true)
-                if (index != 3) {
-                    val retained = checkNotNull(position(tag))
-                    clickDockTab(index)
-                    expect(index, true)
-                    assertEquals("Reselecting a compact destination retains its offset", retained, position(tag))
-                }
-                // A fast return can expand only after the actual top is reached.
-                for (attempt in 0 until 10) {
-                    if (position(tag) == atTop) break
-                    swipe(tag, false, 160)
-                }
-                assertTrue("Actual top reached before expansion", awaitCondition(5_000) { position(tag) == atTop })
-                expect(index, false)
-                captureSyntheticScreenshot("production-dock-$tag-expanded", settleMs = 0)
+                dismissKeyboard(activity)
             }
+            val atTop = 0 to 0
+            if (index == 3) enterSearch(populate = true) else if (index != 0) clickDockTab(index)
+            assertTrue("Actual list starts at its leading boundary", awaitCondition(5_000) { position(tag) == atTop })
+            expect(index, false)
+            milestone("expanded at top")
+            if (index == 0) {
+                val hero = awaitNode { it.contentDescription?.toString() == "Title details" }
+                val bounds = Rect().also(hero::getBoundsInScreen)
+                val first = awaitNode { it.contentDescription?.toString() == "Spotlight page 1 of 6" }
+                assertTrue(isInsideVisibleAppBounds(first))
+                ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input swipe ${bounds.centerX() + 90} ${bounds.centerY()} ${bounds.centerX() - 90} ${bounds.centerY()} 260"),
+                ).use { it.readBytes() }
+                awaitNode { it.contentDescription?.toString() == "Spotlight page 2 of 6" }
+                assertEquals("Horizontal artwork movement cannot displace the vertical list", atTop, stablePosition(tag))
+                expect(index, false)
+                milestone("horizontal pager changed page without dock collapse")
+            }
+
+            // Move deep enough for a genuine reversal away from the leading boundary.
+            repeat(3) { swipe(tag, true, 650) }
+            val deep = stablePosition(tag)
+            assertNotEquals("Real content left the top", atTop, deep)
+            expect(index, true)
+            SystemClock.sleep(400)
+            expect(index, true)
+            captureSyntheticScreenshot("production-dock-$tag-compact", settleMs = 0)
+            milestone("stationary compact")
+
+            swipe(tag, false, 650, partial = true)
+            val partial = stablePosition(tag)
+            assertTrue("Partial upward movement displaces content without reaching top; deep=$deep current=$partial",
+                partial != deep && partial != atTop)
+            expect(index, true)
+            captureSyntheticScreenshot("production-dock-$tag-partial-reverse", settleMs = 0)
+            milestone("partial reverse remains compact")
+
+            swipe(tag, true, 650)
+            expect(index, true)
+            val secondDeep = stablePosition(tag)
+            swipe(tag, false, 650, partial = true)
+            val secondPartial = stablePosition(tag)
+            assertTrue("Repeated reversal remains away from top", secondPartial != secondDeep && secondPartial != atTop)
+            expect(index, true)
+            milestone("repeated reversal")
+
+            // A short, fast upward-content fling must stop short of the real top.
+            swipe(tag, true, 650)
+            val flingStart = stablePosition(tag)
+            swipe(tag, false, 110, partial = true)
+            val flingEnd = stablePosition(tag)
+            assertTrue("Short return fling must move content and stop before top; start=$flingStart end=$flingEnd",
+                flingEnd != flingStart && flingEnd != atTop)
+            expect(index, true)
+            milestone("short return fling remains compact")
+
+            // Real route round trip, not clicking the already selected Role.Tab.
+            // Compose deliberately removes ACTION_CLICK on selected tabs.
+            val retained = stablePosition(tag)
+            if (index == 3) {
+                clickDockTab(0)
+                assertEquals("Home destination is genuinely at top", atTop, stablePosition("HOME"))
+                expect(0, false)
+                enterSearch(populate = false)
+                assertTrue("Search query survives the navigation round trip", awaitCondition(5_000) {
+                    find { it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Dock" } != null
+                })
+            } else {
+                enterSearch(populate = false)
+                assertEquals("Search destination is genuinely at top", atTop, stablePosition("SEARCH"))
+                expect(3, false)
+                clickDockTab(index)
+            }
+            assertEquals("Returning to the destination retains its actual list position", retained, stablePosition(tag))
+            expect(index, true)
+            captureSyntheticScreenshot("production-dock-$tag-retained", settleMs = 0)
+            milestone("navigation restored non-top compact position")
+
+            for (attempt in 0 until 10) {
+                if (position(tag) == atTop) break
+                swipe(tag, false, 160)
+            }
+            assertTrue("Actual top reached before expansion", awaitCondition(5_000) { position(tag) == atTop })
+            expect(index, false)
+            captureSyntheticScreenshot("production-dock-$tag-expanded", settleMs = 0)
+            milestone("restored expanded at actual top")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
