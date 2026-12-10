@@ -227,17 +227,22 @@ class LocalPlaybackAndroidTest {
             assertNull(failure.get())
             val videoSurface = renderedView.get().videoSurfaceView as? SurfaceView
             assertNotNull("Media3 exposes its local video SurfaceView", videoSurface)
-            val glassFrame = runBlocking { copyVideoFrameForGlass(checkNotNull(videoSurface)) }
+            fun blueSampleCount(capturedFrame: BackdropFrame): Int {
+                val framePixels = capturedFrame.bitmap.toPixelMap()
+                val sampleXs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.width * it).toInt() }
+                val sampleYs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.height * it).toInt() }
+                return sampleXs.flatMap { x -> sampleYs.map { y -> framePixels[x, y] } }
+                    .count { it.blue > it.red }
+            }
+            val glassFrame = runBlocking {
+                copyVideoFrameForGlass(checkNotNull(videoSurface)) { blueSampleCount(it) >= 5 }
+            }
             assertNotNull("A reduced-size still is available for playback Glass", glassFrame)
             val capturedFrame = checkNotNull(glassFrame)
             assertEquals(checkNotNull(videoSurface).width, capturedFrame.surfaceSize.width)
             assertEquals(videoSurface.height, capturedFrame.surfaceSize.height)
             assertTrue(maxOf(capturedFrame.bitmap.width, capturedFrame.bitmap.height) <= 900)
-            val framePixels = capturedFrame.bitmap.toPixelMap()
-            val sampleXs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.width * it).toInt() }
-            val sampleYs = listOf(.40f, .50f, .60f).map { (capturedFrame.bitmap.height * it).toInt() }
-            val blueSamples = sampleXs.flatMap { x -> sampleYs.map { y -> framePixels[x, y] } }
-                .count { it.blue > it.red }
+            val blueSamples = blueSampleCount(capturedFrame)
             assertTrue("Glass still contains the rendered blue test frame at interior samples; found $blueSamples/9", blueSamples >= 5)
             instrumentation.runOnMainSync {
                 val player = reference.get()

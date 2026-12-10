@@ -85,15 +85,30 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
 
     def test_collapsed_dock_preserves_selected_destination_semantics(self):
-        self.assertIn("val isSelected = index == selected", DOCK)
-        self.assertIn("this.selected = isSelected", DOCK)
+        # Cinema now delegates both modes to the same real renderer.
+        self.assertIn("selected = selected", DOCK)
+        self.assertIn("collapseProgress = readProgress", DOCK)
+        self.assertIn("compactMainIndex(selectedTabIndex, tabCount)", FLOATING)
+        self.assertIn("if (compactNavigation) Modifier.clearAndSetSemantics { hideFromAccessibility() }", FLOATING)
+        compact = FLOATING.split("if (compactNavigation && morph != null)", 1)[1].split("@Composable", 1)[0]
+        self.assertIn("listOf(compactMain, tabCount - 1)", compact)
+        self.assertIn("val isSelected = tab.key == selectedTabKey", compact)
+        self.assertIn("selected = isSelected", compact)
+        self.assertIn("onClick = tab.onClick", compact)
+        fixture = ANDROID_TEST.split("fun continuousDockRendererRetainsCommittedIdentityAndReverses()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("for (selected in 0..3)", fixture)
+        self.assertIn("hasCommittedDockSelection(selected)", fixture)
+        self.assertIn("nodes.size == expected.size", fixture)
+        self.assertIn("clickDockTab(3)", fixture)
 
     def test_dock_controls_expose_actual_selection_and_stable_ids(self):
-        self.assertIn(".selectable(", FLOATING)
-        self.assertIn("selected = isSelected", FLOATING)
-        self.assertIn('testTag = "player-dock-tab-${tab.key}"', FLOATING)
-        self.assertIn('testTag = "player-dock-tab-$index"', DOCK)
-        for source in (FLOATING, DOCK):
+        expanded = FLOATING.split("if (compactNavigation) Modifier.clearAndSetSemantics", 1)[1].split("if (compactNavigation && morph != null)", 1)[0]
+        compact = FLOATING.split("if (compactNavigation && morph != null)", 1)[1].split("@Composable", 1)[0]
+        self.assertIn(".selectable(", expanded)
+        self.assertIn(".clickable(", compact)
+        for source in (expanded, compact):
+            self.assertIn("selected = isSelected", source)
+            self.assertIn('testTag = "player-dock-tab-${tab.key}"', source)
             self.assertIn("testTagsAsResourceId = true", source)
             self.assertIn("stateDescription = selectionState", source)
         self.assertIn("selectedTabs.size == 1", ANDROID_TEST)

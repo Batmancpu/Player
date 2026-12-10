@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
@@ -12,6 +13,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -20,15 +22,26 @@ internal data class BackdropFrame(val bitmap: ImageBitmap, val origin: Offset, v
 
 /** Measures the direct decoder fixture in instrumentation. Playback chrome never calls this. */
 @RequiresApi(Build.VERSION_CODES.O)
-internal suspend fun copyVideoFrameForGlass(surface: SurfaceView): BackdropFrame? {
-    // Media3 can report its first decoded frame just before SurfaceFlinger latches it.
-    // These retries belong to the same interaction and stop after the first visible still.
-    repeat(3) { attempt ->
-        if (attempt > 0) delay(45)
-        copyLatchedFrame(surface)?.let { return it }
-        if (!surface.isAttachedToWindow) return null
-    }
-    return null
+internal suspend fun copyVideoFrameForGlass(
+    surface: SurfaceView,
+    accept: (BackdropFrame) -> Boolean = { true },
+): BackdropFrame? {
+    // First-frame notification and PixelCopy.SUCCESS do not prove the expected
+    // decoded image is latched. Poll the actual fixture pixels, not a fixed delay.
+    // Return the last valid-sized copy on timeout so the caller's unchanged pixel
+    // assertion still fails with its measured sample count if the frame never appears.
+    val deadline = SystemClock.elapsedRealtime() + 2_000L
+    var latest: BackdropFrame? = null
+    do {
+        copyLatchedFrame(surface)?.let { frame ->
+            latest?.bitmap?.asAndroidBitmap()?.recycle()
+            latest = frame
+            if (accept(frame)) return frame
+        }
+        if (!surface.isAttachedToWindow) break
+        delay(45)
+    } while (SystemClock.elapsedRealtime() < deadline)
+    return latest
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
