@@ -271,6 +271,14 @@ internal fun CinemaLibrary(
     val screenStates = rememberSaveableStateHolder()
     val backdrop = key(title?.key ?: tab.name) { rememberLayerBackdrop() }
     val dockScroll = rememberFloatingTabBarScrollConnection(scrollThreshold = 28.dp, expandThreshold = 36.dp, observeConsumedScroll = true)
+    val collapsePx = with(density) { 28.dp.toPx() }
+    val expandPx = with(density) { 36.dp.toPx() }
+    val catalogueDirection = remember(route, collapsePx, expandPx) {
+        CinemaDockDirection(collapsePx, expandPx)
+    }
+    // Retain the established minimum clearance, including larger system nav insets.
+    val navigationBottom = WindowInsets.navigationBars.getBottom(density)
+    val dockClearance = maxOf(108.dp, with(density) { navigationBottom.toDp() } + 92.dp)
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
     val chooseTab: (CinemaTab) -> Unit = { destination ->
@@ -281,6 +289,7 @@ internal fun CinemaLibrary(
         returnToFiles = false
         showFiles = false
         tab = destination
+        catalogueDirection.reset()
         dockScroll.expand()
     }
     val capture = glass && isGlassSupported() && !appearance.reduceBlur
@@ -330,33 +339,12 @@ internal fun CinemaLibrary(
             )
         }
     }
-    val collapsePx = with(density) { 28.dp.toPx() }
-    val expandPx = with(density) { 36.dp.toPx() }
-    LaunchedEffect(title?.key, settings, showFiles, browseScroll, dockScroll, collapsePx, expandPx) {
-        if (title != null || settings || showFiles) return@LaunchedEffect
-        var last = browseScroll.firstVisibleItemIndex to browseScroll.firstVisibleItemScrollOffset
-        var accumulated = 0f
-        snapshotFlow { browseScroll.firstVisibleItemIndex to browseScroll.firstVisibleItemScrollOffset }
-            .collect { current ->
-                val moved = if (last.first == current.first) {
-                    (current.second - last.second).toFloat()
-                } else if (current.first > last.first) collapsePx else -expandPx
-                last = current
-                if (current.first == 0 && current.second == 0) {
-                    accumulated = 0f
-                    dockScroll.expand()
-                } else if (moved != 0f) {
-                    if (moved * accumulated < 0f) accumulated = 0f
-                    accumulated += moved
-                    if (accumulated >= collapsePx && !dockScroll.isInline) {
-                        dockScroll.inline()
-                        accumulated = 0f
-                    } else if (accumulated <= -expandPx && dockScroll.isInline) {
-                        dockScroll.expand()
-                        accumulated = 0f
-                    }
-                }
-            }
+    // Route/layout changes are not scrolling. Restore the full dock at the
+    // real top when entering a catalogue, without replaying an old fling.
+    LaunchedEffect(route, browseScroll, dockScroll) {
+        if (title == null && !settings && !showFiles &&
+            browseScroll.firstVisibleItemIndex == 0 && browseScroll.firstVisibleItemScrollOffset == 0
+        ) dockScroll.expand()
     }
     BackHandler(title != null || settings || showFiles || tab != CinemaTab.HOME) {
         when {
@@ -364,7 +352,7 @@ internal fun CinemaLibrary(
             settings -> settings = false
             title != null -> returnFromTitle()
             showFiles -> showFiles = false
-            else -> tab = CinemaTab.HOME
+            else -> chooseTab(CinemaTab.HOME)
         }
     }
 
@@ -471,8 +459,11 @@ internal fun CinemaLibrary(
                                             if (showInitialProgress) ScanIndicator("Scanning folder…")
                                         }
                                     } else Box(Modifier.fillMaxSize()) {
+                                    val catalogueDockObserver = rememberCatalogueDockObserver(
+                                        browseScroll, catalogueDirection, dockScroll, current,
+                                    )
                                     LazyColumn(
-                                        modifier = Modifier.fillMaxSize().semantics {
+                                        modifier = Modifier.fillMaxSize().nestedScroll(catalogueDockObserver).semantics {
                                             testTagsAsResourceId = true
                                             testTag = "cinema-catalogue-${tab.name}"
                                         }.onGloballyPositioned { coordinates ->
@@ -483,7 +474,7 @@ internal fun CinemaLibrary(
                                         },
                                         state = browseScroll,
                                         overscrollEffect = if (home) overscroll else androidx.compose.foundation.rememberOverscrollEffect(),
-                                        contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else 108.dp),
+                                        contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else dockClearance),
                                         verticalArrangement = Arrangement.spacedBy(22.dp),
                                     ) {
                                         if (!home || titles.isEmpty()) item {

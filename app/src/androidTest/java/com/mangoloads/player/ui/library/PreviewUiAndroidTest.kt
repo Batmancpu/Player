@@ -2529,6 +2529,72 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 90_000)
+    fun productionCatalogueDockReversesAndKeepsMovieShowSearchIdentity() {
+        val activity = launch()
+        val files = (1..14).flatMap { index ->
+            listOf(
+                DiscoveredLocalMedia("dock-film-$index", "Dock Film $index 2024.mp4", LocalMediaKind.VIDEO),
+                DiscoveredLocalMedia("dock-show-$index", "Dock Show $index.S01E01.mkv", LocalMediaKind.VIDEO),
+            )
+        }
+        try {
+            setProductionCinema(activity, "synthetic-production-dock-direction", files)
+            fun expect(index: Int, compact: Boolean) {
+                val expected = if (compact) setOf(dockTabId(if (index == 3) 0 else index), dockTabId(3))
+                    else (0..3).map(::dockTabId).toSet()
+                assertTrue("Expected destination=$index compact=$compact; ${activeWindowSummary()}",
+                    awaitCondition(5_000) {
+                        val tabs = visibleDockTabs()
+                        tabs.size == expected.size && tabs.map { it.viewIdResourceName }.toSet() == expected &&
+                            hasCommittedDockSelection(index)
+                    })
+            }
+            fun swipe(tag: String, upward: Boolean, duration: Int) {
+                val viewport = checkNotNull(freshVisibleBounds("cinema-catalogue-$tag"))
+                val screen = activeScreenBounds()
+                val margin = maxOf(12, screen.height() / 30)
+                val fieldBottom = if (tag == "SEARCH") searchFieldBounds()?.bottom ?: viewport.top else viewport.top
+                val top = maxOf(viewport.top + screen.height() / 5, fieldBottom + margin)
+                val bottom = minOf(viewport.bottom - margin, screen.bottom - screen.height() / 4)
+                assertTrue("Usable scroll viewport $viewport field=$fieldBottom", bottom - top > 60)
+                val start = if (upward) bottom else top
+                val end = if (upward) top else bottom
+                ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input swipe ${viewport.centerX()} $start ${viewport.centerX()} $end $duration"),
+                ).use { it.readBytes() }
+            }
+            for ((index, tag) in listOf(1 to "MOVIES", 2 to "SHOWS", 3 to "SEARCH")) {
+                clickDockTab(index)
+                if (index == 3) {
+                    val input = awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+                    assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Dock")
+                    }))
+                    assertTrue(awaitCondition(5_000) {
+                        find { it.contentDescription?.toString()?.startsWith("Dock Film", true) == true } != null
+                    })
+                    dismissKeyboard(activity)
+                }
+                assertTrue(awaitCondition(5_000) { freshVisibleBounds("cinema-catalogue-$tag") != null })
+                expect(index, false)
+                // Slow consumed drag, rapid reverse, then a fast fling/reverse.
+                swipe(tag, true, 650)
+                expect(index, true)
+                captureSyntheticScreenshot("production-dock-$tag-compact", settleMs = 0)
+                swipe(tag, false, 280)
+                expect(index, false)
+                swipe(tag, true, 110)
+                expect(index, true)
+                swipe(tag, false, 220)
+                expect(index, false)
+                captureSyntheticScreenshot("production-dock-$tag-expanded", settleMs = 0)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 45_000) fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll() {
         val activity = launch()
         val files = (1..20).map { index ->
