@@ -206,6 +206,25 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('LIFT("Indicator lift", 0f..2f, .75f)', appearance)
         self.assertIn("value in field.range", appearance)
 
+    def test_dock_fallback_skips_optical_layers_and_respects_motion_opt_out(self):
+        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
+        dock = (folder / "FloatingTabBar.kt").read_text()
+        lens = (folder / "GlassSelectionPill.kt").read_text()
+        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1].split("private fun SharedTransitionScope.ExpandedStandaloneTab", 1)[0]
+        self.assertIn("LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion", expanded)
+        self.assertIn("if (glassPill) rememberLayerBackdrop() else null", expanded)
+        self.assertIn("if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier", expanded)
+        self.assertIn("if (glassPill && (!reduceAnimation || raisedAtRest)) Modifier.dockForegroundMask(", expanded)
+        self.assertIn("LaunchedEffect(selectedTabIndex, reduceAnimation)", expanded)
+        self.assertIn("if (reduceAnimation) {", expanded)
+        self.assertIn("pill.snapTo(selectedTabIndex)", expanded)
+        self.assertIn("private fun stretch(): Float = if (reduceMotion) 0f else", lens)
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
+        self.assertIn("dockContactHazeFollowsDifferentTouchOffsetsAtTheSameHeldGeometry", test)
+        self.assertIn("dockMotionOptOutAndSolidFallbackRetainAccessibleNavigation", test)
+        self.assertIn("leftDelta > 1.0 && rightDelta > 1.0", test)
+        self.assertIn("heldIcon > restIcon && heldLabel > restLabel", test)
+
     def test_dock_optics_use_bounded_nonfolding_sampling_and_local_contrast(self):
         folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass"
         optics = (folder / "floatingtabbar/DockOptics.kt").read_text()

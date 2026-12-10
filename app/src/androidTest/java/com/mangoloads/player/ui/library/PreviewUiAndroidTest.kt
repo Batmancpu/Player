@@ -774,6 +774,200 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 40_000)
+    fun dockContactHazeFollowsDifferentTouchOffsetsAtTheSameHeldGeometry() {
+        val activity = launch()
+        val frames = mutableListOf<android.graphics.Bitmap>()
+        try {
+            enableAutomationViewIds()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        val appearance = com.mangoloads.player.ui.glass.PlayerAppearance()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides true,
+                            LocalAppBackdrop provides source,
+                            com.mangoloads.player.ui.glass.LocalPlayerAppearance provides appearance,
+                            com.mangoloads.player.ui.glass.LocalGlassIndicator provides appearance.indicator,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color(0xFF181818)))
+                                PlayerGlassDock(selected = 0, onSelected = {},
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            val home = Rect().also(awaitNode {
+                it.viewIdResourceName == dockTabId(0) && it.isVisibleToUser
+            }::getBoundsInScreen)
+            val region = Rect(home.left - 12, home.top - 20, home.right + 12, home.bottom + 20)
+            fun stable() = awaitStableScreenshot(listOf(region)).also { frames.add(it) }
+            val rest = stable()
+            val y = home.exactCenterY()
+            val leftX = home.exactCenterX() - home.width() * .28f
+            val rightX = home.exactCenterX() + home.width() * .28f
+            var downTime = 0L
+            fun inject(action: Int, x: Float) {
+                if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                try {
+                    assertTrue("Contact reaches the production dock", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            inject(MotionEvent.ACTION_DOWN, leftX)
+            val leftHeld = stable()
+            captureSyntheticScreenshot("dock-haze-left-stationary", settleMs = 0)
+            assertTrue(hasCommittedDockSelection(0))
+            inject(MotionEvent.ACTION_CANCEL, leftX)
+            val recoveredLeft = stable()
+            inject(MotionEvent.ACTION_DOWN, rightX)
+            val rightHeld = stable()
+            captureSyntheticScreenshot("dock-haze-right-stationary", settleMs = 0)
+            assertTrue(hasCommittedDockSelection(0))
+            inject(MotionEvent.ACTION_CANCEL, rightX)
+            val recoveredRight = stable()
+            captureSyntheticScreenshot("dock-haze-recovered", settleMs = 0)
+
+            // Same selected destination, same material, same geometry, different
+            // contact offsets. A uniform press flash or a highlight stuck at Home's
+            // center cannot satisfy both opposite-sign spatial differences.
+            fun meanRedDelta(a: android.graphics.Bitmap, b: android.graphics.Bitmap, x: Float): Double {
+                var sum = 0L
+                var count = 0
+                for (py in (y.toInt() - 5)..(y.toInt() + 5)) {
+                    for (px in (x.toInt() - 3)..(x.toInt() + 3)) {
+                        sum += android.graphics.Color.red(a.getPixel(px, py)) -
+                            android.graphics.Color.red(b.getPixel(px, py))
+                        count++
+                    }
+                }
+                return sum.toDouble() / count
+            }
+            val leftDelta = meanRedDelta(leftHeld, rightHeld, leftX)
+            val rightDelta = meanRedDelta(rightHeld, leftHeld, rightX)
+            assertTrue("The stationary contact light moves to the actual finger; left=$leftDelta right=$rightDelta",
+                leftDelta > 1.0 && rightDelta > 1.0)
+            fun meanRecoveryError(frame: android.graphics.Bitmap): Double {
+                var sum = 0L
+                var count = 0
+                for (py in region.top.coerceAtLeast(0) until region.bottom.coerceAtMost(rest.height)) {
+                    for (px in region.left.coerceAtLeast(0) until region.right.coerceAtMost(rest.width)) {
+                        sum += kotlin.math.abs(android.graphics.Color.red(frame.getPixel(px, py)) -
+                            android.graphics.Color.red(rest.getPixel(px, py)))
+                        count++
+                    }
+                }
+                return sum.toDouble() / count
+            }
+            assertTrue("Cancelling either contact clears the light and restores the material",
+                meanRecoveryError(recoveredLeft) < 2.0 && meanRecoveryError(recoveredRight) < 2.0)
+            fun cyanWidth(frame: android.graphics.Bitmap, top: Int, bottom: Int): Int {
+                var minX = Int.MAX_VALUE
+                var maxX = Int.MIN_VALUE
+                for (py in top until bottom) for (px in home.left until home.right) {
+                    val c = frame.getPixel(px, py)
+                    if (android.graphics.Color.green(c) - android.graphics.Color.red(c) > 35 &&
+                        android.graphics.Color.blue(c) - android.graphics.Color.red(c) > 40) {
+                        minX = minOf(minX, px)
+                        maxX = maxOf(maxX, px)
+                    }
+                }
+                return if (minX <= maxX) maxX - minX + 1 else 0
+            }
+            val middle = home.centerY()
+            val restIcon = cyanWidth(rest, home.top, middle)
+            val heldIcon = cyanWidth(leftHeld, home.top, middle)
+            val restLabel = cyanWidth(rest, middle, home.bottom)
+            val heldLabel = cyanWidth(leftHeld, middle, home.bottom)
+            assertTrue("Stationary hold enlarges both icon and label; icon=$restIcon->$heldIcon label=$restLabel->$heldLabel",
+                restIcon > 0 && restLabel > 0 && heldIcon > restIcon && heldLabel > restLabel)
+        } finally {
+            frames.forEach(android.graphics.Bitmap::recycle)
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun dockMotionOptOutAndSolidFallbackRetainAccessibleNavigation() {
+        val activity = launch()
+        val selected = mutableIntStateOf(0)
+        val mode = mutableIntStateOf(0)
+        val commits = AtomicInteger()
+        try {
+            enableAutomationViewIds()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        val appearance = com.mangoloads.player.ui.glass.PlayerAppearance(glassMotion = mode.intValue != 1)
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides (mode.intValue != 3),
+                            LocalAppBackdrop provides source,
+                            com.mangoloads.player.ui.glass.LocalPlayerAppearance provides appearance,
+                            com.mangoloads.player.ui.glass.LocalGlassIndicator provides appearance.indicator,
+                            com.mangoloads.player.ui.glass.LocalReduceMotion provides (mode.intValue == 0),
+                            com.mangoloads.player.ui.glass.LocalReduceDynamicBlur provides (mode.intValue == 2),
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color.Black))
+                                PlayerGlassDock(selected = selected.intValue, onSelected = {
+                                    commits.incrementAndGet()
+                                    selected.intValue = it
+                                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            for (setting in 0..3) {
+                instrumentation.runOnMainSync { mode.intValue = setting; selected.intValue = 0 }
+                assertTrue("Fallback mode $setting exposes the committed destination",
+                    awaitCondition(5_000) { hasCommittedDockSelection(0) && visibleDockTabs().size == 4 })
+                val home = Rect().also(awaitNode {
+                    it.viewIdResourceName == dockTabId(0) && it.isVisibleToUser
+                }::getBoundsInScreen)
+                val region = Rect(home.left - 10, home.top - 15, home.right + 10, home.bottom + 15)
+                val rest = awaitStableScreenshot(listOf(region))
+                try {
+                    if (setting <= 1) {
+                        val down = SystemClock.uptimeMillis()
+                        fun send(action: Int) {
+                            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                                home.exactCenterX(), home.exactCenterY(), 0)
+                            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+                        }
+                        send(MotionEvent.ACTION_DOWN)
+                        val held = awaitStableScreenshot(listOf(region))
+                        try {
+                            var changed = 0
+                            for (py in region.top until region.bottom) for (px in region.left until region.right) {
+                                if (rest.getPixel(px, py) != held.getPixel(px, py)) changed++
+                            }
+                            assertTrue("Motion opt-out must not lift or illuminate the held lens; mode=$setting changed=$changed", changed <= 4)
+                        } finally {
+                            held.recycle()
+                            send(MotionEvent.ACTION_CANCEL)
+                        }
+                    }
+                    captureSyntheticScreenshot("dock-fallback-mode-$setting", settleMs = 0)
+                    clickDockTab(1)
+                    assertTrue("Mode $setting permits one navigation action", awaitCondition(5_000) {
+                        commits.get() == setting + 1 && hasCommittedDockSelection(1)
+                    })
+                } finally {
+                    rest.recycle()
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (predicate(node)) return node

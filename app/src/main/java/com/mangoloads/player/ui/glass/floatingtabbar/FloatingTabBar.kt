@@ -132,6 +132,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.mangoloads.player.ui.glass.GlassSpring
 import com.mangoloads.player.ui.glass.LocalReduceMotion
+import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
@@ -1032,7 +1033,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val selectedTabIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
-    val reduceAnimation = LocalReduceMotion.current
+    val reduceAnimation = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val reduceDynamicBlur = LocalReduceDynamicBlur.current
     val selectionSpec: AnimationSpec<Float> = if (reduceAnimation) {
         snap()
@@ -1050,7 +1051,8 @@ private fun SharedTransitionScope.ExpandedTabs(
     // recording. There the flat pill carries the whole motion on its own.
     val glassPill = isGlassSupported() && !reduceDynamicBlur &&
         com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled.current
-    val barGlass = rememberLayerBackdrop()
+    // The solid/reduced-blur fallback has no optical capture or foreground layer.
+    val barGlass = if (glassPill) rememberLayerBackdrop() else null
     val currentGlassPill by rememberUpdatedState(glassPill)
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
@@ -1118,11 +1120,13 @@ private fun SharedTransitionScope.ExpandedTabs(
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
     val currentMaskForeground by rememberUpdatedState(maskForeground)
 
-    LaunchedEffect(selectedTabIndex) {
+    LaunchedEffect(selectedTabIndex, reduceAnimation) {
         if (selectedTabIndex >= 0) {
             // Back from the standalone tab (Search): the pill flies in from where
             // that tab sits, one step past the last tab, instead of just appearing.
-            if (lastSelectedTabIndex < 0) {
+            if (reduceAnimation) {
+                pill.snapTo(selectedTabIndex)
+            } else if (lastSelectedTabIndex < 0) {
                 pill.enterFrom((tabCount - 1).toDouble(), selectedTabIndex)
             } else {
                 pill.animateTo(selectedTabIndex)
@@ -1166,7 +1170,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         ) {
             Box(
                 Modifier.matchParentSize()
-                    .then(if (glassPill) Modifier.recordDockMaterial(barGlass) else Modifier)
+                    .then(if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier)
                     .then(tabBarContentModifier())
             )
             Box(Modifier.padding(contentPadding)) {
@@ -1183,7 +1187,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     )
                 }
 
-                if (glassPill && showPill && (raisedAtRest || !pill.isFlat)) {
+                if (barGlass != null && showPill && (raisedAtRest || !pill.isFlat)) {
                     GlassSelectionPill(
                         motion = pill,
                         fillColor = colors.indicatorColor,
@@ -1202,11 +1206,11 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .animateContentSize()
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .dockForegroundMask(
+                        .then(if (glassPill && (!reduceAnimation || raisedAtRest)) Modifier.dockForegroundMask(
                             accent = colors.selectedContentColor,
                             active = maskForeground,
                             bounds = livePillBounds,
-                        )
+                        ) else Modifier)
                         // One pointer owner handles press, two-axis drag, commit and
                         // cancellation. Ordinary taps on other tabs remain selectable.
                         .pointerInput(Unit) {

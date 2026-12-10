@@ -455,7 +455,7 @@ internal class GlassPillMotion(
     }
 
     /** Speed-dependent elasticity, with bounded deformation and decay on pauses. */
-    private fun stretch(): Float =
+    private fun stretch(): Float = if (reduceMotion) 0f else
         (abs(travelVelocity) * STRETCH_PER_STEP_PER_S).coerceAtMost(MAX_STRETCH) * squashScale
 
     /**
