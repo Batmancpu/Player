@@ -1533,6 +1533,116 @@ class PreviewUiAndroidTest {
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
     }
 
+    @Test(timeout = 60_000)
+    fun continuousDockRendererRetainsCommittedIdentityAndReverses() {
+        val activity = launch()
+        val selection = mutableIntStateOf(0)
+        val phase = mutableFloatStateOf(0f)
+        val glass = mutableStateOf(false)
+        val progress = { phase.floatValue }
+        try {
+            enableAutomationViewIds()
+            isolateUiPreferences()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides glass.value,
+                            LocalAppBackdrop provides source,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(
+                                    Modifier.matchParentSize().layerBackdrop(source)
+                                        .background(if (glass.value) Brush.horizontalGradient(
+                                            listOf(Color(0xFF13203A), Color(0xFFF6E5C8), Color(0xFF7A311B)),
+                                        ) else Brush.horizontalGradient(listOf(Color.Black, Color.Black))),
+                                )
+                                PlayerGlassDock(
+                                    selected = selection.intValue,
+                                    onSelected = { selection.intValue = it },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                    collapseProgress = progress,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            fun frame(p: Float, selected: Int) {
+                instrumentation.runOnMainSync {
+                    selection.intValue = selected
+                    phase.floatValue = p
+                }
+                instrumentation.waitForIdleSync()
+                val expected = if (p < .55f) (0..3).map(::dockTabId).toSet()
+                    else setOf(dockTabId(if (selected == 3) 0 else selected), dockTabId(3))
+                assertTrue("phase=$p selected=$selected expected=$expected", awaitCondition(5_000) {
+                    val nodes = visibleDockTabs()
+                    nodes.size == expected.size &&
+                        nodes.map { it.viewIdResourceName }.toSet() == expected &&
+                        hasCommittedDockSelection(selected)
+                })
+            }
+            frame(0f, 0)
+            val expanded = Rect()
+            visibleDockTabs().forEach { node -> expanded.union(Rect().also(node::getBoundsInScreen)) }
+            assertTrue(expanded.width() > 0 && expanded.height() > 0)
+            val region = Rect(expanded).apply { inset(-16, -16) }
+            fun materialWidth(): Int {
+                val bitmap = awaitStableScreenshot(listOf(region))
+                return try {
+                    val y = expanded.centerY()
+                    (region.left.coerceAtLeast(0) until region.right.coerceAtMost(bitmap.width))
+                        .count { x ->
+                            val pixel = bitmap.getPixel(x, y)
+                            android.graphics.Color.red(pixel) > 12 ||
+                                android.graphics.Color.green(pixel) > 12 ||
+                                android.graphics.Color.blue(pixel) > 12
+                        }
+                } finally { bitmap.recycle() }
+            }
+            val initialWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-expanded", settleMs = 0)
+            frame(.35f, 0)
+            val middleWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-middle", settleMs = 0)
+            frame(1f, 0)
+            val compactWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-compact", settleMs = 0)
+            assertTrue("Measured dock material should contract: $initialWidth > $middleWidth > $compactWidth",
+                initialWidth > middleWidth && middleWidth > compactWidth)
+            frame(.35f, 0)
+            assertEquals("Reversal at the same progress restores the same geometry", middleWidth.toDouble(),
+                materialWidth().toDouble(), 4.0)
+            frame(0f, 0)
+            assertEquals(initialWidth.toDouble(), materialWidth().toDouble(), 4.0)
+            for (selected in 0..3) {
+                frame(1f, selected)
+                val nodes = visibleDockTabs()
+                assertTrue(nodes.all { it.isClickable })
+                val bounds = nodes.map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
+                assertTrue("Compact actions must remain disjoint", bounds[0].right < bounds[1].left)
+                val minimumPx = (48 * context.resources.displayMetrics.density).toInt() - 2
+                assertTrue(bounds.all { it.width() >= minimumPx && it.height() >= minimumPx })
+                frame(0f, selected)
+            }
+            frame(1f, 2)
+            clickDockTab(3)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(3) })
+            clickDockTab(0)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
+            instrumentation.runOnMainSync { glass.value = true }
+            for ((index, p) in listOf(0f, .12f, .35f, .55f, .8f, 1f, .8f, .35f, 0f).withIndex()) {
+                frame(p, 0)
+                awaitStableScreenshot(listOf(region)).recycle()
+                captureSyntheticScreenshot("dock-morph-glass-$index", settleMs = 0)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 45_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
         val activity = launch()
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)

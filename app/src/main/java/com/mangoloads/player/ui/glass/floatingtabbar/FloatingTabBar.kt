@@ -85,6 +85,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,6 +118,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -1087,6 +1091,24 @@ private fun SharedTransitionScope.ExpandedTabs(
     val padRightPx = with(density) { contentPadding.calculateRightPadding(layoutDirection).toPx() }
     val padTopPx = with(density) { contentPadding.calculateTopPadding().toPx() }
     val padBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() }
+    val morph = LocalDockMorph.current
+    val compactDiameterPx = with(density) { 48.dp.toPx() }
+    val iconTopPx = padTopPx + with(density) { sizes.tabExpandedContentPadding.calculateTopPadding().toPx() }
+    val expandedIconY = iconTopPx + with(density) { (morph?.iconSize ?: 19.dp).toPx() / 2f }
+    val frameForSize: (Float, Float) -> DockMorphFrame = { w, h ->
+        DockMorphFrame(w, h, compactDiameterPx, morph?.progress?.invoke() ?: 0f,
+            padLeftPx, padRightPx, tabSpacingPx, tabCount, isRtl)
+    }
+    val morphFrame = remember(morph, compactDiameterPx, padLeftPx, padRightPx, padTopPx, padBottomPx, tabSpacingPx, tabCount, isRtl) {
+        derivedStateOf {
+            if (morph == null || rowSize.width == 0 || rowSize.height == 0 || tabCount < 2) null
+            else frameForSize(rowSize.width + padLeftPx.roundToInt() + padRightPx.roundToInt().toFloat(),
+                rowSize.height + padTopPx.roundToInt() + padBottomPx.roundToInt().toFloat())
+        }
+    }
+    val searchExposed by remember(morphFrame) { derivedStateOf { morphFrame.value?.searchExposed == true } }
+    val compactNavigation by remember(morph) { derivedStateOf { (morph?.progress?.invoke() ?: 0f) >= .55f } }
+    val compactMain = compactMainIndex(selectedTabIndex, tabCount)
     val rowHeightPx = rowSize.height.toFloat()
     val currentRowHeightPx by rememberUpdatedState(rowHeightPx)
     val restSize = Size(tabWidthPx, rowHeightPx)
@@ -1100,7 +1122,21 @@ private fun SharedTransitionScope.ExpandedTabs(
     // Where the pill's centre is in the row, for a position in tab steps.
     val pillCenterInRow: (Float) -> Offset = { position ->
         val x = position * tabStepPx + tabWidthPx / 2f
-        Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
+        val natural = Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
+        val frame = morphFrame.value
+        if (frame == null || frame.progress == 0f || selectedTabIndex < 0) natural
+        else Offset(
+            morphLerp(natural.x + padLeftPx, frame.compactX(selectedTabIndex), frame.progress) - padLeftPx,
+            frame.iconY(natural.y + padTopPx) - padTopPx,
+        )
+    }
+    val morphPillSize: (Size) -> Size = { natural ->
+        val frame = morphFrame.value
+        if (frame == null || frame.progress == 0f) natural
+        else {
+            val inset = (frame.diameter - padTopPx - padBottomPx).coerceAtLeast(1f)
+            Size(morphLerp(natural.width, inset, frame.progress), morphLerp(natural.height, inset, frame.progress))
+        }
     }
     val raisedAtRest = LocalRaisedDockLens.current && glassPill
     val raisedHeightPx = with(density) { 10.dp.toPx() }
@@ -1112,17 +1148,25 @@ private fun SharedTransitionScope.ExpandedTabs(
 
     // Both the optical surface and the foreground mask use these exact row-local bounds.
     val livePillCenter: () -> Offset = {
-        pillCenterInRow(pill.position) + Offset(overShiftPx(), pill.verticalOffsetPx)
+        val remaining = 1f - (morphFrame.value?.progress ?: 0f)
+        pillCenterInRow(pill.position) + Offset(overShiftPx(), pill.verticalOffsetPx) * remaining
     }
     val livePillSize: () -> Size = {
         val live = pill.liveSize(restSize, liftedSize)
-        if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
+        morphPillSize(if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live)
     }
     val livePillBounds = { dockPillBounds(livePillCenter(), livePillSize()) }
     val lowerMaterialBoundsInLens = {
         val lens = livePillBounds()
-        Rect(-padLeftPx - lens.left, -padTopPx - lens.top,
-            rowSize.width + padRightPx - lens.left, rowHeightPx + padBottomPx - lens.top)
+        val frame = morphFrame.value
+        if (frame == null || frame.progress == 0f) {
+            Rect(-padLeftPx - lens.left, -padTopPx - lens.top,
+                rowSize.width + padRightPx - lens.left, rowHeightPx + padBottomPx - lens.top)
+        } else {
+            val body = if (selectedTabIndex == tabCount - 1 && frame.searchGap > 0f) frame.search else frame.main
+            Rect(body.left - padLeftPx - lens.left, body.top - padTopPx - lens.top,
+                body.right - padLeftPx - lens.left, body.bottom - padTopPx - lens.top)
+        }
     }
     val currentLivePillBounds by rememberUpdatedState(livePillBounds)
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
@@ -1165,7 +1209,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         // The actual rendered lower glass is a separate sibling: its recorded
         // pixels are composited over the live page before the selection lens.
         Box(
-            modifier = Modifier
+            modifier = if (morph == null) Modifier
                 .shadow(
                     shape = shapes.tabBarShape,
                     elevation = elevations.expandedElevation,
@@ -1174,13 +1218,32 @@ private fun SharedTransitionScope.ExpandedTabs(
                 .background(
                     color = colors.backgroundColor,
                     shape = shapes.tabBarShape
-                )
+                ) else Modifier
         ) {
-            Box(
-                Modifier.matchParentSize()
-                    .then(if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier)
-                    .then(tabBarContentModifier())
-            )
+            if (morph == null) {
+                Box(
+                    Modifier.matchParentSize()
+                        .then(if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier)
+                        .then(tabBarContentModifier())
+                )
+            } else {
+                // Both real, measured lower surfaces are recorded together, once.
+                // Search only contributes exposed pixels while the shapes intersect.
+                Box(Modifier.matchParentSize()
+                    .then(if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier)) {
+                    Box(Modifier.matchParentSize()
+                        .placeDockMorph(frameForSize) { it.main }
+                        .background(colors.backgroundColor, shapes.tabBarShape)
+                        .then(tabBarContentModifier()))
+                    if (searchExposed) {
+                        Box(Modifier.matchParentSize()
+                            .maskDockSearchOverlap(frameForSize)
+                            .placeDockMorph(frameForSize) { it.search }
+                            .background(colors.backgroundColor, shapes.tabBarShape)
+                            .then(tabBarContentModifier()))
+                    }
+                }
+            }
             Box(Modifier.padding(contentPadding)) {
                 if (showPill && !raisedAtRest && (!glassPill || pill.isFlat || pill.flatVisible)) {
                     FlatSelectionPill(
@@ -1190,7 +1253,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                             .matchParentSize()
                             .pillPlacement(
                                 center = { pillCenterInRow(pill.position) },
-                                size = { pill.flatSize(restSize, liftedSize) },
+                                size = { morphPillSize(pill.flatSize(restSize, liftedSize)) },
                             ),
                     )
                 }
@@ -1222,7 +1285,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         ) else Modifier)
                         // One pointer owner handles press, two-axis drag, commit and
                         // cancellation. Ordinary taps on other tabs remain selectable.
-                        .pointerInput(Unit) {
+                        .then(if (!compactNavigation) Modifier.pointerInput(Unit) {
                             val slop = viewConfiguration.touchSlop
                             var pending: Job? = null
                             awaitEachGesture {
@@ -1313,15 +1376,17 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     }
                                 }
                             }
-                        }
+                        } else Modifier)
                 ) {
                     scope.tabs.forEachIndexed { tabIndex, tab ->
                         val isSelected = tab.key == selectedTabKey
                         val selectionState = stringResource(if (isSelected) R.string.nav_item_selected else R.string.nav_item_not_selected)
-                        val visualCoverage = remember(tabIndex) {
+                        val visualCoverage = remember(tabIndex, morphFrame) {
                             {
-                                if (currentSelectedTabIndex < 0) 0f
-                                else (1f - abs(pill.position - tabIndex)).coerceIn(0f, 1f)
+                                val natural = if (currentSelectedTabIndex < 0) 0f
+                                    else (1f - abs(pill.position - tabIndex)).coerceIn(0f, 1f)
+                                val p = morphFrame.value?.progress ?: 0f
+                                morphLerp(natural, if (currentSelectedTabIndex == tabIndex) 1f else 0f, p)
                             }
                         }
                         val tabCoverage = remember(tabIndex) {
@@ -1367,8 +1432,20 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         val scale = if (glassPill) {
                                             1f + .08f * coverage + .20f * glassIndicator.iconLift * pill.material * coverage
                                         } else iconScale
-                                        scaleX = scale
-                                        scaleY = scale
+                                        val frame = morphFrame.value
+                                        if (frame != null) {
+                                            translationX = frame.iconX(tabIndex) - frame.tabCenterX(tabIndex)
+                                            val startY = iconTopPx + size.height / 2f
+                                            translationY = frame.iconY(startY) - startY
+                                            alpha = frame.iconAlpha(tabIndex, currentSelectedTabIndex)
+                                            val survives = tabIndex == compactMainIndex(currentSelectedTabIndex, tabCount) || tabIndex == tabCount - 1
+                                            val compactScale = morphLerp(1f, if (survives) 1.04f else .72f, frame.progress)
+                                            scaleX = scale * compactScale
+                                            scaleY = scale * compactScale
+                                        } else {
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
                                     }
                                 ) {
                                     CompositionLocalProvider(
@@ -1388,8 +1465,17 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         val scale = if (glassPill) {
                                             1f + .16f * glassIndicator.iconLift * pill.material * visualCoverage()
                                         } else 1f
-                                        scaleX = scale
-                                        scaleY = scale
+                                        val frame = morphFrame.value
+                                        if (frame != null) {
+                                            translationX = frame.iconX(tabIndex) - frame.tabCenterX(tabIndex)
+                                            alpha = frame.labelAlpha()
+                                            val compactScale = morphLerp(1f, .72f, frame.progress)
+                                            scaleX = scale * compactScale
+                                            scaleY = scale * compactScale
+                                        } else {
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
                                     }
                                 ) {
                                     CompositionLocalProvider(
@@ -1407,8 +1493,12 @@ private fun SharedTransitionScope.ExpandedTabs(
                             modifier = Modifier
                                 .weight(1f)
                                 .skipToLookaheadSize()
-                                .clip(shapes.tabShape)
-                                .selectable(
+                                .then(if (morph == null) Modifier.clip(shapes.tabShape) else Modifier.graphicsLayer {
+                                    shape = shapes.tabShape
+                                    clip = morph.progress() <= 0f
+                                })
+                                .then(if (compactNavigation) Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                                else Modifier.selectable(
                                     selected = isSelected,
                                     role = Role.Tab,
                                     onClick = tab.onClick,
@@ -1426,15 +1516,38 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     stateDescription = selectionState
                                     testTagsAsResourceId = true
                                     testTag = "player-dock-tab-${tab.key}"
-                                }
+                                })
                                 .padding(sizes.tabExpandedContentPadding)
                         )
                     }
                 }
             }
+            if (compactNavigation && morph != null) {
+                // Only two real compact actions. Their foreground remains in the
+                // original row, so no duplicate icon or label is cross-faded in.
+                for (index in listOf(compactMain, tabCount - 1)) {
+                    val tab = scope.tabs[index]
+                    val isSelected = tab.key == selectedTabKey
+                    val selectionState = stringResource(if (isSelected) R.string.nav_item_selected else R.string.nav_item_not_selected)
+                    Box(Modifier.matchParentSize()
+                        .placeDockMorph(frameForSize) { it.compactHitBounds(index, expandedIconY) }
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = tab.onClick,
+                            indication = tab.indication?.invoke(),
+                            interactionSource = remember { MutableInteractionSource() },
+                        )
+                        .semantics {
+                            contentDescription = morph.labels[index]
+                            selected = isSelected
+                            stateDescription = selectionState
+                            testTagsAsResourceId = true
+                            testTag = "player-dock-tab-${tab.key}"
+                        })
+                }
+            }
         }
-
-
     }
 }
 
