@@ -2,13 +2,19 @@ package com.mangoloads.player.ui.cinema
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
+
+/** The true leading boundary, not proximity, visible-item identity or gesture direction. */
+internal fun LazyListState.isAtDockTop(): Boolean =
+    firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0 && !canScrollBackward
 
 /**
  * A passive observer outside the real vertical LazyColumn. Both user input and
@@ -24,6 +30,21 @@ internal fun rememberCatalogueDockObserver(
     active: Boolean,
 ): NestedScrollConnection {
     val current by rememberUpdatedState(active)
+    LaunchedEffect(state, direction, dock, active) {
+        if (!active) return@LaunchedEffect
+        var entering = true
+        snapshotFlow { state.isAtDockTop() }.collect { atTop ->
+            if (!current) return@collect
+            if (atTop) {
+                direction.reset()
+                if (dock.isInline) dock.expand()
+            } else if (entering && !dock.isInline) {
+                // Route restoration may be at a saved nonzero position.
+                dock.inline()
+            }
+            entering = false
+        }
+    }
     return remember(state, direction, dock) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -32,7 +53,7 @@ internal fun rememberCatalogueDockObserver(
                 source: NestedScrollSource,
             ): Offset {
                 if (current && consumed.y != 0f) {
-                    when (direction.consume(consumed.y, dock.isInline, !state.canScrollBackward)) {
+                    when (direction.consume(consumed.y, dock.isInline, state.isAtDockTop())) {
                         true -> dock.inline()
                         false -> dock.expand()
                         null -> Unit

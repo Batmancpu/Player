@@ -122,6 +122,24 @@ class ProductionCinemaContractTest(unittest.TestCase):
         action_lookup = ANDROID_TEST.split("private fun clickDockTab(", 1)[1].split("private fun dismissKeyboard", 1)[0]
         self.assertIn("it.isClickable", action_lookup)
 
+    def test_production_dock_expands_only_at_authoritative_list_boundary(self):
+        observer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CatalogueDockObserver.kt").read_text(encoding="utf-8")
+        direction = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDockDirection.kt").read_text(encoding="utf-8")
+        self.assertIn("firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0 && !canScrollBackward", observer)
+        self.assertIn("snapshotFlow { state.isAtDockTop() }", observer)
+        self.assertIn("state.isAtDockTop()", observer)
+        self.assertIn("else if (entering && !dock.isInline)", observer)
+        self.assertIn("if (collapsed || deltaY > 0f)", direction)
+        self.assertNotIn("expandPx", direction)
+        choose = CINEMA.split("val chooseTab:", 1)[1].split("val capture", 1)[0]
+        self.assertNotIn("dockScroll.expand()", choose)
+        self.assertIn("nestedScroll(detailDockObserver)", CINEMA)
+        journey = ANDROID_TEST.split("fun productionCatalogueDockReversesAndKeepsMovieShowSearchIdentity()", 1)[1].split("@Test", 1)[0]
+        self.assertIn('0 to "HOME", 1 to "MOVIES", 2 to "SHOWS", 3 to "SEARCH"', journey)
+        self.assertIn("position(tag) == atTop", journey)
+        self.assertIn("it != deep && it != atTop", journey)
+        self.assertIn("hasCommittedDockSelection(index)", journey)
+
     def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
         self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)
         self.assertIn('heroBounds.width() > sourceBounds.width() && heroBounds.height() > sourceBounds.height()', ANDROID_TEST)
