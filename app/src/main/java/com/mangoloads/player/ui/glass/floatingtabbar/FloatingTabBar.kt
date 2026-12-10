@@ -100,6 +100,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
@@ -1082,6 +1083,8 @@ private fun SharedTransitionScope.ExpandedTabs(
     // The pill rests in its tab's cell and lifts to stand [PILL_GROW_HEIGHT]
     // taller than the whole bar, keeping the cell's proportions as it grows.
     val contentPadding = sizes.tabBarContentPadding
+    val padLeftPx = with(density) { contentPadding.calculateLeftPadding(layoutDirection).toPx() }
+    val padRightPx = with(density) { contentPadding.calculateRightPadding(layoutDirection).toPx() }
     val padTopPx = with(density) { contentPadding.calculateTopPadding().toPx() }
     val padBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() }
     val rowHeightPx = rowSize.height.toFloat()
@@ -1116,6 +1119,11 @@ private fun SharedTransitionScope.ExpandedTabs(
         if (raisedAtRest) Size(live.width, maxOf(live.height, restSize.height + raisedHeightPx)) else live
     }
     val livePillBounds = { dockPillBounds(livePillCenter(), livePillSize()) }
+    val lowerMaterialBoundsInLens = {
+        val lens = livePillBounds()
+        Rect(-padLeftPx - lens.left, -padTopPx - lens.top,
+            rowSize.width + padRightPx - lens.left, rowHeightPx + padBottomPx - lens.top)
+    }
     val currentLivePillBounds by rememberUpdatedState(livePillBounds)
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
     val currentMaskForeground by rememberUpdatedState(maskForeground)
@@ -1193,6 +1201,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         fillColor = colors.indicatorColor,
                         barGlass = barGlass,
                         pointerInLens = { pill.contactPosition - livePillBounds().topLeft },
+                        lowerMaterialBounds = lowerMaterialBoundsInLens,
                         raisedAtRest = raisedAtRest,
                         modifier = Modifier.matchParentSize().pillPlacement(
                             center = livePillCenter,
@@ -1403,7 +1412,12 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     selected = isSelected,
                                     role = Role.Tab,
                                     onClick = tab.onClick,
-                                    indication = tab.indication?.invoke(),
+                                    // The optical press owns its feedback; recording the
+                                    // default ripple here would tint a background oval with
+                                    // the foreground glyph mask. Retain ordinary feedback
+                                    // for solid/reduced-motion controls and unselected taps.
+                                    indication = if (glassPill && !reduceAnimation && (isSelected || !pill.isFlat)) null
+                                    else tab.indication?.invoke(),
                                     interactionSource = remember { MutableInteractionSource() }
                                 )
                                 .semantics(mergeDescendants = true) {

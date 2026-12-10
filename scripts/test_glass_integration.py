@@ -224,6 +224,12 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("dockMotionOptOutAndSolidFallbackRetainAccessibleNavigation", test)
         self.assertIn("leftDelta > 1.0 && rightDelta > 1.0", test)
         self.assertIn("heldIcon > restIcon && heldLabel > restLabel", test)
+        self.assertIn("indication = if (glassPill && !reduceAnimation && (isSelected || !pill.isFlat)) null", expanded)
+        self.assertIn("else tab.indication?.invoke()", expanded)
+        self.assertIn("if (home.contains(px, py)) continue", test)
+        self.assertIn("changedOutside <= maxOf(4, testedOutside / 100)", test)
+        self.assertIn("clickDockTab(1)", test)
+        self.assertIn("commits.get() == setting + 1 && hasCommittedDockSelection(1)", test)
 
     def test_dock_optics_use_bounded_nonfolding_sampling_and_local_contrast(self):
         folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass"
@@ -234,6 +240,15 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("runtimeShaderEffect(", optics)
         self.assertIn("1.0 - t * t * (3.0 - 2.0 * t)", optics)
         self.assertIn("content.eval(sampled)", optics)
+        self.assertIn("lowerMaterialBounds: Rect? = null", optics)
+        self.assertIn("float2 outerPoint = nearest + normal * radius", optics)
+        self.assertIn("localAmount = mix(amount, min(amount, budget), boundaryPresence)", optics)
+        self.assertIn("float2 sampled = coord - normal * localAmount * edge - p * magnification", optics)
+        self.assertIn("float softened = shoulder + (luma - shoulder) * 0.38", optics)
+        self.assertIn("lowerMaterialBounds = lowerMaterialBounds()", lens)
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
+        self.assertIn("exposed > interior + 12 && exposed <= rawExposed - 24", test)
+        self.assertIn("The lower-material boundary survives within the upper lens", test)
         self.assertIn("optics.displacement * .06f", optics)
         self.assertGreaterEqual(lens.count("dockCapsuleLens("), 2)
         self.assertIn("if (dockMaterial) .46f else 1f", material)

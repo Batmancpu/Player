@@ -680,6 +680,7 @@ internal fun GlassSelectionPill(
     fillColor: Color,
     barGlass: LayerBackdrop,
     pointerInLens: () -> Offset,
+    lowerMaterialBounds: () -> Rect,
     modifier: Modifier,
     raisedAtRest: Boolean = false,
 ) {
@@ -706,6 +707,8 @@ internal fun GlassSelectionPill(
                         refractionAmount = restAmount + (liftAmount - restAmount) * motion.material,
                         depthEffect = ind.depth > 0f,
                         dispersion = motion.material,
+                        lowerMaterialBounds = lowerMaterialBounds(),
+                        boundaryPresence = motion.material,
                     )
                 }
             },

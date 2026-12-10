@@ -327,6 +327,41 @@ class PreviewUiAndroidTest {
                 medianLight(checkNotNull(rest), baseX, y) <= 110)
             assertTrue("Held lens must retain the lower material instead of replacing it with raw white; " +
                 "baseDrop=$baseDrop lensDrop=$lensDrop", lensDrop >= baseDrop / 3)
+
+            // The outer glass may extend past the lower dock, but the source
+            // boundary must still be visible inside it, not swallowed by an
+            // excessively large inward displacement. Read glyph-free rows
+            // above the Home icon at the same X in raw/rest/held captures.
+            fun rowLight(bitmap: android.graphics.Bitmap, py: Int): Int {
+                val values = (-2..2).map { dx ->
+                    val color = bitmap.getPixel(home.centerX() + dx, py)
+                    (android.graphics.Color.red(color) + android.graphics.Color.green(color) +
+                        android.graphics.Color.blue(color)) / 3
+                }.sorted()
+                return values[2]
+            }
+            val searchRows = (home.top - 35).coerceAtLeast(0)..(home.centerY() - 8)
+            val baseTop = searchRows.firstOrNull { rowLight(checkNotNull(rest), it) < 200 }
+            val raisedTop = searchRows.firstOrNull { rowLight(checkNotNull(held), it) < 200 }
+            assertNotNull("The actual lower material boundary is visible", baseTop)
+            assertNotNull("The held capsule has a visible overhanging boundary", raisedTop)
+            val baseEdge = checkNotNull(baseTop)
+            val upperEdge = checkNotNull(raisedTop)
+            val overhang = baseEdge - upperEdge
+            assertTrue("Stationary engagement overhangs the lower dock; base=$baseEdge raised=$upperEdge", overhang >= 4)
+            val exposedY = upperEdge + maxOf(2, overhang / 4)
+            val interiorY = baseEdge + 4
+            val exposed = rowLight(checkNotNull(held), exposedY)
+            val interior = rowLight(checkNotNull(held), interiorY)
+            val rawExposed = rowLight(checkNotNull(raw), exposedY)
+            assertTrue("Exposed page margin remains distinct but optically subdued; exposed=$exposed inside=$interior raw=$rawExposed",
+                exposed > interior + 12 && exposed <= rawExposed - 24)
+            val crossing = (exposedY + 1..interiorY).firstOrNull {
+                rowLight(checkNotNull(held), it) <= (exposed + interior) / 2
+            }
+            assertNotNull("The lower-material boundary survives within the upper lens", crossing)
+            assertTrue("Inward sampling shifts the visible boundary toward the raised rim; crossing=$crossing base=$baseEdge",
+                checkNotNull(crossing) < baseEdge + 1)
         } finally {
             listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
             instrumentation.runOnMainSync { activity.finish() }
@@ -941,14 +976,29 @@ class PreviewUiAndroidTest {
                                 home.exactCenterX(), home.exactCenterY(), 0)
                             try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
                         }
+                        captureSyntheticScreenshot("dock-motion-opt-out-$setting-rest", settleMs = 0)
                         send(MotionEvent.ACTION_DOWN)
                         val held = awaitStableScreenshot(listOf(region))
                         try {
-                            var changed = 0
+                            captureSyntheticScreenshot("dock-motion-opt-out-$setting-held", settleMs = 0)
+                            // The ordinary Material indication remains enabled in
+                            // reduced motion and is clipped to the selectable tab.
+                            // Test the region where an optical lift would overhang
+                            // the tab, independently of normal press feedback.
+                            var changedOutside = 0
+                            var testedOutside = 0
                             for (py in region.top until region.bottom) for (px in region.left until region.right) {
-                                if (rest.getPixel(px, py) != held.getPixel(px, py)) changed++
+                                if (home.contains(px, py)) continue
+                                testedOutside++
+                                val before = rest.getPixel(px, py)
+                                val during = held.getPixel(px, py)
+                                if (kotlin.math.abs(android.graphics.Color.red(before) - android.graphics.Color.red(during)) > 8 ||
+                                    kotlin.math.abs(android.graphics.Color.green(before) - android.graphics.Color.green(during)) > 8 ||
+                                    kotlin.math.abs(android.graphics.Color.blue(before) - android.graphics.Color.blue(during)) > 8
+                                ) changedOutside++
                             }
-                            assertTrue("Motion opt-out must not lift or illuminate the held lens; mode=$setting changed=$changed", changed <= 4)
+                            assertTrue("Motion opt-out must not lift or illuminate outside the stable tab; mode=$setting changed=$changedOutside of $testedOutside",
+                                testedOutside > 0 && changedOutside <= maxOf(4, testedOutside / 100))
                         } finally {
                             held.recycle()
                             send(MotionEvent.ACTION_CANCEL)
