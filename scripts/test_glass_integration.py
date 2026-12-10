@@ -56,7 +56,21 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("reverse scroll to reveal its header", journey)
         self.assertIn("Home returns to its header after reverse scrolling", journey)
         self.assertIn('resume = mapOf(movie.documentId to PlaybackResumePoint', journey)
-        self.assertIn('click(text("Resume"))', journey)
+        self.assertIn('click(text("Search"))', journey)
+        self.assertIn('"amelie 2001"', journey)
+        self.assertIn('text("Amélie")', journey)
+        self.assertIn('find { it.text?.toString() == "Arrival" } == null', journey)
+        detail_path = [
+            "dismissKeyboard(activity)",
+            'click(text("Amélie"))',
+            'awaitNode { it.contentDescription?.toString() == "Back to library" }',
+            'click(revealByScrolling("Resume"))',
+            "assertEquals(movie, played.get())",
+        ]
+        for step in detail_path:
+            self.assertIn(step, journey)
+        positions = [journey.index(step) for step in detail_path]
+        self.assertEqual(positions, sorted(positions), "Resume journey must open the detail and verify the played document after activating Resume")
 
     def test_player_glass_is_preference_gated_and_capture_stops_when_chrome_hides(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
