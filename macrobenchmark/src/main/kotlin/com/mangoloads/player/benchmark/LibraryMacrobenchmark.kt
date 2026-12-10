@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /** Real-device journeys. CI compiles these but must never report emulator timings as device data. */
 @RunWith(AndroidJUnit4::class)
@@ -96,7 +97,7 @@ class LibraryMacrobenchmark {
                 startupMode = StartupMode.WARM,
                 setupBlock = {
                     startActivityAndWait()
-                    if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+                    if (device.wait(Until.hasObject(By.desc(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
                         device.pressBack()
                     }
                     if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), 250L)) {
@@ -134,7 +135,7 @@ class LibraryMacrobenchmark {
                     }
                     requireSavedLibrary()
                     configureGlass(glassEnabled)
-                    val playButton = device.wait(Until.findObject(By.text(FEATURE_PLAY_LABEL)), APP_READY_TIMEOUT_MS)
+                    val playButton = device.wait(Until.findObject(By.text(Pattern.compile("^(Play|Resume)$"))), APP_READY_TIMEOUT_MS)
                     assertNotNull(
                         "Prepare the benchmark app with at least one locally playable video; the featured Play action is missing.",
                         playButton,
@@ -169,7 +170,7 @@ class LibraryMacrobenchmark {
                 startupMode = StartupMode.WARM,
                 setupBlock = {
                     startActivityAndWait()
-                    if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+                    if (device.wait(Until.hasObject(By.desc(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
                         device.pressBack()
                     }
                     if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), 250L)) {
@@ -183,21 +184,21 @@ class LibraryMacrobenchmark {
                     requireDetailsAction().click()
                     assertTrue(
                         "Movie details sheet did not finish opening",
-                        device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), APP_READY_TIMEOUT_MS),
+                        device.wait(Until.hasObject(By.desc(DETAILS_CLOSE_LABEL)), APP_READY_TIMEOUT_MS),
                     )
                     SystemClock.sleep(SHEET_TRANSITION_SETTLE_MS)
-                    val close = device.wait(Until.findObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)
+                    val close = device.wait(Until.findObject(By.desc(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)
                     assertNotNull("Movie details close button is unavailable", close)
                     requireNotNull(close).click()
                     assertTrue(
                         "Movie details sheet did not return to the library",
-                        device.wait(Until.hasObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS),
+                        device.wait(Until.hasObject(By.res(HOME_LIST_ID)), APP_READY_TIMEOUT_MS),
                     )
                     SystemClock.sleep(SHEET_TRANSITION_SETTLE_MS)
                 },
             )
         } finally {
-            if (device.wait(Until.hasObject(By.text(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
+            if (device.wait(Until.hasObject(By.desc(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) {
                 device.pressBack()
             }
             restoreOriginalGlassSetting()
@@ -205,7 +206,7 @@ class LibraryMacrobenchmark {
     }
 
     private fun androidx.benchmark.macro.MacrobenchmarkScope.requireSavedLibrary() {
-        val libraryHeading = device.wait(Until.findObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS)
+        val libraryHeading = device.wait(Until.findObject(By.res(HOME_LIST_ID)), APP_READY_TIMEOUT_MS)
         assertNotNull(
             "Prepare brrPlayer first: select one local folder and complete a library scan so the library is visible.",
             libraryHeading,
@@ -213,7 +214,7 @@ class LibraryMacrobenchmark {
     }
 
     private fun requireDetailsAction(): UiObject2 {
-        val details = device.wait(Until.findObject(By.text(DETAILS_LABEL)), APP_READY_TIMEOUT_MS)
+        val details = device.wait(Until.findObject(By.desc(DETAILS_LABEL)), APP_READY_TIMEOUT_MS)
         assertNotNull(
             "Prepare brrPlayer with at least one scanned local title so its featured Details action is visible.",
             details,
@@ -241,34 +242,51 @@ class LibraryMacrobenchmark {
     }
 
     private fun androidx.benchmark.macro.MacrobenchmarkScope.configureGlass(enabled: Boolean) {
-        val manage = device.wait(Until.findObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS)
-        assertNotNull("Library settings button is unavailable", manage)
-        requireNotNull(manage).click()
+        requireHomeProfile().click()
 
         val toggle = findGlassSwitch()
         val isEnabled = isGlassEnabled(toggle)
         if (originalGlassSetting == null) originalGlassSetting = isEnabled
-        if (isEnabled != enabled) toggle.click()
+        if (isEnabled != enabled) {
+            toggle.click()
+            assertTrue("Glass switch did not reach requested state", device.wait(Until.hasObject(By.text(if (enabled) "Liquid Glass on" else "Liquid Glass off")), CONTROL_TIMEOUT_MS))
+        }
         device.pressBack()
-        assertTrue("Library settings did not close", device.wait(Until.hasObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS))
+        assertTrue("Library settings did not close", device.wait(Until.hasObject(By.res(HOME_LIST_ID)), APP_READY_TIMEOUT_MS))
     }
 
     private fun findGlassSwitch(): UiObject2 {
-        var toggle = device.wait(Until.findObject(By.descContains(GLASS_ACCESSIBILITY_LABEL)), CONTROL_TIMEOUT_MS)
+        var toggle = device.wait(Until.findObject(By.text(Pattern.compile("^Liquid Glass (on|off)$"))), CONTROL_TIMEOUT_MS)
         repeat(SETTINGS_SCROLL_ATTEMPTS) {
             if (toggle == null) {
                 val sheet = device.findObject(By.scrollable(true))
                 assertNotNull("Library settings sheet did not expose a scrollable control area", sheet)
                 requireNotNull(sheet).scroll(Direction.DOWN, SETTINGS_SCROLL_FRACTION)
-                toggle = device.wait(Until.findObject(By.descContains(GLASS_ACCESSIBILITY_LABEL)), CONTROL_TIMEOUT_MS)
+                toggle = device.wait(Until.findObject(By.text(Pattern.compile("^Liquid Glass (on|off)$"))), CONTROL_TIMEOUT_MS)
             }
         }
         assertNotNull("Glass accessibility switch is missing from Library settings", toggle)
         return requireNotNull(toggle)
     }
 
-    private fun isGlassEnabled(toggle: UiObject2): Boolean =
-        toggle.contentDescription?.toString()?.endsWith(GLASS_ON_SUFFIX) == true
+    private fun isGlassEnabled(toggle: UiObject2): Boolean {
+        val label = toggle.text
+        check(label == "Liquid Glass on" || label == "Liquid Glass off") { "Unexpected production Glass switch: $label" }
+        return label == "Liquid Glass on"
+    }
+
+    /** The actual Cinema profile is in the scrolling header, not a legacy fixed Manage button. */
+    private fun requireHomeProfile(): UiObject2 {
+        val list = device.wait(Until.findObject(By.res(HOME_LIST_ID)), APP_READY_TIMEOUT_MS)
+        assertNotNull("Production Cinema Home catalogue is unavailable", list)
+        repeat(HOME_TOP_SCROLL_ATTEMPTS) {
+            device.findObject(By.desc(PROFILE_LABEL))?.let { return it }
+            requireNotNull(device.findObject(By.res(HOME_LIST_ID))).scroll(Direction.UP, SETTINGS_SCROLL_FRACTION)
+        }
+        val profile = device.wait(Until.findObject(By.desc(PROFILE_LABEL)), CONTROL_TIMEOUT_MS)
+        assertNotNull("Cinema Home profile was not reachable at the leading boundary", profile)
+        return requireNotNull(profile)
+    }
 
     private fun restoreOriginalGlassSetting() {
         val original = originalGlassSetting ?: return
@@ -283,28 +301,29 @@ class LibraryMacrobenchmark {
         if (device.wait(Until.hasObject(By.desc(VIDEO_SURFACE_LABEL)), CONTROL_TIMEOUT_MS)) {
             device.pressBack()
         }
-        assertTrue("brrPlayer library did not reopen after the benchmark", device.wait(Until.hasObject(By.text(LIBRARY_MANAGE_LABEL)), APP_READY_TIMEOUT_MS))
-        val manage = device.findObject(By.text(LIBRARY_MANAGE_LABEL))
-        assertNotNull("Library settings button is unavailable during preference restore", manage)
-        requireNotNull(manage).click()
+        if (device.wait(Until.hasObject(By.desc(DETAILS_CLOSE_LABEL)), CONTROL_TIMEOUT_MS)) device.pressBack()
+        assertTrue("brrPlayer library did not reopen after the benchmark", device.wait(Until.hasObject(By.res(HOME_LIST_ID)), APP_READY_TIMEOUT_MS))
+        requireHomeProfile().click()
         val toggle = findGlassSwitch()
-        if (isGlassEnabled(toggle) != original) toggle.click()
+        if (isGlassEnabled(toggle) != original) {
+            toggle.click()
+            assertTrue("Original Glass preference was not restored", device.wait(Until.hasObject(By.text(if (original) "Liquid Glass on" else "Liquid Glass off")), CONTROL_TIMEOUT_MS))
+        }
         device.pressBack()
     }
 
     private companion object {
         const val TARGET_PACKAGE = "com.mangoloads.player.benchmark"
-        const val LIBRARY_MANAGE_LABEL = "Manage"
-        const val FEATURE_PLAY_LABEL = "Play"
+        const val HOME_LIST_ID = "cinema-catalogue-HOME"
+        const val PROFILE_LABEL = "Open settings"
         const val VIDEO_SURFACE_LABEL = "Video surface"
         const val PLAYBACK_POSITION_LABEL = "Playback position"
-        const val GLASS_ACCESSIBILITY_LABEL = "Liquid Glass effects"
-        const val DETAILS_LABEL = "Details"
-        const val DETAILS_CLOSE_LABEL = "Close"
-        const val GLASS_ON_SUFFIX = ", On"
+        const val DETAILS_LABEL = "Title details"
+        const val DETAILS_CLOSE_LABEL = "Back to library"
         const val APP_READY_TIMEOUT_MS = 15_000L
         const val CONTROL_TIMEOUT_MS = 1_000L
         const val SETTINGS_SCROLL_ATTEMPTS = 4
+        const val HOME_TOP_SCROLL_ATTEMPTS = 24
         const val SETTINGS_SCROLL_FRACTION = 0.8f
         const val SCROLL_START_FRACTION = 0.80f
         const val SCROLL_END_FRACTION = 0.34f

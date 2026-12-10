@@ -37,3 +37,8 @@ The first run requires a saved library in the `.benchmark` app because these tes
 - [Android Performance Samples](https://github.com/android/performance-samples) — maintained AndroidX Macrobenchmark and Compose examples (Apache-2.0).
 - [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark).
 - [MemoryUsageMetric API](https://developer.android.com/reference/androidx/benchmark/macro/MemoryUsageMetric) — peak/last process memory metrics and default reported counters.
+
+
+## 2026-12-10 — Production Cinema selector correction (Batch 4)
+
+The current benchmark now targets `cinema-catalogue-HOME`, `Open settings`, `Title details`, `Back to library`, current `Liquid Glass on/off` labels, and featured Play or Resume, rather than the legacy labels described above. It scrolls the real Home list toward its leading boundary before opening the profile and verifies preference changes/restoration. Keep a sufficiently populated local library (including visible Home shelves). CI compilation is necessary but does not establish a valid physical run. Record exact frame-time/overrun percentiles and device conditions as above; no Reno10 results have yet been obtained. More route-specific performance scenarios remain Batch 4 work.

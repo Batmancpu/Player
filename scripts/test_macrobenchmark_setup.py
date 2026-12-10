@@ -70,6 +70,18 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
         self.assertIn("Details-sheet scenarios need at least one recognized title.", guide)
         self.assertIn("at least one playable video with a known duration", guide)
 
+    def test_benchmark_targets_production_cinema_not_legacy_library(self):
+        source = (ROOT / "macrobenchmark/src/main/kotlin/com/mangoloads/player/benchmark/LibraryMacrobenchmark.kt").read_text()
+        self.assertIn('const val HOME_LIST_ID = "cinema-catalogue-HOME"', source)
+        self.assertIn('const val PROFILE_LABEL = "Open settings"', source)
+        self.assertIn('const val DETAILS_LABEL = "Title details"', source)
+        self.assertIn('const val DETAILS_CLOSE_LABEL = "Back to library"', source)
+        self.assertIn("requireHomeProfile().click()", source)
+        self.assertIn("Direction.UP", source)
+        self.assertIn("Liquid Glass on", source)
+        self.assertIn("Liquid Glass off", source)
+        self.assertNotIn('LIBRARY_MANAGE_LABEL = "Manage"', source)
+
     def test_ci_compiles_benchmark_but_does_not_report_emulator_timings(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         guide = (ROOT / "docs/MACROBENCHMARK_GUIDE.md").read_text()

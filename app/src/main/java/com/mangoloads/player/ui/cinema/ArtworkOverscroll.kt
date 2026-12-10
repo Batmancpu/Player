@@ -27,10 +27,11 @@ import kotlinx.coroutines.launch
 /** A visual pull affordance. Only the leading vertical artwork zooms. */
 internal class ArtworkOverscroll(private val maximumPull: Float) : OverscrollEffect {
     private val pull = mutableFloatStateOf(0f)
+    private val resistance = ArtworkPullResistance(maximumPull)
     private var returnSpring: Job? = null
 
     val pullDownPx: Float
-        get() = maximumPull * (1f - 1f / (1f + pull.floatValue / maximumPull))
+        get() = resistance.visible(pull.floatValue)
 
     override val isInProgress: Boolean get() = pull.floatValue > 0f
 
@@ -45,8 +46,11 @@ internal class ArtworkOverscroll(private val maximumPull: Float) : OverscrollEff
         if (source != NestedScrollSource.UserInput) return performScroll(delta)
         returnSpring?.cancel()
 
-        val paid = minOf(pull.floatValue, (-delta.y).coerceAtLeast(0f))
-        pull.floatValue -= paid
+        // Pay the displayed displacement, not the larger unresisted drag debt.
+        // Any remaining movement reaches the normal scroll immediately.
+        val repayment = resistance.repay(pull.floatValue, -delta.y)
+        val paid = repayment.consumed
+        pull.floatValue = repayment.raw
         val remaining = Offset(delta.x, delta.y + paid)
         val consumed = performScroll(remaining)
         val pullAdded = (remaining.y - consumed.y).coerceAtLeast(0f)
