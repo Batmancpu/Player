@@ -1,0 +1,42 @@
+package com.mangoloads.player.ui.privacy
+
+internal enum class ScanMode { MANUAL_OR_INITIAL, BACKGROUND }
+internal enum class ScanOutcome { COMPLETED, FAILED, CANCELLED }
+
+internal data class ScanObservation(
+    val mode: ScanMode,
+    val outcome: ScanOutcome,
+    val elapsedMs: Long,
+    val visibleEntries: Int?,
+)
+
+/** No raw errors, URLs, paths, document identifiers or user-defined text enter this buffer. */
+internal class ScanDiagnostics {
+    private val recent = ArrayDeque<ScanObservation>(MAX_EVENTS)
+
+    @Synchronized
+    fun record(observation: ScanObservation) {
+        if (recent.size == MAX_EVENTS) recent.removeFirst()
+        recent.addLast(observation)
+    }
+
+    @Synchronized
+    fun report(versionCode: Int, androidApi: Int): String = buildString {
+        appendLine("brrPlayer diagnostic report v1")
+        appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
+        appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
+        appendLine("Recent library scans (oldest first):")
+        if (recent.isEmpty()) appendLine("  No scan observed in this app session.")
+        for (event in recent) {
+            val visible = event.visibleEntries
+                ?.takeIf { event.outcome == ScanOutcome.COMPLETED && it >= 0 }
+                ?.toString()
+                ?: "unknown"
+            appendLine("  ${event.mode.name}: ${event.outcome.name}; ${event.elapsedMs.coerceAtLeast(0)} ms; visible entries: $visible")
+        }
+    }
+
+    private companion object {
+        const val MAX_EVENTS = 12
+    }
+}

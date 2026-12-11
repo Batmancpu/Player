@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C01: local scan diagnostics and copy action
+
+Add a versioned one-tap diagnostic report in Cinema Library Settings. Its in-memory 12-event buffer records only typed scan mode/outcome, monotonic elapsed time and visible entry count from committed rows; raw errors and IDs cannot enter it. Clipboard preview is marked sensitive following the Android ClipDescription API; report is not transmitted or written to disk. Added JVM checks for bounds, unknowns and exception/media redaction. Foreground scan CI 48878335982 passed native/JVM/Room; emulator and signing skipped. Next verify settings and prepare playback copy plus observed renderer/track/system audio metrics. No Batch C APK.
+
 ## 2026-12-11 — Batch C02: coalesced foreground refresh
 
 The Activity now requests a silent refresh on return after at least 60 seconds backgrounded, using monotonic time and the same serialized scan generation. First lifecycle start, rapid bounces, concurrent operations and active/opening playback do not schedule a second scan. It does not restore the folder, close playback, reset the catalogue or trigger enrichment for unchanged results. Added lifecycle coalescing and production wiring regressions. Incremental scan CI 48871445105 passed native/JVM/Room; instrumentation and signing skipped. Verify this checkpoint, then provider revisions and emulator flow. No Batch C APK.

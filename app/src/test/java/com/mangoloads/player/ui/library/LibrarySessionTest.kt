@@ -54,9 +54,15 @@ class LibrarySessionTest {
     fun failedAutomaticRefreshKeepsCachedRowsWithoutVisibleError() = runBlocking {
         val cached = media("cached")
         var saves = 0
-        val session = LibrarySession(this, { cached }, { throw IOException("incomplete listing") }, { _, rows -> saves++; rows })
+        val session = LibrarySession(this, { cached }, {
+            throw IOException("incomplete listing: content://private-provider/my-movie.mkv")
+        }, { _, rows -> saves++; rows })
         session.select("A", LibraryLoadScan.AUTOMATIC)
         val done = session.state.first { it.refreshFailed && !it.isRefreshing }
+        val report = session.scanDiagnostics.report(534, 35)
+        assertTrue(report.contains("BACKGROUND: FAILED"))
+        assertFalse(report.contains("content://"))
+        assertFalse(report.contains("my-movie"))
         assertEquals(cached, done.media)
         assertFalse(done.hasError)
         assertFalse(done.hasCompletedScan)
@@ -161,6 +167,10 @@ class LibrarySessionTest {
         session.state.first { !it.isLoading }
         session.startScan()
         assertEquals(visible, session.state.first { it.hasCompletedScan && !it.isScanning }.media)
+        val report = session.scanDiagnostics.report(534, 35)
+        assertTrue(report.contains("COMPLETED"))
+        assertTrue(report.contains("visible entries: 2"))
+        assertFalse(report.contains("hidden.mp4"))
     }
 
     @Test(timeout = 10_000)

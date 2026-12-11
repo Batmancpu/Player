@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.cinema
 
 import android.net.Uri
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.util.Log
@@ -63,6 +64,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +86,8 @@ import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
+import com.mangoloads.player.R
+import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -143,6 +147,7 @@ internal fun Cinema(
     onSelectMediaToPlay: (DiscoveredLocalMedia) -> Unit = model::play,
     onPlaybackOrigin: (String, PlaybackLaunchOrigin?) -> Unit = { _, _ -> },
 ) {
+    val context = LocalContext.current
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
     val snapshot by model.catalogue.collectAsState()
@@ -202,6 +207,9 @@ internal fun Cinema(
         onForget = model::forgetFolder,
         onHide = model::hideTitle,
         onRestore = model::restoreTitle,
+        onCopyDiagnostics = {
+            copyDiagnosticReport(context, model.session.scanDiagnostics.report(BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT))
+        },
     )
 }
 
@@ -227,6 +235,7 @@ internal fun CinemaLibrary(
     hiddenLoading: Boolean = false,
     hiddenFailed: Boolean = false,
     onRetryHidden: () -> Unit = {},
+    onCopyDiagnostics: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -449,7 +458,7 @@ internal fun CinemaLibrary(
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true
-                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden)
+                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics)
                                 title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                                     onHide(title)
                                     selection = null
@@ -1510,6 +1519,7 @@ private fun LibrarySettings(
     hiddenLoading: Boolean,
     hiddenFailed: Boolean,
     onRetryHidden: () -> Unit,
+    onCopyDiagnostics: (() -> Unit)?,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
@@ -1537,6 +1547,13 @@ private fun LibrarySettings(
                 CinemaSettingsAction("Change folder", onChooseFolder)
                 HorizontalDivider(Modifier.padding(start = 16.dp))
                 CinemaSettingsAction("Forget folder") { confirmForget = true }
+            }
+        }
+        if (onCopyDiagnostics != null) {
+            item(key = "diagnostics") {
+                CinemaSettingsGroup(stringResource(R.string.diagnostics_section_title)) {
+                    CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title), onCopyDiagnostics)
+                }
             }
         }
         item { ProfileSettings(profile) }

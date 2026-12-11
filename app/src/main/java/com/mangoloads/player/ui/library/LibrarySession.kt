@@ -1,5 +1,11 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.privacy.ScanDiagnostics
+import com.mangoloads.player.ui.privacy.ScanMode
+import com.mangoloads.player.ui.privacy.ScanObservation
+import com.mangoloads.player.ui.privacy.ScanOutcome
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -43,6 +49,7 @@ internal class LibrarySession(
 ) {
     private val mutableState = MutableStateFlow(initialState)
     val state: StateFlow<LibrarySessionState> = mutableState.asStateFlow()
+    val scanDiagnostics = ScanDiagnostics()
     private val operationMutex = Mutex()
     private var operation: Job? = null
     private var generation = 0L
@@ -94,7 +101,7 @@ internal class LibrarySession(
         launchOperation(current.copy(
             isScanning = !silent, isRefreshing = silent, hasError = false,
             mutationFailed = false, wasCancelled = false, refreshFailed = false,
-        )) {
+        ), scanMode = if (silent) ScanMode.BACKGROUND else ScanMode.MANUAL_OR_INITIAL) {
             val results = scan(tree)
             currentCoroutineContext().ensureActive()
             save(tree, results)
@@ -121,6 +128,7 @@ internal class LibrarySession(
     private fun launchOperation(
         initial: LibrarySessionState,
         onSuccess: (() -> Unit)? = null,
+        scanMode: ScanMode? = null,
         action: suspend () -> List<DiscoveredLocalMedia>,
     ) {
         val ticket = ++generation
@@ -128,11 +136,19 @@ internal class LibrarySession(
         mutableState.value = initial
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var succeeded = false
+            var startedAt: TimeMark? = null
+            var outcome = ScanOutcome.CANCELLED
+            var visibleEntries: Int? = null
             try {
                 operationMutex.withLock {
                     currentCoroutineContext().ensureActive()
+                    if (scanMode != null) startedAt = TimeSource.Monotonic.markNow()
                     val results = action()
                     currentCoroutineContext().ensureActive()
+                    if (scanMode != null) {
+                        outcome = ScanOutcome.COMPLETED
+                        visibleEntries = results.size
+                    }
                     if (ticket == generation) {
                         mutableState.value = state.value.copy(
                             media = results,
@@ -144,6 +160,7 @@ internal class LibrarySession(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                outcome = ScanOutcome.FAILED
                 if (ticket == generation) {
                     mutableState.value = state.value.copy(
                         hasError = !initial.isMutating && !initial.isRefreshing,
@@ -152,6 +169,10 @@ internal class LibrarySession(
                     )
                 }
             } finally {
+                val start = startedAt
+                if (scanMode != null && start != null) {
+                    scanDiagnostics.record(ScanObservation(scanMode, outcome, start.elapsedNow().inWholeMilliseconds, visibleEntries))
+                }
                 if (ticket == generation) {
                     mutableState.value = state.value.copy(isLoading = false, isScanning = false, isMutating = false, isRefreshing = false)
                 }

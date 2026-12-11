@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">brrPlayer</string>
+    <string name="diagnostics_section_title">Diagnostics</string>
+    <string name="diagnostics_copy_title">Copy Diagnostic Report</string>
+    <string name="diagnostics_copied">Diagnostic report copied</string>
 
     <string name="nav_home">Home</string>
     <string name="nav_movies">Movies</string>
