@@ -535,3 +535,7 @@ Cleanup #513 (48756989817) passed all eight ordinary jobs. CinemaPosterTransitio
 
 ### 2026-12-11 — #514 boot-time launcher ANR; UI readiness correction
 CI #514 (48763589211) 7/8 required jobs passed, shard 0 22/36. Artifact 16513565483 proves Pixel Launcher focus-timeout ANR at 10:31:04.586 UTC before tests at 10:31:42.716; persistent dialog blocked poster return and unrelated UI tests. GPU buffer failure remains unresolved. UI startup now checks real focused HOME window/activity and no boot ANR; one fresh retry only before instrumentation, preserve rejected boot logs. Five exact local mocked readiness tests passed; integrated CI pending. See DEVELOPMENT_LOG.md. Next monitor new exact CI, inspect evidence, then A2; four shards and all production gates unchanged. No new APK.
+
+
+## Settings update history maintenance (Batch 6)
+Before each production publication update `PlayerUpdateHistory.kt` with verified prior published tags and actual release-specific source changes. Keep at least five preceding published releases and the installed version entry; never list failed runs as releases or guess dates. Preserve older entries. The CI-assigned current version uses installed versionCode; update the installed-source change points whenever preparing a subsequent production batch.

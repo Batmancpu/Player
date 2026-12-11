@@ -1,0 +1,7 @@
+# Batch 6 checkpoint — implementation in progress
+
+Baseline: v0.1.517, commit 5cf96391bad4587d21865f3c4a80550c7d2229d2, CI 48779451857 successful. Release metadata verified against asset digest and permanent certificate. Simplified opt-in device-test workflow retained unchanged.
+
+The stored nine-batch master plan assigns Batch 6 to N05–N10 nested navigation/sheets; latest owner authorization prioritizes cinematic playback. Preserve both scopes; no completion claim. Batch 5 exact poster navigation edge helper exists; physical transition/artwork evidence remains pending. Settings previously lacked update history.
+
+This checkpoint adds offline Settings updates for six verified published tags using consecutive release commit comparisons; newer build entry uses installed versionCode with no invented publish date. Removes the arbitrary two-second opening-artwork expiry; keeps artwork for reduced motion, hides after first frame/error/end, uses bounded control animation and clears scrubbing on disposal/drag cancellation. JVM coverage added for pure artwork/history policies. No dependency, privacy, signing, or workflow changes. CI and device acceptance pending. Exact Play/Resume origin geometry, reverse player transition, full nested catalogue restoration, track/gesture verification, remaining N05–N10, and full Batch 5 artwork validation remain open. Do not declare Batch 6 complete or publish a production batch until integrated verification and remaining scope are complete.

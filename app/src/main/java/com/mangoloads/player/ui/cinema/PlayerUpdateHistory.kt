@@ -1,0 +1,48 @@
+package com.mangoloads.player.ui.cinema
+
+internal data class PlayerUpdate(val versionCode: Int, val date: String?, val changes: List<String>)
+
+// Published tags verified against consecutive release source comparisons.
+// Keep previous entries; only add confirmed published tags to this list.
+internal val publishedPlayerUpdates = listOf(
+    PlayerUpdate(517, "2026-12-11", listOf(
+        "Preserved exact poster navigation edges when returning from related titles.",
+        "Made emulator and device checks optional; retained JVM verification and permanent signing."
+    )),
+    PlayerUpdate(512, "2026-12-11", listOf(
+        "Restored the expanded dock only at the actual top of a catalogue page.",
+        "Removed artwork pull reversal dead travel and preserved Search results on navigation.",
+        "Refined localized glass materials."
+    )),
+    PlayerUpdate(500, "2026-12-10", listOf(
+        "Introduced continuous dock geometry for compact and expanded navigation.",
+        "Used consumed catalogue scroll and preserved the selected compact destination."
+    )),
+    PlayerUpdate(492, "2026-12-10", listOf(
+        "Refined lower dock sampling, refractive material and local contrast.",
+        "Unified dock pointer ownership and elastic recovery; respected reduced motion."
+    )),
+    PlayerUpdate(478, "2026-12-09", listOf(
+        "Added two-axis dock contact feedback and progressive top-edge blur.",
+        "Pinned the floating Search field to the safe viewport and followed catalogue scrolling.",
+        "Kept artwork fallback visible during loading and animated spotlight pagination."
+    )),
+    PlayerUpdate(432, "2026-12-07", listOf(
+        "Added person details from cast and crew and improved verified portrait recovery.",
+        "Carried local previews into playback and shared poster bounds with the title hero.",
+        "Unified appearance and playback action sheets."
+    ))
+)
+
+// The CI-assigned version is not known when source is committed.
+// Describe the installed source changes without guessing a published tag or date.
+internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
+    val previous = publishedPlayerUpdates.filter { it.versionCode <= installedCode }
+    return if (installedCode > publishedPlayerUpdates.first().versionCode) {
+        listOf(PlayerUpdate(installedCode, null, listOf(
+            "Kept opening artwork visible until video renders, including with reduced motion.",
+            "Refined player-control animations and scrub interruption handling.",
+            "Added offline release-specific update history in Settings."
+        ))) + previous
+    } else previous
+}

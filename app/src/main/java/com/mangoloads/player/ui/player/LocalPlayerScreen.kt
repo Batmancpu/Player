@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.player
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -96,6 +97,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -127,7 +129,6 @@ internal fun LocalPlayerScreen(
     var playRequested by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     var playbackState by remember(target.uri) { mutableIntStateOf(Player.STATE_IDLE) }
     var firstFrame by remember(target.uri) { mutableStateOf(false) }
-    var artworkExpired by remember(target.uri) { mutableStateOf(false) }
     var error by remember(target.uri) { mutableStateOf(false) }
     var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
@@ -300,12 +301,6 @@ internal fun LocalPlayerScreen(
             player.removeListener(listener)
             livePatches.view?.close()
             playbackEngine.release()
-        }
-    }
-    LaunchedEffect(player, openingArtwork) {
-        if (openingArtwork != null) {
-            delay(2_000)
-            artworkExpired = true
         }
     }
     LaunchedEffect(player, retryDirectVideo, useLiveGlass) {
@@ -481,12 +476,12 @@ internal fun LocalPlayerScreen(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 )
             }
-            if (openingArtwork != null && !reduceMotion) {
+            if (openingArtwork != null) {
                 AnimatedVisibility(
-                    visible = !firstFrame && !artworkExpired && !error,
+                    visible = keepOpeningArtwork(firstFrame, error, playbackState == Player.STATE_ENDED),
                     modifier = Modifier.matchParentSize(),
                     enter = androidx.compose.animation.EnterTransition.None,
-                    exit = fadeOut(),
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 180)),
                 ) {
                     AsyncImage(openingArtwork, null, Modifier.fillMaxSize().background(Color.Black),
                         contentScale = ContentScale.Fit)
@@ -576,8 +571,8 @@ internal fun LocalPlayerScreen(
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween(if (reduceMotion) 0 else 180)),
+                exit = fadeOut(tween(if (reduceMotion) 0 else 140)),
             ) {
                 Row(
                     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 4.dp),
@@ -602,8 +597,8 @@ internal fun LocalPlayerScreen(
                 }
             }
             AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !playerMenuExpanded, modifier = Modifier.align(Alignment.Center),
-                enter = fadeIn() + scaleIn(initialScale = if (reduceMotion) 1f else .94f),
-                exit = fadeOut() + scaleOut(targetScale = if (reduceMotion) 1f else .97f)) {
+                enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(180), initialScale = .94f),
+                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(140)) + scaleOut(tween(140), targetScale = .97f)) {
                 val ended = playbackState == Player.STATE_ENDED
                 val active = playRequested && !ended
                 val playLabel = stringResource(when {
@@ -632,8 +627,8 @@ internal fun LocalPlayerScreen(
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked && !playerMenuExpanded,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                enter = fadeIn() + slideInVertically { it / 6 },
-                exit = fadeOut() + slideOutVertically { it / 6 },
+                enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 6 },
+                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 6 },
             ) {
                 Row(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
@@ -832,6 +827,10 @@ private fun PlayerTransportControls(
     }
     var scrubPositionMs by remember(player) { mutableLongStateOf(positionMs) }
     var isScrubbing by remember(player) { mutableStateOf(false) }
+    val scrubbingChanged by rememberUpdatedState(onScrubbingChanged)
+    DisposableEffect(player) {
+        onDispose { if (isScrubbing) scrubbingChanged(false) }
+    }
     LaunchedEffect(player, controlsVisible, isScrubbing) {
         while (controlsVisible && !isScrubbing) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
@@ -848,6 +847,14 @@ private fun PlayerTransportControls(
         formatPlaybackTime(duration),
     )
     val seekInteractionSource = remember(player) { MutableInteractionSource() }
+    LaunchedEffect(seekInteractionSource) {
+        seekInteractionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Cancel && isScrubbing) {
+                isScrubbing = false
+                scrubbingChanged(false)
+            }
+        }
+    }
     Row(
         modifier.padding(horizontal = 6.dp, vertical = 3.dp)
             .videoControlGlass(patches)
@@ -864,11 +871,13 @@ private fun PlayerTransportControls(
                 scrubPositionMs = it.toLong().coerceIn(0L, duration)
             },
             onValueChangeFinished = {
-                val finalPosition = scrubPositionMs.coerceIn(0L, duration)
-                player.seekTo(finalPosition)
-                positionMs = finalPosition
-                isScrubbing = false
-                onScrubbingChanged(false)
+                if (isScrubbing) {
+                    val finalPosition = scrubPositionMs.coerceIn(0L, duration)
+                    player.seekTo(finalPosition)
+                    positionMs = finalPosition
+                    isScrubbing = false
+                    onScrubbingChanged(false)
+                }
             },
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
             enabled = duration > 0L,

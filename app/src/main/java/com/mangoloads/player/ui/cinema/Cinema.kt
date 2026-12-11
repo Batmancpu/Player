@@ -1386,6 +1386,15 @@ private fun LibrarySettings(
             }
         }
         item { ProfileSettings(profile) }
+        item { Text("Updates", style = MaterialTheme.typography.titleLarge) }
+        items(playerUpdates(com.mangoloads.player.BuildConfig.VERSION_CODE), key = { "update-${it.versionCode}" }) { update ->
+            CinemaSettingsGroup("v0.1.${update.versionCode}" + if (update.versionCode == com.mangoloads.player.BuildConfig.VERSION_CODE) " · Installed" else "") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    update.date?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium) }
+                    update.changes.forEach { change -> Text("• $change", style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
         if (hidden.isNotEmpty()) {
             item { Text("Hidden titles", style = MaterialTheme.typography.titleLarge) }
             items(hidden, key = { it.key }) { entry ->
