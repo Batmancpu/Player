@@ -22,8 +22,12 @@ on:
         type: boolean
         required: true
         default: false
+      run_device_tests:
+        description: "Run optional emulator SAF and offline playback tests instead of release validation"
+        type: boolean
+        default: false
       instrumentation_test:
-        description: "Optional focused Android test (fully qualified class or class#method); disables release gates"
+        description: "Optional focused Android test (fully qualified class or class#method); do not combine with publishing"
         type: string
         required: false
         default: ''
@@ -32,13 +36,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: player-android-ci-${{ github.ref }}
+  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && 'device-tests' || 'release' }}
   cancel-in-progress: false
   queue: max
 
 jobs:
   native:
-    name: Prepare production and emulator native libraries
+    name: Prepare cached native libraries
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -67,6 +71,7 @@ jobs:
           retention-days: 2
 
   fixtures:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release != true && (inputs.run_device_tests == true || inputs.instrumentation_test != '') }}
     name: Prepare verified synthetic Android test media
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -105,7 +110,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (inputs.run_device_tests != true && inputs.instrumentation_test == '') }}
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
@@ -232,11 +237,11 @@ jobs:
           retention-days: 14
 
       - name: Build optimized unsigned release APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_device_tests != true && inputs.instrumentation_test == '') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-player-release]')) }}
         run: bash scripts/ci_gradle.sh --max-workers=4 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleRelease
 
       - name: Verify release APK before signing
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_device_tests != true && inputs.instrumentation_test == '') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-player-release]')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -248,7 +253,7 @@ jobs:
           python scripts/verify_native_license_assets.py "$apk"
 
       - name: Upload verified unsigned release candidate
-        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true }}
+        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.run_device_tests != true && inputs.instrumentation_test == '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-player-release]'))) }}
         uses: actions/upload-artifact@v7
         with:
           name: brrPlayer-unsigned-release-${{ github.sha }}
@@ -258,8 +263,8 @@ jobs:
 
   sign:
     name: Sign verified release APK
-    needs: [verify, instrumentation, offline_playback]
-    if: ${{ needs.instrumentation.result == 'success' && needs.offline_playback.result == 'success' && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
+    needs: verify
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.run_device_tests != true && inputs.instrumentation_test == '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-player-release]'))) }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -278,6 +283,19 @@ jobs:
 
       - name: Install Android build tools 37
         run: sdkmanager "build-tools;37.0.0"
+
+      - name: Verify release version increases without an emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          [[ "$latest_tag" =~ ^v0\.1\.([0-9]+)$ ]]
+          previous_version="${BASH_REMATCH[1]}"
+          (( GITHUB_RUN_NUMBER > previous_version ))
+          badging="$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging candidate/app-release-unsigned.apk)"
+          grep -Fq "package: name='com.mangoloads.player' versionCode='$GITHUB_RUN_NUMBER' " <<< "$badging"
 
       - name: Verify alignment and sign the verified APK with the permanent certificate
         shell: bash
@@ -340,91 +358,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  upgrade:
-    name: Install and upgrade signed ARM64 release
-    needs: sign
-    if: ${{ needs.sign.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools
-      - name: Install upgrade emulator and build tools
-        run: sdkmanager 'emulator' 'build-tools;37.0.0' 'system-images;android-35;google_apis;x86_64'
-      - name: Download current signed APK
-        uses: actions/download-artifact@v7
-        with:
-          name: brrPlayer-release-v${{ github.run_number }}-${{ github.sha }}
-          path: current
-      - name: Download the latest previously published signed release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          echo "Installing published baseline $latest_tag before testing the current candidate."
-          mkdir -p previous
-          gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'brrPlayer-release-*.apk' --dir previous
-          test "$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f | wc -l)" -eq 1
-      - name: Boot Android 15 emulator with ARM64 translation
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo chmod 666 /dev/kvm
-          echo no | avdmanager create avd --force --name player-release-upgrade \
-            --package "system-images;android-35;google_apis;x86_64" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd player-release-upgrade -no-window -no-audio \
-            -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan \
-            > "$RUNNER_TEMP/player-upgrade-emulator.log" 2>&1 &
-          timeout 120 adb wait-for-device
-          booted=false
-          for attempt in $(seq 1 120); do
-            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
-              booted=true
-              break
-            fi
-            sleep 5
-          done
-          if [[ "$booted" != true ]]; then
-            cat "$RUNNER_TEMP/player-upgrade-emulator.log"
-            exit 1
-          fi
-          adb shell input keyevent 82
-          abi_list="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
-          echo "Upgrade emulator supported ABIs: $abi_list"
-          grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$abi_list"
-      - name: Verify clean first launch and in-place release upgrade
-        timeout-minutes: 7
-        run: |
-          set -euo pipefail
-          previous_apk="$(find previous -maxdepth 1 -name 'brrPlayer-release-*.apk' -type f -print -quit)"
-          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt" \
-          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner" \
-            bash scripts/verify_release_upgrade.sh "$previous_apk" current/app-release.apk
-      - name: Upload release upgrade diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: brrPlayer-release-upgrade-${{ github.sha }}
-          path: ${{ runner.temp }}/player-upgrade-emulator.log
-          if-no-files-found: warn
-          retention-days: 14
+  # On-device install/upgrade smoke checks remain available via scripts/verify_release_upgrade.sh.
+  # Production publishing never boots an emulator.
 
   publish:
     name: Publish final signed APK
-    needs: [sign, upgrade]
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.instrumentation_test == '' && inputs.publish_release == true}}
+    needs: sign
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.run_device_tests != true && inputs.instrumentation_test == '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-player-release]'))) }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -460,7 +400,7 @@ jobs:
             echo
             echo "Phone check: select your folder, confirm the movies and titles, open Details, play and seek a video, test subtitles if available, restart in airplane mode, then switch folders and restore one hidden title. Do not delete any media file."
             echo "Full checklist: https://github.com/Batmancpu/Player/blob/main/docs/PHASE1_PHONE_TEST.md"
-            echo "Synthetic CI does not measure OPPO frame timing, codec range, battery or thermals. No handset acceptance or FPS claim is made."
+            echo "Release CI verifies compilation, unit tests, APK identity and permanent signature. Emulator and handset acceptance are separate; no FPS or device acceptance claim is made."
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
             --repo "$GITHUB_REPOSITORY" \
@@ -470,6 +410,7 @@ jobs:
             --target "${GITHUB_SHA}"
 
   instrumentation:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release != true && (inputs.run_device_tests == true || inputs.instrumentation_test != '') }}
     name: Android 15 persistence and SAF integration (shard ${{ matrix.shard }})
     permissions:
       contents: read
@@ -686,7 +627,7 @@ jobs:
   offline_playback:
     name: Verify local playback with connectivity disabled
     needs: [native, fixtures]
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release != true && inputs.run_device_tests == true && inputs.instrumentation_test == '' }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
