@@ -17,6 +17,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,8 +72,12 @@ internal class LibraryViewModel @JvmOverloads constructor(
         initialState = initialLibrary,
     )
 
-    val catalogue = session.state.map { it.tree to it.media }.distinctUntilChanged().map { (tree, media) ->
-        withContext(Dispatchers.Default) { CatalogueSnapshot(tree, LocalCatalogue.build(media)) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val catalogue = session.state.map { it.tree to it.media }.distinctUntilChanged().mapLatest { (tree, media) ->
+        withContext(Dispatchers.Default) {
+            val context = currentCoroutineContext()
+            CatalogueSnapshot(tree, LocalCatalogue.build(media) { context.ensureActive() })
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CatalogueSnapshot())
     private val mutablePlayback = MutableStateFlow(LocalPlaybackState())
     val playback = mutablePlayback.asStateFlow()
@@ -81,14 +89,17 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private val mutableHiddenLibrary = MutableStateFlow(HiddenLibraryState())
     val hiddenLibrary = mutableHiddenLibrary.asStateFlow()
     private var hiddenLoadGeneration = 0L
+    private var hiddenLoadJob: Job? = null
+    private var resumeLoadJob: Job? = null
     private var resumeLoadTree: String? = null
     private var resumeLoadMedia: List<DiscoveredLocalMedia>? = null
     private var resumeLoadGeneration = 0L
 
     fun refreshHiddenTitles(tree: String) {
         val ticket = ++hiddenLoadGeneration
+        hiddenLoadJob?.cancel()
         mutableHiddenLibrary.value = HiddenLibraryState(tree = tree, isLoading = true)
-        viewModelScope.launch {
+        hiddenLoadJob = viewModelScope.launch {
             try {
                 val hidden = OfflineLibraryIndex.loadHidden(getApplication(), Uri.parse(tree))
                 val titles = withContext(Dispatchers.Default) { LocalCatalogue.build(hidden) }
@@ -126,8 +137,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
         resumeLoadTree = tree
         resumeLoadMedia = media
         val ticket = ++resumeLoadGeneration
-        mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree)
-        viewModelScope.launch {
+        resumeLoadJob?.cancel()
+        if (mutableResumeCatalogue.value.tree != tree) mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree)
+        resumeLoadJob = viewModelScope.launch {
             val documentIds = withContext(Dispatchers.Default) {
                 media.asSequence().filter { it.kind == LocalMediaKind.VIDEO }
                     .map { it.documentId }.distinct().toList()
@@ -255,10 +267,12 @@ internal class LibraryViewModel @JvmOverloads constructor(
         val ticket = ++folderGeneration
         closePlayback()
         resumeLoadGeneration++
+        resumeLoadJob?.cancel()
         resumeLoadTree = null
         resumeLoadMedia = null
         mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
         hiddenLoadGeneration++
+        hiddenLoadJob?.cancel()
         mutableHiddenLibrary.value = HiddenLibraryState()
         session.select(null)
         mutableFolder.value = FolderUiState()
@@ -288,10 +302,12 @@ internal class LibraryViewModel @JvmOverloads constructor(
         val ticket = ++folderGeneration
         closePlayback()
         resumeLoadGeneration++
+        resumeLoadJob?.cancel()
         resumeLoadTree = null
         resumeLoadMedia = null
         mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
         hiddenLoadGeneration++
+        hiddenLoadJob?.cancel()
         mutableHiddenLibrary.value = HiddenLibraryState()
         session.select(null)
         mutableFolder.value = FolderUiState()

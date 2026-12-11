@@ -126,7 +126,7 @@ class ProductionCinemaContractTest(unittest.TestCase):
         matches = CINEMA.split("val localMatches by produceState", 1)[1].split("val route =", 1)[0]
         self.assertIn("(null, titles, query)", matches)
         self.assertNotIn("tab", matches)
-        self.assertIn("findCinemaTitles(titles, query)", matches)
+        self.assertIn("findCinemaTitles(titles, query) { context.ensureActive() }", matches)
         self.assertIn("Returning to the destination retains its actual list position", ANDROID_TEST)
 
     def test_production_dock_expands_only_at_authoritative_list_boundary(self):

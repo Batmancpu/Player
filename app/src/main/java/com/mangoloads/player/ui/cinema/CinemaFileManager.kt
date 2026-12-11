@@ -17,7 +17,11 @@ import com.mangoloads.player.ui.library.DiscoveredLocalMedia
 import com.mangoloads.player.ui.library.LocalArtworkResolver
 import com.mangoloads.player.ui.library.LocalTitle
 import com.mangoloads.player.ui.library.LocalVideoArtworkCache
-import com.mangoloads.player.ui.library.rememberStoreListing
+import com.mangoloads.player.ui.library.rememberMatchedTitleKeys
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.mangoloads.player.ui.library.searchWords
 
 internal class LibraryMarks(context: Context, tree: String) {
@@ -54,21 +58,34 @@ internal fun CinemaFileManager(
     var filter by rememberSaveable { mutableStateOf(FileFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
     var reverse by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf(emptyArray<String>()) }
+    var selected by rememberSaveable(tree) { mutableStateOf(emptyArray<String>()) }
+    var pendingHide by remember { mutableStateOf<LocalTitle?>(null) }
     val groups = remember(titles) {
         titles.filterNot(LocalTitle::isSeries).groupBy { searchWords(it.title) to it.year }
     }
     val editions = remember(groups) {
         groups.values.filter { it.size > 1 }.flatten().map(LocalTitle::key).toSet()
     }
-    val rows = remember(titles, query, reverse) {
-        val words = searchWords(query)
-        val sorted = titles.filter { title ->
-            val searchable = searchWords(title.title + " " + title.year?.toString().orEmpty()) +
-                title.files.flatMap { searchWords(it.displayName) }
-            words.all { word -> searchable.any { it.contains(word) } }
-        }.sortedBy { it.title.lowercase() }
-        if (reverse) sorted.reversed() else sorted
+    val matched = if (filter == FileFilter.UNMATCHED) rememberMatchedTitleKeys(tree, titles) else null
+    val rows by produceState<List<LocalTitle>?>(null, titles, query, reverse, filter, editions, watchlist, watched, matched) {
+        value = null
+        if (filter == FileFilter.UNMATCHED && matched == null) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val context = currentCoroutineContext()
+            val candidates = titles.filter { title ->
+                context.ensureActive()
+                when (filter) {
+                    FileFilter.ALL -> true
+                    FileFilter.UNMATCHED -> title.key !in matched.orEmpty()
+                    FileFilter.EDITIONS -> title.key in editions
+                    FileFilter.WATCHLIST -> title.key in watchlist
+                    FileFilter.WATCHED -> title.key in watched
+                }
+            }
+            val filtered = findCinemaTitles(candidates, query) { context.ensureActive() }
+                .sortedWith(compareBy({ it.title.lowercase() }, { it.key }))
+            if (reverse) filtered.reversed() else filtered
+        }
     }
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding(),
@@ -104,16 +121,9 @@ internal fun CinemaFileManager(
                 }
             }
         }
-        items(rows, key = LocalTitle::key) { title ->
-            val listing = if (filter == FileFilter.UNMATCHED) rememberStoreListing(tree, title) else null
-            val visible = when (filter) {
-                FileFilter.ALL -> true
-                FileFilter.UNMATCHED -> listing?.id.isNullOrBlank()
-                FileFilter.EDITIONS -> title.key in editions
-                FileFilter.WATCHLIST -> title.key in watchlist
-                FileFilter.WATCHED -> title.key in watched
-            }
-            if (visible) {
+        if (rows == null) item(key = "file-filter-loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (!loading && rows?.isEmpty() == true) item(key = "file-filter-empty") { Text("No titles match this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(rows.orEmpty(), key = LocalTitle::key) { title ->
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 var menu by remember { mutableStateOf(false) }
                 Column {
@@ -141,7 +151,7 @@ internal fun CinemaFileManager(
                                     marks.save("watched", watched)
                                     menu = false
                                 })
-                                DropdownMenuItem({ Text("Hide from library") }, { menu = false; onHide(title) })
+                                DropdownMenuItem({ Text("Hide from library") }, { menu = false; pendingHide = title })
                             }
                         }
                     }
@@ -154,7 +164,14 @@ internal fun CinemaFileManager(
                     }
                     HorizontalDivider()
                 }
-            }
+        }
+    }
+    pendingHide?.let { title ->
+        CinemaActionSheet("Hide ${title.title}?", { pendingHide = null }, body = {
+            Text("Restore this title from Settings. Original video and subtitle files stay untouched.")
+        }) {
+            TextButton(onClick = { pendingHide = null }) { Text("Cancel") }
+            TextButton(onClick = { pendingHide = null; onHide(title) }) { Text("Confirm") }
         }
     }
 }

@@ -91,10 +91,7 @@ internal fun readListing(row: JSONObject): StoreListing {
 private fun preferences(context: Context, tree: String) =
     context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), Context.MODE_PRIVATE)
 
-@Composable
-internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing? {
-    val prefs = preferences(LocalContext.current, tree)
-    fun read(): StoreListing? = runCatching {
+private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {
         val remote = prefs.getString(title.key, null)?.let(::JSONObject)
         val sidecar = prefs.getString(sidecarKey(title), null)?.let(::JSONObject)
         if (sidecar == null || remote?.optBoolean("manual") == true) return@runCatching remote?.let(::readListing)
@@ -108,15 +105,48 @@ internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing
         }
         readListing(remote)
     }.getOrNull()
-    var listing by remember(prefs, title.key) { mutableStateOf(read()) }
-    DisposableEffect(prefs, title.key) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == title.key || key == sidecarKey(title)) listing = read()
+@Composable
+internal fun rememberStoreListing(tree: String, title: LocalTitle): StoreListing? {
+    val prefs = preferences(LocalContext.current, tree)
+    return key(prefs, title.key) {
+        var revision by remember { mutableIntStateOf(0) }
+        DisposableEffect(prefs, title.key) {
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == null || key == title.key || key == sidecarKey(title)) revision++
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        produceState<StoreListing?>(null, revision) {
+            value = withContext(Dispatchers.IO) { readStoredListing(prefs, title) }
+        }.value
     }
-    return listing
+}
+
+/** Read the same merged local/remote identity as a card, once per filter snapshot. */
+@Composable
+internal fun rememberMatchedTitleKeys(tree: String, titles: List<LocalTitle>): Set<String>? {
+    val prefs = preferences(LocalContext.current, tree)
+    return key(prefs, titles) {
+        var revision by remember { mutableIntStateOf(0) }
+        DisposableEffect(prefs) {
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+                if (changed?.startsWith("attempt:") != true) revision++
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        produceState<Set<String>?>(null, revision) {
+            value = withContext(Dispatchers.IO) {
+                buildSet {
+                    for (title in titles) {
+                        currentCoroutineContext().ensureActive()
+                        if (!readStoredListing(prefs, title)?.id.isNullOrBlank()) add(title.key)
+                    }
+                }
+            }
+        }.value
+    }
 }
 
 internal data class ListingMatch(val id: String, val name: String, val year: String, val poster: String)
@@ -428,6 +458,7 @@ internal fun rememberCatalogueGenres(tree: String, titles: List<LocalTitle>): Ma
         value = withContext(Dispatchers.Default) {
             buildMap {
                 for ((key) in titles) {
+                    currentCoroutineContext().ensureActive()
                     val cached = prefs.getString(key, null) ?: continue
                     val genres = runCatching { JSONObject(cached).optString("genre") }.getOrDefault("")
                     if (genres.isNotBlank()) put(key, genres.split(" · "))

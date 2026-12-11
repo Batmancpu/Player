@@ -5,6 +5,12 @@ internal data class PlayerUpdate(val versionCode: Int, val date: String?, val ch
 // Published tags verified against consecutive release source comparisons.
 // Keep previous entries; only add confirmed published tags to this list.
 internal val publishedPlayerUpdates = listOf(
+    PlayerUpdate(523, "2026-12-11", listOf(
+        "Refined detail Play/Resume controls, local preview and episode entry transitions, and scrollable synopsis sheets.",
+        "Separated measured local track facts from listing metadata and made external trailer destinations explicit.",
+        "Improved cast navigation, hidden-title restoration and Settings row symbols; kept appearance choices reachable on narrow screens.",
+        "Added labelled playback menu navigation, explicit close, compact layouts and live caption value labels."
+    )),
     PlayerUpdate(522, "2026-12-11", listOf(
         "Completed the shared cinematic type scale and refined Home header, spotlight artwork and Play/Resume controls.",
         "Added responsive catalogue grids, shelf spacing and meaningful Movies/TV Shows browse actions.",
@@ -54,10 +60,10 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
     val previous = publishedPlayerUpdates.filter { it.versionCode <= installedCode }
     return if (installedCode > publishedPlayerUpdates.first().versionCode) {
         listOf(PlayerUpdate(installedCode, null, listOf(
-            "Refined detail Play/Resume controls, local preview and episode entry transitions, and scrollable synopsis sheets.",
-            "Separated measured local track facts from listing metadata and made external trailer destinations explicit.",
-            "Improved cast navigation, hidden-title restoration and Settings row symbols; kept appearance choices reachable on narrow screens.",
-            "Added labelled playback menu navigation, explicit close, compact layouts and live caption value labels."
+            "Moved local artwork provider access and cached listing parsing away from the UI thread.",
+            "Made catalogue and file searches cancellable, filtered file-manager rows before composition, and added accurate filter-empty states.",
+            "Improved hidden-title loading/retry, reversible file-manager hide, and cancellation of superseded library loads.",
+            "Completed final integration checks while retaining local media privacy, permanent signing and existing Glass behavior."
         ))) + previous
     } else previous
 }

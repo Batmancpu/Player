@@ -85,6 +85,8 @@ import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -176,6 +178,9 @@ internal fun Cinema(
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
+        hiddenLoading = hidden.tree != folder.tree || hidden.isLoading,
+        hiddenFailed = hidden.tree == folder.tree && hidden.hasError,
+        onRetryHidden = { model.refreshHiddenTitles(folder.tree) },
         onPlay = {
             onPlaybackOrigin(it.documentId, null)
             onPlaybackArtwork(it.documentId, null)
@@ -219,6 +224,9 @@ internal fun CinemaLibrary(
     onRestore: (LocalTitle) -> Unit = {},
     onPlayWithArtwork: (DiscoveredLocalMedia, Uri?) -> Unit = { media, _ -> onPlay(media) },
     onPlayFromControl: (DiscoveredLocalMedia, Uri?, PlaybackLaunchOrigin?) -> Unit = { media, artwork, _ -> onPlayWithArtwork(media, artwork) },
+    hiddenLoading: Boolean = false,
+    hiddenFailed: Boolean = false,
+    onRetryHidden: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -253,7 +261,8 @@ internal fun CinemaLibrary(
     val localMatches by produceState<List<LocalTitle>?>(null, titles, query) {
         value = null
         value = if (query.isBlank()) titles else withContext(Dispatchers.Default) {
-            findCinemaTitles(titles, query)
+            val context = currentCoroutineContext()
+            findCinemaTitles(titles, query) { context.ensureActive() }
         }
     }
     val route = CinemaRoute(tab, title?.key, showFiles, settings, appearanceSettings)
@@ -440,7 +449,7 @@ internal fun CinemaLibrary(
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true
-                                }, { settings = false })
+                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden)
                                 title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                                     onHide(title)
                                     selection = null
@@ -712,14 +721,15 @@ internal fun CinemaLibrary(
     }
 }
 
-internal fun findCinemaTitles(titles: List<LocalTitle>, query: String): List<LocalTitle> {
+internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActive: () -> Unit = {}): List<LocalTitle> {
     val words = searchWords(query)
     if (words.isEmpty()) return titles
     return titles.filter { title ->
+        checkActive()
         val label = searchWords("${title.title} ${title.year?.toString().orEmpty()}")
         val unmatched = words.filterNot { word -> label.any { it.contains(word) } }
         if (unmatched.isEmpty()) return@filter true
-        val filenames = title.files.flatMap { searchWords(it.displayName) }
+        val filenames = title.files.flatMap { checkActive(); searchWords(it.displayName) }
         unmatched.all { word -> filenames.any { it.contains(word) } }
     }
 }
@@ -1453,6 +1463,9 @@ private fun LibrarySettings(
     onAppearance: () -> Unit,
     onFiles: () -> Unit,
     onBack: () -> Unit,
+    hiddenLoading: Boolean,
+    hiddenFailed: Boolean,
+    onRetryHidden: () -> Unit,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
@@ -1484,7 +1497,12 @@ private fun LibrarySettings(
         }
         item { ProfileSettings(profile) }
         item(key = "hidden-header") { Text("Hidden titles", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
-        if (hidden.isEmpty()) item(key = "hidden-empty") { Text("No hidden titles.", color = Muted, style = MaterialTheme.typography.bodyMedium) }
+        if (hiddenLoading) item(key = "hidden-loading") { ScanIndicator("Loading hidden titles…") }
+        else if (hiddenFailed) item(key = "hidden-error") {
+            Text("Could not load hidden titles.", color = Muted)
+            TextButton(onClick = onRetryHidden) { Text("Retry") }
+        }
+        else if (hidden.isEmpty()) item(key = "hidden-empty") { Text("No hidden titles.", color = Muted, style = MaterialTheme.typography.bodyMedium) }
         items(hidden, key = { "hidden:${it.key}" }) { entry ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 12.dp)) {

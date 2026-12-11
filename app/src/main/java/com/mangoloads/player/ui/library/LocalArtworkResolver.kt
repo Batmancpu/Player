@@ -4,6 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -25,6 +29,7 @@ internal object LocalArtworkMatcher {
     private val backdropSuffixes = listOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
     private val genericNames = setOf("poster", "cover", "folder", "movie", "series", "season")
     private val genericBackdropNames = setOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
+    private val nonNameCharacters = Regex("[^\\p{L}\\p{N}]")
 
     fun choose(
         title: LocalTitle,
@@ -92,7 +97,7 @@ internal object LocalArtworkMatcher {
             LocalMediaFileTypes.extensionOf(name) in LocalMediaFileTypes.videoExtensions
 
     private fun normalized(name: String): String = name.substringBeforeLast('.', name)
-        .lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+        .lowercase().replace(nonNameCharacters, "")
 }
 
 /**
@@ -123,7 +128,11 @@ internal class LocalArtworkResolver private constructor(
         }.getOrNull()
     }
 
-    suspend fun findTitleSidecar(title: LocalTitle): org.json.JSONObject? {
+    suspend fun findTitleSidecar(title: LocalTitle): org.json.JSONObject? = withContext(Dispatchers.IO) {
+        findTitleSidecarOnWorker(title)
+    }
+
+    private suspend fun findTitleSidecarOnWorker(title: LocalTitle): org.json.JSONObject? {
         if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
         val video = title.files.firstOrNull() ?: return null
         val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
@@ -163,12 +172,18 @@ internal class LocalArtworkResolver private constructor(
         role: LocalArtworkRole,
         frameOnly: Boolean = false,
         allowFrame: Boolean = true,
-    ): Uri? {
+    ): Uri? = withContext(Dispatchers.IO) {
+        findOnWorker(title, role, frameOnly, allowFrame)
+    }
+
+    private suspend fun findOnWorker(title: LocalTitle, role: LocalArtworkRole, frameOnly: Boolean, allowFrame: Boolean): Uri? {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
 
         var thumbnailSource: Pair<DiscoveredLocalMedia, LocalArtworkCandidate?>? = null
-        for (video in title.files.filter { it.kind == LocalMediaKind.VIDEO }) {
+        for (video in title.files) {
+            currentCoroutineContext().ensureActive()
+            if (video.kind != LocalMediaKind.VIDEO) continue
             val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
             if (!isGrantedParent(parentId)) continue
             try {

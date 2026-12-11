@@ -20,10 +20,11 @@ internal data class ContinueWatchingEntry(
 
 /** Deterministic local filename interpretation, without an external identity provider. */
 internal object LocalCatalogue {
-    fun build(media: List<DiscoveredLocalMedia>): List<LocalTitle> {
+    fun build(media: List<DiscoveredLocalMedia>, checkActive: () -> Unit = {}): List<LocalTitle> {
         val movies = mutableListOf<LocalTitle>()
         val series = linkedMapOf<String, MutableList<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>>()
-        for (file in media) {
+        for ((index, file) in media.withIndex()) {
+            if ((index and CANCELLATION_CHECK_MASK) == 0) checkActive()
             if (file.kind != LocalMediaKind.VIDEO) continue
             when (val parsed = MediaNameParser.parse(file.displayName)) {
                 is ParsedMediaName.Episode -> series.getOrPut(parsed.series.lowercase()) { mutableListOf() }.add(file to parsed)
@@ -32,6 +33,7 @@ internal object LocalCatalogue {
             }
         }
         return (movies + series.map { (key, episodes) ->
+            checkActive()
             val ordered = episodes.sortedWith(compareBy({ it.second.season }, { it.second.episode }, { it.first.displayName }))
             val year = ordered.mapNotNull { it.second.year }.distinct().singleOrNull()
                 LocalTitle("series:$key", ordered.first().second.series, year, true, ordered.map { it.first })
