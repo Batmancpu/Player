@@ -103,7 +103,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         self.assertIn("Verify release-like benchmark APK native license assets and privacy manifest", instrumentation)
         self.assertIn("connectedDebugAndroidTest", instrumentation)
         self.assertIn("shard: ${{ fromJSON(", instrumentation)
-        self.assertIn("'[0, 1, 2]'", instrumentation)
+        self.assertIn("'[0, 1, 2, 3]'", instrumentation)
         self.assertIn("numShards=3", instrumentation)
         self.assertIn("shardIndex=${{ matrix.shard }}", instrumentation)
         self.assertIn("fail-fast: false", instrumentation)

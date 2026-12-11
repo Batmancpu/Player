@@ -2621,9 +2621,11 @@ class PreviewUiAndroidTest {
                 val start = if (upward) bottom else top
                 val travel = if (partial) (bottom - top) / 3 else bottom - top
                 val end = if (upward) start - travel else start + travel
+                android.util.Log.i("CinemaUiTest", "Dock $route swipe start=$start end=$end duration=$duration position=${position(route)}")
                 ParcelFileDescriptor.AutoCloseInputStream(
                     automation.executeShellCommand("input swipe ${viewport.centerX()} $start ${viewport.centerX()} $end $duration"),
                 ).use { it.readBytes() }
+                android.util.Log.i("CinemaUiTest", "Dock $route swipe injected")
             }
             fun enterSearch(populate: Boolean) {
                 clickDockTab(3)

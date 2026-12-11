@@ -479,7 +479,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.instrumentation_test != '') && '[0]' || '[0, 1, 2]') }}
+        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.instrumentation_test != '') && '[0]' || '[0, 1, 2, 3]') }}
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
@@ -541,8 +541,19 @@ jobs:
       - name: Run Room and cursor integration tests
         env:
           PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
+          HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop
         run: |
           adb logcat -v brief CinemaUiTest:I G21Search:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
+          # Preserve host process/resource samples even if ADB disappears.
+          (
+            while true; do
+              date -u
+              free -m
+              ps -eo pid,ppid,rss,vsz,stat,comm --sort=-rss | head -15
+              adb devices -l
+              sleep 5
+            done
+          ) > "$RUNNER_TEMP/player-host-samples.log" 2>&1 &
           if [[ -n "$PLAYER_TEST_TARGET" ]]; then
             target="$PLAYER_TEST_TARGET"
             if [[ ! "$target" =~ ^com\.mangoloads\.player\.[A-Za-z0-9_.]+(#[A-Za-z0-9_]+)?$ ]]; then
@@ -553,12 +564,27 @@ jobs:
               -PplayerNativeAbis=arm64-v8a,x86_64 \
               "-Pandroid.testInstrumentationRunnerArguments.class=$target" \
               :app:connectedDebugAndroidTest
+          elif [[ "${{ matrix.shard }}" == "3" ]]; then
+            # A fresh emulator isolates the repeatable Home-only device loss.
+            # This is a required matrix member, not an optional retry.
+            bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+              -PplayerNativeAbis=arm64-v8a,x86_64 \
+              "-Pandroid.testInstrumentationRunnerArguments.class=$HOME_DOCK_TEST" \
+              :app:connectedDebugAndroidTest
+            python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          root = pathlib.Path("app/build/outputs/androidTest-results/connected")
+          cases = [case for path in root.rglob("TEST-*.xml") for case in ET.parse(path).iter("testcase")]
+          assert len(cases) == 1 and cases[0].get("name") == "productionDockHomeExpandsOnlyAtActualTop", cases
+          assert not any(cases[0].find(tag) is not None for tag in ("failure", "error", "skipped"))
+          PY
           else
             bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
               -PplayerNativeAbis=arm64-v8a,x86_64 \
               -Pandroid.testInstrumentationRunnerArguments.numShards=3 \
               -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
-              -Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest \
+              "-Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest,$HOME_DOCK_TEST" \
               :app:connectedDebugAndroidTest
           fi
       - name: Build and launch R8 optimized app on Android 15
@@ -609,6 +635,7 @@ jobs:
             ${{ runner.temp }}/player-test-milestones.log
             ${{ runner.temp }}/player-adb-devices.txt
             ${{ runner.temp }}/player-host-emulator-dmesg.log
+            ${{ runner.temp }}/player-host-samples.log
             ${{ runner.temp }}/player-screens/
           if-no-files-found: warn
           retention-days: 14

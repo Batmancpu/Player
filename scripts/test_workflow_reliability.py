@@ -34,9 +34,14 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("inputs.instrumentation_test == ''", CI)
         instrumentation = CI.split("  instrumentation:\n", 1)[1].split("  offline_playback:\n", 1)[0]
         self.assertIn("fromJSON((github.event_name == 'workflow_dispatch'", instrumentation)
-        self.assertIn("'[0, 1, 2]'", instrumentation)
+        self.assertIn("'[0, 1, 2, 3]'", instrumentation)
         self.assertNotIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}", instrumentation)
         self.assertIn("needs: [verify, instrumentation, offline_playback]", CI)
+        self.assertIn("HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop", instrumentation)
+        self.assertIn('"-Pandroid.testInstrumentationRunnerArguments.class=$HOME_DOCK_TEST"', instrumentation)
+        self.assertIn('OfflinePlaybackAndroidTest,$HOME_DOCK_TEST', instrumentation)
+        self.assertIn('len(cases) == 1', instrumentation)
+        self.assertIn('player-host-samples.log', instrumentation)
 
     def test_instrumentation_collects_system_anr_evidence_without_suppressing_failures(self):
         self.assertIn("logcat -b events -d -s am_anr", CI)
