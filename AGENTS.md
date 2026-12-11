@@ -527,3 +527,7 @@ CI #510 (48731386091, exact fec33f57a8c505c48c890b847f01caa6fa60f3e9) terminal S
 
 ### 2026-12-11 — Batch 4 published; Batch 5 preparation
 Production v0.1.512, source 10b6d62202fe20a07f75135b842e850afa4a4f99, CI #512 (48733000959) all 11 jobs passed; completed one-shot dispatcher removed, cleanup CI pending. See docs/BATCH_4_CLOSEOUT.md and docs/BATCH_5_PREPARATION.md for verified delivery, unresolved #511 failures and owner Liquid Glass dissatisfaction. Batch 5 N01–N04 plus offline Settings update history authorized, not implemented; next finish cleanup CI before checkpoint A. No app/release-gate change.
+
+
+### 2026-12-11 — Batch 5 A1 exact poster navigation edge
+Cleanup #513 (48756989817) passed all eight ordinary jobs. CinemaPosterTransition.kt + Cinema.kt replace title-keyed links with exact source/destination stack; mismatch uses bounded reduced-motion-aware fallback. Three JVM tests, Python contract and 14 standalone Kotlin checks; Android CI and intermediate visual verification pending. See DEVELOPMENT_LOG.md and docs/BATCH_5_PREPARATION.md. Next monitor exact push CI, then source visibility/crop/artwork and runtime fixture corrections. No new release.

@@ -152,6 +152,17 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("retained, stablePosition(tag)", journey)
         self.assertIn("Horizontal artwork movement cannot displace the vertical list", journey)
 
+    def test_poster_links_use_navigation_edges_and_exact_route_occurrences(self):
+        self.assertIn("mutableStateOf(PosterLinkStack())", CINEMA)
+        self.assertIn("posterLinks.push(link)", CINEMA)
+        self.assertIn("posterLinks.pop(route, parent)", CINEMA)
+        self.assertIn("link?.connects(initialState, targetState)", CINEMA)
+        self.assertIn("link?.matchesArtwork(displayedRoute, key)", CINEMA)
+        self.assertIn("rememberSharedContentState(checkNotNull(link))", CINEMA)
+        self.assertIn("detailFallback -> fadeIn(tween(160))", CINEMA)
+        self.assertNotIn("mutableStateMapOf<String, PosterLink>()", CINEMA)
+        self.assertNotIn("posterLinks[item.key]", CINEMA)
+
     def test_detail_hero_has_accessible_geometry_and_episode_tests_scroll(self):
         self.assertIn('contentDescription = "Title artwork for ${title.title}"', CINEMA)
         self.assertIn('heroBounds.width() > sourceBounds.width() && heroBounds.height() > sourceBounds.height()', ANDROID_TEST)

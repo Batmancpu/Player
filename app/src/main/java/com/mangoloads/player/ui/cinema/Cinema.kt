@@ -89,17 +89,6 @@ private val Panel = Color(0xFF2B2B2D)
 private val Muted = Color(0xFFC2C2C5)
 private val Capsule = RoundedCornerShape(50)
 
-internal enum class CinemaTab(val label: String) { HOME("Home"), MOVIES("Movies"), SHOWS("Shows"), SEARCH("Search") }
-
-private data class CinemaRoute(
-    val tab: CinemaTab,
-    val title: String?,
-    val files: Boolean,
-    val settings: Boolean,
-    val appearance: Boolean,
-)
-
-private data class PosterLink(val key: String, val source: CinemaRoute, val title: String)
 private class SearchFieldAnchor {
     var x by mutableIntStateOf(0)
     var y by mutableIntStateOf(0)
@@ -255,17 +244,25 @@ internal fun CinemaLibrary(
         }
     }
     val route = CinemaRoute(tab, title?.key, showFiles, settings, appearanceSettings)
-    val posterLinks = remember(tree) { mutableStateMapOf<String, PosterLink>() }
+    var posterLinks by remember(tree) { mutableStateOf(PosterLinkStack()) }
     var activePosterLink by remember(tree) { mutableStateOf<PosterLink?>(null) }
     fun openTitle(item: LocalTitle, slot: String) {
-        val link = PosterLink("$slot:${item.key}", route, item.key)
-        posterLinks[item.key] = link
+        val link = PosterLink("$slot:${item.key}", route, route.copy(title = item.key, files = false))
+        if (route.title == null) {
+            history = arrayListOf()
+            returnToFiles = false
+        }
+        posterLinks = posterLinks.push(link)
         activePosterLink = link
         selection = item.key
     }
     val returnFromTitle = {
-        activePosterLink = selection?.let(posterLinks::remove)
-        selection = history.lastOrNull()
+        val parentTitle = history.lastOrNull()
+        val parent = route.copy(title = parentTitle, files = parentTitle == null && returnToFiles)
+        val (remaining, link) = posterLinks.pop(route, parent)
+        posterLinks = remaining
+        activePosterLink = link
+        selection = parentTitle
         history = ArrayList(history.dropLast(1))
         if (selection == null && returnToFiles) {
             showFiles = true
@@ -290,7 +287,7 @@ internal fun CinemaLibrary(
     val chooseTab: (CinemaTab) -> Unit = { destination ->
         selection = null
         activePosterLink = null
-        posterLinks.clear()
+        posterLinks = PosterLinkStack()
         history = arrayListOf()
         returnToFiles = false
         showFiles = false
@@ -366,11 +363,13 @@ internal fun CinemaLibrary(
             SharedTransitionLayout(Modifier.fillMaxSize()) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink
-                    val animate = !reduceMotion && link != null &&
-                        ((initialState == link.source && targetState.title == link.title) ||
-                            (targetState == link.source && initialState.title == link.title))
-                    if (animate) fadeIn(tween(260)) togetherWith fadeOut(tween(260))
-                    else EnterTransition.None togetherWith ExitTransition.None
+                    val animate = !reduceMotion && link?.connects(initialState, targetState) == true
+                    val detailFallback = !reduceMotion && initialState.title != targetState.title
+                    when {
+                        animate -> fadeIn(tween(260)) togetherWith fadeOut(tween(260))
+                        detailFallback -> fadeIn(tween(160)) togetherWith fadeOut(tween(160))
+                        else -> EnterTransition.None togetherWith ExitTransition.None
+                    }
                 }, label = "Cinema route") { displayedRoute ->
                     val visibility = this
                     val current = displayedRoute == route
@@ -389,11 +388,9 @@ internal fun CinemaLibrary(
                     val capture = capture && current
                     val link = activePosterLink.takeUnless { reduceMotion }
                     val sharedPoster: @Composable (String) -> Modifier = { key ->
-                        val matches = link != null &&
-                            ((displayedRoute == link.source && key == link.key) ||
-                                (displayedRoute.title == link.title && key == "hero:${link.title}"))
+                        val matches = link?.matchesArtwork(displayedRoute, key) == true
                         if (matches) Modifier.sharedBounds(
-                            rememberSharedContentState(checkNotNull(link).key),
+                            rememberSharedContentState(checkNotNull(link)),
                             animatedVisibilityScope = visibility,
                         ) else Modifier
                     }
@@ -426,6 +423,10 @@ internal fun CinemaLibrary(
                                 title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                                     onHide(title)
                                     selection = null
+                                    history = arrayListOf()
+                                    posterLinks = PosterLinkStack()
+                                    activePosterLink = null
+                                    returnToFiles = false
                                 }, returnFromTitle, titles.filter { it.key != title.key }, catalogueGenres, indexedMedia, resume,
                                     dockScroll, catalogueDirection, current, backdrop, { related ->
                                     history = ArrayList(history + title.key)
