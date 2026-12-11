@@ -42,3 +42,7 @@ The ViewModel retains the current background selection `Job`. Opening another ti
 ## Room schema snapshot review
 
 The CI schema verifier now prints the exact generated Room v6 JSON between delimiters after its v1–v6 structural checks. This provides a reviewable source for the schema file without editing generated output by hand. Check in only the output from a fully passing secondary verification job; keep Room history test coverage exact through v6.
+
+
+## 2026-12-11 — shared playback presentation (Additional B)
+UniversalPlaybackPresentation owns common player chrome and accepts PlaybackSnapshot and PlaybackController, local video/error/menu slots and capability flags. PlaybackBackend supplies in-memory session identity, snapshot, supported command execution and release; Media3PlaybackBackend wraps existing local engine. Local track/caption/decoder and SAF/resume extensions remain local. A future direct source may share the same shell but must use isolated history; platform-owned video must not be obscured. No network playback implemented. See ADDITIONAL_BATCH_B_CLOSEOUT.md and ADDITIONAL_BATCH_C_PREPARATION.md.

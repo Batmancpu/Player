@@ -1,0 +1,38 @@
+# Additional Batch B — production engineering closeout (2026-12-11)
+
+## Delivery
+
+Production [v0.1.534](https://github.com/Batmancpu/Player/releases/tag/v0.1.534), [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.534/brrPlayer-release-534.apk). Exact source `cd713d543d9373406713a198494c400f729aa36e`; [CI #534](https://github.com/Batmancpu/Player/actions/runs/48844154873), terminal success. Tag independently resolves to that commit. Published 18:17:18 UTC, asset 866629571, 21,133,038 bytes, versionCode 534, production package com.mangoloads.player, arm64-v8a. SHA-256 `83996645a01b56252e346bc66af4801d395f37f2fc01b52b967fe07e9d70e422` matches actual signing log and release asset digest. Permanent v3 certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf` matches baseline. CI verifies identity, increasing version, alignment and signature. No independent binary cryptographic verification or install/upgrade execution.
+
+## B01–B08 evidence
+
+| Requirement | Engineering evidence | Outstanding |
+|---|---|---|
+| B01 | UniversalPlaybackPresentation common top, centre, lock, buffer, bottom and timeline chrome; video, error and menu slots. | Actual runtime journeys on target device. |
+| B02 | PlaybackBackend, identity, snapshot, capabilities, controller and existing Media3 adapter; supported play/pause, seek, relative seek, speed, retry; stale identity rejected, idempotent release. | Local track/decoder/subtitle commands still local extension slots; future adapters need tests. |
+| B03 | Initial track snapshot, reset missing format, explicit mode and bounded diagnostics; compatibility fallback 60% vs old 88%. | Actual Bugonia mode, software/automatic decoder and device-specific eligibility. |
+| B04 | Local shape-normal mapping, bounded thickness, normalized nine-sample kernel, gentler bright shoulder and tint. | Actual decoded GPU fixture and physical comparison. |
+| B05 | Same normal mapping along full timeline straight edges, prominent profile; seek geometry separate. | Actual movement, picture/bar boundaries and visual strength. |
+| B06 | Shared material and rim; prominent profile for circle and timeline; intentional opaque accessibility fallback. | Menu/peripheral readability and visual consistency on device. |
+| B07 | Existing local Media3/NextLib, SAF and resume policies retained; surface retry preserves position and intent; source/JVM/build checks pass. | Optional Android runtime, drop frames, colour and thermal performance, subtitles, signed upgrade. |
+| B08 | Capability-controlled shell and direct/official platform surface contract documented in C preparation. | No actual trailer adapters or network implementation in B. |
+
+The owner provided textual observations of weak and inconsistent playback glass and thick iPad reference refraction. Original three images were unavailable for direct inspection; no private screenshots published. Exact Apple shader/visual parity not claimed. No earlier G/N/V/P/F acceptance status changed. B01–B08 source implementation and required production gates delivered; rendered optical exit evidence remains outstanding, so do not mark full visual/runtime acceptance complete.
+
+## Rendering and controlled evidence
+
+Previous eligibility excluded unknown format, HDR/Dolby Vision, forced software, GPU capability, renderer failure and disabled/reduced effects; previous fallback was 88% charcoal. Current direct compatibility fill is 60% charcoal; accessibility modes remain solid. No actual video pixels are fabricated in fallback. HDR/Dolby Vision retain colour-preserving direct path; 8-bit EGL is not HDR proof. Pinned NextLib software output is CPU ANativeWindow RGBA; no verified device interoperability with GL, so forced software exclusion retained. Initial format state is populated from currentTracks and cleared when missing. Video submenu exposes current mode, latched texture and patch count, MIME, transfer, and actual NextLib decoder mode; 500ms update while menu open, no telemetry or media paths. Specific owner video formats remain unknown.
+
+Old radial mapping and 5-tap cross replaced by rounded-core local normal, smooth optical band limited by radius, displacement cap 0.55 band, symmetric 9-tap filter (0.28 centre + 4×0.12 axes + 4×0.06 diagonals), bright shoulder target 0.74 instead of 0.52. Lens uniform cap 96 instead of 24 with geometric bound; prominent 1.35 lens and 1.25 blur multipliers. Scissor confines patches; unpatched video still direct sample, letterbox samples black, no CPU frame copy or extra full-frame pass. Actual patch shader adds reflected and rim-boundary samples beyond nine-tap filter; cost not measured. Compose foreground stays independent. CPU model verifies capsule normal independent of longitudinal position at five points; displacement bounded/symmetric; 25 size/width combinations ×101 samples monotonic; source contracts protect scissor/raw source, coefficients, initialization and fallback. These are not GPU-rendered comparisons. No actual before/after screenshot available. Existing PixelCopy helpers and optional policies preserved.
+
+## Verification and root cause history
+
+#529 48839495355 passed initial optical source/JVM. #530 48841049423 compile failed wrong Media3 seek command constant, corrected to COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM. #531 48842264754 numerical fold when width expanded: cap band at radius and narrow direction ramp. #532 48842887616 job 150187904244 failed tiny-patch monotonicity (0.49024 not > 0.490286004); replace one-pixel floor with epsilon .001. #533 48842999130 passed 144 Python checks and compile but JVM had stale version-history fixture (527 no longer newer than published 528); derive actual next version and assert confirmed history. #534 exact corrected candidate: native job 150191840532 success; verification job 150192448852 success (144 Python checks, JVM, Room v1–v6, native offline policy, optimized release, ABI/privacy/license); sign 150196698328 success (v3 certificate); publish 150196927209 success. Optional synthetic Android preparation, SAF/emulator and offline-device jobs skipped, not passed. No tests weakened, no CI/workflow/signature policy changes. No independent installation or physical-device performance claim.
+
+## Physical-device checklist
+
+Install signed update via Obtainium; confirm Settings Updates version 534 and preceding 528, unchanged library and resume. Use the same two local videos as owner reference; compare Play/Pause and full timeline on bright/dark scenes, strong red-white boundaries, moving video and letterbox. Open overflow > Video to read actual mode, texture, patch count, MIME, transfer, decoder. Verify seek and scrub cancellation, speed, audio/subtitle selection, imported caption sync/appearance, caption overlap, orientation, aspect/zoom, lock, auto-hide, error/retry and renderer fallback, reduced blur and Glass-disabled. Compare to private iPad reference; record device codec/mode and visual issues without media paths or private images in repo. Measure actual 60Hz frame pacing, dropped frames and thermal/battery with Glass on/off on CPH2531 before making performance claims. Verify HDR/Dolby Vision on supported direct path and software decoder separately. Actual handset acceptance remains open.
+
+## Scope boundary
+
+Additional A and prior nine batches preserved. No new provider, remote playback, permission, discovery, Watch Trailer functionality or automatic hero trailer. [Additional Batch C preparation](ADDITIONAL_BATCH_C_PREPARATION.md) is documentation only; await separate owner authorization. No release required for this documentation-only closeout.
