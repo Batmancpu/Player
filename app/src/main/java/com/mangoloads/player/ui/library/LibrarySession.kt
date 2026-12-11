@@ -33,7 +33,7 @@ internal class LibrarySession(
     private val scope: CoroutineScope,
     private val load: suspend (String) -> List<DiscoveredLocalMedia>,
     private val scan: suspend (String) -> List<DiscoveredLocalMedia>,
-    private val save: suspend (String, List<DiscoveredLocalMedia>) -> Unit,
+    private val save: suspend (String, List<DiscoveredLocalMedia>) -> List<DiscoveredLocalMedia>,
     initialState: LibrarySessionState = LibrarySessionState(),
 ) {
     private val mutableState = MutableStateFlow(initialState)
@@ -65,7 +65,6 @@ internal class LibrarySession(
             val results = scan(tree)
             currentCoroutineContext().ensureActive()
             save(tree, results)
-            results
         }
     }
 

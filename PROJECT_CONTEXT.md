@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C02: stable committed scan projection
+
+Scan completion now publishes the same ordered, visibility-filtered Room snapshot as reload, not raw SAF discoveries. Hidden identities survive temporary absence in the selected tree; a confirmed non-video type clears the preference, and folder forget/switch still clears scoped preferences. No schema, SAF permission or media mutation change. C05 Android CI 48850615980 passed native, JVM and Room checks; Android runtime and signing were skipped. Next verify C02 CI and add silent cached refresh with explicit/automatic status and cancellation tests. No Batch C APK.
+
 ## 2026-12-11 — Additional Batch C first implementation slice (C05)
 
 Right playback swipe now requests actual Android STREAM_MUSIC volume steps and reports readback; hardware controls are directed to the same stream while the playback surface is active. Preserve Media3 gain/audio focus and left brightness. Add narrowly scoped normal audio-setting permission to the APK boundary and check microphone and other unrelated permissions stay denied. Exact-commit CI and Reno10 hardware parity pending. No Batch C release; continue with [the requirement matrix](docs/BATCH_C_MATRIX.md).

@@ -22,7 +22,7 @@ class LibrarySessionTest {
         val cache = CompletableDeferred<List<DiscoveredLocalMedia>>()
         val scanned = media("movie")
         var scans = 0
-        val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, _ -> })
+        val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, rows -> rows })
         session.select("fresh-folder", scanOnLoad = true)
         assertTrue(session.state.value.isLoading)
         assertEquals(0, scans)
@@ -38,7 +38,7 @@ class LibrarySessionTest {
         val scanned = media("new")
         var scans = 0
         val saved = mutableListOf<List<DiscoveredLocalMedia>>()
-        val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, rows -> saved.add(rows) })
+        val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, rows -> saved.add(rows); rows })
         session.select("A")
         session.startScan()
         assertEquals(0, scans)
@@ -51,10 +51,24 @@ class LibrarySessionTest {
     }
 
     @Test(timeout = 10_000)
+    fun scanPublishesOnlyCommittedProjectionInItsStableOrder() = runBlocking {
+        val visible = media("a") + media("b")
+        val raw = media("b") + media("hidden") + media("a")
+        val session = LibrarySession(this, { emptyList() }, { raw }, { _, discovered ->
+            assertEquals(raw, discovered)
+            visible
+        })
+        session.select("A")
+        session.state.first { !it.isLoading }
+        session.startScan()
+        assertEquals(visible, session.state.first { it.hasCompletedScan && !it.isScanning }.media)
+    }
+
+    @Test(timeout = 10_000)
     fun scanFailurePreservesPreviouslyLoadedLibrary() = runBlocking {
         val cached = media("cached")
         var saves = 0
-        val session = LibrarySession(this, { cached }, { throw IOException("synthetic failure") }, { _, _ -> saves++ })
+        val session = LibrarySession(this, { cached }, { throw IOException("synthetic failure") }, { _, rows -> saves++; rows })
         session.select("A")
         session.state.first { !it.isLoading }
         session.startScan()
@@ -82,7 +96,7 @@ class LibrarySessionTest {
                 newRelease.await()
                 media("new")
             }
-        }, { _, rows -> saved.add(rows) })
+        }, { _, rows -> saved.add(rows); rows })
         session.select("A")
         session.state.first { !it.isLoading }
         session.startScan()
@@ -104,7 +118,7 @@ class LibrarySessionTest {
 
     @Test(timeout = 10_000)
     fun emptyCacheDoesNotClaimCompletedScanButSuccessfulEmptyScanDoes() = runBlocking {
-        val session = LibrarySession(this, { emptyList() }, { emptyList() }, { _, _ -> Unit })
+        val session = LibrarySession(this, { emptyList() }, { emptyList() }, { _, rows -> rows })
         session.select("A")
         session.state.first { !it.isLoading }
         assertFalse(session.state.value.hasCompletedScan)
@@ -146,11 +160,12 @@ class LibrarySessionTest {
         val session = LibrarySession(this, { tree ->
             order.add("load-$tree")
             media(tree)
-        }, { media("scanned-A") }, { _, _ ->
+        }, { media("scanned-A") }, { _, rows ->
             order.add("save-start")
             saving.complete(Unit)
             withContext(NonCancellable) { release.await() }
             order.add("save-end")
+            rows
         })
         session.select("A")
         session.state.first { !it.isLoading }
@@ -180,7 +195,7 @@ class LibrarySessionTest {
                 CompletableDeferred<Unit>().await()
                 media("unreachable")
             } finally { finished.complete(Unit) }
-        }, { _, _ -> saves++ })
+        }, { _, rows -> saves++; rows })
         try {
             session.select("A")
             session.state.first { !it.isLoading }
@@ -202,7 +217,7 @@ class LibrarySessionTest {
         val finishMutation = CompletableDeferred<Unit>()
         var scans = 0
         val visible = media("movie")
-        val session = LibrarySession(this, { visible }, { scans++; media("scanned") }, { _, _ -> })
+        val session = LibrarySession(this, { visible }, { scans++; media("scanned") }, { _, rows -> rows })
         session.select("A")
         session.state.first { !it.isLoading }
 
@@ -227,7 +242,7 @@ class LibrarySessionTest {
     @Test(timeout = 10_000)
     fun failedIndexMutationKeepsCatalogueAndReportsMutationFailure() = runBlocking {
         val cached = media("still-visible")
-        val session = LibrarySession(this, { cached }, { error("not used") }, { _, _ -> })
+        val session = LibrarySession(this, { cached }, { error("not used") }, { _, rows -> rows })
         session.select("A")
         session.state.first { !it.isLoading }
 

@@ -189,7 +189,9 @@ class OfflineLibraryAndroidTest {
         assertEquals(setOf(movie.documentId, episodeOne.documentId, episodeTwo.documentId),
             OfflineLibraryIndex.loadHidden(context, a).map { it.documentId }.toSet())
 
-        OfflineLibraryIndex.saveSuccessfulScan(context, a, initial)
+        val projection = OfflineLibraryIndex.saveSuccessfulScan(context, a, initial.reversed())
+        assertEquals(listOf(subtitle), projection)
+        assertEquals(projection, OfflineLibraryIndex.load(context, a))
         assertEquals("Hidden state survives successful scans", setOf(movie.documentId, episodeOne.documentId, episodeTwo.documentId),
             OfflineLibraryIndex.loadHidden(context, a).map { it.documentId }.toSet())
         assertEquals("Hide never deletes the source index rows", 3,
@@ -214,7 +216,7 @@ class OfflineLibraryAndroidTest {
         assertEquals(listOf("caption", "movie"), OfflineLibraryIndex.load(context, a).map { it.documentId }.sorted())
     }
 
-    @Test fun successfulScanPrunesHiddenIDsForMissingOrNoLongerVideoDocuments() = runBlocking {
+    @Test fun completeScanRetainsMissingHidePreferencesButResetsReclassifiedIDs() = runBlocking {
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("gone"), media("changed")))
         OfflineLibraryIndex.hideVideos(context, a, listOf("gone", "changed"))
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(
@@ -222,6 +224,18 @@ class OfflineLibraryAndroidTest {
         ))
         assertTrue(OfflineLibraryIndex.loadHidden(context, a).isEmpty())
         assertEquals(listOf("changed"), OfflineLibraryIndex.load(context, a).map { it.documentId })
+
+        val returned = OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("gone"), media("changed")))
+        assertEquals(listOf("changed"), returned.map { it.documentId })
+        assertEquals(listOf("gone"), OfflineLibraryIndex.loadHidden(context, a).map { it.documentId })
+    }
+
+    @Test fun equalTitlesKeepAStableVisibleOrderAcrossProviderReordering() = runBlocking {
+        val aFirst = media("a").copy(displayName = "Same Film.mp4")
+        val zLast = media("z").copy(displayName = "Same Film.mp4")
+        assertEquals(listOf(aFirst, zLast), OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(zLast, aFirst)))
+        assertEquals(listOf(aFirst, zLast), OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(aFirst, zLast)))
+        assertEquals(listOf(aFirst, zLast), OfflineLibraryIndex.load(context, a))
     }
 
     @Test fun hiddenRowsAreTreeScopedAndForgottenWithTheirSelectedTree() = runBlocking {

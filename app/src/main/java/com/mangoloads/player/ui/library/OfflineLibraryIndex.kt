@@ -55,7 +55,7 @@ internal interface IndexedMediaDao {
               SELECT 1 FROM hidden_media AS hidden
               WHERE hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
           )
-        ORDER BY media.title, media.season, media.episode
+        ORDER BY media.title, media.season, media.episode, media.documentId
     """)
     suspend fun visibleForTree(tree: String): List<IndexedMedia>
 
@@ -64,7 +64,7 @@ internal interface IndexedMediaDao {
         INNER JOIN hidden_media AS hidden
           ON hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
         WHERE media.treeUri = :tree AND media.mediaKind = 'VIDEO'
-        ORDER BY media.title, media.season, media.episode
+        ORDER BY media.title, media.season, media.episode, media.documentId
     """)
     suspend fun hiddenForTree(tree: String): List<IndexedMedia>
 
@@ -89,8 +89,15 @@ internal interface IndexedMediaDao {
     @Query("DELETE FROM hidden_media WHERE treeUri = :tree AND documentId IN (:ids)")
     suspend fun restore(tree: String, ids: List<String>)
 
-    @Query("DELETE FROM hidden_media WHERE treeUri = :tree AND NOT EXISTS (SELECT 1 FROM indexed_media AS media WHERE media.treeUri = hidden_media.treeUri AND media.documentId = hidden_media.documentId AND media.mediaKind = 'VIDEO')")
-    suspend fun removeMissingHiddenVideos(tree: String)
+    // Absence is not a request to unhide a temporarily unavailable video.
+    @Query("""
+        DELETE FROM hidden_media WHERE treeUri = :tree AND EXISTS (
+            SELECT 1 FROM indexed_media AS media
+            WHERE media.treeUri = hidden_media.treeUri AND media.documentId = hidden_media.documentId
+              AND media.mediaKind != 'VIDEO'
+        )
+    """)
+    suspend fun removeReclassifiedHiddenVideos(tree: String)
 
     @Query("DELETE FROM hidden_media WHERE treeUri = :tree")
     suspend fun removeHiddenTree(tree: String)
@@ -165,7 +172,8 @@ internal abstract class PlayerLibraryDatabase : RoomDatabase() {
 /**
  * Only a fully completed scan is eligible for reconciliation. Failed/cancelled
  * SAF enumeration never reaches saveSuccessfulScan, so existing rows remain.
- * The upsert + missing-file deletion are atomic and read-only to the media source.
+ * The upsert, missing index-row removal, and visible projection are atomic and
+ * read-only to the media source. Hidden preferences survive temporary absence.
  */
 internal object OfflineLibraryIndex {
     /** Serialized by LibrarySession after obsolete work has unwound. */
@@ -238,7 +246,7 @@ internal object OfflineLibraryIndex {
         context: Context,
         treeUri: Uri,
         discovered: List<DiscoveredLocalMedia>,
-    ) = withContext(Dispatchers.IO) {
+    ): List<DiscoveredLocalMedia> = withContext(Dispatchers.IO) {
         val workContext = currentCoroutineContext()
         val token = UUID.randomUUID().toString()
         val root = treeUri.toString()
@@ -275,7 +283,8 @@ internal object OfflineLibraryIndex {
         db.withTransaction {
             db.mediaDao().upsert(records)
             db.mediaDao().removeStale(root, token)
-            db.mediaDao().removeMissingHiddenVideos(root)
+            db.mediaDao().removeReclassifiedHiddenVideos(root)
+            toDiscovered(db.mediaDao().visibleForTree(root))
         }
     }
 
