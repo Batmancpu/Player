@@ -129,16 +129,20 @@ private val spatialBlur = """
         float strength = bottom > 0.5 ? smoothstep(0.35, 0.94, edge) : 1.0 - smoothstep(0.0, 1.0, edge);
         float r = radius * strength;
         if (r < 0.5) return edgeSample(p);
-        float2 d = float2(r * 0.19, 0.0);
-        float2 f = float2(r * 0.46, 0.0);
-        float2 q = float2(r * 0.30, r * 0.30);
-        // Normalized positive weights preserve constant source color.
-        return edgeSample(p) * 0.20
+        float2 d = float2(r * 0.11, 0.0);
+        float2 f = float2(r * 0.49, 0.0);
+        float2 q = float2(r * 0.23, r * 0.23);
+        float2 k = float2(r * 0.35, r * 0.35);
+        // Seventeen positive taps, staggered radii avoid the original repeated-stripe resonance.
+        // The total weight is one, preserving constant source color.
+        return edgeSample(p) * 0.12
             + (edgeSample(p + d.xy) + edgeSample(p - d.xy)
-            + edgeSample(p + d.yx) + edgeSample(p - d.yx)) * 0.12
+            + edgeSample(p + d.yx) + edgeSample(p - d.yx)) * 0.08
             + (edgeSample(p + f.xy) + edgeSample(p - f.xy)
             + edgeSample(p + f.yx) + edgeSample(p - f.yx)) * 0.04
             + (edgeSample(p + q) + edgeSample(p - q)
-            + edgeSample(p + float2(-q.x, q.y)) + edgeSample(p + float2(q.x, -q.y))) * 0.04;
+            + edgeSample(p + float2(-q.x, q.y)) + edgeSample(p + float2(q.x, -q.y))) * 0.07
+            + (edgeSample(p + k) + edgeSample(p - k)
+            + edgeSample(p + float2(-k.x, k.y)) + edgeSample(p + float2(k.x, -k.y))) * 0.03;
     }
 """.trimIndent()

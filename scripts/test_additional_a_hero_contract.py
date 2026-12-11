@@ -35,6 +35,38 @@ class AdditionalAHeroContract(unittest.TestCase):
         self.assertIn("t to Color.Black.copy(alpha = 1f - EaseInOut.transform(t))", edge)
         self.assertNotIn("(.6f + .4f * t)", edge)
 
+    def test_staggered_kernel_preserves_color_and_softens_synthetic_stripes(self):
+        # CPU reference of the vertical-stripe fixture. It verifies the source coefficients,
+        # not GPU rendering, sampling precision, frame times or handset visual acceptance.
+        import math
+        import re
+        edge = (UI / "cinema/CinemaScrollEdge.kt").read_text()
+        shader = edge.split("private val spatialBlur", 1)[1]
+        offsets = [float(re.search(r"float2 " + name + r" = float2\(r \* ([0-9.]+)", shader).group(1))
+                   for name in ("d", "f", "q", "k")]
+        center, axial_near, axial_far, diagonal_near, diagonal_far = [
+            float(v) for v in re.findall(r"\) \* ([0-9.]+)", shader)]
+        self.assertAlmostEqual(center + 4 * (axial_near + axial_far + diagonal_near + diagonal_far), 1.0)
+        # Vertical stripes: vertical taps share x; diagonal taps contribute twice per side.
+        taps = [(0.0, center + 2 * (axial_near + axial_far))]
+        for offset, weight in zip(offsets, (axial_near, axial_far, 2 * diagonal_near, 2 * diagonal_far)):
+            taps.extend(((offset, weight), (-offset, weight)))
+        def sample(x):
+            left = math.floor(x - .5) + .5
+            t = x - left
+            return (math.floor(left / 6) % 2) * (1 - t) + (math.floor((left + 1) / 6) % 2) * t
+        def energy(fraction):
+            t = min(1.0, max(0.0, (fraction - .35) / (.94 - .35)))
+            radius = 46 * t * t * (3 - 2 * t)
+            def filtered(x):
+                return sum(weight * sample(x + radius * offset) for offset, weight in taps)
+            return sum(abs(filtered(x + .5) - filtered(x - .5)) for x in range(91, 270))
+        raw = energy(.20)
+        self.assertGreater(raw, 0)
+        self.assertAlmostEqual(energy(.35), raw)
+        self.assertLess(energy(.82), raw * .70)
+        self.assertLess(energy(.94), raw * .70)
+
     def test_bounded_read_only_header_probes(self):
         source = (UI / "library/LocalArtworkResolver.kt").read_text()
         hero = source.split("suspend fun findHeroPosterCandidates(", 1)[1].split("private suspend fun find(", 1)[0]

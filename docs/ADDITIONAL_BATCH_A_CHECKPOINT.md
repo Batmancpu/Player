@@ -8,3 +8,7 @@
 - A05: separate replaceable background and foreground; no trailer discovery, streaming, playback or Watch Trailer action.
 
 Owner photographs unavailable here; no private images or library information published. Source findings confirmed, controlled actual pixels not yet measured. JVM/source tests and optional synthetic paired raw/filtered Android fixture added; no local Android SDK; exact push CI pending. Simplified CI policy and signing unchanged. Next verify push, inspect optional fixture where available, publish using existing signing gate only after engineering verification.
+
+
+### 2026-12-11 — Additional Batch A kernel refinement and gated production candidate
+Initial source checkpoint acde54330ad469cd8d43a66727a73beec5209111, CI #527 (48834242653): native preparation and regression fixtures succeeded, Room export succeeded, JVM verification still in progress at observation. Independent readback passed the three new source contracts. CPU stripe model identified residual resonance in the initial 13-tap shader; use normalized 17 taps with staggered sample radii and add coefficient/stripe-energy regression. Model shows preserved sharp top and reduced synthetic stripe edge energy near the bottom; this is not Android GPU evidence. Queue the existing production pipeline via its authorized push marker; signing and publication depend on successful verification of this exact candidate, with no mandatory emulator. No release or physical acceptance claimed yet. Prior records are historical checkpoints. Batch B excluded.
