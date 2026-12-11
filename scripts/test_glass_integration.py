@@ -73,6 +73,8 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('it.contentDescription?.toString() == "Open settings"', journey)
         self.assertIn("reverse scroll to reveal its header", journey)
         self.assertIn("Home returns to its header after reverse scrolling", journey)
+        self.assertIn('stateDescription?.toString() == "Dock scroll 0:0"', journey)
+        self.assertIn("Actual top expands all four dock destinations", journey)
         self.assertIn('resume = mapOf(movie.documentId to PlaybackResumePoint', journey)
         self.assertIn('click(text("Search"))', journey)
         self.assertIn('"amelie 2001"', journey)
@@ -269,7 +271,8 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("The lower-material boundary survives within the upper lens", test)
         self.assertIn("optics.displacement * .06f", optics)
         self.assertGreaterEqual(lens.count("dockCapsuleLens("), 2)
-        self.assertIn("if (dockMaterial) .46f else 1f", material)
+        self.assertIn("foregroundContrast: Float = 1f", material)
+        self.assertIn("if (dockMaterial) .46f else foregroundContrast.coerceIn(0f, 1f)", material)
         self.assertIn("brightness = -(1f - contrast) * .5f", material)
 
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):

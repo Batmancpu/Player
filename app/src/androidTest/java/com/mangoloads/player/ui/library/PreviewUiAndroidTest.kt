@@ -1911,18 +1911,24 @@ class PreviewUiAndroidTest {
             val collapsedHome = clickableDockActionAtEdge(0, atStart = true)
             assertTrue("Collapsed Home action is live", collapsedHome?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             android.util.Log.i("CinemaUiTest", "Dock collapsed")
-            // Selecting Home preserves its previous catalogue scroll offset. Keep reversing the
-            // list until its header (and settings avatar) has returned before testing settings.
-            var settingsAction = find { it.contentDescription?.toString() == "Open settings" }
+            // A partially visible settings avatar is not proof of the actual list top.
+            // Preserve the four-tab expectation by explicitly reaching the production offset zero.
+            fun actualHomeTop(): Boolean = find {
+                it.viewIdResourceName == "cinema-catalogue-HOME" &&
+                    it.stateDescription?.toString() == "Dock scroll 0:0"
+            } != null
             for (attempt in 0 until 4) {
-                if (settingsAction != null) break
+                if (actualHomeTop()) break
                 assertTrue("The catalogue accepts a reverse scroll to reveal its header",
                     swipeProductionHome(upward = false))
-                awaitCondition(750) {
-                    settingsAction = find { it.contentDescription?.toString() == "Open settings" }
-                    settingsAction != null
-                }
+                awaitCondition(750) { actualHomeTop() }
             }
+            assertTrue("Actual Home offset must be zero; ${activeWindowSummary()}", actualHomeTop())
+            assertTrue("Actual top expands all four dock destinations; ${dockEvidence()}",
+                awaitCondition(5_000) {
+                    visibleDockTabs().map { it.viewIdResourceName }.toSet() == (0..3).map(::dockTabId).toSet()
+                })
+            val settingsAction = find { it.contentDescription?.toString() == "Open settings" }
             assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
             text("Shows")
             click(checkNotNull(settingsAction))
