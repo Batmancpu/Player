@@ -522,7 +522,19 @@ jobs:
           set -euo pipefail
           echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
+          gpu=swiftshader
+          # The Home journey repeatedly crashes the host QEMU process on the
+          # legacy GLES translator, even on a fresh runner with available RAM.
+          # ANGLE/SwiftShader is an alternate supported software GLES backend.
+          if [[ "${{ matrix.shard }}" == "3" ]]; then gpu=swangle; fi
+          echo "Emulator GPU backend: $gpu"
+          (
+            set +e
+            "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -feature -Vulkan
+            rc=$?
+            echo "Emulator process exit: $rc" >> "$RUNNER_TEMP/player-emulator-exit.log"
+            exit "$rc"
+          ) > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
           emulator_pid=$!
           timeout 180 adb wait-for-device
           for attempt in $(seq 1 60); do
@@ -620,6 +632,13 @@ jobs:
           tail -80 "$RUNNER_TEMP/player-test-milestones.log" || true
           timeout 10 sudo dmesg | grep -Ei 'oom-kill|out of memory|segfault|qemu-system' | tail -100 > "$RUNNER_TEMP/player-host-emulator-dmesg.log" || true
           cat "$RUNNER_TEMP/player-host-emulator-dmesg.log"
+          cat "$RUNNER_TEMP/player-emulator-exit.log" 2>/dev/null || true
+          # Only crash type/signal/executable and top native stack; never core,
+          # process environment, command-line data or private runner files.
+          sudo sh -c 'for f in /var/crash/*.crash; do
+            [ -f "$f" ] || continue
+            grep -E "^(ProblemType|Signal|ExecutablePath|StacktraceTop):" "$f" || true
+          done' > "$RUNNER_TEMP/player-host-crash-summary.log" 2>/dev/null || true
       - name: Upload synthetic test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -636,6 +655,8 @@ jobs:
             ${{ runner.temp }}/player-adb-devices.txt
             ${{ runner.temp }}/player-host-emulator-dmesg.log
             ${{ runner.temp }}/player-host-samples.log
+            ${{ runner.temp }}/player-emulator-exit.log
+            ${{ runner.temp }}/player-host-crash-summary.log
             ${{ runner.temp }}/player-screens/
           if-no-files-found: warn
           retention-days: 14

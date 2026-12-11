@@ -245,10 +245,13 @@ internal fun CinemaLibrary(
     var searchListRootTop by remember(tree) { mutableIntStateOf(-1) }
     var searchListWindowTop by remember(tree) { mutableIntStateOf(-1) }
     var history by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
-    val localMatches by produceState<List<LocalTitle>?>(null, titles, tab, query) {
-        if (tab == CinemaTab.SEARCH) {
-            value = null
-            value = withContext(Dispatchers.Default) { findCinemaTitles(titles, query) }
+    // Navigation is not a search request. Clearing the list on tab re-entry
+    // clamps a retained LazyListState to its leading boundary before matching
+    // finishes, which also prematurely expands the dock.
+    val localMatches by produceState<List<LocalTitle>?>(null, titles, query) {
+        value = null
+        value = if (query.isBlank()) titles else withContext(Dispatchers.Default) {
+            findCinemaTitles(titles, query)
         }
     }
     val route = CinemaRoute(tab, title?.key, showFiles, settings, appearanceSettings)

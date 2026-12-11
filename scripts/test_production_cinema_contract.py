@@ -122,6 +122,13 @@ class ProductionCinemaContractTest(unittest.TestCase):
         action_lookup = ANDROID_TEST.split("private fun clickDockTab(", 1)[1].split("private fun dismissKeyboard", 1)[0]
         self.assertIn("it.isClickable", action_lookup)
 
+    def test_search_result_computation_preserves_scroll_on_route_reentry(self):
+        matches = CINEMA.split("val localMatches by produceState", 1)[1].split("val route =", 1)[0]
+        self.assertIn("(null, titles, query)", matches)
+        self.assertNotIn("tab", matches)
+        self.assertIn("findCinemaTitles(titles, query)", matches)
+        self.assertIn("Returning to the destination retains its actual list position", ANDROID_TEST)
+
     def test_production_dock_expands_only_at_authoritative_list_boundary(self):
         observer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CatalogueDockObserver.kt").read_text(encoding="utf-8")
         direction = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDockDirection.kt").read_text(encoding="utf-8")

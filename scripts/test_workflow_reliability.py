@@ -42,6 +42,9 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn('OfflinePlaybackAndroidTest,$HOME_DOCK_TEST', instrumentation)
         self.assertIn('len(cases) == 1', instrumentation)
         self.assertIn('player-host-samples.log', instrumentation)
+        self.assertIn('if [[ "${{ matrix.shard }}" == "3" ]]; then gpu=swangle; fi', instrumentation)
+        self.assertIn('player-emulator-exit.log', instrumentation)
+        self.assertIn('player-host-crash-summary.log', instrumentation)
 
     def test_instrumentation_collects_system_anr_evidence_without_suppressing_failures(self):
         self.assertIn("logcat -b events -d -s am_anr", CI)
