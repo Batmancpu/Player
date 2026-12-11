@@ -151,25 +151,18 @@ internal fun LocalPlayerScreen(
     var videoSize by remember(target.uri) { mutableStateOf(VideoSize.UNKNOWN) }
     var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
     var retryDirectVideo by remember(target.uri) { mutableStateOf(false) }
-    var allowLiveVideo by remember(target.uri) { mutableStateOf(false) }
+    var videoGlassFormat by remember(target.uri) { mutableStateOf(VideoGlassFormat.UNKNOWN) }
     val allowGpu = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_OPENGLES_EXTENSION_PACK) ||
             context.getSystemService(android.app.ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion
                 ?.let { it >= 0x30000 } == true
     }
-    val useLiveGlass = glassEnabled && !appearance.reduceBlur && allowGpu && allowLiveVideo &&
-        !liveGlassFailed && !softwareDecoderForced
-    LaunchedEffect(glassEnabled, appearance.reduceBlur, allowGpu, allowLiveVideo, liveGlassFailed, softwareDecoderForced) {
+    val glassMode = videoGlassMode(glassEnabled, appearance.reduceBlur, allowGpu,
+        videoGlassFormat, liveGlassFailed, softwareDecoderForced)
+    val useLiveGlass = glassMode == VideoGlassMode.LIVE
+    LaunchedEffect(glassMode, videoGlassFormat) {
         if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            val mode = when {
-                !glassEnabled || appearance.reduceBlur -> "effects disabled"
-                !allowGpu -> "GPU capability unavailable"
-                softwareDecoderForced -> "software decoder"
-                liveGlassFailed -> "renderer fallback"
-                !allowLiveVideo -> "waiting for format or direct color path"
-                else -> "live"
-            }
-            android.util.Log.d("PlayerVideoGlass", mode)
+            android.util.Log.d("PlayerVideoGlass", "mode=$glassMode format=$videoGlassFormat")
         }
     }
     val livePatches = remember(target.uri) { VideoGlassPatches() }
@@ -297,9 +290,11 @@ internal fun LocalPlayerScreen(
                 val format = videoTrack?.let { group ->
                     (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
                 }
-                if (format != null) {
-                    allowLiveVideo = format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION &&
-                        !ColorInfo.isTransferHdr(format.colorInfo)
+                videoGlassFormat = when {
+                    format == null || format.sampleMimeType == null -> VideoGlassFormat.UNKNOWN
+                    format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> VideoGlassFormat.DOLBY_VISION
+                    ColorInfo.isTransferHdr(format.colorInfo) -> VideoGlassFormat.HDR
+                    else -> VideoGlassFormat.SDR
                 }
                 hasAudioTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_AUDIO)
             }
@@ -309,6 +304,8 @@ internal fun LocalPlayerScreen(
             }
         }
         player.addListener(listener)
+        // prepare() may have delivered tracks before this listener attached.
+        listener.onTracksChanged(player.currentTracks)
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             player.playWhenReady = savedPlayIntent
@@ -441,8 +438,9 @@ internal fun LocalPlayerScreen(
                                 context.resources.displayMetrics.density,
                             saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
                             rim = appearance[GlassAdjustment.RIM] * .26f,
-                            lens = 17f * appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
-                            edge = 14f * appearance[GlassAdjustment.WIDTH],
+                            lens = 22f * context.resources.displayMetrics.density *
+                                appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
+                            edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
                         )
                     },
                     onRelease = { surface ->
@@ -887,7 +885,7 @@ private fun PlayerTransportControls(
     }
     Row(
         modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-            .videoControlGlass(patches)
+            .videoControlGlass(patches, prominent = true)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1106,9 +1104,16 @@ private fun Modifier.videoControlGlass(
     prominent: Boolean = false,
 ): Modifier {
     val appearance = LocalPlayerAppearance.current
-    val fill = if (patches == null) Color(0xE0252529) else tint.copy(
-        alpha = (tint.alpha * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .24f),
-    )
+    val accessibleSolid = !LocalLiquidGlassEnabled.current || appearance.reduceBlur
+    val fill = when {
+        patches != null -> tint.copy(
+            alpha = (tint.alpha * .38f * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .12f),
+        )
+        accessibleSolid -> Color(0xE0252529)
+        // Direct surfaces cannot be sampled by this shader. A translucent
+        // neutral contrast layer is honest compatibility material, not refraction.
+        else -> Color(0x99252529)
+    }
     return videoGlassPatch(patches, shape, prominent).background(fill, shape)
         .border(.65.dp, Color.White.copy(alpha = (.19f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .4f)), shape)
 }

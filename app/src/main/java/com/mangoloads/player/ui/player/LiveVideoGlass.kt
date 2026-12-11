@@ -286,13 +286,13 @@ private class VideoGlassRenderer(
                     if (left >= right || top >= bottom) continue
                     GLES20.glUniform2f(
                         opticsLocation,
-                        (current.blur * if (region.prominent) 1.6f else 1f).coerceIn(.001f, 24f),
-                        (current.lens * if (region.prominent) 1.2f else 1f).coerceIn(0f, 24f),
+                        (current.blur * if (region.prominent) 1.25f else 1f).coerceIn(.001f, 24f),
+                        (current.lens * if (region.prominent) 1.35f else 1f).coerceIn(0f, 96f),
                     )
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
                     GLES20.glUniform4f(materialLocation, region.radius, current.saturation.coerceIn(0f, 2.5f),
-                        current.rim.coerceIn(0f, .65f), current.edge.coerceIn(1f, 35f))
+                        current.rim.coerceIn(0f, .65f), current.edge.coerceIn(1f, 96f))
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 }
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
@@ -366,21 +366,37 @@ private val fragmentSource = """
         vec2 edge = abs(centered) - halfSize + radius;
         float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
         if (distance > 0.0) discard;
-        vec2 direction = centered / max(length(centered), 1.0);
-        vec2 refracted = p - direction * optics.y * smoothstep(-material.w, 0.0, distance);
-        vec2 delta = vec2(optics.x, 0.0);
-        vec3 base = sampleVideo(refracted) * 0.36;
+        // Nearest point on the rounded rectangle's inner spine, not the
+        // overall centre: the long sides of a capsule bend continuously.
+        vec2 core = max(halfSize - vec2(radius), vec2(0.0));
+        vec2 local = centered - clamp(centered, -core, core);
+        float thickness = max(min(halfSize.x, halfSize.y), 1.0);
+        vec2 direction = local / max(length(local), max(radius * 0.35, 1.0));
+        float band = clamp(max(material.w, thickness * 0.85), 1.0, thickness);
+        // Smoothstep's peak derivative is 1.5: this cap bounds normal
+        // compression and avoids folding the source map near the boundary.
+        float amount = min(optics.y, band * 0.55);
+        vec2 refracted = p - direction * amount * smoothstep(-band, 0.0, distance);
+        // Local, symmetric nine-tap filter. Keep the large-scale refractive
+        // displacement legible rather than smearing it into an opaque frost.
+        float spread = min(optics.x * 0.55, thickness * 0.30);
+        vec2 delta = vec2(spread, 0.0);
+        vec2 diag = vec2(spread * 0.70710678);
+        vec3 base = sampleVideo(refracted) * 0.28;
         base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
-                 sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.16;
+                 sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.12;
+        base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
+                 sampleVideo(refracted + vec2(diag.x, -diag.y)) +
+                 sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);
         // Preserve dark and mid-tone decoded colors. Only compress bright material
         // under white controls; the unpatched video and letterbox remain unchanged.
         float shoulder = smoothstep(0.55, 1.0, luminance);
-        base *= mix(1.0, 0.52 / max(luminance, 0.001), shoulder);
+        base *= mix(1.0, 0.74 / max(luminance, 0.74), shoulder);
         float directionalLight = max(0.0, dot(direction, vec2(-0.35, 0.94)));
         float rim = smoothstep(-2.8, 0.0, distance) * directionalLight * material.z;
-        vec3 reflected = sampleVideo(refracted - direction * optics.y * 0.24);
+        vec3 reflected = sampleVideo(refracted - direction * amount * 0.24);
         base = mix(base, mix(reflected, vec3(1.0), 0.6), rim);
         gl_FragColor = vec4(clamp(mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance)), 0.0, 1.0), 1.0);
     }
