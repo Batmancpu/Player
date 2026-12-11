@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -72,6 +75,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
     private var playbackSelectionJob: Job? = null
+    private val checkpointWrites = Mutex()
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
     private val mutableHiddenLibrary = MutableStateFlow(HiddenLibraryState())
@@ -150,6 +154,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
         mutablePlayback.value = LocalPlaybackState(loading = true)
         playbackSelectionJob = viewModelScope.launch {
             try {
+                // Closing a player checkpoints before launching a new selection. Wait
+                // for already queued local writes before resolving its Resume position.
+                checkpointWrites.withLock { }
                 val selection = resolveLocalPlaybackSelection(documentId, libraryMedia)
                 if (selection == null) {
                     if (ticket == playbackGeneration) mutablePlayback.value = LocalPlaybackState()
@@ -173,6 +180,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                         is ParsedMediaName.Episode -> "${parsed.series} · S${parsed.season} E${parsed.episode}"
                         else -> selection.media.displayName.substringBeforeLast('.')
                     },
+                    sessionId = ticket,
                     previousEpisodeDocumentId = selection.neighbours.previousDocumentId,
                     nextEpisodeDocumentId = selection.neighbours.nextDocumentId,
                 )
@@ -190,12 +198,14 @@ internal class LibraryViewModel @JvmOverloads constructor(
 
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {
         val current = mutablePlayback.value.target
-        if (current?.uri == target.uri) mutablePlayback.value = LocalPlaybackState(
+        if (current?.uri == target.uri && current.sessionId == target.sessionId) mutablePlayback.value = LocalPlaybackState(
             target = current.copy(positionMs = position.coerceAtLeast(0), playWhenReady = playWhenReady),
         )
         if (pendingForgetTree == target.tree) return
-        viewModelScope.launch {
-            ResumePositions.save(getApplication(), target, position, duration)
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            checkpointWrites.withLock {
+                if (pendingForgetTree == target.tree) return@withLock
+                ResumePositions.save(getApplication(), target, position, duration)
             val existing = mutableResumeCatalogue.value
             if (existing.tree == target.tree && folder.value.folder?.tree == target.tree) {
                 val positions = existing.positions.toMutableMap()
@@ -209,6 +219,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     positions.remove(target.documentId)
                 }
                 mutableResumeCatalogue.value = existing.copy(positions = positions)
+            }
             }
         }
     }
@@ -252,7 +263,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 OfflineLibraryIndex.forgetTree(getApplication(), Uri.parse(tree))
-                ResumePositions.clearAll(getApplication())
+                checkpointWrites.withLock { ResumePositions.clearAll(getApplication()) }
                 com.mangoloads.player.ui.player.clearImportedPlayerSubtitles(getApplication())
                 clearTitleListings(getApplication(), tree)
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)

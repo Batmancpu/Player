@@ -22,6 +22,28 @@ internal data class PosterLink(val key: String, val source: CinemaRoute, val des
 
 /** One link per navigation edge, including repeated visits to the same title. */
 internal data class PosterLinkStack(private val links: List<PosterLink> = emptyList()) {
+    fun saveFields(): List<String> = links.flatMap { link ->
+        listOf(link.key) + link.source.saveFields() + link.destination.saveFields()
+    }
+
+    companion object {
+        fun restoreFields(fields: List<String>): PosterLinkStack {
+            if (fields.size % 11 != 0) return PosterLinkStack()
+            return try {
+                PosterLinkStack(fields.chunked(11).map { values ->
+                    PosterLink(values[0], restoreRoute(values.subList(1, 6)), restoreRoute(values.subList(6, 11)))
+                })
+            } catch (_: IllegalArgumentException) {
+                PosterLinkStack()
+            }
+        }
+
+        private fun restoreRoute(fields: List<String>) = CinemaRoute(
+            CinemaTab.valueOf(fields[0]), fields[1].ifEmpty { null },
+            fields[2].toBooleanStrict(), fields[3].toBooleanStrict(), fields[4].toBooleanStrict(),
+        )
+    }
+
     fun push(link: PosterLink): PosterLinkStack =
         PosterLinkStack(if (link.source.title == null) listOf(link) else links + link)
 
@@ -35,3 +57,5 @@ internal data class PosterLinkStack(private val links: List<PosterLink> = emptyL
         return PosterLinkStack(links.dropLast(1)) to last
     }
 }
+
+private fun CinemaRoute.saveFields(): List<String> = listOf(tab.name, title.orEmpty(), files.toString(), settings.toString(), appearance.toString())

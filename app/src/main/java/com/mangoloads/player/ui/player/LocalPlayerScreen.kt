@@ -1,9 +1,9 @@
 package com.mangoloads.player.ui.player
 
-import coil3.compose.AsyncImage
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -113,6 +113,7 @@ internal fun LocalPlayerScreen(
     onIsPlayingChanged: (Boolean) -> Unit = {},
     onControlsVisibilityChanged: (Boolean) -> Unit = {},
     openingArtwork: android.net.Uri? = null,
+    openingOrigin: PlaybackLaunchOrigin? = null,
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -129,6 +130,11 @@ internal fun LocalPlayerScreen(
     var playRequested by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     var playbackState by remember(target.uri) { mutableIntStateOf(Player.STATE_IDLE) }
     var firstFrame by remember(target.uri) { mutableStateOf(false) }
+    val entryProgress = remember(target.uri, openingOrigin) { Animatable(if (openingOrigin == null || reduceMotion) 1f else 0f) }
+    LaunchedEffect(openingOrigin, reduceMotion) {
+        if (openingOrigin == null || reduceMotion) entryProgress.snapTo(1f)
+        else entryProgress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+    }
     var error by remember(target.uri) { mutableStateOf(false) }
     var decoderRetryAvailable by remember(target.uri) { mutableStateOf(false) }
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
@@ -228,6 +234,17 @@ internal fun LocalPlayerScreen(
         if (player.playbackState == Player.STATE_ENDED) savedPlayIntent = false
         checkpoint(position, effectivePlayIntent, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
     }
+    var leavingPlayer by remember(player) { mutableStateOf(false) }
+    fun leavePlayer(action: () -> Unit) {
+        if (leavingPlayer) return
+        leavingPlayer = true
+        releaseBoost()
+        saveCurrentCheckpoint()
+        player.pause()
+        action()
+    }
+    fun closePlayer() = leavePlayer(onClose)
+    BackHandler { closePlayer() }
     DisposableEffect(player, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -296,7 +313,7 @@ internal fun LocalPlayerScreen(
             player.playWhenReady = savedPlayIntent
         }
         onDispose {
-            saveCurrentCheckpoint(savedPlayIntent)
+            if (!leavingPlayer) saveCurrentCheckpoint(savedPlayIntent)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
             livePatches.view?.close()
@@ -476,15 +493,14 @@ internal fun LocalPlayerScreen(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 )
             }
-            if (openingArtwork != null) {
-                AnimatedVisibility(
-                    visible = keepOpeningArtwork(firstFrame, error, playbackState == Player.STATE_ENDED),
-                    modifier = Modifier.matchParentSize(),
-                    enter = androidx.compose.animation.EnterTransition.None,
-                    exit = fadeOut(tween(if (reduceMotion) 0 else 180)),
-                ) {
-                    AsyncImage(openingArtwork, null, Modifier.fillMaxSize().background(Color.Black),
-                        contentScale = ContentScale.Fit)
+            AnimatedVisibility(
+                visible = keepOpeningArtwork(firstFrame && entryProgress.value >= 1f, error, playbackState == Player.STATE_ENDED),
+                modifier = Modifier.matchParentSize(),
+                enter = androidx.compose.animation.EnterTransition.None,
+                exit = fadeOut(tween(if (reduceMotion) 0 else 180)),
+            ) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    PlaybackArtworkLayer(target.displayTitle, openingArtwork, openingOrigin.takeUnless { reduceMotion }, { entryProgress.value })
                 }
             }
             if (videoInputEnabled) Box(
@@ -579,7 +595,7 @@ internal fun LocalPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PlayerBackButton(
-                        onClick = onClose,
+                        onClick = ::closePlayer,
                         patches = controlPatches,
                     )
                     Text(target.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -695,7 +711,7 @@ internal fun LocalPlayerScreen(
                                 ))
                             }
                         }
-                        Button(onClick = onClose) { Text(stringResource(R.string.player_back)) }
+                        Button(onClick = ::closePlayer) { Text(stringResource(R.string.player_back)) }
                     }
                 }
             }
@@ -727,11 +743,11 @@ internal fun LocalPlayerScreen(
                                 DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
                                 target.previousEpisodeDocumentId?.let { doc ->
                                     DropdownMenuItem(text = { Text(stringResource(R.string.player_previous_episode)) },
-                                        onClick = { menu = null; onPlayAdjacentEpisode(doc) })
+                                        onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
                                 }
                                 target.nextEpisodeDocumentId?.let { doc ->
                                     DropdownMenuItem(text = { Text(stringResource(R.string.player_next_episode)) },
-                                        onClick = { menu = null; onPlayAdjacentEpisode(doc) })
+                                        onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
                                 }
                             }
                             PlayerMenuPage.VIDEO -> {

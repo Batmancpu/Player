@@ -78,7 +78,7 @@ internal fun PlayerTrackSelectionSheet(
     val title = stringResource(if (trackType == C.TRACK_TYPE_AUDIO) R.string.player_audio_tracks else R.string.player_subtitle_tracks)
     val isSubtitle = trackType == C.TRACK_TYPE_TEXT
     val hasOverride = tracks.groups.any { it.type == trackType && trackParameters.overrides.containsKey(it.mediaTrackGroup) }
-    val options = tracks.groups.filter { it.type == trackType && it.isSupported }.flatMap { group ->
+    val options = remember(tracks, trackType, trackParameters) { tracks.groups.filter { it.type == trackType && it.isSupported }.flatMap { group ->
         (0 until group.length).filter(group::isTrackSupported).map { index ->
             TrackOption(
                 index,
@@ -87,7 +87,7 @@ internal fun PlayerTrackSelectionSheet(
                 trackParameters.overrides[group.mediaTrackGroup]?.trackIndices?.contains(index) == true,
             )
         }
-    }
+    } }
     val automaticSelected = !isTrackTypeDisabled && !hasOverride
     val offSelected = isSubtitle && isTrackTypeDisabled
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
@@ -134,11 +134,11 @@ internal fun PlayerTrackSelectionSheet(
                     label = option.label,
                     selected = option.selected,
                     onActivate = {
-                        applyPlayerTrackSelection(player, trackType, option.group, option.trackIndex)
+                        val applied = applyPlayerTrackSelection(player, trackType, option.group, option.trackIndex)
                         trackParameters = player.trackSelectionParameters
                         isTrackTypeDisabled = trackType in player.trackSelectionParameters.disabledTrackTypes
                         onSelectionApplied()
-                        onDismiss()
+                        if (applied) onDismiss()
                     },
                 )
             }
@@ -209,14 +209,21 @@ internal fun applyPlayerTrackSelection(
     group: Tracks.Group?,
     trackIndex: Int?,
     disabled: Boolean = false,
-) {
+): Boolean {
+    val liveGroup = if (group != null && trackIndex != null) {
+        player.currentTracks.groups.firstOrNull { candidate ->
+            candidate.type == trackType && candidate.mediaTrackGroup == group.mediaTrackGroup &&
+                trackIndex in 0 until candidate.length && candidate.isTrackSupported(trackIndex)
+        } ?: return false
+    } else null
     val parameters = player.trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(trackType, disabled)
-    if (group == null || trackIndex == null) {
+    if (liveGroup == null || trackIndex == null) {
         parameters.clearOverridesOfType(trackType)
     } else {
         parameters.setTrackTypeDisabled(trackType, false)
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
+            .setOverrideForType(TrackSelectionOverride(liveGroup.mediaTrackGroup, listOf(trackIndex)))
     }
     player.trackSelectionParameters = parameters.build()
+    return true
 }

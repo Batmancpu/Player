@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
@@ -79,6 +81,7 @@ import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.player.PlaybackResumePoint
+import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,6 +138,7 @@ internal fun Cinema(
     model: LibraryViewModel,
     onPlaybackArtwork: (String, Uri?) -> Unit = { _, _ -> },
     onSelectMediaToPlay: (DiscoveredLocalMedia) -> Unit = model::play,
+    onPlaybackOrigin: (String, PlaybackLaunchOrigin?) -> Unit = { _, _ -> },
 ) {
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
@@ -172,10 +176,17 @@ internal fun Cinema(
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         onPlay = {
+            onPlaybackOrigin(it.documentId, null)
             onPlaybackArtwork(it.documentId, null)
             model.play(it)
         },
         onPlayWithArtwork = { media, artwork ->
+            onPlaybackOrigin(media.documentId, null)
+            onPlaybackArtwork(media.documentId, artwork)
+            onSelectMediaToPlay(media)
+        },
+        onPlayFromControl = { media, artwork, origin ->
+            onPlaybackOrigin(media.documentId, origin)
             onPlaybackArtwork(media.documentId, artwork)
             onSelectMediaToPlay(media)
         },
@@ -206,6 +217,7 @@ internal fun CinemaLibrary(
     onHide: (LocalTitle) -> Unit = {},
     onRestore: (LocalTitle) -> Unit = {},
     onPlayWithArtwork: (DiscoveredLocalMedia, Uri?) -> Unit = { media, _ -> onPlay(media) },
+    onPlayFromControl: (DiscoveredLocalMedia, Uri?, PlaybackLaunchOrigin?) -> Unit = { media, artwork, _ -> onPlayWithArtwork(media, artwork) },
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -244,7 +256,9 @@ internal fun CinemaLibrary(
         }
     }
     val route = CinemaRoute(tab, title?.key, showFiles, settings, appearanceSettings)
-    var posterLinks by remember(tree) { mutableStateOf(PosterLinkStack()) }
+    var posterLinks by rememberSaveable(tree, stateSaver = listSaver<PosterLinkStack, String>(
+        save = { it.saveFields() }, restore = { PosterLinkStack.restoreFields(it) },
+    )) { mutableStateOf(PosterLinkStack()) }
     var activePosterLink by remember(tree) { mutableStateOf<PosterLink?>(null) }
     fun openTitle(item: LocalTitle, slot: String) {
         val link = PosterLink("$slot:${item.key}", route, route.copy(title = item.key, files = false))
@@ -431,7 +445,7 @@ internal fun CinemaLibrary(
                                     dockScroll, catalogueDirection, current, backdrop, { related ->
                                     history = ArrayList(history + title.key)
                                     openTitle(related, "related:${title.key}")
-                                }) }
+                                }, onPlayFromControl) }
                                 else -> screenStates.SaveableStateProvider(tab.name) {
                                     val results = remember(titles, tab, localMatches) {
                                         when (tab) {
@@ -840,6 +854,7 @@ private fun TitlePage(
     active: Boolean,
     backdrop: LayerBackdrop,
     onRelated: (LocalTitle) -> Unit,
+    onPlayFromControl: (DiscoveredLocalMedia, Uri?, PlaybackLaunchOrigin?) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -937,7 +952,9 @@ private fun TitlePage(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
-            DetailHeader(tree, title, resolver, listing, listState, { onPlay(playFile, preview) },
+            DetailHeader(tree, title, resolver, listing, listState, { origin, localArtwork ->
+                onPlayFromControl(playFile, preview ?: localArtwork, origin)
+            },
                 playFile.documentId in resume, pull = { overscroll?.pullDownPx ?: 0f })
         }
         if (showLookup) item {
@@ -1250,7 +1267,7 @@ private fun DetailHeader(
     resolver: LocalArtworkResolver?,
     listing: StoreListing?,
     state: LazyListState,
-    onPlay: () -> Unit,
+    onPlay: (PlaybackLaunchOrigin?, Uri?) -> Unit,
     resume: Boolean,
     pull: () -> Float,
 ) {
@@ -1262,9 +1279,10 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
+    val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
+    var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
         Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
-            val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:${title.key}")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
                 .cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
@@ -1292,8 +1310,16 @@ private fun DetailHeader(
             CinemaTitleMark(title.title, listing?.logo)
             Text(title.caption(), color = Muted)
             Button(
-                onClick = onPlay,
-                modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
+                onClick = {
+                    val origin = controlCoordinates?.takeIf { it.isAttached }?.let { coordinates ->
+                        val bounds = coordinates.boundsInRoot()
+                        val root = generateSequence(coordinates) { it.parentLayoutCoordinates }.last().size
+                        PlaybackLaunchOrigin.fromPixels(bounds.left, bounds.top, bounds.right, bounds.bottom, root.width, root.height)
+                    }
+                    onPlay(origin, artwork.filterIsInstance<Uri>().firstOrNull())
+                },
+                modifier = Modifier.onGloballyPositioned { controlCoordinates = it }
+                    .glassJelly().lightweightLiquidGlass(Capsule, Panel),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
             ) {
                 Text(if (resume) "Resume" else "Play")

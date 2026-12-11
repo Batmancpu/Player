@@ -43,6 +43,7 @@ internal data class LocalPlaybackTarget(
     val previousEpisodeDocumentId: String? = null,
     val nextEpisodeDocumentId: String? = null,
     val displayTitle: String = label,
+    val sessionId: Long = 0L,
 )
 internal data class LocalPlaybackSubtitle(
     val documentId: String,

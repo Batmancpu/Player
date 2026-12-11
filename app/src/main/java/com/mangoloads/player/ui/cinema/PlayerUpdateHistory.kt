@@ -42,7 +42,9 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
         listOf(PlayerUpdate(installedCode, null, listOf(
             "Kept opening artwork visible until video renders, including with reduced motion.",
             "Refined player-control animations and scrub interruption handling.",
-            "Added offline release-specific update history in Settings."
+            "Added offline release-specific update history in Settings.",
+            "Added source-linked Play/Resume reveal and return, with saved catalogue navigation edges.",
+            "Checkpointed before Back or episode changes and validated live audio/subtitle choices."
         ))) + previous
     } else previous
 }

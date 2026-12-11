@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
@@ -25,6 +26,9 @@ import androidx.lifecycle.lifecycleScope
 import com.mangoloads.player.ui.cinema.Cinema
 import com.mangoloads.player.ui.cinema.CinemaActionSheet
 import com.mangoloads.player.ui.player.LocalPlayerScreen
+import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
+import com.mangoloads.player.ui.player.PlaybackExitArtwork
+import com.mangoloads.player.ui.player.PlaybackExitTransition
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
@@ -56,6 +60,8 @@ class MainActivity : ComponentActivity() {
             var immersivePlayback by rememberSaveable { mutableStateOf(true) }
 
             var playbackArtwork by remember { mutableStateOf<Pair<String, Uri>?>(null) }
+            var playbackOrigin by remember { mutableStateOf<Pair<String, PlaybackLaunchOrigin>?>(null) }
+            var exitArtwork by remember { mutableStateOf<PlaybackExitArtwork?>(null) }
             val screens = rememberSaveableStateHolder()
             val playback by libraryModel.playback.collectAsState()
             val inPlayback = playback.target != null
@@ -83,17 +89,33 @@ class MainActivity : ComponentActivity() {
                 }
                 onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
             }
-            BackHandler(enabled = playback.target != null || playback.loading || playback.failed) { libraryModel.closePlayback() }
+            val closePlayback: () -> Unit = {
+                val target = playback.target
+                val origin = playbackOrigin?.takeIf { it.first == target?.documentId }?.second
+                exitArtwork = if (target != null && origin != null) PlaybackExitArtwork(
+                    target.displayTitle, playbackArtwork?.takeIf { it.first == target.documentId }?.second, origin,
+                ) else null
+                playbackArtwork = null
+                playbackOrigin = null
+                libraryModel.closePlayback()
+            }
+            BackHandler(enabled = playback.target != null || playback.loading || playback.failed) { closePlayback() }
             PlayerTheme {
+                Box(Modifier.fillMaxSize()) {
                 val target = playback.target
                 when {
-                    target != null -> LocalPlayerScreen(
+                    target != null -> key(target.uri, target.sessionId) { LocalPlayerScreen(
                         target = target,
                         openingArtwork = playbackArtwork?.takeIf { it.first == target.documentId }?.second,
+                        openingOrigin = playbackOrigin?.takeIf { it.first == target.documentId }?.second,
                         lifecycle = lifecycle,
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
-                        onClose = libraryModel::closePlayback,
-                        onPlayAdjacentEpisode = libraryModel::playDocument,
+                        onClose = closePlayback,
+                        onPlayAdjacentEpisode = { documentId ->
+                            playbackArtwork = null
+                            playbackOrigin = null
+                            libraryModel.playDocument(documentId)
+                        },
                         isFullScreen = immersivePlayback,
                         onToggleFullScreen = { immersivePlayback = !immersivePlayback },
                         onRotate = {
@@ -104,23 +126,30 @@ class MainActivity : ComponentActivity() {
                                 else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
                             }
                         },
-                    )
+                    ) }
                     else -> screens.SaveableStateProvider("library") {
                         Cinema(libraryModel, onPlaybackArtwork = { documentId, artwork ->
+                            exitArtwork = null
                             playbackArtwork = artwork?.let { documentId to it }
+                        }, onPlaybackOrigin = { documentId, origin ->
+                            playbackOrigin = origin?.let { documentId to it }
                         })
                     }
+                }
+                if (target == null && !playback.loading) exitArtwork?.let { exit ->
+                    PlaybackExitTransition(exit) { if (exitArtwork == exit) exitArtwork = null }
+                }
                 }
                 if ((playback.loading && showOpeningSheet) || playback.failed) {
                     CinemaActionSheet(
                         title = stringResource(if (playback.loading) R.string.player_opening else R.string.player_unavailable),
-                        onDismissRequest = libraryModel::closePlayback,
+                        onDismissRequest = closePlayback,
                         body = {
                             if (playback.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                             else Text(stringResource(R.string.player_access_error))
                         },
                     ) {
-                        TextButton(onClick = libraryModel::closePlayback) {
+                        TextButton(onClick = closePlayback) {
                             Text(stringResource(if (playback.loading) android.R.string.cancel else android.R.string.ok))
                         }
                     }
