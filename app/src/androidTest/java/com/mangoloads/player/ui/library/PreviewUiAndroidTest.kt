@@ -208,73 +208,110 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000)
+    @Test(timeout = 30_000)
     fun progressiveTopBlurHalvesRenderedBandWithoutChangingSource() {
         val activity = launch()
-        val fraction = mutableFloatStateOf(1f)
-        val enabled = mutableStateOf(false)
-        val sourceRect = AtomicReference<Rect>()
-        val bandRect = AtomicReference<Rect>()
-        val snapshots = mutableListOf<android.graphics.Bitmap>()
+        val fractions = listOf(null, 1f, .5f)
+        val panelRects = List(fractions.size) { AtomicReference<Rect>() }
+        val bandRects = List(fractions.size) { AtomicReference<Rect>() }
+        val insetAndDensity = AtomicReference<Pair<Int, Float>>()
+        var screenshot: android.graphics.Bitmap? = null
         try {
             instrumentation.runOnMainSync {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+                WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                    .show(WindowInsetsCompat.Type.statusBars())
                 activity.setContent {
                     PlayerTheme {
-                        val source = rememberLayerBackdrop()
-                        CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
-                            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                                Box(Modifier.width(220.dp).height(160.dp)
-                                    .onGloballyPositioned { c ->
-                                        val origin = c.localToScreen(Offset.Zero)
-                                        sourceRect.set(Rect(origin.x.toInt(), origin.y.toInt(),
-                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
-                                    }) {
-                                    Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
-                                        val stripe = 4.dp.toPx()
-                                        for (i in 0..(size.height / stripe).toInt()) {
-                                            drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
-                                                topLeft = Offset(0f, i * stripe),
-                                                size = androidx.compose.ui.geometry.Size(size.width, stripe))
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val inset = WindowInsets.statusBars.getTop(density)
+                        androidx.compose.runtime.SideEffect {
+                            insetAndDensity.set(inset to density.density)
+                        }
+                        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                            // Compare three independent recordings in one rendered frame. All
+                            // receive the same live status inset; no phase can save an earlier
+                            // pre-dispatch inset as its baseline.
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                fractions.forEachIndexed { index, fraction ->
+                                    val source = rememberLayerBackdrop()
+                                    CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
+                                        Box(Modifier.weight(1f).height(160.dp)
+                                            .onGloballyPositioned { c ->
+                                                val origin = c.localToScreen(Offset.Zero)
+                                                panelRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                                    origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                            }) {
+                                            Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
+                                                val stripe = 4.dp.toPx()
+                                                for (i in 0..(size.height / stripe).toInt()) {
+                                                    drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
+                                                        topLeft = Offset(0f, i * stripe),
+                                                        size = androidx.compose.ui.geometry.Size(size.width, stripe))
+                                                }
+                                            })
+                                            if (fraction != null) CinemaScrollEdge(source, true, { 1f }, Color.Black,
+                                                Modifier.onGloballyPositioned { c ->
+                                                    val origin = c.localToScreen(Offset.Zero)
+                                                    bandRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                                        origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                                }, extentFraction = fraction)
                                         }
-                                    })
-                                    if (enabled.value) CinemaScrollEdge(source, true, { 1f }, Color.Black,
-                                        Modifier.onGloballyPositioned { c ->
-                                            val origin = c.localToScreen(Offset.Zero)
-                                            bandRect.set(Rect(origin.x.toInt(), origin.y.toInt(),
-                                                origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
-                                        }, extentFraction = fraction.floatValue)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            assertTrue(awaitCondition(4_000) { sourceRect.get() != null })
-            val area = checkNotNull(sourceRect.get())
-            fun shot(name: String): android.graphics.Bitmap {
-                instrumentation.waitForIdleSync()
-                val bitmap = awaitStableScreenshot(listOf(area))
-                snapshots.add(bitmap)
-                captureSyntheticScreenshot(name, settleMs = 0)
-                return bitmap
+            data class EdgeGeometry(
+                val insetPx: Int, val density: Float, val panels: List<Rect>,
+                val legacy: Rect, val half: Rect,
+            )
+            fun geometry(): EdgeGeometry? {
+                val (inset, density) = insetAndDensity.get() ?: return null
+                val panels = panelRects.map { it.get() ?: return null }
+                val legacy = bandRects[1].get() ?: return null
+                val half = bandRects[2].get() ?: return null
+                return EdgeGeometry(inset, density, panels, legacy, half)
             }
-            val raw = shot("batch4-edge-raw")
-            instrumentation.runOnMainSync { enabled.value = true }
-            assertTrue(awaitCondition(4_000) { bandRect.get() != null })
-            val oldHeight = checkNotNull(bandRect.get()).height()
-            val legacy = shot("batch4-edge-legacy")
-            instrumentation.runOnMainSync { fraction.floatValue = .5f }
-            assertTrue(awaitCondition(4_000) { bandRect.get()?.height()?.let { it < oldHeight } == true })
-            val newHeight = checkNotNull(bandRect.get()).height()
-            val current = shot("batch4-edge-half")
-            assertEquals(oldHeight / 2f, newHeight.toFloat(), 1f)
-            fun changedRows(image: android.graphics.Bitmap): Int {
+            // The status bar is explicitly shown. Wait for its actual nonzero
+            // inset and for both measured bands to agree with that same inset.
+            var settled: EdgeGeometry? = null
+            var stableSamples = 0
+            assertTrue("Both blur bands must settle with the same real status inset",
+                awaitCondition(6_000) {
+                    val g = geometry()
+                    val consistent = g != null && g.insetPx > 0 && g.density > 0f &&
+                        kotlin.math.abs(g.legacy.height() - (g.insetPx + 34f * g.density)) <= 1f &&
+                        kotlin.math.abs(g.half.height() - maxOf(g.insetPx.toFloat(),
+                            (g.insetPx + 34f * g.density) / 2f)) <= 1f
+                    stableSamples = if (consistent && g == settled) stableSamples + 1 else 0
+                    settled = if (consistent) g else null
+                    stableSamples >= 5
+                })
+            val g = checkNotNull(settled)
+            val areas = g.panels
+            instrumentation.waitForIdleSync()
+            val frame = awaitStableScreenshot(areas)
+            screenshot = frame
+            captureSyntheticScreenshot("batch4-edge-paired", settleMs = 0)
+            assertEquals("Inset and all panel/band bounds remain unchanged across the single-frame capture", g, geometry())
+            val oldHeight = g.legacy.height()
+            val newHeight = g.half.height()
+            val expectedLegacy = g.insetPx + 34f * g.density
+            val expectedHalf = maxOf(g.insetPx.toFloat(), expectedLegacy / 2f)
+            assertEquals(expectedLegacy, oldHeight.toFloat(), 1f)
+            assertEquals(expectedHalf, newHeight.toFloat(), 1f)
+            assertTrue("Half band cannot shrink the real status inset", newHeight >= g.insetPx)
+            assertTrue("The new band must be shorter", newHeight < oldHeight)
+            assertTrue("Identical source heights", areas.all { it.height() == areas[0].height() })
+            fun changedRows(index: Int): Int {
                 var last = 0
-                for (dy in 0 until area.height()) {
-                    val x = area.centerX()
-                    val y = area.top + dy
-                    val a = raw.getPixel(x, y)
-                    val b = image.getPixel(x, y)
+                for (dy in 0 until areas[0].height()) {
+                    val a = frame.getPixel(areas[0].centerX(), areas[0].top + dy)
+                    val b = frame.getPixel(areas[index].centerX(), areas[index].top + dy)
                     val distance = kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) +
                         kotlin.math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) +
                         kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b))
@@ -282,15 +319,16 @@ class PreviewUiAndroidTest {
                 }
                 return last
             }
-            val before = changedRows(legacy)
-            val after = changedRows(current)
-            android.util.Log.i("CinemaUiTest", "Batch4 top blur bounds ${oldHeight}->${newHeight}px; changed rows ${before}->${after}px")
+            val before = changedRows(1)
+            val after = changedRows(2)
+            android.util.Log.i("CinemaUiTest", "Batch4 paired top blur inset=${g.insetPx}px density=${g.density}; bounds ${oldHeight}->${newHeight}px; changed rows ${before}->${after}px")
             assertTrue("Legacy blur must affect actual source pixels: $before", before >= oldHeight / 2)
             assertTrue("Half band must still blur source pixels: $after", after >= newHeight / 2)
+            assertTrue("Legacy band must not affect rows outside it: $before / $oldHeight", before <= oldHeight + 1)
             assertTrue("Half band must not affect rows outside it: $after / $newHeight", after <= newHeight + 1)
             assertTrue("Effective changed extent must shrink", after < before)
         } finally {
-            snapshots.forEach { it.recycle() }
+            screenshot?.recycle()
             instrumentation.runOnMainSync { activity.finish() }
         }
     }

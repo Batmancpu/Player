@@ -5,6 +5,19 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class GlassIntegrationTest(unittest.TestCase):
+    def test_top_blur_pixel_comparison_uses_one_frame_and_one_inset(self):
+        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
+        fixture = test.split("fun progressiveTopBlurHalvesRenderedBandWithoutChangingSource()", 1)[1].split("@Test", 1)[0]
+        self.assertIn("listOf(null, 1f, .5f)", fixture)
+        self.assertIn("WindowInsets.statusBars.getTop(density)", fixture)
+        self.assertIn("g.insetPx > 0", fixture)
+        self.assertIn("stableSamples >= 5", fixture)
+        self.assertEqual(fixture.count("awaitStableScreenshot(areas)"), 1)
+        self.assertIn("assertEquals(expectedHalf, newHeight.toFloat(), 1f)", fixture)
+        self.assertIn("newHeight >= g.insetPx", fixture)
+        self.assertIn("after < before", fixture)
+        self.assertNotIn("assertEquals(oldHeight / 2f", fixture)
+
     def test_batch4_separates_top_edge_search_and_video_materials(self):
         root = ROOT / "app/src/main/java/com/mangoloads/player/ui"
         edge = (root / "cinema/CinemaScrollEdge.kt").read_text()
