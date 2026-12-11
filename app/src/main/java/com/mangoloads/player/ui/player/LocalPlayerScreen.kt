@@ -609,7 +609,7 @@ internal fun LocalPlayerScreen(
                             onClick = { openPlayerMenu(PlayerMenuPage.MORE) },
                             modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)
                                 .semantics { contentDescription = "Playback options" },
-                        ) { Text("•••", color = Color.White) }
+                        ) { PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White) }
                     }
                 }
             }
@@ -663,7 +663,7 @@ internal fun LocalPlayerScreen(
                             onClick = { openPlayerMenu(PlayerMenuPage.AUDIO) },
                             modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
                                 .semantics { contentDescription = audioTitle },
-                        ) { Text("♫", color = Color.White) }
+                        ) { PlayerGlyphIcon(PlayerGlyph.AUDIO, null, tint = Color.White) }
                     }
                     PlayerTransportControls(
                         modifier = Modifier.weight(1f),
@@ -718,7 +718,9 @@ internal fun LocalPlayerScreen(
             }
             menu?.let { page ->
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    val maxMenuHeight = (maxHeight - 68.dp).coerceAtLeast(48.dp)
+                    val menuTop = if (page == PlayerMenuPage.SPEED) 4.dp else 54.dp
+                    val menuBottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp
+                    val maxMenuHeight = (maxHeight - menuTop - menuBottom).coerceAtLeast(48.dp)
                     Box(Modifier.matchParentSize().clickable(indication = null,
                         interactionSource = remember { MutableInteractionSource() }) {
                         menu = null
@@ -726,7 +728,7 @@ internal fun LocalPlayerScreen(
                     })
                     Column(
                         Modifier.align(if (page == PlayerMenuPage.SPEED) Alignment.BottomEnd else Alignment.TopEnd)
-                            .padding(top = 54.dp, end = 14.dp, bottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp)
+                            .padding(top = menuTop, end = 14.dp, bottom = menuBottom)
                             .widthIn(max = 300.dp).heightIn(max = maxMenuHeight)
                             .glassJelly(trackChildDrag = true)
                             .then(if (reduceMotion) Modifier else Modifier.animateContentSize())
@@ -734,8 +736,19 @@ internal fun LocalPlayerScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 4.dp),
                     ) {
-                        if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
-                            DropdownMenuItem(text = { Text("‹  Back") }, onClick = ::backInMenu)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
+                                IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to playback options", tint = Color.White) }
+                            }
+                            Text(when (page) {
+                                PlayerMenuPage.MORE -> "Playback options"
+                                PlayerMenuPage.SPEED -> "Speed"
+                                PlayerMenuPage.VIDEO -> "Video"
+                                PlayerMenuPage.AUDIO -> audioTitle
+                                PlayerMenuPage.SUBTITLES -> subtitleTitle
+                                PlayerMenuPage.CAPTIONS -> menuLabels
+                            }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                            IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
                         }
                         when (page) {
                             PlayerMenuPage.MORE -> {
@@ -790,7 +803,7 @@ internal fun LocalPlayerScreen(
                                         reloadSubtitles(null)
                                         subtitleImportMessage = "Imported subtitle removed."
                                     })
-                                    DropdownMenuItem(text = { Text("Download subtitles") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Open subtitle website") }, onClick = {
                                         try {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.opensubtitles.com/en")))
                                         } catch (_: android.content.ActivityNotFoundException) {

@@ -3,6 +3,8 @@ package com.mangoloads.player.ui.cinema
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,7 +101,7 @@ internal fun AppearanceSettings(
                     }
                     item {
                         Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Clear", "Balanced", "Frosted").forEachIndexed { index, label ->
                                 FilterChip(appearance.clarity == index.toFloat(),
                                     { onChange(appearance.with(GlassAdjustment.CLARITY, index.toFloat())) }, { Text(label) })
@@ -129,7 +131,7 @@ internal fun AppearanceSettings(
                 }
                 if (matches("Settings theme")) item {
                     Text("Settings theme", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingsTheme.entries.forEach { theme ->
                             FilterChip(appearance.settingsTheme == theme, { onChange(appearance.copy(settingsTheme = theme)) }, { Text(theme.label) })
                         }
@@ -137,7 +139,7 @@ internal fun AppearanceSettings(
                 }
                 if (matches("Accent color")) item {
                     Text("Accent color", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppearanceAccent.entries.forEach { color ->
                             FilterChip(appearance.accent == color, { onChange(appearance.copy(accent = color)) }, { Text(color.label) })
                         }

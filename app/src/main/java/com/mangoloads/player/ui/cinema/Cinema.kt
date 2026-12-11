@@ -949,6 +949,7 @@ private fun TitlePage(
     var person by remember(title.key) { mutableStateOf<TitleCredit?>(null) }
     val creditScroll = key(title.key) { rememberLazyListState() }
     var showLanguages by rememberSaveable(title.key) { mutableStateOf(false) }
+    var showSynopsis by rememberSaveable(title.key) { mutableStateOf(false) }
     var detailMenu by remember(title.key) { mutableStateOf(false) }
     val detailIme = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var trailerError by remember(title.key) { mutableStateOf(false) }
@@ -1001,11 +1002,13 @@ private fun TitlePage(
             DetailHeader(tree, title, resolver, listing, listState, { origin, localArtwork ->
                 onPlayFromControl(playFile, preview ?: localArtwork, origin)
             },
-                playFile.documentId in resume, pull = { overscroll?.pullDownPx ?: 0f })
+                localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
+                onSynopsis = { showSynopsis = true })
         }
         if (showLookup) item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Search sends this title to Cinemeta.", color = Muted)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Find artwork and details", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text("Search sends this title to Cinemeta. Your video files stay on this device.", color = Muted, style = MaterialTheme.typography.bodyMedium)
                 CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop()) { 0f }
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
@@ -1047,15 +1050,18 @@ private fun TitlePage(
         }
         item(key = "video-preview") {
             preview?.let { image ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Video preview", style = MaterialTheme.typography.titleMedium)
-                    AsyncImage(
-                        image,
-                        "Frame from ${title.title}",
-                        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Play") { onPlay(playFile, preview) },
-                        contentScale = ContentScale.Fit,
-                    )
+                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Video preview", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    var coordinates by remember(playFile.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coordinates = it }
+                        .clip(RoundedCornerShape(16.dp)).background(Color.Black)
+                        .clickable(role = Role.Button, onClickLabel = "Play") { onPlayFromControl(playFile, image, coordinates.playbackOrigin()) }) {
+                        AsyncImage(image, "Frame from ${title.title}", Modifier.matchParentSize(), contentScale = ContentScale.Fit)
+                        Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .65f)), contentAlignment = Alignment.Center) {
+                            PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Color.White)
+                        }
+                    }
+                    Text("Still frame from your local video", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -1081,30 +1087,33 @@ private fun TitlePage(
                     }
                 }
                 val image: Any? = online?.image?.takeIf(String::isNotBlank) ?: localFrame
+                var episodeCoordinates by remember(local?.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                 ListItem(
-                    headlineContent = { Text(titleText) },
+                    headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text("Episode ${key.second}" + if (local == null) " · Artwork and details only" else " · Play") },
                     leadingContent = {
                         AsyncImage(
                             image, null,
-                            Modifier.size(92.dp, 52.dp).clip(RoundedCornerShape(8.dp)).background(Ink),
+                            Modifier.size(92.dp, 52.dp).onGloballyPositioned { episodeCoordinates = it }.clip(RoundedCornerShape(8.dp)).background(Ink),
                             contentScale = ContentScale.Crop,
                         )
                     },
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                        .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlay(it, null) } },
+                    modifier = Modifier.padding(horizontal = 18.dp).clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin()) } },
                     colors = ListItemDefaults.colors(containerColor = Panel),
                 )
             }
         }
         item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Trailers", style = MaterialTheme.typography.titleLarge)
-                Box(Modifier.fillMaxWidth(.72f).aspectRatio(16f / 9).clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = openTrailer)) {
-                    CinemaArt(tree, title, resolver, wide = true)
-                    Text(if (listing?.trailerId != null) "▶  Watch trailer" else "Find trailer on YouTube",
-                        Modifier.align(Alignment.BottomStart).background(Ink.copy(alpha = .82f)).padding(8.dp))
+                Text("External trailer", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
+                    .clickable(role = Role.Button, onClick = openTrailer).heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(externalTrailerLabel(listing?.trailerId != null), style = MaterialTheme.typography.titleMedium)
+                        Text("Opens another app; internet may be required.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted)
                 }
                 if (trailerError) Text("No app can open YouTube.", color = Muted)
             }
@@ -1112,9 +1121,12 @@ private fun TitlePage(
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
         val credits = listing?.credits.orEmpty()
         if (credits.isNotEmpty()) item(key = "cast") {
-            Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { showCredits = true }) { Text("Cast & Crew ›", style = MaterialTheme.typography.titleLarge) }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Cast & Crew", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = { showCredits = true }) { PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, "View all cast and crew") }
+                }
+                LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(credits) { credit ->
                         CreditPortrait(credit) {
                             person = credit
@@ -1133,7 +1145,10 @@ private fun TitlePage(
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     listing?.genre?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
-                    Text(listing?.summary.orEmpty(), Modifier.padding(top = 10.dp), color = Muted)
+                    var overflow by remember(title.key, listing?.summary) { mutableStateOf(false) }
+                    Text(listing?.summary.orEmpty(), Modifier.padding(top = 10.dp), color = Muted, maxLines = 4,
+                        overflow = TextOverflow.Ellipsis, onTextLayout = { overflow = it.hasVisualOverflow })
+                    if (overflow) TextButton(onClick = { showSynopsis = true }) { Text("More about this title") }
                 }
             }
         }
@@ -1142,24 +1157,23 @@ private fun TitlePage(
                 Text("Information", style = MaterialTheme.typography.titleLarge)
                 DetailFact("Studio", listing?.studio?.ifBlank { null })
                 DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
-                val runtime = facts?.runtimeMinutes?.let { minutes ->
-                    if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
-                }
-                DetailFact("Run Time", runtime ?: listing?.runtime?.ifBlank { null })
+                DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
+                DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
                 DetailFact("Rated", listing?.rating?.ifBlank { null } ?: "Unavailable")
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
                 DetailFact("Subtitles available", when {
                     facts == null -> "Checking…"
                     facts?.subtitles?.isNotEmpty() == true -> "Yes"
-                    facts?.complete == true -> "None"
+                    facts?.complete == true -> "None detected"
                     else -> "Unavailable"
                 })
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
                 if (episode != null) Text("Season ${episode.season}, Episode ${episode.episode}", color = Muted)
-                val fallback = if (facts == null) "Checking…" else if (facts?.complete == true) "None" else "Unavailable"
-                DetailFact("Audio", facts?.audio?.joinToString()?.ifBlank { null } ?: fallback)
-                DetailFact("Subtitles", facts?.subtitles?.let(::summarizeSubtitles)?.ifBlank { null } ?: fallback)
+                Text("Detected in the selected local file and matching subtitles", color = Muted, style = MaterialTheme.typography.bodySmall)
+                DetailFact("Audio", localTrackLabel(facts?.audio, facts?.complete == true, facts == null))
+                DetailFact("Subtitles", facts?.subtitles?.takeIf { it.isNotEmpty() }?.let(::summarizeSubtitles)
+                    ?: localTrackLabel(null, facts?.complete == true, facts == null))
                 if (facts?.subtitles?.isNotEmpty() == true) TextButton(onClick = { showLanguages = true }) { Text("All subtitle tracks") }
             }
         }
@@ -1186,7 +1200,7 @@ private fun TitlePage(
         Box {
             IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                 .semantics { contentDescription = "More" }) {
-                Text("•••", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
             }
             LiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false }) {
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
@@ -1199,7 +1213,12 @@ private fun TitlePage(
         }
     }
     }
-    if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings.", onHide) { confirmHide = false }
+    if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings. Your video and subtitle files stay untouched.", onHide) { confirmHide = false }
+    if (showSynopsis) {
+        CinemaActionSheet("About ${title.title}", { showSynopsis = false }, body = {
+            Text(listing?.summary.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = Muted)
+        }) { TextButton(onClick = { showSynopsis = false }) { Text("Done") } }
+    }
     if (showCredits || showLanguages) {
         val closeDetails: () -> Unit = { person = null; showCredits = false; showLanguages = false }
         ModalBottomSheet(
@@ -1292,7 +1311,7 @@ private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
 
 @Composable
 private fun CreditImage(credit: TitleCredit) {
-    var portraitFailed by remember(credit.portrait) { mutableStateOf(false) }
+    var portraitFailed by remember(credit.name, credit.role, credit.portrait) { mutableStateOf(false) }
     Box(Modifier.size(76.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
         Text(credit.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1) },
             Modifier.clearAndSetSemantics {},
@@ -1318,6 +1337,7 @@ private fun DetailHeader(
     onPlay: (PlaybackLaunchOrigin?, Uri?) -> Unit,
     resume: Boolean,
     pull: () -> Float,
+    onSynopsis: () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -1366,16 +1386,18 @@ private fun DetailHeader(
                     }
                     onPlay(origin, artwork.filterIsInstance<Uri>().firstOrNull())
                 },
-                modifier = Modifier.onGloballyPositioned { controlCoordinates = it }
-                    .glassJelly().lightweightLiquidGlass(Capsule, Panel),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { controlCoordinates = it }.glassJelly(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Ink),
             ) {
-                Text(if (resume) "Resume" else "Play")
+                PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(if (resume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
             }
-            var expanded by rememberSaveable(title.key) { mutableStateOf(false) }
             listing?.summary?.takeIf(String::isNotBlank)?.let { summary ->
-                Text(summary, color = Muted, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-                if (summary.length > 100) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Less" else "More about this title") }
+                var overflow by remember(title.key, summary) { mutableStateOf(false) }
+                Text(summary, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { overflow = it.hasVisualOverflow })
+                if (overflow) TextButton(onClick = onSynopsis) { Text("More about this title") }
             }
 
         }
@@ -1440,7 +1462,7 @@ private fun LibrarySettings(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { TextButton(onClick = onBack) { Text("Back to library") } }
-        item { Text("Library Settings", style = MaterialTheme.typography.displaySmall) }
+        item { Text("Library Settings", Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall) }
         item {
             CinemaSettingsGroup("Appearance") {
                 CinemaSettingsSwitch(if (glass) "Liquid Glass on" else "Liquid Glass off", glass, onGlass)
@@ -1461,7 +1483,18 @@ private fun LibrarySettings(
             }
         }
         item { ProfileSettings(profile) }
-        item { Text("Updates", style = MaterialTheme.typography.titleLarge) }
+        item(key = "hidden-header") { Text("Hidden titles", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+        if (hidden.isEmpty()) item(key = "hidden-empty") { Text("No hidden titles.", color = Muted, style = MaterialTheme.typography.bodyMedium) }
+        items(hidden, key = { "hidden:${it.key}" }) { entry ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                    Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(entry.caption(), color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = { onRestore(entry) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
+            }
+        }
+        item { Text("Updates", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
         items(updates, key = { "update-${it.versionCode}" }) { update ->
             CinemaSettingsGroup("v0.1.${update.versionCode}" + if (update.versionCode == com.mangoloads.player.BuildConfig.VERSION_CODE) " · Installed" else "") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1470,17 +1503,9 @@ private fun LibrarySettings(
                 }
             }
         }
-        if (hidden.isNotEmpty()) {
-            item { Text("Hidden titles", style = MaterialTheme.typography.titleLarge) }
-            items(hidden, key = { it.key }) { entry ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(entry.title, Modifier.weight(1f))
-                    TextButton(onClick = { onRestore(entry) }) { Text("Restore") }
-                }
-            }
-        }
+
     }
-    if (confirmForget) Confirmation("Forget this folder?", "Choose a folder again to rebuild the library.", onForget) {
+    if (confirmForget) Confirmation("Forget this folder?", "Removes this library connection and its index. Original media files stay untouched.", onForget) {
         confirmForget = false
     }
 }

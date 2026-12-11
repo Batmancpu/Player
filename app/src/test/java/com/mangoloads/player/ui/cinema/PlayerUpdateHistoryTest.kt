@@ -16,10 +16,11 @@ class PlayerUpdateHistoryTest {
         val published = playerUpdates(520)
         assertEquals(520, published.first().versionCode)
         assertEquals("2026-12-11", published.first().date)
-        val entries = playerUpdates(521)
-        assertEquals(521, entries.first().versionCode)
+        val entries = playerUpdates(523)
+        assertEquals(523, entries.first().versionCode)
         assertNull(entries.first().date)
-        assertEquals(520, entries[1].versionCode)
+        assertEquals(522, entries[1].versionCode)
+        assertEquals("2026-12-11", playerUpdates(522).first().date)
         assertEquals(entries.size, entries.map { it.versionCode }.distinct().size)
     }
 }

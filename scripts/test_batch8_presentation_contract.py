@@ -1,0 +1,32 @@
+"""Batch 8 presentation contracts; no device acceptance inferred."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/mangoloads/player"
+
+class Batch8PresentationContractTest(unittest.TestCase):
+    def test_local_facts_and_external_trailers_are_distinct(self):
+        c = (ROOT / "ui/cinema/Cinema.kt").read_text()
+        self.assertIn('DetailFact("Local file run time", localRuntimeLabel', c)
+        self.assertIn('DetailFact("Listed run time"', c)
+        self.assertIn("externalTrailerLabel(listing?.trailerId != null)", c)
+        self.assertIn("onPlayFromControl(playFile, image, coordinates.playbackOrigin())", c)
+        self.assertIn("onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin())", c)
+
+    def test_synopsis_and_hidden_titles_have_explicit_controls(self):
+        c = (ROOT / "ui/cinema/Cinema.kt").read_text()
+        self.assertIn("it.hasVisualOverflow", c)
+        self.assertIn('CinemaActionSheet("About ${title.title}"', c)
+        self.assertIn('item(key = "hidden-empty")', c)
+        self.assertLess(c.index('item(key = "hidden-header")'), c.index('Text("Updates"'))
+
+    def test_player_menu_close_and_caption_live_values(self):
+        p = (ROOT / "ui/player/LocalPlayerScreen.kt").read_text()
+        self.assertIn('"Close playback menu"', p)
+        self.assertIn("maxHeight - menuTop - menuBottom", p)
+        cap = (ROOT / "ui/player/PlayerCaptionSettingsSheet.kt").read_text()
+        self.assertIn("(currentTextSize * 100).roundToInt()", cap)
+        self.assertIn("(currentBottomPadding * 100).roundToInt()", cap)
+
+if __name__ == "__main__":
+    unittest.main()

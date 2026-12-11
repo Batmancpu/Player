@@ -82,7 +82,7 @@ internal fun PlayerCaptionSettingsSheet(
                 ))
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = if (inline) 12.dp else 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -90,7 +90,7 @@ internal fun PlayerCaptionSettingsSheet(
             Text(stringResource(R.string.player_caption_appearance_description), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.player_caption_formats_note), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
 
-            Text(stringResource(R.string.player_caption_size_value, (textSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_size_value, (currentTextSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(
                 value = currentTextSize,
                 onValueChange = {
@@ -115,7 +115,7 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
 
-            Text(stringResource(R.string.player_caption_position_value, (bottomPadding * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.player_caption_position_value, (currentBottomPadding * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(
                 value = currentBottomPadding,
                 onValueChange = {

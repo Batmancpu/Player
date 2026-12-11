@@ -24,6 +24,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.mangoloads.player.ui.icons.PlayerGlyph
+import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import java.util.Locale
@@ -32,7 +36,7 @@ import java.util.Locale
 internal fun CinemaSettingsGroup(label: String? = null, content: @Composable ColumnScope.() -> Unit) {
     if (label != null) {
         Text(label.uppercase(Locale.getDefault()),
-            Modifier.padding(start = 4.dp, bottom = 8.dp),
+            Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -48,7 +52,7 @@ internal fun CinemaSettingsAction(title: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+        PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
     }
 }
 

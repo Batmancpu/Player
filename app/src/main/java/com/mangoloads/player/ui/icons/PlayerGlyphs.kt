@@ -20,6 +20,8 @@ internal enum class PlayerGlyph(@DrawableRes val drawableRes: Int) {
     SEARCH(R.drawable.ic_player_search),
     CHEVRON_RIGHT(R.drawable.ic_player_chevron_right),
     CLOSE(R.drawable.ic_player_close),
+    MORE(R.drawable.ic_player_more),
+    AUDIO(R.drawable.ic_player_audio),
     ARROW_BACK(R.drawable.ic_player_arrow_back),
     ASPECT_RATIO(R.drawable.ic_player_aspect_ratio),
     FULLSCREEN(R.drawable.ic_player_fullscreen),

@@ -101,7 +101,7 @@ internal fun PlayerTrackSelectionSheet(
                     fallbackColor = Color.Black.copy(alpha = .78f),
                 ))
                 .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .selectableGroup().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                .selectableGroup().padding(horizontal = if (inline) 8.dp else 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
@@ -143,8 +143,9 @@ internal fun PlayerTrackSelectionSheet(
                 )
             }
             if (isSubtitle) subtitleActions()
-            if (options.isEmpty() && !isSubtitle) {
-                Text(stringResource(R.string.player_tracks_unavailable), color = PlayerPalette.textSecondary)
+            if (options.isEmpty()) {
+                Text(if (isSubtitle) "No supported subtitle tracks detected in this video." else stringResource(R.string.player_tracks_unavailable),
+                    color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

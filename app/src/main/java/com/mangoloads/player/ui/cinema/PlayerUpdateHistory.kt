@@ -5,6 +5,12 @@ internal data class PlayerUpdate(val versionCode: Int, val date: String?, val ch
 // Published tags verified against consecutive release source comparisons.
 // Keep previous entries; only add confirmed published tags to this list.
 internal val publishedPlayerUpdates = listOf(
+    PlayerUpdate(522, "2026-12-11", listOf(
+        "Completed the shared cinematic type scale and refined Home header, spotlight artwork and Play/Resume controls.",
+        "Added responsive catalogue grids, shelf spacing and meaningful Movies/TV Shows browse actions.",
+        "Improved Continue Watching accuracy, episode labels and artwork-linked playback entry.",
+        "Refined Search history, genre tiles, filter clearing and empty results; added consistent close and chevron symbols."
+    )),
     PlayerUpdate(520, "2026-12-11", listOf(
         "Kept opening artwork visible until video renders, including with reduced motion.",
         "Refined player-control animations and scrub interruption handling.",
@@ -48,10 +54,10 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
     val previous = publishedPlayerUpdates.filter { it.versionCode <= installedCode }
     return if (installedCode > publishedPlayerUpdates.first().versionCode) {
         listOf(PlayerUpdate(installedCode, null, listOf(
-            "Completed the shared cinematic type scale and refined Home header, spotlight artwork and Play/Resume controls.",
-            "Added responsive catalogue grids, shelf spacing and meaningful Movies/TV Shows browse actions.",
-            "Improved Continue Watching accuracy, episode labels and artwork-linked playback entry.",
-            "Refined Search history, genre tiles, filter clearing and empty results; added consistent close and chevron symbols."
+            "Refined detail Play/Resume controls, local preview and episode entry transitions, and scrollable synopsis sheets.",
+            "Separated measured local track facts from listing metadata and made external trailer destinations explicit.",
+            "Improved cast navigation, hidden-title restoration and Settings row symbols; kept appearance choices reachable on narrow screens.",
+            "Added labelled playback menu navigation, explicit close, compact layouts and live caption value labels."
         ))) + previous
     } else previous
 }
