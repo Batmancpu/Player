@@ -39,6 +39,45 @@ class OfflineLibraryAndroidTest {
         assertTrue(OfflineLibraryIndex.load(context, a).isEmpty())
     }
 
+    @Test fun unchangedRowsKeepTheirWriteTokensAndChangesStayTreeScoped() = runBlocking {
+        val kept = media("kept")
+        val edited = media("edited")
+        val removed = media("removed")
+        val added = media("added")
+        val original = listOf(kept, edited, removed)
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, original)
+        OfflineLibraryIndex.saveSuccessfulScan(context, b, listOf(removed))
+        val dao = PlayerLibraryDatabase.get(context).mediaDao()
+        val before = dao.forTree(a.toString()).associateBy { it.documentId }
+        val otherTree = dao.forTree(b.toString())
+
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, original.reversed())
+        assertEquals(before, dao.forTree(a.toString()).associateBy { it.documentId })
+
+        val renamed = edited.copy(displayName = "Renamed.mp4", parentDocumentId = "other-parent")
+        val projection = OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(renamed, kept, added))
+        val after = dao.forTree(a.toString()).associateBy { it.documentId }
+        assertEquals(setOf(added, kept, renamed), projection.toSet())
+        assertEquals(setOf("added", "kept", "edited"), after.keys)
+        assertEquals(before.getValue("kept"), after.getValue("kept"))
+        assertFalse(before.getValue("edited").scanToken == after.getValue("edited").scanToken)
+        assertEquals(otherTree, dao.forTree(b.toString()))
+    }
+
+    @Test fun duplicateIdentityCannotPartiallyReplaceTheCachedSnapshot() = runBlocking {
+        val original = media("original")
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(original))
+        OfflineLibraryIndex.hideVideos(context, a, listOf(original.documentId))
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                val duplicate = media("duplicate")
+                OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(duplicate, duplicate.copy(displayName = "different.mp4")))
+            }
+        }
+        assertEquals(listOf(original), OfflineLibraryIndex.loadHidden(context, a))
+        assertTrue(OfflineLibraryIndex.load(context, a).isEmpty())
+    }
+
     @Test fun activationRetiresOnlyOtherTreeAndNeverMixesLibraries() = runBlocking {
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("A")))
         OfflineLibraryIndex.saveSuccessfulScan(context, b, listOf(media("B")))

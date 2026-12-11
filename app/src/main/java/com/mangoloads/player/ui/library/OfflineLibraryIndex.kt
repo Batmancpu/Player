@@ -74,8 +74,8 @@ internal interface IndexedMediaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(items: List<IndexedMedia>)
 
-    @Query("DELETE FROM indexed_media WHERE treeUri = :tree AND scanToken != :token")
-    suspend fun removeStale(tree: String, token: String)
+    @Query("DELETE FROM indexed_media WHERE treeUri = :tree AND documentId IN (:ids)")
+    suspend fun removeIndexedDocuments(tree: String, ids: List<String>)
 
     @Query("DELETE FROM indexed_media WHERE treeUri = :tree")
     suspend fun removeTree(tree: String)
@@ -250,8 +250,12 @@ internal object OfflineLibraryIndex {
         val workContext = currentCoroutineContext()
         val token = UUID.randomUUID().toString()
         val root = treeUri.toString()
+        val seen = HashSet<String>()
         val records = discovered.map { media ->
             workContext.ensureActive()
+            require(media.documentId.isNotBlank() && seen.add(media.documentId)) {
+                "Scan contained a blank or duplicate document identity"
+            }
             val parsed = if (media.kind == LocalMediaKind.VIDEO) {
                 MediaNameParser.parse(media.displayName)
             } else {
@@ -281,10 +285,27 @@ internal object OfflineLibraryIndex {
         }
         val db = PlayerLibraryDatabase.get(context)
         db.withTransaction {
-            db.mediaDao().upsert(records)
-            db.mediaDao().removeStale(root, token)
-            db.mediaDao().removeReclassifiedHiddenVideos(root)
-            toDiscovered(db.mediaDao().visibleForTree(root))
+            val dao = db.mediaDao()
+            val previousById = HashMap<String, IndexedMedia>()
+            for (stored in dao.forTree(root)) {
+                workContext.ensureActive()
+                previousById[stored.documentId] = stored
+            }
+            val changed = records.filter { next ->
+                workContext.ensureActive()
+                val previous = previousById.remove(next.documentId)
+                // scanToken describes the last write; it is not part of media identity.
+                previous == null || previous != next.copy(scanToken = previous.scanToken)
+            }
+            if (changed.isNotEmpty()) {
+                dao.upsert(changed)
+                dao.removeReclassifiedHiddenVideos(root)
+            }
+            previousById.keys.chunked(SQLITE_SAFE_ID_CHUNK).forEach { ids ->
+                workContext.ensureActive()
+                dao.removeIndexedDocuments(root, ids)
+            }
+            toDiscovered(dao.visibleForTree(root))
         }
     }
 

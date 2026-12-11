@@ -40,7 +40,7 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("MIGRATION_5_6", index)
         self.assertIn("removeReclassifiedHiddenVideos(root)", index)
         self.assertIn("AND media.mediaKind != 'VIDEO'", index)
-        self.assertIn("toDiscovered(db.mediaDao().visibleForTree(root))", index)
+        self.assertIn("toDiscovered(dao.visibleForTree(root))", index)
         self.assertIn("db.mediaDao().removeHiddenTree(treeUri.toString())", index)
         self.assertIn("fun mutate(action: suspend (String)", session)
         self.assertIn("isScanning || current.isMutating", session)
@@ -49,6 +49,15 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("onRestoreTitle(title)", screen)
         for forbidden in ("DocumentsContract.deleteDocument", "DocumentsContract.renameDocument", "DocumentsContract.createDocument"):
             self.assertNotIn(forbidden, index + screen)
+
+    def test_scan_reconciles_only_changed_rows_in_the_selected_tree(self):
+        index = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/OfflineLibraryIndex.kt").read_text()
+        self.assertIn("previous != next.copy(scanToken = previous.scanToken)", index)
+        self.assertIn("if (changed.isNotEmpty())", index)
+        self.assertIn("dao.upsert(changed)", index)
+        self.assertIn("WHERE treeUri = :tree AND documentId IN (:ids)", index)
+        self.assertIn("previousById.keys.chunked(SQLITE_SAFE_ID_CHUNK)", index)
+        self.assertNotIn("scanToken != :token", index)
 
     def test_cold_refresh_stays_out_of_the_production_library_loading_gate(self):
         source = ROOT / "app/src/main/java/com/mangoloads/player/ui"
