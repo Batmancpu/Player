@@ -23,3 +23,5 @@ Advance to D only after scoped C acceptance, required CI, signer/hash/upgrade/pu
 ## Hosted runtime verification
 
 The one-shot test-only dispatch requests the existing Android 15 Room/SAF `OfflineLibraryAndroidTest` class. The product source is identical to `1fb1533`. GitHub documents the [repository token workflow dispatch exception](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs). Do not count focused library tests as UI, playback, CPH2531, signing or release verification.
+
+[Android 15 focused CI 48897284366](https://github.com/Batmancpu/Player/actions/runs/48897284366), source `5f08db5`: 14/15 tests passed. The sole failure was the pre-C05 merged-manifest allowlist, not a Room or index failure. Updated test requires documented normal system audio permission and no extra permission except app-owned receiver plumbing. Corrected emulator result pending.

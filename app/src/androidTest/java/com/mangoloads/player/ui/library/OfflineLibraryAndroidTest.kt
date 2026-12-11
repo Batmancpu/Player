@@ -210,8 +210,11 @@ class OfflineLibraryAndroidTest {
         @Suppress("DEPRECATION")
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
         val permissions = info.requestedPermissions.orEmpty().toSet()
-        assertTrue(permissions.contains("android.permission.INTERNET"))
-        assertTrue(permissions.all { it == "android.permission.INTERNET" || it == context.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" })
+        val required = setOf("android.permission.INTERNET", "android.permission.MODIFY_AUDIO_SETTINGS")
+        val receiver = context.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertEquals("Unexpected or missing merged manifest permissions", required, permissions - receiver)
+        val volumePermission = context.packageManager.getPermissionInfo("android.permission.MODIFY_AUDIO_SETTINGS", 0)
+        assertEquals(android.content.pm.PermissionInfo.PROTECTION_NORMAL, volumePermission.protection)
         assertFalse(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
     }
 

@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C: strict manifest assertion updated for system audio
+
+The actual focused Android 15 run 48897284366 finished 15 tests, 14 passed. Its only failure was OfflineLibraryAndroidTest.kt:214, a stale two-permission assertion that still excluded C05's documented normal MODIFY_AUDIO_SETTINGS. The release whitelist and manifest already include it. Require INTERNET and that specific normal permission (plus only the optional app-owned receiver permission); keep exact rejection of every other permission and the backup assertion. No manifest, production code, signing or gate changes. Re-arm the isolated dispatcher once for the corrected test, then remove it after recording the result. No production APK or handset verdict.
+
 ## 2026-12-11 — Batch C: focused Android library verification
 
 Playback diagnostic CI 48890910335 passed native/JVM/Room. Direct workflow dispatch is unavailable in the GitHub connector and CLI has no session. Add a one-shot, exact-predecessor and exact-head, no-checkout runner to request the existing Android 15 OfflineLibraryAndroidTest class only after the new push CI succeeds. Explicit publish_release=false, run_device_tests=false and a focused selector; no signing secrets, no deployment or product-source changes. Uses GitHub's documented workflow_dispatch exception and only ephemeral repository token. Inspect actual dispatch and runtime, then remove the inert workflow. No release or physical phone result claimed.

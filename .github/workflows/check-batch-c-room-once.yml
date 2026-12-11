@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1fb153382ca6496729d74f8d1b69a99b7d2b15a6' && github.event.head_commit.message == 'Run one focused Batch C Android library check' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5f08db5a1294f56c738ba2ee42290c20458ab966' && github.event.head_commit.message == 'Align the Android manifest test with Batch C audio control' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
