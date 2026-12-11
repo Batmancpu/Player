@@ -50,6 +50,17 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         for forbidden in ("DocumentsContract.deleteDocument", "DocumentsContract.renameDocument", "DocumentsContract.createDocument"):
             self.assertNotIn(forbidden, index + screen)
 
+    def test_cold_refresh_stays_out_of_the_production_library_loading_gate(self):
+        source = ROOT / "app/src/main/java/com/mangoloads/player/ui"
+        vm = (source / "library/LibraryViewModel.kt").read_text()
+        session = (source / "library/LibrarySession.kt").read_text()
+        cinema = (source / "cinema/Cinema.kt").read_text()
+        self.assertIn("fun restoreFolder() = updateFolder(LibraryLoadScan.AUTOMATIC)", vm)
+        self.assertIn("LibraryLoadScan.VISIBLE) { access.connect(tree) }", vm)
+        self.assertIn("isScanning = !silent, isRefreshing = silent", session)
+        self.assertIn("loading = folderState.busy || library.isLoading || library.isScanning,", cinema)
+        self.assertIn("scanFailed = library.hasError,", cinema)
+
     def test_release_contract_remains_network_free_and_documents_the_decision(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
         audit = (ROOT / "docs/APPLE_TV_REFERENCE_AUDIT.md").read_text()

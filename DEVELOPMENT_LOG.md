@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C02: silent cold refresh of cached library
+
+Cold restore now displays the cached visible catalogue before automatically rescanning the same read-granted tree. Existing rows keep their normal loading and error UI; a failed refresh retains cached rows, while no visible cache uses explicit initial progress. Manual scan or an index mutation can supersede automatic work through the same serialized generation. Added unit coverage for cached visibility, incomplete provider failure, supersession and initial-empty UX, plus a production loading-route guard. Prior projection CI 48856879017 passed native, JVM and Room; emulator and signing skipped. Next verify this commit and work on row-level diff and SAF revision metadata, then foreground coalescing. No Batch C APK.
+
 ## 2026-12-11 — Batch C02: stable committed scan projection
 
 Scan completion now publishes the same ordered, visibility-filtered Room snapshot as reload, not raw SAF discoveries. Hidden identities survive temporary absence in the selected tree; a confirmed non-video type clears the preference, and folder forget/switch still clears scoped preferences. No schema, SAF permission or media mutation change. C05 Android CI 48850615980 passed native, JVM and Room checks; Android runtime and signing were skipped. Next verify C02 CI and add silent cached refresh with explicit/automatic status and cancellation tests. No Batch C APK.

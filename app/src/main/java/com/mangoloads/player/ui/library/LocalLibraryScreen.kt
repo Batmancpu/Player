@@ -90,8 +90,8 @@ internal fun LocalLibraryScreen(
             )
         }
     }
-    LaunchedEffect(folder.tree, library.tree, library.media, library.isLoading, library.isMutating, library.isScanning) {
-        if (library.tree == folder.tree && !library.isLoading && !library.isMutating && !library.isScanning) {
+    LaunchedEffect(folder.tree, library.tree, library.media, library.isLoading, library.isMutating, library.isScanning, library.isRefreshing) {
+        if (library.tree == folder.tree && !library.isLoading && !library.isMutating && !library.isScanning && !library.isRefreshing) {
             model.refreshHiddenTitles(folder.tree)
         }
     }

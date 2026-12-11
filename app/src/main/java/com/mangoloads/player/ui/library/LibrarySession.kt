@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.library
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,7 +23,11 @@ internal data class LibrarySessionState(
     val mutationFailed: Boolean = false,
     val hasCompletedScan: Boolean = false,
     val wasCancelled: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
 )
+
+internal enum class LibraryLoadScan { NONE, VISIBLE, AUTOMATIC }
 
 /**
  * Main-thread session commands; injected operations never publish UI state directly.
@@ -42,7 +47,7 @@ internal class LibrarySession(
     private var operation: Job? = null
     private var generation = 0L
 
-    fun select(tree: String?, scanOnLoad: Boolean = false) {
+    fun select(tree: String?, scanOnLoad: LibraryLoadScan = LibraryLoadScan.NONE) {
         if (tree == state.value.tree) return
         if (tree == null) {
             generation++
@@ -52,16 +57,30 @@ internal class LibrarySession(
         }
         launchOperation(
             LibrarySessionState(tree = tree, isLoading = true),
-            onSuccess = if (scanOnLoad) ::startScan else null,
+            onSuccess = {
+                when (scanOnLoad) {
+                    LibraryLoadScan.NONE -> Unit
+                    LibraryLoadScan.VISIBLE -> startScan()
+                    LibraryLoadScan.AUTOMATIC -> runScan(silent = state.value.media.isNotEmpty())
+                }
+            },
         ) { load(tree) }
     }
 
-    fun startScan() {
+    fun startScan() = runScan(silent = false)
+
+    private fun runScan(silent: Boolean) {
         val current = state.value
         val tree = current.tree ?: return
         // Finish cache restoration first so cancellation/failure retains that snapshot.
         if (current.isLoading || current.isScanning || current.isMutating) return
-        launchOperation(current.copy(isScanning = true, hasError = false, mutationFailed = false, wasCancelled = false)) {
+        if (silent && current.isRefreshing) return
+        // An explicit scan supersedes an automatic one. Both share the same lock
+        // and generation, so a superseded enumeration cannot publish late rows.
+        launchOperation(current.copy(
+            isScanning = !silent, isRefreshing = silent, hasError = false,
+            mutationFailed = false, wasCancelled = false, refreshFailed = false,
+        )) {
             val results = scan(tree)
             currentCoroutineContext().ensureActive()
             save(tree, results)
@@ -80,7 +99,7 @@ internal class LibrarySession(
         val current = state.value
         val tree = current.tree ?: return
         if (current.isLoading || current.isScanning || current.isMutating) return
-        launchOperation(current.copy(isMutating = true, hasError = false, mutationFailed = false)) {
+        launchOperation(current.copy(isMutating = true, isRefreshing = false, hasError = false, mutationFailed = false)) {
             action(tree)
         }
     }
@@ -93,7 +112,7 @@ internal class LibrarySession(
         val ticket = ++generation
         operation?.cancel()
         mutableState.value = initial
-        operation = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             var succeeded = false
             try {
                 operationMutex.withLock {
@@ -103,7 +122,7 @@ internal class LibrarySession(
                     if (ticket == generation) {
                         mutableState.value = state.value.copy(
                             media = results,
-                            hasCompletedScan = initial.isScanning || state.value.hasCompletedScan,
+                            hasCompletedScan = initial.isScanning || initial.isRefreshing || state.value.hasCompletedScan,
                         )
                         succeeded = true
                     }
@@ -113,16 +132,20 @@ internal class LibrarySession(
             } catch (_: Exception) {
                 if (ticket == generation) {
                     mutableState.value = state.value.copy(
-                        hasError = !initial.isMutating,
+                        hasError = !initial.isMutating && !initial.isRefreshing,
+                        refreshFailed = initial.isRefreshing || state.value.refreshFailed,
                         mutationFailed = initial.isMutating,
                     )
                 }
             } finally {
                 if (ticket == generation) {
-                    mutableState.value = state.value.copy(isLoading = false, isScanning = false, isMutating = false)
+                    mutableState.value = state.value.copy(isLoading = false, isScanning = false, isMutating = false, isRefreshing = false)
                 }
             }
             if (succeeded && ticket == generation) onSuccess?.invoke()
         }
+        // Save the handle before running any work on an immediate dispatcher.
+        operation = job
+        job.start()
     }
 }

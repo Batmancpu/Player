@@ -23,13 +23,79 @@ class LibrarySessionTest {
         val scanned = media("movie")
         var scans = 0
         val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, rows -> rows })
-        session.select("fresh-folder", scanOnLoad = true)
+        session.select("fresh-folder", scanOnLoad = LibraryLoadScan.VISIBLE)
         assertTrue(session.state.value.isLoading)
         assertEquals(0, scans)
         cache.complete(emptyList())
         val indexed = session.state.first { it.hasCompletedScan && !it.isScanning }
         assertEquals(scanned, indexed.media)
         assertEquals(1, scans)
+    }
+
+    @Test(timeout = 10_000)
+    fun coldRestoreRefreshesExistingRowsWithoutVisibleScanState() = runBlocking {
+        val scanned = CompletableDeferred<List<DiscoveredLocalMedia>>()
+        val cached = media("cached")
+        var scans = 0
+        val session = LibrarySession(this, { cached }, { scans++; scanned.await() }, { _, rows -> rows })
+        session.select("A", LibraryLoadScan.AUTOMATIC)
+        val active = session.state.first { it.isRefreshing }
+        assertEquals(cached, active.media)
+        assertFalse(active.isLoading)
+        assertFalse(active.isScanning)
+        session.select("A", LibraryLoadScan.AUTOMATIC)
+        scanned.complete(media("fresh"))
+        val done = session.state.first { it.hasCompletedScan && !it.isRefreshing }
+        assertEquals(media("fresh"), done.media)
+        assertEquals(1, scans)
+    }
+
+    @Test(timeout = 10_000)
+    fun failedAutomaticRefreshKeepsCachedRowsWithoutVisibleError() = runBlocking {
+        val cached = media("cached")
+        var saves = 0
+        val session = LibrarySession(this, { cached }, { throw IOException("incomplete listing") }, { _, rows -> saves++; rows })
+        session.select("A", LibraryLoadScan.AUTOMATIC)
+        val done = session.state.first { it.refreshFailed && !it.isRefreshing }
+        assertEquals(cached, done.media)
+        assertFalse(done.hasError)
+        assertFalse(done.hasCompletedScan)
+        assertEquals(0, saves)
+    }
+
+    @Test(timeout = 10_000)
+    fun manualScanSupersedesSilentWorkWithoutSavingItsLateResults() = runBlocking {
+        val firstStarted = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        var attempts = 0
+        val saved = mutableListOf<List<DiscoveredLocalMedia>>()
+        val session = LibrarySession(this, { media("cached") }, {
+            if (++attempts == 1) {
+                firstStarted.complete(Unit)
+                withContext(NonCancellable) { releaseFirst.await() }
+                media("obsolete")
+            } else media("manual")
+        }, { _, rows -> saved.add(rows); rows })
+        session.select("A", LibraryLoadScan.AUTOMATIC)
+        firstStarted.await()
+        session.startScan()
+        assertTrue(session.state.value.isScanning)
+        assertFalse(session.state.value.isRefreshing)
+        releaseFirst.complete(Unit)
+        val done = session.state.first { it.hasCompletedScan && !it.isScanning }
+        assertEquals(media("manual"), done.media)
+        assertEquals(listOf(media("manual")), saved)
+    }
+
+    @Test(timeout = 10_000)
+    fun automaticScanWithNoCachedRowsShowsExplicitProgress() = runBlocking {
+        val scanned = CompletableDeferred<List<DiscoveredLocalMedia>>()
+        val session = LibrarySession(this, { emptyList() }, { scanned.await() }, { _, rows -> rows })
+        session.select("A", LibraryLoadScan.AUTOMATIC)
+        val active = session.state.first { it.isScanning }
+        assertFalse(active.isRefreshing)
+        scanned.complete(emptyList())
+        assertTrue(session.state.first { !it.isScanning }.hasCompletedScan)
     }
 
     @Test(timeout = 10_000)

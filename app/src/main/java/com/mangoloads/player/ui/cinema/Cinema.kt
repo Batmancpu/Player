@@ -167,8 +167,8 @@ internal fun Cinema(
     LaunchedEffect(folder.tree, library.media, library.isLoading) {
         if (library.tree == folder.tree && !library.isLoading) model.loadResumePositions(folder.tree, library.media)
     }
-    LaunchedEffect(folder.tree, library.isMutating, library.isScanning) {
-        if (!library.isMutating && !library.isScanning) model.refreshHiddenTitles(folder.tree)
+    LaunchedEffect(folder.tree, library.isMutating, library.isScanning, library.isRefreshing) {
+        if (!library.isMutating && !library.isScanning && !library.isRefreshing) model.refreshHiddenTitles(folder.tree)
     }
     CinemaLibrary(
         tree = folder.tree,

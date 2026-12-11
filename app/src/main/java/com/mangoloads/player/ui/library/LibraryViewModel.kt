@@ -257,8 +257,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
-    fun restoreFolder() = updateFolder { access.restore() }
-    fun connectFolder(tree: String) = updateFolder(scanOnLoad = true) { access.connect(tree) }
+    fun restoreFolder() = updateFolder(LibraryLoadScan.AUTOMATIC) { access.restore() }
+    fun connectFolder(tree: String) = updateFolder(LibraryLoadScan.VISIBLE) { access.connect(tree) }
 
     /** Remove Player's cached index and read grant; original media stays untouched. */
     fun forgetFolder() {
@@ -297,7 +297,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun updateFolder(scanOnLoad: Boolean = false, action: suspend () -> LocalFolder?) {
+    private fun updateFolder(scanOnLoad: LibraryLoadScan, action: suspend () -> LocalFolder?) {
         val previousTree = folder.value.folder?.tree
         val ticket = ++folderGeneration
         closePlayback()
