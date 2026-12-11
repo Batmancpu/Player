@@ -784,7 +784,7 @@ class LocalPlaybackAndroidTest {
             assertTrue("Subtitle appearance remains in the nested player menu", awaitText("Caption appearance", true))
             assertTrue("Subtitle import remains in the nested player menu", awaitText("Import subtitle", true))
             captureSyntheticScreenshot("player-subtitles-inline-live-glass")
-            clickPlayerOption("‹  Back")
+            clickPlayerOption("Back to playback options", description = true)
             assertTrue("Back returns to the original More menu", awaitText("Next episode", true))
             clickPlayerOption("Next episode")
             assertEquals("next-episode", selectedAdjacentEpisode.get())
