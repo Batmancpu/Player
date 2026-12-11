@@ -9,11 +9,11 @@ def displacement(x, y, hw, hh, radius, lens, edge):
     cx, cy = hw-radius, hh-radius
     qx, qy = x-max(-cx,min(x,cx)), y-max(-cy,min(y,cy))
     length = math.hypot(qx,qy)
-    den = max(length,radius*.35,1)
+    den = max(length,radius*.20,1)
     e1,e2 = abs(x)-hw+radius, abs(y)-hh+radius
     d = math.hypot(max(e1,0),max(e2,0))+min(max(e1,e2),0)-radius
     if d > 0: return (0,0)
-    thickness = min(hw,hh)
+    thickness = max(1,min(hw,hh,radius))
     band = min(thickness, max(1,thickness*(.55+.45*edge/max(thickness*.5,1))))
     t = max(0,min(1,(d+band)/band))
     amount = min(lens,band*.55)*t*t*(3-2*t)
@@ -38,6 +38,16 @@ class AdditionalBOpticsTest(unittest.TestCase):
             self.assertGreater(y-dy,previous)
             previous=y-dy
 
+    def test_circular_mapping_does_not_fold_over_adjustable_widths(self):
+        for radius in (2, 4, 10, 25, 80):
+            for width in (1, 4, 14, 40, 96):
+                previous = -1
+                for i in range(101):
+                    y = radius*i/100
+                    _, dy = displacement(0,y,radius,radius,radius,96,width)
+                    self.assertGreater(y-dy,previous)
+                    previous = y-dy
+
     def test_width_adjustment_and_playback_blur_baseline(self):
         self.assertGreater(displacement(0,24,200,25,25,60,20)[1],
                            displacement(0,24,200,25,25,60,1)[1])
@@ -49,6 +59,8 @@ class AdditionalBOpticsTest(unittest.TestCase):
         screen=(ROOT/"LocalPlayerScreen.kt").read_text()
         self.assertIn("centered - clamp(centered, -core, core)",shader)
         self.assertIn("band * 0.55",shader)
+        self.assertIn("radius * 0.20",shader)
+        self.assertIn("min(min(halfSize.x, halfSize.y), radius)",shader)
         self.assertAlmostEqual(.28+4*.12+4*.06,1)
         self.assertIn("sampleVideo(refracted) * 0.28",shader)
         self.assertIn("if (distance > 0.0) discard",shader)

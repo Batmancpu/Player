@@ -371,8 +371,9 @@ private val fragmentSource = """
         // overall centre: the long sides of a capsule bend continuously.
         vec2 core = max(halfSize - vec2(radius), vec2(0.0));
         vec2 local = centered - clamp(centered, -core, core);
-        float thickness = max(min(halfSize.x, halfSize.y), 1.0);
-        vec2 direction = local / max(length(local), max(radius * 0.35, 1.0));
+        float thickness = max(min(min(halfSize.x, halfSize.y), radius), 1.0);
+        // Keep the direction ramp within the low-slope part of the optical band.
+        vec2 direction = local / max(length(local), max(radius * 0.20, 1.0));
         float band = clamp(thickness * (0.55 + 0.45 * material.w / max(thickness * 0.5, 1.0)), 1.0, thickness);
         // Smoothstep's peak derivative is 1.5: this cap bounds normal
         // compression and avoids folding the source map near the boundary.
