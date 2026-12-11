@@ -146,7 +146,7 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("inline = true", selector)
         self.assertIn("CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary)", tracks)
         self.assertIn('clickPlayerOption("Subtitles")', journey)
-        self.assertIn('clickPlayerOption("‹  Back")', journey)
+        self.assertIn('clickPlayerOption("Back to playback options", description = true)', journey)
         self.assertIn('captureSyntheticScreenshot("player-subtitles-inline-live-glass")', journey)
 
     def test_player_sliders_use_accessible_active_glass_thumbs_and_motion_fallback(self):
