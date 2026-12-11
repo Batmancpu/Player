@@ -37,6 +37,7 @@ internal data class VideoGlassRegion(
 
 internal class VideoGlassPatches {
     private val bounds = linkedMapOf<Any, VideoGlassRegion>()
+    val registeredCount: Int get() = bounds.size
     var view: LiveVideoGlassView? = null
         set(value) {
             field = value
@@ -372,7 +373,7 @@ private val fragmentSource = """
         vec2 local = centered - clamp(centered, -core, core);
         float thickness = max(min(halfSize.x, halfSize.y), 1.0);
         vec2 direction = local / max(length(local), max(radius * 0.35, 1.0));
-        float band = clamp(max(material.w, thickness * 0.85), 1.0, thickness);
+        float band = clamp(thickness * (0.55 + 0.45 * material.w / max(thickness * 0.5, 1.0)), 1.0, thickness);
         // Smoothstep's peak derivative is 1.5: this cap bounds normal
         // compression and avoids folding the source map near the boundary.
         float amount = min(optics.y, band * 0.55);

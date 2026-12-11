@@ -149,7 +149,9 @@ internal fun LocalPlayerScreen(
     val playerChromeVisible = controlsVisible || playerMenuExpanded
     var videoSize by remember(target.uri) { mutableStateOf(VideoSize.UNKNOWN) }
     var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
-    var retryDirectVideo by remember(target.uri) { mutableStateOf(false) }
+    var retryDirectVideo by remember(target.uri) { mutableStateOf<Pair<Long, Boolean>?>(null) }
+    var videoMime by remember(target.uri) { mutableStateOf("unknown") }
+    var videoTransfer by remember(target.uri) { mutableStateOf("unknown") }
     var videoGlassFormat by remember(target.uri) { mutableStateOf(VideoGlassFormat.UNKNOWN) }
     val allowGpu = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_OPENGLES_EXTENSION_PACK) ||
@@ -205,6 +207,19 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    var videoDiagnostic by remember(player) { mutableStateOf("") }
+    LaunchedEffect(player, menu, glassMode, videoMime, videoTransfer) {
+        if (menu == PlayerMenuPage.VIDEO) {
+            while (true) {
+                val path = if (useLiveGlass) {
+                    if (livePatches.view?.videoFrameAvailable == true) "Live decoded texture; ${livePatches.registeredCount} registered regions"
+                    else "Live eligible; waiting for texture"
+                } else "Direct surface: ${glassMode.name}"
+                videoDiagnostic = "$path\n$videoMime · transfer $videoTransfer\nDecoder: ${playbackEngine.decoderManager.activeVideoMode ?: "unknown"}"
+                delay(500)
+            }
+        }
+    }
     val transport = remember(player, target.sessionId) {
         PlaybackController(Media3PlaybackBackend(
             PlaybackIdentity(target.sessionId, target.documentId, target.displayTitle),
@@ -261,7 +276,7 @@ internal fun LocalPlayerScreen(
             override fun onPlayerError(failure: PlaybackException) {
                 if (liveGlassActive && !liveGlassFailed) {
                     liveGlassFailed = true
-                    retryDirectVideo = true
+                    retryDirectVideo = player.currentPosition.coerceAtLeast(0L) to player.playWhenReady
                     return
                 }
                 error = true
@@ -296,6 +311,8 @@ internal fun LocalPlayerScreen(
                 val format = videoTrack?.let { group ->
                     (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
                 }
+                videoMime = format?.sampleMimeType ?: "unknown"
+                videoTransfer = format?.colorInfo?.colorTransfer?.toString() ?: "unknown"
                 videoGlassFormat = when {
                     format == null || format.sampleMimeType == null -> VideoGlassFormat.UNKNOWN
                     format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> VideoGlassFormat.DOLBY_VISION
@@ -326,10 +343,14 @@ internal fun LocalPlayerScreen(
         }
     }
     LaunchedEffect(player, retryDirectVideo, useLiveGlass) {
-        if (retryDirectVideo && !useLiveGlass) {
+        val recovery = retryDirectVideo
+        if (recovery != null && !useLiveGlass) {
             withFrameNanos { }
-            retryDirectVideo = false
+            retryDirectVideo = null
+            savedPlayIntent = recovery.second
+            player.seekTo(recovery.first)
             player.prepare()
+            player.playWhenReady = recovery.second && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }
     LaunchedEffect(player, useLiveGlass, playRequested, playbackState) {
@@ -460,7 +481,7 @@ internal fun LocalPlayerScreen(
                             if (livePatches.view !== surface) livePatches.view = surface
                             surface.updateVideo(
                                 videoSize, resizeMode, (playerChromeVisible || locked) && !error,
-                                blur = 14.dp.value * appearance.blurScale * appearance[GlassAdjustment.BLUR] *
+                                blur = (4f + 10f * appearance.blurScale) * appearance[GlassAdjustment.BLUR] *
                                     context.resources.displayMetrics.density,
                                 saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
                                 rim = appearance[GlassAdjustment.RIM] * .26f,
@@ -684,6 +705,8 @@ internal fun LocalPlayerScreen(
                                     }
                                 }
                                 PlayerMenuPage.VIDEO -> {
+                                    Text(videoDiagnostic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
                                     for ((label, mode) in listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
                                         "Crop to fill" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                                         "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL)) {
@@ -774,7 +797,7 @@ internal fun UniversalPlaybackPresentation(
     chrome: PlaybackChromeState,
     controlPatches: VideoGlassPatches?,
     onClose: () -> Unit,
-    onOpenOptions: () -> Unit,
+    onOpenOptions: (() -> Unit)?,
     onOpenAudio: (() -> Unit)?,
     onOpenSpeed: () -> Unit,
     onLock: () -> Unit,
@@ -819,7 +842,7 @@ internal fun UniversalPlaybackPresentation(
                         style = MaterialTheme.typography.titleSmall.copy(
                             shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
                         ))
-                    Box {
+                    if (onOpenOptions != null) Box {
                         IconButton(
                             onClick = onOpenOptions,
                             modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)

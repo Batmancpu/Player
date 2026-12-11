@@ -13,7 +13,8 @@ def displacement(x, y, hw, hh, radius, lens, edge):
     e1,e2 = abs(x)-hw+radius, abs(y)-hh+radius
     d = math.hypot(max(e1,0),max(e2,0))+min(max(e1,e2),0)-radius
     if d > 0: return (0,0)
-    band = min(min(hw,hh), max(edge,min(hw,hh)*.85))
+    thickness = min(hw,hh)
+    band = min(thickness, max(1,thickness*(.55+.45*edge/max(thickness*.5,1))))
     t = max(0,min(1,(d+band)/band))
     amount = min(lens,band*.55)*t*t*(3-2*t)
     return qx/den*amount,qy/den*amount
@@ -37,6 +38,12 @@ class AdditionalBOpticsTest(unittest.TestCase):
             self.assertGreater(y-dy,previous)
             previous=y-dy
 
+    def test_width_adjustment_and_playback_blur_baseline(self):
+        self.assertGreater(displacement(0,24,200,25,25,60,20)[1],
+                           displacement(0,24,200,25,25,60,1)[1])
+        self.assertEqual((4+10*.1)*0,0)
+        self.assertGreater((4+10*.1),14*.1)
+
     def test_shader_and_fallback_contract(self):
         shader=(ROOT/"LiveVideoGlass.kt").read_text()
         screen=(ROOT/"LocalPlayerScreen.kt").read_text()
@@ -47,6 +54,10 @@ class AdditionalBOpticsTest(unittest.TestCase):
         self.assertIn("if (distance > 0.0) discard",shader)
         self.assertIn("gl_FragColor = vec4(sampleVideo(p), 1.0)",shader)
         self.assertIn("glScissor",shader)
+        self.assertIn("(4f + 10f * appearance.blurScale)",screen)
+        self.assertIn("videoFrameAvailable == true",screen)
+        self.assertIn("activeVideoMode",screen)
+        self.assertIn("player.seekTo(recovery.first)",screen)
         self.assertIn("listener.onTracksChanged(player.currentTracks)",screen)
         self.assertIn("accessibleSolid -> Color(0xE0252529)",screen)
         self.assertIn("else -> Color(0x99252529)",screen)

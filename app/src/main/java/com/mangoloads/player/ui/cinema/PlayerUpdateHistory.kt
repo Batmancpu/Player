@@ -5,6 +5,11 @@ internal data class PlayerUpdate(val versionCode: Int, val date: String?, val ch
 // Published tags verified against consecutive release source comparisons.
 // Keep previous entries; only add confirmed published tags to this list.
 internal val publishedPlayerUpdates = listOf(
+    PlayerUpdate(528, "2026-12-11", listOf(
+            "Prioritized portrait artwork for Home spotlight and movie/series details.",
+            "Added a shared source-backed hero runout and restrained lower contrast fade.",
+            "Smoothed top-edge blur falloff and reduced overlapping hero shading."
+    )),
     PlayerUpdate(526, "2026-12-11", listOf(
         "Moved local artwork provider access and cached listing parsing away from the UI thread.",
         "Made catalogue and file searches cancellable, filtered file-manager rows before composition, and added accurate filter-empty states.",
@@ -66,9 +71,9 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
     val previous = publishedPlayerUpdates.filter { it.versionCode <= installedCode }
     return if (installedCode > publishedPlayerUpdates.first().versionCode) {
         listOf(PlayerUpdate(installedCode, null, listOf(
-            "Prioritized portrait artwork for Home spotlight and movie/series details.",
-            "Added a shared source-backed hero runout and restrained lower contrast fade.",
-            "Smoothed top-edge blur falloff and reduced overlapping hero shading."
+            "Unified local movie and episode transport behind a capability-aware playback controller.",
+            "Refined live video glass with shape-aware refraction and symmetric local blur; reduced opaque compatibility tint.",
+            "Added local video render-path diagnostics and retained direct HDR, Dolby Vision and forced-software paths."
         ))) + previous
     } else previous
 }

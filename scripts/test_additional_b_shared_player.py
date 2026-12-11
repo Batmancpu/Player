@@ -32,3 +32,4 @@ class SharedPlayerContractTest(unittest.TestCase):
         self.assertIn("ContentDataSource(context.applicationContext)",engine)
         self.assertIn("NextRenderersFactory",engine)
         self.assertIn("isCommandAvailable(required)",adapter)
+        self.assertIn("Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM",adapter)

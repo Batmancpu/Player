@@ -32,7 +32,7 @@ internal class Media3PlaybackBackend(
         videoHeight = player.videoSize.height,
         capabilities = PlaybackCapabilities(
             playPause = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE),
-            seek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA),
+            seek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
             speed = player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH),
             retry = player.isCommandAvailable(Player.COMMAND_PREPARE),
             trackSelection = player.isCommandAvailable(Player.COMMAND_GET_TRACKS) &&
@@ -43,7 +43,7 @@ internal class Media3PlaybackBackend(
     override fun execute(command: PlaybackCommand): Boolean {
         val required = when (command) {
             PlaybackCommand.Play, PlaybackCommand.Pause -> Player.COMMAND_PLAY_PAUSE
-            is PlaybackCommand.Seek -> Player.COMMAND_SEEK_IN_CURRENT_MEDIA
+            is PlaybackCommand.Seek -> Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM
             is PlaybackCommand.Speed -> Player.COMMAND_SET_SPEED_AND_PITCH
             PlaybackCommand.Retry -> Player.COMMAND_PREPARE
         }
