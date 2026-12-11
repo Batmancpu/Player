@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import android.app.Activity
+import android.media.AudioManager
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -382,9 +383,22 @@ internal fun LocalPlayerScreen(
     LaunchedEffect(controlsVisible) {
         controlsVisibilityChanged(controlsVisible)
     }
-    val window = remember(context) {
+    val hostActivity = remember(context) {
         generateSequence(context) { (it as? ContextWrapper)?.baseContext?.takeUnless { base -> base === it } }
-            .filterIsInstance<Activity>().firstOrNull()?.window
+            .filterIsInstance<Activity>().firstOrNull()
+    }
+    val window = hostActivity?.window
+    val mediaVolume = remember(context) {
+        context.getSystemService(AudioManager::class.java)?.let(::SystemMediaVolume)
+    }
+    DisposableEffect(hostActivity) {
+        val previousStream = hostActivity?.volumeControlStream
+        hostActivity?.volumeControlStream = AudioManager.STREAM_MUSIC
+        onDispose {
+            if (hostActivity != null && previousStream != null &&
+                hostActivity.volumeControlStream == AudioManager.STREAM_MUSIC
+            ) hostActivity.volumeControlStream = previousStream
+        }
     }
     val initialBrightness = remember(window, player) { window?.attributes?.screenBrightness }
     DisposableEffect(window, player) {
@@ -576,19 +590,21 @@ internal fun LocalPlayerScreen(
                                 },
                             )
                         }
-                        .pointerInput(window, player, orientation, touchExploration) {
+                        .pointerInput(window, mediaVolume, orientation, touchExploration) {
                             if (touchExploration) return@pointerInput
                             var zone = 0
                             var value = 0f
+                            var volumeDrag: MediaVolumeDrag? = null
                             detectVerticalDragGestures(
                                 onDragStart = { start ->
                                     zone = when {
                                         start.x < size.width * .25f && window != null -> -1
-                                        start.x > size.width * .75f -> 1
+                                        start.x > size.width * .75f && mediaVolume != null -> 1
                                         else -> 0
                                     }
-                                    value = if (zone == 1) player.volume else window?.attributes?.screenBrightness
-                                        ?.takeIf { it >= 0f } ?: .5f
+                                    volumeDrag = if (zone == 1) mediaVolume?.snapshot()?.let(::MediaVolumeDrag) else null
+                                    if (zone == 1 && volumeDrag == null) zone = 0
+                                    value = window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: .5f
                                     if (zone != 0) surfacePressed = true
                                 },
                                 onDragEnd = { surfacePressed = false; chromeInteractionEpoch++ },
@@ -596,12 +612,19 @@ internal fun LocalPlayerScreen(
                                 onVerticalDrag = { change, amount ->
                                     if (zone != 0) {
                                         change.consume()
-                                        value = (value - amount / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                        if (zone == 1) player.volume = value
-                                        else if (window != null) window.attributes = window.attributes.apply {
-                                            screenBrightness = value.coerceAtLeast(.02f)
+                                        val delta = -amount / size.height.coerceAtLeast(1)
+                                        if (zone == 1) {
+                                            val drag = volumeDrag ?: return@detectVerticalDragGestures
+                                            val requested = drag.move(delta)
+                                            if (requested != null) mediaVolume?.request(requested)?.let(drag::observed)
+                                            gestureLabel = context.getString(R.string.player_media_volume_percent, drag.current.percent)
+                                        } else {
+                                            value = (value + delta).coerceIn(0f, 1f)
+                                            if (window != null) window.attributes = window.attributes.apply {
+                                                screenBrightness = value.coerceAtLeast(.02f)
+                                            }
+                                            gestureLabel = "Brightness ${(value * 100).toInt()}%"
                                         }
-                                        gestureLabel = (if (zone == 1) "Volume" else "Brightness") + " ${(value * 100).toInt()}%"
                                         gestureEpoch++
                                     }
                                 },

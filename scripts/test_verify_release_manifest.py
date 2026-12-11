@@ -45,6 +45,10 @@ class ReleaseManifestTest(unittest.TestCase):
     def test_rejects_missing_explicit_backup_rule_resources(self):
         self.assertNotEqual(0, self.check_apk("false", backup_rules=False).returncode)
 
+    def test_allows_only_the_explicit_media_volume_permission(self):
+        self.assertEqual(0, self.check_apk("false", permission="android.permission.MODIFY_AUDIO_SETTINGS").returncode)
+        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.RECORD_AUDIO").returncode)
+
     def test_rejects_network_and_broad_permissions(self):
         self.assertNotEqual(0, self.check_apk("false", permission="android.permission.READ_EXTERNAL_STORAGE").returncode)
         self.assertNotEqual(0, self.check_apk("false", permission="android.permission.ACCESS_NETWORK_STATE").returncode)

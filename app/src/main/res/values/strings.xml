@@ -141,5 +141,6 @@
     <string name="settings_glass_on">On</string>
     <string name="settings_glass_off">Off</string>
     <string name="player_replay">Replay</string>
+    <string name="player_media_volume_percent">Volume %1$d%%</string>
 </resources>
 

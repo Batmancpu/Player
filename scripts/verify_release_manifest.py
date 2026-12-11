@@ -22,6 +22,7 @@ assert int(package[2]) == int(os.environ["GITHUB_RUN_NUMBER"]), "Unexpected vers
 permissions = dump("permissions")
 allowed = {
     "android.permission.INTERNET",
+    "android.permission.MODIFY_AUDIO_SETTINGS",  # Explicit STREAM_MUSIC gesture only.
     expected_application_id + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 for line in permissions.splitlines():
