@@ -99,6 +99,39 @@ class LibrarySessionTest {
     }
 
     @Test(timeout = 10_000)
+    fun foregroundRefreshCoalescesLifecycleBouncesAndKeepsTheSameSnapshot() = runBlocking {
+        val cached = media("cached")
+        val fresh = CompletableDeferred<List<DiscoveredLocalMedia>>()
+        var loads = 0
+        var scans = 0
+        val session = LibrarySession(this, { loads++; cached }, { scans++; fresh.await() }, { _, rows -> rows })
+        session.select("A")
+        session.state.first { !it.isLoading }
+        session.onForeground(1_000L, playbackActive = false)
+        session.onBackground(2_000L)
+        session.onForeground(5_000L, playbackActive = false)
+        assertFalse(session.state.value.isRefreshing)
+        session.onBackground(10_000L)
+        session.onForeground(70_000L, playbackActive = true)
+        assertFalse(session.state.value.isRefreshing)
+        session.onForeground(71_000L, playbackActive = false)
+        assertFalse(session.state.value.isRefreshing)
+
+        session.onBackground(80_000L)
+        session.onForeground(140_000L, playbackActive = false)
+        val running = session.state.first { it.isRefreshing }
+        assertEquals("A", running.tree)
+        assertEquals(cached, running.media)
+        assertFalse(running.isScanning)
+        session.onBackground(141_000L)
+        session.onForeground(201_000L, playbackActive = false)
+        fresh.complete(media("new"))
+        assertEquals(media("new"), session.state.first { !it.isRefreshing }.media)
+        assertEquals(1, loads)
+        assertEquals(1, scans)
+    }
+
+    @Test(timeout = 10_000)
     fun finishesCacheRestorationBeforeAcceptingScan() = runBlocking {
         val cache = CompletableDeferred<List<DiscoveredLocalMedia>>()
         val scanned = media("new")

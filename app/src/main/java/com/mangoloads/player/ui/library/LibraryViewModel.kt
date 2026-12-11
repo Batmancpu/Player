@@ -257,6 +257,13 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
+    fun onLibraryBackground(elapsedMs: Long) = session.onBackground(elapsedMs)
+
+    fun onLibraryForeground(elapsedMs: Long) {
+        val active = playback.value
+        session.onForeground(elapsedMs, playbackActive = active.loading || active.target != null)
+    }
+
     fun restoreFolder() = updateFolder(LibraryLoadScan.AUTOMATIC) { access.restore() }
     fun connectFolder(tree: String) = updateFolder(LibraryLoadScan.VISIBLE) { access.connect(tree) }
 

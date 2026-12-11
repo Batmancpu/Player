@@ -4,6 +4,7 @@ import android.graphics.Color as AndroidColor
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.SystemClock
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -21,6 +22,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.mangoloads.player.ui.cinema.Cinema
@@ -56,6 +59,15 @@ class MainActivity : ComponentActivity() {
         }
 
         val libraryModel = ViewModelProvider(this)[LibraryViewModel::class.java]
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                libraryModel.onLibraryForeground(SystemClock.elapsedRealtime())
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                libraryModel.onLibraryBackground(SystemClock.elapsedRealtime())
+            }
+        })
         setContent {
             var immersivePlayback by rememberSaveable { mutableStateOf(true) }
 

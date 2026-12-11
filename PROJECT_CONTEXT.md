@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C02: coalesced foreground refresh
+
+The Activity now requests a silent refresh on return after at least 60 seconds backgrounded, using monotonic time and the same serialized scan generation. First lifecycle start, rapid bounces, concurrent operations and active/opening playback do not schedule a second scan. It does not restore the folder, close playback, reset the catalogue or trigger enrichment for unchanged results. Added lifecycle coalescing and production wiring regressions. Incremental scan CI 48871445105 passed native/JVM/Room; instrumentation and signing skipped. Verify this checkpoint, then provider revisions and emulator flow. No Batch C APK.
+
 ## 2026-12-11 — Batch C02: transactional incremental index writes
 
 Complete scans compare parsed metadata to current rows in one Room transaction, leave unchanged rows untouched, upsert only new/changed records, and delete absent index IDs in SQLite-safe chunks scoped to the tree. Duplicate identities are rejected before mutation. Keep committed visibility, reversible hidden preferences, read-only SAF and Room v6. Added Android assertions for no-op tokens, rename/add/remove, duplicate rejection and tree isolation. Cold refresh CI 48863969976 passed native/JVM/Room; emulator and signing skipped. Next verify exact CI and add nullable SAF size/mtime with real generated migration evidence, then foreground coalescing. No Batch C APK.

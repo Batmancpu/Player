@@ -46,6 +46,7 @@ internal class LibrarySession(
     private val operationMutex = Mutex()
     private var operation: Job? = null
     private var generation = 0L
+    private var backgroundSinceMs: Long? = null
 
     fun select(tree: String?, scanOnLoad: LibraryLoadScan = LibraryLoadScan.NONE) {
         if (tree == state.value.tree) return
@@ -65,6 +66,19 @@ internal class LibrarySession(
                 }
             },
         ) { load(tree) }
+    }
+
+    fun onBackground(nowElapsedMs: Long) {
+        if (backgroundSinceMs == null) backgroundSinceMs = nowElapsedMs
+    }
+
+    fun onForeground(nowElapsedMs: Long, playbackActive: Boolean) {
+        val since = backgroundSinceMs ?: return // First launch has its own scan.
+        backgroundSinceMs = null
+        if (playbackActive || nowElapsedMs - since < MIN_BACKGROUND_REFRESH_MS) return
+        // No folder reset: preserve play state, scroll, cached titles and grants.
+        // Busy work already owns the generation, so never queue a second scan.
+        runScan(silent = true)
     }
 
     fun startScan() = runScan(silent = false)
@@ -147,5 +161,9 @@ internal class LibrarySession(
         // Save the handle before running any work on an immediate dispatcher.
         operation = job
         job.start()
+    }
+
+    private companion object {
+        const val MIN_BACKGROUND_REFRESH_MS = 60_000L
     }
 }

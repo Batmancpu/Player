@@ -70,6 +70,17 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("loading = folderState.busy || library.isLoading || library.isScanning,", cinema)
         self.assertIn("scanFailed = library.hasError,", cinema)
 
+    def test_foreground_refresh_uses_activity_lifecycle_without_restoring_folder(self):
+        source = ROOT / "app/src/main/java/com/mangoloads/player"
+        activity = (source / "MainActivity.kt").read_text()
+        vm = (source / "ui/library/LibraryViewModel.kt").read_text()
+        self.assertIn("libraryModel.onLibraryForeground(SystemClock.elapsedRealtime())", activity)
+        self.assertIn("libraryModel.onLibraryBackground(SystemClock.elapsedRealtime())", activity)
+        foreground = vm.split("fun onLibraryForeground(", 1)[1].split("fun restoreFolder()", 1)[0]
+        self.assertIn("session.onForeground", foreground)
+        self.assertIn("active.loading || active.target != null", foreground)
+        self.assertNotIn("updateFolder", foreground)
+
     def test_release_contract_remains_network_free_and_documents_the_decision(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
         audit = (ROOT / "docs/APPLE_TV_REFERENCE_AUDIT.md").read_text()
