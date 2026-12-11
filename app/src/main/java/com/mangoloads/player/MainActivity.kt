@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         openingArtwork = playbackArtwork?.takeIf { it.first == target.documentId }?.second,
                         openingOrigin = playbackOrigin?.takeIf { it.first == target.documentId }?.second,
                         lifecycle = lifecycle,
+                        scanDiagnostics = libraryModel.session.scanDiagnostics,
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
                         onClose = closePlayback,
                         onPlayAdjacentEpisode = { documentId ->

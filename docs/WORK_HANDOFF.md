@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C01: active playback diagnostic copy
+
+Player More now copies the same local report without closing playback, augmented at tap time with the selected render path, format category, callback/texture readiness, registered regions, source size, live position, system media-volume readback and independent player gain. Unknown values stay unknown; no URIs, titles, free-form format strings, exceptions or additional polling. JVM covers known/unknown and system-vs-player volume. Settings report CI 48884498572 passed JVM/Room; emulator/signing skipped. Next verify these paths at exact CI and plan a bounded emulator journey; broader layout/device/cache diagnostics remain. No Batch C APK.
+
 ## 2026-12-11 — Batch C01: local scan diagnostics and copy action
 
 Add a versioned one-tap diagnostic report in Cinema Library Settings. Its in-memory 12-event buffer records only typed scan mode/outcome, monotonic elapsed time and visible entry count from committed rows; raw errors and IDs cannot enter it. Clipboard preview is marked sensitive following the Android ClipDescription API; report is not transmitted or written to disk. Added JVM checks for bounds, unknowns and exception/media redaction. Foreground scan CI 48878335982 passed native/JVM/Room; emulator and signing skipped. Next verify settings and prepare playback copy plus observed renderer/track/system audio metrics. No Batch C APK.

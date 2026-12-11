@@ -31,6 +31,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import android.app.Activity
 import android.media.AudioManager
+import android.os.Build
+import com.mangoloads.player.BuildConfig
+import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
+import com.mangoloads.player.ui.privacy.ScanDiagnostics
+import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,6 +120,7 @@ internal fun LocalPlayerScreen(
     onControlsVisibilityChanged: (Boolean) -> Unit = {},
     openingArtwork: android.net.Uri? = null,
     openingOrigin: PlaybackLaunchOrigin? = null,
+    scanDiagnostics: ScanDiagnostics? = null,
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -726,6 +732,27 @@ internal fun LocalPlayerScreen(
                                         DropdownMenuItem(text = { Text(stringResource(R.string.player_next_episode)) },
                                             onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
                                     }
+                                    if (scanDiagnostics != null) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.diagnostics_copy_title)) },
+                                        onClick = {
+                                            val liveView = livePatches.view.takeIf { useLiveGlass }
+                                            val snapshot = PlaybackDiagnostic(
+                                                renderMode = glassMode,
+                                                format = videoGlassFormat,
+                                                firstFrameRendered = firstFrame,
+                                                liveTextureReady = liveView?.videoFrameAvailable,
+                                                registeredRegions = liveView?.let { livePatches.registeredCount },
+                                                widthPx = videoSize.width,
+                                                heightPx = videoSize.height,
+                                                positionMs = player.currentPosition,
+                                                isPlaying = player.isPlaying,
+                                                systemVolume = mediaVolume?.snapshot(),
+                                                playerGain = player.volume,
+                                            )
+                                            copyDiagnosticReport(context, scanDiagnostics.report(BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot))
+                                            chromeInteractionEpoch++
+                                        },
+                                    )
                                 }
                                 PlayerMenuPage.VIDEO -> {
                                     Text(videoDiagnostic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

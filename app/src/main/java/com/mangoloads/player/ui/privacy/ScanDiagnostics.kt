@@ -21,7 +21,7 @@ internal class ScanDiagnostics {
     }
 
     @Synchronized
-    fun report(versionCode: Int, androidApi: Int): String = buildString {
+    fun report(versionCode: Int, androidApi: Int, playback: PlaybackDiagnostic? = null): String = buildString {
         appendLine("brrPlayer diagnostic report v1")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
         appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
@@ -34,6 +34,7 @@ internal class ScanDiagnostics {
                 ?: "unknown"
             appendLine("  ${event.mode.name}: ${event.outcome.name}; ${event.elapsedMs.coerceAtLeast(0)} ms; visible entries: $visible")
         }
+        playback?.appendTo(this)
     }
 
     private companion object {
