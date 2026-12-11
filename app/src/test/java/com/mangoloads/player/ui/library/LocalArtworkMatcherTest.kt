@@ -85,6 +85,25 @@ class LocalArtworkMatcherTest {
         )
     }
 
+    @Test fun heroCanTryOtherExactlyAssociatedPosterCandidates() {
+        val title = movie("Example Film", 2020, "Example.Film.2020.mkv")
+        val candidates = listOf(image("poster.jpg"), image("Example.Film.2020-poster.png"),
+            image("Example.Film.2020.webp"), image("Example.Film.2020-fanart.jpg"),
+            image("Another.Film-poster.png"), videoCandidate(title.files.single()))
+        assertEquals(listOf("art-Example.Film.2020", "art-Example.Film.2020-poster", "art-poster"),
+            LocalArtworkMatcher.ranked(title, title.files.single(), candidates).map { it.documentId })
+    }
+
+    @Test fun portraitHeroAcceptsTheatricalAndTallPostersButNotLandscapeOrUnknown() {
+        assertEquals(2, heroPosterQuality(1000, 1500))
+        assertEquals(2, heroPosterQuality(1080, 1920))
+        assertEquals(1, heroPosterQuality(240, 360))
+        assertEquals(0, heroPosterQuality(1920, 1080))
+        assertEquals(0, heroPosterQuality(480, 480))
+        assertEquals(0, heroPosterQuality(-1, -1))
+        assertEquals(0, heroPosterQuality(0, 1000))
+    }
+
     private fun movie(title: String, year: Int, name: String) = LocalTitle(
         key = "movie", title = title, year = year, isSeries = false, files = listOf(video(name)),
     )

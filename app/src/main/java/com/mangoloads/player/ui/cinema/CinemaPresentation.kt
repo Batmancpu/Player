@@ -218,18 +218,14 @@ internal fun FeaturedPager(
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
-            val artwork = rememberCatalogueArtwork(tree, title, resolver, wide = true)
+            val artwork = rememberHeroArtwork(tree, title, resolver)
+            var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
-                Box(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
-                    CatalogueArtwork(title, artwork, resolver)
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = .55f),
-                        .33f to Color.Transparent,
-                        .56f to Color.Black.copy(alpha = .12f),
-                        .78f to Color.Black.copy(alpha = .68f),
-                        1f to Color(0xFF1D1D1F),
-                    )))
+                CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
+                    Box(Modifier.matchParentSize().cinemaArtworkRunout(!LocalPlayerAppearance.current.reduceBlur)) {
+                        CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                    }
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 22.dp, vertical = 35.dp)
@@ -238,11 +234,11 @@ internal fun FeaturedPager(
                 ) {
                     CinemaTitleMark(title.title, listing?.logo)
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE5E5E7), textAlign = TextAlign.Center)
+                        style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
                     val media = resume[title.key] ?: title.files.firstOrNull()
                     Button(
                         enabled = media != null,
-                        onClick = { media?.let { onPlayFromControl(it, artwork.filterIsInstance<android.net.Uri>().firstOrNull(), playCoordinates.playbackOrigin()) } },
+                        onClick = { media?.let { onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin()) } },
                         modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it }
                             .glassJelly(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF1D1D1F)),
@@ -281,7 +277,7 @@ internal fun CinemaTitleMark(title: String, logo: String?) {
     var loaded by remember(title, logo) { mutableStateOf(false) }
     val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
     Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
-        if (!loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.displaySmall,
+        if (!loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!logo.isNullOrBlank()) AsyncImage(
             logo, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),

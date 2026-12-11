@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.library
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.CancellationException
@@ -36,7 +37,14 @@ internal object LocalArtworkMatcher {
         video: DiscoveredLocalMedia,
         siblings: List<LocalArtworkCandidate>,
         role: LocalArtworkRole = LocalArtworkRole.POSTER,
-    ): String? {
+    ): String? = ranked(title, video, siblings, role).firstOrNull()?.documentId
+
+    fun ranked(
+        title: LocalTitle,
+        video: DiscoveredLocalMedia,
+        siblings: List<LocalArtworkCandidate>,
+        role: LocalArtworkRole = LocalArtworkRole.POSTER,
+    ): List<LocalArtworkCandidate> {
         val videoStem = normalized(video.displayName)
         val titleStem = normalized(title.title + (title.year?.toString().orEmpty()))
         val videoCount = siblings.count { isVideo(it.displayName, it.mimeType) }
@@ -84,8 +92,9 @@ internal object LocalArtworkMatcher {
                 score to image
             }
             .sortedWith(compareByDescending<Pair<Int, LocalArtworkCandidate>> { it.first }
-                .thenBy { it.second.displayName.lowercase() })
-            .firstOrNull()?.second?.documentId
+                .thenBy { it.second.displayName.lowercase() }
+                .thenBy { it.second.documentId })
+            .map { it.second }.toList()
     }
 
     private fun isImage(candidate: LocalArtworkCandidate): Boolean =
@@ -119,6 +128,8 @@ internal class LocalArtworkResolver private constructor(
     companion object {
         private const val MAX_SIBLING_ENTRIES = 2_048
         private const val MAX_CACHED_DIRECTORIES = 32
+        private const val MAX_HERO_POSTER_PROBES = 8
+        private const val MAX_HERO_POSTER_DIRECTORIES = 4
 
         fun create(context: Context, tree: String): LocalArtworkResolver? = runCatching {
             val uri = Uri.parse(tree)
@@ -166,6 +177,49 @@ internal class LocalArtworkResolver private constructor(
 
     suspend fun findSidecarArtwork(title: LocalTitle, role: LocalArtworkRole): Uri? =
         find(title, role, allowFrame = false)
+
+    // Bounded header-only probes for visible heroes; check orientation again on decode.
+    suspend fun findHeroPosterCandidates(title: LocalTitle): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
+        if (!DocumentsContract.isTreeUri(treeUri) ||
+            resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return@withContext emptyList()
+        val found = ArrayList<LocalHeroPosterCandidate>()
+        val checked = HashSet<String>()
+        val parents = HashSet<String>()
+        for (video in title.files.asSequence().filter { it.kind == LocalMediaKind.VIDEO }.take(16)) {
+            currentCoroutineContext().ensureActive()
+            if (checked.size >= MAX_HERO_POSTER_PROBES) break
+            val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
+            if (parentId !in parents && parents.size >= MAX_HERO_POSTER_DIRECTORIES) continue
+            if (!isGrantedParent(parentId)) continue
+            parents.add(parentId)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+            val adjacent = try {
+                siblings(parentId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                continue
+            }
+            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent)) {
+                currentCoroutineContext().ensureActive()
+                if (checked.size >= MAX_HERO_POSTER_PROBES) break
+                if (!checked.add(candidate.documentId)) continue
+                val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
+                try {
+                    if (!isChild(parent, uri) || !isChild(rootUri, uri)) continue
+                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options); Unit } ?: continue
+                    found.add(LocalHeroPosterCandidate(uri, options.outWidth, options.outHeight))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Continue to another associated candidate.
+                }
+            }
+        }
+        found.sortedWith(compareByDescending<LocalHeroPosterCandidate> { heroPosterQuality(it.width, it.height) }
+            .thenByDescending { minOf(it.width, it.height) })
+    }
 
     private suspend fun find(
         title: LocalTitle,

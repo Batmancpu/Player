@@ -657,16 +657,18 @@ internal fun CinemaLibrary(
                 val ramp = with(density) { (if (tab == CinemaTab.HOME) 120.dp else 72.dp).toPx() }
                 val edgeProgress = {
                     if (browseScroll.firstVisibleItemIndex > 0) 1f
-                    else browseScroll.firstVisibleItemScrollOffset / ramp
+                    else maxOf(if (tab == CinemaTab.HOME && titles.isNotEmpty()) .75f else 0f,
+                        browseScroll.firstVisibleItemScrollOffset / ramp)
                 }
                 if (capture && appearance.progressiveBlur) {
                     CinemaScrollEdge(backdrop, true, edgeProgress, Ink, Modifier.align(Alignment.TopCenter))
                 }
-                CinemaStatusGlyphContrast(edgeProgress, Modifier.align(Alignment.TopCenter))
+                CinemaStatusGlyphContrast(edgeProgress, Modifier.align(Alignment.TopCenter),
+                    maxAlpha = if (tab == CinemaTab.HOME) .20f else .52f)
             }
             if (tab == CinemaTab.HOME && title == null && !settings && !showFiles && titles.isNotEmpty()) {
                 CatalogueHeader("Home", profile, { settings = true }, Modifier.align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .62f), Color.Transparent))))
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .08f), Color.Transparent))))
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
@@ -859,10 +861,42 @@ private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: Loc
     }
 }
 
+/** Tall cinematic artwork is distinct from the landscape Continue Watching role. */
 @Composable
-private fun CinemaArtwork(title: LocalTitle, images: List<Any>, resolver: LocalArtworkResolver?) {
+internal fun rememberHeroArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?): List<Any>? {
+    val listing = rememberStoreListing(tree, title)
+    val local by key(resolver, title.key, title.files) {
+        produceState<List<LocalHeroPosterCandidate>?>(null) {
+            value = resolver?.findHeroPosterCandidates(title).orEmpty()
+        }
+    }
+    return remember(local, listing) {
+        local?.let { candidates ->
+            buildList<Any> {
+                addAll(candidates.filter { it.preferred }.map { it.uri })
+                listing?.poster?.takeIf(String::isNotBlank)?.let(::add)
+                addAll(candidates.filterNot { it.preferred }.map { it.uri })
+            }.distinct()
+        }
+    }
+}
+
+@Composable
+internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?, onResolved: (Uri?) -> Unit) {
+    CinemaArtwork(title, artwork.orEmpty(), resolver, portraitOnly = true, allowFrame = artwork != null, onResolved = onResolved)
+}
+
+@Composable
+private fun CinemaArtwork(
+    title: LocalTitle,
+    images: List<Any>,
+    resolver: LocalArtworkResolver?,
+    portraitOnly: Boolean = false,
+    allowFrame: Boolean = true,
+    onResolved: (Uri?) -> Unit = {},
+) {
     var index by remember(title.key, images) { mutableIntStateOf(0) }
-    val useFrame = index >= images.size
+    val useFrame = allowFrame && index >= images.size
     val frame by key(resolver, title.key, title.files, useFrame) {
         produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
@@ -879,7 +913,20 @@ private fun CinemaArtwork(title: LocalTitle, images: List<Any>, resolver: LocalA
         )
         if (image != null) {
             val attempt = index
+            var accepted by remember(title.key, images, index, image) { mutableStateOf(!portraitOnly || useFrame) }
             AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                alpha = if (accepted) 1f else 0f,
+                onSuccess = { state ->
+                    if (attempt == index) {
+                        val decoded = state.result.image
+                        if (portraitOnly && !useFrame && !isPortraitArtwork(decoded.width, decoded.height)) {
+                            index++
+                        } else {
+                            accepted = true
+                            onResolved(image as? Uri)
+                        }
+                    }
+                },
                 onError = {
                     if (attempt == index && !useFrame) index++
                     if (useFrame) frameFailed = true
@@ -1192,11 +1239,11 @@ private fun TitlePage(
         if (listState.firstVisibleItemIndex > 0) 1f
         else {
             val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
-            if (heroHeight == 0) 0f else (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f
+            if (heroHeight == 0) 0f else maxOf(.75f, (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f)
         }
     }
     if (edgeEnabled) CinemaScrollEdge(backdrop, true, detailEdgeProgress, Ink, Modifier.align(Alignment.TopCenter))
-    if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter))
+    if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter), maxAlpha = .20f)
     }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -1357,10 +1404,11 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    val artwork = rememberCinemaArtwork(tree, title, resolver, wide = true)
+    val artwork = rememberHeroArtwork(tree, title, resolver)
+    var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
-        Box(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
+        CinemaHeroBackground(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:${title.key}")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
                 .cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
@@ -1368,13 +1416,8 @@ private fun DetailHeader(
                     translationY = (state.firstVisibleItemScrollOffset * .20f).coerceAtMost(size.height * .16f)
                 }
             }) {
-                CinemaArtwork(title, artwork, resolver)
+                CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
             }
-            Box(Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to Color.Black.copy(alpha = .42f), .27f to Color.Transparent,
-                    .52f to Color.Black.copy(alpha = .14f), .79f to Color.Black.copy(alpha = .56f),
-                    .91f to Color.Black.copy(alpha = .7f), 1f to Ink),
-            ))
         }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {
@@ -1386,7 +1429,7 @@ private fun DetailHeader(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CinemaTitleMark(title.title, listing?.logo)
-            Text(title.caption(), color = Muted)
+            Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
             Button(
                 onClick = {
                     val origin = controlCoordinates?.takeIf { it.isAttached }?.let { coordinates ->
@@ -1394,7 +1437,7 @@ private fun DetailHeader(
                         val root = generateSequence(coordinates) { it.parentLayoutCoordinates }.last().size
                         PlaybackLaunchOrigin.fromPixels(bounds.left, bounds.top, bounds.right, bounds.bottom, root.width, root.height)
                     }
-                    onPlay(origin, artwork.filterIsInstance<Uri>().firstOrNull())
+                    onPlay(origin, resolvedArtwork)
                 },
                 modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { controlCoordinates = it }.glassJelly(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Ink),
@@ -1405,7 +1448,8 @@ private fun DetailHeader(
             }
             listing?.summary?.takeIf(String::isNotBlank)?.let { summary ->
                 var overflow by remember(title.key, summary) { mutableStateOf(false) }
-                Text(summary, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                Text(summary, color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { overflow = it.hasVisualOverflow })
                 if (overflow) TextButton(onClick = onSynopsis) { Text("More about this title") }
             }

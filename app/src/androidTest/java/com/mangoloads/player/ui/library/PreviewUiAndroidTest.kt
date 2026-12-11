@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import com.mangoloads.player.ui.cinema.CinemaScrollEdge
+import com.mangoloads.player.ui.cinema.cinemaArtworkRunout
 import com.mangoloads.player.ui.glass.searchFieldMaterial
 import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
@@ -327,6 +328,78 @@ class PreviewUiAndroidTest {
             assertTrue("Legacy band must not affect rows outside it: $before / $oldHeight", before <= oldHeight + 1)
             assertTrue("Half band must not affect rows outside it: $after / $newHeight", after <= newHeight + 1)
             assertTrue("Effective changed extent must shrink", after < before)
+        } finally {
+            screenshot?.recycle()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    /** Owned stripes: raw and filtered in one frame; compare source edge energy. */
+    @Test(timeout = 30_000)
+    fun heroRunoutSoftensLowerSourceWithoutBlurringUpperArtwork() {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 33)
+        val activity = launch()
+        val panels = List(2) { AtomicReference<Rect>() }
+        var screenshot: android.graphics.Bitmap? = null
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(false, true).forEachIndexed { index, filtered ->
+                                    Box(Modifier.weight(1f).height(240.dp).onGloballyPositioned { c ->
+                                        val origin = c.localToScreen(Offset.Zero)
+                                        panels[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                    }) {
+                                        Box(Modifier.matchParentSize().cinemaArtworkRunout(filtered).drawBehind {
+                                            val stripe = 6.dp.toPx()
+                                            for (i in 0..(size.width / stripe).toInt()) {
+                                                drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
+                                                    topLeft = Offset(i * stripe, 0f),
+                                                    size = androidx.compose.ui.geometry.Size(stripe, size.height))
+                                            }
+                                        })
+                                        Box(Modifier.align(Alignment.BottomCenter).size(12.dp).background(Color.White))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue("Both synthetic hero bounds must be available",
+                awaitCondition(6_000) { panels.all { it.get() != null } })
+            val bounds = panels.map { checkNotNull(it.get()) }
+            val frame = awaitStableScreenshot(bounds)
+            screenshot = frame
+            captureSyntheticScreenshot("additional-a-hero-runout-paired", settleMs = 0)
+            fun edgeEnergy(rect: Rect, fraction: Float): Float {
+                val y = rect.top + (rect.height() * fraction).toInt()
+                val start = rect.left + rect.width() / 4
+                val end = rect.right - rect.width() / 4
+                var total = 0f
+                for (x in start + 1 until end) {
+                    val a = frame.getPixel(x - 1, y)
+                    val b = frame.getPixel(x, y)
+                    total += kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b))
+                    total += kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b))
+                }
+                return total / (end - start)
+            }
+            val rawTop = edgeEnergy(bounds[0], .20f)
+            val filteredTop = edgeEnergy(bounds[1], .20f)
+            val rawBottom = edgeEnergy(bounds[0], .82f)
+            val filteredBottom = edgeEnergy(bounds[1], .82f)
+            assertTrue("Fixture has genuine edges", rawTop > 0f && rawBottom > 0f)
+            assertTrue("Upper artwork stays sharp", kotlin.math.abs(filteredTop - rawTop) <= rawTop * .25f)
+            assertTrue("Lower artwork is optically softened", filteredBottom < rawBottom * .85f)
+            for (rect in bounds) {
+                assertEquals("Separate foreground stays crisp", android.graphics.Color.WHITE,
+                    frame.getPixel(rect.centerX(), rect.bottom - 2))
+            }
         } finally {
             screenshot?.recycle()
             instrumentation.runOnMainSync { activity.finish() }
