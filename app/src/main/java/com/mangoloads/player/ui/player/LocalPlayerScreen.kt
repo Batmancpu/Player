@@ -141,7 +141,6 @@ internal fun LocalPlayerScreen(
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
     var hasAudioTracks by remember(target.uri) { mutableStateOf(false) }
     var availableTracks by remember(target.uri) { mutableStateOf(Tracks.EMPTY) }
-    var playbackSpeed by remember(target.uri) { mutableFloatStateOf(1f) }
     var controlsVisible by remember(target.uri) { mutableStateOf(true) }
     var menu by remember(target.uri) { mutableStateOf<PlayerMenuPage?>(null) }
     val playerMenuExpanded = menu != null
@@ -206,6 +205,13 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    val transport = remember(player, target.sessionId) {
+        PlaybackController(Media3PlaybackBackend(
+            PlaybackIdentity(target.sessionId, target.documentId, target.displayTitle),
+            player, playbackEngine::release,
+        ))
+    }
+    var transportState by remember(transport) { mutableStateOf(checkNotNull(transport.snapshot())) }
     var boostRestore by remember(player) { mutableStateOf<PlaybackParameters?>(null) }
     fun releaseBoost() {
         val previous = boostRestore ?: return
@@ -278,8 +284,8 @@ internal fun LocalPlayerScreen(
                     !locked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controlsVisible = true
                 playingChanged(value)
             }
-            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                playbackSpeed = playbackParameters.speed
+            override fun onEvents(player: Player, events: Player.Events) {
+                transport.snapshot()?.let { transportState = it }
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 videoSize = size
@@ -306,6 +312,7 @@ internal fun LocalPlayerScreen(
         player.addListener(listener)
         // prepare() may have delivered tracks before this listener attached.
         listener.onTracksChanged(player.currentTracks)
+        transport.snapshot()?.let { transportState = it }
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             player.playWhenReady = savedPlayIntent
@@ -315,7 +322,7 @@ internal fun LocalPlayerScreen(
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
             livePatches.view?.close()
-            playbackEngine.release()
+            transport.release()
         }
     }
     LaunchedEffect(player, retryDirectVideo, useLiveGlass) {
@@ -375,17 +382,17 @@ internal fun LocalPlayerScreen(
         }
     }
     val videoInputEnabled = !locked && !playerMenuExpanded && !error
-    val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled)
+    val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled && transportState.capabilities.speed)
     val configuration = LocalConfiguration.current
     val orientation = configuration.orientation
     val seekBackLabel = stringResource(R.string.player_seek_back)
     val seekForwardLabel = stringResource(R.string.player_seek_forward)
-    fun jump(delta: Long) {
-        val end = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: Long.MAX_VALUE
-        player.seekTo((player.currentPosition + delta).coerceIn(0L, end))
+    fun jump(delta: Long): Boolean {
+        if (!transport.seekRelative(delta)) return false
         gestureLabel = if (delta < 0L) "−10 s" else "+10 s"
         gestureEpoch++
         chromeInteractionEpoch++
+        return true
     }
     fun backInMenu() {
         menu = when (menu) {
@@ -418,6 +425,9 @@ internal fun LocalPlayerScreen(
         }
     }
     BackHandler(locked) { locked = false; controlsVisible = true; chromeInteractionEpoch++ }
+    val audioTitle = stringResource(R.string.player_audio_tracks)
+    val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
+    val menuLabels = stringResource(R.string.player_caption_appearance)
     CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides Color.White,
         LocalLiquidGlassEnabled provides glassEnabled,
@@ -426,163 +436,370 @@ internal fun LocalPlayerScreen(
         LocalReduceDynamicBlur provides appearance.reduceBlur,
         LocalPlayerAppearance provides appearance,
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (useLiveGlass) {
-                AndroidView(
-                    factory = { LiveVideoGlassView(it, player) { liveGlassFailed = true } },
-                    update = { surface ->
-                        if (livePatches.view !== surface) livePatches.view = surface
-                        surface.updateVideo(
-                            videoSize, resizeMode, (playerChromeVisible || locked) && !error,
-                            blur = 14.dp.value * appearance.blurScale * appearance[GlassAdjustment.BLUR] *
-                                context.resources.displayMetrics.density,
-                            saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
-                            rim = appearance[GlassAdjustment.RIM] * .26f,
-                            lens = 22f * context.resources.displayMetrics.density *
-                                appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
-                            edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
-                        )
-                    },
-                    onRelease = { surface ->
-                        if (livePatches.view === surface) livePatches.view = null
-                        surface.close()
-                    },
-                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                )
-            }
-            key(useLiveGlass) {
-                AndroidView(
-                    factory = { viewContext ->
-                        val view = if (useLiveGlass) {
-                            LayoutInflater.from(viewContext).inflate(R.layout.player_overlay_view, null) as PlayerView
-                        } else PlayerView(viewContext)
-                        view.player = player
-                        view.setUseController(false)
-                        view
-                    },
-                    onRelease = { it.player = null },
-                    update = {
-                        it.player = player
-                        it.keepScreenOn = isPlaying
-                        it.setResizeMode(resizeMode)
-                        it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
-                            val customStyle = captionStyle != "System"
-                            setApplyEmbeddedStyles(!customStyle)
-                            setApplyEmbeddedFontSizes(false)
-                            if (customStyle) {
-                                val black = android.graphics.Color.BLACK
-                                val transparent = android.graphics.Color.TRANSPARENT
-                                val outline = captionStyle == "Outline"
-                                setStyle(CaptionStyleCompat(android.graphics.Color.WHITE,
-                                    if (outline) transparent else black, transparent,
-                                    if (outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
-                                    black, null))
-                            } else setUserDefaultStyle()
-                            setFractionalTextSize(captionTextSize, true)
-                            val inWideFit = resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT &&
-                                videoSize.width > 0 && videoSize.height > 0 && width > 0 && height > 0
-                            val pictureFraction = if (inWideFit) {
-                                (width.toFloat() / height / (videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height))
-                                    .coerceIn(0f, 1f)
-                            } else 1f
-                            val letterbox = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
-                            setBottomPaddingFraction((captionBottomPadding + letterbox).coerceAtMost(.48f))
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                )
-            }
-            AnimatedVisibility(
-                visible = keepOpeningArtwork(firstFrame && entryComplete, error, playbackState == Player.STATE_ENDED),
-                modifier = Modifier.matchParentSize(),
-                enter = androidx.compose.animation.EnterTransition.None,
-                exit = fadeOut(tween(if (reduceMotion) 0 else 180)),
-            ) {
-                Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    PlaybackArtworkLayer(target.displayTitle, openingArtwork, openingOrigin.takeUnless { reduceMotion }, { entryProgress.value })
+        UniversalPlaybackPresentation(
+            transport = transport,
+            state = transportState,
+            chrome = PlaybackChromeState(playerChromeVisible, locked, playerMenuExpanded, reduceMotion, error),
+            controlPatches = controlPatches,
+            onClose = ::closePlayer,
+            onOpenOptions = { openPlayerMenu(PlayerMenuPage.MORE) },
+            onOpenAudio = if (transportState.capabilities.trackSelection && configuration.screenWidthDp >= 660 &&
+                availableTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.sumOf { it.length } > 1) {
+                { openPlayerMenu(PlayerMenuPage.AUDIO) }
+            } else null,
+            onOpenSpeed = { openPlayerMenu(PlayerMenuPage.SPEED) },
+            onLock = { releaseBoost(); locked = true; controlsVisible = false; gestureLabel = null },
+            onUnlock = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
+            onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
+            onInteraction = { chromeInteractionEpoch++ },
+            videoContent = {
+                if (useLiveGlass) {
+                    AndroidView(
+                        factory = { LiveVideoGlassView(it, player) { liveGlassFailed = true } },
+                        update = { surface ->
+                            if (livePatches.view !== surface) livePatches.view = surface
+                            surface.updateVideo(
+                                videoSize, resizeMode, (playerChromeVisible || locked) && !error,
+                                blur = 14.dp.value * appearance.blurScale * appearance[GlassAdjustment.BLUR] *
+                                    context.resources.displayMetrics.density,
+                                saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
+                                rim = appearance[GlassAdjustment.RIM] * .26f,
+                                lens = 22f * context.resources.displayMetrics.density *
+                                    appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
+                                edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
+                            )
+                        },
+                        onRelease = { surface ->
+                            if (livePatches.view === surface) livePatches.view = null
+                            surface.close()
+                        },
+                        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                    )
                 }
-            }
-            if (videoInputEnabled) Box(
-                Modifier.fillMaxSize()
-                    .pointerInput(player, orientation, touchExploration) {
-                        if (touchExploration) return@pointerInput
-                        detectTapGestures(
-                            onPress = {
-                                surfacePressed = true
-                                try {
-                                    tryAwaitRelease()
-                                } finally {
-                                    releaseBoost()
-                                    surfacePressed = false
-                                    chromeInteractionEpoch++
-                                }
-                            },
-                            onTap = { controlsVisible = !controlsVisible; chromeInteractionEpoch++ },
-                            onDoubleTap = { jump(if (it.x < size.width / 2f) -10_000L else 10_000L) },
-                            onLongPress = {
-                                if (canBoost) {
-                                    boostRestore = player.playbackParameters
-                                    player.setPlaybackParameters(PlaybackParameters(2f, player.playbackParameters.pitch))
-                                    gestureLabel = "2×"
-                                    gestureEpoch++
-                                }
-                            },
-                        )
+                key(useLiveGlass) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            val view = if (useLiveGlass) {
+                                LayoutInflater.from(viewContext).inflate(R.layout.player_overlay_view, null) as PlayerView
+                            } else PlayerView(viewContext)
+                            view.player = player
+                            view.setUseController(false)
+                            view
+                        },
+                        onRelease = { it.player = null },
+                        update = {
+                            it.player = player
+                            it.keepScreenOn = isPlaying
+                            it.setResizeMode(resizeMode)
+                            it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
+                                val customStyle = captionStyle != "System"
+                                setApplyEmbeddedStyles(!customStyle)
+                                setApplyEmbeddedFontSizes(false)
+                                if (customStyle) {
+                                    val black = android.graphics.Color.BLACK
+                                    val transparent = android.graphics.Color.TRANSPARENT
+                                    val outline = captionStyle == "Outline"
+                                    setStyle(CaptionStyleCompat(android.graphics.Color.WHITE,
+                                        if (outline) transparent else black, transparent,
+                                        if (outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
+                                        black, null))
+                                } else setUserDefaultStyle()
+                                setFractionalTextSize(captionTextSize, true)
+                                val inWideFit = resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT &&
+                                    videoSize.width > 0 && videoSize.height > 0 && width > 0 && height > 0
+                                val pictureFraction = if (inWideFit) {
+                                    (width.toFloat() / height / (videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height))
+                                        .coerceIn(0f, 1f)
+                                } else 1f
+                                val letterbox = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
+                                setBottomPaddingFraction((captionBottomPadding + letterbox).coerceAtMost(.48f))
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = keepOpeningArtwork(firstFrame && entryComplete, error, playbackState == Player.STATE_ENDED),
+                    modifier = Modifier.matchParentSize(),
+                    enter = androidx.compose.animation.EnterTransition.None,
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 180)),
+                ) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        PlaybackArtworkLayer(target.displayTitle, openingArtwork, openingOrigin.takeUnless { reduceMotion }, { entryProgress.value })
                     }
-                    .pointerInput(window, player, orientation, touchExploration) {
-                        if (touchExploration) return@pointerInput
-                        var zone = 0
-                        var value = 0f
-                        detectVerticalDragGestures(
-                            onDragStart = { start ->
-                                zone = when {
-                                    start.x < size.width * .25f && window != null -> -1
-                                    start.x > size.width * .75f -> 1
-                                    else -> 0
-                                }
-                                value = if (zone == 1) player.volume else window?.attributes?.screenBrightness
-                                    ?.takeIf { it >= 0f } ?: .5f
-                                if (zone != 0) surfacePressed = true
-                            },
-                            onDragEnd = { surfacePressed = false; chromeInteractionEpoch++ },
-                            onDragCancel = { surfacePressed = false; chromeInteractionEpoch++ },
-                            onVerticalDrag = { change, amount ->
-                                if (zone != 0) {
-                                    change.consume()
-                                    value = (value - amount / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    if (zone == 1) player.volume = value
-                                    else if (window != null) window.attributes = window.attributes.apply {
-                                        screenBrightness = value.coerceAtLeast(.02f)
+                }
+                if (videoInputEnabled) Box(
+                    Modifier.fillMaxSize()
+                        .pointerInput(player, orientation, touchExploration) {
+                            if (touchExploration) return@pointerInput
+                            detectTapGestures(
+                                onPress = {
+                                    surfacePressed = true
+                                    try {
+                                        tryAwaitRelease()
+                                    } finally {
+                                        releaseBoost()
+                                        surfacePressed = false
+                                        chromeInteractionEpoch++
                                     }
-                                    gestureLabel = (if (zone == 1) "Volume" else "Brightness") + " ${(value * 100).toInt()}%"
-                                    gestureEpoch++
+                                },
+                                onTap = { controlsVisible = !controlsVisible; chromeInteractionEpoch++ },
+                                onDoubleTap = { jump(if (it.x < size.width / 2f) -10_000L else 10_000L) },
+                                onLongPress = {
+                                    if (canBoost) {
+                                        boostRestore = player.playbackParameters
+                                        player.setPlaybackParameters(PlaybackParameters(2f, player.playbackParameters.pitch))
+                                        gestureLabel = "2×"
+                                        gestureEpoch++
+                                    }
+                                },
+                            )
+                        }
+                        .pointerInput(window, player, orientation, touchExploration) {
+                            if (touchExploration) return@pointerInput
+                            var zone = 0
+                            var value = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { start ->
+                                    zone = when {
+                                        start.x < size.width * .25f && window != null -> -1
+                                        start.x > size.width * .75f -> 1
+                                        else -> 0
+                                    }
+                                    value = if (zone == 1) player.volume else window?.attributes?.screenBrightness
+                                        ?.takeIf { it >= 0f } ?: .5f
+                                    if (zone != 0) surfacePressed = true
+                                },
+                                onDragEnd = { surfacePressed = false; chromeInteractionEpoch++ },
+                                onDragCancel = { surfacePressed = false; chromeInteractionEpoch++ },
+                                onVerticalDrag = { change, amount ->
+                                    if (zone != 0) {
+                                        change.consume()
+                                        value = (value - amount / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        if (zone == 1) player.volume = value
+                                        else if (window != null) window.attributes = window.attributes.apply {
+                                            screenBrightness = value.coerceAtLeast(.02f)
+                                        }
+                                        gestureLabel = (if (zone == 1) "Volume" else "Brightness") + " ${(value * 100).toInt()}%"
+                                        gestureEpoch++
+                                    }
+                                },
+                            )
+                        }
+                        .semantics {
+                            contentDescription = videoSurfaceDescription
+                            onClick(videoSurfaceDescription) { controlsVisible = !controlsVisible; chromeInteractionEpoch++; true }
+                            customActions = if (transportState.capabilities.seek) listOf(
+                                CustomAccessibilityAction(seekBackLabel) { jump(-10_000L) },
+                                CustomAccessibilityAction(seekForwardLabel) { jump(10_000L) },
+                            ) else emptyList()
+                        },
+                )
+                gestureLabel?.takeUnless { locked }?.let { label ->
+                    Text(label, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 66.dp).background(Color.Black.copy(alpha = .72f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White)
+                }
+            },
+            errorContent = {
+                if (error) {
+                    Surface(Modifier.align(Alignment.Center).padding(24.dp), shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.player_unavailable), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.player_error_detail))
+                            if (decoderRetryAvailable) {
+                                Button(onClick = {
+                                    val mode = if (softwareDecoderForced) DecoderMode.AUTO else DecoderMode.FFMPEG
+                                    softwareDecoderForced = mode == DecoderMode.FFMPEG
+                                    try {
+                                        playbackEngine.decoderManager.selectAudioDecoder(mode)
+                                        playbackEngine.decoderManager.selectVideoDecoder(mode)
+                                        player.seekTo(player.currentPosition.coerceAtLeast(0L))
+                                        player.prepare()
+                                        player.playWhenReady = true
+                                        error = false
+                                        chromeInteractionEpoch++
+                                    } catch (_: RuntimeException) {
+                                        error = true
+                                    }
+                                }) {
+                                    Text(stringResource(
+                                        if (softwareDecoderForced) R.string.player_retry_device_decoder
+                                        else R.string.player_retry_software_decoder,
+                                    ))
                                 }
-                            },
-                        )
+                            }
+                            Button(onClick = ::closePlayer) { Text(stringResource(R.string.player_back)) }
+                        }
                     }
-                    .semantics {
-                        contentDescription = videoSurfaceDescription
-                        onClick(videoSurfaceDescription) { controlsVisible = !controlsVisible; chromeInteractionEpoch++; true }
-                        customActions = listOf(
-                            CustomAccessibilityAction(seekBackLabel) { jump(-10_000L); true },
-                            CustomAccessibilityAction(seekForwardLabel) { jump(10_000L); true },
-                        )
-                    },
-            )
-            gestureLabel?.takeUnless { locked }?.let { label ->
-                Text(label, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 66.dp).background(Color.Black.copy(alpha = .72f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White)
-            }
+                }
+            },
+            menuContent = {
+                menu?.let { page ->
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        val menuTop = if (page == PlayerMenuPage.SPEED) 4.dp else 54.dp
+                        val menuBottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp
+                        val maxMenuHeight = (maxHeight - menuTop - menuBottom).coerceAtLeast(48.dp)
+                        Box(Modifier.matchParentSize().clickable(indication = null,
+                            interactionSource = remember { MutableInteractionSource() }) {
+                            menu = null
+                            chromeInteractionEpoch++
+                        })
+                        Column(
+                            Modifier.align(if (page == PlayerMenuPage.SPEED) Alignment.BottomEnd else Alignment.TopEnd)
+                                .padding(top = menuTop, end = 14.dp, bottom = menuBottom)
+                                .widthIn(max = 300.dp).heightIn(max = maxMenuHeight)
+                                .glassJelly(trackChildDrag = true)
+                                .then(if (reduceMotion) Modifier else Modifier.animateContentSize())
+                                .videoControlGlass(controlPatches, RoundedCornerShape(24.dp), Color.White.copy(alpha = .12f))
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
+                                    IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to playback options", tint = Color.White) }
+                                }
+                                Text(when (page) {
+                                    PlayerMenuPage.MORE -> "Playback options"
+                                    PlayerMenuPage.SPEED -> "Speed"
+                                    PlayerMenuPage.VIDEO -> "Video"
+                                    PlayerMenuPage.AUDIO -> audioTitle
+                                    PlayerMenuPage.SUBTITLES -> subtitleTitle
+                                    PlayerMenuPage.CAPTIONS -> menuLabels
+                                }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
+                            }
+                            when (page) {
+                                PlayerMenuPage.MORE -> {
+                                    if (hasAudioTracks && transportState.capabilities.trackSelection) DropdownMenuItem(text = { Text(audioTitle) }, onClick = { menu = PlayerMenuPage.AUDIO })
+                                    DropdownMenuItem(text = { Text(subtitleTitle) }, onClick = { menu = PlayerMenuPage.SUBTITLES })
+                                    DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
+                                    target.previousEpisodeDocumentId?.let { doc ->
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.player_previous_episode)) },
+                                            onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
+                                    }
+                                    target.nextEpisodeDocumentId?.let { doc ->
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.player_next_episode)) },
+                                            onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
+                                    }
+                                }
+                                PlayerMenuPage.VIDEO -> {
+                                    for ((label, mode) in listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                                        "Crop to fill" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                                        "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL)) {
+                                        DropdownMenuItem(text = { Text(if (mode == resizeMode) "✓  $label" else label) },
+                                            onClick = { resizeMode = mode; menu = null; chromeInteractionEpoch++ })
+                                    }
+                                    DropdownMenuItem(text = {
+                                        Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
+                                    }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
+                                    if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
+                                }
+                                PlayerMenuPage.SPEED -> {
+                                    Text("Playback speed", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                    for (speed in PLAYER_SPEED_OPTIONS) DropdownMenuItem(
+                                        text = { Text((if (transportState.speed == speed) "✓  " else "") + formatPlayerSpeed(speed)) },
+                                        enabled = transportState.capabilities.speed,
+                                        onClick = {
+                                            if (transport.setSpeed(speed)) {
+                                                menu = null
+                                                chromeInteractionEpoch++
+                                            }
+                                        },
+                                    )
+                                }
+                                PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES -> PlayerTrackSelectionSheet(
+                                    player = player,
+                                    tracks = availableTracks,
+                                    trackType = if (page == PlayerMenuPage.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
+                                    onDismiss = { menu = null; chromeInteractionEpoch++ },
+                                    onSelectionApplied = { availableTracks = player.currentTracks },
+                                    inline = true,
+                                    subtitleActions = {
+                                        DropdownMenuItem(text = { Text(menuLabels) }, onClick = { menu = PlayerMenuPage.CAPTIONS })
+                                        DropdownMenuItem(text = { Text("Import subtitle") },
+                                            onClick = { importSubtitle.launch(arrayOf("*/*")) })
+                                        if (importedSubtitle != null) DropdownMenuItem(text = { Text("Remove imported subtitle") }, onClick = {
+                                            removePlayerSubtitle(context, target)
+                                            reloadSubtitles(null)
+                                            subtitleImportMessage = "Imported subtitle removed."
+                                        })
+                                        DropdownMenuItem(text = { Text("Open subtitle website") }, onClick = {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.opensubtitles.com/en")))
+                                            } catch (_: android.content.ActivityNotFoundException) {
+                                                subtitleImportMessage = "A browser is needed to download subtitles."
+                                            }
+                                        })
+                                        subtitleImportMessage?.let { Text(it) }
+                                    },
+                                )
+                                PlayerMenuPage.CAPTIONS -> PlayerCaptionSettingsSheet(
+                                    textSize = captionTextSize,
+                                    bottomPadding = captionBottomPadding,
+                                    onTextSizeChange = { captionTextSize = it },
+                                    onTextSizeChangeFinished = uiSettings::setCaptionTextSize,
+                                    onBottomPaddingChange = { captionBottomPadding = it },
+                                    onBottomPaddingChangeFinished = uiSettings::setCaptionBottomPadding,
+                                    subtitleDelayMs = captionDelayMs,
+                                    onSubtitleDelayChange = { captionDelayMs = it },
+                                    onSubtitleDelayChangeFinished = { delayMs ->
+                                        val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
+                                        captionDelayMs = normalizedDelayMs
+                                        uiSettings.setCaptionDelayMs(normalizedDelayMs)
+                                        player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
+                                        chromeInteractionEpoch++
+                                    },
+                                    onDismiss = ::backInMenu,
+                                    inline = true,
+                                    style = captionStyle,
+                                    onStyleChange = { captionStyle = it; uiSettings.setCaptionStyle(it) },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** The one application-owned playback presentation. Source adapters provide a
+ * video/gesture layer and specialized menu/error contents, not another chrome.
+ * Platform-owned surfaces must keep their required controls unobscured. */
+@Composable
+internal fun UniversalPlaybackPresentation(
+    transport: PlaybackController,
+    state: PlaybackSnapshot,
+    chrome: PlaybackChromeState,
+    controlPatches: VideoGlassPatches?,
+    onClose: () -> Unit,
+    onOpenOptions: () -> Unit,
+    onOpenAudio: (() -> Unit)?,
+    onOpenSpeed: () -> Unit,
+    onLock: () -> Unit,
+    onUnlock: () -> Unit,
+    onScrubbingChanged: (Boolean) -> Unit,
+    onInteraction: () -> Unit,
+    videoContent: @Composable BoxScope.() -> Unit,
+    errorContent: @Composable BoxScope.() -> Unit = {},
+    menuContent: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        videoContent()
+        if (state.capabilities.customControls) {
+            val locked = chrome.locked
+            val playerChromeVisible = chrome.visible
+            val playerMenuExpanded = chrome.menuExpanded
+            val reduceMotion = chrome.reduceMotion
+            val error = chrome.error
             if (locked) IconButton(
-                onClick = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
+                onClick = onUnlock,
                 modifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(14.dp).size(48.dp).videoControlGlass(controlPatches, CircleShape)
                     .semantics { contentDescription = "Unlock playback" },
             ) { PlayerGlyphIcon(PlayerGlyph.UNLOCK, null, tint = Color.White) }
             val audioTitle = stringResource(R.string.player_audio_tracks)
-            val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
-            val menuLabels = stringResource(R.string.player_caption_appearance)
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
@@ -594,39 +811,37 @@ internal fun LocalPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PlayerBackButton(
-                        onClick = ::closePlayer,
+                        onClick = onClose,
                         patches = controlPatches,
                     )
-                    Text(target.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    Text(state.identity.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                         style = MaterialTheme.typography.titleSmall.copy(
                             shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
                         ))
                     Box {
                         IconButton(
-                            onClick = { openPlayerMenu(PlayerMenuPage.MORE) },
+                            onClick = onOpenOptions,
                             modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)
                                 .semantics { contentDescription = "Playback options" },
                         ) { PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White) }
                     }
                 }
             }
-            AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !playerMenuExpanded, modifier = Modifier.align(Alignment.Center),
+            AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !playerMenuExpanded && state.capabilities.playPause,
+                modifier = Modifier.align(Alignment.Center),
                 enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(180), initialScale = .94f),
                 exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(140)) + scaleOut(tween(140), targetScale = .97f)) {
-                val ended = playbackState == Player.STATE_ENDED
-                val active = playRequested && !ended
+                val ended = state.readiness == PlaybackReadiness.ENDED
+                val active = state.playRequested && !ended
                 val playLabel = stringResource(when {
                     ended -> R.string.player_replay
                     active -> R.string.player_pause
                     else -> R.string.player_play
                 })
                 IconButton(
-                    onClick = {
-                        if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0L); player.play() }
-                        else if (player.playWhenReady) player.pause() else player.play()
-                        chromeInteractionEpoch++
-                    },
+                    onClick = { if (transport.toggle()) onInteraction() },
+                    enabled = !ended || state.capabilities.seek,
                     modifier = Modifier.size(56.dp).glassJelly()
                         .videoControlGlass(controlPatches, CircleShape, tint = Color.White.copy(alpha = .24f), prominent = true)
                         .semantics { contentDescription = playLabel },
@@ -651,222 +866,80 @@ internal fun LocalPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
-                        onClick = { releaseBoost(); locked = true; controlsVisible = false; gestureLabel = null },
+                        onClick = onLock,
                         modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
                             .semantics { contentDescription = "Lock playback" },
                     ) { PlayerGlyphIcon(PlayerGlyph.LOCK, null, tint = Color.White) }
-                    if (configuration.screenWidthDp >= 660 &&
-                        availableTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.sumOf { it.length } > 1) {
+                    if (onOpenAudio != null) {
                         IconButton(
-                            onClick = { openPlayerMenu(PlayerMenuPage.AUDIO) },
+                            onClick = onOpenAudio,
                             modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
                                 .semantics { contentDescription = audioTitle },
                         ) { PlayerGlyphIcon(PlayerGlyph.AUDIO, null, tint = Color.White) }
                     }
                     PlayerTransportControls(
                         modifier = Modifier.weight(1f),
-                        player = player,
+                        transport = transport,
+                        state = state,
                         controlsVisible = playerChromeVisible,
                         patches = controlPatches,
-                        onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
+                        onScrubbingChanged = onScrubbingChanged,
                     )
-                    TextButton(
-                        onClick = { openPlayerMenu(PlayerMenuPage.SPEED) },
+                    if (state.capabilities.speed) TextButton(
+                        onClick = onOpenSpeed,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).glassJelly()
                             .videoControlGlass(controlPatches, CircleShape).semantics { contentDescription = "Playback speed" },
-                    ) { Text(formatPlayerSpeed(playbackSpeed), color = Color.White) }
+                    ) { Text(formatPlayerSpeed(state.speed), color = Color.White) }
                 }
             }
-            if (!error && playRequested && playbackState == Player.STATE_BUFFERING) {
+            if (!error && state.playRequested && state.readiness == PlaybackReadiness.BUFFERING) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center).offset(y = 54.dp).size(22.dp),
                     color = Color.White,
                 )
             }
-            if (error) {
-                Surface(Modifier.align(Alignment.Center).padding(24.dp), shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.player_unavailable), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.player_error_detail))
-                        if (decoderRetryAvailable) {
-                            Button(onClick = {
-                                val mode = if (softwareDecoderForced) DecoderMode.AUTO else DecoderMode.FFMPEG
-                                softwareDecoderForced = mode == DecoderMode.FFMPEG
-                                try {
-                                    playbackEngine.decoderManager.selectAudioDecoder(mode)
-                                    playbackEngine.decoderManager.selectVideoDecoder(mode)
-                                    player.seekTo(player.currentPosition.coerceAtLeast(0L))
-                                    player.prepare()
-                                    player.playWhenReady = true
-                                    error = false
-                                    chromeInteractionEpoch++
-                                } catch (_: RuntimeException) {
-                                    error = true
-                                }
-                            }) {
-                                Text(stringResource(
-                                    if (softwareDecoderForced) R.string.player_retry_device_decoder
-                                    else R.string.player_retry_software_decoder,
-                                ))
-                            }
-                        }
-                        Button(onClick = ::closePlayer) { Text(stringResource(R.string.player_back)) }
-                    }
-                }
-            }
-            menu?.let { page ->
-                BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    val menuTop = if (page == PlayerMenuPage.SPEED) 4.dp else 54.dp
-                    val menuBottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp
-                    val maxMenuHeight = (maxHeight - menuTop - menuBottom).coerceAtLeast(48.dp)
-                    Box(Modifier.matchParentSize().clickable(indication = null,
-                        interactionSource = remember { MutableInteractionSource() }) {
-                        menu = null
-                        chromeInteractionEpoch++
-                    })
-                    Column(
-                        Modifier.align(if (page == PlayerMenuPage.SPEED) Alignment.BottomEnd else Alignment.TopEnd)
-                            .padding(top = menuTop, end = 14.dp, bottom = menuBottom)
-                            .widthIn(max = 300.dp).heightIn(max = maxMenuHeight)
-                            .glassJelly(trackChildDrag = true)
-                            .then(if (reduceMotion) Modifier else Modifier.animateContentSize())
-                            .videoControlGlass(controlPatches, RoundedCornerShape(24.dp), Color.White.copy(alpha = .12f))
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
-                                IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to playback options", tint = Color.White) }
-                            }
-                            Text(when (page) {
-                                PlayerMenuPage.MORE -> "Playback options"
-                                PlayerMenuPage.SPEED -> "Speed"
-                                PlayerMenuPage.VIDEO -> "Video"
-                                PlayerMenuPage.AUDIO -> audioTitle
-                                PlayerMenuPage.SUBTITLES -> subtitleTitle
-                                PlayerMenuPage.CAPTIONS -> menuLabels
-                            }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                            IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
-                        }
-                        when (page) {
-                            PlayerMenuPage.MORE -> {
-                                if (hasAudioTracks) DropdownMenuItem(text = { Text(audioTitle) }, onClick = { menu = PlayerMenuPage.AUDIO })
-                                DropdownMenuItem(text = { Text(subtitleTitle) }, onClick = { menu = PlayerMenuPage.SUBTITLES })
-                                DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
-                                target.previousEpisodeDocumentId?.let { doc ->
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.player_previous_episode)) },
-                                        onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
-                                }
-                                target.nextEpisodeDocumentId?.let { doc ->
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.player_next_episode)) },
-                                        onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
-                                }
-                            }
-                            PlayerMenuPage.VIDEO -> {
-                                for ((label, mode) in listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
-                                    "Crop to fill" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                                    "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL)) {
-                                    DropdownMenuItem(text = { Text(if (mode == resizeMode) "✓  $label" else label) },
-                                        onClick = { resizeMode = mode; menu = null; chromeInteractionEpoch++ })
-                                }
-                                DropdownMenuItem(text = {
-                                    Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
-                                }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
-                                if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
-                            }
-                            PlayerMenuPage.SPEED -> {
-                                Text("Playback speed", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                                for (speed in PLAYER_SPEED_OPTIONS) DropdownMenuItem(
-                                    text = { Text((if (playbackSpeed == speed) "✓  " else "") + formatPlayerSpeed(speed)) },
-                                    onClick = {
-                                        player.setPlaybackParameters(PlaybackParameters(speed, player.playbackParameters.pitch))
-                                        menu = null
-                                        chromeInteractionEpoch++
-                                    },
-                                )
-                            }
-                            PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES -> PlayerTrackSelectionSheet(
-                                player = player,
-                                tracks = availableTracks,
-                                trackType = if (page == PlayerMenuPage.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
-                                onDismiss = { menu = null; chromeInteractionEpoch++ },
-                                onSelectionApplied = { availableTracks = player.currentTracks },
-                                inline = true,
-                                subtitleActions = {
-                                    DropdownMenuItem(text = { Text(menuLabels) }, onClick = { menu = PlayerMenuPage.CAPTIONS })
-                                    DropdownMenuItem(text = { Text("Import subtitle") },
-                                        onClick = { importSubtitle.launch(arrayOf("*/*")) })
-                                    if (importedSubtitle != null) DropdownMenuItem(text = { Text("Remove imported subtitle") }, onClick = {
-                                        removePlayerSubtitle(context, target)
-                                        reloadSubtitles(null)
-                                        subtitleImportMessage = "Imported subtitle removed."
-                                    })
-                                    DropdownMenuItem(text = { Text("Open subtitle website") }, onClick = {
-                                        try {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.opensubtitles.com/en")))
-                                        } catch (_: android.content.ActivityNotFoundException) {
-                                            subtitleImportMessage = "A browser is needed to download subtitles."
-                                        }
-                                    })
-                                    subtitleImportMessage?.let { Text(it) }
-                                },
-                            )
-                            PlayerMenuPage.CAPTIONS -> PlayerCaptionSettingsSheet(
-                                textSize = captionTextSize,
-                                bottomPadding = captionBottomPadding,
-                                onTextSizeChange = { captionTextSize = it },
-                                onTextSizeChangeFinished = uiSettings::setCaptionTextSize,
-                                onBottomPaddingChange = { captionBottomPadding = it },
-                                onBottomPaddingChangeFinished = uiSettings::setCaptionBottomPadding,
-                                subtitleDelayMs = captionDelayMs,
-                                onSubtitleDelayChange = { captionDelayMs = it },
-                                onSubtitleDelayChangeFinished = { delayMs ->
-                                    val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
-                                    captionDelayMs = normalizedDelayMs
-                                    uiSettings.setCaptionDelayMs(normalizedDelayMs)
-                                    player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
-                                    chromeInteractionEpoch++
-                                },
-                                onDismiss = ::backInMenu,
-                                inline = true,
-                                style = captionStyle,
-                                onStyleChange = { captionStyle = it; uiSettings.setCaptionStyle(it) },
-                            )
-                        }
-                    }
-                }
-            }
+            errorContent()
+            menuContent()
         }
     }
 }
+
+internal data class PlaybackChromeState(
+    val visible: Boolean,
+    val locked: Boolean,
+    val menuExpanded: Boolean,
+    val reduceMotion: Boolean,
+    val error: Boolean,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerTransportControls(
     modifier: Modifier,
-    player: Player,
+    transport: PlaybackController,
+    state: PlaybackSnapshot,
     controlsVisible: Boolean,
     patches: VideoGlassPatches?,
     onScrubbingChanged: (Boolean) -> Unit,
 ) {
-    var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
-    var durationMs by remember(player) {
-        mutableLongStateOf(player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
-    }
-    var scrubPositionMs by remember(player) { mutableLongStateOf(positionMs) }
-    var isScrubbing by remember(player) { mutableStateOf(false) }
+    var positionMs by remember(transport) { mutableLongStateOf(state.positionMs) }
+    var durationMs by remember(transport) { mutableLongStateOf(state.durationMs ?: 0L) }
+    var scrubPositionMs by remember(transport) { mutableLongStateOf(positionMs) }
+    var isScrubbing by remember(transport) { mutableStateOf(false) }
     val scrubbingChanged by rememberUpdatedState(onScrubbingChanged)
-    DisposableEffect(player) {
+    DisposableEffect(transport) {
         onDispose { if (isScrubbing) scrubbingChanged(false) }
     }
-    LaunchedEffect(player, controlsVisible, isScrubbing) {
+    LaunchedEffect(transport, controlsVisible, isScrubbing) {
         while (controlsVisible && !isScrubbing) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+            val current = transport.snapshot() ?: break
+            positionMs = current.positionMs
+            durationMs = current.durationMs ?: 0L
             delay(250)
         }
     }
     val duration = durationMs.coerceAtLeast(0L)
+    val seekEnabled = state.capabilities.seek && duration > 0L
     val displayedPositionMs = playbackSliderPositionMs(positionMs, scrubPositionMs, isScrubbing, duration)
     val positionLabel = stringResource(R.string.player_position)
     val positionValue = stringResource(
@@ -874,7 +947,7 @@ private fun PlayerTransportControls(
         formatPlaybackTime(displayedPositionMs),
         formatPlaybackTime(duration),
     )
-    val seekInteractionSource = remember(player) { MutableInteractionSource() }
+    val seekInteractionSource = remember(transport) { MutableInteractionSource() }
     LaunchedEffect(seekInteractionSource) {
         seekInteractionSource.interactions.collect { interaction ->
             if (interaction is androidx.compose.foundation.interaction.DragInteraction.Cancel && isScrubbing) {
@@ -901,23 +974,22 @@ private fun PlayerTransportControls(
             onValueChangeFinished = {
                 if (isScrubbing) {
                     val finalPosition = scrubPositionMs.coerceIn(0L, duration)
-                    player.seekTo(finalPosition)
-                    positionMs = finalPosition
+                    if (transport.seekTo(finalPosition)) positionMs = finalPosition
                     isScrubbing = false
                     onScrubbingChanged(false)
                 }
             },
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-            enabled = duration > 0L,
+            enabled = seekEnabled,
             colors = playerSliderColors(),
             interactionSource = seekInteractionSource,
             track = { sliderState ->
                 PlaybackTimelineTrack(
                     fraction = sliderState.value / duration.coerceAtLeast(1L).toFloat(),
-                    enabled = duration > 0L,
+                    enabled = seekEnabled,
                 )
             },
-            thumb = { PlaybackTimelineThumb(seekInteractionSource, duration > 0L, patches) },
+            thumb = { PlaybackTimelineThumb(seekInteractionSource, seekEnabled, patches) },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                 contentDescription = positionLabel
                 stateDescription = positionValue
