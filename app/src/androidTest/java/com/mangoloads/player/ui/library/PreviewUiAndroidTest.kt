@@ -2988,7 +2988,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 45_000) fun detailsReturnToTheSameScrolledPosterAndShelfPosition() {
+    @Test(timeout = 60_000) fun detailsReturnToTheSameScrolledPosterAndShelfPosition() {
         val activity = launch()
         val files = (1..18).map { index ->
             DiscoveredLocalMedia("nav-$index", "Film $index 2024.mp4", LocalMediaKind.VIDEO)
@@ -3012,10 +3012,35 @@ class PreviewUiAndroidTest {
             assertTrue("The target poster is fully visible above the dock and system bars; " +
                 "bounds=${target?.let { Rect().also(it::getBoundsInScreen) }}, ${activeWindowSummary()}",
                 target?.let(::isInsideVisibleAppBounds) == true)
-            val sourceBounds = Rect().also { checkNotNull(target).getBoundsInScreen(it) }
-            captureSyntheticScreenshot("navigation-poster-source")
-
-            click(checkNotNull(target))
+            // The swipe may reveal the poster before its fling is finished. Freeze the
+            // expectation only after both its bounds and the real parent offset settle.
+            fun parentOffset(): String? = find {
+                it.viewIdResourceName == "cinema-catalogue-MOVIES"
+            }?.stateDescription?.toString()
+            var sourceBounds = Rect()
+            var sourceOffset: String? = null
+            var stableSamples = 0
+            assertTrue("Poster and parent scroll position settle before opening details",
+                awaitCondition(6_000) {
+                    val fresh = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+                    val offset = parentOffset()
+                    if (fresh == null || offset == null || !isInsideVisibleAppBounds(fresh)) {
+                        stableSamples = 0
+                        return@awaitCondition false
+                    }
+                    val bounds = Rect().also(fresh::getBoundsInScreen)
+                    stableSamples = if (bounds == sourceBounds && offset == sourceOffset) stableSamples + 1 else 0
+                    sourceBounds = bounds
+                    sourceOffset = offset
+                    target = fresh
+                    stableSamples >= 6
+                })
+            captureSyntheticScreenshot("navigation-poster-source", settleMs = 0)
+            android.util.Log.i("CinemaUiTest", "Poster return source=$sourceBounds parent=$sourceOffset")
+            val tapped = awaitNode { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
+            assertEquals("Source bounds are still stable at tap", sourceBounds, Rect().also(tapped::getBoundsInScreen))
+            assertEquals("Source parent offset is still stable at tap", sourceOffset, parentOffset())
+            click(tapped)
             captureSyntheticScreenshot("navigation-poster-expanding", settleMs = 90)
             val heroBounds = Rect()
             // The production detail uses a full-width, tall hero, not the legacy landscape artwork.
@@ -3035,12 +3060,23 @@ class PreviewUiAndroidTest {
             assertTrue("Back restores the scrolled Movies poster", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } != null
             })
-            assertTrue("The shared return transition settles onto the saved parent coordinates", awaitCondition(4_000) {
+            var actualReturn = Rect()
+            var actualOffset: String? = null
+            var returnSamples = 0
+            val returnedToSource = awaitCondition(6_000) {
                 val poster = find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } ?: return@awaitCondition false
-                val bounds = Rect().also(poster::getBoundsInScreen)
-                bounds.top in (sourceBounds.top - 12)..(sourceBounds.top + 12) &&
-                    bounds.left in (sourceBounds.left - 12)..(sourceBounds.left + 12)
-            })
+                actualReturn = Rect().also(poster::getBoundsInScreen)
+                actualOffset = parentOffset()
+                val matches = actualReturn.top in (sourceBounds.top - 12)..(sourceBounds.top + 12) &&
+                    actualReturn.left in (sourceBounds.left - 12)..(sourceBounds.left + 12) &&
+                    actualOffset == sourceOffset
+                returnSamples = if (matches) returnSamples + 1 else 0
+                returnSamples >= 3
+            }
+            if (!returnedToSource) captureSyntheticScreenshot("navigation-poster-return-failed", settleMs = 0)
+            android.util.Log.i("CinemaUiTest", "Poster return expected=$sourceBounds/$sourceOffset actual=$actualReturn/$actualOffset")
+            assertTrue("The shared return transition settles onto the saved parent coordinates; " +
+                "expected=$sourceBounds/$sourceOffset actual=$actualReturn/$actualOffset; ${activeWindowSummary()}", returnedToSource)
             val returned = awaitNode { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
             val returnedBounds = Rect().also(returned::getBoundsInScreen)
             assertTrue("The original selected poster remains visible after returning", isInsideVisibleAppBounds(returned))
