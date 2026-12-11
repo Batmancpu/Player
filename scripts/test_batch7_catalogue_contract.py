@@ -23,6 +23,8 @@ class Batch7CatalogueContractTest(unittest.TestCase):
         c = (ROOT / "java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text()
         self.assertIn("displayed.chunked(catalogueLayout.gridColumns)", c)
         self.assertIn("!filtering && displayed.isEmpty()", c)
+        self.assertIn("if (tab == CinemaTab.SEARCH && genre != null) results.filter", c)
+        self.assertIn('resolver, onOpen = onRelated)', c)
         self.assertIn("onBrowse = { chooseTab(CinemaTab.MOVIES) }", c)
         self.assertIn("onBrowse = { chooseTab(CinemaTab.SHOWS) }", c)
 

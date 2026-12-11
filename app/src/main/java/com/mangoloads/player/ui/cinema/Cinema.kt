@@ -470,8 +470,9 @@ internal fun CinemaLibrary(
                                     val recent = remember(allRecent) { allRecent.take(12) }
                                     val featuredResume = remember(allRecent) { allRecent.associate { it.title.key to it.media } }
                                     val catalogueLayout = rememberCatalogueLayout()
-                                    val displayed = remember(results, genre, catalogueGenres) {
-                                        genre?.let { category -> results.filter { catalogueGenres[it.key]?.contains(category) == true } } ?: results
+                                    val displayed = remember(results, tab, genre, catalogueGenres) {
+                                        if (tab == CinemaTab.SEARCH && genre != null) results.filter { catalogueGenres[it.key]?.contains(genre) == true }
+                                        else results
                                     }
                                     val overscroll = rememberArtworkOverscroll(home && appearance.artworkMotion && !reduceMotion)
                                     var showInitialProgress by remember { mutableStateOf(false) }
@@ -565,7 +566,7 @@ internal fun CinemaLibrary(
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Text(
                                                     if (tab == CinemaTab.SEARCH && query.isNotBlank()) "No matches for “$query”"
-                                                    else if (genre != null) "No titles in ${genre.orEmpty()}."
+                                                    else if (tab == CinemaTab.SEARCH && genre != null) "No titles in ${genre.orEmpty()}."
                                                     else if (titles.isEmpty()) "No videos found in this library."
                                                     else "No titles in this view.",
                                                     color = Muted, style = MaterialTheme.typography.bodyLarge,
@@ -1108,7 +1109,7 @@ private fun TitlePage(
                 if (trailerError) Text("No app can open YouTube.", color = Muted)
             }
         }
-        if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onRelated) }
+        if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
         val credits = listing?.credits.orEmpty()
         if (credits.isNotEmpty()) item(key = "cast") {
             Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
