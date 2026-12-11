@@ -527,27 +527,48 @@ jobs:
           # Use the supported alternate backend for every UI shard.
           gpu=swangle
           echo "Emulator GPU backend: $gpu"
-          (
-            set +e
-            "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -feature -Vulkan
-            rc=$?
-            echo "Emulator process exit: $rc" >> "$RUNNER_TEMP/player-emulator-exit.log"
-            exit "$rc"
-          ) > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
-          emulator_pid=$!
-          timeout 180 adb wait-for-device
-          for attempt in $(seq 1 60); do
-            if ! kill -0 "$emulator_pid" 2>/dev/null; then
-              echo "Emulator exited before Android became ready" >&2
-              break
+          # A cold Pixel Launcher can report boot_completed before it has a
+          # focused window (#514 ANR at 10:31:04, tests began at 10:31:42).
+          # Retry only a rejected pre-test boot, never a failed test.
+          for boot_attempt in 1 2; do
+            echo "UI boot attempt $boot_attempt"
+            (
+              set +e
+              "$ANDROID_HOME/emulator/emulator" -avd player-test -no-window -no-audio -no-snapshot -no-boot-anim -wipe-data -gpu "$gpu" -feature -Vulkan
+              rc=$?
+              echo "Emulator process exit: $rc" >> "$RUNNER_TEMP/player-emulator-exit.log"
+              exit "$rc"
+            ) > "$RUNNER_TEMP/player-emulator.log" 2>&1 &
+            emulator_pid=$!
+            boot_ready=false
+            if timeout 180 adb wait-for-device; then
+              for attempt in $(seq 1 60); do
+                if ! kill -0 "$emulator_pid" 2>/dev/null; then
+                  echo "Emulator exited before Android became ready" >&2
+                  break
+                fi
+                if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && timeout 10 adb shell pm path android >/dev/null 2>&1; then
+                  boot_ready=true
+                  break
+                fi
+                sleep 3
+              done
             fi
-            if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && timeout 10 adb shell pm path android >/dev/null 2>&1; then
-              timeout 15 adb shell input keyevent 82
+            if [[ "$boot_ready" == true ]] && timeout 120 python3 scripts/wait_for_android_ui.py 2>&1 | tee -a "$RUNNER_TEMP/player-ui-readiness.log"; then
               exit 0
             fi
-            sleep 3
+            echo "Rejected UI boot $boot_attempt before any instrumentation" | tee -a "$RUNNER_TEMP/player-ui-readiness.log"
+            timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-boot-attempt-$boot_attempt-anr.log" || true
+            timeout 15 adb shell dumpsys activity lastanr > "$RUNNER_TEMP/player-boot-attempt-$boot_attempt-last-anr.log" || true
+            timeout 15 adb shell dumpsys window > "$RUNNER_TEMP/player-boot-attempt-$boot_attempt-window.log" || true
+            # Never start a second device until the old emulator has exited.
+            timeout 15 adb emu kill || true
+            timeout 40 bash -c 'while kill -0 "$1" 2>/dev/null; do sleep 1; done' _ "$emulator_pid"
+            wait "$emulator_pid" || true
+            cp "$RUNNER_TEMP/player-emulator.log" "$RUNNER_TEMP/player-boot-attempt-$boot_attempt-emulator.log"
+            timeout 20 bash -c 'while adb devices | grep -q "^emulator-"; do sleep 1; done'
           done
-          cat "$RUNNER_TEMP/player-emulator.log"
+          echo "No healthy Android UI boot; instrumentation was not executed" >&2
           exit 1
       - name: Run Room and cursor integration tests
         env:
@@ -655,6 +676,8 @@ jobs:
             ${{ runner.temp }}/player-host-emulator-dmesg.log
             ${{ runner.temp }}/player-host-samples.log
             ${{ runner.temp }}/player-emulator-exit.log
+            ${{ runner.temp }}/player-ui-readiness.log
+            ${{ runner.temp }}/player-boot-attempt-*.log
             ${{ runner.temp }}/player-host-crash-summary.log
             ${{ runner.temp }}/player-screens/
           if-no-files-found: warn

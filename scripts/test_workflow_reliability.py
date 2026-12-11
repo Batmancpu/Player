@@ -47,6 +47,20 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn('player-emulator-exit.log', instrumentation)
         self.assertIn('player-host-crash-summary.log', instrumentation)
 
+    def test_ui_boot_requires_focus_and_only_retries_before_tests(self):
+        boot = CI.split("Start synthetic Android 15 test device", 1)[1].split("Run Room and cursor integration tests", 1)[0]
+        self.assertIn("for boot_attempt in 1 2", boot)
+        self.assertIn("-wipe-data", boot)
+        self.assertIn("scripts/wait_for_android_ui.py", boot)
+        self.assertNotIn("input keyevent", boot)
+        self.assertIn("adb emu kill", boot)
+        self.assertIn('wait "$emulator_pid"', boot)
+        self.assertIn("player-boot-attempt-$boot_attempt-anr.log", boot)
+        self.assertIn("No healthy Android UI boot; instrumentation was not executed", boot)
+        self.assertNotIn("connectedDebugAndroidTest", boot)
+        self.assertIn("player-ui-readiness.log", CI)
+        self.assertIn("player-boot-attempt-*.log", CI)
+
     def test_instrumentation_collects_system_anr_evidence_without_suppressing_failures(self):
         self.assertIn("logcat -b events -d -s am_anr", CI)
         self.assertIn("dumpsys activity lastanr", CI)
