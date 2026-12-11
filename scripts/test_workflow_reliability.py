@@ -42,7 +42,8 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn('OfflinePlaybackAndroidTest,$HOME_DOCK_TEST', instrumentation)
         self.assertIn('len(cases) == 1', instrumentation)
         self.assertIn('player-host-samples.log', instrumentation)
-        self.assertIn('if [[ "${{ matrix.shard }}" == "3" ]]; then gpu=swangle; fi', instrumentation)
+        self.assertIn('gpu=swangle', instrumentation)
+        self.assertNotIn('gpu=swiftshader', instrumentation)
         self.assertIn('player-emulator-exit.log', instrumentation)
         self.assertIn('player-host-crash-summary.log', instrumentation)
 

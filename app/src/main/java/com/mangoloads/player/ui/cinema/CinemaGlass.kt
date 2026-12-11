@@ -19,10 +19,10 @@ internal fun Modifier.cinemaGlass(
     source: Backdrop,
     enabled: Boolean,
     shape: CornerBasedShape = RoundedCornerShape(50),
-    tint: Color = Color(0x29101016),
+    tint: Color = Color.White.copy(alpha = .12f),
 ): Modifier {
     if (!enabled || !isGlassSupported() || LocalReduceDynamicBlur.current) {
         return background(Color(0xFF29292C), shape).border(.5.dp, Color(0x33FFFFFF), shape)
     }
-    return liquidSurface(shape, source, tint, exported = LocalGlassExport.current)
+    return liquidSurface(shape, source, tint, exported = LocalGlassExport.current, foregroundContrast = .65f)
 }

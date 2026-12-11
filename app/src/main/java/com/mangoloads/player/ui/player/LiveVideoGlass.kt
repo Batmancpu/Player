@@ -374,6 +374,10 @@ private val fragmentSource = """
                  sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.16;
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);
+        // Preserve dark and mid-tone decoded colors. Only compress bright material
+        // under white controls; the unpatched video and letterbox remain unchanged.
+        float shoulder = smoothstep(0.55, 1.0, luminance);
+        base *= mix(1.0, 0.52 / max(luminance, 0.001), shoulder);
         float directionalLight = max(0.0, dot(direction, vec2(-0.35, 0.94)));
         float rim = smoothstep(-2.8, 0.0, distance) * directionalLight * material.z;
         vec3 reflected = sampleVideo(refracted - direction * optics.y * 0.24);

@@ -163,7 +163,7 @@ internal fun LiquidMenu(
                     }
                 }
                 .then(panelModifier?.invoke() ?: if (glass) {
-                    Modifier.liquidSurface(shape, source ?: LocalAppBackdrop.current, Color(0xA01A1A20))
+                    Modifier.liquidSurface(shape, source ?: LocalAppBackdrop.current, Color.White.copy(alpha = .12f), foregroundContrast = .45f)
                 } else Modifier.background(Color(0xFF252529), shape))
                 .verticalScroll(scroll)
                 .padding(vertical = 8.dp),

@@ -37,11 +37,11 @@ private val edgeFalloff = Brush.verticalGradient(
 )
 
 @Composable
-internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier) {
+internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f) {
     val density = LocalDensity.current
     val statusHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val strength = LocalPlayerAppearance.current[GlassAdjustment.BLUR]
-    val band = modifier.fillMaxWidth().height(statusHeight + 34.dp)
+    val band = modifier.fillMaxWidth().height(progressiveEdgeExtentDp(statusHeight.value, extentFraction).dp)
     if (enabled && strength > 0f) {
         // Record only the top strip. Blend it into the sharp page over the runout.
         Canvas(
@@ -69,6 +69,17 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
                 1f to Color.Transparent,
             ))
         }
+    }
+}
+
+/** Contrast is confined to the actual system status inset, not part of either lens. */
+@Composable
+internal fun CinemaStatusGlyphContrast(opacity: () -> Float, modifier: Modifier = Modifier) {
+    val statusHeight = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+    Canvas(modifier.fillMaxWidth().height(statusHeight)) {
+        val alpha = opacity().coerceIn(0f, 1f) * .52f
+        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = alpha),
+            .65f to Color.Black.copy(alpha = alpha), 1f to Color.Transparent))
     }
 }
 

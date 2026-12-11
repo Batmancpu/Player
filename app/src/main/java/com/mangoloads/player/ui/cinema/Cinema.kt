@@ -602,11 +602,16 @@ internal fun CinemaLibrary(
                     }
                 }
             }
-            if (title == null && !ime && !settings && !showFiles && capture && appearance.progressiveBlur) {
-                CinemaScrollEdge(backdrop, true, {
+            if (title == null && !ime && !settings && !showFiles) {
+                val ramp = with(density) { (if (tab == CinemaTab.HOME) 120.dp else 72.dp).toPx() }
+                val edgeProgress = {
                     if (browseScroll.firstVisibleItemIndex > 0) 1f
-                    else browseScroll.firstVisibleItemScrollOffset / (if (tab == CinemaTab.HOME) 120f else 72f)
-                }, Ink, Modifier.align(Alignment.TopCenter))
+                    else browseScroll.firstVisibleItemScrollOffset / ramp
+                }
+                if (capture && appearance.progressiveBlur) {
+                    CinemaScrollEdge(backdrop, true, edgeProgress, Ink, Modifier.align(Alignment.TopCenter))
+                }
+                CinemaStatusGlyphContrast(edgeProgress, Modifier.align(Alignment.TopCenter))
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
@@ -913,17 +918,16 @@ private fun TitlePage(
     }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
-    val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur
-    val edgeSource = rememberLayerBackdrop()
+    val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur && !detailIme
     val preview by produceState<Uri?>(null, resolver, title.key, playFile) {
         value = null
         value = resolver?.findVideoFrame(title.copy(files = listOf(playFile)))
     }
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
-            .then(if (edgeEnabled) Modifier.layerBackdrop(edgeSource) else Modifier)
+            .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
             .background(Ink)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
@@ -1096,15 +1100,16 @@ private fun TitlePage(
             }
         }
     }
-    if (edgeEnabled) CinemaScrollEdge(edgeSource, true, {
+    val detailEdgeProgress = {
         if (listState.firstVisibleItemIndex > 0) 1f
         else {
             val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
             if (heroHeight == 0) 0f else (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f
         }
-    }, Ink, Modifier.align(Alignment.TopCenter))
     }
-    val pinned by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    if (edgeEnabled) CinemaScrollEdge(backdrop, true, detailEdgeProgress, Ink, Modifier.align(Alignment.TopCenter))
+    if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter))
+    }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1113,9 +1118,7 @@ private fun TitlePage(
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
             PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
         }
-        if (pinned) Text(title.title, Modifier.weight(1f).padding(horizontal = 14.dp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-        else Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
         Box {
             IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                 .semantics { contentDescription = "More" }) {

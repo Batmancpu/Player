@@ -124,6 +124,7 @@ internal fun Modifier.liquidSurface(
     refract: Boolean = true,
     exported: LayerBackdrop? = null,
     dockMaterial: Boolean = false,
+    foregroundContrast: Float = 1f,
 ): Modifier {
     val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
     val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
@@ -151,7 +152,7 @@ internal fun Modifier.liquidSurface(
                 // Keep the white/cyan dock foreground readable on bright artwork.
                 // A single spatial color transform preserves local hue/detail without
                 // an opaque global overlay or any CPU sampling of the scene.
-                val contrast = if (dockMaterial) .46f else 1f
+                val contrast = if (dockMaterial) .46f else foregroundContrast.coerceIn(0f, 1f)
                 colorControls(
                     brightness = -(1f - contrast) * .5f,
                     contrast = contrast,
@@ -202,11 +203,16 @@ internal fun Modifier.searchFieldMaterial(
         effects = {
             val progress = floating().coerceIn(0f, 1f)
             if (progress > 0f) {
-                colorControls(saturation = 1f + .12f * progress)
+                val contrast = 1f - .28f * progress
+                colorControls(
+                    brightness = -(1f - contrast) * .5f,
+                    contrast = contrast,
+                    saturation = 1f + (appearance.saturation * appearance[GlassAdjustment.SATURATION] - 1f) * progress,
+                )
                 if (blurScale > 0f) blur(9.dp.toPx() * blurScale * progress)
                 if (width > 0f && refraction > 0f) lens(
-                    refractionHeight = (10.dp.toPx() * width * progress).coerceAtMost(size.minDimension * .2f),
-                    refractionAmount = 8.dp.toPx() * refraction * progress,
+                    refractionHeight = (14.dp.toPx() * width * progress).coerceAtMost(size.minDimension * .3f),
+                    refractionAmount = 14.dp.toPx() * refraction * progress,
                     depthEffect = appearance.depth,
                 )
             }
@@ -223,7 +229,7 @@ internal fun Modifier.searchFieldMaterial(
         onDrawSurface = {
             drawRect(androidx.compose.ui.graphics.lerp(
                 fallbackColor,
-                Color.White.copy(alpha = .17f),
+                Color.White.copy(alpha = .10f),
                 floating().coerceIn(0f, 1f),
             ))
         },

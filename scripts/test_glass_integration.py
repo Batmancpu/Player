@@ -5,6 +5,24 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class GlassIntegrationTest(unittest.TestCase):
+    def test_batch4_separates_top_edge_search_and_video_materials(self):
+        root = ROOT / "app/src/main/java/com/mangoloads/player/ui"
+        edge = (root / "cinema/CinemaScrollEdge.kt").read_text()
+        geometry = (root / "cinema/CinemaEdgeGeometry.kt").read_text()
+        cinema = (root / "cinema/Cinema.kt").read_text()
+        player = (root / "player/LocalPlayerScreen.kt").read_text()
+        video = (root / "player/LiveVideoGlass.kt").read_text()
+        self.assertIn("extentFraction: Float = .5f", edge)
+        self.assertIn("maxOf(statusInsetDp, (statusInsetDp + 34f) * extentFraction)", geometry)
+        self.assertIn("CinemaStatusGlyphContrast", cinema)
+        self.assertNotIn("layerBackdrop(edgeSource)", cinema)
+        self.assertNotIn("0x4028282E", player)
+        self.assertNotIn("0x4015151B", player)
+        self.assertNotIn("0x6518181C", player)
+        self.assertIn("smoothstep(0.55, 1.0, luminance)", video)
+        self.assertIn("sampleVideo(p)", video)
+        self.assertIn("current.visible && visiblePatches.isNotEmpty()", video)
+
     def test_haze_path_is_removed_and_one_renderer_is_used(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text()
         sources = "\n".join(p.read_text() for p in (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass").rglob("*.kt"))

@@ -522,11 +522,10 @@ jobs:
           set -euo pipefail
           echo no | avdmanager create avd --force --name player-test --package "system-images;android-35;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
-          gpu=swiftshader
-          # The Home journey repeatedly crashes the host QEMU process on the
-          # legacy GLES translator, even on a fresh runner with available RAM.
-          # ANGLE/SwiftShader is an alternate supported software GLES backend.
-          if [[ "${{ matrix.shard }}" == "3" ]]; then gpu=swangle; fi
+          # ANGLE/SwiftShader passed the formerly crashing Home journey in #506.
+          # The legacy translator also corrupted color buffers in shard 0.
+          # Use the supported alternate backend for every UI shard.
+          gpu=swangle
           echo "Emulator GPU backend: $gpu"
           (
             set +e

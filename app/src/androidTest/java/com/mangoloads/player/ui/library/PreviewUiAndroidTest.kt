@@ -23,6 +23,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
+import com.mangoloads.player.ui.cinema.CinemaScrollEdge
+import com.mangoloads.player.ui.glass.searchFieldMaterial
 import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
@@ -200,6 +204,158 @@ class PreviewUiAndroidTest {
             click(text("Play"))
             assertTrue(awaitCondition(2_000) { activations.get() == 2 })
         } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 25_000)
+    fun progressiveTopBlurHalvesRenderedBandWithoutChangingSource() {
+        val activity = launch()
+        val fraction = mutableFloatStateOf(1f)
+        val enabled = mutableStateOf(false)
+        val sourceRect = AtomicReference<Rect>()
+        val bandRect = AtomicReference<Rect>()
+        val snapshots = mutableListOf<android.graphics.Bitmap>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
+                            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(220.dp).height(160.dp)
+                                    .onGloballyPositioned { c ->
+                                        val origin = c.localToScreen(Offset.Zero)
+                                        sourceRect.set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                    }) {
+                                    Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
+                                        val stripe = 4.dp.toPx()
+                                        for (i in 0..(size.height / stripe).toInt()) {
+                                            drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
+                                                topLeft = Offset(0f, i * stripe),
+                                                size = androidx.compose.ui.geometry.Size(size.width, stripe))
+                                        }
+                                    })
+                                    if (enabled.value) CinemaScrollEdge(source, true, { 1f }, Color.Black,
+                                        Modifier.onGloballyPositioned { c ->
+                                            val origin = c.localToScreen(Offset.Zero)
+                                            bandRect.set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                                origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                        }, extentFraction = fraction.floatValue)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue(awaitCondition(4_000) { sourceRect.get() != null })
+            val area = checkNotNull(sourceRect.get())
+            fun shot(name: String): android.graphics.Bitmap {
+                instrumentation.waitForIdleSync()
+                val bitmap = awaitStableScreenshot(listOf(area))
+                snapshots.add(bitmap)
+                captureSyntheticScreenshot(name, settleMs = 0)
+                return bitmap
+            }
+            val raw = shot("batch4-edge-raw")
+            instrumentation.runOnMainSync { enabled.value = true }
+            assertTrue(awaitCondition(4_000) { bandRect.get() != null })
+            val oldHeight = checkNotNull(bandRect.get()).height()
+            val legacy = shot("batch4-edge-legacy")
+            instrumentation.runOnMainSync { fraction.floatValue = .5f }
+            assertTrue(awaitCondition(4_000) { bandRect.get()?.height()?.let { it < oldHeight } == true })
+            val newHeight = checkNotNull(bandRect.get()).height()
+            val current = shot("batch4-edge-half")
+            assertEquals(oldHeight / 2f, newHeight.toFloat(), 1f)
+            fun changedRows(image: android.graphics.Bitmap): Int {
+                var last = 0
+                for (dy in 0 until area.height()) {
+                    val x = area.centerX()
+                    val y = area.top + dy
+                    val a = raw.getPixel(x, y)
+                    val b = image.getPixel(x, y)
+                    val distance = kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) +
+                        kotlin.math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) +
+                        kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b))
+                    if (distance > 24) last = dy + 1
+                }
+                return last
+            }
+            val before = changedRows(legacy)
+            val after = changedRows(current)
+            android.util.Log.i("CinemaUiTest", "Batch4 top blur bounds ${oldHeight}->${newHeight}px; changed rows ${before}->${after}px")
+            assertTrue("Legacy blur must affect actual source pixels: $before", before >= oldHeight / 2)
+            assertTrue("Half band must still blur source pixels: $after", after >= newHeight / 2)
+            assertTrue("Half band must not affect rows outside it: $after / $newHeight", after <= newHeight + 1)
+            assertTrue("Effective changed extent must shrink", after < before)
+        } finally {
+            snapshots.forEach { it.recycle() }
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 25_000)
+    fun floatingSearchMaterialPreservesSpatialHueAndReturnsToRest() {
+        val activity = launch()
+        val floating = mutableFloatStateOf(0f)
+        val bounds = AtomicReference<Rect>()
+        val frames = mutableListOf<android.graphics.Bitmap>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
+                                    drawRect(Color(0xFFFF5020), size = androidx.compose.ui.geometry.Size(size.width / 2f, size.height))
+                                    drawRect(Color(0xFF204CFF), topLeft = Offset(size.width / 2f, 0f),
+                                        size = androidx.compose.ui.geometry.Size(size.width / 2f, size.height))
+                                })
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp)
+                                    .onGloballyPositioned { c ->
+                                        val origin = c.localToScreen(Offset.Zero)
+                                        bounds.set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                    }
+                                    .searchFieldMaterial(CircleShape, source, { floating.floatValue }, Color(0xFF29292C)),
+                                    contentAlignment = Alignment.Center) {
+                                    Text("Search", color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue(awaitCondition(4_000) { bounds.get() != null })
+            val area = checkNotNull(bounds.get())
+            fun shot(name: String): android.graphics.Bitmap {
+                instrumentation.waitForIdleSync()
+                val frame = awaitStableScreenshot(listOf(area))
+                frames.add(frame)
+                captureSyntheticScreenshot(name, settleMs = 0)
+                return frame
+            }
+            val rest = shot("batch4-search-rest")
+            instrumentation.runOnMainSync { floating.floatValue = 1f }
+            val live = shot("batch4-search-live")
+            val leftX = area.left + area.width() / 4
+            val rightX = area.right - area.width() / 4
+            val y = area.centerY()
+            fun redMinusBlue(bitmap: android.graphics.Bitmap, x: Int): Int {
+                val c = bitmap.getPixel(x, y)
+                return android.graphics.Color.red(c) - android.graphics.Color.blue(c)
+            }
+            assertTrue("Floating material retains warm source hue", redMinusBlue(live, leftX) > 30)
+            assertTrue("Floating material retains cool source hue", redMinusBlue(live, rightX) < -30)
+            assertTrue("Resting field is neutral", kotlin.math.abs(redMinusBlue(rest, leftX)) < 20)
+            instrumentation.runOnMainSync { floating.floatValue = 0f }
+            val returned = shot("batch4-search-return")
+            assertEquals(rest.getPixel(leftX, y), returned.getPixel(leftX, y))
+            assertEquals(rest.getPixel(rightX, y), returned.getPixel(rightX, y))
+        } finally {
+            frames.forEach { it.recycle() }
             instrumentation.runOnMainSync { activity.finish() }
         }
     }

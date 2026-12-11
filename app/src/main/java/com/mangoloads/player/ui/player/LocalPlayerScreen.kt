@@ -409,6 +409,7 @@ internal fun LocalPlayerScreen(
     }
     BackHandler(locked) { locked = false; controlsVisible = true; chromeInteractionEpoch++ }
     CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides Color.White,
         LocalLiquidGlassEnabled provides glassEnabled,
         LocalAppBackdrop provides playerBackdrop,
         LocalReduceMotion provides reduceMotion,
@@ -717,7 +718,7 @@ internal fun LocalPlayerScreen(
                             .widthIn(max = 300.dp).heightIn(max = maxMenuHeight)
                             .glassJelly(trackChildDrag = true)
                             .then(if (reduceMotion) Modifier else Modifier.animateContentSize())
-                            .videoControlGlass(controlPatches, RoundedCornerShape(24.dp), Color(0x6518181C))
+                            .videoControlGlass(controlPatches, RoundedCornerShape(24.dp), Color.White.copy(alpha = .12f))
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 4.dp),
                     ) {
@@ -849,7 +850,7 @@ private fun PlayerTransportControls(
     val seekInteractionSource = remember(player) { MutableInteractionSource() }
     Row(
         modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-            .videoControlGlass(patches, tint = Color(0x4015151B))
+            .videoControlGlass(patches)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1062,12 +1063,12 @@ private val PLAYER_SPEED_OPTIONS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 private fun Modifier.videoControlGlass(
     patches: VideoGlassPatches?,
     shape: CornerBasedShape = RoundedCornerShape(50),
-    tint: Color = Color(0x4028282E),
+    tint: Color = Color.White.copy(alpha = .16f),
     prominent: Boolean = false,
 ): Modifier {
     val appearance = LocalPlayerAppearance.current
     val fill = if (patches == null) Color(0xE0252529) else tint.copy(
-        alpha = (tint.alpha * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .60f),
+        alpha = (tint.alpha * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .24f),
     )
     return videoGlassPatch(patches, shape, prominent).background(fill, shape)
         .border(.65.dp, Color.White.copy(alpha = (.19f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .4f)), shape)
