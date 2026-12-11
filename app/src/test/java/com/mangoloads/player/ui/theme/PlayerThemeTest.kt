@@ -39,6 +39,17 @@ class PlayerThemeTest {
         assertNotEquals(PlayerPalette.surfaceElevated, PlayerPalette.surfacePressed)
     }
 
+    @Test fun everySharedTypeStyleDefinesFamilyAndMetrics() {
+        val t = PlayerTypography
+        val styles = listOf(t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium,
+            t.headlineSmall, t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall,
+            t.labelLarge, t.labelMedium, t.labelSmall)
+        assertTrue(styles.all { it.fontFamily == androidx.compose.ui.text.font.FontFamily.SansSerif })
+        assertTrue(styles.all { it.fontSize.value > 0f && it.lineHeight.value >= it.fontSize.value && it.letterSpacing.value.isFinite() })
+        assertTrue(t.displaySmall.fontSize.value > t.titleLarge.fontSize.value)
+        assertTrue(t.headlineSmall.fontSize.value > t.bodyLarge.fontSize.value)
+    }
+
     private fun contrastRatio(foreground: Color, background: Color): Float {
         val first = foreground.luminance()
         val second = background.luminance()

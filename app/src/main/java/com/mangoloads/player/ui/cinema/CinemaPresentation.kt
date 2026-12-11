@@ -24,6 +24,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import com.mangoloads.player.ui.icons.PlayerGlyph
+import com.mangoloads.player.ui.icons.PlayerGlyphIcon
+import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -164,6 +173,30 @@ internal fun ProfileSettings(profile: CinemaProfile) {
 }
 
 @Composable
+internal fun rememberCatalogueLayout(): CatalogueLayout {
+    val configuration = LocalConfiguration.current
+    val fontScale = LocalDensity.current.fontScale
+    return remember(configuration.screenWidthDp, configuration.screenHeightDp, fontScale) {
+        CatalogueLayout.resolve(configuration.screenWidthDp, configuration.screenHeightDp, fontScale)
+    }
+}
+
+internal fun LayoutCoordinates?.playbackOrigin(): PlaybackLaunchOrigin? = this?.takeIf { it.isAttached }?.let { coordinates ->
+    val bounds = coordinates.boundsInRoot()
+    val root = generateSequence(coordinates) { it.parentLayoutCoordinates }.last().size
+    PlaybackLaunchOrigin.fromPixels(bounds.left, bounds.top, bounds.right, bounds.bottom, root.width, root.height)
+}
+
+@Composable
+internal fun CatalogueHeader(label: String, profile: CinemaProfile, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.displaySmall,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ProfileButton(profile, onSettings)
+    }
+}
+
+@Composable
 internal fun FeaturedPager(
     tree: String,
     titles: List<LocalTitle>,
@@ -174,43 +207,54 @@ internal fun FeaturedPager(
     onOpen: (LocalTitle) -> Unit,
     resume: Map<String, DiscoveredLocalMedia>,
     onPlay: (DiscoveredLocalMedia) -> Unit,
+    onPlayFromControl: (DiscoveredLocalMedia, android.net.Uri?, PlaybackLaunchOrigin?) -> Unit = { media, _, _ -> onPlay(media) },
+    showHeader: Boolean = true,
 ) {
+    if (titles.isEmpty()) return
     val state = rememberPagerState { titles.size }
-    val height = (LocalConfiguration.current.screenHeightDp * .76f).dp.coerceIn(340.dp, 700.dp)
+    val height = rememberCatalogueLayout().heroHeightDp.dp
     val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     Box(bounds.reserveArtworkPull(pull).fillMaxWidth()) {
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
+            val artwork = rememberCatalogueArtwork(tree, title, resolver, wide = true)
+            var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
                 Box(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
-                    CinemaArt(tree, title, resolver, wide = true)
+                    CatalogueArtwork(title, artwork, resolver)
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = .55f),
                         .33f to Color.Transparent,
-                        .58f to Color.Black.copy(alpha = .1f),
+                        .56f to Color.Black.copy(alpha = .12f),
+                        .78f to Color.Black.copy(alpha = .68f),
                         1f to Color(0xFF1D1D1F),
                     )))
                 }
                 Column(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 35.dp)
+                    Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 22.dp, vertical = 35.dp)
                         .graphicsLayer { translationY = pull() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     CinemaTitleMark(title.title, listing?.logo)
-                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "))
+                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE5E5E7), textAlign = TextAlign.Center)
+                    val media = resume[title.key] ?: title.files.firstOrNull()
                     Button(
-                        onClick = { (resume[title.key] ?: title.files.firstOrNull())?.let(onPlay) },
-                        modifier = Modifier.glassJelly().lightweightLiquidGlass(CircleShape, Color(0xFF2B2B2D)),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-                    ) { Text(if (resume.containsKey(title.key)) "Resume" else "Play") }
+                        enabled = media != null,
+                        onClick = { media?.let { onPlayFromControl(it, artwork.filterIsInstance<android.net.Uri>().firstOrNull(), playCoordinates.playbackOrigin()) } },
+                        modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it }
+                            .glassJelly(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF1D1D1F)),
+                    ) {
+                        PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (resume.containsKey(title.key)) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Home", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall)
-            ProfileButton(profile, onSettings)
-        }
+        if (showHeader) CatalogueHeader("Home", profile, onSettings)
         if (titles.size > 1) Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).semantics {
                 contentDescription = "Spotlight page ${state.currentPage + 1} of ${state.pageCount}"
@@ -234,13 +278,15 @@ internal fun FeaturedPager(
 
 @Composable
 internal fun CinemaTitleMark(title: String, logo: String?) {
-    var loaded by remember(logo) { mutableStateOf(false) }
-    Box(contentAlignment = Alignment.Center) {
+    var loaded by remember(title, logo) { mutableStateOf(false) }
+    val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
+    Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
+        if (!loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!logo.isNullOrBlank()) AsyncImage(
-            logo, if (loaded) title else null, Modifier.fillMaxWidth(.72f).height(68.dp),
-            contentScale = ContentScale.Fit, onSuccess = { loaded = true },
+            logo, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
+            contentScale = ContentScale.Fit, onSuccess = { loaded = true }, onError = { loaded = false },
         )
-        if (!loaded) Text(title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -254,19 +300,21 @@ internal fun BrowseGenres(
 ) {
     val representatives = remember(titles, genres) { browseGenreCovers(titles, genres) }
     if (representatives.isEmpty()) return
-    val columns = if (LocalDensity.current.fontScale > 1.3f || LocalConfiguration.current.screenWidthDp < 350) 2 else 3
+    val columns = rememberCatalogueLayout().genreColumns
     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Browse", style = MaterialTheme.typography.titleLarge)
+        Text("Browse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         representatives.entries.sortedBy { it.key }.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (genre, title) ->
-                    Box(Modifier.weight(1f).aspectRatio(.76f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(genre) }) {
+                    Box(Modifier.weight(1f).aspectRatio(.76f).clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Browse $genre") { onSelect(genre) }) {
                         if (title != null) CinemaArt(tree, title, resolver, wide = false)
                         else Box(Modifier.matchParentSize().background(
                             Brush.verticalGradient(listOf(Color(0xFF34363C), Color(0xFF222327))),
                         ))
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f)))))
-                        Text(genre, Modifier.align(Alignment.BottomStart).padding(7.dp), style = MaterialTheme.typography.titleSmall)
+                        Text(genre, Modifier.align(Alignment.BottomStart).padding(10.dp), style = MaterialTheme.typography.titleSmall,
+                            color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

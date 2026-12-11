@@ -5,6 +5,14 @@ internal data class PlayerUpdate(val versionCode: Int, val date: String?, val ch
 // Published tags verified against consecutive release source comparisons.
 // Keep previous entries; only add confirmed published tags to this list.
 internal val publishedPlayerUpdates = listOf(
+    PlayerUpdate(520, "2026-12-11", listOf(
+        "Kept opening artwork visible until video renders, including with reduced motion.",
+        "Refined player-control animations and scrub interruption handling.",
+        "Added offline release-specific update history in Settings.",
+        "Added source-linked Play/Resume reveal and return, with saved catalogue navigation edges.",
+        "Checkpointed before Back or episode changes and validated live audio/subtitle choices.",
+        "Protected restored Search scroll and active-title artwork; added centered, dismissible sheet headers."
+    )),
     PlayerUpdate(517, "2026-12-11", listOf(
         "Preserved exact poster navigation edges when returning from related titles.",
         "Made emulator and device checks optional; retained JVM verification and permanent signing."
@@ -40,12 +48,10 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
     val previous = publishedPlayerUpdates.filter { it.versionCode <= installedCode }
     return if (installedCode > publishedPlayerUpdates.first().versionCode) {
         listOf(PlayerUpdate(installedCode, null, listOf(
-            "Kept opening artwork visible until video renders, including with reduced motion.",
-            "Refined player-control animations and scrub interruption handling.",
-            "Added offline release-specific update history in Settings.",
-            "Added source-linked Play/Resume reveal and return, with saved catalogue navigation edges.",
-            "Checkpointed before Back or episode changes and validated live audio/subtitle choices.",
-            "Protected restored Search scroll and active-title artwork; added centered, dismissible sheet headers."
+            "Completed the shared cinematic type scale and refined Home header, spotlight artwork and Play/Resume controls.",
+            "Added responsive catalogue grids, shelf spacing and meaningful Movies/TV Shows browse actions.",
+            "Improved Continue Watching accuracy, episode labels and artwork-linked playback entry.",
+            "Refined Search history, genre tiles, filter clearing and empty results; added consistent close and chevron symbols."
         ))) + previous
     } else previous
 }

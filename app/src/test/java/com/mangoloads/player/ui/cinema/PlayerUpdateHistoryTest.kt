@@ -13,10 +13,13 @@ class PlayerUpdateHistoryTest {
     }
 
     @Test fun newerBuildUsesActualInstalledVersionWithoutInventingReleaseDate() {
-        val entries = playerUpdates(520)
-        assertEquals(520, entries.first().versionCode)
+        val published = playerUpdates(520)
+        assertEquals(520, published.first().versionCode)
+        assertEquals("2026-12-11", published.first().date)
+        val entries = playerUpdates(521)
+        assertEquals(521, entries.first().versionCode)
         assertNull(entries.first().date)
-        assertEquals(517, entries[1].versionCode)
+        assertEquals(520, entries[1].versionCode)
         assertEquals(entries.size, entries.map { it.versionCode }.distinct().size)
     }
 }
