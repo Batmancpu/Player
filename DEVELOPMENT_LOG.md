@@ -2905,3 +2905,7 @@ CI #531 (48842264754; c01301e3515f54b0b0d88ee27b3ca092781a8a22) native prep pass
 
 ### 2026-12-11 — Tiny-patch numerical follow-up before release
 Local numerical sweep after e1243fbe8e54839a449d5f7eef3bf0cc8c68676f found the 1px normalization floor still folds a 2px-radius patch. Use epsilon .001px rather than one pixel; the proportional direction ramp now remains within the low-slope interval even for very small controls. Keep the full sweep and original checks. Supersede the preceding candidate without weakening release gates. Its workflow #532 (48842887616) was in_progress at inspection.
+
+
+### 2026-12-11 — Batch B version-history regression test correction
+CI #533 (48842999130, 0b49c1b840280b1c3f99f6141876077da39216b3) passed native preparation, 144 Python checks (including numerical mapping sweep), Room export and Kotlin compilation. JVM ran 125 tests, one failed: PlayerUpdateHistoryTest.newerBuildUsesActualInstalledVersionWithoutInventingReleaseDate line 20. The fixture hardcoded 527 as newer than latest published 526; it is now older than confirmed v0.1.528. Correct the test to derive next unpublished version from the latest confirmed entry, assert installed code/no invented date and previous latest, and explicitly verify published 528 date/portrait-artwork history/526 predecessor/at least five preceding releases. No production logic or gate relaxed. Optimized release/sign/publish skipped due to failed JVM gate; request exact corrected release candidate.
