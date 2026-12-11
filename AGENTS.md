@@ -580,3 +580,7 @@ CI #530 (48841049423, 63bb94231942066f18e4f6fc5540b6df3fd9b128) failed at compil
 
 ### 2026-12-11 — Batch B optical width regression fix
 CI #531 (48842264754; c01301e3515f54b0b0d88ee27b3ca092781a8a22) native prep passed; 143 Python checks ran, one failed: test_circle_bounded_and_symmetric sampled coordinate 4.93704 not greater than 4.961938285714286. Width expansion exposed overlap between the softened direction ramp and high-slope smoothstep band; a real numerical mapping fold, not an obsolete assertion. Limit optical depth by corner radius and narrow central direction ramp from .35 to .20 radius; retain displacement cap .55 band. Add 25 size/width combinations with 101 samples each and keep original monotonicity assertion. Re-request gated production verification; compilation, JVM, optimized APK and signing not reached by #531. No device/visual acceptance claimed.
+
+
+### 2026-12-11 — Tiny-patch numerical follow-up before release
+Local numerical sweep after e1243fbe8e54839a449d5f7eef3bf0cc8c68676f found the 1px normalization floor still folds a 2px-radius patch. Use epsilon .001px rather than one pixel; the proportional direction ramp now remains within the low-slope interval even for very small controls. Keep the full sweep and original checks. Supersede the preceding candidate without weakening release gates. Its workflow #532 (48842887616) was in_progress at inspection.

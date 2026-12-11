@@ -9,7 +9,7 @@ def displacement(x, y, hw, hh, radius, lens, edge):
     cx, cy = hw-radius, hh-radius
     qx, qy = x-max(-cx,min(x,cx)), y-max(-cy,min(y,cy))
     length = math.hypot(qx,qy)
-    den = max(length,radius*.20,1)
+    den = max(length,radius*.20,.001)
     e1,e2 = abs(x)-hw+radius, abs(y)-hh+radius
     d = math.hypot(max(e1,0),max(e2,0))+min(max(e1,e2),0)-radius
     if d > 0: return (0,0)
