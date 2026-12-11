@@ -1,3 +1,7 @@
+## 2026-12-11 — Batch C: focused Android library verification
+
+Playback diagnostic CI 48890910335 passed native/JVM/Room. Direct workflow dispatch is unavailable in the GitHub connector and CLI has no session. Add a one-shot, exact-predecessor and exact-head, no-checkout runner to request the existing Android 15 OfflineLibraryAndroidTest class only after the new push CI succeeds. Explicit publish_release=false, run_device_tests=false and a focused selector; no signing secrets, no deployment or product-source changes. Uses GitHub's documented workflow_dispatch exception and only ephemeral repository token. Inspect actual dispatch and runtime, then remove the inert workflow. No release or physical phone result claimed.
+
 ## 2026-12-11 — Batch C01: active playback diagnostic copy
 
 Player More now copies the same local report without closing playback, augmented at tap time with the selected render path, format category, callback/texture readiness, registered regions, source size, live position, system media-volume readback and independent player gain. Unknown values stay unknown; no URIs, titles, free-form format strings, exceptions or additional polling. JVM covers known/unknown and system-vs-player volume. Settings report CI 48884498572 passed JVM/Room; emulator/signing skipped. Next verify these paths at exact CI and plan a bounded emulator journey; broader layout/device/cache diagnostics remain. No Batch C APK.
