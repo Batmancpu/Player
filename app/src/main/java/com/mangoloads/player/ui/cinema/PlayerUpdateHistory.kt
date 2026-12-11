@@ -44,7 +44,8 @@ internal fun playerUpdates(installedCode: Int): List<PlayerUpdate> {
             "Refined player-control animations and scrub interruption handling.",
             "Added offline release-specific update history in Settings.",
             "Added source-linked Play/Resume reveal and return, with saved catalogue navigation edges.",
-            "Checkpointed before Back or episode changes and validated live audio/subtitle choices."
+            "Checkpointed before Back or episode changes and validated live audio/subtitle choices.",
+            "Protected restored Search scroll and active-title artwork; added centered, dismissible sheet headers."
         ))) + previous
     } else previous
 }

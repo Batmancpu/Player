@@ -131,6 +131,7 @@ internal fun LocalPlayerScreen(
     var playbackState by remember(target.uri) { mutableIntStateOf(Player.STATE_IDLE) }
     var firstFrame by remember(target.uri) { mutableStateOf(false) }
     val entryProgress = remember(target.uri, openingOrigin) { Animatable(if (openingOrigin == null || reduceMotion) 1f else 0f) }
+    val entryComplete by remember(entryProgress) { derivedStateOf { entryProgress.value >= 1f } }
     LaunchedEffect(openingOrigin, reduceMotion) {
         if (openingOrigin == null || reduceMotion) entryProgress.snapTo(1f)
         else entryProgress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
@@ -494,7 +495,7 @@ internal fun LocalPlayerScreen(
                 )
             }
             AnimatedVisibility(
-                visible = keepOpeningArtwork(firstFrame && entryProgress.value >= 1f, error, playbackState == Player.STATE_ENDED),
+                visible = keepOpeningArtwork(firstFrame && entryComplete, error, playbackState == Player.STATE_ENDED),
                 modifier = Modifier.matchParentSize(),
                 enter = androidx.compose.animation.EnterTransition.None,
                 exit = fadeOut(tween(if (reduceMotion) 0 else 180)),

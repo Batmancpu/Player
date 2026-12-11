@@ -132,11 +132,13 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 media.asSequence().filter { it.kind == LocalMediaKind.VIDEO }
                     .map { it.documentId }.distinct().toList()
             }
-            val positions = ResumePositions.loadForDocuments(getApplication(), tree, documentIds)
-            if (ticket == resumeLoadGeneration && folder.value.folder?.tree == tree &&
-                session.state.value.tree == tree
-            ) {
-                mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree, positions)
+            checkpointWrites.withLock {
+                val positions = ResumePositions.loadForDocuments(getApplication(), tree, documentIds)
+                if (ticket == resumeLoadGeneration && folder.value.folder?.tree == tree &&
+                    session.state.value.tree == tree
+                ) {
+                    mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree, positions)
+                }
             }
         }
     }

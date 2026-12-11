@@ -312,6 +312,12 @@ internal fun CinemaLibrary(
     val movieScroll = rememberLazyListState()
     val showScroll = rememberLazyListState()
     val searchScroll = rememberLazyListState()
+    var restoringSearchScroll by remember(searchScroll) {
+        mutableStateOf(query.isNotBlank() && (searchScroll.firstVisibleItemIndex > 0 || searchScroll.firstVisibleItemScrollOffset > 0))
+    }
+    LaunchedEffect(localMatches) {
+        if (localMatches != null) restoringSearchScroll = false
+    }
     val browseScroll = when (tab) {
         CinemaTab.HOME -> homeScroll
         CinemaTab.MOVIES -> movieScroll
@@ -470,7 +476,10 @@ internal fun CinemaLibrary(
                                     val catalogueDockObserver = rememberCatalogueDockObserver(
                                         browseScroll, catalogueDirection, dockScroll, current,
                                     )
-                                    if (loading && titles.isEmpty()) {
+                                    if (filtering && restoringSearchScroll) {
+                                        // Do not measure the restored list against an empty temporary result set.
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ScanIndicator(null) }
+                                    } else if (loading && titles.isEmpty()) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             if (showInitialProgress) ScanIndicator("Scanning folder…")
                                         }
@@ -553,13 +562,13 @@ internal fun CinemaLibrary(
                                             if (titles.isEmpty()) Button(onClick = onScan) { Text("Scan folder") }
                                         }
                                         if (tab == CinemaTab.HOME) {
-                                            if (results.isNotEmpty()) item {
+                                            if (results.isNotEmpty()) item(key = "home-featured") {
                                                 FeaturedPager(tree, results.take(6), resolver, profile,
                                                     pull = { overscroll?.pullDownPx ?: 0f },
                                                     onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
                                                     resume = recent.associate { it.title.key to it.media }, onPlay = onPlay)
                                             }
-                                            if (recent.isNotEmpty()) item {
+                                            if (recent.isNotEmpty()) item(key = "home-continue-watching") {
                                                 Column(Modifier.padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     Text("Continue Watching", style = MaterialTheme.typography.titleLarge)
                                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -585,8 +594,8 @@ internal fun CinemaLibrary(
                                             }
                                             val movies = results.filterNot { it.isSeries }
                                             val shows = results.filter { it.isSeries }
-                                            if (movies.isNotEmpty()) item { PosterShelf("Movies", "home-movies", tree, movies, resolver) { openTitle(it, "home-movies") } }
-                                            if (shows.isNotEmpty()) item { PosterShelf("TV Shows", "home-shows", tree, shows, resolver) { openTitle(it, "home-shows") } }
+                                            if (movies.isNotEmpty()) item(key = "home-movies") { PosterShelf("Movies", "home-movies", tree, movies, resolver) { openTitle(it, "home-movies") } }
+                                            if (shows.isNotEmpty()) item(key = "home-shows") { PosterShelf("TV Shows", "home-shows", tree, shows, resolver) { openTitle(it, "home-shows") } }
                                         } else if (tab != CinemaTab.SEARCH || query.isNotBlank() || genre != null) {
                                             val displayed = genre?.let { category ->
                                                 results.filter { catalogueGenres[it.key]?.contains(category) == true }
@@ -789,9 +798,11 @@ internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkRe
 @Composable
 private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): List<Any> {
     val listing = rememberStoreListing(tree, title)
-    val local by produceState<List<Uri>>(emptyList(), resolver, title.key, title.files, wide) {
-        val roles = if (wide) listOf(LocalArtworkRole.BACKDROP, LocalArtworkRole.POSTER) else listOf(LocalArtworkRole.POSTER)
-        value = roles.mapNotNull { role -> resolver?.findSidecarArtwork(title, role) }
+    val local by key(resolver, title.key, title.files, wide) {
+        produceState<List<Uri>>(emptyList()) {
+            val roles = if (wide) listOf(LocalArtworkRole.BACKDROP, LocalArtworkRole.POSTER) else listOf(LocalArtworkRole.POSTER)
+            value = roles.mapNotNull { role -> resolver?.findSidecarArtwork(title, role) }
+        }
     }
     return remember(local, listing, wide) {
         buildList {
@@ -806,8 +817,8 @@ private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: Loc
 private fun CinemaArtwork(title: LocalTitle, images: List<Any>, resolver: LocalArtworkResolver?) {
     var index by remember(title.key, images) { mutableIntStateOf(0) }
     val useFrame = index >= images.size
-    val frame by produceState<Uri?>(null, resolver, title.key, title.files, useFrame) {
-        value = if (useFrame) resolver?.findVideoFrame(title) else null
+    val frame by key(resolver, title.key, title.files, useFrame) {
+        produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
     val image = images.getOrNull(index) ?: frame.takeUnless { frameFailed }
@@ -935,9 +946,8 @@ private fun TitlePage(
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur && !detailIme
-    val preview by produceState<Uri?>(null, resolver, title.key, playFile) {
-        value = null
-        value = resolver?.findVideoFrame(title.copy(files = listOf(playFile)))
+    val preview by key(resolver, title.key, playFile) {
+        produceState<Uri?>(null) { value = resolver?.findVideoFrame(title.copy(files = listOf(playFile))) }
     }
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
@@ -1155,8 +1165,11 @@ private fun TitlePage(
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings.", onHide) { confirmHide = false }
     if (showCredits || showLanguages) {
+        val closeDetails: () -> Unit = { person = null; showCredits = false; showLanguages = false }
         ModalBottomSheet(
-            onDismissRequest = { person = null; showCredits = false; showLanguages = false },
+            onDismissRequest = closeDetails,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = Ink,
             contentColor = Color.White,
         ) {
@@ -1165,10 +1178,9 @@ private fun TitlePage(
             val subtitleScroll = rememberLazyListState()
             BackHandler(selectedPerson != null) { person = null }
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
+                CinemaSheetHeader(if (showCredits) "Cast & Crew" else "Subtitle tracks", closeDetails)
                 if (selectedPerson != null) {
                     TextButton(onClick = { person = null }) { Text("Back to Cast & Crew") }
-                } else {
-                    Text(if (showCredits) "Cast & Crew" else "Subtitle tracks", style = MaterialTheme.typography.headlineSmall)
                 }
                 LazyColumn(
                     Modifier.weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp),
@@ -1385,6 +1397,7 @@ private fun LibrarySettings(
     onBack: () -> Unit,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(20.dp),
@@ -1413,7 +1426,7 @@ private fun LibrarySettings(
         }
         item { ProfileSettings(profile) }
         item { Text("Updates", style = MaterialTheme.typography.titleLarge) }
-        items(playerUpdates(com.mangoloads.player.BuildConfig.VERSION_CODE), key = { "update-${it.versionCode}" }) { update ->
+        items(updates, key = { "update-${it.versionCode}" }) { update ->
             CinemaSettingsGroup("v0.1.${update.versionCode}" + if (update.versionCode == com.mangoloads.player.BuildConfig.VERSION_CODE) " · Installed" else "") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     update.date?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium) }
@@ -1444,6 +1457,17 @@ private fun Confirmation(title: String, message: String, onConfirm: () -> Unit, 
     }
 }
 
+@Composable
+private fun CinemaSheetHeader(title: String, onClose: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+        Text(title, Modifier.padding(horizontal = 52.dp), style = MaterialTheme.typography.titleLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd).semantics { contentDescription = "Close sheet" }) {
+            Text("×", Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemaActionSheet(
@@ -1454,17 +1478,21 @@ internal fun CinemaActionSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Ink,
         contentColor = Color.White,
     ) {
-        LazyColumn(
-            Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { Text(title, style = MaterialTheme.typography.headlineSmall) }
-            item { body() }
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = actions) }
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).imePadding().padding(horizontal = 20.dp)) {
+            CinemaSheetHeader(title, onDismissRequest)
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item { body() }
+                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = actions) }
+            }
         }
     }
 }
