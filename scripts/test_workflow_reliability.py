@@ -36,7 +36,15 @@ class WorkflowReliabilityTest(unittest.TestCase):
         self.assertIn("fromJSON((github.event_name == 'workflow_dispatch'", instrumentation)
         self.assertIn("'[0, 1, 2, 3]'", instrumentation)
         self.assertNotIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.instrumentation_test == '' || matrix.shard == 0 }}", instrumentation)
-        self.assertIn("needs: [verify, instrumentation, offline_playback]", CI)
+        self.assertIn("run_device_tests:", CI)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_release != true", instrumentation)
+        self.assertIn("inputs.run_device_tests == true || inputs.instrumentation_test != ''", instrumentation)
+        offline = CI.split("  offline_playback:\n", 1)[1]
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_release != true && inputs.run_device_tests == true && inputs.instrumentation_test == ''", offline)
+        sign = CI.split("  sign:\n", 1)[1].split("  publish:\n", 1)[0]
+        self.assertIn("needs: verify\n", sign)
+        self.assertNotIn("needs.instrumentation", sign)
+        self.assertNotIn("needs.offline_playback", sign)
         self.assertIn("HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop", instrumentation)
         self.assertIn('"-Pandroid.testInstrumentationRunnerArguments.class=$HOME_DOCK_TEST"', instrumentation)
         self.assertIn('OfflinePlaybackAndroidTest,$HOME_DOCK_TEST', instrumentation)
