@@ -25,7 +25,9 @@ internal object WatchMovieRecordCodec {
                 WatchMatchEvidence.CACHED_LOCAL_SIDECAR -> 2
                 WatchMatchEvidence.CACHED_CATALOGUE_MATCH -> 3
             })
-            listOf(snapshot.poster, snapshot.backdrop, snapshot.logo).forEach { out.writeUTF(it?.url.orEmpty()) }
+            listOf(snapshot.poster, snapshot.backdrop, snapshot.logo).forEach { art ->
+                out.writeUTF(art?.takeIf { it.belongsTo(snapshot.match.identity) }?.url.orEmpty())
+            }
         }
         return bytes.toByteArray().also { if (it.size > MAX_BYTES) throw IOException("Oversized movie metadata") }
     }
@@ -44,7 +46,11 @@ internal object WatchMovieRecordCodec {
             fun art(): WatchPublicArtwork? {
                 val url = input.readUTF()
                 if (url.isEmpty()) return null
-                return WatchPublicArtwork.fromCachedReference(url) ?: throw IOException("Invalid public artwork reference")
+                val reference = WatchPublicArtwork.fromCachedReference(url)
+                    ?: throw IOException("Invalid public artwork reference")
+                // BRW4 could retain another valid title's art. Preserve the authenticated history,
+                // but never use mismatched artwork in Replay.
+                return reference.takeIf { it.belongsTo(id) }
             }
             val snapshot = RevisionBoundMovieWatchMetadata(WatchPublicMatch(id, evidence), art(), art(), art())
             if (input.read() != -1) throw IOException("Unexpected movie metadata fields")

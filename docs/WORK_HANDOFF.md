@@ -1,3 +1,7 @@
+## 2026-12-12 — Keep viewing-history artwork bound to its title
+
+Portable caption settings passed exact ordinary [48980959048](https://github.com/Batmancpu/Player/actions/runs/48980959048). C06 review found that a credential-free artwork URL on an allowlisted host was still accepted if it named a different IMDb title. Require exactly one matching public ID for archived movie artwork; ignore mismatched references from older authenticated BRW4 while retaining the existing session and valid metadata. Malformed/private URLs still fail existing validation. No fetching, change to edition identity, or privacy expansion. Eight standalone JVM archive cases passed, including mismatched ID, ambiguous compound path and legacy reopen; 150 local source contracts pass, exact ordinary CI pending. Episode-specific association, real playback resume/exit evidence, durable first/last observation and C07 SAF/restore remain. No APK.
+
 ## 2026-12-12 — Verify the password envelope and type portable captions
 
 Exact Android 15 [48979822189](https://github.com/Batmancpu/Player/actions/runs/48979822189), job 150650041323, passed 1/1: the Android provider decrypted an independent UTF-8 Python fixture and passed fresh native encrypt/decrypt. Ordinary build 48979436652 passed. Removed the focused job guard; no APK, signing, or publication.

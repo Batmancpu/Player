@@ -20,6 +20,21 @@ class WatchMovieRecordCodecTest {
         assertTrue(runCatching { WatchMovieRecordCodec.decode(bytes.copyOf(bytes.size - 1)) }.exceptionOrNull() is IOException)
     }
 
+    @Test fun olderReferenceForAnotherTitleDoesNotEraseHistory() {
+        val legacy = ByteArrayOutputStream()
+        DataOutputStream(legacy).use {
+            it.writeUTF("tt1234567")
+            it.writeByte(1)
+            it.writeUTF("https://images.metahub.space/poster/tt7654321/img")
+            it.writeUTF("https://images.metahub.space/background/tt1234567/img")
+            it.writeUTF("")
+        }
+        val movie = WatchMovieRecordCodec.decode(legacy.toByteArray())
+        assertEquals("tt1234567", movie.match.identity.imdbId)
+        assertNull(movie.poster)
+        assertNotNull(movie.backdrop)
+    }
+
     @Test fun rejectsPrivateAndUnsupportedPayloads() {
         val bad = ByteArrayOutputStream()
         DataOutputStream(bad).use {

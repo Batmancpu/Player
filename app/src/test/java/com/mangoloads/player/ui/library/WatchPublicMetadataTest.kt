@@ -46,6 +46,14 @@ class WatchPublicMetadataTest {
         )) assertNull(bad, WatchPublicArtwork.fromCachedReference(bad))
     }
 
+    @Test fun aPublicReferenceMustMatchOneUnambiguousTitle() {
+        val source = "https://images.metahub.space/poster"
+        val id = checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", false))
+        assertTrue(checkNotNull(WatchPublicArtwork.fromCachedReference("$source/tt1234567/img")).belongsTo(id))
+        assertFalse(checkNotNull(WatchPublicArtwork.fromCachedReference("$source/tt12345678/img")).belongsTo(id))
+        assertFalse(checkNotNull(WatchPublicArtwork.fromCachedReference("$source/tt1234567/tt7654321/img")).belongsTo(id))
+    }
+
     @Test fun legacyAndReplacedMovieCachesCannotEnrichTheCurrentArchiveEdition() {
         val original = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 100, 200))
         val replacement = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 100, 201))

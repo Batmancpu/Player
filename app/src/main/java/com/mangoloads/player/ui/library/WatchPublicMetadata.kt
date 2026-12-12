@@ -75,9 +75,14 @@ internal class WatchPublicArtwork private constructor(val url: String, val sourc
     override fun hashCode(): Int = 31 * url.hashCode() + source.hashCode()
     override fun toString(): String = "WatchPublicArtwork($source)"
 
+    /** A well-formed public URL is not proof it belongs to this title. */
+    fun belongsTo(identity: WatchPublicIdentity): Boolean =
+        PUBLIC_TITLE.findAll(URI(url).rawPath).map { it.groupValues[1] }.toList() == listOf(identity.imdbId)
+
+
     companion object {
         private val PUBLIC_PATH = Regex("/[a-zA-Z0-9._:/-]{1,250}")
-        private val PUBLIC_TITLE = Regex("(?:^|/)tt[0-9]{7,12}(?=/|[.:]|$)")
+        private val PUBLIC_TITLE = Regex("(?:^|/)(tt[0-9]{7,12})(?=/|[.:]|$)")
 
         fun fromCachedReference(raw: String): WatchPublicArtwork? {
             if (raw.length !in 1..512 || raw.any { it.isISOControl() }) return null
@@ -118,10 +123,6 @@ internal fun revisionBoundMovieWatchMetadata(
 ): RevisionBoundMovieWatchMetadata? {
     if (cachedBinding != edition.cacheBindingToken()) return null
     val match = chooseArchivedPublicMatch(false, null, null, id, manual, null) ?: return null
-    return RevisionBoundMovieWatchMetadata(
-        match,
-        WatchPublicArtwork.fromCachedReference(poster),
-        WatchPublicArtwork.fromCachedReference(backdrop),
-        WatchPublicArtwork.fromCachedReference(logo),
-    )
+    fun matchingArt(raw: String) = WatchPublicArtwork.fromCachedReference(raw)?.takeIf { it.belongsTo(match.identity) }
+    return RevisionBoundMovieWatchMetadata(match, matchingArt(poster), matchingArt(backdrop), matchingArt(logo))
 }

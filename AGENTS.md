@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: C07 caption codec ordinary CI 48980959048 passed. C06 now binds Replay artwork to the title's verified public IMDb ID. Keep legacy authenticated history and drop only mismatched artwork. Eight standalone JVM checks passed, exact CI pending. No APK; see DEVELOPMENT_LOG.
+
 - 2026-12-12: C07 password envelope passed Android 48979822189, including independent UTF-8 fixture and native round trip. Remove guard. Add strict reversible caption section with three JVM cases passing; exact CI pending. No live restore or release. See DEVELOPMENT_LOG.
 
 - 2026-12-12: C04 Android 48978745821 passed and the real blue shelf PNG was visually verified. Remove its guard. Add bounded authenticated C07 password encryption and JVM/Android interop cases. Five standalone JVM tests and 150 source contracts passed; queue exact ordinary and focused Android CI. Backup UI, typed payload, restore and signing are not enabled. See DEVELOPMENT_LOG.
