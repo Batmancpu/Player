@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 dark setup status:** Android export/restore passed 3/3; opening the exported screenshot exposed a black-on-dark success notice. Use explicit surface text colors and check rendered pixels. 150 local checks; exact Android and private optimized unsigned verification pending.
+
 **2026-12-12 — C07 real export regression:** Add real Android create/save, passphrase confirmation, independent ciphertext readback and preservation of historical caption/appearance keys. 150 local checks; new export runtime pending. No APK.
 
 **2026-12-12 — C07 encrypted backup Settings:** Add explicit local transfer before folder selection and in Settings, authenticated read-only preview, opt-in captions, and exact-snapshot confirmation. Five standalone JVM and 150 local checks; Android UI proof pending. No APK.

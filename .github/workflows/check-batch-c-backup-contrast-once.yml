@@ -1,23 +1,23 @@
-name: One-time Batch C Android backup export verification
+name: One-time Batch C backup contrast and private checkpoint
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-backup-export-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-backup-contrast-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '358c4187bfac443f8d5dec793baa8f1fbf8f7dcc' && github.event.head_commit.message == 'Verify encrypted backup export and legacy settings' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '466c10a08365a5b3580bb5182ff283200ae85a7d' && github.event.head_commit.message == 'Keep backup status readable in dark first-run setup' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       actions: write
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch the existing test-only workflow after push CI
+      - name: Check the rendered backup flow, then build the private unsigned checkpoint
         shell: bash
         run: |
           set -euo pipefail
@@ -49,3 +49,16 @@ jobs:
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
             -f instrumentation_test=com.mangoloads.player.data.backup.PortableBackupSettingsAndroidTest
+          for attempt in $(seq 1 33); do
+            visual="$(gh api "${workflow}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" \
+              --jq 'if .total_count > 1 then "ambiguous" elif .total_count == 0 then "pending" else .workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end end')"
+            if [[ "$visual" == "success" ]]; then break; fi
+            if [[ "$visual" != "pending" ]]; then
+              echo "Exact Android backup verification did not succeed: $visual"; exit 1
+            fi
+            sleep 30
+          done
+          [[ "$visual" == "success" ]] || { echo "Exact Android backup verification did not finish in time"; exit 1; }
+          assert_head
+          gh workflow run ci.yml --repo "$repo" --ref main \
+            -f publish_release=false -f run_device_tests=false -f instrumentation_test=

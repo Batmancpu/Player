@@ -187,6 +187,8 @@ internal fun PortableBackupSettingsRow(actions: PortableBackupActions) {
         Text(
             stringResource(actions.message ?: R.string.portable_backup_description),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            color = if (actions.message == null) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
         )
         HorizontalDivider(Modifier.padding(start = 16.dp))
@@ -196,7 +198,11 @@ internal fun PortableBackupSettingsRow(actions: PortableBackupActions) {
             HorizontalDivider(Modifier.padding(start = 16.dp))
             CinemaSettingsAction(stringResource(R.string.portable_preview_action), actions.startPreview)
         } else if (actions.message == null && actions.finishPending == null) {
-            Text(stringResource(R.string.portable_working), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            Text(
+                stringResource(R.string.portable_working),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

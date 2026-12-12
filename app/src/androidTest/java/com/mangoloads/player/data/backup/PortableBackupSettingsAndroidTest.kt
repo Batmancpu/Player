@@ -200,7 +200,8 @@ class PortableBackupSettingsAndroidTest {
             enterPassword(1, passphrase)
             click(waitFor(6_000) { it.text?.toString() == confirm && actionState(it).isEnabled })
 
-            waitForText(app.getString(R.string.portable_export_saved))
+            val confirmation = waitForText(app.getString(R.string.portable_export_saved))
+            assertReadableOnDarkCard(confirmation)
             val sealed = shell("cat $output")
             assertTrue(sealed.size > 24)
             val key = passphrase.toCharArray()
@@ -311,6 +312,26 @@ class PortableBackupSettingsAndroidTest {
 
     private fun click(node: AccessibilityNodeInfo) {
         assertTrue(clickTarget(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    // Accessibility alone did not catch black status text on the dark setup card.
+    private fun assertReadableOnDarkCard(node: AccessibilityNodeInfo) {
+        val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+        val shot = checkNotNull(automation.takeScreenshot())
+        try {
+            bounds.inset(2, 2)
+            assertTrue(bounds.intersect(0, 0, shot.width, shot.height))
+            var light = 0
+            var dark = 0
+            for (y in bounds.top until bounds.bottom) for (x in bounds.left until bounds.right) {
+                val tone = android.graphics.Color.luminance(shot.getPixel(x, y))
+                if (tone >= 0.30f) light++
+                if (tone <= 0.08f) dark++
+            }
+            assertTrue("Expected light confirmation text within its dark card", light >= 12 && dark > light)
+        } finally {
+            shot.recycle()
+        }
     }
 
     private fun captureNonsecretFailure(label: String) {
