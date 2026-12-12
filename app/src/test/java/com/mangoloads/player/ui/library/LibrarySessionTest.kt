@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.privacy.LibraryWork
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +68,7 @@ class LibrarySessionTest {
         val session = LibrarySession(this, { cache.await() }, { scans++; scanned }, { _, rows -> rows })
         session.select("fresh-folder", scanOnLoad = LibraryLoadScan.VISIBLE)
         assertTrue(session.state.value.isLoading)
+        assertEquals(LibraryWork.LOADING_INDEX, session.workAtCopy())
         assertEquals(0, scans)
         cache.complete(emptyList())
         val indexed = session.state.first { it.hasCompletedScan && !it.isScanning }
@@ -82,12 +84,14 @@ class LibrarySessionTest {
         val session = LibrarySession(this, { cached }, { scans++; scanned.await() }, { _, rows -> rows })
         session.select("A", LibraryLoadScan.AUTOMATIC)
         val active = session.state.first { it.isRefreshing }
+        assertEquals(LibraryWork.SILENT_REFRESH, session.workAtCopy())
         assertEquals(cached, active.media)
         assertFalse(active.isLoading)
         assertFalse(active.isScanning)
         session.select("A", LibraryLoadScan.AUTOMATIC)
         scanned.complete(media("fresh"))
         val done = session.state.first { it.hasCompletedScan && !it.isRefreshing }
+        assertEquals(LibraryWork.IDLE, session.workAtCopy())
         assertEquals(media("fresh"), done.media)
         assertEquals(1, scans)
     }

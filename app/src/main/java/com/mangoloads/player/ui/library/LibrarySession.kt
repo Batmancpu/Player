@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.privacy.LibraryWork
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.ScanMode
 import com.mangoloads.player.ui.privacy.ScanObservation
@@ -52,6 +53,17 @@ internal class LibrarySession(
     private val mutableState = MutableStateFlow(initialState)
     val state: StateFlow<LibrarySessionState> = mutableState.asStateFlow()
     val scanDiagnostics = ScanDiagnostics()
+
+    /** Report the serialized active operation, not a guessed queue or any document identity. */
+    fun workAtCopy(): LibraryWork = with(state.value) {
+        when {
+            isLoading -> LibraryWork.LOADING_INDEX
+            isScanning -> LibraryWork.FOREGROUND_SCAN
+            isRefreshing -> LibraryWork.SILENT_REFRESH
+            isMutating -> LibraryWork.UPDATING_INDEX
+            else -> LibraryWork.IDLE
+        }
+    }
     private val operationMutex = Mutex()
     private var operation: Job? = null
     @Volatile private var generation = 0L

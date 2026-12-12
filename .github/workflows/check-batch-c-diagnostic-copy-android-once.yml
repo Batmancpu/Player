@@ -1,14 +1,14 @@
-name: One-time Batch C Android live optical diagnostics verification
+name: One-time Batch C Android clipboard and player controls verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-optical-diagnostics-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-diagnostic-copy-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '00715546b3cc6f98faf6f86a7495869cf11104e0' && github.event.head_commit.message == 'Observe live glass uniforms only on diagnostic copy' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cacd99a9d3cf54c7b78ce11514ae7b47ee596544' && github.event.head_commit.message == 'Record bounded render decisions in diagnostic copies' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch focused Android archive tests after push CI
+      - name: Dispatch focused Android player test after push CI
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#liveGlassPatchChangesWithTheDecodedFrame'
+            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#playerOverlayFollowsTransportControllerVisibility'

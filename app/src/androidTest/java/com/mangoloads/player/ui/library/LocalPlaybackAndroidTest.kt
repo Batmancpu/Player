@@ -712,6 +712,7 @@ class LocalPlaybackAndroidTest {
                             onToggleFullScreen = { fullScreen.value = !fullScreen.value },
                             onIsPlayingChanged = { if (it) playbackStarted.countDown() },
                             onControlsVisibilityChanged = controlsVisible::set,
+                            scanDiagnostics = com.mangoloads.player.ui.privacy.ScanDiagnostics(),
                         )
                     }
                 }
@@ -823,6 +824,33 @@ class LocalPlaybackAndroidTest {
             clickPlayerOption("Pause", description = true)
             SystemClock.sleep(3_400)
             assertTrue("Paused transport stays visible after three seconds", awaitText("Playback position", true))
+            clickPlayerOption("Playback options", description = true)
+            clickPlayerOption(context.getString(com.mangoloads.player.R.string.diagnostics_copy_title))
+            val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+            val report = AtomicReference<String>()
+            val copyDeadline = SystemClock.uptimeMillis() + 2_500
+            while (SystemClock.uptimeMillis() < copyDeadline) {
+                instrumentation.runOnMainSync {
+                    report.set(clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+                }
+                if (report.get()?.contains("Recent render decisions") == true) break
+                SystemClock.sleep(50)
+            }
+            val copied = checkNotNull(report.get())
+            val selectedPath = Regex("Selected render path: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
+            val observedFormat = Regex("Observed format class: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
+            val transitions = copied.lineSequence().single { it.contains("Recent render decisions") }
+            assertNotNull(selectedPath)
+            assertEquals("SDR", observedFormat)
+            assertTrue(transitions.endsWith("$selectedPath/$observedFormat"))
+            assertFalse("No media label, filename, tree or URI in copied report",
+                listOf("Synthetic feature", "synthetic-video", "synthetic-tree", "content://").any { it in copied })
+            instrumentation.runOnMainSync {
+                assertTrue(clipboard?.primaryClipDescription?.extras
+                    ?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true)
+                clipboard?.clearPrimaryClip()
+            }
+            assertTrue("Copy keeps playback options open", awaitText("Next episode", true))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             uiSettings.commitPortableGeneral(com.mangoloads.player.data.backup.PortableGeneralSettings(originalGlassEnabled))

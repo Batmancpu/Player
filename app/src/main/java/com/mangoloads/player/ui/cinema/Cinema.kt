@@ -243,10 +243,11 @@ internal fun Cinema(
         onRestore = model::restoreTitle,
         onCopyDiagnostics = { reduced ->
             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduced)
+            val work = model.session.workAtCopy()
             reportScope.launch {
                 val cache = withTimeoutOrNull(900L) { captureGeneratedCacheDiagnostic(context, folder.tree) }
                 copyDiagnosticReport(context, model.session.scanDiagnostics.report(
-                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device, cache = cache,
+                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device, cache = cache, libraryWork = work,
                 ))
             }
         },

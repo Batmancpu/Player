@@ -38,6 +38,7 @@ import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
+import com.mangoloads.player.ui.privacy.PlaybackRouteDiagnostic
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
@@ -178,7 +179,11 @@ internal fun LocalPlayerScreen(
     val glassMode = videoGlassMode(glassEnabled, appearance.reduceBlur, allowGpu,
         videoGlassFormat, liveGlassFailed, softwareDecoderForced)
     val useLiveGlass = glassMode == VideoGlassMode.LIVE
-    LaunchedEffect(glassMode, videoGlassFormat) {
+    val recentRoutes = remember(target.sessionId, scanDiagnostics) {
+        scanDiagnostics?.let { PlaybackRouteDiagnostic() }
+    }
+    LaunchedEffect(recentRoutes, glassMode, videoGlassFormat) {
+        recentRoutes?.record(glassMode, videoGlassFormat)
         if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             android.util.Log.d("PlayerVideoGlass", "mode=$glassMode format=$videoGlassFormat")
         }
@@ -783,6 +788,7 @@ internal fun LocalPlayerScreen(
                                                 isPlaying = player.isPlaying,
                                                 systemVolume = mediaVolume?.snapshot(),
                                                 playerGain = player.volume,
+                                                recentRoutes = recentRoutes?.snapshot(),
                                                 mediaRuntime = capturePlaybackMediaRuntimeFacts(
                                                     player, playbackEngine.decoderManager.activeVideoMode?.name, captionDelayMs,
                                                 ),

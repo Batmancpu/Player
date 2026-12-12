@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.privacy
 
 internal enum class ScanMode { MANUAL_OR_INITIAL, BACKGROUND }
 internal enum class ScanOutcome { COMPLETED, FAILED, CANCELLED }
+internal enum class LibraryWork { LOADING_INDEX, FOREGROUND_SCAN, SILENT_REFRESH, UPDATING_INDEX, IDLE }
 
 internal data class ScanObservation(
     val mode: ScanMode,
@@ -27,10 +28,12 @@ internal class ScanDiagnostics {
         playback: PlaybackDiagnostic? = null,
         device: DeviceRuntimeDiagnostic? = null,
         cache: GeneratedCacheDiagnostic? = null,
+        libraryWork: LibraryWork? = null,
     ): String = buildString {
         appendLine("brrPlayer diagnostic report v${if (device == null && cache == null) 1 else 2}")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
         appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
+        libraryWork?.let { appendLine("Observed library work at copy: ${it.name}") }
         appendLine("Recent library scans (oldest first):")
         if (recent.isEmpty()) appendLine("  No scan observed in this app session.")
         for (event in recent) {
