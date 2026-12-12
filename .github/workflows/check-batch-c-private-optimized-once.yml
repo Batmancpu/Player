@@ -1,14 +1,14 @@
-name: One-time Batch C Android metadata cache verification
+name: One-time private Batch C optimized APK verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-metadata-once.yml']
+    paths: ['.github/workflows/check-batch-c-private-optimized-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '56972370cbfad4bc6e045d84060dc7af6a26f6e3' && github.event.head_commit.message == 'Reuse unchanged sidecar metadata within the selected tree' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2ab05d84c4a39d979f8987aead03d4a12ea33a75' && github.event.head_commit.message == 'Refresh sidecars after successful unchanged library scans' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch the existing test-only workflow after push CI
+      - name: Dispatch existing unsigned runner-only CI after normal push CI
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.OfflineLibraryAndroidTest
+            -f instrumentation_test=

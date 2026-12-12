@@ -10,7 +10,20 @@ internal data class LocalTitle(
     val isSeries: Boolean,
     val files: List<DiscoveredLocalMedia>,
 )
-internal data class CatalogueSnapshot(val tree: String? = null, val titles: List<LocalTitle> = emptyList())
+internal data class CatalogueSnapshot(
+    val tree: String? = null,
+    val titles: List<LocalTitle> = emptyList(),
+    val sourceMedia: List<DiscoveredLocalMedia> = emptyList(),
+) {
+    /** Do not enrich an old projection while a newer committed index is being mapped. */
+    fun enrichmentRevision(state: LibrarySessionState): Long? {
+        if (tree == null || tree != state.tree || state.isLoading || state.isScanning ||
+            state.isRefreshing || state.isMutating || state.hasError || state.refreshFailed ||
+            state.wasCancelled || state.mutationFailed || sourceMedia != state.media
+        ) return null
+        return state.committedScanRevision
+    }
+}
 internal data class EpisodeNeighbours(val previousDocumentId: String?, val nextDocumentId: String?)
 internal data class ContinueWatchingEntry(
     val title: LocalTitle,

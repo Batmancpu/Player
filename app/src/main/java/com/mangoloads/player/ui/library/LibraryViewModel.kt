@@ -85,7 +85,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     val catalogue = session.state.map { it.tree to it.media }.distinctUntilChanged().mapLatest { (tree, media) ->
         withContext(Dispatchers.Default) {
             val context = currentCoroutineContext()
-            CatalogueSnapshot(tree, LocalCatalogue.build(media) { context.ensureActive() })
+            CatalogueSnapshot(tree, LocalCatalogue.build(media) { context.ensureActive() }, sourceMedia = media)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CatalogueSnapshot())
     private val mutablePlayback = MutableStateFlow(LocalPlaybackState())
@@ -329,9 +329,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
         if (restorePersistedFolder) restoreFolder()
         viewModelScope.launch {
             combine(catalogue, session.state) { snapshot, state ->
-                snapshot.takeIf { it.tree == state.tree && !state.isLoading && !state.isScanning && !state.isMutating }
-            }.distinctUntilChanged().collectLatest { snapshot ->
-                val tree = snapshot?.tree ?: return@collectLatest
+                snapshot.enrichmentRevision(state)?.let { snapshot to it }
+            }.distinctUntilChanged().collectLatest { request ->
+                val snapshot = request?.first ?: return@collectLatest
+                val tree = snapshot.tree ?: return@collectLatest
                 if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles)
             }
         }

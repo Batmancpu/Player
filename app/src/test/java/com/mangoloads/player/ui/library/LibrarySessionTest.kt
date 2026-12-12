@@ -18,6 +18,48 @@ class LibrarySessionTest {
     private fun media(id: String) = listOf(DiscoveredLocalMedia(id, "$id.mp4", LocalMediaKind.VIDEO))
 
     @Test(timeout = 10_000)
+    fun aSuccessfulUnchangedRefreshCanRecheckSidecarsWithoutRebuildingTheProjection() = runBlocking {
+        val cached = media("cached")
+        var failing = false
+        var blocked: CompletableDeferred<Unit>? = null
+        val session = LibrarySession(this, { cached }, {
+            blocked?.await()
+            if (failing) throw IOException("synthetic unavailable provider")
+            cached.toList()
+        }, { _, rows -> rows })
+        val snapshot = CatalogueSnapshot("A", LocalCatalogue.build(cached), cached)
+        session.select("A")
+        assertEquals(0L, snapshot.enrichmentRevision(session.state.first { !it.isLoading }))
+
+        session.onBackground(1L)
+        session.onForeground(120_001L, playbackActive = false)
+        val complete = session.state.first { it.committedScanRevision == 1L && !it.isRefreshing }
+        assertEquals(cached, complete.media)
+        assertEquals(1L, snapshot.enrichmentRevision(complete))
+        assertEquals(null, snapshot.enrichmentRevision(complete.copy(media = media("new index"))))
+
+        failing = true
+        session.onBackground(120_002L)
+        session.onForeground(240_002L, playbackActive = false)
+        val failed = session.state.first { it.refreshFailed && !it.isRefreshing }
+        assertEquals(1L, failed.committedScanRevision)
+        assertEquals(null, snapshot.enrichmentRevision(failed))
+
+        blocked = CompletableDeferred()
+        try {
+            session.startScan()
+            val scanning = session.state.first { it.isScanning }
+            assertEquals(null, snapshot.enrichmentRevision(scanning))
+            session.cancelScan()
+            val cancelled = session.state.first { it.wasCancelled && !it.isScanning }
+            assertEquals(1L, cancelled.committedScanRevision)
+            assertEquals(null, snapshot.enrichmentRevision(cancelled))
+        } finally {
+            blocked?.complete(Unit)
+        }
+    }
+
+    @Test(timeout = 10_000)
     fun selectingAFolderIndexesItWithoutASecondUserAction() = runBlocking {
         val cache = CompletableDeferred<List<DiscoveredLocalMedia>>()
         val scanned = media("movie")

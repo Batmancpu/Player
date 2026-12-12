@@ -31,6 +31,7 @@ internal data class LibrarySessionState(
     val wasCancelled: Boolean = false,
     val isRefreshing: Boolean = false,
     val refreshFailed: Boolean = false,
+    val committedScanRevision: Long = 0L,
 )
 
 internal enum class LibraryLoadScan { NONE, VISIBLE, AUTOMATIC }
@@ -153,6 +154,7 @@ internal class LibrarySession(
                         mutableState.value = state.value.copy(
                             media = results,
                             hasCompletedScan = initial.isScanning || initial.isRefreshing || state.value.hasCompletedScan,
+                            committedScanRevision = state.value.committedScanRevision + if (scanMode != null) 1L else 0L,
                         )
                         succeeded = true
                     }
