@@ -3069,9 +3069,16 @@ class PreviewUiAndroidTest {
             expect(index, false)
             milestone("expanded at top")
             if (index == 0) {
-                val profile = awaitNode {
-                    it.contentDescription?.toString() == "Open settings" && it.isClickable && it.isVisibleToUser
+                val profileLabel = awaitNode {
+                    it.contentDescription?.toString() == "Open settings" && it.isVisibleToUser
                 }
+                val labelBounds = Rect().also(profileLabel::getBoundsInScreen)
+                // The accessibility label may be a child of the same-size action node.
+                val profile = checkNotNull(generateSequence(profileLabel) { it.parent }.firstOrNull {
+                    it.isVisibleToUser && it.isEnabled && it.isClickable &&
+                        Rect().also(it::getBoundsInScreen) == labelBounds &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                }) { "Profile label does not identify a matching accessible action" }
                 val profileBounds = Rect().also(profile::getBoundsInScreen)
                 val targetPx = (48 * context.resources.displayMetrics.density).toInt() - 1
                 assertTrue("The thin visual rim must not shrink the profile action", profileBounds.width() >= targetPx &&

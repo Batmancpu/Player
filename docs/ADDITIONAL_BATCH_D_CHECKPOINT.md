@@ -1,3 +1,7 @@
+## 2026-12-12 — Resolve the real accessibility action behind the profile label
+
+[Exact ordinary 49036765618](https://github.com/Batmancpu/Player/actions/runs/49036765618) passed. [Android 15 49037162824](https://github.com/Batmancpu/Player/actions/runs/49037162824), job 150834891308, stopped before scrolling or capturing the profile at a new fixture assertion (digest-verified XML 16643374686). The real accessibility tree exposes Open settings as a visible label inside a clickable parent with exactly the same 52×52 px bounds (250,24–302,76). Require that exact matching action with ACTION_CLICK, then apply the unchanged minimum 48 dp assertion. Do not change the profile rim, real tap area, theme or saved state. The production dock was expanded at true top before this failure; check the full journey again. No D APK.
+
 ## 2026-12-12 — Define the profile avatar with one thin edge light
 
 [Exact ordinary CI 49035452579](https://github.com/Batmancpu/Player/actions/runs/49035452579) and [Android 15 49035859739](https://github.com/Batmancpu/Player/actions/runs/49035859739), job 150830676018, passed. Digest-checked XML artifact 16642324253 confirms 1/1: the actual resting/contracted solid material gets narrower, returns to the same geometry, and both touch targets stay in place. Opened four real 320×640 captures (expanded, middle, compact and overshoot); the circles contract subtly around stationary icons. No glass capture was present in the verified ZIP, and fixed progress samples are not recorded production motion.

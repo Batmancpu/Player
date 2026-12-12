@@ -1,3 +1,7 @@
+## 2026-12-12 — Resolve the real accessibility action behind the profile label
+
+[Exact ordinary 49036765618](https://github.com/Batmancpu/Player/actions/runs/49036765618) passed. [Android 15 49037162824](https://github.com/Batmancpu/Player/actions/runs/49037162824), job 150834891308, stopped before scrolling or capturing the profile at a new fixture assertion (digest-verified XML 16643374686). The real accessibility tree exposes Open settings as a visible label inside a clickable parent with exactly the same 52×52 px bounds (250,24–302,76). Require that exact matching action with ACTION_CLICK, then apply the unchanged minimum 48 dp assertion. Do not change the profile rim, real tap area, theme or saved state. The production dock was expanded at true top before this failure; check the full journey again. No D APK.
+
 ## 2026-12-12 — Repair the integrated Batch C Android fixtures
 
 [Exact full Android 49031141510](https://github.com/Batmancpu/Player/actions/runs/49031141510) failed. Verified SHA-256 and XML for all five result artifacts: shard 0 56 pass, 1 fail (16640694298), shard 1 33 pass, 2 fail (16641720623), shard 2 37 pass, 1 fail (16640698258), standalone Home dock 1 pass (16640349108), and actual H.264 playback in airplane mode 1 pass (16641625468). Aggregate 128 pass / 4 fail. R8-minified emulator launch did not run because its shard failed before it. The prior separate optimized ARM64 packaging passed but does not substitute for launch.

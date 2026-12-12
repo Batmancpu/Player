@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Real Home profile accessibility label is a child of the identical-size 52 px action. Fix only the fixture lookup and retain the minimum target assertion; full Home retry pending.
+
 - 2026-12-12: D dock sample test 49035859739 passed and four solid frames were inspected; no glass captures in that artifact. Add a thin local profile rim without changing touch or saved state, and run the real Home dock scroll/reversal journey. No D APK.
 
 - 2026-12-12: Verified public Batch C v0.1.704 APK bytes/signer and exact tag after 132 Android passes. Start D with brrMusic’s bounded lower-material settle, preserving touch geometry and preferences. Focused Android visual evidence pending; no D APK.

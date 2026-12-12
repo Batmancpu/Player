@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0ef37abfafe272c8207328501baaefef8cd9a11c' && github.event.head_commit.message == 'Define the profile avatar with one thin edge light' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2322531518d77104917d5c024025d2373943b282' && github.event.head_commit.message == 'Resolve the real accessibility action behind the profile label' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
