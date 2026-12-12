@@ -7,6 +7,8 @@ import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.test.platform.app.InstrumentationRegistry
@@ -209,12 +211,7 @@ class PortableBackupSettingsAndroidTest {
             waitForText("Choose library folder")
             click(waitForText(app.getString(R.string.portable_backup_title)))
             click(waitForText(app.getString(R.string.portable_export_action)))
-            awaitDocumentsUi()
-            val drawer = find { it.contentDescription?.toString() == "Show roots" } ?:
-                find { it.contentDescription?.toString() == "Open navigation drawer" }
-            drawer?.let(::click)
-            if (drawer != null) click(waitForText("Downloads"))
-            val nameInput = waitFor(9_000) { it.isEditable && !it.isPassword }
+            val nameInput = openDownloadsSaveField()
             setText(nameInput, name)
             val selected = waitFor(6_000) { it.isEditable && it.text?.toString() == name }
             assertTrue(selected.packageName?.toString()?.endsWith(".documentsui") == true)
@@ -273,6 +270,50 @@ class PortableBackupSettingsAndroidTest {
 
     private fun awaitDocumentsUi() = waitFor(10_000) {
         it.packageName?.toString()?.endsWith(".documentsui") == true
+    }
+
+    /** CreateDocument may retain the previous test's root. Select the settled drawer row, not its breadcrumb. */
+    private fun openDownloadsSaveField(): AccessibilityNodeInfo {
+        awaitDocumentsUi()
+        fun isDocuments(node: AccessibilityNodeInfo) =
+            node.packageName?.toString()?.endsWith(".documentsui") == true
+        fun drawerHeader() = find { isDocuments(it) && it.text?.toString() == "Save to" }
+        automation.waitForIdle(300L, 5_000L)
+        if (drawerHeader() == null) {
+            val openDrawer = waitFor(8_000) {
+                isDocuments(it) && it.contentDescription?.toString() in setOf("Show roots", "Open navigation drawer")
+            }
+            click(openDrawer)
+        }
+        waitFor(8_000) { isDocuments(it) && it.text?.toString() == "Save to" }
+        automation.waitForIdle(350L, 5_000L)
+        val root = waitFor(8_000) { label ->
+            if (!isDocuments(label) || label.text?.toString() != "Downloads") return@waitFor false
+            val header = drawerHeader() ?: return@waitFor false
+            val titleBounds = android.graphics.Rect().also(header::getBoundsInScreen)
+            val rowBounds = android.graphics.Rect().also(label::getBoundsInScreen)
+            val click = clickTarget(label)
+            // A toolbar/breadcrumb can also expose Downloads during drawer transitions.
+            click.isEnabled && click.isClickable && !rowBounds.isEmpty &&
+                rowBounds.left >= titleBounds.left && rowBounds.top >= titleBounds.bottom
+        }
+        if (!clickTarget(root).performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            val bounds = android.graphics.Rect().also(root::getBoundsInScreen)
+            val now = SystemClock.uptimeMillis()
+            val x = bounds.exactCenterX()
+            val y = bounds.exactCenterY()
+            for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, x, y, 0).apply {
+                    source = InputDevice.SOURCE_TOUCHSCREEN
+                }
+                try {
+                    assertTrue("Could not tap the verified Downloads root", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
+        return waitFor(9_000) { isDocuments(it) && it.isEditable && !it.isPassword && drawerHeader() == null }
     }
 
     private fun setText(node: AccessibilityNodeInfo, value: String) {

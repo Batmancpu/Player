@@ -1,14 +1,14 @@
-name: One-time Batch C Android manual match backup UI verification
+name: One-time Batch C Android manual match backup UI retry
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-manual-match-ui-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-manual-match-ui-retry-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '82f875e82bee6f12665ba3dd90f025df66433110' && github.event.head_commit.message == 'Review saved manual matches before restoring or binding' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '78412934bcc2fd6a99ee5a10937c5e2d43d5681c' && github.event.head_commit.message == 'Wait for the verified Downloads root in backup export tests' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
