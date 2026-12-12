@@ -5,6 +5,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.key
 import androidx.lifecycle.lifecycleScope
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.R
@@ -29,28 +30,35 @@ internal suspend fun verifySeekExitAndReopen(activity: PreviewTestActivity, targ
     val timelineLabel = app.getString(R.string.player_position)
     val backLabel = app.getString(R.string.player_back)
     val closes = AtomicInteger()
+    val opens = AtomicInteger()
     val writes = Collections.synchronizedList(mutableListOf<Job>())
     fun launchPlayer(position: Long) {
+        val session = opens.incrementAndGet()
         instrument.runOnMainSync {
             activity.setContent {
                 PlayerTheme {
-                    LocalPlayerScreen(
-                        target.copy(positionMs = position, playWhenReady = false),
-                        lifecycle = activity.lifecycle,
-                        onCheckpoint = { saved, _, duration ->
-                            writes.add(activity.lifecycleScope.launch { ResumePositions.save(app, target, saved, duration) })
-                        },
-                        onClose = {
-                            activity.setContent {}
-                            closes.incrementAndGet()
-                        },
-                        isFullScreen = false,
-                        onToggleFullScreen = {},
-                    )
+                    // Back and reopen use different production playback instances even
+                    // when the host coalesces the intervening empty composition.
+                    key(session) {
+                        LocalPlayerScreen(
+                            target.copy(positionMs = position, playWhenReady = false, sessionId = session.toLong()),
+                            lifecycle = activity.lifecycle,
+                            onCheckpoint = { saved, _, duration ->
+                                writes.add(activity.lifecycleScope.launch { ResumePositions.save(app, target, saved, duration) })
+                            },
+                            onClose = {
+                                activity.setContent {}
+                                closes.incrementAndGet()
+                            },
+                            isFullScreen = false,
+                            onToggleFullScreen = {},
+                        )
+                    }
                 }
             }
         }
     }
+
     fun shell(command: String) {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
     }

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import com.mangoloads.player.ui.glass.floatingtabbar.dockForegroundMask
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -359,14 +361,18 @@ class PreviewUiAndroidTest {
                                         panels[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
                                             origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
                                     }) {
-                                        Box(Modifier.matchParentSize().cinemaArtworkRunout(filtered).drawBehind {
+                                        // Clip each independent stripe source to its measured panel.
+                                        // The last partial stripe must not paint outside this reference.
+                                        Canvas(Modifier.matchParentSize().clipToBounds().cinemaArtworkRunout(filtered)) {
                                             val stripe = 6.dp.toPx()
-                                            for (i in 0..(size.width / stripe).toInt()) {
-                                                drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
-                                                    topLeft = Offset(i * stripe, 0f),
-                                                    size = androidx.compose.ui.geometry.Size(stripe, size.height))
+                                            drawRect(Color(0xFFFF7030))
+                                            var left = stripe
+                                            while (left < size.width) {
+                                                drawRect(Color(0xFF205CFF), topLeft = Offset(left, 0f),
+                                                    size = androidx.compose.ui.geometry.Size(minOf(stripe, size.width - left), size.height))
+                                                left += 2f * stripe
                                             }
-                                        })
+                                        }
                                         Box(Modifier.align(Alignment.BottomCenter).size(12.dp).background(Color.White))
                                     }
                                 }

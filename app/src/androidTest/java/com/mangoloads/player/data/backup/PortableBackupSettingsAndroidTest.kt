@@ -130,7 +130,10 @@ class PortableBackupSettingsAndroidTest {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "synthetic settings backup phrase")
             }))
             click(waitForText(app.getString(R.string.portable_preview_button)))
-            waitForText(app.getString(R.string.portable_review_title))
+            // Keep the same authentication/consent assertions. The platform KDF
+            // runs off-main and may need longer than an ordinary accessibility update.
+            val reviewTitle = app.getString(R.string.portable_review_title)
+            waitFor(35_000) { it.text?.toString() == reviewTitle || it.contentDescription?.toString() == reviewTitle }
             val confirm = app.getString(R.string.portable_apply)
             assertFalse(actionState(waitForText(confirm)).isEnabled)
             assertEquals("The validated preview must not apply captions", original, state.portableCaptionSnapshot())

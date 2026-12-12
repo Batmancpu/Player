@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'af7d263bb70ae66b97491fd45f0820d38d730dbb' && github.event.head_commit.message == 'Run the integrated Batch C Android verification' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'eb43f177bddc2a3cdde237646346a9c6d962ad2d' && github.event.head_commit.message == 'Repair the integrated Batch C Android fixtures' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

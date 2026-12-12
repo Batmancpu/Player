@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Integrated Android 49031141510 verified 128 pass (including offline and Home dock) and four fixture failures. Inspected exact digests/rendered evidence; repair test auth wait, playback-session isolation, and bounded paired hero reference without reducing coverage. Full retry pending, no APK.
+
 - 2026-12-12: Exact Android 49029296519 verified both swipe zones, OS readback and paused volume keys. Exact private optimized ARM64 49029850600 passed without signing, uploading the APK or publication. Queue full existing Android and offline checks; integrated pending. No APK published.
 
 - 2026-12-12: Android confirmed right-side stream changes/readback and isolated left brightness. First paused key only opened the OS volume panel; fixture now accounts for Android’s documented implementation and still requires a real decrement. Private verification stays gated. No APK.

@@ -4,7 +4,9 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Test
 
 class PortableBackupEnvelopeAndroidTest {
-    @Test(timeout = 20_000)
+    // Three 600k-round derivations share the hosted Android CPU during a full shard.
+    // This is interoperability, not a test of the emulator's CPU speed.
+    @Test(timeout = 60_000)
     fun androidProviderReadsIndependentUtf8Document() {
         // Produced with Python hashlib and cryptography, not Android's JCA provider.
         val hex = "42525042010000001d000102030405060708090a0b0c0d0e0f101112131415161718191a1b" +
