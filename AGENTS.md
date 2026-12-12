@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C06 sealed index observations:** Add canonical first/last civil observations scoped by an opaque keyed identity, with no invented dates or deletion on absence. Five standalone JVM and 150 source tests; Android storage and production completed-scan wiring remain.
+
 **2026-12-12 — C06 selected episode:** Require canonical provider episode evidence plus the exact verified SAF revision and current catalogue. Preserve monotonic recording cutoff; test real read-only selection and Media3 writer. Local policy and source checks passed; exact app/emulator pending.
 
 **2026-12-12 — C06 episode archive:** Add authenticated BRW6 public series/episode records and portable projection, preserving old checkpoints and unknown dates. Local JVM/typecheck/150 checks passed; Android archive and actual episode writer remain.

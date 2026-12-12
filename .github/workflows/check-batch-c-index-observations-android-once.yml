@@ -1,14 +1,14 @@
-name: One-time Batch C Android episode playback verification
+name: One-time Batch C Android indexed observation verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-episode-playback-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-index-observations-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'def159618d6cced416eaa483df1bf8176be2438b' && github.event.head_commit.message == 'Bind verified local episodes to watch history' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f1e679680c757e2438c971e30a555693aeb31deb' && github.event.head_commit.message == 'Seal first and last indexed observations by library scope' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'
+            -f instrumentation_test=com.mangoloads.player.ui.library.AndroidIndexObservationStoreTest
