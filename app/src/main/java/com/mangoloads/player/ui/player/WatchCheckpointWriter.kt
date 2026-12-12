@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.player
 
 import android.app.Application
+import com.mangoloads.player.ui.library.RevisionBoundMovieWatchMetadata
 import java.security.GeneralSecurityException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,9 @@ internal class WatchArchiveCadence(private val verifiedAtPlayedMs: Long) {
     }
 }
 
-internal class WatchCheckpointTarget(val id: UUID, val edition: WatchEditionIdentity) {
+internal class WatchCheckpointTarget(
+    val id: UUID, val edition: WatchEditionIdentity, val movie: RevisionBoundMovieWatchMetadata? = null,
+) {
     // Written only by the single queue consumer. Read by producers to avoid futile work.
     @Volatile internal var disabled = false
     internal var consecutiveFailures = 0
@@ -93,6 +96,7 @@ internal object WatchCheckpointWriter {
             pending[target.id] = Pending(app, target, WatchArchiveCheckpoint(
                 maxOf(playedMs, previous?.playedMs ?: 0L), closed, target.edition,
                 naturallyCompleted = completed || previous?.naturallyCompleted == true,
+                movie = target.movie,
             ))
             true
         }

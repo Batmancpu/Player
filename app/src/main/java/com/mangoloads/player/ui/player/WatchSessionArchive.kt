@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import com.mangoloads.player.ui.library.RevisionBoundMovieWatchMetadata
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -25,10 +26,12 @@ internal data class WatchArchiveCheckpoint(
     val closed: Boolean,
     val edition: WatchEditionIdentity? = null,
     val naturallyCompleted: Boolean = false,
+    val movie: RevisionBoundMovieWatchMetadata? = null,
 ) {
     init {
         require(playedMs >= 0L)
         require(!naturallyCompleted || (edition != null && playedMs > 0L))
+        require(movie == null || (edition != null && !movie.match.identity.isSeries))
     }
 }
 
@@ -41,12 +44,13 @@ internal object WatchSessionArchive {
     private const val LEGACY_MAGIC = 0x42525731 // BRW1
     private const val EDITION_MAGIC = 0x42525732 // BRW2
     private const val COMPLETED_MAGIC = 0x42525733 // BRW3
+    private const val MOVIE_MAGIC = 0x42525734 // BRW4
     private const val IV_BYTES = 12
     private const val LEGACY_BODY_BYTES = 9
     private const val EDITION_BODY_BYTES = LEGACY_BODY_BYTES + WatchEditionIdentity.BYTE_COUNT
     private const val TAG_BITS = 128
     private const val HEADER_AND_TAG_BYTES = 4 + IV_BYTES + TAG_BITS / 8
-    private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + EDITION_BODY_BYTES
+    private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + EDITION_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES
     private val gate = Mutex()
     private val recordName = Regex("[0-9a-f-]{36}\\.checkpoint(?:\\.bak|\\.new)?")
 
@@ -74,6 +78,7 @@ internal object WatchSessionArchive {
             val merged = update.copy(
                 playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L),
                 naturallyCompleted = update.naturallyCompleted || previous?.naturallyCompleted == true,
+                movie = previous?.movie ?: update.movie,
             )
             if (previous == merged) return@withLock merged
             val encoded = encode(merged, key, id)
@@ -137,7 +142,7 @@ internal object WatchSessionArchive {
                 if (count == 0) throw IOException("History record read stalled")
                 offset += count
             }
-            if (offset != HEADER_AND_TAG_BYTES + LEGACY_BODY_BYTES && offset != MAX_RECORD_BYTES) {
+            if (offset !in (HEADER_AND_TAG_BYTES + LEGACY_BODY_BYTES)..MAX_RECORD_BYTES) {
                 throw IOException("Unexpected history record size")
             }
             bytes.copyOf(offset)
@@ -166,20 +171,24 @@ internal object WatchSessionArchive {
         .putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).array()
 
     private fun encode(value: WatchArchiveCheckpoint, key: SecretKey, id: UUID): ByteArray {
+        val movie = value.movie?.let(WatchMovieRecordCodec::encode)
         val magic = when {
+            movie != null -> MOVIE_MAGIC
             value.naturallyCompleted -> COMPLETED_MAGIC
             value.edition != null -> EDITION_MAGIC
             else -> LEGACY_MAGIC
         }
-        val size = if (value.edition == null) LEGACY_BODY_BYTES else EDITION_BODY_BYTES
+        val size = (if (value.edition == null) LEGACY_BODY_BYTES else EDITION_BODY_BYTES) + (movie?.size ?: 0)
+        val flag = (if (value.closed) 1 else 0) or (if (movie != null && value.naturallyCompleted) 2 else 0)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key) // Let Android Keystore generate each random nonce.
         cipher.updateAAD(aad(id, magic))
         val iv = cipher.iv
         if (iv.size != IV_BYTES) throw IOException("Unsupported history nonce")
         val clear = ByteBuffer.allocate(size).putLong(value.playedMs)
-            .put((if (value.closed) 1 else 0).toByte())
+            .put(flag.toByte())
         value.edition?.let { clear.put(it.bytes()) }
+        movie?.let { clear.put(it); it.fill(0) }
         val plain = clear.array()
         return try {
             val encrypted = cipher.doFinal(plain)
@@ -196,6 +205,9 @@ internal object WatchSessionArchive {
         val bodyBytes = when (magic) {
             LEGACY_MAGIC -> LEGACY_BODY_BYTES
             EDITION_MAGIC, COMPLETED_MAGIC -> EDITION_BODY_BYTES
+            MOVIE_MAGIC -> (value.size - HEADER_AND_TAG_BYTES).takeIf {
+                it in (EDITION_BODY_BYTES + 1)..(EDITION_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES)
+            } ?: throw IOException("Invalid movie history size")
             else -> throw IOException("Unsupported history record version")
         }
         if (value.size != HEADER_AND_TAG_BYTES + bodyBytes) throw IOException("Invalid history envelope")
@@ -210,13 +222,19 @@ internal object WatchSessionArchive {
             val body = ByteBuffer.wrap(plain)
             val played = body.long
             val flag = body.get().toInt()
-            if (played < 0 || flag !in 0..1 || (magic == COMPLETED_MAGIC && played == 0L)) {
+            val flagsLimit = if (magic == MOVIE_MAGIC) 3 else 1
+            val completed = magic == COMPLETED_MAGIC || (magic == MOVIE_MAGIC && (flag and 2) != 0)
+            if (played < 0 || flag !in 0..flagsLimit || (completed && played == 0L)) {
                 throw IOException("Invalid history checkpoint")
             }
             val edition = if (magic != LEGACY_MAGIC) {
                 WatchEditionIdentity.fromDigest(ByteArray(WatchEditionIdentity.BYTE_COUNT).also { body.get(it) })
             } else null
-            WatchArchiveCheckpoint(played, flag == 1, edition, naturallyCompleted = magic == COMPLETED_MAGIC)
+            val movie = if (magic == MOVIE_MAGIC) {
+                val fields = ByteArray(body.remaining()).also { body.get(it) }
+                try { WatchMovieRecordCodec.decode(fields) } finally { fields.fill(0) }
+            } else null
+            WatchArchiveCheckpoint(played, (flag and 1) != 0, edition, completed, movie)
         } finally {
             plain.fill(0)
         }

@@ -215,7 +215,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     val watch = LocalWatchSession(ticket)
                     localWatch = watch
                     mutablePlayback.value = LocalPlaybackState(target = target)
-                    bindWatchEdition(target, watch)
+                    bindWatchEdition(target, watch, selection.media)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
@@ -257,18 +257,24 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun bindWatchEdition(target: LocalPlaybackTarget, watch: LocalWatchSession) {
+    private fun bindWatchEdition(target: LocalPlaybackTarget, watch: LocalWatchSession, media: DiscoveredLocalMedia) {
         watchRevisionJob = viewModelScope.launch {
-            val binding = withTimeoutOrNull(1_500L) {
+            val edition = withTimeoutOrNull(1_500L) {
                 val row = VerifiedLocalVideoRevision.read(getApplication(), Uri.parse(target.tree), target.documentId)
                     ?: return@withTimeoutOrNull null
                 withContext(Dispatchers.Default) {
-                    val edition = WatchEditionIdentity.fromVerifiedDocument(
+                    WatchEditionIdentity.fromVerifiedDocument(
                         row.tree, row.documentId, row.sizeBytes, row.modifiedAtMs,
-                    ) ?: return@withContext null
-                    WatchCheckpointTarget(UUID.randomUUID(), edition)
+                    )
                 }
             } ?: return@launch
+            val binding = withContext(Dispatchers.IO) {
+                val movie = withTimeoutOrNull(300L) {
+                    val title = LocalCatalogue.build(listOf(media)).singleOrNull() ?: return@withTimeoutOrNull null
+                    readRevisionBoundMovieWatchMetadata(getApplication(), target.tree, title, edition)
+                }
+                WatchCheckpointTarget(UUID.randomUUID(), edition, movie)
+            }
             if (localWatch === watch) {
                 // Do not attach observed time from before the revision was verified.
                 watchArchive = binding to WatchArchiveCadence(watch.playedAt(SystemClock.elapsedRealtime()))

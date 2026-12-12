@@ -111,6 +111,7 @@ internal suspend fun readRevisionBoundMovieWatchMetadata(
 ): RevisionBoundMovieWatchMetadata? = withContext(Dispatchers.IO) {
     if (title.isSeries || title.files.size != 1) return@withContext null
     val raw = preferences(context, tree).getString(title.key, null) ?: return@withContext null
+    if (raw.length > 256 * 1_024) return@withContext null
     val row = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
     revisionBoundMovieWatchMetadata(
         edition, row.optString(ArchiveEditionBinding), row.optString("id"), row.opt("manual") as? Boolean,

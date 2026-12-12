@@ -71,6 +71,10 @@ internal enum class WatchPublicArtworkSource { METAHUB, CINEMETA, METAHUB_EPISOD
 
 /** Only previously approved, credential-free public hosts; archive references never trigger a fetch. */
 internal class WatchPublicArtwork private constructor(val url: String, val source: WatchPublicArtworkSource) {
+    override fun equals(other: Any?): Boolean = other is WatchPublicArtwork && url == other.url && source == other.source
+    override fun hashCode(): Int = 31 * url.hashCode() + source.hashCode()
+    override fun toString(): String = "WatchPublicArtwork($source)"
+
     companion object {
         private val PUBLIC_PATH = Regex("/[a-zA-Z0-9._:/-]{1,250}")
         private val PUBLIC_TITLE = Regex("(?:^|/)tt[0-9]{7,12}(?=/|[.:]|$)")

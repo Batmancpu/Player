@@ -1,6 +1,8 @@
 package com.mangoloads.player.ui.player
 
 import android.app.Application
+import com.mangoloads.player.ui.library.WatchMatchEvidence
+import com.mangoloads.player.ui.library.revisionBoundMovieWatchMetadata
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
@@ -272,6 +274,34 @@ class WatchSessionArchiveAndroidTest {
             assertFalse("Seeking to the tail must not qualify; seek=${sought.trace}", sought.qualified)
         } finally {
             fixture.delete()
+        }
+        Unit
+    }
+
+
+    @Test(timeout = 15_000)
+    fun authenticatedMovieSnapshotSurvivesReopenWithoutReplacingOriginalEvidence() = runBlocking {
+        val id = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val reference = "https://images.metahub.space/poster/tt1234567/img"
+        val movie = checkNotNull(revisionBoundMovieWatchMetadata(
+            edition, edition.cacheBindingToken(), "tt1234567", true, reference, "", "",
+        ))
+        val other = checkNotNull(revisionBoundMovieWatchMetadata(
+            edition, edition.cacheBindingToken(), "tt9999999", false, "", "", "",
+        ))
+        val opened = WatchArchiveCheckpoint(3_200L, closed = false, edition = edition, movie = movie)
+        try {
+            assertEquals(opened, WatchSessionArchive.checkpoint(app, id, opened))
+            val saved = checkNotNull(WatchSessionArchive.load(app, id))
+            assertEquals(WatchMatchEvidence.USER_CONFIRMED, saved.movie?.match?.provenance)
+            assertEquals(reference, saved.movie?.poster?.url)
+            assertFalse(file(id).readBytes().toString(Charsets.ISO_8859_1).contains(reference))
+            val attempted = opened.copy(playedMs = 4_000L, closed = true, naturallyCompleted = true, movie = other)
+            assertEquals(attempted.copy(movie = movie), WatchSessionArchive.checkpoint(app, id, attempted))
+            assertEquals(attempted.copy(movie = movie), WatchSessionArchive.load(app, id))
+        } finally {
+            file(id).delete()
         }
         Unit
     }
