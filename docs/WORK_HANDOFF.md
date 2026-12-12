@@ -1,3 +1,7 @@
+## 2026-12-12 — Verify backup preview through the Android document picker
+
+Read-only C07 preview passed exact [48982199755](https://github.com/Batmancpu/Player/actions/runs/48982199755) app build/JVM checks. Use Android's single-document ACTION_OPEN_DOCUMENT with OPENABLE and LOCAL_ONLY, a temporary grant and no broad storage access. The new Android 15 scenario publishes only a unique synthetic encrypted Downloads fixture, selects that file in the real system picker, verifies its typed changed caption value, rejects wrong password and checks that live settings and persistent grants did not change. On selector failure save a diagnostic screenshot of the synthetic picker. No real user data, writes to settings, production picker UI, live restore, signing, or APK. Full 150 source contracts passed; exact ordinary and focused Android results pending. Continue with explicit export and verified atomic apply after these boundaries are checked.
+
 ## 2026-12-12 — Preview one authenticated caption backup without applying it
 
 C06 archived artwork association passed exact ordinary [48981731991](https://github.com/Batmancpu/Player/actions/runs/48981731991).
