@@ -14,6 +14,8 @@ internal data class TreeEntry(
     val displayName: String,
     val mimeType: String?,
     val isDirectory: Boolean,
+    val sizeBytes: Long? = null,
+    val modifiedAtEpochMs: Long? = null,
 )
 
 /** A provider may return rows before its directory listing is complete. */
@@ -40,6 +42,9 @@ internal data class DiscoveredLocalMedia(
     val kind: LocalMediaKind,
     /** Opaque SAF parent ID captured during immediate-child enumeration. */
     val parentDocumentId: String = "",
+    /** Optional provider observations; never inferred from the filename or wall clock. */
+    val sizeBytes: Long? = null,
+    val modifiedAtEpochMs: Long? = null,
 )
 
 /**
@@ -98,6 +103,8 @@ internal class MediaTreeScanner(
                             displayName = entry.displayName,
                             kind = kind,
                             parentDocumentId = parentId,
+                            sizeBytes = entry.sizeBytes?.takeIf { it >= 0L },
+                            modifiedAtEpochMs = entry.modifiedAtEpochMs?.takeIf { it > 0L },
                         ),
                     )
                 }

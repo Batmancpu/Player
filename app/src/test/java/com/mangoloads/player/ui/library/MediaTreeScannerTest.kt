@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaTreeScannerTest {
@@ -221,6 +222,27 @@ class MediaTreeScannerTest {
         )
         assertEquals(listOf("video"), scanner.scan("root").map { it.documentId })
         assertEquals(listOf("root"), visited)
+    }
+
+
+    @Test fun carriesObservedSizesAndModificationTimesWithoutInventingUnknownValues() = runBlocking {
+        val rows = MediaTreeScanner(
+            listChildren = {
+                TreeListing(listOf(
+                    TreeEntry("first", "Known.mp4", "video/mp4", false, 42, 1_730_000_000_000),
+                    TreeEntry("second", "Invalid.mp4", "video/mp4", false, -1, 0),
+                    TreeEntry("third", "Empty.mp4", "video/mp4", false, 0, null),
+                ))
+            },
+            isWithinSelectedTree = { _, _ -> true },
+        ).scan("root")
+        assertEquals(listOf("first", "second", "third"), rows.map { it.documentId })
+        assertEquals(42L, rows[0].sizeBytes)
+        assertEquals(1_730_000_000_000L, rows[0].modifiedAtEpochMs)
+        assertNull(rows[1].sizeBytes)
+        assertNull(rows[1].modifiedAtEpochMs)
+        assertEquals(0L, rows[2].sizeBytes)
+        assertNull(rows[2].modifiedAtEpochMs)
     }
 
 }

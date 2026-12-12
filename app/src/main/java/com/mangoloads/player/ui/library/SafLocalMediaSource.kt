@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.library
 
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.IOException
@@ -54,6 +55,8 @@ internal class SafLocalMediaSource(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             )
             val results = mutableListOf<TreeEntry>()
             resolver.readSafCursor(childrenUri, projection) { cursor, checkActive ->
@@ -61,6 +64,11 @@ internal class SafLocalMediaSource(
                 val idColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val sizeColumn = it.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                val modifiedColumn = it.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                fun optionalLong(column: Int): Long? =
+                    if (column >= 0 && !it.isNull(column) && it.getType(column) == Cursor.FIELD_TYPE_INTEGER)
+                        it.getLong(column) else null
                 while (it.moveToNext()) {
                     checkActive()
                     if (results.size >= limits.childrenPerDirectory) {
@@ -78,6 +86,8 @@ internal class SafLocalMediaSource(
                             displayName = name,
                             mimeType = mime,
                             isDirectory = mime == DocumentsContract.Document.MIME_TYPE_DIR,
+                            sizeBytes = optionalLong(sizeColumn),
+                            modifiedAtEpochMs = optionalLong(modifiedColumn),
                         ),
                     )
                 }
