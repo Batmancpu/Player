@@ -1,3 +1,9 @@
+## 2026-12-12 — Record actual completed library scans in private history
+
+[Exact ordinary CI 49008683075](https://github.com/Batmancpu/Player/actions/runs/49008683075) and [Android 15 Keystore CI 49009176582](https://github.com/Batmancpu/Player/actions/runs/49009176582), job 150744168045, passed. Digest-verified XML 16631857135 confirms 1/1: encrypted reopen, same-day no rewrite, disappearance retains dates, and copying the sealed bytes to another scope is rejected without data loss.
+
+A current successful full SAF scan now submits opaque video revisions only after Room commits and publishes the visible index. Hidden rows are still included as observations. Cached restores, failed or partial scans, mutations, superseded operations and forget do not submit snapshots. Defer the entire observation if even one video lacks confirmed size/mtime, rather than recording false absence. Read-only grants, UI availability and existing history are unchanged. Dates reflect the actual observation, never file timestamps. All 150 source checks passed, plus 21 standalone JVM session and admission cases. Actual production scan and sealed history retention after active index forget are pending in the extended Android 15 journey. No APK.
+
 ## 2026-12-12 — Seal first and last indexed observations by library scope
 
 [Exact ordinary CI 49007432057](https://github.com/Batmancpu/Player/actions/runs/49007432057) and [Android 15 episode playback 49007864438](https://github.com/Batmancpu/Player/actions/runs/49007864438), job 150739922387, passed. Digest-verified XML 16630813506 confirmed 1/1: real DocumentsUI scoped read-only grant, actual SAF and Room, wrong provider tuple and stale edition refused, actual production ViewModel plus Media3 timed playback sealed the verified public series/episode and observation date, and exact tuple survived portable projection. No app visuals, physical handset, signing or release claimed.

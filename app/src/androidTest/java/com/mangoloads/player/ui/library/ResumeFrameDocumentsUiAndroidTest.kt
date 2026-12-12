@@ -382,6 +382,9 @@ class ResumeFrameDocumentsUiAndroidTest {
         var persisted = false
         var createdIndex = false
         var ownedEdition: WatchEditionIdentity? = null
+        val observationDir = File(app.noBackupFilesDir, "index-observations-v1")
+        val knownObservationFiles = observationDir.listFiles().orEmpty().toSet()
+        var ownedObservationFile: File? = null
         val scopePreferences = "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree)
         try {
             automation.serviceInfo = automation.serviceInfo.apply {
@@ -485,6 +488,25 @@ class ResumeFrameDocumentsUiAndroidTest {
                 ViewModelProvider(activity, factory)[LibraryViewModel::class.java]
             }
             withTimeout(6_000L) { model.catalogue.first { it.tree == tree && it.titles == listOf(series) } }
+            withContext(Dispatchers.Main) { model.session.startScan() }
+            val observedScan = withTimeout(12_000L) {
+                model.session.state.first { it.committedScanRevision == 2L && !it.isScanning }
+            }
+            assertEquals(indexed.map { it.documentId }, observedScan.media.map { it.documentId })
+            val actualObservation = withTimeout(8_000L) {
+                var history = AndroidIndexObservationStore.load(app, tree)
+                while (!history.editions.containsKey(edition)) {
+                    delay(100)
+                    history = AndroidIndexObservationStore.load(app, tree)
+                }
+                history
+            }
+            val indexedEdition = checkNotNull(actualObservation.editions[edition])
+            assertTrue(indexedEdition.presentAtLastCompleteScan)
+            assertNotNull(indexedEdition.firstObservedDay)
+            assertEquals(indexedEdition.firstObservedDay, indexedEdition.lastObservedDay)
+            ownedObservationFile = observationDir.listFiles().orEmpty().filter { it !in knownObservationFiles }
+                .single { it.name.matches(Regex("[a-f0-9]{64}\\.brx")) }
             withContext(Dispatchers.Main) { model.play(selected) }
             val ready = withTimeout(8_000L) { model.playback.first { it.target != null || it.failed } }
             val target = checkNotNull(ready.target) { "Production episode target did not open" }
@@ -528,6 +550,10 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue(archived.checkpoint.playedMs in 200L..3_500L)
             assertNotNull(archived.checkpoint.recordedAtEpochMs)
             assertEquals(association.identity, com.mangoloads.player.data.backup.projectPortableHistory(listOf(archived)).single().title)
+            OfflineLibraryIndex.forgetTree(app, expectedTree)
+            createdIndex = false
+            assertEquals("Removing the active index must not remove its sealed observation",
+                actualObservation, AndroidIndexObservationStore.load(app, tree))
         } finally {
             withContext(NonCancellable) {
                 try {
@@ -540,6 +566,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                             File(app.noBackupFilesDir, "watch-history-v1/${entry.sessionId}.checkpoint").delete()
                         }
                     }
+                    ownedObservationFile?.delete()
                     app.deleteSharedPreferences(scopePreferences)
                     if (createdIndex) OfflineLibraryIndex.forgetTree(app, expectedTree)
                     if (persisted) AndroidFolderAccessStore(app).release(tree, read = true, write = false)

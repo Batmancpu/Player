@@ -1,3 +1,9 @@
+## 2026-12-12 — Record actual completed library scans in private history
+
+[Exact ordinary CI 49008683075](https://github.com/Batmancpu/Player/actions/runs/49008683075) and [Android 15 Keystore CI 49009176582](https://github.com/Batmancpu/Player/actions/runs/49009176582), job 150744168045, passed. Digest-verified XML 16631857135 confirms 1/1: encrypted reopen, same-day no rewrite, disappearance retains dates, and copying the sealed bytes to another scope is rejected without data loss.
+
+A current successful full SAF scan now submits opaque video revisions only after Room commits and publishes the visible index. Hidden rows are still included as observations. Cached restores, failed or partial scans, mutations, superseded operations and forget do not submit snapshots. Defer the entire observation if even one video lacks confirmed size/mtime, rather than recording false absence. Read-only grants, UI availability and existing history are unchanged. Dates reflect the actual observation, never file timestamps. All 150 source checks passed, plus 21 standalone JVM session and admission cases. Actual production scan and sealed history retention after active index forget are pending in the extended Android 15 journey. No APK.
+
 ## 2026-12-12 — C02 retain scoped revisions in Room
 
 Exact SAF discovery CI 48960414905 passed. C02 Room v7 now stores nullable size and mtime for the scoped index; migration leaves older rows unknown, preserves indexed and hidden state, and revision-only updates keep all other scan tokens unchanged. Add Android historical migration and incremental projection tests. Next require the exact KSP-exported schema artifact, pin its bytes, then run Android 15 verification. All 149 local source contracts passed; Android runtime tests have not run. No APK or release.

@@ -403,4 +403,67 @@ class LibrarySessionTest {
         assertTrue(done.mutationFailed)
         assertFalse(done.hasError)
     }
+    @Test(timeout = 10_000)
+    fun onlyCommittedScanObservationReceivesFullRowsEvenWhenTheVisibleIndexHidesOne() = runBlocking {
+        val cached = media("cached")
+        val full = media("visible") + media("hidden")
+        val observations = mutableListOf<List<DiscoveredLocalMedia>>()
+        var writeFails = false
+        lateinit var session: LibrarySession
+        session = LibrarySession(
+            this, load = { cached }, scan = { full },
+            save = { _, rows ->
+                if (writeFails) throw IOException("synthetic index write refused")
+                rows.take(1)
+            },
+            onCompletedScan = { tree, rows, stillCurrent ->
+                assertEquals("A", tree)
+                assertTrue(stillCurrent())
+                assertEquals(1L, session.state.value.committedScanRevision)
+                assertEquals(full.take(1), session.state.value.media)
+                observations += rows
+            },
+        )
+        session.select("A")
+        session.state.first { !it.isLoading }
+        assertTrue(observations.isEmpty())
+        session.startScan()
+        session.state.first { it.committedScanRevision == 1L && !it.isScanning }
+        // The separate observer follows state publication and remains behind the scan serializer.
+        while (observations.isEmpty()) kotlinx.coroutines.yield()
+        assertEquals(listOf(full), observations)
+
+        writeFails = true
+        session.startScan()
+        session.state.first { it.hasError && !it.isScanning }
+        assertEquals(listOf(full), observations)
+    }
+
+    @Test(timeout = 10_000)
+    fun supersededArchiveObserverCannotTreatOldTreeAsCurrent() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val continueOld = CompletableDeferred<Unit>()
+        val admitted = CompletableDeferred<Boolean>()
+        val session = LibrarySession(
+            this, load = { media("cached-$it") }, scan = { media("scan-$it") },
+            save = { _, rows -> rows },
+            onCompletedScan = { _, _, stillCurrent ->
+                withContext(NonCancellable) {
+                    started.complete(Unit)
+                    continueOld.await()
+                    admitted.complete(stillCurrent())
+                }
+            },
+        )
+        session.select("A")
+        session.state.first { !it.isLoading }
+        session.startScan()
+        started.await()
+        session.select("B")
+        continueOld.complete(Unit)
+        assertFalse(admitted.await())
+        val current = session.state.first { it.tree == "B" && !it.isLoading }
+        assertEquals(media("cached-B"), current.media)
+    }
+
 }

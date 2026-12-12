@@ -47,13 +47,14 @@ internal class LibrarySession(
     private val scan: suspend (String) -> List<DiscoveredLocalMedia>,
     private val save: suspend (String, List<DiscoveredLocalMedia>) -> List<DiscoveredLocalMedia>,
     initialState: LibrarySessionState = LibrarySessionState(),
+    private val onCompletedScan: (suspend (String, List<DiscoveredLocalMedia>, () -> Boolean) -> Unit)? = null,
 ) {
     private val mutableState = MutableStateFlow(initialState)
     val state: StateFlow<LibrarySessionState> = mutableState.asStateFlow()
     val scanDiagnostics = ScanDiagnostics()
     private val operationMutex = Mutex()
     private var operation: Job? = null
-    private var generation = 0L
+    @Volatile private var generation = 0L
     private var backgroundSinceMs: Long? = null
 
     fun select(tree: String?, scanOnLoad: LibraryLoadScan = LibraryLoadScan.NONE) {
@@ -99,13 +100,22 @@ internal class LibrarySession(
         if (silent && current.isRefreshing) return
         // An explicit scan supersedes an automatic one. Both share the same lock
         // and generation, so a superseded enumeration cannot publish late rows.
+        var completedRows: List<DiscoveredLocalMedia>? = null
+        val observe = onCompletedScan
         launchOperation(current.copy(
             isScanning = !silent, isRefreshing = silent, hasError = false,
             mutationFailed = false, wasCancelled = false, refreshFailed = false,
-        ), scanMode = if (silent) ScanMode.BACKGROUND else ScanMode.MANUAL_OR_INITIAL) {
+        ), scanMode = if (silent) ScanMode.BACKGROUND else ScanMode.MANUAL_OR_INITIAL,
+            afterPublication = if (observe == null) null else { stillCurrent ->
+                completedRows?.let { observe(tree, it, stillCurrent) }
+            },
+        ) {
             val results = scan(tree)
             currentCoroutineContext().ensureActive()
-            save(tree, results)
+            val visible = save(tree, results)
+            // Retain the actual complete enumeration; the visible Room projection excludes hidden files.
+            if (observe != null) completedRows = results
+            visible
         }
     }
 
@@ -130,6 +140,7 @@ internal class LibrarySession(
         initial: LibrarySessionState,
         onSuccess: (() -> Unit)? = null,
         scanMode: ScanMode? = null,
+        afterPublication: (suspend (() -> Boolean) -> Unit)? = null,
         action: suspend () -> List<DiscoveredLocalMedia>,
     ) {
         val ticket = ++generation
@@ -155,8 +166,21 @@ internal class LibrarySession(
                             media = results,
                             hasCompletedScan = initial.isScanning || initial.isRefreshing || state.value.hasCompletedScan,
                             committedScanRevision = state.value.committedScanRevision + if (scanMode != null) 1L else 0L,
+                            isScanning = state.value.isScanning && afterPublication == null,
+                            isRefreshing = state.value.isRefreshing && afterPublication == null,
                         )
                         succeeded = true
+                        // The committed index stays valid even if the separate private archive fails.
+                        // Keep the archive behind the same ordered scope/generation fence.
+                        if (afterPublication != null) {
+                            try {
+                                afterPublication { ticket == generation }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // No raw paths or provider exceptions are reported.
+                            }
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {

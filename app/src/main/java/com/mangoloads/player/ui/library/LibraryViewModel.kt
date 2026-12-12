@@ -39,6 +39,9 @@ import com.mangoloads.player.ui.player.WatchArchiveCadence
 import com.mangoloads.player.ui.player.WatchCheckpointTarget
 import com.mangoloads.player.ui.player.WatchCheckpointWriter
 import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.player.isWatchObservationTime
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 internal data class FolderUiState(
@@ -80,6 +83,19 @@ internal class LibraryViewModel @JvmOverloads constructor(
             OfflineLibraryIndex.saveSuccessfulScan(application, Uri.parse(tree), media)
         },
         initialState = initialLibrary,
+        onCompletedScan = { tree, fullScan, stillCurrent ->
+            val observedAt = System.currentTimeMillis()
+            val day = observedAt.takeIf(::isWatchObservationTime)?.let {
+                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+            }
+            val revisions = withContext(Dispatchers.Default) {
+                val work = currentCoroutineContext()
+                completeObservedEditions(tree, fullScan) { work.ensureActive() }
+            }
+            if (revisions != null && stillCurrent()) {
+                AndroidIndexObservationStore.recordCommittedScan(application, tree, revisions, day, stillCurrent)
+            }
+        },
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)

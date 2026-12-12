@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C06 completed scan observations:** Scoped Keystore passed Android 15 (49009176582, 1/1). Wire only committed complete SAF revisions; hidden entries count, unknown revisions defer, no raw IDs or data resets. Local 150 + 21 JVM; real scan and forget-retention Android next.
+
 **2026-12-12 — C06 sealed index observations:** Add canonical first/last civil observations scoped by an opaque keyed identity, with no invented dates or deletion on absence. Five standalone JVM and 150 source tests; Android storage and production completed-scan wiring remain.
 
 **2026-12-12 — C06 selected episode:** Require canonical provider episode evidence plus the exact verified SAF revision and current catalogue. Preserve monotonic recording cutoff; test real read-only selection and Media3 writer. Local policy and source checks passed; exact app/emulator pending.
