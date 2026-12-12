@@ -211,5 +211,6 @@
     <string name="portable_no_saved_matches">No saved suggestions for this kind of title.</string>
     <string name="portable_pick_saved_match">Choose an IMDb ID to look it up on Cinemeta. Then confirm the title before applying it.</string>
     <string name="portable_saved_match_unavailable">Cinemeta could not verify this saved suggestion.</string>
+    <string name="appearance_amoled_backgrounds">AMOLED black backgrounds</string>
 </resources>
 

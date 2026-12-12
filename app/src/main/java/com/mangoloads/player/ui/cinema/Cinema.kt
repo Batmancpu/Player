@@ -284,6 +284,7 @@ internal fun CinemaLibrary(
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
     var appearance by remember { mutableStateOf(settingsStore.appearance()) }
+    val pageInk = if (appearance.amoledBackgrounds) Color.Black else Ink
     var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var appearanceSettings by rememberSaveable { mutableStateOf(false) }
@@ -443,7 +444,7 @@ internal fun CinemaLibrary(
         LocalGlassIndicator provides appearance.indicator,
         LocalReduceDynamicBlur provides appearance.reduceBlur,
     ) {
-        Box(Modifier.fillMaxSize().background(Ink).semantics { paneTitle = "Library" }) {
+        Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
             SharedTransitionLayout(Modifier.fillMaxSize()) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink
@@ -485,7 +486,7 @@ internal fun CinemaLibrary(
                         Column(
                             Modifier.fillMaxSize()
                                 .then(if (capture && title == null && !showingSettings && !showingFiles) Modifier.layerBackdrop(backdrop) else Modifier)
-                                .background(Ink),
+                                .background(pageInk),
                         ) {
                             when {
                                 showingFiles -> screenStates.SaveableStateProvider("files") { CinemaFileManager(tree, titles, loading, onTitle = {
@@ -725,7 +726,7 @@ internal fun CinemaLibrary(
                         browseScroll.firstVisibleItemScrollOffset / ramp)
                 }
                 if (capture && appearance.progressiveBlur) {
-                    CinemaScrollEdge(backdrop, true, edgeProgress, Ink, Modifier.align(Alignment.TopCenter))
+                    CinemaScrollEdge(backdrop, true, edgeProgress, pageInk, Modifier.align(Alignment.TopCenter))
                 }
                 CinemaStatusGlyphContrast(edgeProgress, Modifier.align(Alignment.TopCenter),
                     maxAlpha = if (tab == CinemaTab.HOME) .20f else .52f)
@@ -1133,6 +1134,7 @@ private fun TitlePage(
     }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
+    val pageInk = if (LocalPlayerAppearance.current.amoledBackgrounds) Color.Black else Ink
     val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur && !detailIme
     val preview by key(resolver, title.key, playFile) {
         produceState<Uri?>(null) { value = resolver?.findVideoFrame(title.copy(files = listOf(playFile))) }
@@ -1142,7 +1144,7 @@ private fun TitlePage(
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
             .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
-            .background(Ink)
+            .background(pageInk)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
         overscrollEffect = overscroll,
@@ -1381,7 +1383,7 @@ private fun TitlePage(
             if (heroHeight == 0) 0f else maxOf(.75f, (listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .55f) / .30f)
         }
     }
-    if (edgeEnabled) CinemaScrollEdge(backdrop, true, detailEdgeProgress, Ink, Modifier.align(Alignment.TopCenter))
+    if (edgeEnabled) CinemaScrollEdge(backdrop, true, detailEdgeProgress, pageInk, Modifier.align(Alignment.TopCenter))
     if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter), maxAlpha = .20f)
     }
     Row(

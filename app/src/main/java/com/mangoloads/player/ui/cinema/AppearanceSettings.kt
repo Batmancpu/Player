@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.mangoloads.player.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +51,7 @@ internal fun AppearanceSettings(
     val dark = appearance.settingsTheme == SettingsTheme.DARK ||
         (appearance.settingsTheme == SettingsTheme.SYSTEM && systemDark)
     val accent = Color(appearance.accent.argb)
+    val amoledLabel = stringResource(R.string.appearance_amoled_backgrounds)
     val scheme = if (dark) darkColorScheme(primary = accent) else lightColorScheme(primary = accent)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -79,7 +82,8 @@ internal fun AppearanceSettings(
     fun matches(label: String) = query.isBlank() || label.contains(query.trim(), ignoreCase = true)
 
     MaterialTheme(colorScheme = scheme) {
-        Surface(color = scheme.background, contentColor = scheme.onBackground) {
+        Surface(color = if (dark && appearance.amoledBackgrounds) Color.Black else scheme.background,
+            contentColor = scheme.onBackground) {
             LazyColumn(
                 Modifier.fillMaxSize().safeDrawingPadding(),
                 contentPadding = PaddingValues(20.dp),
@@ -92,6 +96,13 @@ internal fun AppearanceSettings(
                 item {
                     OutlinedTextField(query, { query = it }, label = { Text("Find an appearance setting") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                if (matches(amoledLabel)) {
+                    item(key = "amoled-backgrounds") {
+                        AppearanceSwitch(amoledLabel, appearance.amoledBackgrounds) {
+                            onChange(appearance.copy(amoledBackgrounds = it))
+                        }
+                    }
                 }
                 if (query.isBlank()) {
                     item {

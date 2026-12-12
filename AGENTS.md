@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Actual Home/profile Android 49038361941 passed; opened the avatar and dock states. D05 adds an opt-in black page canvas, preserving old appearance data and Light mode. Focused pixel/durability test plus runner-only optimized check pending. No D release.
+
 - 2026-12-12: Real Home profile accessibility label is a child of the identical-size 52 px action. Fix only the fixture lookup and retain the minimum target assertion; full Home retry pending.
 
 - 2026-12-12: D dock sample test 49035859739 passed and four solid frames were inspected; no glass captures in that artifact. Add a thin local profile rim without changing touch or saved state, and run the real Home dock scroll/reversal journey. No D APK.

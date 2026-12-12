@@ -17,6 +17,7 @@ internal data class PlayerAppearance(
     val progressiveBlur: Boolean = true,
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
     val accent: AppearanceAccent = AppearanceAccent.CYAN,
+    val amoledBackgrounds: Boolean = false,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default
     fun with(field: GlassAdjustment, value: Float) =
@@ -68,6 +69,7 @@ internal data class PlayerAppearance(
         put("progressiveBlur", progressiveBlur)
         put("settingsTheme", settingsTheme.name)
         put("accent", accent.name)
+        put("amoledBackgrounds", amoledBackgrounds)
         GlassAdjustment.entries.forEach { put(it.name, this@PlayerAppearance[it].toDouble()) }
     }.toString()
 
@@ -98,6 +100,7 @@ internal data class PlayerAppearance(
                 progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: true,
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
                 accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.CYAN,
+                amoledBackgrounds = json.opt("amoledBackgrounds") as? Boolean ?: false,
             )
         }.getOrNull()
     }

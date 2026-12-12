@@ -1953,6 +1953,65 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 50_000)
+    fun amoledSwitchPersistsBlackCanvasWithoutChangingStoredOptics() {
+        val activity = launch()
+        isolateUiPreferences()
+        val settings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val before = settings.appearance().copy(
+            settingsTheme = com.mangoloads.player.ui.glass.SettingsTheme.DARK,
+        ).with(com.mangoloads.player.ui.glass.GlassAdjustment.BLUR, 1.25f)
+        settings.setAppearance(before)
+        val encoded = org.json.JSONObject(before.encode())
+        assertFalse("Old preset documents remain opted out",
+            checkNotNull(com.mangoloads.player.ui.glass.PlayerAppearance.decode(
+                encoded.apply { remove("amoledBackgrounds") }.toString(),
+            )).amoledBackgrounds)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-amoled",
+                            folderName = "Synthetic AMOLED fixture",
+                            titles = emptyList(),
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            fun assertCanvas(expected: Int, description: String) {
+                assertTrue(description, awaitCondition(5_000) {
+                    val frame = automation.takeScreenshot() ?: return@awaitCondition false
+                    try {
+                        // A narrow physical gutter left of all catalogue/settings cards.
+                        val offset = (4f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                        frame.getPixel(offset, frame.height / 2) == expected
+                    } finally { frame.recycle() }
+                })
+            }
+            text("Home")
+            assertCanvas(0xFF1D1D1F.toInt(), "The default library canvas stays unchanged")
+            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(text("Appearance and Liquid Glass"))
+            val label = context.getString(R.string.appearance_amoled_backgrounds)
+            click(text(label))
+            assertCanvas(android.graphics.Color.BLACK, "The opted-in dark Appearance page renders exact black")
+            captureSyntheticScreenshot("amoled-dark-appearance")
+            click(text("Back to library settings"))
+            assertCanvas(android.graphics.Color.BLACK, "Library Settings retains black at its page gutter")
+            click(text("Back to library"))
+            text("Home")
+            assertCanvas(android.graphics.Color.BLACK, "Home canvas renders exact black")
+            captureSyntheticScreenshot("amoled-home")
+            val stored = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context).appearance()
+            assertTrue("The explicit preference is durable", stored.amoledBackgrounds)
+            assertEquals(before.encode(), stored.copy(amoledBackgrounds = false).encode())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 45_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
         val activity = launch()
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
