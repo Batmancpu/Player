@@ -23,10 +23,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Civil-time label recorded when verified positive playback is first admitted, never a duration. */
-internal fun isWatchObservationTime(epochMs: Long): Boolean =
-    epochMs in 946_684_800_000L..253_402_300_799_999L
-
 internal data class WatchArchiveCheckpoint(
     val playedMs: Long,
     val closed: Boolean,

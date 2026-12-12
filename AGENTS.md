@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: C06 archive snapshot Android 48987889546 passed 10/10; remove guard. C07 adds typed captions+history encrypted payload and private archive projection without raw IDs/paths. Four standalone JVM cases and 150 policy checks passed; exact projection CI pending. No live restore, no APK. See DEVELOPMENT_LOG.
+
 - 2026-12-12: C06 dated archive Android 48986651740 passed 9/9; remove finished guard. Add consistent bounded authenticated C06 history reader and Android anti-truncation/corruption regression. 150 local source checks passed; exact CI still pending. No release or automatic export. See DEVELOPMENT_LOG.
 
 - 2026-12-12: C07 Android 48985399912 passed both real picker cases; remove its guard. C06 BRW5 stores the first admitted verified playback observation date without changing monotonic duration or assigning dates to legacy sessions. Add focused Android evidence cases; exact CI pending. No release. See DEVELOPMENT_LOG.

@@ -32,15 +32,15 @@ internal data class PortableCaptions(
 /** Fixed-width section. Use only after envelope authentication; no partial/defaulting imports. */
 internal object PortableCaptionCodec {
     private const val VERSION: Byte = 1
-    private const val BYTES = 2 + Float.SIZE_BYTES * 2 + Int.SIZE_BYTES
+    const val ENCODED_BYTES = 2 + Float.SIZE_BYTES * 2 + Int.SIZE_BYTES
 
-    fun encode(value: PortableCaptions): ByteArray = ByteBuffer.allocate(BYTES)
+    fun encode(value: PortableCaptions): ByteArray = ByteBuffer.allocate(ENCODED_BYTES)
         .put(VERSION).put(value.style.id.toByte())
         .putFloat(value.textSize).putFloat(value.bottomPadding).putInt(value.delayMs).array()
 
     @Throws(IOException::class)
     fun decode(bytes: ByteArray): PortableCaptions {
-        if (bytes.size != BYTES) throw IOException("Invalid caption settings size")
+        if (bytes.size != ENCODED_BYTES) throw IOException("Invalid caption settings size")
         val buffer = ByteBuffer.wrap(bytes)
         if (buffer.get() != VERSION) throw IOException("Unsupported caption settings version")
         val id = buffer.get().toInt()
