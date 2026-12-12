@@ -12,6 +12,8 @@ import org.junit.Test
 class FolderAccessManagerTest {
     private class Store : FolderAccessStore {
         var saved: String? = null
+        var label: String? = null
+        var probes = 0
         val permissions = mutableMapOf<String, FolderGrant>()
         val events = mutableListOf<String>()
         var unavailable: String? = null
@@ -19,8 +21,11 @@ class FolderAccessManagerTest {
         var acquisition: (suspend () -> Unit)? = null
         override fun isSupported(tree: String) = tree.startsWith("local:")
         override suspend fun selected() = saved
-        override suspend fun saveSelected(tree: String) { events.add("save:$tree"); saved = tree }
-        override suspend fun clearSelected() { events.add("clear"); saved = null }
+        override suspend fun savedLabel(tree: String) = if (saved == tree) label ?: "Local folder" else "Local folder"
+        override suspend fun saveSelected(tree: String, label: String) {
+            events.add("save:$tree"); saved = tree; this.label = label
+        }
+        override suspend fun clearSelected() { events.add("clear"); saved = null; label = null }
         override suspend fun grants() = permissions.values.toList()
         override suspend fun takeRead(tree: String) {
             acquisition?.invoke()
@@ -34,6 +39,7 @@ class FolderAccessManagerTest {
             if (!next.read && !next.write) permissions.remove(tree) else permissions[tree] = next
         }
         override suspend fun probe(tree: String): String {
+            probes++
             if (tree == unavailable) throw IOException("synthetic unavailable root")
             return "Synthetic folder"
         }
@@ -45,7 +51,8 @@ class FolderAccessManagerTest {
             permissions["local:A"] = FolderGrant("local:A", true, true)
             permissions["local:abandoned"] = FolderGrant("local:abandoned", true, false)
         }
-        assertEquals("local:A", FolderAccessManager(store).restore()?.tree)
+        assertEquals(LocalFolder("local:A", "Local folder"), FolderAccessManager(store).restore())
+        assertEquals(0, store.probes)
         assertEquals(listOf(FolderGrant("local:A", true, false)), store.grants())
     }
 
@@ -55,18 +62,20 @@ class FolderAccessManagerTest {
         assertTrue(store.grants().isEmpty())
     }
 
-    @Test fun grantRecordDoesNotMakeUnavailableRootUsable() {
+    @Test fun restoresCachedSelectionWithoutProbingUnavailableProvider() = runBlocking {
         val store = Store().apply {
-            saved = "local:A"; unavailable = "local:A"
+            saved = "local:A"; unavailable = "local:A"; label = "Previous folder name"
             permissions["local:A"] = FolderGrant("local:A", true, false)
         }
-        assertThrows(IOException::class.java) { runBlocking { FolderAccessManager(store).restore() } }
-        assertEquals("local:A", store.saved) // allow explicit reconnection, preserve offline index
+        assertEquals(LocalFolder("local:A", "Previous folder name"), FolderAccessManager(store).restore())
+        assertEquals(0, store.probes)
+        assertEquals("local:A", store.saved)
     }
 
     @Test fun missingReadGrantRequiresReconnection() {
         val store = Store().apply { saved = "local:A" }
         assertThrows(SecurityException::class.java) { runBlocking { FolderAccessManager(store).restore() } }
+        assertEquals(0, store.probes)
     }
 
     @Test fun failedNewRootKeepsPreviousSelectionAndReleasesNewGrant() {
@@ -84,7 +93,9 @@ class FolderAccessManagerTest {
             saved = "local:A"
             permissions["local:A"] = FolderGrant("local:A", true, false)
         }
-        assertEquals("local:B", FolderAccessManager(store).connect("local:B").tree)
+        assertEquals(LocalFolder("local:B", "Synthetic folder"), FolderAccessManager(store).connect("local:B"))
+        assertEquals("Synthetic folder", store.label)
+        assertEquals(1, store.probes)
         assertEquals(listOf("save:local:B", "release:local:A"), store.events)
         assertEquals(listOf(FolderGrant("local:B", true, false)), store.grants())
     }

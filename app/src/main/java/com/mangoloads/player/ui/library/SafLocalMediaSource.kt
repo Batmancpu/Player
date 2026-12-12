@@ -30,14 +30,24 @@ internal class SafLocalMediaSource(
     private val rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
 
     suspend fun scan(): List<DiscoveredLocalMedia> = withContext(Dispatchers.IO) {
-        if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
-            throw SecurityException("Local folder read access was revoked")
-        }
-        MediaTreeScanner(
+        requirePersistedRead()
+        resolver.requireReadableFolderRoot(rootDocumentUri)
+        val result = MediaTreeScanner(
             listChildren = ::queryImmediateChildren,
             isWithinSelectedTree = ::isWithinSelectedTree,
             limits = limits,
         ).scan(rootId)
+        requirePersistedRead()
+        // Some providers report a vanished directory as a successful empty
+        // cursor. Confirm the root still exists before clearing an old index.
+        if (result.isEmpty()) resolver.requireReadableFolderRoot(rootDocumentUri)
+        result
+    }
+
+    private fun requirePersistedRead() {
+        if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
+            throw SecurityException("Local folder read access was revoked")
+        }
     }
 
     private suspend fun isWithinSelectedTree(root: String, documentId: String): Boolean =

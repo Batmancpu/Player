@@ -13,7 +13,8 @@ internal class UnsupportedFolderException : IOException("Unsupported local folde
 internal interface FolderAccessStore {
     fun isSupported(tree: String): Boolean
     suspend fun selected(): String?
-    suspend fun saveSelected(tree: String)
+    suspend fun savedLabel(tree: String): String
+    suspend fun saveSelected(tree: String, label: String)
     suspend fun clearSelected()
     suspend fun grants(): List<FolderGrant>
     suspend fun takeRead(tree: String)
@@ -30,7 +31,9 @@ internal class FolderAccessManager(private val store: FolderAccessStore) {
         reconcile(saved)
         if (saved == null) return@withLock null
         requireRead(saved)
-        LocalFolder(saved, store.probe(saved))
+        // The grant authorizes this tree's local index. Provider readiness is
+        // checked separately by the scan, after cached rows can be shown.
+        LocalFolder(saved, store.savedLabel(saved))
     }
 
     suspend fun connect(tree: String): LocalFolder = mutex.withLock {
@@ -39,7 +42,7 @@ internal class FolderAccessManager(private val store: FolderAccessStore) {
             store.takeRead(tree)
             requireRead(tree)
             val label = store.probe(tree)
-            store.saveSelected(tree)
+            store.saveSelected(tree, label)
             reconcile(tree)
             LocalFolder(tree, label)
         } finally {

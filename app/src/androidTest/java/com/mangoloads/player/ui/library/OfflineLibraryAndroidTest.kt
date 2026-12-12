@@ -45,6 +45,28 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun unavailableRootCannotBeTreatedAsAnEmptySuccessfulScan() {
+        val directory = android.provider.DocumentsContract.Document.MIME_TYPE_DIR
+        android.database.MatrixCursor(arrayOf("label", "mime")).use { cursor ->
+            assertThrows(IOException::class.java) { readLocalFolderRoot(cursor) }
+            cursor.addRow(arrayOf("Synthetic folder", directory))
+            cursor.setExtras(android.os.Bundle().apply {
+                putBoolean(android.provider.DocumentsContract.EXTRA_LOADING, true)
+            })
+            assertThrows(IOException::class.java) { readLocalFolderRoot(cursor) }
+            cursor.setExtras(android.os.Bundle().apply {
+                putString(android.provider.DocumentsContract.EXTRA_ERROR, "synthetic failure")
+            })
+            assertThrows(IOException::class.java) { readLocalFolderRoot(cursor) }
+            cursor.setExtras(android.os.Bundle())
+            assertEquals("Synthetic folder", readLocalFolderRoot(cursor))
+        }
+        android.database.MatrixCursor(arrayOf("label", "mime")).use { cursor ->
+            cursor.addRow(arrayOf("Synthetic file", "video/mp4"))
+            assertThrows(IOException::class.java) { readLocalFolderRoot(cursor) }
+        }
+    }
+
     @Test fun completeRescanReconcilesAndPersistsAcrossDatabaseReopen() = runBlocking {
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("old"), media("kept")))
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("kept"), media("new")))

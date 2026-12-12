@@ -1,9 +1,12 @@
 package com.mangoloads.player.ui.library
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.mangoloads.player.R
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,17 +23,24 @@ internal class AndroidFolderAccessStore(context: Context) : FolderAccessStore {
     }.getOrDefault(false)
 
     override suspend fun selected(): String? = withContext(Dispatchers.IO) {
-        preferences.getString("selected_local_tree_uri", null)
+        preferences.getString(TREE_KEY, null)
     }
 
     override suspend fun clearSelected() = withContext(Dispatchers.IO) {
-        if (!preferences.edit().remove("selected_local_tree_uri").commit()) {
+        if (!preferences.edit().remove(TREE_KEY).remove(LABEL_KEY).commit()) {
             throw IOException("Local folder selection could not be cleared")
         }
     }
 
-    override suspend fun saveSelected(tree: String) = withContext(Dispatchers.IO) {
-        if (!preferences.edit().putString("selected_local_tree_uri", tree).commit()) {
+    override suspend fun savedLabel(tree: String): String = withContext(Dispatchers.IO) {
+        val stored = if (preferences.getString(TREE_KEY, null) == tree) {
+            preferences.getString(LABEL_KEY, null)?.takeIf(String::isNotBlank)
+        } else null
+        stored ?: app.getString(R.string.folder_setup_fallback_name)
+    }
+
+    override suspend fun saveSelected(tree: String, label: String) = withContext(Dispatchers.IO) {
+        if (!preferences.edit().putString(TREE_KEY, tree).putString(LABEL_KEY, label).commit()) {
             throw IOException("Local folder selection could not be saved")
         }
     }
@@ -53,15 +63,28 @@ internal class AndroidFolderAccessStore(context: Context) : FolderAccessStore {
         if (!isSupported(tree)) throw UnsupportedFolderException()
         val uri = Uri.parse(tree)
         val root = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
-        val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
-        resolver.readSafCursor(root, columns) { cursor, checkActive ->
-            checkActive()
-            val it = cursor
-            if (!it.moveToFirst() || it.getString(1) != DocumentsContract.Document.MIME_TYPE_DIR ||
-                it.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false) ||
-                it.extras.containsKey(DocumentsContract.EXTRA_ERROR)
-            ) throw IOException("Local folder is unavailable")
-            it.getString(0)?.takeIf(String::isNotBlank) ?: app.getString(com.mangoloads.player.R.string.folder_setup_fallback_name)
-        }
+        resolver.requireReadableFolderRoot(root) ?: app.getString(R.string.folder_setup_fallback_name)
     }
+
+    private companion object {
+        const val TREE_KEY = "selected_local_tree_uri"
+        const val LABEL_KEY = "selected_local_tree_label"
+    }
+}
+
+/** Caller must already scope this document URI to the selected readable local tree. */
+internal suspend fun ContentResolver.requireReadableFolderRoot(root: Uri): String? {
+    val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
+    return readSafCursor(root, columns) { cursor, checkActive ->
+        checkActive()
+        readLocalFolderRoot(cursor)
+    }
+}
+
+internal fun readLocalFolderRoot(cursor: Cursor): String? {
+    if (!cursor.moveToFirst() || cursor.getString(1) != DocumentsContract.Document.MIME_TYPE_DIR ||
+        cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false) ||
+        cursor.extras.containsKey(DocumentsContract.EXTRA_ERROR)
+    ) throw IOException("Local folder is unavailable")
+    return cursor.getString(0)?.takeIf(String::isNotBlank)
 }
