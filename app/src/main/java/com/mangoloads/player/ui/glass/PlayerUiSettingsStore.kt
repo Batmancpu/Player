@@ -4,6 +4,7 @@ import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
+import java.io.IOException
 
 /** Local visual preferences only; these are not metadata or media-library settings. */
 internal class PlayerUiSettingsStore(context: Context) {
@@ -74,6 +75,19 @@ internal class PlayerUiSettingsStore(context: Context) {
         val padding = (snapshot[CAPTION_BOTTOM_PADDING_KEY] ?: DEFAULT_CAPTION_BOTTOM_PADDING) as? Float ?: return null
         val delay = (snapshot[CAPTION_DELAY_MS_KEY] ?: DEFAULT_CAPTION_DELAY_MS) as? Int ?: return null
         return runCatching { PortableCaptions(size, padding, delay, style) }.getOrNull()
+    }
+
+    /** Must run off the main thread under the app-owned restore gate. */
+    internal fun commitPortableCaptions(captions: PortableCaptions) {
+        val committed = preferences.edit()
+            .putString("caption_style", captions.style.setting)
+            .putFloat(CAPTION_TEXT_SIZE_KEY, captions.textSize)
+            .putFloat(CAPTION_BOTTOM_PADDING_KEY, captions.bottomPadding)
+            .putInt(CAPTION_DELAY_MS_KEY, captions.delayMs)
+            .commit()
+        if (!committed || portableCaptionSnapshot() != captions) {
+            throw IOException("Restored caption settings were not committed")
+        }
     }
 
     internal companion object {

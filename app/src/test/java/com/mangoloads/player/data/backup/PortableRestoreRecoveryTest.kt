@@ -30,11 +30,15 @@ class PortableRestoreRecoveryTest {
 
     private class Destination(var live: PortableBackupBundle) : PortableRestoreDestination {
         var failHistory = false
+        var failCaptionCommit = false
+        var diskCaptions = live.captions
         var writes = 0
         override suspend fun snapshot() = live
         override suspend fun writeCaptions(captions: PortableCaptions) {
             live = live.copy(captions = captions)
             writes++
+            if (failCaptionCommit) throw IOException("Synthetic failed caption disk write")
+            diskCaptions = captions
         }
         override suspend fun mergeHistory(records: List<PortableHistoryRecord>) {
             if (failHistory) throw IOException("Synthetic interrupted merge")
@@ -63,12 +67,12 @@ class PortableRestoreRecoveryTest {
         assertEquals(imported.captions, restored.captions)
         assertEquals(setOf(old, incoming), restored.history.toSet())
         assertNull(journal.pending)
-        assertEquals(2, destination.writes)
+        assertEquals(4, destination.writes)
         assertEquals(1, journal.stages)
         val duplicate = afterRestart.confirmMerge(restored, imported, true)
         assertEquals(restored.captions, duplicate.captions)
         assertEquals(restored.history.toSet(), duplicate.history.toSet())
-        assertEquals(2, destination.writes)
+        assertEquals(4, destination.writes)
     }
 
     @Test fun stalePreviewOrIncompleteJournalWriteDoNotMutateDestinations() = runBlocking {
@@ -84,6 +88,26 @@ class PortableRestoreRecoveryTest {
         assertEquals(original, destination.live)
         assertEquals(0, destination.writes)
         assertNull(journal.pending)
+    }
+
+    @Test fun retryCommitsCaptionsEvenWhenMemoryAlreadyMatchesPendingRestore() = runBlocking {
+        val original = PortableBackupBundle(captions, listOf(old))
+        val replacement = captions.copy(delayMs = 400)
+        val destination = Destination(original)
+        val journal = Journal()
+        val recovery = PortableRestoreRecovery(journal, destination)
+        val incoming = PortableBackupBundle(replacement, emptyList())
+        destination.failCaptionCommit = true
+        assertTrue(runCatching { recovery.confirmMerge(original, incoming, true) }.exceptionOrNull() is IOException)
+        assertEquals(replacement, destination.live.captions)
+        assertEquals(captions, destination.diskCaptions)
+        assertNotNull(journal.pending)
+
+        destination.failCaptionCommit = false
+        recovery.recoverBeforeVisible()
+        assertEquals(replacement, destination.diskCaptions)
+        assertNull(journal.pending)
+        assertEquals(listOf(old), recovery.readVisible().history)
     }
 
 }

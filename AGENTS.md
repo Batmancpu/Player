@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 real restore destination:** Encrypted imported history passed exact Android 15. Bind rollback-free replay to real typed stores and durably retry caption commits before acknowledging the journal. Three standalone JVM and 150 local checks; real Android replay pending. Startup and live writer gate remain; no APK.
+
 **2026-12-12 — C07 authenticated imported history:** Keep original portable transfer IDs separately in no-backup storage, fail on conflicting/oversized facts, avoid cloning native rows. Five standalone JVM and 150 local checks; exact Android pending. Next: real destination and startup/read/write gate, not live yet.
 
 **2026-12-12 — C07 combined SAF bridge:** Exact Android 15 journal 48994399983 passed 1/1. Use the existing single-document flow for encrypted captions plus viewing history; whole-input validation precedes live snapshot read, empty-only export has bounded ciphertext readback. 150 local checks; exact Gradle/Android pending. No APK or live apply. Next: authenticated imported-history storage and production recovery gate.

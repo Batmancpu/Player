@@ -33,6 +33,9 @@ internal class PortableRestoreRecovery(
 ) {
     private val mutex = Mutex()
 
+    /** Startup may do this before the first read without projecting the archive if no plan is pending. */
+    suspend fun recoverBeforeVisible() = mutex.withLock { restorePending() }
+
     suspend fun readVisible(): PortableBackupBundle = mutex.withLock {
         restorePending()
         destination.snapshot()
@@ -61,7 +64,9 @@ internal class PortableRestoreRecovery(
         // Recover after interruption between these commits without replacing an unrelated row.
         val rechecked = previewPortableRestore(current, target).mergeCandidate(true).canonical()
         if (rechecked != target) throw IOException("Saved history changed during restore")
-        if (current.captions != target.captions) destination.writeCaptions(target.captions)
+        // A failed SharedPreferences.commit can still change the in-memory snapshot.
+        // Always retry a durable idempotent write before acknowledging the pending plan.
+        destination.writeCaptions(target.captions)
         if (current.history != target.history) destination.mergeHistory(target.history)
         val actual = destination.snapshot().canonical()
         if (actual != target) throw IOException("Restore destinations did not match their committed target")

@@ -1,3 +1,9 @@
+## 2026-12-12 — Recover against the actual caption and viewing-history stores
+
+[Exact ordinary CI 48996317139](https://github.com/Batmancpu/Player/actions/runs/48996317139) passed. [Android 15 imported history 48996705854](https://github.com/Batmancpu/Player/actions/runs/48996705854), job 150703808058, passed 1/1 in digest-verified XML 16625833004. Real isolated Android Keystore storage reopens and keeps transfer IDs, omits redundant native rows, refuses an omitted import and rejects a corrupted ciphertext without rewriting it.
+
+Bind the recovery coordinator to the real typed caption preferences, authenticated native history projection and separate imported history overlay. A pending replay always commits the allowed four caption keys durably, even if in-memory values already match after a failed disk commit. It leaves unrelated settings alone and acknowledges the journal only after exact typed destination readback. Lightweight preflight checks only the journal if none is pending. Three standalone JVM recovery cases, including failed disk write after an in-memory change, and 150 local source contracts passed. Focused Android test uses unique synthetic app-private history and captions, stages a plan, applies captions only, then reopens with new adapters; exact results pending. No force-stop, production startup/UI or signing. Next share the gate with live caption/archive writers and startup before enabling a restore action.
+
 ## 2026-12-12 — Keep imported viewing history in authenticated local storage
 
 [Exact ordinary CI 48995170033](https://github.com/Batmancpu/Player/actions/runs/48995170033) and [Android 15 DocumentsUI 48995598255](https://github.com/Batmancpu/Player/actions/runs/48995598255) passed. Digest-verified XML 16625348699 confirmed 4/4 real create/open cases for caption-only and complete backup, nonempty refusal, invalid input before the snapshot callback, and unchanged live settings and picker grants. No restore was applied.
