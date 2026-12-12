@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">brrPlayer</string>
+    <string name="generated_cache_title">Generated cache</string>
+    <string name="generated_cache_artwork">Video thumbnails</string>
+    <string name="generated_cache_resume">Continue Watching images</string>
+    <string name="generated_cache_clear_artwork">Clear video thumbnails</string>
+    <string name="generated_cache_clear_resume">Clear Continue Watching images</string>
+    <string name="generated_cache_reading">Checking stored images…</string>
+    <string name="generated_cache_description">Clearing these images won’t change your files, history or playback positions.</string>
+    <plurals name="generated_cache_usage">
+        <item quantity="one">%1$d file · %2$s</item>
+        <item quantity="other">%1$d files · %2$s</item>
+    </plurals>
     <string name="diagnostics_section_title">Diagnostics</string>
     <string name="diagnostics_copy_title">Copy Diagnostic Report</string>
     <string name="diagnostics_copied">Diagnostic report copied</string>

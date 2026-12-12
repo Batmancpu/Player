@@ -60,7 +60,10 @@ class ResumeFrameAndroidTest {
         val other = edition.copy(tree = "different-tree")
         assertTrue(ResumeFrameCache.store(app, other, 2_725L, frame))
         try {
+            assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(app, edition.tree))
             ResumeShelfFrames.clearTree(app, edition.tree)
+            assertEquals(GeneratedCacheUsage(), ResumeShelfFrames.usageForTree(app, edition.tree))
+            assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(app, other.tree))
             assertNull(ResumeFrameCache.load(app, edition, 2_725L))
             assertArrayEquals(frame.jpeg, ResumeFrameCache.load(app, other, 2_725L)?.jpeg)
         } finally {

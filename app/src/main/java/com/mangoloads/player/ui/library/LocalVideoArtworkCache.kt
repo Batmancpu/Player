@@ -83,31 +83,45 @@ internal object LocalVideoArtworkCache {
         }
     }
 
+    suspend fun usageForTree(context: Context, treeIdentity: String): GeneratedCacheUsage =
+        withContext(Dispatchers.IO) {
+            decodeGate.withLock {
+                val directory = cacheDirectory(context) ?: return@withLock GeneratedCacheUsage()
+                usageForTree(directory, treeIdentity)
+            }
+        }
+
     /** Forget only Player-generated thumbnails associated with one previously selected SAF tree. */
     suspend fun clearForTree(context: Context, treeIdentity: String) = withContext(Dispatchers.IO) {
         decodeGate.withLock {
-            val cacheRoot = runCatching { context.applicationContext.cacheDir.canonicalFile }.getOrNull()
-                ?: return@withLock
-            val directory = File(cacheRoot, CACHE_DIRECTORY)
-            val expectedParent = runCatching { directory.canonicalFile }.getOrNull() ?: return@withLock
-            if (expectedParent.parentFile != cacheRoot || expectedParent.name != CACHE_DIRECTORY || !expectedParent.isDirectory) {
-                return@withLock
-            }
-            clearCacheEntriesForTree(expectedParent, treeIdentity)
+            val directory = cacheDirectory(context) ?: return@withLock
+            clearCacheEntriesForTree(directory, treeIdentity)
         }
     }
 
-    /** Filesystem-safe deletion logic kept isolated for deterministic cache-policy tests. */
+    private fun cacheDirectory(context: Context): File? = runCatching {
+        val root = context.applicationContext.cacheDir.canonicalFile
+        val directory = File(root, CACHE_DIRECTORY)
+        directory.takeIf { it.isDirectory && it.canonicalFile == it }
+    }.getOrNull()
+
+    internal fun usageForTree(directory: File, treeIdentity: String): GeneratedCacheUsage {
+        val entries = scopedCacheEntries(directory, treeIdentity).filter { CACHE_FILE_NAME.matches(it.name) }
+        return GeneratedCacheUsage(entries.size, entries.sumOf(File::length))
+    }
+
     internal fun clearCacheEntriesForTree(directory: File, treeIdentity: String) {
-        val expectedParent = runCatching { directory.canonicalFile }.getOrNull() ?: return
-        val prefix = treeCachePrefix(treeIdentity)
-        val owned = Regex("${Regex.escape(prefix)}-[a-f0-9]{64}\\.(?:jpg|tmp)")
-        expectedParent.listFiles()?.forEach { file ->
-            if (owned.matches(file.name) && runCatching {
-                    file.isFile && file.canonicalFile.parentFile == expectedParent
-                }.getOrDefault(false)
-            ) file.delete()
-        }
+        scopedCacheEntries(directory, treeIdentity).forEach { it.delete() }
+    }
+
+    private fun scopedCacheEntries(directory: File, treeIdentity: String): List<File> {
+        val parent = runCatching { directory.canonicalFile }.getOrNull() ?: return emptyList()
+        val prefix = treeCachePrefix(treeIdentity) + "-"
+        return parent.listFiles()?.filter { file ->
+            file.name.startsWith(prefix) &&
+                (CACHE_FILE_NAME.matches(file.name) || CACHE_TEMP_NAME.matches(file.name)) &&
+                runCatching { file.isFile && file.canonicalFile == file }.getOrDefault(false)
+        }.orEmpty()
     }
 
     private fun decodeFrame(context: Context, source: Uri): Bitmap? {

@@ -44,6 +44,9 @@ internal object ResumeShelfFrames {
         }
     }
 
+    suspend fun usageForTree(context: Context, tree: String): GeneratedCacheUsage =
+        ResumeFrameCache.usageForTree(context, tree)
+
     suspend fun clearTree(context: Context, tree: String) = extraction.withLock {
         ResumeFrameCache.clearForTree(context, tree)
     }
@@ -160,17 +163,29 @@ internal object ResumeFrameCache {
             }
         }
 
+    suspend fun usageForTree(context: Context, tree: String): GeneratedCacheUsage =
+        withContext(Dispatchers.IO) {
+            gate.withLock {
+                val directory = directory(context, create = false) ?: return@withLock GeneratedCacheUsage()
+                val entries = scopedEntries(directory, tree).filter { owned.matches(it.name) }
+                GeneratedCacheUsage(entries.size, entries.sumOf(File::length))
+            }
+        }
+
     suspend fun clearForTree(context: Context, tree: String) = withContext(Dispatchers.IO) {
         gate.withLock {
             val directory = directory(context, create = false) ?: return@withLock
-            val prefix = LocalVideoArtworkCache.treeCachePrefix(tree) + "-"
-            directory.listFiles()?.forEach { candidate ->
-                val name = candidate.name.removeSuffix(".new").removeSuffix(".bak")
-                if (name.startsWith(prefix) && owned.matches(name) && candidate.isFile &&
-                    !Files.isSymbolicLink(candidate.toPath())
-                ) candidate.delete()
-            }
+            scopedEntries(directory, tree).forEach { it.delete() }
         }
+    }
+
+    private fun scopedEntries(directory: File, tree: String): List<File> {
+        val prefix = LocalVideoArtworkCache.treeCachePrefix(tree) + "-"
+        return directory.listFiles()?.filter { candidate ->
+            val name = candidate.name.removeSuffix(".new").removeSuffix(".bak")
+            name.startsWith(prefix) && owned.matches(name) && candidate.isFile &&
+                !Files.isSymbolicLink(candidate.toPath())
+        }.orEmpty()
     }
 
     private fun directory(context: Context, create: Boolean): File? = runCatching {

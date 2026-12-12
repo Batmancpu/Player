@@ -191,6 +191,7 @@ internal fun Cinema(
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         loadResumeFrames = !playback.loading && playback.target == null,
+        manageGeneratedCache = true,
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         hiddenLoading = hidden.tree != folder.tree || hidden.isLoading,
         hiddenFailed = hidden.tree == folder.tree && hidden.hasError,
@@ -246,6 +247,7 @@ internal fun CinemaLibrary(
     onRetryHidden: () -> Unit = {},
     onCopyDiagnostics: (() -> Unit)? = null,
     loadResumeFrames: Boolean = false,
+    manageGeneratedCache: Boolean = false,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -468,7 +470,7 @@ internal fun CinemaLibrary(
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true
-                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics)
+                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree.takeIf { manageGeneratedCache })
                                 title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                                     onHide(title)
                                     selection = null
@@ -1561,6 +1563,7 @@ private fun LibrarySettings(
     hiddenFailed: Boolean,
     onRetryHidden: () -> Unit,
     onCopyDiagnostics: (() -> Unit)?,
+    generatedCacheTree: String?,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
@@ -1589,6 +1592,9 @@ private fun LibrarySettings(
                 HorizontalDivider(Modifier.padding(start = 16.dp))
                 CinemaSettingsAction("Forget folder") { confirmForget = true }
             }
+        }
+        if (generatedCacheTree != null) {
+            item(key = "generated-cache") { GeneratedCacheSettings(generatedCacheTree) }
         }
         if (onCopyDiagnostics != null) {
             item(key = "diagnostics") {

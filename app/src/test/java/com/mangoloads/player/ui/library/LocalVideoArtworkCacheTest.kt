@@ -70,7 +70,10 @@ class LocalVideoArtworkCacheTest {
             val selectedTemporary = cacheTempFile(directory, "selected-tree", "partial").apply { writeText("partial") }
             val unrelated = File(directory, "manual.jpg").apply { writeText("keep") }
 
+            assertEquals(GeneratedCacheUsage(1, 10L), LocalVideoArtworkCache.usageForTree(directory, "selected-tree"))
             LocalVideoArtworkCache.clearCacheEntriesForTree(directory, "selected-tree")
+            assertEquals(GeneratedCacheUsage(), LocalVideoArtworkCache.usageForTree(directory, "selected-tree"))
+            assertEquals(GeneratedCacheUsage(1, 10L), LocalVideoArtworkCache.usageForTree(directory, "other-tree"))
 
             assertFalse(selected.exists())
             assertFalse(selectedTemporary.exists())
