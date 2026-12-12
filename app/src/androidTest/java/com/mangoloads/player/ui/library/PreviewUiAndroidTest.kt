@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
@@ -337,6 +338,73 @@ class PreviewUiAndroidTest {
             assertTrue("Effective changed extent must shrink", after < before)
         } finally {
             screenshot?.recycle()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun heroJoinPreservesUpperArtworkAndEndsInTheLiveCanvasColor() {
+        val activity = launch()
+        val bounds = AtomicReference<Rect>()
+        val amoled = mutableStateOf(false)
+        val reduceBlur = mutableStateOf(false)
+        val bright = Color(0xFFFF702B)
+        val dark = Color(0xFF101C3D)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        val appearance = com.mangoloads.player.ui.glass.PlayerAppearance(
+                            amoledBackgrounds = amoled.value, reduceBlur = reduceBlur.value,
+                        )
+                        val canvas = com.mangoloads.player.ui.cinema.cinemaCanvasColor(amoled.value)
+                        CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalPlayerAppearance provides appearance) {
+                            Box(Modifier.fillMaxSize().background(canvas), contentAlignment = Alignment.Center) {
+                                Box(Modifier.widthIn(max = 280.dp).fillMaxWidth().height(240.dp)
+                                    .onGloballyPositioned {
+                                        val top = it.localToScreen(Offset.Zero)
+                                        bounds.set(Rect(top.x.toInt(), top.y.toInt(),
+                                            top.x.toInt() + it.size.width, top.y.toInt() + it.size.height))
+                                    }) {
+                                    com.mangoloads.player.ui.cinema.CinemaHeroBackground(Modifier.matchParentSize()) {
+                                        Row(Modifier.matchParentSize()) {
+                                            Box(Modifier.weight(1f).fillMaxHeight().background(bright))
+                                            Box(Modifier.weight(1f).fillMaxHeight().background(dark))
+                                        }
+                                    }
+                                    Box(Modifier.align(Alignment.BottomCenter).size(14.dp).background(Color.White))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue(awaitCondition(5_000) { bounds.get() != null })
+            val rect = checkNotNull(bounds.get())
+            fun verify(name: String, expected: Color) {
+                val frame = awaitStableScreenshot(listOf(rect))
+                try {
+                    val left = rect.left + rect.width() / 4
+                    val right = rect.right - rect.width() / 4
+                    val upper = rect.top + rect.height() / 7
+                    val base = rect.bottom - 2
+                    assertEquals("Upper bright artwork remains unshaded", bright.toArgb(), frame.getPixel(left, upper))
+                    assertEquals("Upper dark artwork remains unshaded", dark.toArgb(), frame.getPixel(right, upper))
+                    assertEquals("Bright and dark sources end in the actual page color", expected.toArgb(), frame.getPixel(left, base))
+                    assertEquals(expected.toArgb(), frame.getPixel(right, base))
+                    assertEquals("Foreground remains crisp and unmodified", Color.White.toArgb(),
+                        frame.getPixel(rect.centerX(), base))
+                } finally { frame.recycle() }
+                captureSyntheticScreenshot(name, settleMs = 0)
+            }
+            verify("hero-canvas-standard-join", Color(0xFF1D1D1F))
+            instrumentation.runOnMainSync { amoled.value = true }
+            instrumentation.waitForIdleSync()
+            verify("hero-canvas-amoled-join", Color.Black)
+            instrumentation.runOnMainSync { reduceBlur.value = true }
+            instrumentation.waitForIdleSync()
+            verify("hero-canvas-amoled-solid-fallback", Color.Black)
+        } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }

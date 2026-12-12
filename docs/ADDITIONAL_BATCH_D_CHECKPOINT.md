@@ -1,3 +1,11 @@
+## 2026-12-12 — Join the static hero to the active canvas
+
+[Exact ordinary 49039117004](https://github.com/Batmancpu/Player/actions/runs/49039117004) and [Android 15 49039515394](https://github.com/Batmancpu/Player/actions/runs/49039515394), job 150842620164, passed for `1f4bc98`. Digest-verified artifact 16644473486 contains the passing real-toggle test and two synthetic screenshots. Inspected the black canvas and readable controls in dark Appearance and empty Home. The test also checks Library Settings, persistence, unchanged optics, and the old preset default. It does not verify every route or physical AMOLED output.
+
+[Exact private checkpoint 49040112216](https://github.com/Batmancpu/Player/actions/runs/49040112216), job 150844480777, passed optimized unsigned build and ARM64, 16 KiB ZIP alignment, manifest/privacy and native license checks. Only Room schemas and cached native inputs are retained as artifacts. The APK stayed on the runner; upload, signing and publication were skipped.
+
+D04 makes the artwork fade match the actual canvas in Home and Details, including AMOLED. It removes the redundant upper fill, leaving independent system-glyph, header and title contrast in place. The source-derived lower runout and crisp foreground remain separate. A focused Android test samples bright and dark artwork and the final join on standard, AMOLED and reduced-blur backgrounds. Full-route legibility and portrait/title-role checks are still open. No D release.
+
 ## 2026-12-12 — Add an opt-in true-black library canvas
 
 [Exact ordinary 49037955722](https://github.com/Batmancpu/Player/actions/runs/49037955722) and [Android 15 49038361941](https://github.com/Batmancpu/Player/actions/runs/49038361941), job 150838854916, passed. Digest-verified XML 16644630761 confirms 1/1: the real same-bounds 52 dp profile action remains accessible; production Home stays compact across real reversals/non-top navigation, then expands at true top. Opened the avatar, compact, partial reversal and expanded synthetic captures. The profile is defined by one thin edge with no second capsule; static screenshots do not measure live timing or handset fidelity.

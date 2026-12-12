@@ -1,14 +1,14 @@
-name: One-time Batch D AMOLED canvas and private APK verification
+name: One-time Batch D hero canvas-join verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-amoled-once.yml']
+    paths: ['.github/workflows/check-batch-d-hero-join-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '25c0769b83f16c2601df52f85c8782bebb2e2d51' && github.event.head_commit.message == 'Add an opt-in true-black library canvas' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1f4bc98ae3f8eeb7f830502dce87322aeb2aa58a' && github.event.head_commit.message == 'Blend cinema artwork into the active page canvas' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the AMOLED canvas, then start the private APK check
+      - name: Verify the hero canvas join
         shell: bash
         run: |
           set -euo pipefail
@@ -48,19 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#amoledSwitchPersistsBlackCanvasWithoutChangingStoredOptics'
-
-          # Only a passing focused run for this same SHA may start the private build.
-          for attempt in $(seq 1 26); do
-            focused="$(gh api "${workflow}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=2" \
-              --jq 'if .total_count > 1 then "duplicate" else (.workflow_runs[0] | if . == null then "pending" elif .status == "completed" then .conclusion else "pending" end) end')"
-            if [[ "$focused" == "success" ]]; then break; fi
-            if [[ "$focused" != "pending" ]]; then
-              echo "Exact AMOLED verification did not succeed: $focused"; exit 1
-            fi
-            sleep 30
-          done
-          [[ "$focused" == "success" ]] || { echo "Exact AMOLED verification did not finish in time"; exit 1; }
-          assert_head
-          gh workflow run ci.yml --repo "$repo" --ref main \
-            -f publish_release=false -f run_device_tests=false -f instrumentation_test=''
+            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#heroJoinPreservesUpperArtworkAndEndsInTheLiveCanvasColor'

@@ -108,7 +108,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFF1D1D1F)
+private val Ink = cinemaCanvasColor(amoled = false)
 private val Panel = Color(0xFF2B2B2D)
 private val Muted = Color(0xFFC2C2C5)
 private val Capsule = RoundedCornerShape(50)
@@ -284,7 +284,7 @@ internal fun CinemaLibrary(
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
     var appearance by remember { mutableStateOf(settingsStore.appearance()) }
-    val pageInk = if (appearance.amoledBackgrounds) Color.Black else Ink
+    val pageInk = cinemaCanvasColor(appearance.amoledBackgrounds)
     var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var appearanceSettings by rememberSaveable { mutableStateOf(false) }
@@ -1134,7 +1134,7 @@ private fun TitlePage(
     }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
-    val pageInk = if (LocalPlayerAppearance.current.amoledBackgrounds) Color.Black else Ink
+    val pageInk = cinemaCanvasColor(LocalPlayerAppearance.current.amoledBackgrounds)
     val edgeEnabled = useGlass && LocalPlayerAppearance.current.progressiveBlur && !detailIme
     val preview by key(resolver, title.key, playFile) {
         produceState<Uri?>(null) { value = resolver?.findVideoFrame(title.copy(files = listOf(playFile))) }
