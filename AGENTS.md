@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Exact integrated Android 49032943988 passed 132/132 including offline playback and minified launch. Actual synthetic screens opened. See [C release handoff](docs/ADDITIONAL_BATCH_C_CLOSEOUT.md); permanent release pending public readback, handset pending.
+
 - 2026-12-12: Integrated Android 49031141510 verified 128 pass (including offline and Home dock) and four fixture failures. Inspected exact digests/rendered evidence; repair test auth wait, playback-session isolation, and bounded paired hero reference without reducing coverage. Full retry pending, no APK.
 
 - 2026-12-12: Exact Android 49029296519 verified both swipe zones, OS readback and paused volume keys. Exact private optimized ARM64 49029850600 passed without signing, uploading the APK or publication. Queue full existing Android and offline checks; integrated pending. No APK published.

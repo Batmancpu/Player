@@ -1,3 +1,9 @@
+## 2026-12-12 — Verify Batch C and prepare its signed release
+
+[Exact integrated Android 49032943988](https://github.com/Batmancpu/Player/actions/runs/49032943988) passed 132/132 in five independently digest-checked test artifacts: 57 + 35 + 38 + 1 Android cases and one H.264 airplane-mode playback. All four Android jobs passed, including the separate Home dock test. Shard 0 passed the actual minified emulator launch and ARM64/x86_64, 16 KiB, manifest, and license checks for its 41,314,229-byte benchmark APK. The independent production-shape ARM64 private checkpoint already passed, without signing, uploading an APK or publication.
+
+Opened the synthetic paired optical frame, restore review before and after opt-in, restore confirmation, Continue Watching frame, reopened red video, unavailable-source cached Home, and separate cache accounting. These show the scoped fixtures, not Batch D visual fidelity or handset acceptance. Exact C scope and limitations in [Additional Batch C closeout](ADDITIONAL_BATCH_C_CLOSEOUT.md). This checkpoint only updates records and removes the spent one-shot. Production source is byte-identical to the verified Android commit. Permanent release was authorized for this batch and is pending public readback; no tag or asset is asserted yet.
+
 ## 2026-12-12 — Repair the integrated Batch C Android fixtures
 
 [Exact full Android 49031141510](https://github.com/Batmancpu/Player/actions/runs/49031141510) failed. Verified SHA-256 and XML for all five result artifacts: shard 0 56 pass, 1 fail (16640694298), shard 1 33 pass, 2 fail (16641720623), shard 2 37 pass, 1 fail (16640698258), standalone Home dock 1 pass (16640349108), and actual H.264 playback in airplane mode 1 pass (16641625468). Aggregate 128 pass / 4 fail. R8-minified emulator launch did not run because its shard failed before it. The prior separate optimized ARM64 packaging passed but does not substitute for launch.
