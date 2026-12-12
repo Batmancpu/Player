@@ -1,14 +1,14 @@
-name: One-time Batch C Android resume shelf navigation verification
+name: One-time Batch C Android portable backup verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-resume-shelf-navigation-once.yml']
+    paths: ['.github/workflows/check-batch-c-portable-backup-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1d5c03b8b69ab7d29b5451949b5f27702d54faae' && github.event.head_commit.message == 'Target the Home shelf in Android frame verification' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a5904293137fe81f16f544df7e878efb801dc48c' && github.event.head_commit.message == 'Add the authenticated portable backup envelope' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest
+            -f instrumentation_test=com.mangoloads.player.data.backup.PortableBackupEnvelopeAndroidTest
