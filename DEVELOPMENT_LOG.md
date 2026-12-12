@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 edition runtime proof and shared revision lookup
+
+Edition-bound archive exact push CI 48946842392 passed. Queue the existing focused Android CI for all three WatchSessionArchiveAndroidTest cases, including encrypted V2 reopen and rejection of cross-edition or V1 relabeling. Move the existing C04 verified local metadata read behind a reusable off-main boundary for C06; no additional provider or grant, no changed fallback, and no production archive writes yet. No release attempt. After focused Android evidence remove the one-shot and use VerifiedLocalVideoRevision for bounded production writes. No Batch C APK.
+
 ## 2026-12-12 — C06 opaque verified-edition archive schema
 
 Actual-renderer lifecycle exact push CI 48945624673 passed. Add a redacted opaque edition identity from a known SAF revision (tree, document, size, mtime); domain-separated and length-delimited inputs never get written as paths. Encrypt the identity in a fixed-size V2 record. V1 remains readable but unassociated and cannot be relabeled, nor can another edition take over an existing session. JVM identity regression and an Android encrypted reopen/cross-edition/V1 refusal test are pending verification. No live user history writes until trusted loader and bounded checkpoint integration; no APK. Next prove V2 with real Android Keystore tests; share the verified local revision probe with C04 rather than add a second provider policy, and connect bounded async writes only to the production session. Stable public title identity remains a separate requirement.

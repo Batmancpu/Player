@@ -24,11 +24,6 @@ internal data class ResumeFrameEdition(
 /** Resolve only an exact selected-tree revision; provider failure is an artwork fallback. */
 internal object ResumeShelfFrames {
     private val extraction = Mutex()
-    private val revisionProjection = arrayOf(
-        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-        DocumentsContract.Document.COLUMN_SIZE,
-        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-    )
 
     suspend fun load(
         context: Context, tree: String, documentId: String, positionMs: Long,
@@ -36,56 +31,66 @@ internal object ResumeShelfFrames {
         if (positionMs <= 0L || documentId.isBlank()) return@withContext null
         val app = context.applicationContext
         val treeUri = Uri.parse(tree)
-        val edition = readEdition(app, treeUri, documentId) ?: return@withContext null
+        val edition = VerifiedLocalVideoRevision.read(app, treeUri, documentId) ?: return@withContext null
         ResumeFrameCache.load(app, edition, positionMs)?.let { return@withContext it }
         extraction.withLock {
-            if (readEdition(app, treeUri, documentId) != edition) return@withLock null
+            if (VerifiedLocalVideoRevision.read(app, treeUri, documentId) != edition) return@withLock null
             ResumeFrameCache.load(app, edition, positionMs)?.let { return@withLock it }
             val frame = LocalResumeFrameExtractor.capture(app, treeUri, documentId, positionMs)
                 ?: return@withLock null
-            if (readEdition(app, treeUri, documentId) != edition) return@withLock null
+            if (VerifiedLocalVideoRevision.read(app, treeUri, documentId) != edition) return@withLock null
             ResumeFrameCache.store(app, edition, positionMs, frame)
             frame
-        }
-    }
-
-    private suspend fun readEdition(context: Context, tree: Uri, documentId: String): ResumeFrameEdition? {
-        return try {
-            val source = LocalResumeFrameExtractor.grantedSource(context, tree, documentId) ?: return null
-            context.contentResolver.readSafCursor(source, revisionProjection) { cursor, checkActive ->
-                requireCompleteArtworkListing(cursor)
-                checkActive()
-                val edition = if (cursor.moveToFirst()) {
-                    val id = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                    val size = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
-                    val modified = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                    if (cursor.getString(id) != documentId || cursor.isNull(size) || cursor.isNull(modified)) null
-                    else cursor.getLong(size).takeIf { it > 0L }?.let { bytes ->
-                        cursor.getLong(modified).takeIf { it > 0L }?.let { time ->
-                            ResumeFrameEdition(tree.toString(), documentId, bytes, time)
-                        }
-                    }
-                } else null
-                if (edition != null && cursor.moveToNext()) return@readSafCursor null
-                requireCompleteArtworkListing(cursor)
-                edition
-            }
-        } catch (_: IOException) {
-            null
-        } catch (_: SecurityException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: IllegalStateException) {
-            null
         }
     }
 
     suspend fun clearTree(context: Context, tree: String) = extraction.withLock {
         ResumeFrameCache.clearForTree(context, tree)
     }
+}
+
+/** A current complete positive-size, positive-mtime SAF row under the persisted local grant. */
+internal object VerifiedLocalVideoRevision {
+    private val revisionProjection = arrayOf(
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_SIZE,
+        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+    )
+
+    suspend fun read(context: Context, tree: Uri, documentId: String): ResumeFrameEdition? =
+        withContext(Dispatchers.IO) {
+            try {
+                val source = LocalResumeFrameExtractor.grantedSource(context, tree, documentId) ?: return@withContext null
+                context.contentResolver.readSafCursor(source, revisionProjection) { cursor, checkActive ->
+                    requireCompleteArtworkListing(cursor)
+                    checkActive()
+                    val edition = if (cursor.moveToFirst()) {
+                        val id = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        val size = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                        val modified = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                        if (cursor.getString(id) != documentId || cursor.isNull(size) || cursor.isNull(modified)) null
+                        else cursor.getLong(size).takeIf { it > 0L }?.let { bytes ->
+                            cursor.getLong(modified).takeIf { it > 0L }?.let { time ->
+                                ResumeFrameEdition(tree.toString(), documentId, bytes, time)
+                            }
+                        }
+                    } else null
+                    if (edition != null && cursor.moveToNext()) return@readSafCursor null
+                    requireCompleteArtworkListing(cursor)
+                    edition
+                }
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IllegalStateException) {
+                null
+            }
+        }
 }
 
 internal object ResumeFrameCache {
