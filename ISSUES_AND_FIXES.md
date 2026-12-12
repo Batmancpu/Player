@@ -1,3 +1,7 @@
+## 2026-12-12 — Fix the rendered Settings heading selector
+
+Exact Android retry 48970750055 job 150621049761 verified the resource ID on the actual thumbnail action and the correct counts, but the test used a case-sensitive match for the on-screen uppercase section heading; the fallback scroll reversed instead of settling. Match the heading as rendered and capture an Android screenshot even if the pre-clear readiness assertion fails. Keep both actual button enabled/disabled and clear assertions plus other-tree and playback position checks. All 150 local source contracts passed. Exact guarded Android retry only; no APK. Existing generated metadata fencing implementation remains held back until the focused result.
+
 ## 2026-12-12 — Target actual Settings cache buttons in Android verification
 
 Exact Android 15 run 48969670847, job 150617619177, reached live Library Settings and showed the correct 1 file · 32 B and 1 file · 28 B counts. The test selected non-clickable child text for its enablement assertion; actual actions were represented by parent nodes. It stopped before taps and PNG capture. Add stable resource IDs to the actual clear buttons, aim directly at their enabled/disabled semantics and actions, and use finer scrolling to capture both sections with the heading. Keep both cache-isolation and playback-position assertions. All 150 local source contracts passed. Retry the same focused journey on the exact commit, no signing or APK. After screenshots exist, open both and inspect before visual acceptance.

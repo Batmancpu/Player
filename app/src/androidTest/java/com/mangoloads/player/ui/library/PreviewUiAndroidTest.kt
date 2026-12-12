@@ -2173,7 +2173,8 @@ class PreviewUiAndroidTest {
                 it.viewIdResourceName == tag && it.isVisibleToUser && isInsideVisibleAppBounds(it)
             }
             fun heading() = find {
-                it.text?.toString() == cacheHeading && it.isVisibleToUser && isInsideVisibleAppBounds(it)
+                it.text?.toString()?.equals(cacheHeading, ignoreCase = true) == true &&
+                    it.isVisibleToUser && isInsideVisibleAppBounds(it)
             }
             for (attempt in 0 until 12) {
                 val both = button(artworkClear) != null && button(resumeClear) != null
@@ -2188,11 +2189,11 @@ class PreviewUiAndroidTest {
                 )).use { it.readBytes() }
                 SystemClock.sleep(250)
             }
-            assertTrue("Both category buttons loaded; ${activeWindowSummary()}", awaitCondition(5_000) {
-                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true
-            })
-            assertNotNull("Generated cache heading is rendered", heading())
+            val loaded = awaitCondition(5_000) {
+                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true && heading() != null
+            }
             screenshot("generated-cache-before-clear")
+            assertTrue("Both category buttons and the heading loaded; ${activeWindowSummary()}", loaded)
             assertTrue("Resume clear action is clickable", checkNotNull(button(resumeClear))
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Resume image button disables after cleanup", awaitCondition(5_000) {
