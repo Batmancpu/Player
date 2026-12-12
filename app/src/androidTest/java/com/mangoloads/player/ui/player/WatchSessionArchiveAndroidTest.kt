@@ -1,9 +1,21 @@
 package com.mangoloads.player.ui.player
 
+import android.app.Application
+import android.net.Uri
+import android.os.SystemClock
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.GeneralSecurityException
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -86,4 +98,69 @@ class WatchSessionArchiveAndroidTest {
         }
         Unit
     }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 30_000)
+    fun realMedia3PauseAndCloseCommitsOneAbsoluteEncryptedRecord() = runBlocking {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val application = app.applicationContext as Application
+        val fixture = File.createTempFile("watch-proof", ".mp4", app.cacheDir)
+        val id = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("synthetic-test-tree", "owned-video", 3_711, 100))
+        val writeTarget = WatchCheckpointTarget(id, edition)
+        val cadence = WatchArchiveCadence(0)
+        val renderer = Any()
+        val watch = LocalWatchSession(1)
+        val playing = CountDownLatch(1)
+        var player: ExoPlayer? = null
+        try {
+            instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
+                fixture.outputStream().use { input.copyTo(it) }
+            }
+            withContext(Dispatchers.Main) {
+                watch.observe(WatchRendererSignal.Attached(renderer, false), SystemClock.elapsedRealtime())
+                player = ExoPlayer.Builder(app).build().apply {
+                    addListener(object : Player.Listener {
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            watch.observe(WatchRendererSignal.Playing(renderer, isPlaying), SystemClock.elapsedRealtime())
+                            if (isPlaying) playing.countDown()
+                        }
+                    })
+                    setMediaItem(MediaItem.fromUri(Uri.fromFile(fixture)))
+                    prepare()
+                    play()
+                }
+            }
+            assertTrue("Media3 never reported real playback", playing.await(8, TimeUnit.SECONDS))
+            delay(500)
+            val paused = withContext(Dispatchers.Main) {
+                checkNotNull(player).pause()
+                assertFalse(watch.isPlaying)
+                watch.playedAt(SystemClock.elapsedRealtime())
+            }
+            assertTrue("Only observed runtime should contribute: $paused ms", paused in 200L..3_500L)
+            assertTrue(cadence.consider(paused, force = true, final = false) { total, closed ->
+                WatchCheckpointWriter.offer(application, writeTarget, total, closed)
+            })
+            delay(400)
+            val closed = withContext(Dispatchers.Main) {
+                watch.observe(WatchRendererSignal.Detached(renderer), SystemClock.elapsedRealtime())
+                watch.finish(SystemClock.elapsedRealtime())
+            }
+            assertEquals("Paused wall time must not accumulate", paused, closed)
+            assertTrue(cadence.consider(closed, force = true, final = true) { total, final ->
+                WatchCheckpointWriter.offer(application, writeTarget, total, final)
+            })
+            withTimeout(8_000L) {
+                while (WatchSessionArchive.load(app, id)?.closed != true) delay(50)
+            }
+            assertEquals(WatchArchiveCheckpoint(paused, closed = true, edition = edition), WatchSessionArchive.load(app, id))
+        } finally {
+            withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { player?.release() }
+            fixture.delete()
+            file(id).delete()
+        }
+        Unit
+    }
+
 }
