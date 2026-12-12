@@ -5,6 +5,9 @@ import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal class PortableRestorePendingException : IOException("A saved restore must finish first")
+internal class StalePortableRestorePreviewException : IOException("Saved data changed; preview the restore again")
+
 internal data class PendingPortableRestore(val id: UUID, val target: PortableBackupBundle) {
     override fun toString(): String = "PendingPortableRestore(redacted)"
 }
@@ -47,20 +50,36 @@ internal class PortableRestoreRecovery(
         operation()
     }
 
+    suspend fun hasPendingRestore(): Boolean = mutex.withLock { durability.read() != null }
+
+    /** Preview and export can only read. A previously interrupted restore is a separate action. */
+    suspend fun readForBackup(): PortableBackupBundle = mutex.withLock {
+        requireNoPending()
+        destination.snapshot()
+    }
+
+    /** Accept the exact baseline and input originally shown to the user. */
+    suspend fun confirmPreview(preview: PortableRestorePreview, includeIncomingCaptions: Boolean): PortableBackupBundle =
+        confirmMerge(preview.capturedCurrent(), preview.capturedIncoming(), includeIncomingCaptions)
+
     /** Call only after explicit user confirmation of this exact validated preview. */
     suspend fun confirmMerge(
         expectedCurrent: PortableBackupBundle,
         incoming: PortableBackupBundle,
         includeIncomingCaptions: Boolean,
     ): PortableBackupBundle = mutex.withLock {
-        restorePending()
+        requireNoPending()
         val current = destination.snapshot().canonical()
-        if (current != expectedCurrent.canonical()) throw IOException("Saved data changed; preview the restore again")
+        if (current != expectedCurrent.canonical()) throw StalePortableRestorePreviewException()
         val target = previewPortableRestore(current, incoming).mergeCandidate(includeIncomingCaptions).canonical()
         if (target == current) return@withLock current
         durability.stage(PendingPortableRestore(UUID.randomUUID(), target))
         restorePending()
         destination.snapshot()
+    }
+
+    private suspend fun requireNoPending() {
+        if (durability.read() != null) throw PortableRestorePendingException()
     }
 
     private suspend fun restorePending() {

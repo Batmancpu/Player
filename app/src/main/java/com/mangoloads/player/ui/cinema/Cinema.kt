@@ -168,12 +168,26 @@ internal fun Cinema(
         it?.let { uri -> model.connectFolder(uri.toString()) }
     }
     if (folder == null) {
+        var showBackup by rememberSaveable { mutableStateOf(false) }
+        if (showBackup) {
+            BackHandler { showBackup = false }
+            val actions = portableBackupActions()
+            Column(
+                Modifier.fillMaxSize().background(Ink).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(onClick = { showBackup = false }) { Text(stringResource(R.string.portable_back_to_setup)) }
+                PortableBackupSettingsRow(actions)
+            }
+            return
+        }
         Box(Modifier.fillMaxSize().background(Ink).safeDrawingPadding().padding(28.dp), contentAlignment = Alignment.CenterStart) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("brrPlayer", color = Color.White, style = MaterialTheme.typography.displayLarge)
                 Text("Choose a folder to build your movie and TV library.", color = Muted)
                 if (folderState.busy) ScanIndicator("Loading…")
                 else Button(onClick = { picker.launch(null) }) { Text("Choose library folder") }
+                TextButton(onClick = { showBackup = true }) { Text(stringResource(R.string.portable_backup_title)) }
                 if (folderState.unsupported || folderState.error) Text("This folder is unavailable. Choose a folder on this device.", color = Muted)
             }
         }
@@ -1576,6 +1590,7 @@ private fun LibrarySettings(
     generatedCacheTree: String?,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    val backupActions = portableBackupActions()
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding(),
@@ -1606,6 +1621,7 @@ private fun LibrarySettings(
         if (generatedCacheTree != null) {
             item(key = "generated-cache") { GeneratedCacheSettings(generatedCacheTree) }
         }
+        item(key = "portable-backup") { PortableBackupSettingsRow(backupActions) }
         if (onCopyDiagnostics != null) {
             item(key = "diagnostics") {
                 CinemaSettingsGroup(stringResource(R.string.diagnostics_section_title)) {

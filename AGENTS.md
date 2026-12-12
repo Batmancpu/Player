@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 encrypted backup Settings:** Add explicit local transfer before folder selection and in Settings, authenticated read-only preview, opt-in captions, and exact-snapshot confirmation. Five standalone JVM and 150 local checks; Android UI proof pending. No APK.
+
 **2026-12-12 — C07 startup and save gate:** Android 15 proved replay against recreated real stores. Recover before mounting the library and serialize history checkpoints and final caption saves with pending restore. Four standalone JVM and 150 local checks; exact Android pending. Settings confirm and end-to-end coverage next.
 
 **2026-12-12 — C07 real restore destination:** Encrypted imported history passed exact Android 15. Bind rollback-free replay to real typed stores and durably retry caption commits before acknowledging the journal. Three standalone JVM and 150 local checks; real Android replay pending. Startup and live writer gate remain; no APK.

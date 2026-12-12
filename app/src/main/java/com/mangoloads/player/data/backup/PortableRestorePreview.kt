@@ -20,6 +20,10 @@ internal class PortableRestorePreview internal constructor(
     val mergedCount: Int get() = currentHistory.size + records.count { it.change == PortableHistoryChange.NEW }
     val hasConflicts: Boolean get() = records.any { it.change == PortableHistoryChange.CONFLICT }
 
+    /** Keep the validated snapshots used to display the preview, not a later live baseline. */
+    internal fun capturedCurrent() = PortableBackupBundle(captions.current, currentHistory.toList())
+    internal fun capturedIncoming() = PortableBackupBundle(captions.incoming, records.map { it.incoming })
+
     /**
      * Produces a candidate only; not an apply operation. A caller must recheck its live snapshot
      * before a future write, and present any unresolved conflicts rather than data loss.

@@ -26,6 +26,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.player.LocalPlaybackState
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
@@ -181,6 +182,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
         mutablePlayback.value = LocalPlaybackState(loading = true)
         playbackSelectionJob = viewModelScope.launch {
             try {
+                // An interrupted Settings restore must settle before a new player reads captions.
+                PortableBackupRuntime.recovery(getApplication()).recoverBeforeVisible()
                 // Closing a player checkpoints before launching a new selection. Wait
                 // for already queued local writes before resolving its Resume position.
                 checkpointWrites.withLock { }

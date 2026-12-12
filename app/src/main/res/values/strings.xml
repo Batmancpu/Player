@@ -166,5 +166,32 @@
     <string name="portable_recovery_retry_detail">Your saved restore is still on this device. Try again before opening your library.</string>
     <string name="portable_recovery_retry">Try again</string>
     <string name="portable_caption_save_failed">Caption changes could not be saved</string>
+    <string name="portable_back_to_setup">Back to library setup</string>
+    <string name="portable_backup_title">Encrypted backup</string>
+    <string name="portable_backup_description">Back up captions and viewing history. Media, folder access and credentials are not included.</string>
+    <string name="portable_export_action">Export encrypted backup</string>
+    <string name="portable_preview_action">Preview a restore</string>
+    <string name="portable_finish_pending">Finish saved restore</string>
+    <string name="portable_pending_detail">A saved restore could not finish. You can retry without choosing the file again.</string>
+    <string name="portable_preview_stale">Saved data changed. Preview the backup again before restoring.</string>
+    <string name="portable_preview_failed">The backup could not be opened. Check the file and passphrase.</string>
+    <string name="portable_export_failed">The backup could not be verified. Choose a new file and try again.</string>
+    <string name="portable_apply_failed">The restore could not be verified.</string>
+    <string name="portable_empty_file_cancelled">Nothing was exported. The empty file may still be in the folder you chose.</string>
+    <string name="portable_export_saved">Encrypted backup saved and verified.</string>
+    <string name="portable_restore_saved">Restore finished and verified.</string>
+    <string name="portable_working">Checking encrypted backup…</string>
+    <string name="portable_passphrase_help">Use 12 characters or more. You will need this same passphrase to open the backup.</string>
+    <string name="portable_passphrase">Passphrase</string>
+    <string name="portable_repeat_passphrase">Repeat passphrase</string>
+    <string name="portable_write_encrypted">Save backup</string>
+    <string name="portable_preview_button">Preview</string>
+    <string name="portable_review_title">Review restore</string>
+    <string name="portable_preview_summary">Viewing history: %1$d new, %2$d updated, %3$d kept.</string>
+    <string name="portable_preview_conflicts">Conflicting history entries: %1$d. This backup cannot be applied.</string>
+    <string name="portable_preview_too_large">The combined history is too large to restore safely.</string>
+    <string name="portable_include_captions">Also restore caption settings (%1$d changes)</string>
+    <string name="portable_keep_originals">Existing history is kept. No media files are changed.</string>
+    <string name="portable_apply">Apply restore</string>
 </resources>
 

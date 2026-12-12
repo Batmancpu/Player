@@ -135,4 +135,27 @@ class PortableRestoreRecoveryTest {
         assertNull(journal.pending)
     }
 
+    @Test fun readOnlyBackupDoesNotApplyPendingRestoreAndConfirmationRejectsStalePreview() = runBlocking {
+        val original = PortableBackupBundle(captions, listOf(old))
+        val input = PortableBackupBundle(captions.copy(delayMs = 400), listOf(incoming))
+        val destination = Destination(original)
+        val journal = Journal()
+        val recovery = PortableRestoreRecovery(journal, destination)
+        val preview = previewPortableRestore(recovery.readForBackup(), input)
+        journal.pending = PendingPortableRestore(UUID(6, 6), preview.mergeCandidate(true))
+        assertTrue(runCatching { recovery.readForBackup() }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { recovery.confirmPreview(preview, true) }.exceptionOrNull() is IOException)
+        assertEquals(0, destination.writes)
+        assertEquals(original, destination.live)
+        assertNotNull(journal.pending)
+
+        recovery.recoverBeforeVisible()
+        assertEquals(2, destination.writes)
+        val after = recovery.readForBackup()
+        assertTrue(runCatching { recovery.confirmPreview(preview, true) }.exceptionOrNull() is IOException)
+        assertEquals(after, recovery.readForBackup())
+        assertEquals(2, destination.writes)
+        assertNull(journal.pending)
+    }
+
 }
