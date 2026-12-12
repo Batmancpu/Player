@@ -15,17 +15,21 @@ import kotlinx.coroutines.launch
 /** Only the latest absolute checkpoint matters, never accumulate on top of a retry. */
 internal class WatchArchiveCadence(private val verifiedAtPlayedMs: Long) {
     private var admittedMs = 0L
+    private var admittedCompletion = false
     private var closed = false
 
     fun consider(
-        observedPlayedMs: Long, force: Boolean, final: Boolean, admit: (Long, Boolean) -> Boolean,
+        observedPlayedMs: Long, force: Boolean, final: Boolean, completed: Boolean = false,
+        admit: (Long, Boolean) -> Boolean,
     ): Boolean {
         if (closed || observedPlayedMs <= verifiedAtPlayedMs) return false
         val total = observedPlayedMs - verifiedAtPlayedMs
-        if (total < admittedMs || (!final && total == admittedMs)) return false
-        if (!force && !final && total - admittedMs < 25_000L) return false
+        val newCompletion = completed && !admittedCompletion
+        if (total < admittedMs || (!final && !newCompletion && total == admittedMs)) return false
+        if (!force && !final && !newCompletion && total - admittedMs < 25_000L) return false
         if (!admit(total, final)) return false
         admittedMs = total
+        admittedCompletion = admittedCompletion || completed
         closed = final
         return true
     }
@@ -78,7 +82,9 @@ internal object WatchCheckpointWriter {
         }
     }
 
-    fun offer(app: Application, target: WatchCheckpointTarget, playedMs: Long, closed: Boolean): Boolean {
+    fun offer(
+        app: Application, target: WatchCheckpointTarget, playedMs: Long, closed: Boolean, completed: Boolean = false,
+    ): Boolean {
         if (target.disabled || playedMs <= 0L) return false
         val accepted = synchronized(pending) {
             val previous = pending[target.id]?.checkpoint
@@ -86,6 +92,7 @@ internal object WatchCheckpointWriter {
             if (previous == null && pending.size >= MAX_PENDING_SESSIONS) return@synchronized false
             pending[target.id] = Pending(app, target, WatchArchiveCheckpoint(
                 maxOf(playedMs, previous?.playedMs ?: 0L), closed, target.edition,
+                naturallyCompleted = completed || previous?.naturallyCompleted == true,
             ))
             true
         }

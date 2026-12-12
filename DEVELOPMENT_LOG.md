@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 authenticated natural-completion records
+
+Production Media3 coverage exact CI 48951755025 passed. Persist observed natural completion once per edition-bound logical session in authenticated BRW3; V1/V2 remain readable and unmarked. A new completion flushes even without another millisecond of observed watch time; queued/retried or ordinary close snapshots cannot erase it. A seek or manual mark cannot create evidence. Added cadence and real Keystore reopen/stickiness regression; exact CI and natural-end instrumentation pending. No release. Next verify the new BRW3 Android case, exercise natural-end versus seek-to-end in real Media3, and finish the stable public identity/metadata archive. No APK.
+
 ## 2026-12-12 — C06 actual playback coverage observation
 
 The completion policy exact push CI 48951003179 passed. Production observes Media3 positions, active state, speed, discontinuity and natural end in the existing player callbacks and five-second checkpoint loop, with no new ticker. Coverage starts after a verified local edition and survives renderer replacement without joining the old and new timelines; stale renderers cannot qualify a completion. The result is still in memory; this commit does not mark titles complete in history or UI. Added renderer/coverage JVM regression; exact build and actual natural-end fixture remain pending. Next persist a single durable completion bit in a new authenticated schema version; read old versions honestly and keep manual marks separate. No Batch C APK.

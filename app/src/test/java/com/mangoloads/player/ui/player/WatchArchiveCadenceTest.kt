@@ -25,4 +25,12 @@ class WatchArchiveCadenceTest {
             total == 25_500L && !closed
         })
     }
+
+    @Test fun newlyObservedCompletionFlushesWithoutInventingAnotherMillisecond() {
+        val cadence = WatchArchiveCadence(0)
+        assertTrue(cadence.consider(30_000, force = false, final = false) { time, _ -> time == 30_000L })
+        assertTrue(cadence.consider(30_000, force = false, final = false, completed = true) { time, _ -> time == 30_000L })
+        assertFalse(cadence.consider(30_000, force = true, final = false, completed = true) { _, _ -> true })
+    }
+
 }

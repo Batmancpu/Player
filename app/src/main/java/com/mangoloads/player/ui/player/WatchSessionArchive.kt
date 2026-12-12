@@ -24,8 +24,12 @@ internal data class WatchArchiveCheckpoint(
     val playedMs: Long,
     val closed: Boolean,
     val edition: WatchEditionIdentity? = null,
+    val naturallyCompleted: Boolean = false,
 ) {
-    init { require(playedMs >= 0L) }
+    init {
+        require(playedMs >= 0L)
+        require(!naturallyCompleted || (edition != null && playedMs > 0L))
+    }
 }
 
 /** Local history is independent of the selected tree, resume position and regenerable caches. */
@@ -36,6 +40,7 @@ internal object WatchSessionArchive {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val LEGACY_MAGIC = 0x42525731 // BRW1
     private const val EDITION_MAGIC = 0x42525732 // BRW2
+    private const val COMPLETED_MAGIC = 0x42525733 // BRW3
     private const val IV_BYTES = 12
     private const val LEGACY_BODY_BYTES = 9
     private const val EDITION_BODY_BYTES = LEGACY_BODY_BYTES + WatchEditionIdentity.BYTE_COUNT
@@ -66,7 +71,10 @@ internal object WatchSessionArchive {
                 throw IOException("History edition does not match this session")
             }
             if (previous?.closed == true) return@withLock previous
-            val merged = update.copy(playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L))
+            val merged = update.copy(
+                playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L),
+                naturallyCompleted = update.naturallyCompleted || previous?.naturallyCompleted == true,
+            )
             if (previous == merged) return@withLock merged
             val encoded = encode(merged, key, id)
             val output = target.startWrite()
@@ -158,7 +166,11 @@ internal object WatchSessionArchive {
         .putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).array()
 
     private fun encode(value: WatchArchiveCheckpoint, key: SecretKey, id: UUID): ByteArray {
-        val magic = if (value.edition == null) LEGACY_MAGIC else EDITION_MAGIC
+        val magic = when {
+            value.naturallyCompleted -> COMPLETED_MAGIC
+            value.edition != null -> EDITION_MAGIC
+            else -> LEGACY_MAGIC
+        }
         val size = if (value.edition == null) LEGACY_BODY_BYTES else EDITION_BODY_BYTES
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key) // Let Android Keystore generate each random nonce.
@@ -183,7 +195,7 @@ internal object WatchSessionArchive {
         val magic = envelope.int
         val bodyBytes = when (magic) {
             LEGACY_MAGIC -> LEGACY_BODY_BYTES
-            EDITION_MAGIC -> EDITION_BODY_BYTES
+            EDITION_MAGIC, COMPLETED_MAGIC -> EDITION_BODY_BYTES
             else -> throw IOException("Unsupported history record version")
         }
         if (value.size != HEADER_AND_TAG_BYTES + bodyBytes) throw IOException("Invalid history envelope")
@@ -198,11 +210,13 @@ internal object WatchSessionArchive {
             val body = ByteBuffer.wrap(plain)
             val played = body.long
             val flag = body.get().toInt()
-            if (played < 0 || flag !in 0..1) throw IOException("Invalid history checkpoint")
-            val edition = if (magic == EDITION_MAGIC) {
+            if (played < 0 || flag !in 0..1 || (magic == COMPLETED_MAGIC && played == 0L)) {
+                throw IOException("Invalid history checkpoint")
+            }
+            val edition = if (magic != LEGACY_MAGIC) {
                 WatchEditionIdentity.fromDigest(ByteArray(WatchEditionIdentity.BYTE_COUNT).also { body.get(it) })
             } else null
-            WatchArchiveCheckpoint(played, flag == 1, edition)
+            WatchArchiveCheckpoint(played, flag == 1, edition, naturallyCompleted = magic == COMPLETED_MAGIC)
         } finally {
             plain.fill(0)
         }

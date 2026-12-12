@@ -229,7 +229,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {
         val current = mutablePlayback.value.target
         localWatch?.takeIf { it.ticket == target.sessionId }?.let {
-            offerWatchCheckpoint(it.playedAt(SystemClock.elapsedRealtime()), force = false, final = false)
+            offerWatchCheckpoint(it.playedAt(SystemClock.elapsedRealtime()), false, false, it.completionObserved)
         }
         if (current?.uri == target.uri && current.sessionId == target.sessionId) mutablePlayback.value = LocalPlaybackState(
             target = current.copy(positionMs = position.coerceAtLeast(0), playWhenReady = playWhenReady),
@@ -281,24 +281,26 @@ internal class LibraryViewModel @JvmOverloads constructor(
         if (signal is WatchRendererSignal.Position && watchArchive == null) return
         val now = SystemClock.elapsedRealtime()
         val before = watch.isPlaying
+        val completedBefore = watch.completionObserved
         watch.observe(signal, now)
-        if (before && !watch.isPlaying) {
-            offerWatchCheckpoint(watch.playedAt(now), force = true, final = false)
+        if ((before && !watch.isPlaying) || (!completedBefore && watch.completionObserved)) {
+            offerWatchCheckpoint(watch.playedAt(now), true, false, watch.completionObserved)
         }
     }
 
-    private fun offerWatchCheckpoint(observed: Long, force: Boolean, final: Boolean) {
+    private fun offerWatchCheckpoint(observed: Long, force: Boolean, final: Boolean, completed: Boolean) {
         val (target, cadence) = watchArchive ?: return
-        cadence.consider(observed, force, final) { total, closed ->
-            WatchCheckpointWriter.offer(getApplication(), target, total, closed)
+        cadence.consider(observed, force, final, completed) { total, closed ->
+            WatchCheckpointWriter.offer(getApplication(), target, total, closed, completed)
         }
     }
 
     private fun finishLocalWatch() {
         watchRevisionJob?.cancel()
         watchRevisionJob = null
-        localWatch?.finish(SystemClock.elapsedRealtime())?.let {
-            offerWatchCheckpoint(it, force = true, final = true)
+        localWatch?.let { watch ->
+            val total = watch.finish(SystemClock.elapsedRealtime())
+            offerWatchCheckpoint(total, true, true, watch.completionObserved)
         }
         localWatch = null
         watchArchive = null

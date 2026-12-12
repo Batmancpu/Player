@@ -163,4 +163,26 @@ class WatchSessionArchiveAndroidTest {
         Unit
     }
 
+
+    @Test(timeout = 15_000)
+    fun naturalCompletionIsAnAuthenticatedStickyFactOnlyForThatEditionSession() = runBlocking {
+        val id = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val ordinary = WatchArchiveCheckpoint(3_200L, closed = false, edition = edition)
+        try {
+            WatchSessionArchive.checkpoint(app, id, ordinary)
+            assertEquals(ordinary, WatchSessionArchive.load(app, id))
+            val completed = ordinary.copy(naturallyCompleted = true)
+            assertEquals(completed, WatchSessionArchive.checkpoint(app, id, completed))
+            assertEquals(completed, WatchSessionArchive.load(app, id))
+            val closed = ordinary.copy(playedMs = 3_300L, closed = true)
+            assertEquals(closed.copy(naturallyCompleted = true), WatchSessionArchive.checkpoint(app, id, closed))
+            assertEquals(closed.copy(naturallyCompleted = true), WatchSessionArchive.load(app, id))
+            assertEquals(closed.copy(naturallyCompleted = true), WatchSessionArchive.checkpoint(app, id, ordinary))
+        } finally {
+            file(id).delete()
+        }
+        Unit
+    }
+
 }
