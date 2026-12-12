@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '249f78f07fbfb7736659c6c8a502b2fc0c1b845d' && github.event.head_commit.message == 'Trace the Android natural ending before changing policy' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '72d44dbfab1e3ae314123bf197bbc67f7ca61a59' && github.event.head_commit.message == 'Handle the observed Media3 terminal rounding' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

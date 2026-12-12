@@ -30,22 +30,29 @@ internal class WatchCompletionEvidence(private val durationMs: Long) {
         if (completed || durationMs <= 0L || sample.elapsedMs < 0L) return
         val previous = prior
         if (previous != null && sample.elapsedMs < previous.elapsedMs) return
-        if (sample.positionMs !in 0L..durationMs || !sample.speed.isFinite() || sample.speed !in .25f..4f) {
+        // Media3 can report a last clock tick just past the container duration
+        // (4001 ms for a 4000 ms fixture). Only normalize a genuine stopped end;
+        // the existing continuity/advance checks still exclude seek jumps.
+        val endOverrun = minOf(50L, maxOf(1L, durationMs / 100L))
+        val endpoint = if (sample.positionMs > durationMs && sample.naturallyEnded && !sample.isPlaying &&
+            sample.positionMs - durationMs <= endOverrun
+        ) sample.copy(positionMs = durationMs) else sample
+        if (endpoint.positionMs !in 0L..durationMs || !endpoint.speed.isFinite() || endpoint.speed !in .25f..4f) {
             prior = null
             return
         }
-        prior = sample
-        if (previous == null || !previous.isPlaying || previous.continuity != sample.continuity) return
+        prior = endpoint
+        if (previous == null || !previous.isPlaying || previous.continuity != endpoint.continuity) return
         // Speed changes break the interval instead of inferring approximate coverage.
-        if (previous.speed != sample.speed) return
-        val interval = sample.elapsedMs - previous.elapsedMs
-        val advance = sample.positionMs - previous.positionMs
+        if (previous.speed != endpoint.speed) return
+        val interval = endpoint.elapsedMs - previous.elapsedMs
+        val advance = endpoint.positionMs - previous.positionMs
         if (interval !in 1L..10_000L || advance <= 0L ||
             advance > interval * previous.speed.toDouble() + 250.0
         ) return
-        if (!addSpan(previous.positionMs, sample.positionMs)) return
+        if (!addSpan(previous.positionMs, endpoint.positionMs)) return
         val endTolerance = minOf(500L, durationMs / 100L)
-        if (sample.naturallyEnded && !sample.isPlaying && sample.positionMs >= durationMs - endTolerance &&
+        if (endpoint.naturallyEnded && !endpoint.isPlaying && endpoint.positionMs >= durationMs - endTolerance &&
             coveredMs >= durationMs - durationMs / 10L
         ) completed = true
     }

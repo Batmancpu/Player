@@ -77,4 +77,21 @@ class WatchCompletionEvidenceTest {
         assertFalse(watch.completed)
     }
 
+
+    @Test fun tinyObservedTerminalOverrunIsClampedWithoutForgivingOtherJumps() {
+        fun ending(end: Long, natural: Boolean, epoch: Long): WatchCompletionEvidence {
+            val watch = WatchCompletionEvidence(4_000)
+            watch.sample(0, 0)
+            watch.sample(3_932, 3_932)
+            watch.sample(4_000, end, playing = false, continuity = epoch, ended = natural)
+            return watch
+        }
+        val real = ending(4_001, natural = true, epoch = 1)
+        assertTrue(real.completed)
+        assertEquals(4_000L, real.coveredMs)
+        assertFalse(ending(4_001, natural = false, epoch = 1).completed)
+        assertFalse(ending(4_001, natural = true, epoch = 2).completed)
+        assertFalse(ending(4_500, natural = true, epoch = 1).completed)
+    }
+
 }

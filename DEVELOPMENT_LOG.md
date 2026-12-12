@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 observed Media3 terminal rounding
+
+Android trace run 48955095781 job 150571411919 found the real mismatch, not a seek or insufficient evidence: uninterrupted playback had 3906 ms (97.65%) distinct coverage and flagged natural end at position 4001 for a 4000 ms clip. Seek-to-tail had only 245 ms coverage. Clamp a small bounded overrun to the declared duration only on a stopped natural end; existing 90% threshold, speed/continuity barriers and both runtime assertions remain. Add exact JVM regression and rerun both Android paths. No release.
+
 ## 2026-12-12 — C06 natural-ending Android failure investigation
 
 Android 15 run 48953987839, job 150567874517, compiled and ran all six cases; result XML 16608431526 confirms five passed (including sticky authenticated BRW3 close/reopen) and the uninterrupted Media3 fixture failed to qualify before the seek branch ran. No failure reason is exposed yet. Add a bounded test-only trace of actual position, duration, monotonic time, discontinuity, natural flag and accepted coverage, then exercise both fixture branches on retry. Preserve production completion policy and both assertions; no APK. Classify the actual event/coverage mismatch before changing code. Device/launcher correctness still unknown.
