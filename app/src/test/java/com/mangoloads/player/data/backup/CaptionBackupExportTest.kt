@@ -1,5 +1,6 @@
 package com.mangoloads.player.data.backup
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import org.junit.Assert.assertEquals
@@ -30,6 +31,23 @@ class CaptionBackupExportTest {
                 exportCaptionBackup(value, password, { out }, { mutate(out.toByteArray()).inputStream() })
             }
         }
+    }
+
+    @Test fun boundedReadbackSupportsPartialReadsWithoutSingleByteScanning() {
+        val bytes = ByteArray(22_000) { (it % 251).toByte() }
+        val out = ByteArrayOutputStream()
+        var singleReads = 0
+        val input = object : ByteArrayInputStream(bytes) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                super.read(buffer, offset, minOf(length, 701))
+            override fun read(): Int {
+                singleReads++
+                return super.read()
+            }
+        }
+        writeAndVerifyEncryptedBackup(bytes, { out }, { input })
+        org.junit.Assert.assertArrayEquals(bytes, out.toByteArray())
+        assertEquals(1, singleReads) // Only the trailing-byte check is scalar.
     }
 
     @Test fun invalidPasswordNeverCreatesOrOpensAnOutput() {

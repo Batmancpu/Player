@@ -20,11 +20,25 @@ internal fun exportCaptionBackup(
     } finally {
         payload.fill(0)
     }
+    writeAndVerifyEncryptedBackup(encrypted, createOutput, openReadback)
+}
+
+internal fun writeAndVerifyEncryptedBackup(
+    encrypted: ByteArray,
+    createOutput: () -> OutputStream,
+    openReadback: () -> InputStream,
+) {
     createOutput().use { it.write(encrypted) }
     openReadback().use { input ->
-        // Caption payload is fixed-width; never read more than written bytes plus one.
-        for (expected in encrypted) {
-            if (input.read() != (expected.toInt() and 0xff)) throw IOException("Backup readback did not match")
+        val buffer = ByteArray(minOf(encrypted.size.coerceAtLeast(1), 8 * 1_024))
+        var offset = 0
+        while (offset < encrypted.size) {
+            val count = input.read(buffer, 0, minOf(buffer.size, encrypted.size - offset))
+            if (count <= 0) throw IOException("Backup readback did not match")
+            for (i in 0 until count) {
+                if (buffer[i] != encrypted[offset + i]) throw IOException("Backup readback did not match")
+            }
+            offset += count
         }
         if (input.read() != -1) throw IOException("Unexpected data after backup export")
     }

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 combined SAF bridge:** Exact Android 15 journal 48994399983 passed 1/1. Use the existing single-document flow for encrypted captions plus viewing history; whole-input validation precedes live snapshot read, empty-only export has bounded ciphertext readback. 150 local checks; exact Gradle/Android pending. No APK or live apply. Next: authenticated imported-history storage and production recovery gate.
+
 - 2026-12-12: C04 actual Android seek/exit/reopen 48993169908 passed; verified rendered red frame/timeline and prior shelf/cold screenshots. Add C07 authenticated AtomicFile recovery journal and interruption-aware coordinator. Two standalone JVM recovery cases and 150 source tests passed; exact Android pending, not live restore. No APK. See DEVELOPMENT_LOG.
 
 - 2026-12-12: C07 restore preview CI 48991890288 passed. Add actual C04 player seek, exit checkpoint and reopened position test on read-only synthetic media; exact Android/PNG pending. No APK. See DEVELOPMENT_LOG.

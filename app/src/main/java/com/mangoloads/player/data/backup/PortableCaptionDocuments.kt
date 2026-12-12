@@ -44,12 +44,46 @@ internal class PortableCaptionDocuments(context: Context) {
         requireSingleDocument(createdDocument)
         val settings = PlayerUiSettingsStore(app).portableCaptionSnapshot()
             ?: throw IOException("Unsupported current caption settings")
-        exportCaptionBackup(settings, password, createOutput = {
-            openRead(createdDocument, cancellation).use {
-                if (it.read() != -1) throw IOException("Choose a new empty backup document")
-            }
-            openWrite(createdDocument, cancellation)
-        }, openReadback = { openRead(createdDocument, cancellation) })
+        exportCaptionBackup(settings, password,
+            createOutput = { openNewOutput(createdDocument, cancellation) },
+            openReadback = { openRead(createdDocument, cancellation) })
+    }
+
+    /** Preview only. Invalid input does not call the app's typed snapshot reader. */
+    suspend fun previewBundle(
+        chosenDocument: Uri,
+        password: CharArray,
+        cancellation: CancellationSignal? = null,
+        currentSnapshot: suspend () -> PortableBackupBundle,
+    ): PortableRestorePreview = withContext(Dispatchers.IO) {
+        requireSingleDocument(chosenDocument)
+        val incoming = openRead(chosenDocument, cancellation).use {
+            PortableBackupBundleCodec.read(it, password)
+        }
+        cancellation?.throwIfCanceled()
+        previewPortableRestore(currentSnapshot(), incoming)
+    }
+
+    /** Export a coherent typed snapshot obtained through the caller's live restore gate. */
+    suspend fun exportBundleToNewDocument(
+        createdDocument: Uri,
+        password: CharArray,
+        cancellation: CancellationSignal? = null,
+        currentSnapshot: suspend () -> PortableBackupBundle,
+    ): Unit = withContext(Dispatchers.IO) {
+        requireSingleDocument(createdDocument)
+        cancellation?.throwIfCanceled()
+        val encrypted = PortableBackupBundleCodec.encrypt(currentSnapshot(), password)
+        writeAndVerifyEncryptedBackup(encrypted,
+            createOutput = { openNewOutput(createdDocument, cancellation) },
+            openReadback = { openRead(createdDocument, cancellation) })
+    }
+
+    private fun openNewOutput(document: Uri, cancellation: CancellationSignal?): OutputStream {
+        openRead(document, cancellation).use {
+            if (it.read() != -1) throw IOException("Choose a new empty backup document")
+        }
+        return openWrite(document, cancellation)
     }
 
     private fun requireSingleDocument(document: Uri) {

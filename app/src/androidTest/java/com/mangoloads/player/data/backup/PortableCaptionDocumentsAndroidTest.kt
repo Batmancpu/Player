@@ -27,7 +27,12 @@ import org.junit.Test
 
 class PortableCaptionDocumentsAndroidTest {
     @Test(timeout = 75_000)
-    fun systemCreateDocumentExportsAndNeverOverwritesItsNonemptyResult() {
+    fun systemCreateDocumentExportsAndNeverOverwritesItsNonemptyResult() = verifySystemExport(false)
+
+    @Test(timeout = 75_000)
+    fun systemCreateDocumentExportsBundleAndPreservesNonemptyDocument() = verifySystemExport(true)
+
+    private fun verifySystemExport(combined: Boolean) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
         val resolver = app.contentResolver
@@ -103,10 +108,22 @@ class PortableCaptionDocumentsAndroidTest {
             verifiedFixture = uri
             val documents = PortableCaptionDocuments(app)
             runBlocking {
-                documents.exportToNewDocument(uri, password)
-                assertEquals(original, documents.preview(uri, password).incoming)
+                val bundle = PortableBackupBundle(original, listOf(syntheticHistory()))
+                suspend fun export() {
+                    if (combined) documents.exportBundleToNewDocument(uri, password) { bundle }
+                    else documents.exportToNewDocument(uri, password)
+                }
+                export()
+                if (combined) {
+                    val base = PortableBackupBundle(original, emptyList())
+                    val preview = documents.previewBundle(uri, password) { base }
+                    assertEquals(PortableHistoryChange.NEW, preview.records.single().change)
+                    assertEquals(bundle, preview.mergeCandidate(includeIncomingCaptions = true))
+                } else {
+                    assertEquals(original, documents.preview(uri, password).incoming)
+                }
                 val originalBytes = checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
-                val refused = runCatching { documents.exportToNewDocument(uri, password) }.exceptionOrNull()
+                val refused = runCatching { export() }.exceptionOrNull()
                 assertTrue("Nonempty provider document must be refused", refused is IOException)
                 assertArrayEquals(originalBytes, checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() })
             }
@@ -120,7 +137,16 @@ class PortableCaptionDocumentsAndroidTest {
     }
 
     @Test(timeout = 75_000)
-    fun systemPickerPreviewsOnlyTheChosenEncryptedDocument() {
+    fun systemPickerPreviewsOnlyTheChosenEncryptedDocument() = verifySystemPreview(false)
+
+    @Test(timeout = 75_000)
+    fun systemPickerAuthenticatesBundleBeforeReadingCurrentSnapshot() = verifySystemPreview(true)
+
+    private fun syntheticHistory() = PortableHistoryRecord(
+        UUID.fromString("610166bb-b663-43b7-9760-53423a316f83"), 3_000L, null, true, false, null,
+    )
+
+    private fun verifySystemPreview(combined: Boolean) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
         val resolver = app.contentResolver
@@ -130,7 +156,9 @@ class PortableCaptionDocumentsAndroidTest {
         val live = PlayerUiSettingsStore(app)
         val original = checkNotNull(live.portableCaptionSnapshot())
         val incoming = original.copy(delayMs = if (original.delayMs == 200) -200 else 200)
-        val encrypted = PortableBackupEnvelope.encrypt(PortableCaptionCodec.encode(incoming), password)
+        val incomingBundle = PortableBackupBundle(incoming, listOf(syntheticHistory()))
+        val encrypted = if (combined) PortableBackupBundleCodec.encrypt(incomingBundle, password)
+            else PortableBackupEnvelope.encrypt(PortableCaptionCodec.encode(incoming), password)
         val fixture = checkNotNull(resolver.insert(
             MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
             ContentValues().apply {
@@ -210,13 +238,30 @@ class PortableCaptionDocumentsAndroidTest {
             assertFalse(DocumentsContract.isTreeUri(chosen))
             val documents = PortableCaptionDocuments(app)
             runBlocking {
-                val preview = documents.preview(chosen, password)
+                val currentBundle = PortableBackupBundle(original, emptyList())
+                var snapshotReads = 0
+                val preview = if (combined) {
+                    documents.previewBundle(chosen, password) {
+                        snapshotReads++
+                        currentBundle
+                    }.also {
+                        assertEquals(incomingBundle, it.mergeCandidate(includeIncomingCaptions = true))
+                        assertEquals(PortableHistoryChange.NEW, it.records.single().change)
+                    }.captions
+                } else documents.preview(chosen, password)
                 assertEquals(original, preview.current)
                 assertEquals(incoming, preview.incoming)
                 assertEquals(setOf(CaptionBackupField.DELAY), preview.changedFields)
                 val wrong = "wrong synthetic passphrase".toCharArray()
                 try {
-                    assertTrue(runCatching { documents.preview(chosen, wrong) }.exceptionOrNull() is IOException)
+                    val refused = runCatching {
+                        if (combined) documents.previewBundle(chosen, wrong) {
+                            snapshotReads++
+                            currentBundle
+                        } else documents.preview(chosen, wrong)
+                    }.exceptionOrNull()
+                    assertTrue(refused is IOException)
+                    assertEquals("Invalid input must not read the current snapshot", if (combined) 1 else 0, snapshotReads)
                 } finally {
                     wrong.fill(0.toChar())
                 }
