@@ -2130,6 +2130,7 @@ class PreviewUiAndroidTest {
     @Test(timeout = 45_000)
     fun generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition() {
         isolateUiPreferences()
+        enableAutomationViewIds()
         val tree = "synthetic-cache-ui:" + UUID.randomUUID()
         val otherTree = "$tree:other"
         val document = "synthetic-film"
@@ -2165,29 +2166,35 @@ class PreviewUiAndroidTest {
             }
             click(text("Open settings"))
             text("Library Settings")
-            val artworkClear = context.getString(R.string.generated_cache_clear_artwork)
-            val resumeClear = context.getString(R.string.generated_cache_clear_resume)
+            val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
+            val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
             val cacheHeading = context.getString(R.string.generated_cache_title)
-            fun button(label: String) = find {
-                it.text?.toString() == label && it.isVisibleToUser && isInsideVisibleAppBounds(it)
+            fun button(tag: String) = find {
+                it.viewIdResourceName == tag && it.isVisibleToUser && isInsideVisibleAppBounds(it)
             }
-            repeat(6) {
-                if (button(artworkClear) == null || button(resumeClear) == null) {
-                    val bounds = activeScreenBounds()
-                    val start = bounds.top + bounds.height() * 3 / 4
-                    val end = start - bounds.height() / 6
-                    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
-                        "input swipe ${bounds.centerX()} $start ${bounds.centerX()} $end 370",
-                    )).use { it.readBytes() }
-                    SystemClock.sleep(250)
-                }
+            fun heading() = find {
+                it.text?.toString() == cacheHeading && it.isVisibleToUser && isInsideVisibleAppBounds(it)
+            }
+            for (attempt in 0 until 12) {
+                val both = button(artworkClear) != null && button(resumeClear) != null
+                val headed = heading() != null
+                if (both && headed) break
+                val bounds = activeScreenBounds()
+                val start = bounds.top + bounds.height() * 2 / 3
+                val distance = bounds.height() / 12
+                val end = if (both && !headed) start + distance else start - distance
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                    "input swipe ${bounds.centerX()} $start ${bounds.centerX()} $end 460",
+                )).use { it.readBytes() }
+                SystemClock.sleep(250)
             }
             assertTrue("Both category buttons loaded; ${activeWindowSummary()}", awaitCondition(5_000) {
                 button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true
             })
-            assertNotNull("Generated cache heading is rendered", find { it.text?.toString() == cacheHeading })
+            assertNotNull("Generated cache heading is rendered", heading())
             screenshot("generated-cache-before-clear")
-            click(checkNotNull(button(resumeClear)))
+            assertTrue("Resume clear action is clickable", checkNotNull(button(resumeClear))
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Resume image button disables after cleanup", awaitCondition(5_000) {
                 button(resumeClear)?.isEnabled == false && button(artworkClear)?.isEnabled == true
             })
@@ -2199,7 +2206,8 @@ class PreviewUiAndroidTest {
                 assertEquals(2_725L, ResumePositions.load(context, tree, document))
             }
 
-            click(checkNotNull(button(artworkClear)))
+            assertTrue("Artwork clear action is clickable", checkNotNull(button(artworkClear))
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Artwork button disables after cleanup", awaitCondition(5_000) {
                 button(artworkClear)?.isEnabled == false
             })

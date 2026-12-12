@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3a7006eceda69db8158fe85c07a5deee87ea378e' && github.event.head_commit.message == 'Verify generated cache settings on Android' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '368d71d36fa19ced421976249c8b3e3aef35d88f' && github.event.head_commit.message == 'Target actual cache clear buttons in the Android settings test' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

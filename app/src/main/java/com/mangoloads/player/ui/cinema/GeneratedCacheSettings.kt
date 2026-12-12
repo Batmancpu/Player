@@ -17,14 +17,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.library.GeneratedCacheUsage
 import com.mangoloads.player.ui.library.LocalVideoArtworkCache
 import com.mangoloads.player.ui.library.ResumeShelfFrames
 import kotlinx.coroutines.launch
+
+internal const val CLEAR_GENERATED_THUMBNAILS = "player-clear-generated-thumbnails"
+internal const val CLEAR_GENERATED_RESUME_IMAGES = "player-clear-generated-resume-images"
 
 /** This composable only exists while its settings row is visible. */
 @Composable
@@ -45,6 +51,7 @@ internal fun GeneratedCacheSettings(tree: String) = key(tree) {
             stringResource(R.string.generated_cache_artwork),
             stringResource(R.string.generated_cache_clear_artwork),
             artwork,
+            CLEAR_GENERATED_THUMBNAILS,
             canClear = !clearing,
         ) {
             if (!clearing) {
@@ -64,6 +71,7 @@ internal fun GeneratedCacheSettings(tree: String) = key(tree) {
             stringResource(R.string.generated_cache_resume),
             stringResource(R.string.generated_cache_clear_resume),
             resume,
+            CLEAR_GENERATED_RESUME_IMAGES,
             canClear = !clearing,
         ) {
             if (!clearing) {
@@ -92,6 +100,7 @@ private fun GeneratedCacheEntry(
     title: String,
     clearLabel: String,
     usage: GeneratedCacheUsage?,
+    buttonTag: String,
     canClear: Boolean,
     onClear: () -> Unit,
 ) {
@@ -104,6 +113,10 @@ private fun GeneratedCacheEntry(
                 Formatter.formatShortFileSize(context, usage.bytes),
             )
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onClear, enabled = canClear && (usage?.files ?: 0) > 0) { Text(clearLabel) }
+        TextButton(
+            onClick = onClear,
+            enabled = canClear && (usage?.files ?: 0) > 0,
+            modifier = Modifier.testTag(buttonTag).semantics { testTagsAsResourceId = true },
+        ) { Text(clearLabel) }
     }
 }
