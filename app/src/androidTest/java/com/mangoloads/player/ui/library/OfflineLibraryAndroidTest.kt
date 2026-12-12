@@ -8,7 +8,10 @@ import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -64,6 +67,39 @@ class OfflineLibraryAndroidTest {
         android.database.MatrixCursor(arrayOf("label", "mime")).use { cursor ->
             cursor.addRow(arrayOf("Synthetic file", "video/mp4"))
             assertThrows(IOException::class.java) { readLocalFolderRoot(cursor) }
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun cachedRoomLibraryIsVisibleAndSurvivesUnavailableRootRefresh() = runBlocking {
+        val cached = listOf(media("cached-on-disk"))
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, cached)
+        val releaseProvider = CompletableDeferred<Unit>()
+        val session = LibrarySession(
+            scope = this,
+            load = { tree -> OfflineLibraryIndex.activateAndLoad(context, Uri.parse(tree)) },
+            scan = {
+                releaseProvider.await()
+                android.database.MatrixCursor(arrayOf("label", "mime")).use(::readLocalFolderRoot)
+                error("An unavailable root must not reach enumeration")
+            },
+            save = { tree, rows -> OfflineLibraryIndex.saveSuccessfulScan(context, Uri.parse(tree), rows) },
+        )
+        try {
+            session.select(a.toString(), LibraryLoadScan.AUTOMATIC)
+            val refreshing = withTimeout(5_000L) { session.state.first { it.isRefreshing } }
+            assertEquals(cached, refreshing.media)
+            assertFalse(refreshing.isScanning)
+            releaseProvider.complete(Unit)
+            val failed = withTimeout(5_000L) {
+                session.state.first { it.refreshFailed && !it.isRefreshing }
+            }
+            assertFalse(failed.hasError)
+            assertEquals(cached, failed.media)
+            assertEquals(cached, OfflineLibraryIndex.load(context, a))
+        } finally {
+            session.select(null)
+            releaseProvider.complete(Unit)
         }
     }
 
