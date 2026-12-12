@@ -9,6 +9,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import com.mangoloads.player.ui.player.WatchEditionIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
@@ -90,6 +92,31 @@ internal fun readListing(row: JSONObject): StoreListing {
 
 private fun preferences(context: Context, tree: String) =
     context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), Context.MODE_PRIVATE)
+
+private const val ArchiveEditionBinding = "watchArchiveEdition"
+
+private suspend fun verifiedMovieWatchEdition(context: Context, tree: String, title: LocalTitle): WatchEditionIdentity? =
+    withTimeoutOrNull(1_000L) {
+        val media = title.files.singleOrNull()?.takeUnless { title.isSeries } ?: return@withTimeoutOrNull null
+        val revision = VerifiedLocalVideoRevision.read(context, Uri.parse(tree), media.documentId)
+            ?: return@withTimeoutOrNull null
+        WatchEditionIdentity.fromVerifiedDocument(
+            revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs,
+        )
+    }
+
+/** No network or migration guess: only an explicitly bound, still-current movie cache row. */
+internal suspend fun readRevisionBoundMovieWatchMetadata(
+    context: Context, tree: String, title: LocalTitle, edition: WatchEditionIdentity,
+): RevisionBoundMovieWatchMetadata? = withContext(Dispatchers.IO) {
+    if (title.isSeries || title.files.size != 1) return@withContext null
+    val raw = preferences(context, tree).getString(title.key, null) ?: return@withContext null
+    val row = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
+    revisionBoundMovieWatchMetadata(
+        edition, row.optString(ArchiveEditionBinding), row.optString("id"), row.opt("manual") as? Boolean,
+        row.optString("poster"), row.optString("backdrop"), row.optString("logo"),
+    )
+}
 
 private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {
         val remote = prefs.getString(title.key, null)?.let(::JSONObject)
@@ -185,9 +212,12 @@ internal suspend fun saveListing(
     match: ListingMatch,
     automatic: Boolean = false,
     replacingCached: String? = null,
+    freshAutomaticMatch: Boolean = false,
     fetch: (String) -> JSONObject = ProductionFetch,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
+    val watchEdition = if (!automatic || freshAutomaticMatch)
+        verifiedMovieWatchEdition(context, tree, title) else null
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
     val returnedId = details.optString("imdb_id").ifBlank { details.optString("id") }
     if (returnedId.isNotBlank() && returnedId != match.id) throw org.json.JSONException("Catalogue identity changed")
@@ -228,6 +258,11 @@ internal suspend fun saveListing(
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
+    if (watchEdition != null && returnedId == match.id &&
+        watchEdition == verifiedMovieWatchEdition(context, tree, title)
+    ) {
+        result.put(ArchiveEditionBinding, watchEdition.cacheBindingToken())
+    }
     val prefs = preferences(context, tree)
     currentCoroutineContext().ensureActive()
     synchronized<Unit>(prefs) {
@@ -411,6 +446,7 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             }
             if (match != null) saveListing(
                 context, tree, title, match, automatic = true, replacingCached = cached,
+                freshAutomaticMatch = old == null && cached == null && !updateFromSidecar,
             )
             currentCoroutineContext().ensureActive()
             prefs.edit().putLong(attemptKey, now).apply()

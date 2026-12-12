@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.player.WatchEditionIdentity
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -44,4 +45,22 @@ class WatchPublicMetadataTest {
             "https://images.metahub.space/poster/tt1234567/../img",
         )) assertNull(bad, WatchPublicArtwork.fromCachedReference(bad))
     }
+
+    @Test fun legacyAndReplacedMovieCachesCannotEnrichTheCurrentArchiveEdition() {
+        val original = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 100, 200))
+        val replacement = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 100, 201))
+        fun snapshot(binding: String?, current: WatchEditionIdentity, manual: Boolean?) =
+            revisionBoundMovieWatchMetadata(
+                current, binding, "tt1234567", manual, "https://images.metahub.space/poster/tt1234567/img",
+                "file:///tmp/private", "",
+            )
+        assertNull(snapshot(null, original, true))
+        assertNull(snapshot(original.cacheBindingToken(), replacement, true))
+        assertNull(snapshot(original.cacheBindingToken(), original, null))
+        val valid = checkNotNull(snapshot(original.cacheBindingToken(), original, true))
+        assertEquals(WatchMatchEvidence.USER_CONFIRMED, valid.match.provenance)
+        assertEquals(WatchPublicArtworkSource.METAHUB, valid.poster?.source)
+        assertNull(valid.backdrop)
+    }
+
 }

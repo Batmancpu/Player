@@ -10,6 +10,8 @@ internal value class WatchEditionIdentity private constructor(private val hex: S
         ((hex[i * 2].digitToInt(16) shl 4) or hex[i * 2 + 1].digitToInt(16)).toByte()
     }
 
+    internal fun cacheBindingToken(): String = hex
+
     override fun toString(): String = "WatchEditionIdentity(redacted)"
 
     companion object {

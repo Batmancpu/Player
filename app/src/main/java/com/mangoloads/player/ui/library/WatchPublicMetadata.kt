@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.ui.player.WatchEditionIdentity
 import java.net.URI
 
 internal enum class WatchMatchEvidence { USER_CONFIRMED, CACHED_LOCAL_SIDECAR, CACHED_CATALOGUE_MATCH }
@@ -91,4 +92,32 @@ internal class WatchPublicArtwork private constructor(val url: String, val sourc
             return WatchPublicArtwork(raw, source)
         }
     }
+}
+
+
+/** Archive-only snapshot; the ordinary catalogue remains free to render older cached art. */
+internal data class RevisionBoundMovieWatchMetadata(
+    val match: WatchPublicMatch,
+    val poster: WatchPublicArtwork?,
+    val backdrop: WatchPublicArtwork?,
+    val logo: WatchPublicArtwork?,
+)
+
+internal fun revisionBoundMovieWatchMetadata(
+    edition: WatchEditionIdentity,
+    cachedBinding: String?,
+    id: String?,
+    manual: Boolean?,
+    poster: String,
+    backdrop: String,
+    logo: String,
+): RevisionBoundMovieWatchMetadata? {
+    if (cachedBinding != edition.cacheBindingToken()) return null
+    val match = chooseArchivedPublicMatch(false, null, null, id, manual, null) ?: return null
+    return RevisionBoundMovieWatchMetadata(
+        match,
+        WatchPublicArtwork.fromCachedReference(poster),
+        WatchPublicArtwork.fromCachedReference(backdrop),
+        WatchPublicArtwork.fromCachedReference(logo),
+    )
 }
