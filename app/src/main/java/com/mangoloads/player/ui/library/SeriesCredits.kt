@@ -1,10 +1,13 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.io.readBoundedUtf8
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
+
+private const val MAX_TVMAZE_RESPONSE_BYTES = 2 * 1024 * 1024
 
 internal data class TitleCredit(
     val name: String,
@@ -59,7 +62,7 @@ private fun tvMazeResponse(path: String, allowMissing: Boolean = false): String?
     connection.readTimeout = 5000
     try {
         return when (val status = connection.responseCode) {
-            200 -> connection.inputStream.bufferedReader().use { it.readText() }
+            200 -> connection.inputStream.use { it.readBoundedUtf8(MAX_TVMAZE_RESPONSE_BYTES) }
             301, 302 -> {
                 val target = url.resolve(connection.getHeaderField("Location") ?: throw IOException("Missing redirect"))
                 if (allowMissing && target.scheme == "https" && target.host == url.host &&

@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.io.readBoundedUtf8
 import android.net.Uri
 import android.text.Html
 import org.json.JSONArray
@@ -7,6 +8,8 @@ import org.json.JSONObject
 import java.net.URI
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+
+private const val MAX_WIKIDATA_RESPONSE_BYTES = 2 * 1024 * 1024
 
 private val itemId = Regex("Q[1-9][0-9]*")
 
@@ -123,7 +126,7 @@ private fun wikiObject(host: String, vararg parameters: Pair<String, String>): J
     connection.setRequestProperty("User-Agent", "brrPlayer/1.0 (https://github.com/Batmancpu/Player) Android")
     return try {
         if (connection.responseCode != 200) throw java.io.IOException("Wikimedia metadata response ${connection.responseCode}")
-        connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+        connection.inputStream.use { JSONObject(it.readBoundedUtf8(MAX_WIKIDATA_RESPONSE_BYTES)) }
     } finally {
         connection.disconnect()
     }

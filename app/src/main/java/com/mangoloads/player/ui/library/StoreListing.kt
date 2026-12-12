@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import com.mangoloads.player.io.readBoundedUtf8
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -16,6 +17,8 @@ import org.json.JSONObject
 import java.net.URL
 import java.util.WeakHashMap
 import javax.net.ssl.HttpsURLConnection
+
+private const val MAX_CINEMETA_RESPONSE_BYTES = 8 * 1024 * 1024
 
 internal data class EpisodeListing(val season: Int, val number: Int, val name: String, val image: String)
 
@@ -538,7 +541,7 @@ private fun fetchObject(address: String): JSONObject {
     connection.connectTimeout = 8000
     connection.readTimeout = 8000
     return try {
-        connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+        connection.inputStream.use { JSONObject(it.readBoundedUtf8(MAX_CINEMETA_RESPONSE_BYTES)) }
     } finally {
         connection.disconnect()
     }
