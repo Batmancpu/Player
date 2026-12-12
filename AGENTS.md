@@ -4,6 +4,8 @@
 
 This file is binding project guidance. Read it before making changes. Do not rely on chat history as the source of truth.
 
+**LATEST OWNER VISUAL ACCEPTANCE (2026-12-12):** Follow the [updated canonical visual contract](docs/ADDITIONAL_PROGRAMME_VISUAL_CONTRACT.md) for stable iOS 27+ refs, visually inspected Android artifacts, diverse colors/motion, Android geometry/accessibility and no user-data resets. Existing batch sequence, privacy and release gates remain intact; routine handset testing is not an owner gate.
+
 ## Active development protocol
 
 Owner execution update (2026-12-12): estimate first check from actual launch: ordinary push ~4 min, focused Android ~5 min, private optimized ~6 min 30 sec; production from comparable runs. Then lightweight 30–60 sec checks when needed, adapting to evidence. Prepare the next scoped step while the current run executes without competing writes. Keep existing CI/continuation only, no extra monitoring systems. Physical handset verification remains documented but does not block a completed batch that passed mandatory gates.
@@ -160,6 +162,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+2026-12-12 — C06 Android ending proof and public metadata types: Android 15 run 48956336180 on e467beb, job 150575392141, passed 6/6 (result artifact 16609980004), including uninterrupted natural ending, actual seek-to-tail rejection, and authenticated completion reopen. Remove the finished one-shot. Add typed public movie/series/episode grouping, provenance and narrow public artwork references for future archival, without fetching or persisting metadata yet. Cache conflicts stay unknown unless explicitly matched by the user; not an edition freshness guarantee. Latest owner visual acceptance recorded in canonical docs, with stable iOS 27+ priority and actual rendered-artifact inspection. No production APK.
 
 2026-12-12 — C06 observed terminal rounding: Android trace run 48955095781 job 150571411919 found the real mismatch, not a seek or insufficient evidence: uninterrupted playback had 3906 ms (97.65%) distinct coverage and flagged natural end at position 4001 for a 4000 ms clip. Seek-to-tail had only 245 ms coverage. Clamp a small bounded overrun to the declared duration only on a stopped natural end; existing 90% threshold, speed/continuity barriers and both runtime assertions remain. Add exact JVM regression and rerun both Android paths. No release.
 

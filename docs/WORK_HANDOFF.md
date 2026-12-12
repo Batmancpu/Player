@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 Android ending proof, public metadata types and owner visual corrections
+
+Android 15 run 48956336180 on e467beb, job 150575392141, passed 6/6 (result artifact 16609980004), including uninterrupted natural ending, actual seek-to-tail rejection, and authenticated completion reopen. Remove the finished one-shot. Add typed public movie/series/episode grouping, provenance and narrow public artwork references for future archival, without fetching or persisting metadata yet. Cache conflicts stay unknown unless explicitly matched by the user; not an edition freshness guarantee. Latest owner visual acceptance recorded in canonical docs, with stable iOS 27+ priority and actual rendered-artifact inspection. No production APK. Next verify exact CI; wire only current confirmed cache data, persist a bounded authenticated snapshot, and test archive retention. C04 true rendered shelf and restart gaps are separate.
+
 ## 2026-12-12 — C06 observed Media3 terminal rounding
 
 Android trace run 48955095781 job 150571411919 found the real mismatch, not a seek or insufficient evidence: uninterrupted playback had 3906 ms (97.65%) distinct coverage and flagged natural end at position 4001 for a 4000 ms clip. Seek-to-tail had only 245 ms coverage. Clamp a small bounded overrun to the declared duration only on a stopped natural end; existing 90% threshold, speed/continuity barriers and both runtime assertions remain. Add exact JVM regression and rerun both Android paths. No release.
