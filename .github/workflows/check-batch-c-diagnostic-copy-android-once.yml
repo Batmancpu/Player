@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '335ce411eea0cd395aa9d40d998418873e94807c' && github.event.head_commit.message == 'Keep the player clipboard fixture playing until idle checks finish' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '52441ac22139b4e0c84de8540c6e38bd6246cb99' && github.event.head_commit.message == 'Dismiss the playback menu before checking auto-hide' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

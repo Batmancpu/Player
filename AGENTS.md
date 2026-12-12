@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Prior test retry screenshot showed More still open, correctly suspending auto-hide. Verify Copy there, explicitly dismiss More, verify active playback, and keep Next episode last. No product change or APK.
+
 - 2026-12-12: Actual Android player retry: the fixture selected Next episode and correctly paused playback before testing active auto-hide. Move the same action/assertion last. Exact CI pending; no product change or APK.
 
 - 2026-12-12: Focused Android 15 49022566936 passed live-glass submitted optics and the synthetic red/blue/stripe fixture; both actual captures inspected. C01 now copies bounded typed render decisions and actual active index work, with three standalone JVM tests and 150 source checks passing. Exact player clipboard journey pending; then run the private unsigned checkpoint before integrated gates. No APK.

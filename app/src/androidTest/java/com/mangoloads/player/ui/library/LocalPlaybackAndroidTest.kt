@@ -788,6 +788,35 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-subtitles-inline-live-glass")
             clickPlayerOption("Back to playback options", description = true)
             assertTrue("Back returns to the original More menu", awaitText("Next episode", true))
+            clickPlayerOption(context.getString(com.mangoloads.player.R.string.diagnostics_copy_title))
+            val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+            val report = AtomicReference<String>()
+            val copyDeadline = SystemClock.uptimeMillis() + 2_500
+            while (SystemClock.uptimeMillis() < copyDeadline) {
+                instrumentation.runOnMainSync {
+                    report.set(clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+                }
+                if (report.get()?.contains("Recent render decisions") == true) break
+                SystemClock.sleep(50)
+            }
+            val copied = checkNotNull(report.get())
+            val selectedPath = Regex("Selected render path: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
+            val observedFormat = Regex("Observed format class: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
+            val transitions = copied.lineSequence().single { it.contains("Recent render decisions") }
+            assertNotNull(selectedPath)
+            assertEquals("SDR", observedFormat)
+            assertTrue(transitions.endsWith("$selectedPath/$observedFormat"))
+            assertFalse("No media label, filename, tree or URI in copied report",
+                listOf("Synthetic feature", "synthetic-video", "synthetic-tree", "content://").any { it in copied })
+            instrumentation.runOnMainSync {
+                assertTrue(clipboard?.primaryClipDescription?.extras
+                    ?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true)
+                clipboard?.clearPrimaryClip()
+            }
+            assertTrue("Copy keeps playback options open", awaitText("Next episode", true))
+            clickPlayerOption("Close playback menu", description = true)
+            assertTrue("The menu must close before testing its idle timer", awaitText("Next episode", false))
+            assertTrue("Playback must remain active before its idle timer starts", awaitText("Pause", true))
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
             assertTrue("Header should auto-hide during active playback", awaitText("Synthetic feature", false, 8_000))
@@ -823,32 +852,6 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(3_400)
             assertTrue("Paused transport stays visible after three seconds", awaitText("Playback position", true))
             clickPlayerOption("Playback options", description = true)
-            clickPlayerOption(context.getString(com.mangoloads.player.R.string.diagnostics_copy_title))
-            val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
-            val report = AtomicReference<String>()
-            val copyDeadline = SystemClock.uptimeMillis() + 2_500
-            while (SystemClock.uptimeMillis() < copyDeadline) {
-                instrumentation.runOnMainSync {
-                    report.set(clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
-                }
-                if (report.get()?.contains("Recent render decisions") == true) break
-                SystemClock.sleep(50)
-            }
-            val copied = checkNotNull(report.get())
-            val selectedPath = Regex("Selected render path: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
-            val observedFormat = Regex("Observed format class: ([A-Z_]+)").find(copied)?.groupValues?.get(1)
-            val transitions = copied.lineSequence().single { it.contains("Recent render decisions") }
-            assertNotNull(selectedPath)
-            assertEquals("SDR", observedFormat)
-            assertTrue(transitions.endsWith("$selectedPath/$observedFormat"))
-            assertFalse("No media label, filename, tree or URI in copied report",
-                listOf("Synthetic feature", "synthetic-video", "synthetic-tree", "content://").any { it in copied })
-            instrumentation.runOnMainSync {
-                assertTrue(clipboard?.primaryClipDescription?.extras
-                    ?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true)
-                clipboard?.clearPrimaryClip()
-            }
-            assertTrue("Copy keeps playback options open", awaitText("Next episode", true))
             // Selecting another episode correctly pauses this player and starts leaving.
             // The fixture does not navigate to a second player, so exercise it last.
             clickPlayerOption("Next episode")
