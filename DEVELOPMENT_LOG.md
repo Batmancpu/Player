@@ -1,3 +1,7 @@
+## 2026-12-12 — Pin compiler-generated Room v7 schema
+
+Exact CI 48961785126 passed KSP, JVM and schema validation. Pin byte-for-byte KSP schema v7 from GitHub artifact 16611468716 (verified ZIP digest and unchanged historical v1-v6 bytes), Room identity f0cf9299aceedceba1c72d6587a12a96. Require all seven tracked snapshots. Queue the existing Android 15 CI on this exact commit after ordinary push success, using a test-only one-shot for four historical migrations and one revision-only scan regression. Next record the five Android outcomes and remove the dispatcher before proceeding. No APK or release.
+
 ## 2026-12-12 — Accept Room compiler nullable schema encoding
 
 Exact CI 48961270077 compiled Room v7 with KSP and passed JVM tests; the schema checker then raised KeyError for Room omitting notNull on nullable fields. Accept omission or explicit false only; still reject non-integer affinity, nonnull columns and defaults. Regress both encodings plus bad variants. The five Android upgrade and revision cases now share one focused class, without changing the app or migration SQL. Next inspect the actual compiler-exported schema from this rerun before pinning it, then run focused Android 15. No APK.
