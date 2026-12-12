@@ -1,6 +1,8 @@
 # Additional Batch C — verification and release handoff
 
-This handoff covers the technical foundation only. The permanently signed release is pending verification on its publication run; no tag or APK is asserted here. Application ID remains `com.mangoloads.player`. Batch D design work and physical-device results are separate.
+This handoff covers the technical foundation only. Batch D design work and physical-device results are separate.
+
+[Public Batch C v0.1.704](https://github.com/Batmancpu/Player/releases/tag/v0.1.704) was published at 22:33:31 UTC. [Exact production CI 49034280349](https://github.com/Batmancpu/Player/actions/runs/49034280349) passed verification (job 150825552341), permanent signing (150827381552) and publication (150827538820). Public Git tag points to `d54978366d163c20e308ddc0440eca673051faf0`; actual downloaded ARM64 asset `brrPlayer-release-704.apk` is 21,498,296 bytes, SHA-256 `c1b00448087776f09494a18ef4c91bfbb6727b37d3e2811c4d59a3035c7744ca`. Independently verified the APK manifest `com.mangoloads.player`, versionCode 704, and single valid unchanged signer `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf` against the actual v0.1.534 predecessor. Both GitHub reported digest and downloaded bytes match. No upgrade install or handset acceptance is inferred.
 
 ## Integrated verification
 
@@ -20,4 +22,4 @@ This handoff covers the technical foundation only. The permanently signed releas
 | C07 | Authenticated bounded SAF transfer, read-only preview, independently selected captions/Glass/public match suggestions, recoverable merge and selected-folder safety. | User-matched suggestions stay unbound until confirmed. New D appearance presets and I history management remain separate. No signed upgrade install claim. |
 | C08 | Excluded; media grant remains read-only. | No destructive action or separate write grant. |
 
-Physical OPPO performance, colour/thermal measurements and handset acceptance remain unverified, not implied by the SDK 35 emulator. See [the full evidence history](BATCH_C_MATRIX.md). Remove the completed temporary dispatcher, preserve exactly the tested product source, and verify public APK bytes, signer, version and Git tag before announcing the release.
+Physical OPPO performance, colour/thermal measurements and handset acceptance remain unverified, not implied by the SDK 35 emulator. See [the full evidence history](BATCH_C_MATRIX.md). The completed temporary dispatcher was removed before signing. Public APK bytes, signer, version and Git tag were verified before announcing the release.

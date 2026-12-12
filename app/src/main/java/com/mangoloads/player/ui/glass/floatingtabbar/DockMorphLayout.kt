@@ -43,7 +43,7 @@ internal fun Modifier.maskDockSearchOverlap(frame: (Float, Float) -> DockMorphFr
     drawWithCache {
         val path = Path()
         onDrawWithContent {
-            val main = frame(size.width, size.height).main
+            val main = frame(size.width, size.height).mainMaterial
             val radius = minOf(30.dp.toPx(), main.width / 2f, main.height / 2f)
             path.reset()
             path.addRoundRect(RoundRect(Rect(main.left, main.top, main.right, main.bottom), CornerRadius(radius)))

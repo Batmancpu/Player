@@ -26,13 +26,17 @@ internal fun CinemaDock(
     val reduceMotion = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val progress = animateFloatAsState(
         if (collapsed) 1f else 0f,
-        if (reduceMotion) snap() else spring(dampingRatio = .83f, stiffness = 195f, visibilityThreshold = .002f),
+        // brrMusic's LiquidBounds spring; only the material may pass the resting
+        // boundary. Navigation geometry remains based on clamped progress.
+        if (reduceMotion) snap() else spring(dampingRatio = .62f, stiffness = 320f, visibilityThreshold = .002f),
         label = "Library dock",
     )
-    val readProgress = remember(progress) { { progress.value.coerceIn(0f, 1f) } }
+    val reduced = rememberUpdatedState(reduceMotion)
+    val target = rememberUpdatedState(if (collapsed) 1f else 0f)
+    val readProgress = remember(progress) { { if (reduced.value) target.value else progress.value } }
     // The compact rail has only its actual two hit targets; the transparent gap
     // must not retain the expanded row's full-width pointer observer.
-    val expandedInput by remember(progress) { derivedStateOf { progress.value < .55f } }
+    val expandedInput by remember(readProgress) { derivedStateOf { readProgress() < .55f } }
     Box(modifier.fillMaxWidth().height(80.dp)) {
         PlayerGlassDock(
             selected = selected,

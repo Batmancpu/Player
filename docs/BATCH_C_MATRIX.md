@@ -1,3 +1,7 @@
+## 2026-12-12 — Public Batch C release verified
+
+[Public Batch C v0.1.704](https://github.com/Batmancpu/Player/releases/tag/v0.1.704) was published at 22:33:31 UTC. [Exact production CI 49034280349](https://github.com/Batmancpu/Player/actions/runs/49034280349) passed verification (job 150825552341), permanent signing (150827381552) and publication (150827538820). Public Git tag points to `d54978366d163c20e308ddc0440eca673051faf0`; actual downloaded ARM64 asset `brrPlayer-release-704.apk` is 21,498,296 bytes, SHA-256 `c1b00448087776f09494a18ef4c91bfbb6727b37d3e2811c4d59a3035c7744ca`. Independently verified the APK manifest `com.mangoloads.player`, versionCode 704, and single valid unchanged signer `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf` against the actual v0.1.534 predecessor. Both GitHub reported digest and downloaded bytes match. No upgrade install or handset acceptance is inferred.
+
 ## 2026-12-12 — Verify Batch C and prepare its signed release
 
 [Exact integrated Android 49032943988](https://github.com/Batmancpu/Player/actions/runs/49032943988) passed 132/132 in five independently digest-checked test artifacts: 57 + 35 + 38 + 1 Android cases and one H.264 airplane-mode playback. All four Android jobs passed, including the separate Home dock test. Shard 0 passed the actual minified emulator launch and ARM64/x86_64, 16 KiB, manifest, and license checks for its 41,314,229-byte benchmark APK. The independent production-shape ARM64 private checkpoint already passed, without signing, uploading an APK or publication.

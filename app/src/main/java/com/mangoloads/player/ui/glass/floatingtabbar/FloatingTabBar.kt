@@ -1232,13 +1232,13 @@ private fun SharedTransitionScope.ExpandedTabs(
                 Box(Modifier.matchParentSize()
                     .then(if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier)) {
                     Box(Modifier.matchParentSize()
-                        .placeDockMorph(frameForSize) { it.main }
+                        .placeDockMorph(frameForSize) { it.mainMaterial }
                         .background(colors.backgroundColor, shapes.tabBarShape)
                         .then(tabBarContentModifier()))
                     if (searchExposed) {
                         Box(Modifier.matchParentSize()
                             .maskDockSearchOverlap(frameForSize)
-                            .placeDockMorph(frameForSize) { it.search }
+                            .placeDockMorph(frameForSize) { it.searchMaterial }
                             .background(colors.backgroundColor, shapes.tabBarShape)
                             .then(tabBarContentModifier()))
                     }

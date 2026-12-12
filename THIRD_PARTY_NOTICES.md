@@ -7,7 +7,7 @@ This file records code and assets shipped with brrPlayer. Each imported componen
 ## brrMusic Glass integration and collapsing dock
 - Artwork pull and spring derive from the GPL-3.0 brrMusic port of [Convx IosOverscroll](https://github.com/cosmictaserdev-creator/Convx). Player adapts the vertical overscroll to zoom cinema artwork.
 - Source application: https://github.com/Batmancpu/brrMusic
-- Pinned source commit reviewed: `654aecdb7b2777363db3585d1f59f3952aabb603`
+- Pinned source commit reviewed: `654aecdb7b2777363db3585d1f59f3952aabb603`; the library-dock settle additionally adapts the documented `LiquidBounds` spring constants from `869add8bb411b605ddbe9c0a41460cae0b4b5689` without importing the music UI.
 - License: GPL-3.0. Adapted Glass integration, floating dock collapse/expand behavior, and selection-pill interaction are used as an Android movie-library navigation control.
 - Scope: engine and generic navigation/collapse behavior only. No music-library screens, songs, mini-player, playback UI, or music branding were copied. Keyboard-app reference is limited to broad icon identity inspiration; no keyboard code/assets are included.
 - Original reusable floating tab bar: `elyesmansour/compose-floating-tab-bar` v1.0.1, Apache-2.0; its upstream notice is retained in the source header. brrMusic's inline/expanded animation modifications are GPL-3.0.

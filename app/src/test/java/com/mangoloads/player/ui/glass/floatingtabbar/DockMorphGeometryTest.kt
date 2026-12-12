@@ -47,6 +47,34 @@ class DockMorphGeometryTest {
         }
     }
 
+    @Test fun collapseOvershootOnlyNarrowsMaterialAndSettlesAtTheSameRest() {
+        fun frame(p: Float, rtl: Boolean) = DockMorphFrame(284f, 54f, 48f, p, 3f, 3f, 4f, 4, rtl)
+        for (rtl in listOf(false, true)) {
+            val rest = frame(1f, rtl)
+            val pull = frame(1.04f, rtl)
+            val deepest = frame(1.08f, rtl)
+            val capped = frame(3f, rtl)
+            assertEquals(1f, deepest.progress, 0f)
+            assertTrue(rest.mainMaterial.width > pull.mainMaterial.width)
+            assertTrue(pull.mainMaterial.width > deepest.mainMaterial.width)
+            assertEquals(43.68f, deepest.mainMaterial.width, .01f)
+            assertEquals(deepest.mainMaterial, capped.mainMaterial)
+            assertEquals(deepest.searchMaterial, capped.searchMaterial)
+            assertEquals(rest.main.centerX, deepest.mainMaterial.centerX, .001f)
+            assertEquals(rest.search.centerY, deepest.searchMaterial.centerY, .001f)
+            for (i in 0..3) {
+                assertEquals(rest.compactHitBounds(i, 18.5f), deepest.compactHitBounds(i, 18.5f))
+                assertEquals(rest.iconX(i), deepest.iconX(i), 0f)
+                assertEquals(rest.iconAlpha(i, 0), deepest.iconAlpha(i, 0), 0f)
+            }
+            assertEquals(rest.main, rest.mainMaterial)
+            assertEquals(rest.search, rest.searchMaterial)
+            val expanded = frame(0f, rtl)
+            assertEquals(expanded.main, frame(-.1f, rtl).mainMaterial)
+            assertEquals(expanded.main, frame(Float.NaN, rtl).mainMaterial)
+        }
+    }
+
     @Test fun reverseReadsSameFrameAndSelectedIdentityStaysCommitted() {
         val samples = listOf(0f, .12f, .27f, .5f, .82f, 1f)
         fun frame(p: Float) = DockMorphFrame(284f, 54f, 48f, p, 3f, 3f, 4f, 4, false)

@@ -1909,6 +1909,17 @@ class PreviewUiAndroidTest {
             frame(1f, 0)
             val compactWidth = materialWidth()
             captureSyntheticScreenshot("dock-morph-solid-compact", settleMs = 0)
+            fun compactBounds() = visibleDockTabs().map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
+            val restBounds = compactBounds()
+            frame(1.08f, 0)
+            val contractedWidth = materialWidth()
+            assertTrue("The material contracts past compact rest: $contractedWidth < $compactWidth",
+                contractedWidth < compactWidth)
+            assertEquals("Overshoot must not shrink or move either touch target", restBounds, compactBounds())
+            captureSyntheticScreenshot("dock-morph-solid-overshoot", settleMs = 0)
+            frame(1f, 0)
+            assertEquals("The material returns to compact rest", compactWidth.toDouble(), materialWidth().toDouble(), 1.0)
+            assertEquals(restBounds, compactBounds())
             assertTrue("Measured dock material should contract: $initialWidth > $middleWidth > $compactWidth",
                 initialWidth > middleWidth && middleWidth > compactWidth)
             frame(.35f, 0)
@@ -1932,7 +1943,7 @@ class PreviewUiAndroidTest {
             clickDockTab(0)
             assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
             instrumentation.runOnMainSync { glass.value = true }
-            for ((index, p) in listOf(0f, .12f, .35f, .55f, .8f, 1f, .8f, .35f, 0f).withIndex()) {
+            for ((index, p) in listOf(0f, .12f, .35f, .55f, .8f, 1f, 1.08f, 1f, .8f, .35f, 0f).withIndex()) {
                 frame(p, 0)
                 awaitStableScreenshot(listOf(region)).recycle()
                 captureSyntheticScreenshot("dock-morph-glass-$index", settleMs = 0)

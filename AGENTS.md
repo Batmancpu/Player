@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Verified public Batch C v0.1.704 APK bytes/signer and exact tag after 132 Android passes. Start D with brrMusic’s bounded lower-material settle, preserving touch geometry and preferences. Focused Android visual evidence pending; no D APK.
+
 - 2026-12-12: Exact integrated Android 49032943988 passed 132/132 including offline playback and minified launch. Actual synthetic screens opened. See [C release handoff](docs/ADDITIONAL_BATCH_C_CLOSEOUT.md); permanent release pending public readback, handset pending.
 
 - 2026-12-12: Integrated Android 49031141510 verified 128 pass (including offline and Home dock) and four fixture failures. Inspected exact digests/rendered evidence; repair test auth wait, playback-session isolation, and bounded paired hero reference without reducing coverage. Full retry pending, no APK.
