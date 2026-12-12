@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C03: artwork directory cache age bound
+
+An artwork resolver kept parent-directory snapshots indefinitely while the same library view stayed alive, so a changed poster could remain stale after later lookups. Cap each complete directory observation at 30 seconds of monotonic age, retaining the 32-directory LRU and partial-listing rejection. Cached reads do not extend that age; no polling or broad rescan. Added JVM TTL/LRU/clock tests. Provider retry exact CI 48927827735 passed native/JVM/Room; this changes no media/storage permissions. Next verify exact CI, then continue C04 safe timestamped extraction and staged emulator acceptance. No Batch C APK.
+
 ## 2026-12-12 — Batch C03: bounded provider retry and manual matches
 
 C03 now keeps local metadata readable while a remote catalogue endpoint backs off for five minutes after transport or parsing failure, and avoids clock rollback locking out retries. Existing daily no-match suppression still applies, but a newly discovered validated sidecar ID can supersede an automatic result. Manual title matches remain permanent even on an older record version, while existing credits may be enriched in place. No network endpoint or album/media data scope expansion. Previous C03 CI 48925725740 passed native/JVM/Room. Added clock/backoff boundary JVM tests; latest CI and runtime pending. No Batch C APK.

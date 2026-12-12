@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.Cursor
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -133,11 +134,14 @@ internal class LocalArtworkResolver private constructor(
     private val rootId = DocumentsContract.getTreeDocumentId(treeUri)
     private val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
     private val gate = Mutex()
-    private val siblingCache = LinkedHashMap<String, List<LocalArtworkCandidate>>(16, .75f, true)
+    private val siblingCache = ArtworkDirectoryCache<List<LocalArtworkCandidate>>(
+        MAX_CACHED_DIRECTORIES, DIRECTORY_SNAPSHOT_TTL_MS, SystemClock::elapsedRealtime,
+    )
 
     companion object {
         private const val MAX_SIBLING_ENTRIES = 2_048
         private const val MAX_CACHED_DIRECTORIES = 32
+        private const val DIRECTORY_SNAPSHOT_TTL_MS = 30_000L
         private const val MAX_HERO_POSTER_PROBES = 8
         private const val MAX_HERO_POSTER_DIRECTORIES = 4
 
@@ -341,8 +345,7 @@ internal class LocalArtworkResolver private constructor(
             requireCompleteArtworkListing(cursor)
             found
         }
-        siblingCache[parentId] = children
-        if (siblingCache.size > MAX_CACHED_DIRECTORIES) siblingCache.remove(siblingCache.keys.first())
+        siblingCache.storeComplete(parentId, children)
         children
     }
 }
