@@ -1,14 +1,14 @@
-name: One-time Batch C backup contrast and private checkpoint
+name: One-time Batch C backup viewport and private checkpoint
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-backup-contrast-once.yml']
+    paths: ['.github/workflows/check-batch-c-backup-viewport-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '466c10a08365a5b3580bb5182ff283200ae85a7d' && github.event.head_commit.message == 'Keep backup status readable in dark first-run setup' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bf35932366f93048743a1980a2705e430595ad59' && github.event.head_commit.message == 'Drive backup regression through the Settings scroll semantics' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:

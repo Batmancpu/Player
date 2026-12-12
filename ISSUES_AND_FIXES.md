@@ -1,3 +1,7 @@
+## 2026-12-12 — Backup restore test stopped before the picker
+
+[Android 15 run 49003127013](https://github.com/Batmancpu/Player/actions/runs/49003127013) passed export contrast and startup, but the fixed swipe helper did not bring “Preview a restore” into the viewport. The opened diagnostic ended at the Settings export row. Use the list's accessibility scroll action and a visible clickable row (with bounded swipe fallback); retain actual DocumentsUI, passphrase, opt-in, readback, and verify no added persistent grant. Exact rerun pending; unsigned runner-only workflow not dispatched for this failure.
+
 ## 2026-12-12 — Encrypted backup export succeeded but the first-run notice was hard to read
 
 [Exact Android 15 run 49001712086](https://github.com/Batmancpu/Player/actions/runs/49001712086) passed export/readback, but the opened image in digest-verified artifact 16628607490 showed black-on-dark success text before folder setup. In the 320×640 status region reviewed, none of 6,408 pixels reached relative luminance 0.30; nearby working row text did. Setup supplies a painted dark background without the same ambient content color as library Settings. Backup card copy now selects explicit themed foreground colors. The focused export test checks bright glyphs on the actual dark card rather than accessibility text alone; exact rerun pending.

@@ -271,14 +271,37 @@ class PortableBackupSettingsAndroidTest {
     }
 
     private fun scrollToText(value: String): AccessibilityNodeInfo {
-        repeat(9) {
-            find { it.text?.toString() == value }?.let { return it }
-            val bounds = android.graphics.Rect()
-            checkNotNull(automation.rootInActiveWindow).getBoundsInScreen(bounds)
-            shell("input swipe ${bounds.centerX()} ${bounds.top + bounds.height() * 3 / 4} ${bounds.top + bounds.height() / 3} 460")
-            SystemClock.sleep(200)
+        fun visibleAction(): AccessibilityNodeInfo? = find {
+            if (it.text?.toString() != value) return@find false
+            val rect = android.graphics.Rect().also(clickTarget(it)::getBoundsInScreen)
+            val window = android.graphics.Rect().also { bounds ->
+                automation.rootInActiveWindow?.getBoundsInScreen(bounds)
+            }
+            !rect.isEmpty && rect.top >= window.top && rect.bottom <= window.bottom
         }
-        return waitForText(value)
+        // Compose's list can be in a scroll transition; start with its own semantic action
+        // instead of sending gestures to whichever row happens to occupy the screen center.
+        repeat(8) {
+            visibleAction()?.let { return it }
+            val list = find { node ->
+                node.isScrollable && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+            }
+            val scrolled = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+            if (!scrolled) {
+                val bounds = android.graphics.Rect()
+                checkNotNull(automation.rootInActiveWindow).getBoundsInScreen(bounds)
+                val x = bounds.left + bounds.width() / 4
+                val start = bounds.top + bounds.height() * 3 / 4
+                val end = start - bounds.height() / 4
+                shell("input swipe ${x} ${start} ${x} ${end} 620")
+            }
+            val deadline = SystemClock.uptimeMillis() + 500
+            while (SystemClock.uptimeMillis() < deadline) {
+                visibleAction()?.let { return it }
+                SystemClock.sleep(100)
+            }
+        }
+        return checkNotNull(visibleAction()) { "Backup preview row did not scroll into the Settings viewport" }
     }
 
     private fun waitFor(timeout: Long, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo =

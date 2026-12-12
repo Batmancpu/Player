@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — Backup viewport retry:** Opened exact export screenshot: contrast fixed and export verified. The companion restore test stopped before the picker at a clipped Settings row. Exercise the real list scroll action, preserve all restore and pixel assertions, then private unsigned verification.
+
 **2026-12-12 — C07 dark setup status:** Android export/restore passed 3/3; opening the exported screenshot exposed a black-on-dark success notice. Use explicit surface text colors and check rendered pixels. 150 local checks; exact Android and private optimized unsigned verification pending.
 
 **2026-12-12 — C07 real export regression:** Add real Android create/save, passphrase confirmation, independent ciphertext readback and preservation of historical caption/appearance keys. 150 local checks; new export runtime pending. No APK.
