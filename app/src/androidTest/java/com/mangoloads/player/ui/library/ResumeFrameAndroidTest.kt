@@ -57,14 +57,24 @@ class ResumeFrameAndroidTest {
         assertNull(ResumeFrameCache.load(app, edition.copy(modifiedAtMs = 101L), 2_725L))
         assertNull(ResumeFrameCache.load(app, edition.copy(tree = "different-tree"), 2_725L))
         assertFalse(ResumeFrameCache.store(app, edition, 20_000L, frame))
+        val other = edition.copy(tree = "different-tree")
+        assertTrue(ResumeFrameCache.store(app, other, 2_725L, frame))
+        try {
+            ResumeShelfFrames.clearTree(app, edition.tree)
+            assertNull(ResumeFrameCache.load(app, edition, 2_725L))
+            assertArrayEquals(frame.jpeg, ResumeFrameCache.load(app, other, 2_725L)?.jpeg)
+        } finally {
+            ResumeShelfFrames.clearTree(app, other.tree)
+        }
     }
 
     @Test(timeout = 10_000)
     fun refusesAnUnselectedTreeAndARemoteUriBeforeExtraction() = runBlocking {
         val app = instrument.targetContext
-        assertNull(LocalResumeFrameExtractor.capture(app,
-            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3Aunselected-proof"),
-            "primary:unselected-proof/synthetic.mp4", 1_000L))
+        val unselected = "content://com.android.externalstorage.documents/tree/primary%3Aunselected-proof"
+        val documentId = "primary:unselected-proof/synthetic.mp4"
+        assertNull(LocalResumeFrameExtractor.capture(app, Uri.parse(unselected), documentId, 1_000L))
+        assertNull(ResumeShelfFrames.load(app, unselected, documentId, 1_000L))
         assertNull(LocalResumeFrameExtractor.decodeGrantedContent(app,
             Uri.parse("https://example.invalid/fake.mp4"), 1_000L))
     }

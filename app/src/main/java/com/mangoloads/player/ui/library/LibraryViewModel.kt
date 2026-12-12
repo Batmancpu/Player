@@ -291,6 +291,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 clearTitleListings(getApplication(), tree)
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
+                ResumeShelfFrames.clearTree(getApplication(), tree)
                 if (ticket == folderGeneration) {
                     pendingForgetTree = null
                     mutableFolder.value = FolderUiState(busy = false)
@@ -325,6 +326,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     if (previousTree != null && selected?.tree != previousTree) {
                         clearTitleListings(getApplication(), previousTree)
                         LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
+                        ResumeShelfFrames.clearTree(getApplication(), previousTree)
                     }
                     session.select(selected?.tree, scanOnLoad)
                     mutableFolder.value = FolderUiState(folder = selected, busy = false)

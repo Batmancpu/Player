@@ -126,7 +126,7 @@ internal object LocalResumeFrameExtractor {
         }
     }
 
-    private fun grantedSource(app: Context, tree: Uri, documentId: String): Uri? {
+    internal fun grantedSource(app: Context, tree: Uri, documentId: String): Uri? {
         if (tree.scheme != "content" || tree.authority != "com.android.externalstorage.documents" ||
             !DocumentsContract.isTreeUri(tree)
         ) return null

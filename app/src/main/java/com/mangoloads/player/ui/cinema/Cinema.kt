@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.cinema
 
 import android.net.Uri
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -47,6 +48,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,6 +79,9 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.*
 import com.mangoloads.player.ui.glass.floatingtabbar.rememberFloatingTabBarScrollConnection
@@ -90,6 +96,7 @@ import com.mangoloads.player.R
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -150,6 +157,7 @@ internal fun Cinema(
     val context = LocalContext.current
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
+    val playback by model.playback.collectAsState()
     val snapshot by model.catalogue.collectAsState()
     val resume by model.resumeCatalogue.collectAsState()
     val hidden by model.hiddenLibrary.collectAsState()
@@ -182,6 +190,7 @@ internal fun Cinema(
         loading = folderState.busy || library.isLoading || library.isScanning,
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
+        loadResumeFrames = !playback.loading && playback.target == null,
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         hiddenLoading = hidden.tree != folder.tree || hidden.isLoading,
         hiddenFailed = hidden.tree == folder.tree && hidden.hasError,
@@ -236,6 +245,7 @@ internal fun CinemaLibrary(
     hiddenFailed: Boolean = false,
     onRetryHidden: () -> Unit = {},
     onCopyDiagnostics: (() -> Unit)? = null,
+    loadResumeFrames: Boolean = false,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -605,6 +615,7 @@ internal fun CinemaLibrary(
                                                     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                         items(recent, key = { it.title.key }) { entry ->
                                                             val artwork = rememberCinemaArtwork(tree, entry.title, resolver, wide = true)
+                                                            val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry) else null
                                                             var coordinates by remember(entry.media.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                                                             val progress = remember(entry.resume) { catalogueResumeProgress(entry.resume.positionMs, entry.resume.durationMs) }
                                                             Column(Modifier.width(catalogueLayout.resumeWidthDp.dp).clip(RoundedCornerShape(12.dp))
@@ -612,7 +623,9 @@ internal fun CinemaLibrary(
                                                                     onPlayFromControl(entry.media, artwork.filterIsInstance<Uri>().firstOrNull(), coordinates.playbackOrigin())
                                                                 }) {
                                                                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).onGloballyPositioned { coordinates = it }.clip(RoundedCornerShape(12.dp))) {
-                                                                    CinemaArtwork(entry.title, artwork, resolver)
+                                                                    if (resumeFrame != null) {
+                                                                        Image(resumeFrame, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                                    } else CinemaArtwork(entry.title, artwork, resolver)
                                                                     if (progress != null) {
                                                                         LinearProgressIndicator(
                                                                             progress = { progress },
@@ -868,6 +881,34 @@ private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: Loc
             listing?.poster?.takeIf(String::isNotBlank)?.let(::add)
         }.distinct()
     }
+}
+
+/** Only a settled Home card, never the live player or periodic checkpoint callbacks. */
+@Composable
+private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry): ImageBitmap? {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val documentId = entry.media.documentId
+    val positionMs = entry.resume.positionMs
+    val frame by key(context, tree, documentId, positionMs, foreground) {
+        produceState<ImageBitmap?>(null) {
+            if (!foreground) return@produceState
+            delay(500) // Do not request decoding for cards swept past in a quick scroll.
+            val observed = ResumeShelfFrames.load(context, tree, documentId, positionMs) ?: return@produceState
+            value = withContext(Dispatchers.Default) {
+                BitmapFactory.decodeByteArray(observed.jpeg, 0, observed.jpeg.size)?.asImageBitmap()
+            }
+        }
+    }
+    return frame
 }
 
 /** Tall cinematic artwork is distinct from the landscape Continue Watching role. */

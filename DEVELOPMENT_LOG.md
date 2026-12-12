@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: resume frame on Continue Watching
+
+Home Continue Watching now prefers an observed local frame for the exact shown checkpoint. Wait briefly for a settled foreground card, cancel on leaving Home/background/opening playback, and allow only one extraction at a time. Require a fresh complete SAF document row and positive size/mtime before decoding and the same revision afterward; no trusted revision or frame means existing artwork. Forget/switch clears only this tree’s generated resume images. Cache push CI 48935004986 passed JVM/Room; new exact CI and Android scope/cache tests pending. No Batch C APK or physical-device claim. Android regressions now include scoped cache deletion and unselected-tree rejection. Next run the focused Android tests, then exercise a real DocumentsUI grant, seek/exit, restart and missing media end-to-end.
+
 ## 2026-12-12 — Batch C04: Android frame proof and private cache
 
 Focused Android 15 CI 48934336552 passed both tests on ffb8dcb (actual timestamp differs from request and decoded blue pixels match; unsafe source guard passes). Remove verified one-shot dispatcher. Add bounded app-private versioned binary cache with atomic write, opaque tree/edition hash and exact checkpoint comparison, limited to 64 small entries. Unknown or changed size/mtime is never reused. Add instrumented round-trip and mismatch assertions. Shelf display, real grant/restart and lifecycle integration still pending; this is not handset performance or production acceptance. No APK.
