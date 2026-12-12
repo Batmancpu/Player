@@ -1,3 +1,9 @@
+## 2026-12-12 — Test actual read-only playback seek, exit and reopening
+
+C07 nonmutating restore conflict preview passed exact ordinary [48991890288](https://github.com/Batmancpu/Player/actions/runs/48991890288), including Gradle's JVM test step. Live apply remains disabled.
+
+Extend the proven real DocumentsUI/read-only MP4 journey with the real production LocalPlayerScreen, initially paused at the saved synthetic 2.725-second point. Exercise the actual accessible playback timeline to seek to 0.9 seconds, leave via the production Back control, await its real checkpoint callback to app resume storage, and open a fresh player from the persisted position. Require the actual range to report the restored time and capture a real rendered screenshot (or diagnostic screenshot on failure). Retain existing C04 decoded blue shelf and missing-file checks and the C02 cached cold Home assertions. Test-only host; not MainActivity crash recovery, decoder quality, or handset performance. 150 local source contracts passed; exact ordinary, Android and rendered inspection pending. Existing test-only CI. No APK.
+
 ## 2026-12-12 — Preview portable restore conflicts without changing user data
 
 Exact Android 15 cold catalogue [48991197756](https://github.com/Batmancpu/Player/actions/runs/48991197756), job 150686167471, passed 1/1. Digest-verified artifact 16624216971 contained both opened 320×640 PNGs. The cold Home screen retained Resume Fixture, its Movie label and Resume action with fallback art after the real SAF root vanished; the earlier live shelf independently showed the blue frame and white progress with the separate red Movies poster. The test verified quiet refresh failure and saved Room rows. It did not launch the unavailable movie, verify a force-stopped process, test actual playback seek/reopen, or establish broader visual/contrast acceptance. Remove completed one-shot.

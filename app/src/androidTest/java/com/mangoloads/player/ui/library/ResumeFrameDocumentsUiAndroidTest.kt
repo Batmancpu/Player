@@ -43,7 +43,7 @@ import org.junit.Test
 
 /** Real system picker/grant; the only shared file created or deleted is this test's fixture. */
 class ResumeFrameDocumentsUiAndroidTest {
-    @Test(timeout = 115_000)
+    @Test(timeout = 145_000)
     fun selectedReadOnlyEditionShowsNearbyFrameAndMissingFileDoesNotReuseIt() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -175,6 +175,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     }
                 }
                 assertRenderedBlueResumeFrame()
+                verifySeekExitAndReopen(activity, playback)
                 // Dispose the screen before testing the missing-file cache/read boundary.
                 instrument.runOnMainSync { activity.setContent {} }
                 assertEquals(1, resolver.delete(fixture, null, null))
