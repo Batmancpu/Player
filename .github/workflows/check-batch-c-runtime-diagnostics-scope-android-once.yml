@@ -1,14 +1,14 @@
-name: One-time Batch C Android manual match backup UI retry
+name: One-time Batch C Android runtime diagnostics and manual scope verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-manual-match-ui-retry-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-runtime-diagnostics-scope-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '78412934bcc2fd6a99ee5a10937c5e2d43d5681c' && github.event.head_commit.message == 'Wait for the verified Downloads root in backup export tests' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fb4e1dff3285ed8fcf0bf22a598105e05eea34ad' && github.event.head_commit.message == 'Capture measured runtime diagnostics only on copy' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.data.backup.PortableBackupSettingsAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'

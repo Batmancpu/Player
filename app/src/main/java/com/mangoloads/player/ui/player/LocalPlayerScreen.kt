@@ -37,6 +37,7 @@ import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
+import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -779,7 +780,10 @@ internal fun LocalPlayerScreen(
                                                 systemVolume = mediaVolume?.snapshot(),
                                                 playerGain = player.volume,
                                             )
-                                            copyDiagnosticReport(context, scanDiagnostics.report(BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot))
+                                            val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduceMotion)
+                                            copyDiagnosticReport(context, scanDiagnostics.report(
+                                                BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot, device,
+                                            ))
                                             chromeInteractionEpoch++
                                         },
                                     )

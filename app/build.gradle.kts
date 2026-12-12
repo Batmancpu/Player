@@ -42,6 +42,11 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
     ?.takeIf { it > 0 }
     ?: 1
 
+// Only a validated public source SHA enters diagnostics. Local builds report unknown.
+val diagnosticSourceCommit = System.getenv("GITHUB_SHA")
+    ?.takeIf { Regex("[a-f0-9]{40}").matches(it) }
+    ?: "unknown"
+
 // Signing credentials exist only in the CI runtime environment.
 val releaseKeystorePath = System.getenv("PLAYER_RELEASE_KEYSTORE_PATH")
 val releaseKeystorePassword = System.getenv("PLAYER_RELEASE_KEYSTORE_PASSWORD")
@@ -67,6 +72,7 @@ android {
         targetSdk = 37
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        buildConfigField("String", "SOURCE_COMMIT", "\"$diagnosticSourceCommit\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C01 observed runtime copy:** Android backup rerun 49016990295 passed 3/3 with four screenshots opened. Report typed actual window/display, runtime power/thermal/motion, public build class/SHA locally on copy only; 5 JVM, 150 contracts, API typecheck. Exact selected-scope/manual lookup and Android report privacy fixture next.
+
 **2026-12-12 — C07 fix system picker test timing:** The manual/Glass/caption restore passed Android (49015356146, 2/3 total); the export test failed before save on a transitioning Downloads accessibility label. Correct fixture only and rerun all three without weakening readback; C01 remains staged.
 
 **2026-12-12 — C07 scoped manual-match backup:** Sealed Android storage and exact independent opt-in passed 49014126516 (2/2). Scope export to current read grant, preserve suggestions without automatic matching, and require a separate public lookup and title confirm. 150 source checks plus 2 projector cases; focus Settings/actual scope before release.

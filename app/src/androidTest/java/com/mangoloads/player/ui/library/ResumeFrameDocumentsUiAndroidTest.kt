@@ -438,6 +438,22 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue(grant.read)
             assertFalse(grant.write)
 
+            val runtime = withContext(Dispatchers.Main) {
+                com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic(
+                    activity, com.mangoloads.player.BuildConfig.SOURCE_COMMIT,
+                )
+            }
+            assertTrue(checkNotNull(runtime.displayMode).let { it.width > 0 && it.height > 0 })
+            assertTrue(checkNotNull(runtime.renderedWindow).let { it.width > 0 && it.height > 0 })
+            assertTrue(checkNotNull(runtime.refreshHz) > 0f)
+            val report = com.mangoloads.player.ui.privacy.ScanDiagnostics().report(
+                com.mangoloads.player.BuildConfig.VERSION_CODE, android.os.Build.VERSION.SDK_INT, device = runtime,
+            )
+            assertTrue(report.startsWith("brrPlayer diagnostic report v2"))
+            assertTrue(report.contains("Display refresh (not rendered FPS):"))
+            assertFalse(report.contains(fileName))
+            assertFalse(report.contains(tree))
+
             val scan = SafLocalMediaSource(app, expectedTree).scan()
             assertEquals(docId, scan.single { it.kind == LocalMediaKind.VIDEO }.documentId)
             OfflineLibraryIndex.activateAndLoad(app, expectedTree)

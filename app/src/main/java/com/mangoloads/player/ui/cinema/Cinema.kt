@@ -98,6 +98,7 @@ import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
+import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -237,8 +238,11 @@ internal fun Cinema(
         onForget = model::forgetFolder,
         onHide = model::hideTitle,
         onRestore = model::restoreTitle,
-        onCopyDiagnostics = {
-            copyDiagnosticReport(context, model.session.scanDiagnostics.report(BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT))
+        onCopyDiagnostics = { reduced ->
+            val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduced)
+            copyDiagnosticReport(context, model.session.scanDiagnostics.report(
+                BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device,
+            ))
         },
     )
 }
@@ -265,7 +269,7 @@ internal fun CinemaLibrary(
     hiddenLoading: Boolean = false,
     hiddenFailed: Boolean = false,
     onRetryHidden: () -> Unit = {},
-    onCopyDiagnostics: (() -> Unit)? = null,
+    onCopyDiagnostics: ((Boolean) -> Unit)? = null,
     loadResumeFrames: Boolean = false,
     manageGeneratedCache: Boolean = false,
 ) {
@@ -1638,7 +1642,7 @@ private fun LibrarySettings(
     hiddenLoading: Boolean,
     hiddenFailed: Boolean,
     onRetryHidden: () -> Unit,
-    onCopyDiagnostics: (() -> Unit)?,
+    onCopyDiagnostics: ((Boolean) -> Unit)?,
     selectedLibraryTree: String,
     generatedCacheTree: String?,
 ) {
@@ -1678,7 +1682,8 @@ private fun LibrarySettings(
         if (onCopyDiagnostics != null) {
             item(key = "diagnostics") {
                 CinemaSettingsGroup(stringResource(R.string.diagnostics_section_title)) {
-                    CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title), onCopyDiagnostics)
+                    val reduced = LocalReduceMotion.current
+                    CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title)) { onCopyDiagnostics(reduced) }
                 }
             }
         }
