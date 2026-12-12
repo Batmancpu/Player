@@ -937,11 +937,27 @@ class LocalPlaybackAndroidTest {
                     changed in 0.02f..1f && changed > priorBrightness.get())
             }
             assertEquals("Left swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
+            fun awaitMediaKeyReadback(timeoutMs: Long): Int {
+                val deadline = SystemClock.uptimeMillis() + timeoutMs
+                var observed = audio.getStreamVolume(stream)
+                while (observed == afterSwipe && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(50)
+                    observed = audio.getStreamVolume(stream)
+                }
+                return observed
+            }
             input("input keyevent 25")
-            val deadline = SystemClock.uptimeMillis() + 2_000
-            while (audio.getStreamVolume(stream) == afterSwipe && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
-            assertTrue("The Android volume-key path must decrease that same Android media stream",
-                audio.getStreamVolume(stream) < afterSwipe)
+            // With playback paused, Android may use the first key to open its
+            // volume panel without adjusting. The next key after the long-press
+            // threshold must perform the actual adjustment on the same stream.
+            var afterKey = awaitMediaKeyReadback(android.view.ViewConfiguration.getLongPressTimeout() + 200L)
+            if (afterKey == afterSwipe) {
+                input("input keyevent 25")
+                afterKey = awaitMediaKeyReadback(2_000)
+            }
+            if (afterKey >= afterSwipe) captureSyntheticScreenshot("system-volume-key-readback-failed")
+            assertTrue("The Android volume-key must decrease STREAM_MUSIC ($afterSwipe -> $afterKey)",
+                afterKey < afterSwipe)
         } finally {
             testActivity?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
             audio.setStreamVolume(stream, original, 0)

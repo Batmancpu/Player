@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Android confirmed right-side stream changes/readback and isolated left brightness. First paused key only opened the OS volume panel; fixture now accounts for Android’s documented implementation and still requires a real decrement. Private verification stays gated. No APK.
+
 - 2026-12-12: Android 15 49026640484 passed real player clipboard and all control regressions. Four screenshots inspected, including masked OS preview. Prepare real C05 stream/brightness/key verification and exact private unsigned runner-only check after it. 150 source checks passed. No APK published.
 
 - 2026-12-12: Prior test retry screenshot showed More still open, correctly suspending auto-hide. Verify Copy there, explicitly dismiss More, verify active playback, and keep Next episode last. No product change or APK.
