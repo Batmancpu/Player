@@ -144,6 +144,8 @@ private class SearchFieldAnchor {
 }
 private val LocalPosterBounds = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
 
+internal const val CONTINUE_WATCHING_CAPTURED_FRAME = "player-continue-watching-captured-frame"
+
 @Composable
 internal fun Modifier.cinemaPosterBounds(key: String): Modifier = then(LocalPosterBounds.current(key))
 
@@ -626,7 +628,14 @@ internal fun CinemaLibrary(
                                                                 }) {
                                                                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).onGloballyPositioned { coordinates = it }.clip(RoundedCornerShape(12.dp))) {
                                                                     if (resumeFrame != null) {
-                                                                        Image(resumeFrame, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                                        Image(
+                                                                            resumeFrame, null,
+                                                                            Modifier.fillMaxSize().semantics {
+                                                                                testTag = CONTINUE_WATCHING_CAPTURED_FRAME
+                                                                                testTagsAsResourceId = true
+                                                                            },
+                                                                            contentScale = ContentScale.Crop,
+                                                                        )
                                                                     } else CinemaArtwork(entry.title, artwork, resolver)
                                                                     if (progress != null) {
                                                                         LinearProgressIndicator(

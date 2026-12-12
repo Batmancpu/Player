@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -20,6 +21,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.cinema.CinemaLibrary
+import com.mangoloads.player.ui.cinema.CONTINUE_WATCHING_CAPTURED_FRAME
+import com.mangoloads.player.ui.player.LocalPlaybackTarget
+import com.mangoloads.player.ui.player.ResumePositions
+import com.mangoloads.player.ui.theme.PlayerTheme
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,7 +36,7 @@ import org.junit.Test
 
 /** Real system picker/grant; the only shared file created or deleted is this test's fixture. */
 class ResumeFrameDocumentsUiAndroidTest {
-    @Test(timeout = 65_000)
+    @Test(timeout = 90_000)
     fun selectedReadOnlyEditionShowsNearbyFrameAndMissingFileDoesNotReuseIt() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -41,6 +47,11 @@ class ResumeFrameDocumentsUiAndroidTest {
         val authority = "com.android.externalstorage.documents"
         val expectedTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
         val docId = "$rootId/$fileName"
+        val tree = expectedTree.toString()
+        val requestedMs = 2_725L
+        val playback = LocalPlaybackTarget(
+            tree, docId, DocumentsContract.buildDocumentUriUsingTree(expectedTree, docId).toString(), fileName,
+        )
         val fixture = checkNotNull(resolver.insert(
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
             ContentValues().apply {
@@ -55,6 +66,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         var host: PreviewTestActivity? = null
         var persisted = false
         var fixtureDeleted = false
+        var savedPosition = false
         try {
             automation.serviceInfo = automation.serviceInfo.apply {
                 flags = previousFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
@@ -133,6 +145,30 @@ class ResumeFrameDocumentsUiAndroidTest {
                 } finally {
                     bitmap.recycle()
                 }
+                val scanned = SafLocalMediaSource(app, expectedTree).scan()
+                assertEquals(docId, scanned.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+                ResumePositions.save(app, playback, requestedMs, 4_000L)
+                savedPosition = true
+                val positions = ResumePositions.loadForDocuments(app, tree, listOf(docId))
+                assertEquals(requestedMs, positions[docId]?.positionMs)
+                instrument.runOnMainSync {
+                    activity.setContent {
+                        PlayerTheme {
+                            CinemaLibrary(
+                                tree = tree,
+                                folderName = "Synthetic resume library",
+                                titles = LocalCatalogue.build(scanned),
+                                indexedMedia = scanned,
+                                resume = positions,
+                                loadResumeFrames = true,
+                                onPlay = {},
+                            )
+                        }
+                    }
+                }
+                assertRenderedBlueResumeFrame()
+                // Dispose the screen before testing the missing-file cache/read boundary.
+                instrument.runOnMainSync { activity.setContent {} }
                 assertEquals(1, resolver.delete(fixture, null, null))
                 fixtureDeleted = true
                 assertNull(ResumeShelfFrames.load(app, expectedTree.toString(), docId, 2_725L))
@@ -140,6 +176,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         } finally {
             try {
                 runBlocking {
+                    if (savedPosition) ResumePositions.save(app, playback, 0L)
                     if (persisted) AndroidFolderAccessStore(app).release(expectedTree.toString(), read = true, write = false)
                     ResumeShelfFrames.clearTree(app, expectedTree.toString())
                 }
@@ -149,6 +186,63 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = previousFlags }
             }
         }
+    }
+
+    private fun assertRenderedBlueResumeFrame() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val deadline = SystemClock.uptimeMillis() + 15_000L
+        fun findFrame(node: AccessibilityNodeInfo): Rect? {
+            if (node.isVisibleToUser && node.viewIdResourceName == CONTINUE_WATCHING_CAPTURED_FRAME) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (bounds.width() >= 100 && bounds.height() >= 60) return bounds
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(::findFrame)?.let { return it }
+            }
+            return null
+        }
+
+        fun shell(command: String) {
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+        }
+
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+            if (root == null) {
+                SystemClock.sleep(120L)
+                continue
+            }
+            val screen = Rect().also(root::getBoundsInScreen)
+            val region = findFrame(root)
+            if (region != null && !screen.isEmpty &&
+                region.centerY() in (screen.top + screen.height() / 8)..(screen.bottom - screen.height() / 5)
+            ) {
+                val screenshot = checkNotNull(automation.takeScreenshot())
+                try {
+                    val x = ((region.centerX() - screen.left).toLong() * screenshot.width / screen.width()).toInt()
+                    val y = ((region.centerY() - screen.top).toLong() * screenshot.height / screen.height()).toInt()
+                    val color = screenshot.getPixel(x.coerceIn(0, screenshot.width - 1), y.coerceIn(0, screenshot.height - 1))
+                    if (Color.blue(color) > Color.red(color) + 60 && Color.blue(color) > Color.green(color) + 60) {
+                        shell("mkdir -p /sdcard/Download/player-preview-screens")
+                        shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf.png")
+                        Log.i("CinemaUiTest", "C04 Continue Watching rendered the nearby blue frame through read-only SAF")
+                        return
+                    }
+                } finally {
+                    screenshot.recycle()
+                }
+                SystemClock.sleep(250L)
+            } else if (!screen.isEmpty) {
+                val from = screen.top + (screen.height() * 0.72f).toInt()
+                val to = from - (screen.height() * 0.14f).toInt()
+                shell("input swipe ${screen.centerX()} $from ${screen.centerX()} $to 380")
+                // The production shelf waits 500 ms before requesting a frame.
+                SystemClock.sleep(650L)
+            }
+        }
+        shell("mkdir -p /sdcard/Download/player-preview-screens")
+        shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf-failure.png")
+        error("Continue Watching did not render the expected decoded frame in visible bounds")
     }
 
     private fun awaitPickerNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
