@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C03: bounded provider retry and manual matches
+
+C03 now keeps local metadata readable while a remote catalogue endpoint backs off for five minutes after transport or parsing failure, and avoids clock rollback locking out retries. Existing daily no-match suppression still applies, but a newly discovered validated sidecar ID can supersede an automatic result. Manual title matches remain permanent even on an older record version, while existing credits may be enriched in place. No network endpoint or album/media data scope expansion. Previous C03 CI 48925725740 passed native/JVM/Room. Added clock/backoff boundary JVM tests; latest CI and runtime pending. No Batch C APK.
+
 ## 2026-12-12 — Batch C03: incomplete sidecar reads preserve cached metadata
 
 Treat incomplete/error SAF artwork cursors and unavailable, ambiguous, oversized or unreadable sidecars as unknown rather than authoritative absence. Keep last readable metadata through the existing IOException/SecurityException cache path; only a complete valid lookup may clear absent sidecar data. Reject partial rows before populating sibling cache. Added a MatrixCursor instrumentation regression and a source boundary test. SDK references: Android DocumentsContract EXTRA_LOADING and EXTRA_ERROR. Previous focused C02 emulator run 48902480636 passed 15/15; this slice still needs exact JVM/emulator verification. No Batch C APK.

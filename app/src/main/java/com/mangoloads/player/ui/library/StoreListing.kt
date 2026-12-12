@@ -364,6 +364,13 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             }
         }
     }
+    // A broken or unreachable provider should not block reading local metadata or
+    // trigger another full round of remote attempts on the next catalogue emission.
+    val providerFailureKey = "attempt:cinemeta-backoff"
+    if (CatalogueRetryPolicy.isRecent(
+            System.currentTimeMillis(), prefs.getLong(providerFailureKey, 0L), CatalogueRetryPolicy.PROVIDER_BACKOFF_MS,
+        )
+    ) return
     for (title in titles) {
         currentCoroutineContext().ensureActive()
         // Unrecognized files can still be searched manually without sending a raw filename.
@@ -375,10 +382,15 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
         val now = System.currentTimeMillis()
         val cached = prefs.getString(title.key, null)
         val old = cached?.let { runCatching { JSONObject(it) }.getOrNull() }
-        if ((old == null || old.optInt("version") >= 3) && now - prefs.getLong(attemptKey, 0L) < 86_400_000L) continue
+        val manual = old?.optBoolean("manual") == true
         val updateFromSidecar = sidecarId != null && old?.optBoolean("manual") != true &&
             (old == null || (old.has("manual") && old.optString("id") != sidecarId))
-        if (old?.optInt("version") == 3 && !updateFromSidecar) {
+        if (!updateFromSidecar && (old == null || manual || old.optInt("version") >= 3) &&
+            CatalogueRetryPolicy.isRecent(now, prefs.getLong(attemptKey, 0L), CatalogueRetryPolicy.LOOKUP_TTL_MS)
+        ) continue
+        if (old != null && (manual || old.optInt("version") == 3 && !updateFromSidecar)) {
+            // A manual identity is permanent even if its row is on an older schema.
+            // Only enrich credits in place; never replace it with an automatic match.
             if (title.isSeries && !old.has("credits")) {
                 old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it) }
                 prefs.edit().putLong(attemptKey, now).apply()
@@ -403,9 +415,12 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             currentCoroutineContext().ensureActive()
             prefs.edit().putLong(attemptKey, now).apply()
         } catch (_: java.io.IOException) {
-            // A network failure leaves subsequent titles eligible for a future scan.
+            currentCoroutineContext().ensureActive()
+            prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
             return
         } catch (_: org.json.JSONException) {
+            currentCoroutineContext().ensureActive()
+            prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
             return
         }
         kotlinx.coroutines.delay(300)
