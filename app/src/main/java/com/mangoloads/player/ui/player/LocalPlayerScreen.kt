@@ -35,6 +35,7 @@ import android.os.Build
 import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
+import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
@@ -779,6 +780,9 @@ internal fun LocalPlayerScreen(
                                                 isPlaying = player.isPlaying,
                                                 systemVolume = mediaVolume?.snapshot(),
                                                 playerGain = player.volume,
+                                                mediaRuntime = capturePlaybackMediaRuntimeFacts(
+                                                    player, playbackEngine.decoderManager.activeVideoMode?.name, captionDelayMs,
+                                                ),
                                             )
                                             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduceMotion)
                                             copyDiagnosticReport(context, scanDiagnostics.report(

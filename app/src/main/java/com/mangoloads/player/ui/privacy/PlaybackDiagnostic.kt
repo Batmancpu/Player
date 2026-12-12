@@ -17,6 +17,7 @@ internal data class PlaybackDiagnostic(
     val isPlaying: Boolean,
     val systemVolume: MediaVolumeLevel?,
     val playerGain: Float,
+    val mediaRuntime: PlaybackMediaRuntimeFacts? = null,
 ) {
     fun appendTo(report: StringBuilder) = with(report) {
         val resolution = if (widthPx > 0 && heightPx > 0) "${widthPx}x${heightPx} px" else "unknown"
@@ -34,5 +35,6 @@ internal data class PlaybackDiagnostic(
         appendLine("  Playing: $isPlaying; position (ms): ${positionMs.takeIf { it >= 0 }?.toString() ?: "unknown"}")
         appendLine("  Android media volume index: $stream")
         appendLine("  Player gain: $gain")
+        mediaRuntime?.appendTo(this)
     }
 }
