@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 movie snapshot Android verification
+
+Movie snapshot exact push CI 48958529283 passed. Queue focused Android 15 coverage for all seven WatchSessionArchiveAndroidTest cases through the existing test-only guard. New case verifies BRW4 public provenance and references reopen through actual Keystore, are absent from ciphertext, and preserve the first verified snapshot through a conflicting later update. V1–V3 tests and real natural-end/seek checks stay required. No APK or change to the signing workflow. After terminal result remove one-shot and continue typed episode or date/window fields without inferring indexed/download time. No Batch C APK.
+
 ## 2026-12-12 — C06 authenticated movie snapshot
 
 Revision-bound movie cache exact CI 48958024667 passed. Production now reads the optional corroborated cache snapshot offline at session bind, adds its public movie ID, provenance and bounded approved artwork references to authenticated BRW4, and preserves the first snapshot across close/update. Old BRW1–BRW3 remain readable and unmodified; unknown/replaced editions keep no movie metadata. No raw path, URLs with credentials, media bytes or added network. Added codec and Android Keystore reopen/relabel regression; exact checks pending. Episode metadata and archive reader/aggregation, actual rendered Continue Watching screenshots and process restart remain separate. No Batch C APK. Next check exact CI, then focus the new Android BRW4 test. Deliberately do not enrich cache on playback or rewrite legacy data.
