@@ -491,8 +491,35 @@ private fun fetchObject(address: String): JSONObject {
 internal fun catalogueArtwork(local: Uri?, remote: String?): Any? =
     local?.takeIf { it.scheme == "content" } ?: remote?.takeIf { it.isNotBlank() } ?: local
 
-internal fun clearTitleListings(context: Context, tree: String) {
-    preferences(context, tree).edit().clear().apply()
+/**
+ * Clear only entries known to be regenerable. Confirmed choices and legacy
+ * rows without explicit provenance stay in the selected tree's private store.
+ */
+internal suspend fun clearGeneratedTitleListings(context: Context, tree: String) = withContext(Dispatchers.IO) {
+    val prefs = preferences(context, tree)
+    val work = currentCoroutineContext()
+    synchronized(prefs) {
+        val cleared = prefs.edit()
+        prefs.all.forEach { (key, value) ->
+            work.ensureActive()
+            if (isGeneratedTitleEntry(key, value)) cleared.remove(key)
+        }
+        work.ensureActive()
+        cleared.apply()
+    }
+}
+
+private fun isGeneratedTitleEntry(key: String, value: Any?): Boolean {
+    fun titleKey(candidate: String) = candidate.startsWith("file:") || candidate.startsWith("series:")
+    return when {
+        key.startsWith("local-sidecar:") -> value is String && titleKey(key.removePrefix("local-sidecar:"))
+        key == "attempt:cinemeta-backoff" -> value is Long
+        key.startsWith("attempt:") -> value is Long && titleKey(key.removePrefix("attempt:"))
+        key.startsWith("series-credits:") -> value is Long && titleKey(key.removePrefix("series-credits:"))
+        key.startsWith("movie-credits:") -> value is Long && titleKey(key.removePrefix("movie-credits:"))
+        titleKey(key) && value is String -> runCatching { JSONObject(value).opt("manual") == false }.getOrDefault(false)
+        else -> false
+    }
 }
 
 @Composable

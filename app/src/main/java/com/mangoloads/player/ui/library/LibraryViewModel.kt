@@ -368,7 +368,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 OfflineLibraryIndex.forgetTree(getApplication(), Uri.parse(tree))
                 checkpointWrites.withLock { ResumePositions.clearAll(getApplication()) }
                 com.mangoloads.player.ui.player.clearImportedPlayerSubtitles(getApplication())
-                clearTitleListings(getApplication(), tree)
+                clearGeneratedTitleListings(getApplication(), tree)
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 ResumeShelfFrames.clearTree(getApplication(), tree)
@@ -404,7 +404,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 val selected = action()
                 if (ticket == folderGeneration) {
                     if (previousTree != null && selected?.tree != previousTree) {
-                        clearTitleListings(getApplication(), previousTree)
+                        clearGeneratedTitleListings(getApplication(), previousTree)
                         LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
                         ResumeShelfFrames.clearTree(getApplication(), previousTree)
                     }

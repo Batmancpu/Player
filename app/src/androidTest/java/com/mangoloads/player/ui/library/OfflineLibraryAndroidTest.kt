@@ -249,7 +249,7 @@ class OfflineLibraryAndroidTest {
             assertEquals(poster, catalogueArtwork(frame, poster))
             assertEquals(frame, catalogueArtwork(frame, null))
         } finally {
-            clearTitleListings(context, a.toString())
+            clearSyntheticListingPreferences(a.toString())
         }
     }
 
@@ -278,7 +278,54 @@ class OfflineLibraryAndroidTest {
                 saved.episodes,
             )
         } finally {
-            clearTitleListings(context, tree)
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
+    private fun syntheticListingPreferences(tree: String) = context.getSharedPreferences(
+        "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), android.content.Context.MODE_PRIVATE,
+    )
+
+    private fun clearSyntheticListingPreferences(tree: String) {
+        check(syntheticListingPreferences(tree).edit().clear().commit())
+    }
+
+    @Test fun metadataCacheCleanupPreservesManualAndLegacyRowsAndOtherTrees() = runBlocking {
+        val tree = a.toString()
+        val secondTree = b.toString()
+        val first = syntheticListingPreferences(tree)
+        val second = syntheticListingPreferences(secondTree)
+        val manual = org.json.JSONObject().put("manual", true).put("id", "tt101").toString()
+        val automatic = org.json.JSONObject().put("manual", false).put("id", "tt102").toString()
+        val legacy = org.json.JSONObject().put("id", "tt103").toString()
+        try {
+            assertTrue(first.edit().clear()
+                .putString("file:manual", manual)
+                .putString("series:manual", manual)
+                .putString("file:generated", automatic)
+                .putString("series:generated", automatic)
+                .putString("file:legacy", legacy)
+                .putString("file:unrecognized", "{")
+                .putString("other:unknown", automatic)
+                .putString("local-sidecar:file:generated", "{}")
+                .putLong("attempt:file:generated", 7L)
+                .putLong("attempt:cinemeta-backoff", 8L)
+                .putLong("series-credits:series:manual:tt101", 9L)
+                .commit())
+            assertTrue(second.edit().clear().putString("file:generated", automatic).commit())
+
+            clearGeneratedTitleListings(context, tree)
+            assertEquals(
+                mapOf(
+                    "file:manual" to manual, "series:manual" to manual, "file:legacy" to legacy,
+                    "file:unrecognized" to "{", "other:unknown" to automatic,
+                ),
+                first.all,
+            )
+            assertEquals(automatic, second.getString("file:generated", null))
+        } finally {
+            clearSyntheticListingPreferences(tree)
+            clearSyntheticListingPreferences(secondTree)
         }
     }
 
