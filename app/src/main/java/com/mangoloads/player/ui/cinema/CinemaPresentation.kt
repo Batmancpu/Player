@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.lightweightLiquidGlass
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.glassJelly
@@ -107,6 +108,11 @@ internal fun rememberCinemaProfile(): CinemaProfile {
 }
 
 private val ProfileColors = listOf(Color(0xFF304C70), Color(0xFF644158), Color(0xFF315A50))
+private val ProfileEdgeLight = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = .36f),
+    .50f to Color.White.copy(alpha = .10f),
+    1f to Color.White.copy(alpha = .25f),
+)
 
 @Composable
 internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
@@ -115,7 +121,12 @@ internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
             .semantics { contentDescription = "Open settings" },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(39.dp).clip(CircleShape).background(ProfileColors[profile.color]), contentAlignment = Alignment.Center) {
+        // A single local edge light, not a second badge or a blur over the portrait.
+        val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
+        Box(
+            Modifier.size(39.dp).clip(CircleShape).background(ProfileColors[profile.color]).then(rim),
+            contentAlignment = Alignment.Center,
+        ) {
             if (profile.revision > 0) {
                 AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)

@@ -1,14 +1,14 @@
-name: One-time Batch D dock settle verification
+name: One-time Batch D Home dock and profile verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-dock-settle-once.yml']
+    paths: ['.github/workflows/check-batch-d-home-and-profile-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd54978366d163c20e308ddc0440eca673051faf0' && github.event.head_commit.message == 'Start Batch D with a bounded dock material settle' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0ef37abfafe272c8207328501baaefef8cd9a11c' && github.event.head_commit.message == 'Define the profile avatar with one thin edge light' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#continuousDockRendererRetainsCommittedIdentityAndReverses'
+            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop'

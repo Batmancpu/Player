@@ -3069,6 +3069,14 @@ class PreviewUiAndroidTest {
             expect(index, false)
             milestone("expanded at top")
             if (index == 0) {
+                val profile = awaitNode {
+                    it.contentDescription?.toString() == "Open settings" && it.isClickable && it.isVisibleToUser
+                }
+                val profileBounds = Rect().also(profile::getBoundsInScreen)
+                val targetPx = (48 * context.resources.displayMetrics.density).toInt() - 1
+                assertTrue("The thin visual rim must not shrink the profile action", profileBounds.width() >= targetPx &&
+                    profileBounds.height() >= targetPx)
+                captureSyntheticScreenshot("production-profile-rim", settleMs = 0)
                 val hero = awaitNode { it.contentDescription?.toString() == "Title details" }
                 val bounds = Rect().also(hero::getBoundsInScreen)
                 val first = awaitNode { it.contentDescription?.toString() == "Spotlight page 1 of 6" }
