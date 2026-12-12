@@ -11,6 +11,7 @@ internal class WatchSessionClock {
     private var settledPlayedMs = 0L
     private var playing = false
     private var finished = false
+    val isPlaying: Boolean get() = playing
 
     fun observe(isPlaying: Boolean, nowMs: Long) {
         if (finished || nowMs < 0L || nowMs < lastTransitionMs) return
@@ -47,6 +48,7 @@ internal sealed interface WatchRendererSignal {
 internal class LocalWatchSession(val ticket: Long) {
     private val clock = WatchSessionClock()
     private var renderer: Any? = null
+    val isPlaying: Boolean get() = clock.isPlaying
 
     fun observe(signal: WatchRendererSignal, nowMs: Long) {
         when (signal) {

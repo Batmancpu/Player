@@ -1,0 +1,96 @@
+package com.mangoloads.player.ui.player
+
+import android.app.Application
+import java.security.GeneralSecurityException
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Only the latest absolute checkpoint matters, never accumulate on top of a retry. */
+internal class WatchArchiveCadence(private val verifiedAtPlayedMs: Long) {
+    private var admittedMs = 0L
+    private var closed = false
+
+    fun consider(
+        observedPlayedMs: Long, force: Boolean, final: Boolean, admit: (Long, Boolean) -> Boolean,
+    ): Boolean {
+        if (closed || observedPlayedMs <= verifiedAtPlayedMs) return false
+        val total = observedPlayedMs - verifiedAtPlayedMs
+        if (total < admittedMs || (!final && total == admittedMs)) return false
+        if (!force && !final && total - admittedMs < 25_000L) return false
+        if (!admit(total, final)) return false
+        admittedMs = total
+        closed = final
+        return true
+    }
+}
+
+internal class WatchCheckpointTarget(val id: UUID, val edition: WatchEditionIdentity) {
+    // Written only by the single queue consumer. Read by producers to avoid futile work.
+    @Volatile internal var disabled = false
+    internal var consecutiveFailures = 0
+}
+
+internal enum class WatchCheckpointWriteStatus { SAVED, BUSY, UNAVAILABLE }
+
+/** Process-owned writer; Activity destruction/rotation cannot cancel an already queued close. */
+internal object WatchCheckpointWriter {
+    private const val MAX_PENDING_SESSIONS = 32
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val signal = Channel<Unit>(Channel.CONFLATED)
+    private val pending = LinkedHashMap<UUID, Pending>()
+    private val mutableStatus = MutableStateFlow(WatchCheckpointWriteStatus.SAVED)
+    val status = mutableStatus.asStateFlow()
+
+    private data class Pending(
+        val app: Application, val target: WatchCheckpointTarget, val checkpoint: WatchArchiveCheckpoint,
+    )
+
+    init {
+        scope.launch {
+            for (wake in signal) {
+                while (true) {
+                    val item = synchronized(pending) {
+                        val id = pending.keys.firstOrNull()
+                        if (id == null) null else pending.remove(id)
+                    } ?: break
+                    if (item.target.disabled) continue
+                    try {
+                        WatchSessionArchive.checkpoint(item.app, item.target.id, item.checkpoint)
+                        item.target.consecutiveFailures = 0
+                        mutableStatus.value = WatchCheckpointWriteStatus.SAVED
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        if (failure is GeneralSecurityException || ++item.target.consecutiveFailures >= 3) {
+                            item.target.disabled = true
+                        }
+                        mutableStatus.value = WatchCheckpointWriteStatus.UNAVAILABLE
+                    }
+                }
+            }
+        }
+    }
+
+    fun offer(app: Application, target: WatchCheckpointTarget, playedMs: Long, closed: Boolean): Boolean {
+        if (target.disabled || playedMs <= 0L) return false
+        val accepted = synchronized(pending) {
+            val previous = pending[target.id]?.checkpoint
+            if (previous?.closed == true) return@synchronized true
+            if (previous == null && pending.size >= MAX_PENDING_SESSIONS) return@synchronized false
+            pending[target.id] = Pending(app, target, WatchArchiveCheckpoint(
+                maxOf(playedMs, previous?.playedMs ?: 0L), closed, target.edition,
+            ))
+            true
+        }
+        if (accepted) signal.trySend(Unit)
+        else mutableStatus.value = WatchCheckpointWriteStatus.BUSY
+        return accepted
+    }
+}

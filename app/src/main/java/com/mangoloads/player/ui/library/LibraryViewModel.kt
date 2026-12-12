@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +34,11 @@ import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.LocalWatchSession
 import com.mangoloads.player.ui.player.WatchRendererSignal
+import com.mangoloads.player.ui.player.WatchArchiveCadence
+import com.mangoloads.player.ui.player.WatchCheckpointTarget
+import com.mangoloads.player.ui.player.WatchCheckpointWriter
+import com.mangoloads.player.ui.player.WatchEditionIdentity
+import java.util.UUID
 
 internal data class FolderUiState(
     val folder: LocalFolder? = null,
@@ -87,6 +93,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private var playbackGeneration = 0L
     private var playbackSelectionJob: Job? = null
     private var localWatch: LocalWatchSession? = null
+    private var watchRevisionJob: Job? = null
+    private var watchArchive: Pair<WatchCheckpointTarget, WatchArchiveCadence>? = null
     private val checkpointWrites = Mutex()
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
@@ -204,8 +212,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     nextEpisodeDocumentId = selection.neighbours.nextDocumentId,
                 )
                 if (ticket == playbackGeneration && folder.value.folder?.tree == selected.tree) {
-                    localWatch = LocalWatchSession(ticket)
+                    val watch = LocalWatchSession(ticket)
+                    localWatch = watch
                     mutablePlayback.value = LocalPlaybackState(target = target)
+                    bindWatchEdition(target, watch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
@@ -218,6 +228,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
 
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {
         val current = mutablePlayback.value.target
+        localWatch?.takeIf { it.ticket == target.sessionId }?.let {
+            offerWatchCheckpoint(it.playedAt(SystemClock.elapsedRealtime()), force = false, final = false)
+        }
         if (current?.uri == target.uri && current.sessionId == target.sessionId) mutablePlayback.value = LocalPlaybackState(
             target = current.copy(positionMs = position.coerceAtLeast(0), playWhenReady = playWhenReady),
         )
@@ -244,13 +257,55 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun bindWatchEdition(target: LocalPlaybackTarget, watch: LocalWatchSession) {
+        watchRevisionJob = viewModelScope.launch {
+            val binding = withTimeoutOrNull(1_500L) {
+                val row = VerifiedLocalVideoRevision.read(getApplication(), Uri.parse(target.tree), target.documentId)
+                    ?: return@withTimeoutOrNull null
+                withContext(Dispatchers.Default) {
+                    val edition = WatchEditionIdentity.fromVerifiedDocument(
+                        row.tree, row.documentId, row.sizeBytes, row.modifiedAtMs,
+                    ) ?: return@withContext null
+                    WatchCheckpointTarget(UUID.randomUUID(), edition)
+                }
+            } ?: return@launch
+            if (localWatch === watch) {
+                // Do not attach observed time from before the revision was verified.
+                watchArchive = binding to WatchArchiveCadence(watch.playedAt(SystemClock.elapsedRealtime()))
+            }
+        }
+    }
+
     fun observeLocalWatch(ticket: Long, signal: WatchRendererSignal) {
-        localWatch?.takeIf { it.ticket == ticket }?.observe(signal, SystemClock.elapsedRealtime())
+        val watch = localWatch?.takeIf { it.ticket == ticket } ?: return
+        val now = SystemClock.elapsedRealtime()
+        val before = watch.isPlaying
+        watch.observe(signal, now)
+        if (before && !watch.isPlaying) {
+            offerWatchCheckpoint(watch.playedAt(now), force = true, final = false)
+        }
+    }
+
+    private fun offerWatchCheckpoint(observed: Long, force: Boolean, final: Boolean) {
+        val (target, cadence) = watchArchive ?: return
+        cadence.consider(observed, force, final) { total, closed ->
+            WatchCheckpointWriter.offer(getApplication(), target, total, closed)
+        }
     }
 
     private fun finishLocalWatch() {
-        localWatch?.finish(SystemClock.elapsedRealtime())
+        watchRevisionJob?.cancel()
+        watchRevisionJob = null
+        localWatch?.finish(SystemClock.elapsedRealtime())?.let {
+            offerWatchCheckpoint(it, force = true, final = true)
+        }
         localWatch = null
+        watchArchive = null
+    }
+
+    override fun onCleared() {
+        finishLocalWatch()
+        super.onCleared()
     }
 
     fun closePlayback() {
