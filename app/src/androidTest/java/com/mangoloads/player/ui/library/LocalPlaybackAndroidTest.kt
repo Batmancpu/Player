@@ -788,8 +788,6 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-subtitles-inline-live-glass")
             clickPlayerOption("Back to playback options", description = true)
             assertTrue("Back returns to the original More menu", awaitText("Next episode", true))
-            clickPlayerOption("Next episode")
-            assertEquals("next-episode", selectedAdjacentEpisode.get())
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
             assertTrue("Header should auto-hide during active playback", awaitText("Synthetic feature", false, 8_000))
@@ -851,6 +849,10 @@ class LocalPlaybackAndroidTest {
                 clipboard?.clearPrimaryClip()
             }
             assertTrue("Copy keeps playback options open", awaitText("Next episode", true))
+            // Selecting another episode correctly pauses this player and starts leaving.
+            // The fixture does not navigate to a second player, so exercise it last.
+            clickPlayerOption("Next episode")
+            assertEquals("next-episode", selectedAdjacentEpisode.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             uiSettings.commitPortableGeneral(com.mangoloads.player.data.backup.PortableGeneralSettings(originalGlassEnabled))
