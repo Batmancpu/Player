@@ -147,6 +147,7 @@ dependencies {
 
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-inspector-frame:1.11.1")
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
 
     implementation("androidx.room:room-runtime:2.8.5")

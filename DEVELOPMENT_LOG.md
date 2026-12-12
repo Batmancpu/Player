@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: bounded observed-timestamp extraction
+
+Add the C04 off-main single-shot observed frame extractor using pinned Media3 Inspector Frame 1.11.1 (Apache-2.0). It reads only a descendant of the persisted local tree via ContentDataSource, rejects unknown/HDR/DRM or oversized inputs, and bounds decoded JPEG size and decoder wait. Actual PTS decides whether a decoded frame is usable. Existing artwork and playback remain unchanged pending exact CI and an on-emulator SDR-tagged sample. Added JVM timestamp and dimension policy tests. C03 expiry CI 48929053064 passed JVM/Room. Next verify compile, run a synthetic SDR input, then integrate private storage and shelf with artwork fallback. No Batch C APK.
+
 ## 2026-12-12 — Batch C03: artwork directory cache age bound
 
 An artwork resolver kept parent-directory snapshots indefinitely while the same library view stayed alive, so a changed poster could remain stale after later lookups. Cap each complete directory observation at 30 seconds of monotonic age, retaining the 32-directory LRU and partial-listing rejection. Cached reads do not extend that age; no polling or broad rescan. Added JVM TTL/LRU/clock tests. Provider retry exact CI 48927827735 passed native/JVM/Room; this changes no media/storage permissions. Next verify exact CI, then continue C04 safe timestamped extraction and staged emulator acceptance. No Batch C APK.
