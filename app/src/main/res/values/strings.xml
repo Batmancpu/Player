@@ -162,5 +162,9 @@
     <string name="settings_glass_off">Off</string>
     <string name="player_replay">Replay</string>
     <string name="player_media_volume_percent">Volume %1$d%%</string>
+    <string name="portable_recovery_failed">Restore could not finish</string>
+    <string name="portable_recovery_retry_detail">Your saved restore is still on this device. Try again before opening your library.</string>
+    <string name="portable_recovery_retry">Try again</string>
+    <string name="portable_caption_save_failed">Caption changes could not be saved</string>
 </resources>
 

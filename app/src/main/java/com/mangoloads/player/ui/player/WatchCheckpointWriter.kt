@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.player
 
 import android.app.Application
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.library.RevisionBoundMovieWatchMetadata
 import java.security.GeneralSecurityException
 import java.util.UUID
@@ -80,7 +81,9 @@ internal object WatchCheckpointWriter {
                     } ?: break
                     if (item.target.disabled) continue
                     try {
-                        WatchSessionArchive.checkpoint(item.app, item.target.id, item.checkpoint)
+                        PortableBackupRuntime.recovery(item.app).withSettledStores {
+                            WatchSessionArchive.checkpoint(item.app, item.target.id, item.checkpoint)
+                        }
                         item.target.consecutiveFailures = 0
                         mutableStatus.value = WatchCheckpointWriteStatus.SAVED
                     } catch (cancelled: CancellationException) {

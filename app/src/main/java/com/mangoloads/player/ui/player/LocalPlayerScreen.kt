@@ -33,6 +33,7 @@ import android.app.Activity
 import android.media.AudioManager
 import android.os.Build
 import com.mangoloads.player.BuildConfig
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
@@ -838,22 +839,31 @@ internal fun LocalPlayerScreen(
                                     textSize = captionTextSize,
                                     bottomPadding = captionBottomPadding,
                                     onTextSizeChange = { captionTextSize = it },
-                                    onTextSizeChangeFinished = uiSettings::setCaptionTextSize,
+                                    onTextSizeChangeFinished = { value ->
+                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionTextSize(value) }
+                                    },
                                     onBottomPaddingChange = { captionBottomPadding = it },
-                                    onBottomPaddingChangeFinished = uiSettings::setCaptionBottomPadding,
+                                    onBottomPaddingChangeFinished = { value ->
+                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionBottomPadding(value) }
+                                    },
                                     subtitleDelayMs = captionDelayMs,
                                     onSubtitleDelayChange = { captionDelayMs = it },
                                     onSubtitleDelayChangeFinished = { delayMs ->
                                         val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
                                         captionDelayMs = normalizedDelayMs
-                                        uiSettings.setCaptionDelayMs(normalizedDelayMs)
+                                        PortableBackupRuntime.saveCaptionEdit(context) {
+                                            setCaptionDelayMs(normalizedDelayMs)
+                                        }
                                         player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
                                         chromeInteractionEpoch++
                                     },
                                     onDismiss = ::backInMenu,
                                     inline = true,
                                     style = captionStyle,
-                                    onStyleChange = { captionStyle = it; uiSettings.setCaptionStyle(it) },
+                                    onStyleChange = { value ->
+                                        captionStyle = value
+                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionStyle(value) }
+                                    },
                                 )
                             }
                         }

@@ -34,15 +34,21 @@ import com.mangoloads.player.ui.player.PlaybackExitArtwork
 import com.mangoloads.player.ui.player.PlaybackExitTransition
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.LegacyProviderDataCleanup
 import com.mangoloads.player.ui.library.LibraryViewModel
 import com.mangoloads.player.ui.theme.PlayerTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var portableStartup: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -58,6 +64,39 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
 
+        recoverBeforeLibrary()
+    }
+
+    private fun recoverBeforeLibrary() {
+        if (portableStartup?.isActive == true) return
+        portableStartup = lifecycleScope.launch {
+            val ready = try {
+                PortableBackupRuntime.recovery(applicationContext).recoverBeforeVisible()
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (ready) mountLibrary() else setContent {
+                PlayerTheme {
+                    Surface(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(R.string.portable_recovery_failed), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.portable_recovery_retry_detail))
+                                Button(onClick = ::recoverBeforeLibrary) {
+                                    Text(stringResource(R.string.portable_recovery_retry))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun mountLibrary() {
         val libraryModel = ViewModelProvider(this)[LibraryViewModel::class.java]
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {

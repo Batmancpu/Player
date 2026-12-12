@@ -41,6 +41,12 @@ internal class PortableRestoreRecovery(
         destination.snapshot()
     }
 
+    /** Archive checkpoints and caption saves cannot observe an interrupted merge. */
+    suspend fun <T> withSettledStores(operation: suspend () -> T): T = mutex.withLock {
+        restorePending()
+        operation()
+    }
+
     /** Call only after explicit user confirmation of this exact validated preview. */
     suspend fun confirmMerge(
         expectedCurrent: PortableBackupBundle,

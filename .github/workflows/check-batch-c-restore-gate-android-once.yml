@@ -1,14 +1,14 @@
-name: One-time Batch C Android restore destination verification
+name: One-time Batch C Android restore gate verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-restore-destination-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-restore-gate-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0eca40dacd984b0f3bed138f43d88acc33b27c7b' && github.event.head_commit.message == 'Recover portable restores against real caption and history stores' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '7a7643ba6db44bdce61a31bc7a518503caca52a2' && github.event.head_commit.message == 'Gate startup and live saves on pending portable recovery' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

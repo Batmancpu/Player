@@ -56,7 +56,11 @@ class AndroidPortableRestoreDestinationTest {
                 val reopened = isolated()
                 val journal = AndroidPortableRestoreDurability(reopened)
                 val recovery = PortableRestoreRecovery(journal, AndroidPortableRestoreDestination(reopened))
-                recovery.recoverBeforeVisible()
+                recovery.withSettledStores {
+                    assertNull(journal.read())
+                    assertEquals(replacement, PlayerUiSettingsStore(reopened).portableCaptionSnapshot())
+                    assertEquals(listOf(imported), ImportedPortableHistoryStore.read(reopened))
+                }
                 assertEquals(target, recovery.readVisible())
                 assertNull(journal.read())
                 assertEquals(history, WatchSessionArchive.load(reopened, nativeSession))

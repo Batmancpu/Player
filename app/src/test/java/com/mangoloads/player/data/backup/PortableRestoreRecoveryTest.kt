@@ -110,4 +110,29 @@ class PortableRestoreRecoveryTest {
         assertEquals(listOf(old), recovery.readVisible().history)
     }
 
+    @Test fun archiveAndCaptionOperationsWaitForPendingRecovery() = runBlocking {
+        val original = PortableBackupBundle(captions, listOf(old))
+        val replacement = captions.copy(delayMs = 400)
+        val restored = PortableBackupBundle(replacement, listOf(old, incoming))
+        val destination = Destination(original)
+        val journal = Journal()
+        val recovery = PortableRestoreRecovery(journal, destination)
+        journal.pending = PendingPortableRestore(UUID(3, 3), restored)
+        destination.failHistory = true
+        var ordinarySaveCalled = false
+        val blocked = runCatching { recovery.withSettledStores { ordinarySaveCalled = true } }.exceptionOrNull()
+        assertTrue(blocked is IOException)
+        assertFalse(ordinarySaveCalled)
+        assertNotNull(journal.pending)
+
+        destination.failHistory = false
+        val firstVisible = recovery.withSettledStores {
+            ordinarySaveCalled = true
+            destination.snapshot().let { it.copy(history = it.history.sortedBy { row -> row.transferKey }) }
+        }
+        assertTrue(ordinarySaveCalled)
+        assertEquals(restored, firstVisible)
+        assertNull(journal.pending)
+    }
+
 }

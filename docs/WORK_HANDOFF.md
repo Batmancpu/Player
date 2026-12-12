@@ -1,3 +1,9 @@
+## 2026-12-12 — Gate startup and live saves on portable recovery
+
+[Exact ordinary CI 48997502174](https://github.com/Batmancpu/Player/actions/runs/48997502174) and [Android 15 restore replay 48997987161](https://github.com/Batmancpu/Player/actions/runs/48997987161), job 150707965649, passed. Digest-verified XML 16626754027 confirmed 1/1: staged caption-only progress resumed across recreated adapters, preserved unrelated settings and native history, persisted the imported record once, and retired the journal after readback. This was not OS force-stop or production startup.
+
+Initialize one process recovery coordinator before the production MainActivity mounts the library and expose a private retry screen if a saved restore cannot finish. Gate live history checkpoints and final caption saves with the same lock; late saves outlive player composition and do not delay local interaction feedback. Keep the previous caption settings and archive formats, no folder grants or media writes. Four standalone JVM recovery tests and 150 local source tests passed; the new exact Gradle and focused store/blocked-write instrumentation remain pending. This does not enable a production transfer button or prove the MainActivity failure screen at runtime. Next connect separate read-only preview/export and explicit exact-snapshot confirmation to Settings; test the actual picker and isolated preview/apply journey. No APK.
+
 ## 2026-12-12 — Recover against the actual caption and viewing-history stores
 
 [Exact ordinary CI 48996317139](https://github.com/Batmancpu/Player/actions/runs/48996317139) passed. [Android 15 imported history 48996705854](https://github.com/Batmancpu/Player/actions/runs/48996705854), job 150703808058, passed 1/1 in digest-verified XML 16625833004. Real isolated Android Keystore storage reopens and keeps transfer IDs, omits redundant native rows, refuses an omitted import and rejects a corrupted ciphertext without rewriting it.
