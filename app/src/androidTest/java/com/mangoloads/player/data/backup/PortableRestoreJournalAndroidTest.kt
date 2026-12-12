@@ -2,6 +2,7 @@ package com.mangoloads.player.data.backup
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
+import com.mangoloads.player.ui.library.WatchPublicIdentity
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -55,4 +56,43 @@ class PortableRestoreJournalAndroidTest {
         }
         Unit
     }
+    @Test(timeout = 25_000)
+    fun maximumTypedPlanSurvivesSealedReadbackWithoutBecomingLive() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val settings = PlayerUiSettingsStore(app)
+        val live = checkNotNull(settings.portableCaptionSnapshot())
+        val glass = settings.glassEnabled()
+        fun id(index: Int) = "tt" + index.toString().padStart(12, '0')
+        val history = List(PortableHistoryRecords.MAX_RECORDS) { index ->
+            PortableHistoryRecord(
+                UUID(0L, index.toLong()), 1500L, null, true, false,
+                checkNotNull(WatchPublicIdentity.fromMatch(id(index), true, 999, 9999)),
+            )
+        }
+        val matches = List(PortableManualMatches.MAX_RECORDS) { index ->
+            PortableManualMatch(checkNotNull(WatchPublicIdentity.fromMatch(id(index), false)))
+        }
+        val target = PortableBackupBundle(live, history, PortableGeneralSettings(!glass), matches)
+        val plan = PendingPortableRestore(UUID.randomUUID(), target)
+        assertEquals(PortableBackupBundleCodec.MAX_PLAINTEXT_BYTES, PortableBackupBundleCodec.encodePlaintext(target).size)
+        assertNull("Use an isolated emulator with no pending user restore", PortableRestoreJournal.read(app))
+        try {
+            PortableRestoreJournal.stage(app, plan)
+            assertTrue(File(app.noBackupFilesDir, "portable-restore-v1.pending").length() > 256 * 1024L)
+            assertEquals(plan, AndroidPortableRestoreDurability(app).read())
+            assertEquals(live, settings.portableCaptionSnapshot())
+            assertEquals(glass, settings.glassEnabled())
+            assertTrue(runCatching {
+                PortableRestoreJournal.acknowledgeApplied(app, plan.copy(target = target.copy(general = null)))
+            }.exceptionOrNull() is IOException)
+            PortableRestoreJournal.acknowledgeApplied(app, plan)
+            assertNull(PortableRestoreJournal.read(app))
+        } finally {
+            if (runCatching { PortableRestoreJournal.read(app) }.getOrNull() == plan) {
+                PortableRestoreJournal.acknowledgeApplied(app, plan)
+            }
+        }
+        Unit
+    }
+
 }

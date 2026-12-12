@@ -24,6 +24,10 @@ internal interface PortableRestoreDestination {
     /** Both methods must be idempotent. History must never delete rows not named by the merge. */
     suspend fun writeCaptions(captions: PortableCaptions)
     suspend fun mergeHistory(records: List<PortableHistoryRecord>)
+    suspend fun writeGeneral(general: PortableGeneralSettings): Unit =
+        throw IOException("General restore destination unavailable")
+    suspend fun mergeManualMatches(matches: List<PortableManualMatch>): Unit =
+        throw IOException("Manual match restore destination unavailable")
 }
 
 /**
@@ -59,20 +63,36 @@ internal class PortableRestoreRecovery(
     }
 
     /** Accept the exact baseline and input originally shown to the user. */
-    suspend fun confirmPreview(preview: PortableRestorePreview, includeIncomingCaptions: Boolean): PortableBackupBundle =
-        confirmMerge(preview.capturedCurrent(), preview.capturedIncoming(), includeIncomingCaptions)
+    suspend fun confirmPreview(
+        preview: PortableRestorePreview,
+        includeIncomingCaptions: Boolean,
+        includeIncomingGeneral: Boolean = false,
+        includeIncomingManualMatches: Boolean = false,
+    ): PortableBackupBundle = confirmMerge(
+        preview.capturedCurrent(), preview.capturedIncoming(), includeIncomingCaptions,
+        includeIncomingGeneral, includeIncomingManualMatches,
+    )
 
     /** Call only after explicit user confirmation of this exact validated preview. */
     suspend fun confirmMerge(
         expectedCurrent: PortableBackupBundle,
         incoming: PortableBackupBundle,
         includeIncomingCaptions: Boolean,
+        includeIncomingGeneral: Boolean = false,
+        includeIncomingManualMatches: Boolean = false,
     ): PortableBackupBundle = mutex.withLock {
         requireNoPending()
         val current = destination.snapshot().canonical()
         if (current != expectedCurrent.canonical()) throw StalePortableRestorePreviewException()
-        val target = previewPortableRestore(current, incoming).mergeCandidate(includeIncomingCaptions).canonical()
-        if (target == current) return@withLock current
+        val merged = previewPortableRestore(current, incoming).mergeCandidate(
+            includeIncomingCaptions, includeIncomingGeneral, includeIncomingManualMatches,
+        ).canonical()
+        if (merged == current) return@withLock current
+        // Keep journal ownership limited to changed, explicitly accepted optional sections.
+        val target = merged.copy(
+            general = merged.general.takeIf { it != current.general },
+            manualMatches = merged.manualMatches.takeIf { it != current.manualMatches }.orEmpty(),
+        )
         durability.stage(PendingPortableRestore(UUID.randomUUID(), target))
         restorePending()
         destination.snapshot()
@@ -85,19 +105,35 @@ internal class PortableRestoreRecovery(
     private suspend fun restorePending() {
         val pending = durability.read() ?: return
         val target = pending.target.canonical()
-        val current = destination.snapshot().canonical()
+        val current = destination.snapshot().canonical().projectToPending(target)
         // Recover after interruption between these commits without replacing an unrelated row.
-        val rechecked = previewPortableRestore(current, target).mergeCandidate(true).canonical()
+        // A BRB1 journal does not own any setting or manual suggestions introduced by BRB2.
+        val rechecked = previewPortableRestore(current, target).mergeCandidate(
+            includeIncomingCaptions = true,
+            includeIncomingGeneral = target.general != null,
+            includeIncomingManualMatches = target.manualMatches.isNotEmpty(),
+        ).canonical()
         if (rechecked != target) throw IOException("Saved history changed during restore")
         // A failed SharedPreferences.commit can still change the in-memory snapshot.
         // Always retry a durable idempotent write before acknowledging the pending plan.
         destination.writeCaptions(target.captions)
         if (current.history != target.history) destination.mergeHistory(target.history)
-        val actual = destination.snapshot().canonical()
+        // Always retry an opted-in settings/suggestions write, even if only memory matches.
+        target.general?.let { destination.writeGeneral(it) }
+        if (target.manualMatches.isNotEmpty()) destination.mergeManualMatches(target.manualMatches)
+        val actual = destination.snapshot().canonical().projectToPending(target)
         if (actual != target) throw IOException("Restore destinations did not match their committed target")
         durability.acknowledgeApplied(PendingPortableRestore(pending.id, actual))
     }
 
-    private fun PortableBackupBundle.canonical(): PortableBackupBundle =
-        copy(history = history.sortedBy { it.transferKey })
+    private fun PortableBackupBundle.projectToPending(target: PortableBackupBundle): PortableBackupBundle =
+        copy(
+            general = general.takeIf { target.general != null },
+            manualMatches = manualMatches.takeIf { target.manualMatches.isNotEmpty() }.orEmpty(),
+        )
+
+    private fun PortableBackupBundle.canonical(): PortableBackupBundle = copy(
+        history = history.sortedBy { it.transferKey },
+        manualMatches = manualMatches.sortedBy { it.identity.groupKey },
+    )
 }

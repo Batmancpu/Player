@@ -58,7 +58,7 @@ internal class PortableCaptionDocuments(context: Context) {
     ): PortableRestorePreview = withContext(Dispatchers.IO) {
         requireSingleDocument(chosenDocument)
         val incoming = openRead(chosenDocument, cancellation).use {
-            PortableBackupBundleCodec.read(it, password)
+            PortableBackupBundleCodec.read(it, password).requireAvailableDocumentSections()
         }
         cancellation?.throwIfCanceled()
         previewPortableRestore(currentSnapshot(), incoming)
@@ -73,7 +73,7 @@ internal class PortableCaptionDocuments(context: Context) {
     ): Unit = withContext(Dispatchers.IO) {
         requireSingleDocument(createdDocument)
         cancellation?.throwIfCanceled()
-        val encrypted = PortableBackupBundleCodec.encrypt(currentSnapshot(), password)
+        val encrypted = PortableBackupBundleCodec.encrypt(currentSnapshot().requireAvailableDocumentSections(), password)
         writeAndVerifyEncryptedBackup(encrypted,
             createOutput = { openNewOutput(createdDocument, cancellation) },
             openReadback = { openRead(createdDocument, cancellation) })

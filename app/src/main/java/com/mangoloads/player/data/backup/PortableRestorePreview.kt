@@ -16,19 +16,39 @@ internal class PortableRestorePreview internal constructor(
     val captions: CaptionBackupPreview,
     val records: List<PortableHistoryDifference>,
     private val currentHistory: List<PortableHistoryRecord>,
+    val currentGeneral: PortableGeneralSettings?,
+    val incomingGeneral: PortableGeneralSettings?,
+    private val currentManualMatches: List<PortableManualMatch>,
+    val incomingManualMatches: List<PortableManualMatch>,
 ) {
     val mergedCount: Int get() = currentHistory.size + records.count { it.change == PortableHistoryChange.NEW }
     val hasConflicts: Boolean get() = records.any { it.change == PortableHistoryChange.CONFLICT }
 
     /** Keep the validated snapshots used to display the preview, not a later live baseline. */
-    internal fun capturedCurrent() = PortableBackupBundle(captions.current, currentHistory.toList())
-    internal fun capturedIncoming() = PortableBackupBundle(captions.incoming, records.map { it.incoming })
+    internal fun capturedCurrent() = PortableBackupBundle(
+        captions.current, currentHistory.toList(), currentGeneral, currentManualMatches.toList(),
+    )
+    internal fun capturedIncoming() = PortableBackupBundle(
+        captions.incoming, records.map { it.incoming }, incomingGeneral, incomingManualMatches.toList(),
+    )
+
+    val hasGeneralChanges: Boolean get() = incomingGeneral != null && incomingGeneral != currentGeneral
+    val hasManualMatchConflicts: Boolean get() {
+        val existing = currentManualMatches.associateBy { it.identity.imdbId }
+        return incomingManualMatches.any { next ->
+            existing[next.identity.imdbId]?.let { it != next } == true
+        }
+    }
 
     /**
      * Produces a candidate only; not an apply operation. A caller must recheck its live snapshot
      * before a future write, and present any unresolved conflicts rather than data loss.
      */
-    fun mergeCandidate(includeIncomingCaptions: Boolean): PortableBackupBundle {
+    fun mergeCandidate(
+        includeIncomingCaptions: Boolean,
+        includeIncomingGeneral: Boolean = false,
+        includeIncomingManualMatches: Boolean = false,
+    ): PortableBackupBundle {
         if (hasConflicts) throw IOException("Viewing history has unresolved conflicts")
         if (mergedCount > PortableHistoryRecords.MAX_RECORDS) throw IOException("Merged history exceeds the portable limit")
         val combined = currentHistory.associateByTo(LinkedHashMap()) { it.transferKey }
@@ -37,9 +57,17 @@ internal class PortableRestorePreview internal constructor(
                 combined[it.incoming.transferKey] = it.incoming
             }
         }
+        val manualMatches = if (includeIncomingManualMatches) {
+            if (hasManualMatchConflicts) throw IOException("Manual public matches have unresolved conflicts")
+            val unique = (currentManualMatches + incomingManualMatches).distinctBy { it.identity.imdbId }
+            if (unique.size > PortableManualMatches.MAX_RECORDS) throw IOException("Merged manual matches exceed the portable limit")
+            unique.sortedBy { it.identity.groupKey }
+        } else currentManualMatches.toList()
         return PortableBackupBundle(
             if (includeIncomingCaptions) captions.incoming else captions.current,
             combined.values.toList(),
+            if (includeIncomingGeneral) incomingGeneral ?: currentGeneral else currentGeneral,
+            manualMatches,
         )
     }
 }
@@ -61,7 +89,17 @@ internal fun previewPortableRestore(
         val previous = local[next.transferKey]
         PortableHistoryDifference(comparePortableHistory(previous, next), previous, next)
     }
-    return PortableRestorePreview(CaptionBackupPreview(current.captions, incoming.captions), diffs, local.values.toList())
+    fun validated(rows: List<PortableManualMatch>): List<PortableManualMatch> {
+        if (rows.size > PortableManualMatches.MAX_RECORDS || rows.map { it.identity.imdbId }.toSet().size != rows.size) {
+            throw IOException("Invalid or duplicate manual public matches")
+        }
+        return rows.toList()
+    }
+
+    return PortableRestorePreview(
+        CaptionBackupPreview(current.captions, incoming.captions), diffs, local.values.toList(),
+        current.general, incoming.general, validated(current.manualMatches), validated(incoming.manualMatches),
+    )
 }
 
 /** The merge and authenticated imported overlay must agree on conflicts and monotonic progress. */

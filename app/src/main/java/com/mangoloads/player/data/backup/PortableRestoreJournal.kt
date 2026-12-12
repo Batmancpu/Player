@@ -39,7 +39,7 @@ internal object PortableRestoreJournal {
     private const val HEADER = 4 + IV_BYTES
     private const val TAG = 16
     private const val ID_BYTES = 16
-    private const val LIMIT = 256 * 1_024
+    private const val LIMIT = HEADER + TAG + ID_BYTES + PortableBackupBundleCodec.MAX_PLAINTEXT_BYTES
     private const val MAGIC = 0x42524A31 // BRJ1
     private val aad = "brrPlayer/portable-restore/journal/v1".encodeToByteArray()
     private val mutex = Mutex()

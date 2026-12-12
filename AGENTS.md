@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 bounded optional backup sections:** C06 live Android scan/retention passed (49010419328, 1/1). Add BRB2 strict typed validation and compatible journal replay, but keep external optional restore blocked until real stores/UI are ready. Fourteen JVM + 150 contracts; focused Android journal and live destinations next.
+
 **2026-12-12 — C06 completed scan observations:** Scoped Keystore passed Android 15 (49009176582, 1/1). Wire only committed complete SAF revisions; hidden entries count, unknown revisions defer, no raw IDs or data resets. Local 150 + 21 JVM; real scan and forget-retention Android next.
 
 **2026-12-12 — C06 sealed index observations:** Add canonical first/last civil observations scoped by an opaque keyed identity, with no invented dates or deletion on absence. Five standalone JVM and 150 source tests; Android storage and production completed-scan wiring remain.

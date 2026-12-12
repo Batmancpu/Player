@@ -48,6 +48,64 @@ class PortableRestoreRecoveryTest {
         }
     }
 
+    @Test fun legacyPendingDoesNotOwnNewGlassAndManualFields() = runBlocking {
+        val local = PortableBackupBundle(
+            captions, listOf(old), PortableGeneralSettings(false), listOf(manual("tt7654321")),
+        )
+        val legacy = PortableBackupBundle(captions, listOf(old, incoming))
+        val journal = Journal().apply { pending = PendingPortableRestore(UUID(7L, 1L), legacy) }
+        val stores = OptionalDestination(local)
+        assertEquals(legacy.history, PortableRestoreRecovery(journal, stores).readVisible().history)
+        assertEquals(local.general, stores.live.general)
+        assertEquals(local.manualMatches, stores.live.manualMatches)
+        assertEquals(0, stores.generalWrites + stores.manualWrites)
+        assertNull(journal.pending)
+    }
+
+    @Test fun selectedFalseGlassAndUnboundMatchesReplayAfterFailedPersistence() = runBlocking {
+        val origin = PortableBackupBundle(captions, listOf(old), PortableGeneralSettings(true), listOf(manual("tt7654321")))
+        val next = PortableBackupBundle(captions, listOf(incoming), PortableGeneralSettings(false), listOf(manual("tt1234567")))
+        val journal = Journal()
+        val stores = OptionalDestination(origin).apply { refuseDurableGeneral = true }
+        val app = PortableRestoreRecovery(journal, stores)
+        assertTrue(runCatching { app.confirmMerge(origin, next, false, true, true) }.exceptionOrNull() is IOException)
+        assertNotNull(journal.pending)
+        assertEquals(PortableGeneralSettings(false), stores.live.general)
+        assertEquals(PortableGeneralSettings(true), stores.diskGeneral)
+        assertEquals(0, stores.manualWrites)
+        stores.refuseDurableGeneral = false
+        val recreated = PortableRestoreRecovery(journal, stores).readVisible()
+        assertEquals(PortableGeneralSettings(false), stores.diskGeneral)
+        assertEquals(2, stores.generalWrites)
+        assertEquals(1, stores.manualWrites)
+        assertEquals(listOf(manual("tt1234567"), manual("tt7654321")), recreated.manualMatches)
+        assertNull(journal.pending)
+    }
+
+    private fun manual(id: String) = PortableManualMatch(checkNotNull(
+        com.mangoloads.player.ui.library.WatchPublicIdentity.fromMatch(id, false),
+    ))
+
+    private class OptionalDestination(var live: PortableBackupBundle) : PortableRestoreDestination {
+        var diskGeneral = live.general
+        var refuseDurableGeneral = false
+        var generalWrites = 0
+        var manualWrites = 0
+        override suspend fun snapshot() = live
+        override suspend fun writeCaptions(captions: PortableCaptions) { live = live.copy(captions = captions) }
+        override suspend fun mergeHistory(records: List<PortableHistoryRecord>) { live = live.copy(history = records) }
+        override suspend fun writeGeneral(general: PortableGeneralSettings) {
+            generalWrites++
+            live = live.copy(general = general)
+            if (refuseDurableGeneral) throw IOException("Synthetic memory-only commit")
+            diskGeneral = general
+        }
+        override suspend fun mergeManualMatches(matches: List<PortableManualMatch>) {
+            manualWrites++
+            live = live.copy(manualMatches = matches)
+        }
+    }
+
     @Test fun interruptedApplyIsNotVisibleThroughRecoveryGateUntilBothStoresMatch() = runBlocking {
         val original = PortableBackupBundle(captions, listOf(old))
         val imported = PortableBackupBundle(captions.copy(delayMs = 400), listOf(incoming))
