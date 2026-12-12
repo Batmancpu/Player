@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
@@ -13,6 +14,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.inspector.MetadataRetriever
 import androidx.media3.inspector.frame.FrameExtractor
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -29,7 +31,8 @@ internal data class ObservedResumeFrame(val presentationTimeMs: Long, val jpeg: 
 
 /** A bounded, non-identifying explanation; never contains a URI or raw exception. */
 internal enum class ResumeFrameRejection {
-    INVALID_OR_BUSY, PROBE_READ, PROTECTED, TRACK_LAYOUT, FORMAT_OR_TRANSFER, DIMENSIONS,
+    INVALID_OR_BUSY, PROBE_READ, PROTECTED, TRACK_LAYOUT, UNSUPPORTED_VIDEO_CODEC,
+    HDR_TRANSFER, UNCONFIRMED_SDR, METADATA_TIMEOUT, METADATA_RESULT, DIMENSIONS,
     DECODER_SETUP, DECODER_RESULT, DECODER_TIMEOUT, TIMESTAMP, OUTPUT_SIZE, ENCODE,
 }
 
@@ -79,19 +82,24 @@ internal object LocalResumeFrameExtractor {
         try {
             val app = context.applicationContext
             return runInterruptible(Dispatchers.IO) {
+                val input = DataSource.Factory { ContentDataSource(app) }
+                val factory = DefaultMediaSourceFactory(app).setDataSourceFactory(input)
+                val item = MediaItem.fromUri(source)
                 val invalid = try {
-                    probeRejection(app, source)
+                    probeRejection(app, source, item, factory)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (_: TimeoutException) {
+                    ResumeFrameRejection.METADATA_TIMEOUT
+                } catch (_: ExecutionException) {
+                    ResumeFrameRejection.METADATA_RESULT
                 } catch (_: IOException) {
                     ResumeFrameRejection.PROBE_READ
                 } catch (_: RuntimeException) {
                     ResumeFrameRejection.PROBE_READ
                 }
                 if (invalid != null) return@runInterruptible reject(invalid)
-                val input = DataSource.Factory { ContentDataSource(app) }
-                val factory = DefaultMediaSourceFactory(app).setDataSourceFactory(input)
-                FrameExtractor.Builder(app, MediaItem.fromUri(source))
+                FrameExtractor.Builder(app, item)
                     .setMediaSourceFactory(factory)
                     .setSeekParameters(SeekParameters.CLOSEST_SYNC)
                     .setMediaCodecSelector(MediaCodecSelector.DEFAULT)
@@ -129,7 +137,9 @@ internal object LocalResumeFrameExtractor {
         return source.takeIf { DocumentsContract.isChildDocument(resolver, root, it) }
     }
 
-    private fun probeRejection(app: Context, source: Uri): ResumeFrameRejection? {
+    private fun probeRejection(
+        app: Context, source: Uri, item: MediaItem, factory: DefaultMediaSourceFactory,
+    ): ResumeFrameRejection? {
         val extractor = MediaExtractor()
         try {
             // Do not let the platform overload fall back to resolving a URI
@@ -147,15 +157,41 @@ internal object LocalResumeFrameExtractor {
             val video = (0 until extractor.trackCount).map { extractor.getTrackFormat(it) }
                 .filter { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }.singleOrNull()
                 ?: return ResumeFrameRejection.TRACK_LAYOUT
-            if (video.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_VIDEO_AVC ||
-                video.getInteger(MediaFormat.KEY_COLOR_TRANSFER, 0) != MediaFormat.COLOR_TRANSFER_SDR_VIDEO
-            ) return ResumeFrameRejection.FORMAT_OR_TRANSFER
+            if (video.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_VIDEO_AVC) {
+                return ResumeFrameRejection.UNSUPPORTED_VIDEO_CODEC
+            }
             if (!ResumeFramePolicy.safeShape(video.getInteger(MediaFormat.KEY_WIDTH, 0), video.getInteger(MediaFormat.KEY_HEIGHT, 0))) {
                 return ResumeFrameRejection.DIMENSIONS
             }
-            return null
+            when (video.getInteger(MediaFormat.KEY_COLOR_TRANSFER, 0)) {
+                MediaFormat.COLOR_TRANSFER_SDR_VIDEO -> return null
+                MediaFormat.COLOR_TRANSFER_HLG, MediaFormat.COLOR_TRANSFER_ST2084 -> return ResumeFrameRejection.HDR_TRANSFER
+            }
         } finally {
             extractor.release()
+        }
+        // The platform extractor may omit the transfer for valid tagged files.
+        // Use the same Media3 source configuration as the frame decoder to
+        // positively confirm SDR; absent metadata is never treated as SDR.
+        return MetadataRetriever.Builder(app, item).setMediaSourceFactory(factory).build().use { retriever ->
+            val future = retriever.retrieveTrackGroups()
+            try {
+                val groups = future.get(2000L, TimeUnit.MILLISECONDS)
+                val tracks = (0 until groups.length).flatMap { index ->
+                    val group = groups[index]
+                    (0 until group.length).map { group.getFormat(it) }
+                }.filter { it.sampleMimeType?.startsWith("video/") == true }
+                val video = tracks.singleOrNull() ?: return@use ResumeFrameRejection.TRACK_LAYOUT
+                when {
+                    video.drmInitData != null -> ResumeFrameRejection.PROTECTED
+                    video.sampleMimeType != MediaFormat.MIMETYPE_VIDEO_AVC -> ResumeFrameRejection.UNSUPPORTED_VIDEO_CODEC
+                    !ResumeFramePolicy.safeShape(video.width, video.height) -> ResumeFrameRejection.DIMENSIONS
+                    video.colorInfo?.colorTransfer != C.COLOR_TRANSFER_SDR -> ResumeFrameRejection.UNCONFIRMED_SDR
+                    else -> null
+                }
+            } finally {
+                if (!future.isDone) future.cancel(true)
+            }
         }
     }
 

@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: corroborate ambiguous native transfer metadata
+
+Exact focused Android 15 CI 48932986887 established that the tagged synthetic file was rejected at the native format/transfer gate, before decoding. Separate codec, HDR, and unconfirmed-color reasons and confirm uncertain native transfer with the pinned Media3 metadata reader on the same content-only source. Continue rejecting known HDR, DRM, unresolved color, unsupported codec and oversized media; keep unchanged positive decoded PTS/color and negative unsafe-source assertions. Metadata wait separately capped at two seconds, then at most 3.5 seconds for frame wait. No player surface or quality changes. Exact focused emulator rerun pending; no APK.
+
 ## 2026-12-12 — Batch C04: isolate the Android runtime rejection
 
 Focused Android CI 48931502580 ran 2 tests; unselected/remote denial passed, positive SDR frame returned null before color/timestamp checks. Test logcat from artifact 16598358759 shows native FileSource opened all 3,711 fixture bytes and no reported Media3 decoder errors, but does not identify which guard returned null. Tighten probe to an explicit provider FD and range (no URI fallback), expose only allowlisted reason enums to instrumentation, and re-run same assertions with exact one-shot guard. Read resulting reason before changing format or limits. Do not count this as runtime success or alter fallback. No production APK.

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a0246acaf0f62dba902f88eebd707f2ff50ec614' && github.event.head_commit.message == 'Identify Android resume frame rejection stage' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '78e6b7c994e449407f497c621b26ca0ffbae1be2' && github.event.head_commit.message == 'Confirm resume frame SDR with matching Media3 metadata' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
