@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Cold C02 run 48989697072 timed out in its fixture command after the C04 frame. Replace unsupported shell control flow with simple commands and a real SAF absence probe; exact Android/PNG pending. No release. See DEVELOPMENT_LOG.
+
 - 2026-12-12: C07 bundle/projection CI 48988628795 passed. Add actual cold cached Cinema test after removing only its synthetic SAF directory. Preserve existing C04 frame/no-file assertions. 150 source checks passed; exact Android and visual evidence pending. No release. See DEVELOPMENT_LOG.
 
 - 2026-12-12: C06 archive snapshot Android 48987889546 passed 10/10; remove guard. C07 adds typed captions+history encrypted payload and private archive projection without raw IDs/paths. Four standalone JVM cases and 150 policy checks passed; exact projection CI pending. No live restore, no APK. See DEVELOPMENT_LOG.

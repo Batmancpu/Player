@@ -30,6 +30,7 @@ import com.mangoloads.player.ui.cinema.CONTINUE_WATCHING_CAPTURED_FRAME
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.theme.PlayerTheme
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -185,9 +186,13 @@ class ResumeFrameDocumentsUiAndroidTest {
                 assertTrue(folder.matches(Regex("brr-C04-[a-z0-9-]{12}")))
                 val path = "/sdcard/${Environment.DIRECTORY_MOVIES}/$folder"
                 check(Environment.DIRECTORY_MOVIES == "Movies")
-                val removed = shellOutput("if [ -d '$path' ]; then rmdir '$path'; fi; if [ ! -d '$path' ]; then echo absent; fi")
-                assertEquals("absent", removed.trim())
-                assertTrue(runCatching { access.probe(tree) }.isFailure)
+                // UiAutomation launches an executable directly; no shell control flow or quoting.
+                shellOutput("rmdir $path")
+                assertTrue("The empty fixture directory must be absent", shellOutput("ls -d $path").isBlank())
+                val unavailable = runCatching { withTimeout(5_000L) { access.probe(tree) } }.exceptionOrNull()
+                assertTrue("The removed fixture must produce a real unavailable root",
+                    unavailable is IOException || unavailable is IllegalArgumentException)
+                Log.i("CinemaUiTest", "C02 synthetic SAF root genuinely unavailable before cold launch")
                 assertNull("Use an isolated emulator without a selected user library", access.selected())
                 coldTreeOwned = true
                 OfflineLibraryIndex.saveSuccessfulScan(app, expectedTree, scanned)

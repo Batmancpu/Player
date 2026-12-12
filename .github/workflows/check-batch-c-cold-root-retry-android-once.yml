@@ -1,14 +1,14 @@
-name: One-time Batch C Android cold catalogue verification
+name: One-time Batch C Android cold root retry
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-cold-catalogue-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-cold-root-retry-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'be34b4678ef4aab9c9b7db38eaf023221a9e4f93' && github.event.head_commit.message == 'Verify cached library UI after the selected folder becomes unavailable' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b6b3422bdc11b4ca0a51de77e258b389a8929e25' && github.event.head_commit.message == 'Use direct emulator commands for the cold catalogue fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

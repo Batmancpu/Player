@@ -1,3 +1,7 @@
+## 2026-12-12 — Repair the cold test's emulator command boundary
+
+Exact Android 15 [48989697072](https://github.com/Batmancpu/Player/actions/runs/48989697072), job 150681462702, reached the real read-only DocumentsUI result and rendered blue C04 shelf, then the C02 fixture command blocked in test stdout and the 115-second JUnit limit fired before any cold view opened. Digest-verified artifact 16623313398 contained only the opened 320×640 shelf PNG: blue rounded frame and progress, separate red Movies poster. No cold screenshot or acceptance. Android's UiAutomationConnection starts commands directly, not through a shell; replace compound if/else with simple rmdir for the validated unique synthetic empty path and an independent direct listing and real provider probe. Keep C04 evidence, cold cached-view assertion, quiet failure, cleanup and screenshot requirement. Remove completed guard and retry only existing test-only CI. 150 local source contracts passed; no APK.
+
 ## 2026-12-12 — Test the cached library screen with an unavailable SAF root
 
 C07 combined encrypted bundle and archive projection passed exact ordinary [48988628795](https://github.com/Batmancpu/Player/actions/runs/48988628795), including the JVM test step. This verifies the internal typed codec/projection, not a device restore or a public feature.
