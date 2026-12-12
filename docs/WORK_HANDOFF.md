@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C: focused Android 15 verification passed
+
+The corrected focused Android 15 CI 48902480636 on e376b22 passed all 15 OfflineLibraryAndroidTest cases. Job 150397200117 reports 15 started and finished, terminal success; test XML artifact 16583124432. Test covers transactional indexing, hidden/returning identity, row diff, selected-tree isolation and the strict manifest/backup boundary. The prior 14/15 result was solely the stale C05 permission assertion; no change to the actual manifest. Remove one-shot test dispatcher now. This is not a player UI, physical device, signing or release result. Next: C03 cache safety, C02 SAF metadata revision evidence and remaining C01/C04/C06/C07.
+
 ## 2026-12-11 — Batch C: strict manifest assertion updated for system audio
 
 The actual focused Android 15 run 48897284366 finished 15 tests, 14 passed. Its only failure was OfflineLibraryAndroidTest.kt:214, a stale two-permission assertion that still excluded C05's documented normal MODIFY_AUDIO_SETTINGS. The release whitelist and manifest already include it. Require INTERNET and that specific normal permission (plus only the optional app-owned receiver permission); keep exact rejection of every other permission and the backup assertion. No manifest, production code, signing or gate changes. Re-arm the isolated dispatcher once for the corrected test, then remove it after recording the result. No production APK or handset verdict.
