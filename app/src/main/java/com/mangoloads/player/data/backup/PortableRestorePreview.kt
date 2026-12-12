@@ -1,0 +1,76 @@
+package com.mangoloads.player.data.backup
+
+import java.io.IOException
+import java.util.UUID
+
+internal enum class PortableHistoryChange { NEW, UNCHANGED, ADVANCES, LOCAL_NEWER, CONFLICT }
+
+internal data class PortableHistoryDifference(
+    val change: PortableHistoryChange,
+    val current: PortableHistoryRecord?,
+    val incoming: PortableHistoryRecord,
+)
+
+/** Diff before any write. No destructive replace or implicit conflict resolution. */
+internal class PortableRestorePreview internal constructor(
+    val captions: CaptionBackupPreview,
+    val records: List<PortableHistoryDifference>,
+    private val currentHistory: List<PortableHistoryRecord>,
+) {
+    val mergedCount: Int get() = currentHistory.size + records.count { it.change == PortableHistoryChange.NEW }
+    val hasConflicts: Boolean get() = records.any { it.change == PortableHistoryChange.CONFLICT }
+
+    /**
+     * Produces a candidate only; not an apply operation. A caller must recheck its live snapshot
+     * before a future write, and present any unresolved conflicts rather than data loss.
+     */
+    fun mergeCandidate(includeIncomingCaptions: Boolean): PortableBackupBundle {
+        if (hasConflicts) throw IOException("Viewing history has unresolved conflicts")
+        if (mergedCount > PortableHistoryRecords.MAX_RECORDS) throw IOException("Merged history exceeds the portable limit")
+        val combined = currentHistory.associateByTo(LinkedHashMap()) { it.transferKey }
+        records.forEach {
+            if (it.change == PortableHistoryChange.NEW || it.change == PortableHistoryChange.ADVANCES) {
+                combined[it.incoming.transferKey] = it.incoming
+            }
+        }
+        return PortableBackupBundle(
+            if (includeIncomingCaptions) captions.incoming else captions.current,
+            combined.values.toList(),
+        )
+    }
+}
+
+internal fun previewPortableRestore(
+    current: PortableBackupBundle,
+    incoming: PortableBackupBundle,
+): PortableRestorePreview {
+    fun unique(records: List<PortableHistoryRecord>): Map<UUID, PortableHistoryRecord> {
+        if (records.size > PortableHistoryRecords.MAX_RECORDS) throw IOException("History exceeds the portable limit")
+        val indexed = records.associateBy { it.transferKey }
+        if (indexed.size != records.size) throw IOException("Duplicate history transfer identity")
+        return indexed
+    }
+
+    val local = unique(current.history)
+    val imported = unique(incoming.history)
+    val diffs = imported.values.map { next ->
+        val previous = local[next.transferKey]
+        val change = when {
+            previous == null -> PortableHistoryChange.NEW
+            next == previous -> PortableHistoryChange.UNCHANGED
+            advances(next, previous) -> PortableHistoryChange.ADVANCES
+            advances(previous, next) -> PortableHistoryChange.LOCAL_NEWER
+            else -> PortableHistoryChange.CONFLICT
+        }
+        PortableHistoryDifference(change, previous, next)
+    }
+    return PortableRestorePreview(CaptionBackupPreview(current.captions, incoming.captions), diffs, local.values.toList())
+}
+
+/** An advancing snapshot cannot retitle, relabel, reopen, or undo a completed observation. */
+private fun advances(next: PortableHistoryRecord, previous: PortableHistoryRecord): Boolean =
+    !previous.finalized &&
+        next.title == previous.title &&
+        next.recordedAtEpochMs == previous.recordedAtEpochMs &&
+        next.playedMs >= previous.playedMs &&
+        (!previous.naturallyCompleted || next.naturallyCompleted)
