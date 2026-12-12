@@ -24,6 +24,8 @@ internal class WatchCompletionEvidence(private val durationMs: Long) {
     val coveredMs: Long
         get() = spans.sumOf { it.end - it.start }
 
+    fun cutContinuity() { prior = null }
+
     fun observe(sample: Sample) {
         if (completed || durationMs <= 0L || sample.elapsedMs < 0L) return
         val previous = prior

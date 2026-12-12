@@ -38,4 +38,20 @@ class LocalWatchSessionTest {
         session.observe(WatchRendererSignal.Playing(renderer, true), 1_200)
         assertEquals(40L, session.finish(1_220))
     }
+
+    @Test fun onlyTheCurrentRendererCanContributeObservedCompletion() {
+        val session = LocalWatchSession(21)
+        val original = Any()
+        val current = Any()
+        session.observe(WatchRendererSignal.Attached(original, true), 0)
+        session.observe(WatchRendererSignal.Position(original, 0, 10_000, true, 1f, 0, false), 0)
+        session.observe(WatchRendererSignal.Position(original, 5_000, 10_000, true, 1f, 0, false), 5_000)
+        session.observe(WatchRendererSignal.Attached(current, true), 6_000)
+        session.observe(WatchRendererSignal.Position(original, 10_000, 10_000, false, 1f, 0, true), 10_000)
+        assertEquals(false, session.completionObserved)
+        session.observe(WatchRendererSignal.Position(current, 5_000, 10_000, true, 1f, 0, false), 11_000)
+        session.observe(WatchRendererSignal.Position(current, 10_000, 10_000, false, 1f, 0, true), 16_000)
+        assertEquals(true, session.completionObserved)
+    }
+
 }

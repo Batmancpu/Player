@@ -43,17 +43,45 @@ internal sealed interface WatchRendererSignal {
     data class Attached(override val renderer: Any, val playing: Boolean) : WatchRendererSignal
     data class Playing(override val renderer: Any, val playing: Boolean) : WatchRendererSignal
     data class Detached(override val renderer: Any) : WatchRendererSignal
+    data class Position(
+        override val renderer: Any,
+        val positionMs: Long,
+        val durationMs: Long,
+        val playing: Boolean,
+        val speed: Float,
+        val continuity: Long,
+        val naturallyEnded: Boolean,
+    ) : WatchRendererSignal
 }
 
 internal class LocalWatchSession(val ticket: Long) {
     private val clock = WatchSessionClock()
     private var renderer: Any? = null
     val isPlaying: Boolean get() = clock.isPlaying
+    private var coverage: WatchCompletionEvidence? = null
+    private var durationMs = 0L
+    val completionObserved: Boolean get() = coverage?.completed == true
+
+    private fun observePosition(signal: WatchRendererSignal.Position, nowMs: Long) {
+        if (coverage?.completed == true) return
+        if (signal.durationMs <= 0L) {
+            coverage?.cutContinuity()
+            return
+        }
+        if (durationMs != signal.durationMs) {
+            durationMs = signal.durationMs
+            coverage = WatchCompletionEvidence(durationMs)
+        }
+        coverage?.observe(WatchCompletionEvidence.Sample(
+            nowMs, signal.positionMs, signal.playing, signal.speed, signal.continuity, signal.naturallyEnded,
+        ))
+    }
 
     fun observe(signal: WatchRendererSignal, nowMs: Long) {
         when (signal) {
             is WatchRendererSignal.Attached -> {
                 renderer = signal.renderer
+                coverage?.cutContinuity()
                 clock.observe(signal.playing, nowMs)
             }
             is WatchRendererSignal.Playing -> if (renderer === signal.renderer) {
@@ -62,6 +90,10 @@ internal class LocalWatchSession(val ticket: Long) {
             is WatchRendererSignal.Detached -> if (renderer === signal.renderer) {
                 clock.observe(false, nowMs)
                 renderer = null
+                coverage?.cutContinuity()
+            }
+            is WatchRendererSignal.Position -> if (renderer === signal.renderer) {
+                observePosition(signal, nowMs)
             }
         }
     }

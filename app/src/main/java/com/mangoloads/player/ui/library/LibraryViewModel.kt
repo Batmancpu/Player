@@ -278,6 +278,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
 
     fun observeLocalWatch(ticket: Long, signal: WatchRendererSignal) {
         val watch = localWatch?.takeIf { it.ticket == ticket } ?: return
+        if (signal is WatchRendererSignal.Position && watchArchive == null) return
         val now = SystemClock.elapsedRealtime()
         val before = watch.isPlaying
         watch.observe(signal, now)

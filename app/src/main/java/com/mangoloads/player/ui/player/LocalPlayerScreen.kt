@@ -269,8 +269,18 @@ internal fun LocalPlayerScreen(
     }
     fun closePlayer() = leavePlayer(onClose)
     BackHandler { closePlayer() }
+    val watchRenderer = remember(player, lifecycle) { Any() }
+    val watchContinuity = remember(watchRenderer) { LongArray(1) }
+    fun sampleWatch(forcePaused: Boolean = false, naturalEnd: Boolean = false) {
+        val foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        archiveSignal(WatchRendererSignal.Position(
+            watchRenderer, player.currentPosition, player.duration,
+            player.isPlaying && foreground && !forcePaused,
+            player.playbackParameters.speed, watchContinuity[0],
+            naturalEnd && foreground,
+        ))
+    }
     DisposableEffect(player, lifecycle) {
-        val watchRenderer = Any()
         fun watchPlaying(value: Boolean) = archiveSignal(WatchRendererSignal.Playing(
             watchRenderer, value && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
         ))
@@ -282,6 +292,7 @@ internal fun LocalPlayerScreen(
                 player.playWhenReady = savedPlayIntent
                 watchPlaying(player.isPlaying)
             } else if (event == Lifecycle.Event.ON_PAUSE) {
+                sampleWatch(forcePaused = true)
                 watchPlaying(false)
                 releaseBoost()
                 savedPlayIntent = player.playWhenReady
@@ -318,8 +329,22 @@ internal fun LocalPlayerScreen(
                 playingChanged(value)
                 watchPlaying(value)
             }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
+            ) {
+                watchContinuity[0]++
+            }
             override fun onEvents(player: Player, events: Player.Events) {
                 transport.snapshot()?.let { transportState = it }
+                val jumped = events.contains(Player.EVENT_POSITION_DISCONTINUITY) ||
+                    events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) watchContinuity[0]++
+                val playbackChanged = events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                if (jumped || playbackChanged || events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
+                    events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)
+                ) {
+                    sampleWatch(naturalEnd = !jumped && playbackChanged && player.playbackState == Player.STATE_ENDED)
+                }
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 videoSize = size
@@ -352,6 +377,7 @@ internal fun LocalPlayerScreen(
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             player.playWhenReady = savedPlayIntent
+            sampleWatch()
         }
         onDispose {
             archiveSignal(WatchRendererSignal.Detached(watchRenderer))
@@ -379,10 +405,11 @@ internal fun LocalPlayerScreen(
             if (livePatches.view?.videoFrameAvailable != true) liveGlassFailed = true
         }
     }
-    LaunchedEffect(player) {
+    LaunchedEffect(player, lifecycle) {
         while (true) {
             delay(5_000)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                if (player.isPlaying) sampleWatch()
                 saveCurrentCheckpoint()
             }
         }
