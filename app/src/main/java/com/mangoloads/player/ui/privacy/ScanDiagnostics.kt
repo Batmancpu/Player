@@ -26,8 +26,9 @@ internal class ScanDiagnostics {
         androidApi: Int,
         playback: PlaybackDiagnostic? = null,
         device: DeviceRuntimeDiagnostic? = null,
+        cache: GeneratedCacheDiagnostic? = null,
     ): String = buildString {
-        appendLine("brrPlayer diagnostic report v${if (device == null) 1 else 2}")
+        appendLine("brrPlayer diagnostic report v${if (device == null && cache == null) 1 else 2}")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
         appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
         appendLine("Recent library scans (oldest first):")
@@ -40,6 +41,8 @@ internal class ScanDiagnostics {
             appendLine("  ${event.mode.name}: ${event.outcome.name}; ${event.elapsedMs.coerceAtLeast(0)} ms; visible entries: $visible")
         }
         device?.appendTo(this)
+        if (cache != null) cache.appendTo(this)
+        else if (device != null) appendLine("Observed selected-library generated cache: unavailable")
         playback?.appendTo(this)
     }
 

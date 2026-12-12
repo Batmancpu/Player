@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,6 +40,7 @@ import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
 import com.mangoloads.player.ui.privacy.ScanDiagnostics
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
+import com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -785,10 +787,15 @@ internal fun LocalPlayerScreen(
                                                 ),
                                             )
                                             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduceMotion)
-                                            copyDiagnosticReport(context, scanDiagnostics.report(
-                                                BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot, device,
-                                            ))
                                             chromeInteractionEpoch++
+                                            scope.launch {
+                                                val cache = withTimeoutOrNull(900L) {
+                                                    captureGeneratedCacheDiagnostic(context, target.tree)
+                                                }
+                                                copyDiagnosticReport(context, scanDiagnostics.report(
+                                                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot, device, cache,
+                                                ))
+                                            }
                                         },
                                     )
                                 }

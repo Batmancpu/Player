@@ -497,6 +497,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                 access.saveSelected(tree, folder)
                 val nativeMatches = readSelectedManualMatchSuggestions(app, tree)
                 assertEquals(listOf(savedSuggestion), nativeMatches.map { it.identity })
+                val generatedKey = "file:synthetic-measured-record"
+                val generatedValue = """{"manual":false,"id":"tt9876543","title":"Synthetic only"}"""
+                val metadataPrefs = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
+                assertTrue(metadataPrefs.edit().putString(generatedKey, generatedValue).commit())
+                val beforeDiagnostics = metadataPrefs.all.toMap()
+                val cache = checkNotNull(com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic(app, tree))
+                assertEquals("Copy diagnostics is read-only", beforeDiagnostics, metadataPrefs.all)
+                assertEquals(GeneratedCacheUsage(1, generatedValue.encodeToByteArray().size.toLong()), cache.titleMetadata)
+                val cacheReport = buildString { cache.appendTo(this) }
+                assertTrue(cacheReport.contains("Title metadata: 1 records;"))
+                assertFalse(cacheReport.contains(generatedKey))
+                assertFalse(cacheReport.contains(generatedValue))
+                assertFalse(cacheReport.contains(tree))
                 assertTrue(runCatching { readSelectedManualMatchSuggestions(app, "unselected") }.exceptionOrNull() is IOException)
                 saveListing(app, tree, series, resolvedManual, requireCurrentSelection = true) { savedResponse() }
             } finally {
@@ -504,6 +517,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (access.selected() == tree) access.clearSelected()
                 }
             }
+            assertNull(com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic(app, tree))
             assertTrue(runCatching { readSelectedManualMatchSuggestions(app, tree) }.exceptionOrNull() is IOException)
             assertTrue(runCatching {
                 saveListing(app, tree, series, resolvedManual, requireCurrentSelection = true) {

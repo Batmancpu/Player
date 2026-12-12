@@ -191,6 +191,27 @@ internal suspend fun generatedTitleMetadataUsage(context: Context, tree: String)
         }
     }
 
+/** Copy diagnostics must never initialize or prune the generated cache ledger. */
+internal suspend fun observeGeneratedTitleMetadataUsage(context: Context, tree: String): GeneratedCacheUsage? =
+    withContext(Dispatchers.IO) {
+        val current = currentCoroutineContext()
+        val rows = preferences(context, tree).all
+        if (rows.size > 8_192) return@withContext null
+        var records = 0
+        var total = 0L
+        for ((key, value) in rows) {
+            current.ensureActive()
+            if (value !is String || !(isTitleKey(key) || key.startsWith("local-sidecar:"))) continue
+            if (value.length.toLong() > GeneratedMetadataBudget.MAX_RECORD_BYTES) return@withContext null
+            if (!isGeneratedMetadataPayload(key, value)) continue
+            val size = metadataBytes(value)
+            if (size > GeneratedMetadataBudget.MAX_RECORD_BYTES) return@withContext null
+            records++
+            total += size
+        }
+        GeneratedCacheUsage(records, total)
+    }
+
 private fun pruneGeneratedPayloads(prefs: SharedPreferences, state: GeneratedMetadataBudget) {
     val evicted = state.trim()
     if (evicted.isEmpty()) return

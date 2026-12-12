@@ -99,6 +99,8 @@ import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
+import com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -162,6 +164,7 @@ internal fun Cinema(
     onPlaybackOrigin: (String, PlaybackLaunchOrigin?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
+    val reportScope = rememberCoroutineScope()
     val folderState by model.folder.collectAsState()
     val library by model.session.state.collectAsState()
     val playback by model.playback.collectAsState()
@@ -240,9 +243,12 @@ internal fun Cinema(
         onRestore = model::restoreTitle,
         onCopyDiagnostics = { reduced ->
             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduced)
-            copyDiagnosticReport(context, model.session.scanDiagnostics.report(
-                BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device,
-            ))
+            reportScope.launch {
+                val cache = withTimeoutOrNull(900L) { captureGeneratedCacheDiagnostic(context, folder.tree) }
+                copyDiagnosticReport(context, model.session.scanDiagnostics.report(
+                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device, cache = cache,
+                ))
+            }
         },
     )
 }

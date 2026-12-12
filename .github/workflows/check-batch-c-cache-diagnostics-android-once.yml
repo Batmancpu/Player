@@ -1,14 +1,14 @@
-name: One-time Batch C Android decoder diagnostics verification
+name: One-time Batch C Android cache diagnostics verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-decoder-diagnostics-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-cache-diagnostics-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '57f83f0072536f22ffbb9e8b569cd86a8f99dd30' && github.event.head_commit.message == 'Report observed Media3 facts when copying playback diagnostics' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '90b39cfb69e4ba0e6a0ed46d68a4d8ce390e76d8' && github.event.head_commit.message == 'Copy read-only selected library cache diagnostics' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.privacy.PlaybackMediaRuntimeDiagnosticAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'
