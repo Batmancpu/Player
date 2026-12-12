@@ -1,0 +1,68 @@
+package com.mangoloads.player.ui.player
+
+/**
+ * Completion evidence for one verified movie or episode edition. This is media coverage,
+ * not watch time. A rewind can replay wall time without increasing unique coverage.
+ * The caller must increment continuity before any player position discontinuity.
+ */
+internal class WatchCompletionEvidence(private val durationMs: Long) {
+    data class Sample(
+        val elapsedMs: Long,
+        val positionMs: Long,
+        val isPlaying: Boolean,
+        val speed: Float,
+        val continuity: Long,
+        val naturallyEnded: Boolean = false,
+    )
+
+    private data class Span(val start: Long, val end: Long)
+    private val spans = ArrayList<Span>()
+    private var prior: Sample? = null
+    var completed: Boolean = false
+        private set
+
+    val coveredMs: Long
+        get() = spans.sumOf { it.end - it.start }
+
+    fun observe(sample: Sample) {
+        if (completed || durationMs <= 0L || sample.elapsedMs < 0L) return
+        val previous = prior
+        if (previous != null && sample.elapsedMs < previous.elapsedMs) return
+        if (sample.positionMs !in 0L..durationMs || !sample.speed.isFinite() || sample.speed !in .25f..4f) {
+            prior = null
+            return
+        }
+        prior = sample
+        if (previous == null || !previous.isPlaying || previous.continuity != sample.continuity) return
+        // Speed changes break the interval instead of inferring approximate coverage.
+        if (previous.speed != sample.speed) return
+        val interval = sample.elapsedMs - previous.elapsedMs
+        val advance = sample.positionMs - previous.positionMs
+        if (interval !in 1L..10_000L || advance <= 0L ||
+            advance > interval * previous.speed.toDouble() + 250.0
+        ) return
+        if (!addSpan(previous.positionMs, sample.positionMs)) return
+        val endTolerance = minOf(500L, durationMs / 100L)
+        if (sample.naturallyEnded && !sample.isPlaying && sample.positionMs >= durationMs - endTolerance &&
+            coveredMs >= durationMs - durationMs / 10L
+        ) completed = true
+    }
+
+    private fun addSpan(start: Long, end: Long): Boolean {
+        var index = 0
+        while (index < spans.size && spans[index].end < start) index++
+        var mergedStart = start
+        var mergedEnd = end
+        var after = index
+        while (after < spans.size && spans[after].start <= mergedEnd) {
+            mergedStart = minOf(mergedStart, spans[after].start)
+            mergedEnd = maxOf(mergedEnd, spans[after].end)
+            after++
+        }
+        // Saturation can undercount fragmented viewing; never merge through unobserved gaps.
+        if (index == after && spans.size >= 128) return false
+        spans.subList(index, after).clear()
+        spans.add(index, Span(mergedStart, mergedEnd))
+        return true
+    }
+}
