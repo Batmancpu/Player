@@ -1,6 +1,6 @@
 ## 2026-12-12 — Backup restore test stopped before the picker
 
-[Android 15 run 49003127013](https://github.com/Batmancpu/Player/actions/runs/49003127013) passed export contrast and startup, but the fixed swipe helper did not bring “Preview a restore” into the viewport. The opened diagnostic ended at the Settings export row. Use the list's accessibility scroll action and a visible clickable row (with bounded swipe fallback); retain actual DocumentsUI, passphrase, opt-in, readback, and verify no added persistent grant. Exact rerun pending; unsigned runner-only workflow not dispatched for this failure.
+[Android 15 run 49003127013](https://github.com/Batmancpu/Player/actions/runs/49003127013) passed export contrast and startup, but the fixed swipe helper did not bring “Preview a restore” into the viewport. The opened diagnostic ended at the Settings export row. Use the list's accessibility scroll action and a visible clickable row (with bounded swipe fallback); retain actual DocumentsUI, passphrase, opt-in, readback, and verify no added persistent grant. Exact rerun pending; unsigned runner-only workflow not dispatched for this failure. Follow-up: [exact Android retry 49004552390](https://github.com/Batmancpu/Player/actions/runs/49004552390) passed 3/3; digest XML/PNG artifact 16629414244 was inspected and confirms actual restore and readable export.
 
 ## 2026-12-12 — Encrypted backup export succeeded but the first-run notice was hard to read
 

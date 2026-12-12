@@ -2,6 +2,8 @@ package com.mangoloads.player.ui.player
 
 import android.app.Application
 import com.mangoloads.player.ui.library.WatchMatchEvidence
+import com.mangoloads.player.ui.library.WatchPublicIdentity
+import com.mangoloads.player.ui.library.WatchPublicMatch
 import com.mangoloads.player.ui.library.revisionBoundMovieWatchMetadata
 import android.net.Uri
 import android.os.SystemClock
@@ -385,6 +387,38 @@ class WatchSessionArchiveAndroidTest {
         } finally {
             file(first).delete()
             file(second).delete()
+        }
+        Unit
+    }
+
+    @Test(timeout = 15_000)
+    fun encryptedEpisodeRetainsFirstIdentityAndDoesNotInventAnObservationDate() = runBlocking {
+        val fixture = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("synthetic-tree", "synthetic-ep", 51, 27))
+        val title = checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 4))
+        val correct = WatchPublicMatch(title, WatchMatchEvidence.USER_CONFIRMED)
+        val alternate = WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 5)),
+            WatchMatchEvidence.CACHED_CATALOGUE_MATCH,
+        )
+        val initial = WatchArchiveCheckpoint(3_500L, false, edition, episode = correct)
+        try {
+            assertEquals(initial, WatchSessionArchive.checkpoint(app, fixture, initial))
+            val first = file(fixture).readBytes()
+            assertEquals(0x42525736, java.nio.ByteBuffer.wrap(first).int)
+            assertFalse(first.decodeToString().contains("tt1234567"))
+            assertEquals(initial, WatchSessionArchive.load(app, fixture))
+            val update = initial.copy(playedMs = 4_100L, episode = alternate, recordedAtEpochMs = 1_800_000_000_000L)
+            val expected = initial.copy(playedMs = 4_100L)
+            assertEquals(expected, WatchSessionArchive.checkpoint(app, fixture, update))
+            assertEquals(expected, WatchSessionArchive.load(app, fixture))
+            val projected = com.mangoloads.player.data.backup.projectPortableHistory(
+                listOf(WatchArchiveEntry(fixture, expected)),
+            ).single()
+            assertEquals(title, projected.title)
+            assertNull(projected.recordedAtEpochMs)
+        } finally {
+            file(fixture).delete()
         }
         Unit
     }
