@@ -290,6 +290,28 @@ class OfflineLibraryAndroidTest {
         check(syntheticListingPreferences(tree).edit().clear().commit())
     }
 
+    @Test fun nfoRevisionUsesOnlyKnownScopedBytesAndSkipsAnUnchangedRead() {
+        val valid = requireNotNull(nfoRevision("tree", "parent", "document", 12L, 35L))
+        assertFalse(valid == nfoRevision("other", "parent", "document", 12L, 35L))
+        assertFalse(valid == nfoRevision("tree", "other", "document", 12L, 35L))
+        assertFalse(valid == nfoRevision("tree", "parent", "other", 12L, 35L))
+        assertFalse(valid == nfoRevision("tree", "parent", "document", 13L, 35L))
+        val changed = requireNotNull(nfoRevision("tree", "parent", "document", 12L, 36L))
+        assertFalse(valid == changed)
+        assertEquals(null, nfoRevision("tree", "parent", "document", null, 35L))
+        assertEquals(null, nfoRevision("tree", "parent", "document", 12L, 0L))
+        var opens = 0
+        val read = { opens++; org.json.JSONObject().put("summary", "Local fixture") }
+        assertTrue(readNfoRevision(valid, null, read) is NfoLookup.Parsed)
+        assertEquals(NfoLookup.Unchanged, readNfoRevision(valid, valid, read))
+        assertEquals(1, opens)
+        assertTrue(readNfoRevision(changed, valid, read) is NfoLookup.Parsed)
+        val unknown = readNfoRevision(null, null, read) as NfoLookup.Parsed
+        assertEquals(null, unknown.revision)
+        assertEquals(3, opens)
+        assertThrows(IOException::class.java) { readNfoRevision(changed, valid) { null } }
+    }
+
     @Test fun metadataCacheCleanupPreservesManualAndLegacyRowsAndOtherTrees() = runBlocking {
         val tree = a.toString()
         val secondTree = b.toString()

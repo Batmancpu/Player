@@ -376,6 +376,8 @@ internal fun automaticMatch(title: LocalTitle, matches: List<ListingMatch>): Lis
     return exact.singleOrNull { it.year.take(4) == title.year.toString() }
 }
 
+private const val NfoCacheRevision = "nfoRevisionV1"
+
 private fun sidecarKey(title: LocalTitle) = "local-sidecar:${title.key}"
 
 internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
@@ -385,14 +387,24 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
         for (title in titles) {
             currentCoroutineContext().ensureActive()
             try {
-                val sidecar = source.findTitleSidecar(title)
+                val key = sidecarKey(title)
+                val stored = prefs.getString(key, null)
+                val cachedRevision = stored?.let { runCatching { JSONObject(it).optString(NfoCacheRevision) }.getOrNull() }
+                val result = source.findTitleSidecar(title, cachedRevision)
+                if (result == NfoLookup.Unchanged) continue
+                val sidecar = (result as? NfoLookup.Parsed)?.let {
+                    it.fields.put(NfoCacheRevision, it.revision)
+                }
                 sidecar?.optString("premiered")?.takeIf(String::isNotBlank)?.let { sidecar.put("released", it) }
                 if (sidecar != null && !sidecar.has("released") && sidecar.has("year")) {
                     sidecar.put("released", sidecar.optString("year"))
                 }
-                val key = sidecarKey(title)
                 val json = sidecar?.toString()
-                if (prefs.getString(key, null) != json) prefs.edit().putString(key, json).apply()
+                val work = currentCoroutineContext()
+                synchronized(prefs) {
+                    work.ensureActive()
+                    if (stored != json && prefs.getString(key, null) == stored) prefs.edit().putString(key, json).apply()
+                }
             } catch (_: java.io.IOException) {
                 // Keep previously read local fields if their directory could not be read.
             } catch (_: SecurityException) {

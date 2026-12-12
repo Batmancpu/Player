@@ -7,8 +7,41 @@ import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.io.IOException
+import java.security.MessageDigest
 
 internal const val MAX_TITLE_SIDECAR_BYTES = 64 * 1024
+
+internal sealed interface NfoLookup {
+    data object Absent : NfoLookup
+    data object Unchanged : NfoLookup
+    data class Parsed(val fields: JSONObject, val revision: String?) : NfoLookup
+}
+
+internal fun nfoRevision(
+    tree: String,
+    parent: String,
+    document: String,
+    sizeBytes: Long?,
+    modifiedAtMs: Long?,
+): String? {
+    if (sizeBytes == null || sizeBytes < 0L || modifiedAtMs == null || modifiedAtMs <= 0L) return null
+    val identity = listOf("brr.nfo.v1", tree, parent, document, sizeBytes.toString(), modifiedAtMs.toString())
+        .joinToString("") { "${it.length}:$it" }
+    return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+/** Caller has verified read grant, full directory listing and child ancestry. */
+internal fun readNfoRevision(
+    revision: String?,
+    cachedRevision: String?,
+    read: () -> JSONObject?,
+): NfoLookup {
+    if (revision != null && revision == cachedRevision) return NfoLookup.Unchanged
+    val fields = read() ?: throw IOException("Local sidecar could not be read")
+    return NfoLookup.Parsed(fields, revision)
+}
 
 /** Read-only Kodi NFO subset. All text is local and only validated IMDb IDs can affect lookup. */
 internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JSONObject? = runCatching {

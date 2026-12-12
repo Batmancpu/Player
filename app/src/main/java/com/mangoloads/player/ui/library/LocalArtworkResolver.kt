@@ -153,15 +153,15 @@ internal class LocalArtworkResolver private constructor(
         }.getOrNull()
     }
 
-    suspend fun findTitleSidecar(title: LocalTitle): org.json.JSONObject? = withContext(Dispatchers.IO) {
-        findTitleSidecarOnWorker(title)
+    suspend fun findTitleSidecar(title: LocalTitle, cachedRevision: String?): NfoLookup = withContext(Dispatchers.IO) {
+        findTitleSidecarOnWorker(title, cachedRevision)
     }
 
-    private suspend fun findTitleSidecarOnWorker(title: LocalTitle): org.json.JSONObject? {
+    private suspend fun findTitleSidecarOnWorker(title: LocalTitle, cachedRevision: String?): NfoLookup {
         if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
             throw SecurityException("Local artwork folder read access is unavailable")
         }
-        val video = title.files.firstOrNull() ?: return null
+        val video = title.files.firstOrNull() ?: return NfoLookup.Absent
         val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
         if (!isGrantedParent(parentId)) throw IOException("Local artwork parent is unavailable")
         val children = siblings(parentId)
@@ -170,20 +170,22 @@ internal class LocalArtworkResolver private constructor(
             val videos = children.filter { LocalMediaFileTypes.extensionOf(it.displayName) in LocalMediaFileTypes.videoExtensions }
             if (videos.isEmpty() || videos.any {
                 (MediaNameParser.parse(it.displayName) as? ParsedMediaName.Episode)?.series?.equals(title.title, true) != true
-            }) return null
+            }) return NfoLookup.Absent
             "tvshow.nfo"
         } else {
             video.displayName.substringBeforeLast('.') + ".nfo"
         }
         val matches = children.filter { it.displayName.equals(expectedName, true) }
-        if (matches.isEmpty()) return null
+        if (matches.isEmpty()) return NfoLookup.Absent
         val candidate = matches.singleOrNull() ?: throw IOException("Local sidecar match is ambiguous")
         if ((candidate.sizeBytes ?: 0) > MAX_TITLE_SIDECAR_BYTES) throw IOException("Local sidecar exceeds size limit")
         val child = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
         if (!isChild(parentUri, child) || !isChild(rootUri, child)) throw IOException("Local sidecar access could not be verified")
-        return resolver.openInputStream(child)?.use { readLocalTitleSidecar(it, if (title.isSeries) "tvshow" else "movie") }
-            ?: throw IOException("Local sidecar could not be read")
+        val revision = nfoRevision(treeUri.toString(), parentId, candidate.documentId, candidate.sizeBytes, candidate.modifiedAtEpochMs)
+        return readNfoRevision(revision, cachedRevision) {
+            resolver.openInputStream(child)?.use { readLocalTitleSidecar(it, if (title.isSeries) "tvshow" else "movie") }
+        }
     }
 
     suspend fun find(title: LocalTitle): Uri? {
@@ -337,8 +339,10 @@ internal class LocalArtworkResolver private constructor(
                 val name = cursor.getString(nameColumn)?.takeIf(String::isNotBlank) ?: continue
                 val mime = cursor.getString(mimeColumn)?.takeIf(String::isNotBlank) ?: continue
                 if (!name.startsWith(".") && mime != DocumentsContract.Document.MIME_TYPE_DIR) {
-                    val size = if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) cursor.getLong(sizeColumn).takeIf { it >= 0L } else null
-                    val modified = if (modifiedColumn >= 0 && !cursor.isNull(modifiedColumn)) cursor.getLong(modifiedColumn).takeIf { it >= 0L } else null
+                    fun observedLong(column: Int): Long? =
+                        if (column >= 0 && cursor.getType(column) == Cursor.FIELD_TYPE_INTEGER) cursor.getLong(column) else null
+                    val size = observedLong(sizeColumn)?.takeIf { it >= 0L }
+                    val modified = observedLong(modifiedColumn)?.takeIf { it > 0L }
                     found += LocalArtworkCandidate(id, name, mime, size, modified)
                 }
             }
