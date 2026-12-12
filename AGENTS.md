@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Add C07 read-only Android single-document caption preview; authenticate and validate before reading the live allowlisted snapshot. Two standalone JVM cases and 150 source checks passed. Actual Android picker/apply still pending; no release. See DEVELOPMENT_LOG.
+
 - 2026-12-12: C07 caption codec ordinary CI 48980959048 passed. C06 now binds Replay artwork to the title's verified public IMDb ID. Keep legacy authenticated history and drop only mismatched artwork. Eight standalone JVM checks passed, exact CI pending. No APK; see DEVELOPMENT_LOG.
 
 - 2026-12-12: C07 password envelope passed Android 48979822189, including independent UTF-8 fixture and native round trip. Remove guard. Add strict reversible caption section with three JVM cases passing; exact CI pending. No live restore or release. See DEVELOPMENT_LOG.

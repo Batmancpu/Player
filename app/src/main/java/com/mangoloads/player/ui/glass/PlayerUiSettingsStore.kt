@@ -2,6 +2,8 @@ package com.mangoloads.player.ui.glass
 
 import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
+import com.mangoloads.player.data.backup.PortableCaptions
+import com.mangoloads.player.data.backup.PortableCaptionStyle
 
 /** Local visual preferences only; these are not metadata or media-library settings. */
 internal class PlayerUiSettingsStore(context: Context) {
@@ -61,6 +63,17 @@ internal class PlayerUiSettingsStore(context: Context) {
 
     fun setCaptionDelayMs(delayMs: Int) {
         preferences.edit().putInt(CAPTION_DELAY_MS_KEY, CaptionPreferenceBounds.normalizeDelayMs(delayMs)).apply()
+    }
+
+    /** Read a coherent snapshot without exporting any raw preference keys or unrelated values. */
+    fun portableCaptionSnapshot(): PortableCaptions? {
+        val snapshot = preferences.all
+        val styleValue = snapshot["caption_style"] ?: "System"
+        val style = (styleValue as? String)?.let(PortableCaptionStyle::fromSetting) ?: return null
+        val size = (snapshot[CAPTION_TEXT_SIZE_KEY] ?: DEFAULT_CAPTION_TEXT_SIZE) as? Float ?: return null
+        val padding = (snapshot[CAPTION_BOTTOM_PADDING_KEY] ?: DEFAULT_CAPTION_BOTTOM_PADDING) as? Float ?: return null
+        val delay = (snapshot[CAPTION_DELAY_MS_KEY] ?: DEFAULT_CAPTION_DELAY_MS) as? Int ?: return null
+        return runCatching { PortableCaptions(size, padding, delay, style) }.getOrNull()
     }
 
     internal companion object {
