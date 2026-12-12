@@ -23,7 +23,10 @@ class ResumeFrameAndroidTest {
             }
             SyntheticSafProvider.playbackFile = file
             val local = Uri.parse("content://com.mangoloads.player.synthetic/video")
-            val frame = checkNotNull(LocalResumeFrameExtractor.decodeGrantedContent(app, local, 2_725L))
+            var rejection: ResumeFrameRejection? = null
+            val frame = checkNotNull(LocalResumeFrameExtractor.decodeGrantedContent(app, local, 2_725L) { rejection = it }) {
+                "Synthetic SDR frame unavailable: $rejection"
+            }
             assertTrue("Timestamp must describe a decoded frame", frame.presentationTimeMs in 2_000L..3_500L)
             assertNotEquals(2_725L, frame.presentationTimeMs)
             val bitmap = checkNotNull(BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size))

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c201f91c3e69ae01c512dfd551a3cfd570954467' && github.event.head_commit.message == 'Verify observed resume frames on Android 15' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a0246acaf0f62dba902f88eebd707f2ff50ec614' && github.event.head_commit.message == 'Identify Android resume frame rejection stage' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

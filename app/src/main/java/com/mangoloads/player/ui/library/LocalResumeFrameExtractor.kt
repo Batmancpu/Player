@@ -15,6 +15,9 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.inspector.frame.FrameExtractor
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +26,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 
 internal data class ObservedResumeFrame(val presentationTimeMs: Long, val jpeg: ByteArray)
+
+/** A bounded, non-identifying explanation; never contains a URI or raw exception. */
+internal enum class ResumeFrameRejection {
+    INVALID_OR_BUSY, PROBE_READ, PROTECTED, TRACK_LAYOUT, FORMAT_OR_TRANSFER, DIMENSIONS,
+    DECODER_SETUP, DECODER_RESULT, DECODER_TIMEOUT, TIMESTAMP, OUTPUT_SIZE, ENCODE,
+}
 
 internal object ResumeFramePolicy {
     fun safeShape(width: Int, height: Int): Boolean =
@@ -57,12 +66,29 @@ internal object LocalResumeFrameExtractor {
     }
 
     /** Decoder boundary for a content URI already authorized by the caller and Android. */
-    internal suspend fun decodeGrantedContent(context: Context, source: Uri, positionMs: Long): ObservedResumeFrame? {
-        if (positionMs <= 0L || source.scheme != "content" || !gate.tryLock()) return null
+    internal suspend fun decodeGrantedContent(
+        context: Context, source: Uri, positionMs: Long, onRejected: (ResumeFrameRejection) -> Unit = {},
+    ): ObservedResumeFrame? {
+        fun reject(reason: ResumeFrameRejection): ObservedResumeFrame? {
+            onRejected(reason)
+            return null
+        }
+        if (positionMs <= 0L || source.scheme != "content" || !gate.tryLock()) {
+            return reject(ResumeFrameRejection.INVALID_OR_BUSY)
+        }
         try {
             val app = context.applicationContext
             return runInterruptible(Dispatchers.IO) {
-                if (!eligible(app, source)) return@runInterruptible null
+                val invalid = try {
+                    probeRejection(app, source)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: IOException) {
+                    ResumeFrameRejection.PROBE_READ
+                } catch (_: RuntimeException) {
+                    ResumeFrameRejection.PROBE_READ
+                }
+                if (invalid != null) return@runInterruptible reject(invalid)
                 val input = DataSource.Factory { ContentDataSource(app) }
                 val factory = DefaultMediaSourceFactory(app).setDataSourceFactory(input)
                 FrameExtractor.Builder(app, MediaItem.fromUri(source))
@@ -73,7 +99,11 @@ internal object LocalResumeFrameExtractor {
                     .build().use { extractor ->
                         val future = extractor.getFrame(positionMs)
                         try {
-                            encode(future.get(3500L, TimeUnit.MILLISECONDS), positionMs)
+                            encode(future.get(3500L, TimeUnit.MILLISECONDS), positionMs, onRejected)
+                        } catch (_: TimeoutException) {
+                            reject(ResumeFrameRejection.DECODER_TIMEOUT)
+                        } catch (_: ExecutionException) {
+                            reject(ResumeFrameRejection.DECODER_RESULT)
                         } finally {
                             if (!future.isDone) future.cancel(true)
                         }
@@ -82,7 +112,7 @@ internal object LocalResumeFrameExtractor {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            return null // Retain existing artwork on unsupported or inaccessible sources.
+            return reject(ResumeFrameRejection.DECODER_SETUP)
         } finally {
             gate.unlock()
         }
@@ -99,29 +129,54 @@ internal object LocalResumeFrameExtractor {
         return source.takeIf { DocumentsContract.isChildDocument(resolver, root, it) }
     }
 
-    private fun eligible(app: Context, source: Uri): Boolean {
+    private fun probeRejection(app: Context, source: Uri): ResumeFrameRejection? {
         val extractor = MediaExtractor()
         try {
-            extractor.setDataSource(app, source, emptyMap())
-            if (extractor.drmInitData != null || !extractor.psshInfo.isNullOrEmpty()) return false
+            // Do not let the platform overload fall back to resolving a URI
+            // after provider failure. Open this exact local FD in read mode.
+            val descriptor = app.contentResolver.openAssetFileDescriptor(source, "r")
+                ?: return ResumeFrameRejection.PROBE_READ
+            descriptor.use {
+                val length = it.length.takeIf { length -> length > 0L }
+                    ?: it.parcelFileDescriptor.statSize.takeIf { size -> size > it.startOffset }?.minus(it.startOffset)
+                if (length != null) extractor.setDataSource(it.fileDescriptor, it.startOffset, length)
+                else if (it.startOffset == 0L) extractor.setDataSource(it.fileDescriptor)
+                else return ResumeFrameRejection.PROBE_READ
+            }
+            if (extractor.drmInitData != null || !extractor.psshInfo.isNullOrEmpty()) return ResumeFrameRejection.PROTECTED
             val video = (0 until extractor.trackCount).map { extractor.getTrackFormat(it) }
-                .filter { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }.singleOrNull() ?: return false
-            return video.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_AVC &&
-                video.getInteger(MediaFormat.KEY_COLOR_TRANSFER, 0) == MediaFormat.COLOR_TRANSFER_SDR_VIDEO &&
-                ResumeFramePolicy.safeShape(video.getInteger(MediaFormat.KEY_WIDTH, 0), video.getInteger(MediaFormat.KEY_HEIGHT, 0))
+                .filter { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }.singleOrNull()
+                ?: return ResumeFrameRejection.TRACK_LAYOUT
+            if (video.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_VIDEO_AVC ||
+                video.getInteger(MediaFormat.KEY_COLOR_TRANSFER, 0) != MediaFormat.COLOR_TRANSFER_SDR_VIDEO
+            ) return ResumeFrameRejection.FORMAT_OR_TRANSFER
+            if (!ResumeFramePolicy.safeShape(video.getInteger(MediaFormat.KEY_WIDTH, 0), video.getInteger(MediaFormat.KEY_HEIGHT, 0))) {
+                return ResumeFrameRejection.DIMENSIONS
+            }
+            return null
         } finally {
             extractor.release()
         }
     }
 
-    private fun encode(frame: FrameExtractor.Frame, requestedMs: Long): ObservedResumeFrame? {
+    private fun encode(
+        frame: FrameExtractor.Frame, requestedMs: Long, onRejected: (ResumeFrameRejection) -> Unit,
+    ): ObservedResumeFrame? {
         val bitmap = frame.bitmap
         try {
-            if (!ResumeFramePolicy.acceptsObservedTime(requestedMs, frame.presentationTimeMs) ||
-                bitmap.height > HEIGHT || bitmap.width > 3 * HEIGHT
-            ) return null
+            if (!ResumeFramePolicy.acceptsObservedTime(requestedMs, frame.presentationTimeMs)) {
+                onRejected(ResumeFrameRejection.TIMESTAMP)
+                return null
+            }
+            if (bitmap.height > HEIGHT || bitmap.width > 3 * HEIGHT) {
+                onRejected(ResumeFrameRejection.OUTPUT_SIZE)
+                return null
+            }
             val output = ByteArrayOutputStream()
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 83, output) || output.size() !in 1..256 * 1024) return null
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 83, output) || output.size() !in 1..256 * 1024) {
+                onRejected(ResumeFrameRejection.ENCODE)
+                return null
+            }
             return ObservedResumeFrame(frame.presentationTimeMs, output.toByteArray())
         } finally {
             bitmap.recycle()

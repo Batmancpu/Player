@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: isolate the Android runtime rejection
+
+Focused Android CI 48931502580 ran 2 tests; unselected/remote denial passed, positive SDR frame returned null before color/timestamp checks. Test logcat from artifact 16598358759 shows native FileSource opened all 3,711 fixture bytes and no reported Media3 decoder errors, but does not identify which guard returned null. Tighten probe to an explicit provider FD and range (no URI fallback), expose only allowlisted reason enums to instrumentation, and re-run same assertions with exact one-shot guard. Read resulting reason before changing format or limits. Do not count this as runtime success or alter fallback. No production APK.
+
 ## 2026-12-12 — Batch C04: real Android decode verification
 
 C04 now has a focused Android test using a purpose-built BT.709 H.264 synthetic video with visible red-to-blue timing. Instrumentation verifies JPEG color, actual nearby rather than copied request timestamp, and rejection of unselected and remote inputs. Positive decode exercises the Android content decoder through the test provider; a positive physical DocumentsUI grant and shelf/restart behavior are separate. Exact extractor CI 48930191520 passed JVM/Room. Queue a guarded one-shot existing test-only workflow after exact green push, then remove it. No production publication.
