@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: Android 15 49026640484 passed real player clipboard and all control regressions. Four screenshots inspected, including masked OS preview. Prepare real C05 stream/brightness/key verification and exact private unsigned runner-only check after it. 150 source checks passed. No APK published.
+
 - 2026-12-12: Prior test retry screenshot showed More still open, correctly suspending auto-hide. Verify Copy there, explicitly dismiss More, verify active playback, and keep Next episode last. No product change or APK.
 
 - 2026-12-12: Actual Android player retry: the fixture selected Next episode and correctly paused playback before testing active auto-hide. Move the same action/assertion last. Exact CI pending; no product change or APK.

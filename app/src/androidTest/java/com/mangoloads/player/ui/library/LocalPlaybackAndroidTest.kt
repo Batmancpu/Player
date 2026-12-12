@@ -865,6 +865,91 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 45_000)
+    fun rightSwipeChangesAndroidMediaStreamAndVolumeKeyUsesTheSameStream() {
+        val audio = checkNotNull(context.getSystemService(android.media.AudioManager::class.java))
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        val original = audio.getStreamVolume(stream)
+        val min = audio.getStreamMinVolume(stream)
+        val max = audio.getStreamMaxVolume(stream)
+        assertTrue("The hosted Android test route must have adjustable media volume", !audio.isVolumeFixed && max - min >= 5)
+        val initial = min + ((max - min + 5) / 10).coerceAtLeast(1)
+        val fixture = File(context.cacheDir, "synthetic-volume-test.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use(input::copyTo) }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        var testActivity: PreviewTestActivity? = null
+        val checkpoint = "Volume transport fixture"
+        try {
+            audio.setStreamVolume(stream, initial, 0)
+            assertEquals("Synthetic emulator begins near 10% volume", initial, audio.getStreamVolume(stream))
+            val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+            testActivity = activity
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget(
+                                tree = "synthetic-volume-tree",
+                                documentId = "synthetic-volume-doc",
+                                uri = "content://com.mangoloads.player.synthetic/video",
+                                label = checkpoint,
+                                playWhenReady = false,
+                            ),
+                            activity.lifecycle,
+                            onCheckpoint = { _, _, _ -> },
+                            onClose = {},
+                            isFullScreen = false,
+                            onToggleFullScreen = {},
+                        )
+                    }
+                }
+            }
+            assertTrue(awaitText(checkpoint, true))
+            val surface = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_video_surface)
+            }
+            val bounds = android.graphics.Rect().also(surface::getBoundsInScreen)
+            assertTrue(bounds.width() > 0 && bounds.height() > 0)
+            instrumentation.runOnMainSync { assertEquals(stream, activity.volumeControlStream) }
+            val x = bounds.left + bounds.width() * 7 / 8
+            val from = bounds.top + bounds.height() * 3 / 4
+            val to = bounds.top + bounds.height() * 3 / 8
+            fun input(command: String) {
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+            }
+            input("input swipe $x $from $x $to 380")
+            val afterSwipe = audio.getStreamVolume(stream)
+            assertTrue("Right swipe must change actual Android STREAM_MUSIC, not just player gain", afterSwipe > initial)
+            val level = MediaVolumeLevel(min, max, afterSwipe, false)
+            assertTrue("Swipe label must match actual Android stream readback", awaitText(
+                context.getString(com.mangoloads.player.R.string.player_media_volume_percent, level.percent),
+                true, timeoutMs = 750,
+            ))
+            val priorBrightness = AtomicReference<Float>()
+            instrumentation.runOnMainSync { priorBrightness.set(activity.window.attributes.screenBrightness) }
+            val left = bounds.left + bounds.width() / 8
+            input("input swipe $left $from $left $to 380")
+            instrumentation.runOnMainSync {
+                val changed = activity.window.attributes.screenBrightness
+                assertTrue("Left swipe adjusts the player's window brightness",
+                    changed in 0.02f..1f && changed > priorBrightness.get())
+            }
+            assertEquals("Left swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
+            input("input keyevent 25")
+            val deadline = SystemClock.uptimeMillis() + 2_000
+            while (audio.getStreamVolume(stream) == afterSwipe && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
+            assertTrue("The Android volume-key path must decrease that same Android media stream",
+                audio.getStreamVolume(stream) < afterSwipe)
+        } finally {
+            testActivity?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+            audio.setStreamVolume(stream, original, 0)
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test(timeout = 35_000)
     fun liveGlassPatchChangesWithTheDecodedFrame() {
         val fixture = File(context.cacheDir, "synthetic-glass-colors.mp4")
