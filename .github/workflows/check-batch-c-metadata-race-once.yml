@@ -1,14 +1,14 @@
-name: One-time Batch C Android cache settings verification
+name: One-time Batch C Android generated metadata clear race verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-cache-settings-once.yml']
+    paths: ['.github/workflows/check-batch-c-metadata-race-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3c7c83728a8af3359c7c306e969da55e89fe5b78' && github.event.head_commit.message == 'Match the cache section heading as rendered on Android' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '7f8a9ab9254c100068e9091a2c4451908ab259e8' && github.event.head_commit.message == 'Fence generated metadata writes after clearing the cache' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition
+            -f instrumentation_test=com.mangoloads.player.ui.library.OfflineLibraryAndroidTest#pendingAutomaticLookupCannotRepopulateAfterACacheClear

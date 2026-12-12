@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
@@ -310,6 +311,39 @@ class OfflineLibraryAndroidTest {
         assertEquals(null, unknown.revision)
         assertEquals(3, opens)
         assertThrows(IOException::class.java) { readNfoRevision(changed, valid) { null } }
+    }
+
+    @Test(timeout = 15_000)
+    fun pendingAutomaticLookupCannotRepopulateAfterACacheClear() = runBlocking {
+        val tree = a.toString()
+        val title = LocalTitle("file:epoch-test", "Synthetic title", null, false, emptyList())
+        val match = ListingMatch("tt101", title.title, "", "")
+        val started = CompletableDeferred<Unit>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val response = """{"meta":{"imdb_id":"tt101","description":"Synthetic result"}}"""
+        val prefs = syntheticListingPreferences(tree)
+        clearSyntheticListingPreferences(tree)
+        val pending = async {
+            saveListing(context, tree, title, match, automatic = true) {
+                started.complete(Unit)
+                check(release.await(5L, java.util.concurrent.TimeUnit.SECONDS))
+                org.json.JSONObject(response)
+            }
+        }
+        try {
+            withTimeout(5_000L) { started.await() }
+            clearGeneratedTitleListings(context, tree)
+            release.countDown()
+            pending.await()
+            assertFalse(prefs.contains(title.key))
+
+            saveListing(context, tree, title, match, automatic = true) { org.json.JSONObject(response) }
+            assertTrue(prefs.contains(title.key))
+        } finally {
+            release.countDown()
+            pending.cancel()
+            clearSyntheticListingPreferences(tree)
+        }
     }
 
     @Test fun metadataCacheCleanupPreservesManualAndLegacyRowsAndOtherTrees() = runBlocking {

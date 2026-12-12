@@ -14,6 +14,7 @@ import com.mangoloads.player.ui.player.WatchEditionIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
+import java.util.WeakHashMap
 import javax.net.ssl.HttpsURLConnection
 
 internal data class EpisodeListing(val season: Int, val number: Int, val name: String, val image: String)
@@ -92,6 +93,29 @@ internal fun readListing(row: JSONObject): StoreListing {
 
 private fun preferences(context: Context, tree: String) =
     context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), Context.MODE_PRIVATE)
+
+/** In-memory fence for generated writes that were already in flight on a cache clear. */
+private val initialCacheEpoch = Any()
+private val cacheEpochs = WeakHashMap<SharedPreferences, Any>()
+
+private fun generatedCacheEpoch(prefs: SharedPreferences): Any = synchronized(cacheEpochs) {
+    cacheEpochs[prefs] ?: initialCacheEpoch
+}
+
+// Call with prefs held, so a clear and a generated write are one serialized decision.
+private fun invalidateGeneratedCacheEpoch(prefs: SharedPreferences) = synchronized(cacheEpochs) {
+    cacheEpochs[prefs] = Any()
+}
+
+private inline fun withCurrentGeneratedCache(
+    prefs: SharedPreferences,
+    epoch: Any,
+    write: () -> Unit,
+): Boolean = synchronized(prefs) {
+    if (generatedCacheEpoch(prefs) !== epoch) return@synchronized false
+    write()
+    true
+}
 
 private const val ArchiveEditionBinding = "watchArchiveEdition"
 
@@ -214,9 +238,13 @@ internal suspend fun saveListing(
     automatic: Boolean = false,
     replacingCached: String? = null,
     freshAutomaticMatch: Boolean = false,
+    expectedCacheEpoch: Any? = null,
     fetch: (String) -> JSONObject = ProductionFetch,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
+    val prefs = preferences(context, tree)
+    val epoch = expectedCacheEpoch ?: generatedCacheEpoch(prefs)
+    if (automatic && generatedCacheEpoch(prefs) !== epoch) return@withContext
     val watchEdition = if (!automatic || freshAutomaticMatch)
         verifiedMovieWatchEdition(context, tree, title) else null
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
@@ -264,28 +292,34 @@ internal suspend fun saveListing(
     ) {
         result.put(ArchiveEditionBinding, watchEdition.cacheBindingToken())
     }
-    val prefs = preferences(context, tree)
     currentCoroutineContext().ensureActive()
-    synchronized<Unit>(prefs) {
-        if (!automatic || prefs.getString(title.key, null) == replacingCached) {
-            prefs.edit().putString(title.key, result.toString()).apply()
-        }
+    if (automatic) {
+        if (!withCurrentGeneratedCache(prefs, epoch) {
+                if (prefs.getString(title.key, null) == replacingCached) {
+                    prefs.edit().putString(title.key, result.toString()).apply()
+                }
+            }
+        ) return@withContext
+    } else synchronized(prefs) {
+        // An explicit owner match is not generated cache data.
+        prefs.edit().putString(title.key, result.toString()).apply()
     }
-    if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id)
+    if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id, epoch)
 }
 
 internal suspend fun loadTitleCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
     if (!ListingId.matches(imdbId)) return
     val prefs = preferences(context, tree)
-    if (title.isSeries) enrichSeriesCredits(prefs, title.key, imdbId)
-    else refreshCredits(prefs, title.key, imdbId, "wikidata", ::fetchWikiFilmCredits)
+    val epoch = generatedCacheEpoch(prefs)
+    if (title.isSeries) enrichSeriesCredits(prefs, title.key, imdbId, epoch)
+    else refreshCredits(prefs, title.key, imdbId, "wikidata", epoch, ::fetchWikiFilmCredits)
 }
 
 private val ProductionFetch: (String) -> JSONObject = ::fetchObject
 private val activeCreditRequests = mutableSetOf<Pair<SharedPreferences, String>>()
 
-private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String) {
-    refreshCredits(prefs, key, id, "tvmaze", ::fetchSeriesCredits)
+private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String, epoch: Any) {
+    refreshCredits(prefs, key, id, "tvmaze", epoch, ::fetchSeriesCredits)
 }
 
 private suspend fun refreshCredits(
@@ -293,8 +327,10 @@ private suspend fun refreshCredits(
     key: String,
     id: String,
     provider: String,
+    epoch: Any,
     fetch: (String) -> JSONArray,
 ) {
+    if (generatedCacheEpoch(prefs) !== epoch) return
     val cached = runCatching { prefs.getString(key, null) }.getOrNull() ?: return
     val row = runCatching { JSONObject(cached) }.getOrNull() ?: return
     if (row.optString("id") != id) return
@@ -322,8 +358,8 @@ private suspend fun refreshCredits(
             null
         }
         currentCoroutineContext().ensureActive()
-        synchronized(prefs) {
-            if (runCatching { prefs.getString(key, null) }.getOrNull() != cached) return
+        withCurrentGeneratedCache(prefs, epoch) {
+            if (runCatching { prefs.getString(key, null) }.getOrNull() != cached) return@withCurrentGeneratedCache
             val update = prefs.edit().putLong(attempt, System.currentTimeMillis())
             if (incoming != null && incoming.length() > 0) {
                 val compatible = row.optString("creditsSource") == provider
@@ -382,10 +418,12 @@ private fun sidecarKey(title: LocalTitle) = "local-sidecar:${title.key}"
 
 internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
     val prefs = preferences(context, tree)
+    val epoch = generatedCacheEpoch(prefs)
     val source = LocalArtworkResolver.create(context, tree)
     if (source != null) withContext(Dispatchers.IO) {
         for (title in titles) {
             currentCoroutineContext().ensureActive()
+            if (generatedCacheEpoch(prefs) !== epoch) return@withContext
             try {
                 val key = sidecarKey(title)
                 val stored = prefs.getString(key, null)
@@ -401,10 +439,11 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
                 }
                 val json = sidecar?.toString()
                 val work = currentCoroutineContext()
-                synchronized(prefs) {
-                    work.ensureActive()
-                    if (stored != json && prefs.getString(key, null) == stored) prefs.edit().putString(key, json).apply()
-                }
+                if (!withCurrentGeneratedCache(prefs, epoch) {
+                        work.ensureActive()
+                        if (stored != json && prefs.getString(key, null) == stored) prefs.edit().putString(key, json).apply()
+                    }
+                ) return@withContext
             } catch (_: java.io.IOException) {
                 // Keep previously read local fields if their directory could not be read.
             } catch (_: SecurityException) {
@@ -421,6 +460,7 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
     ) return
     for (title in titles) {
         currentCoroutineContext().ensureActive()
+        if (generatedCacheEpoch(prefs) !== epoch) return
         // Unrecognized files can still be searched manually without sending a raw filename.
         val sidecarId = prefs.getString(sidecarKey(title), null)?.let {
             runCatching { JSONObject(it).optString("id") }.getOrNull()?.takeIf(ListingId::matches)
@@ -440,8 +480,8 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             // A manual identity is permanent even if its row is on an older schema.
             // Only enrich credits in place; never replace it with an automatic match.
             if (title.isSeries && !old.has("credits")) {
-                old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it) }
-                prefs.edit().putLong(attemptKey, now).apply()
+                old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it, epoch) }
+                if (!withCurrentGeneratedCache(prefs, epoch) { prefs.edit().putLong(attemptKey, now).apply() }) return
                 kotlinx.coroutines.delay(300)
             }
             continue
@@ -460,16 +500,21 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             if (match != null) saveListing(
                 context, tree, title, match, automatic = true, replacingCached = cached,
                 freshAutomaticMatch = old == null && cached == null && !updateFromSidecar,
+                expectedCacheEpoch = epoch,
             )
             currentCoroutineContext().ensureActive()
-            prefs.edit().putLong(attemptKey, now).apply()
+            if (!withCurrentGeneratedCache(prefs, epoch) { prefs.edit().putLong(attemptKey, now).apply() }) return
         } catch (_: java.io.IOException) {
             currentCoroutineContext().ensureActive()
-            prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
+            withCurrentGeneratedCache(prefs, epoch) {
+                prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
+            }
             return
         } catch (_: org.json.JSONException) {
             currentCoroutineContext().ensureActive()
-            prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
+            withCurrentGeneratedCache(prefs, epoch) {
+                prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
+            }
             return
         }
         kotlinx.coroutines.delay(300)
@@ -517,6 +562,7 @@ internal suspend fun clearGeneratedTitleListings(context: Context, tree: String)
             if (isGeneratedTitleEntry(key, value)) cleared.remove(key)
         }
         work.ensureActive()
+        invalidateGeneratedCacheEpoch(prefs)
         cleared.apply()
     }
 }
