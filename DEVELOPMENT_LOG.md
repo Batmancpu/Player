@@ -1,3 +1,9 @@
+## 2026-12-12 — Batch C06: Android archive test and internal release checks
+
+Encrypted checkpoint exact push CI 48942364920 passed the build and ordinary checks; it did not exercise Android Keystore. Queue a narrow one-shot test-only run for the two WatchSessionArchiveAndroidTest cases. After it finishes, record evidence and run a private optimized unsigned checkpoint for the substantial Batch C work in existing CI, with no release attempt. No new APK.
+
+Owner release-CI rule (2026-12-12): keep normal compilation and regression tests between changes. At substantial internal checkpoints run the existing CI’s optimized unsigned release build and verification on exact main; use workflow_dispatch with publish_release=false, run_device_tests=false and an empty instrumentation_test. Keep the optimized APK inside the runner: no APK artifact upload, signing, tag or publication. Verify R8, final manifest/resource and native ABI/license checks. Publish one permanently signed production APK only after each whole approved batch and all its gates pass.
+
 ## 2026-12-12 — Batch C06: independent encrypted session checkpoints
 
 Playback clock exact CI 48941048459 passed. Add independent no-backup app-private session checkpoints; fixed-size versioned payload uses Android Keystore AES-256-GCM with provider-generated IV and authenticated session identity. Atomic checkpoints merge absolute totals, preserve a closed record, and refuse to overwrite invalid ciphertext or replace a missing key when history exists. Reopen/nonce/identity-binding/corruption Android tests added; compile and runtime pending. No player wiring, full metadata, completion policy, portable export, or Batch C APK. Android reference: https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec. Next verify exact CI and run the focused Keystore tests on Android 15.

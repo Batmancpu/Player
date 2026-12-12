@@ -6,6 +6,8 @@ This file is binding project guidance. Read it before making changes. Do not rel
 
 ## Active development protocol
 
+Owner release-CI rule (2026-12-12): keep normal compilation and regression tests between changes. At substantial internal checkpoints run the existing CI’s optimized unsigned release build and verification on exact main; use workflow_dispatch with publish_release=false, run_device_tests=false and an empty instrumentation_test. Keep the optimized APK inside the runner: no APK artifact upload, signing, tag or publication. Verify R8, final manifest/resource and native ABI/license checks. Publish one permanently signed production APK only after each whole approved batch and all its gates pass.
+
 Owner's standing delivery rule (2026-12-10): every completed engineering batch must deliver a publicly visible GitHub Release containing the permanently signed production ARM64 APK for `com.mangoloads.player`, with a monotonically increasing versionCode, the existing permanent certificate, and Obtainium-compatible asset naming. A `.dev` APK or Actions artifact alone does not satisfy delivery. This authorizes production publication at completed batch checkpoints, not every edit or failed/unverified run. Preserve all existing integrated verification, signature, upgrade and publication gates. Use existing `ci.yml` with `publish_release=true` and empty instrumentation selector; when direct dispatch is unavailable, use the prior narrow owner-authorized one-shot dispatcher pattern and remove it after completion. Verify actual release/tag, APK identity/hash/certificate and asset link before marking delivery complete. No routine manual owner dispatch request when the existing one-shot method works.
 
 ## 2026-11-29 — Historical remote verification snapshot (superseded by Recent agent changes below)
@@ -156,6 +158,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
+
+2026-12-12 — C06 Android verification and private checkpoints: Encrypted checkpoint exact push CI 48942364920 passed the build and ordinary checks; it did not exercise Android Keystore. Queue a narrow one-shot test-only run for the two WatchSessionArchiveAndroidTest cases. After it finishes, record evidence and run a private optimized unsigned checkpoint for the substantial Batch C work in existing CI, with no release attempt. No new APK.
 
 2026-12-12 — C06 independent encrypted checkpoints: Playback clock exact CI 48941048459 passed. Add independent no-backup app-private session checkpoints; fixed-size versioned payload uses Android Keystore AES-256-GCM with provider-generated IV and authenticated session identity. Atomic checkpoints merge absolute totals, preserve a closed record, and refuse to overwrite invalid ciphertext or replace a missing key when history exists. Reopen/nonce/identity-binding/corruption Android tests added; compile and runtime pending. No player wiring, full metadata, completion policy, portable export, or Batch C APK.
 
