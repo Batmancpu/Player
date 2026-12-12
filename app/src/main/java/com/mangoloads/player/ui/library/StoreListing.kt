@@ -186,6 +186,13 @@ private fun pruneGeneratedPayloads(prefs: SharedPreferences, state: GeneratedMet
 }
 
 private const val ArchiveEditionBinding = "watchArchiveEdition"
+private const val ArchiveSeriesProof = "watchSeriesProofV1"
+
+private fun JSONObject.strictEpisodeNumber(key: String): Int? {
+    val n = opt(key) as? Number ?: return null
+    val value = n.toInt()
+    return value.takeIf { n.toDouble() == it.toDouble() }
+}
 
 private suspend fun verifiedMovieWatchEdition(context: Context, tree: String, title: LocalTitle): WatchEditionIdentity? =
     withTimeoutOrNull(1_000L) {
@@ -209,6 +216,43 @@ internal suspend fun readRevisionBoundMovieWatchMetadata(
         edition, row.optString(ArchiveEditionBinding), row.optString("id"), row.opt("manual") as? Boolean,
         row.optString("poster"), row.optString("backdrop"), row.optString("logo"),
     )
+}
+
+/** Only bound proof for the exact live edition and current complete series group; no network. */
+internal suspend fun readRevisionBoundEpisodeWatchMetadata(
+    context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, edition: WatchEditionIdentity,
+): WatchPublicMatch? = withContext(Dispatchers.IO) {
+    if (!title.isSeries || title.files.size !in 1..5_000 ||
+        title.files.singleOrNull { it.documentId == selected.documentId } != selected
+    ) return@withContext null
+    val parsed = MediaNameParser.parse(selected.displayName) as? ParsedMediaName.Episode ?: return@withContext null
+    val group = title.files.map {
+        MediaNameParser.parse(it.displayName) as? ParsedMediaName.Episode ?: return@withContext null
+    }
+    val raw = preferences(context, tree).getString(title.key, null) ?: return@withContext null
+    if (raw.length > 256 * 1024) return@withContext null
+    val row = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
+    if (row.opt(ArchiveSeriesProof) != true) return@withContext null
+    val provider = row.optJSONArray("episodes") ?: return@withContext null
+    if (provider.length() !in 1..5_000) return@withContext null
+    val evidence = buildList {
+        for (i in 0 until provider.length()) {
+            val item = provider.optJSONObject(i) ?: continue
+            val season = item.strictEpisodeNumber("season") ?: continue
+            val number = item.strictEpisodeNumber("number") ?: continue
+            add(CachedEpisodeEvidence(item.optString("watchVideoId"), season, number))
+        }
+    }
+    val match = corroboratedEpisodeMatch(
+        parsed, group, row.optString("id"), row.opt("manual") as? Boolean,
+        row.strictEpisodeNumber("watchSeriesYear"), evidence,
+    ) ?: return@withContext null
+    val revision = VerifiedLocalVideoRevision.read(context, Uri.parse(tree), selected.documentId)
+        ?: return@withContext null
+    val confirmed = WatchEditionIdentity.fromVerifiedDocument(
+        revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs,
+    )
+    match.takeIf { confirmed == edition }
 }
 
 private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {
@@ -320,6 +364,11 @@ internal suspend fun saveListing(
     if (returnedId.isNotBlank() && returnedId != match.id) throw org.json.JSONException("Catalogue identity changed")
     val genres = details.optJSONArray("genres")
     val videos = details.optJSONArray("videos")
+    val archiveSeries = title.isSeries && returnedId == match.id &&
+        details.optString("type").let { it.isEmpty() || it == "series" } &&
+        (!automatic || freshAutomaticMatch) && videos != null && videos.length() in 1..5_000
+    val providerYear = details.optString("released").ifBlank { details.optString("year") }
+        .take(4).toIntOrNull()?.takeIf { it in 1888..2100 }
     val episodes = org.json.JSONArray()
     if (title.isSeries && videos != null) {
         for (index in 0 until minOf(videos.length(), 5_000)) {
@@ -327,11 +376,18 @@ internal suspend fun saveListing(
             val season = video.optInt("season", -1)
             val number = video.optInt("episode", video.optInt("number"))
             if (season < 0 || number < 1) continue
-            episodes.put(JSONObject()
+            val episode = JSONObject()
                 .put("season", season)
                 .put("number", number)
                 .put("name", video.optString("name"))
-                .put("image", artwork(video, "thumbnail", "episodes.metahub.space")))
+                .put("image", artwork(video, "thumbnail", "episodes.metahub.space"))
+            val exactEpisode = video.strictEpisodeNumber("episode") ?: video.strictEpisodeNumber("number")
+            val videoId = video.optString("id")
+            if (archiveSeries && video.strictEpisodeNumber("season") == season && exactEpisode == number &&
+                WatchPublicIdentity.fromMatch(match.id, true, season, number) != null &&
+                videoId == "${match.id}:$season:$number"
+            ) episode.put("watchVideoId", videoId)
+            episodes.put(episode)
         }
     }
     val trailers = details.optJSONArray("trailerStreams")
@@ -355,6 +411,10 @@ internal suspend fun saveListing(
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
+    if (archiveSeries) {
+        result.put(ArchiveSeriesProof, true)
+        providerYear?.let { result.put("watchSeriesYear", it) }
+    }
     if (watchEdition != null && returnedId == match.id &&
         watchEdition == verifiedMovieWatchEdition(context, tree, title)
     ) {

@@ -1,14 +1,14 @@
-name: One-time Batch C Android episode archive verification
+name: One-time Batch C Android episode playback verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-episode-archive-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-episode-playback-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '053f3f697fb3e659ab76feff2f4557261900b61a' && github.event.head_commit.message == 'Preserve authenticated episode identities in viewing history' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'def159618d6cced416eaa483df1bf8176be2438b' && github.event.head_commit.message == 'Bind verified local episodes to watch history' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.player.WatchSessionArchiveAndroidTest
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'

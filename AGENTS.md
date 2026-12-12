@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C06 selected episode:** Require canonical provider episode evidence plus the exact verified SAF revision and current catalogue. Preserve monotonic recording cutoff; test real read-only selection and Media3 writer. Local policy and source checks passed; exact app/emulator pending.
+
 **2026-12-12 — C06 episode archive:** Add authenticated BRW6 public series/episode records and portable projection, preserving old checkpoints and unknown dates. Local JVM/typecheck/150 checks passed; Android archive and actual episode writer remain.
 
 **2026-12-12 — Backup viewport retry:** Opened exact export screenshot: contrast fixed and export verified. The companion restore test stopped before the picker at a clipped Settings row. Exercise the real list scroll action, preserve all restore and pixel assertions, then private unsigned verification.

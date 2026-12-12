@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.library
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -23,21 +24,34 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.cinema.Cinema
 import com.mangoloads.player.ui.cinema.CinemaLibrary
 import com.mangoloads.player.ui.cinema.CONTINUE_WATCHING_CAPTURED_FRAME
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.ResumePositions
+import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.player.WatchRendererSignal
+import com.mangoloads.player.ui.player.WatchSessionArchive
 import com.mangoloads.player.ui.theme.PlayerTheme
+import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -336,6 +350,206 @@ class ResumeFrameDocumentsUiAndroidTest {
         shell("mkdir -p /sdcard/Download/player-preview-screens")
         shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf-failure.png")
         error("Continue Watching did not render the expected decoded frame in visible bounds")
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 100_000)
+    fun verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback() = runBlocking {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val app = instrument.targetContext
+        val application = app.applicationContext as Application
+        val resolver = app.contentResolver
+        val folder = "brr-C06-" + UUID.randomUUID().toString().take(12)
+        val fileName = "Episode Fixture 2020 S01E02.mp4"
+        val rootId = "primary:${Environment.DIRECTORY_MOVIES}/$folder"
+        val authority = "com.android.externalstorage.documents"
+        val expectedTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
+        val docId = "$rootId/$fileName"
+        val tree = expectedTree.toString()
+        val fixture = checkNotNull(resolver.insert(
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$folder/")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            },
+        ))
+        val automation = instrument.uiAutomation
+        val previousFlags = automation.serviceInfo.flags
+        var host: PreviewTestActivity? = null
+        var player: ExoPlayer? = null
+        var persisted = false
+        var createdIndex = false
+        var ownedEdition: WatchEditionIdentity? = null
+        val scopePreferences = "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree)
+        try {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = previousFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
+                checkNotNull(resolver.openOutputStream(fixture)).use { input.copyTo(it) }
+            }
+            assertEquals(1, resolver.update(fixture, ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+            }, null, null))
+            val activity = instrument.startActivitySync(
+                Intent(app, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as PreviewTestActivity
+            host = activity
+            val result = AtomicReference<Uri?>()
+            val delivered = CountDownLatch(1)
+            instrument.runOnMainSync {
+                activity.setContent {
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+                        result.set(it)
+                        delivered.countDown()
+                    }
+                    LaunchedEffect(Unit) { picker.launch(DocumentsContract.buildDocumentUri(authority, rootId)) }
+                }
+            }
+            val breadcrumb = awaitPickerNode("unique episode directory") {
+                it.text?.toString() == folder || it.contentDescription?.toString() == folder
+            }
+            automation.waitForIdle(750L, 5_000L)
+            val choose = awaitPickerNode("Use this folder") {
+                it.windowId == breadcrumb.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Use this folder", ignoreCase = true) == true
+            }
+            tap(choose)
+            val confirm = awaitPickerNode("Allow folder access") {
+                it.windowId != choose.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Allow", ignoreCase = true) == true
+            }
+            automation.waitForIdle(350L, 5_000L)
+            tap(awaitPickerNode("settled Allow dialog") {
+                it.windowId == confirm.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Allow", ignoreCase = true) == true
+            })
+            assertTrue("The exact fixture folder must be selected", delivered.await(10, TimeUnit.SECONDS))
+            assertEquals(expectedTree, result.get())
+            val access = AndroidFolderAccessStore(app)
+            access.takeRead(tree)
+            persisted = true
+            val grant = access.grants().single { it.tree == tree }
+            assertTrue(grant.read)
+            assertFalse(grant.write)
+
+            val scan = SafLocalMediaSource(app, expectedTree).scan()
+            assertEquals(docId, scan.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+            OfflineLibraryIndex.activateAndLoad(app, expectedTree)
+            createdIndex = true
+            val indexed = OfflineLibraryIndex.saveSuccessfulScan(app, expectedTree, scan)
+            val series = LocalCatalogue.build(indexed).single()
+            assertTrue(series.isSeries)
+            val selected = series.files.single()
+            val revision = checkNotNull(VerifiedLocalVideoRevision.read(app, expectedTree, docId))
+            val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+                revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs,
+            ))
+            ownedEdition = edition
+            val imdb = "tt1234567"
+            val match = ListingMatch(imdb, "Episode Fixture", "2020", "")
+            fun response(videoId: String) = JSONObject().put("meta", JSONObject()
+                .put("id", imdb).put("type", "series").put("released", "2020-06-02")
+                .put("videos", JSONArray().put(JSONObject()
+                    .put("id", videoId).put("season", 1).put("episode", 2).put("name", "Fixture chapter"))))
+            saveListing(app, tree, series, match) { address ->
+                assertTrue(address.endsWith("/meta/series/$imdb.json"))
+                response("tt7654321:1:2")
+            }
+            assertNull(readRevisionBoundEpisodeWatchMetadata(app, tree, series, selected, edition))
+            saveListing(app, tree, series, match) { response("$imdb:1:2") }
+            val association = checkNotNull(readRevisionBoundEpisodeWatchMetadata(app, tree, series, selected, edition))
+            assertEquals("imdb:series:$imdb:1:2", association.identity.key)
+            assertEquals(WatchMatchEvidence.USER_CONFIRMED, association.provenance)
+            val staleEdition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+                revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs + 1L,
+            ))
+            assertNull(readRevisionBoundEpisodeWatchMetadata(app, tree, series, selected, staleEdition))
+
+            val model = withContext(Dispatchers.Main) {
+                val factory = viewModelFactory {
+                    initializer {
+                        LibraryViewModel(
+                            application = application,
+                            initialFolder = FolderUiState(LocalFolder(tree, folder), busy = false),
+                            initialLibrary = LibrarySessionState(
+                                tree = tree, media = indexed, hasCompletedScan = true, committedScanRevision = 1,
+                            ),
+                            restorePersistedFolder = false,
+                            enableCatalogueEnrichment = false,
+                        )
+                    }
+                }
+                ViewModelProvider(activity, factory)[LibraryViewModel::class.java]
+            }
+            withTimeout(6_000L) { model.catalogue.first { it.tree == tree && it.titles == listOf(series) } }
+            withContext(Dispatchers.Main) { model.play(selected) }
+            val ready = withTimeout(8_000L) { model.playback.first { it.target != null || it.failed } }
+            val target = checkNotNull(ready.target) { "Production episode target did not open" }
+            assertEquals(docId, target.documentId)
+            val playing = CountDownLatch(1)
+            val renderer = Any()
+            withContext(Dispatchers.Main) {
+                model.observeLocalWatch(target.sessionId, WatchRendererSignal.Attached(renderer, false))
+                player = ExoPlayer.Builder(app).build().apply {
+                    addListener(object : Player.Listener {
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            model.observeLocalWatch(target.sessionId, WatchRendererSignal.Playing(renderer, isPlaying))
+                            if (isPlaying) playing.countDown()
+                        }
+                    })
+                    setMediaItem(MediaItem.fromUri(Uri.parse(target.uri)))
+                    prepare()
+                    play()
+                }
+            }
+            assertTrue("Real SAF episode never began playing", playing.await(10, TimeUnit.SECONDS))
+            kotlinx.coroutines.delay(1_600L)
+            withContext(Dispatchers.Main) {
+                checkNotNull(player).pause()
+                model.closePlayback()
+            }
+            val archived = withTimeout(8_000L) {
+                var row = WatchSessionArchive.loadSnapshot(app).singleOrNull {
+                    it.checkpoint.edition == edition && it.checkpoint.closed
+                }
+                while (row == null) {
+                    kotlinx.coroutines.delay(100)
+                    row = WatchSessionArchive.loadSnapshot(app).singleOrNull {
+                        it.checkpoint.edition == edition && it.checkpoint.closed
+                    }
+                }
+                checkNotNull(row)
+            }
+            assertEquals(association, archived.checkpoint.episode)
+            assertNull(archived.checkpoint.movie)
+            assertTrue(archived.checkpoint.playedMs in 200L..3_500L)
+            assertNotNull(archived.checkpoint.recordedAtEpochMs)
+            assertEquals(association.identity, com.mangoloads.player.data.backup.projectPortableHistory(listOf(archived)).single().title)
+        } finally {
+            withContext(NonCancellable) {
+                try {
+                    withContext(Dispatchers.Main) {
+                        player?.release()
+                        host?.viewModelStore?.clear()
+                    }
+                    ownedEdition?.let { edition ->
+                        for (entry in WatchSessionArchive.loadSnapshot(app).filter { it.checkpoint.edition == edition }) {
+                            File(app.noBackupFilesDir, "watch-history-v1/${entry.sessionId}.checkpoint").delete()
+                        }
+                    }
+                    app.deleteSharedPreferences(scopePreferences)
+                    if (createdIndex) OfflineLibraryIndex.forgetTree(app, expectedTree)
+                    if (persisted) AndroidFolderAccessStore(app).release(tree, read = true, write = false)
+                } finally {
+                    resolver.delete(fixture, null, null)
+                    host?.let { instrument.runOnMainSync { it.finish() } }
+                    automation.serviceInfo = automation.serviceInfo.apply { flags = previousFlags }
+                }
+            }
+        }
     }
 
     private fun awaitPickerNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {

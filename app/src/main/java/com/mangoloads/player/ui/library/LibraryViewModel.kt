@@ -271,16 +271,29 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     )
                 }
             } ?: return@launch
+            // Verify the archive admission cutoff before optional metadata work. Existing
+            // playing time after this verified local revision is not lost if matching is slow.
+            val verifiedAtPlayedMs = watch.playedAt(SystemClock.elapsedRealtime())
             val binding = withContext(Dispatchers.IO) {
                 val movie = withTimeoutOrNull(300L) {
                     val title = LocalCatalogue.build(listOf(media)).singleOrNull() ?: return@withTimeoutOrNull null
                     readRevisionBoundMovieWatchMetadata(getApplication(), target.tree, title, edition)
                 }
-                WatchCheckpointTarget(UUID.randomUUID(), edition, movie)
+                val episode = if (movie == null) withTimeoutOrNull(700L) {
+                    val snapshot = catalogue.value
+                    val library = session.state.value
+                    if (snapshot.tree != target.tree || snapshot.enrichmentRevision(library) == null) return@withTimeoutOrNull null
+                    val series = snapshot.titles.singleOrNull {
+                        it.isSeries && it.files.any { file -> file.documentId == target.documentId }
+                    } ?: return@withTimeoutOrNull null
+                    readRevisionBoundEpisodeWatchMetadata(getApplication(), target.tree, series, media, edition)
+                        ?.takeIf { catalogue.value === snapshot && snapshot.enrichmentRevision(session.state.value) != null }
+                } else null
+                WatchCheckpointTarget(UUID.randomUUID(), edition, movie, episode)
             }
             if (localWatch === watch) {
                 // Do not attach observed time from before the revision was verified.
-                watchArchive = binding to WatchArchiveCadence(watch.playedAt(SystemClock.elapsedRealtime()))
+                watchArchive = binding to WatchArchiveCadence(verifiedAtPlayedMs)
             }
         }
     }
