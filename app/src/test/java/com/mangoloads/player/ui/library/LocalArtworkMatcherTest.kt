@@ -94,6 +94,27 @@ class LocalArtworkMatcherTest {
             LocalArtworkMatcher.ranked(title, title.files.single(), candidates).map { it.documentId })
     }
 
+    @Test fun onlyHeroWithIndependentMarkPrefersAnExplicitExactTextlessSidecar() {
+        val title = movie("Example Film", 2020, "Example.Film.2020.mkv")
+        val video = title.files.single()
+        val sidecars = listOf(image("Example.Film.2020-poster.png"), image("Example.Film.2020-poster-textless.png"),
+            image("Example.Film.2018-textless-poster.jpg"), image("poster-textless.png"), image("Example.Film.2020-textless-poster.svg"),
+            image("Another Film-textless-poster.png"), videoCandidate(video))
+        assertEquals(listOf("art-Example.Film.2020-poster"), LocalArtworkMatcher.ranked(title, video, sidecars).map { it.documentId })
+        assertEquals(listOf("art-Example.Film.2020-poster-textless", "art-Example.Film.2020-poster"),
+            LocalArtworkMatcher.ranked(title, video, sidecars, preferTextlessHero = true).map { it.documentId })
+        assertNull(LocalArtworkMatcher.choose(title, video, sidecars, LocalArtworkRole.BACKDROP))
+    }
+
+    @Test fun explicitHeroTagPreservesTitlePunctuationAndYearWithoutMatchingAPartialTitle() {
+        val title = movie("Dr. Example", 2020, "Dr.Example.2020.Edition.mkv")
+        val video = title.files.single()
+        val candidates = listOf(image("Dr.-poster-textless.png"), image("Dr. Example 2018-poster-textless.png"),
+            image("Dr. Example 2020-poster-textless.png"), videoCandidate(video))
+        assertEquals(listOf("art-Dr. Example 2020-poster-textless"),
+            LocalArtworkMatcher.ranked(title, video, candidates, preferTextlessHero = true).map { it.documentId })
+    }
+
     @Test fun portraitHeroAcceptsTheatricalAndTallPostersButNotLandscapeOrUnknown() {
         assertEquals(2, heroPosterQuality(1000, 1500))
         assertEquals(2, heroPosterQuality(1080, 1920))

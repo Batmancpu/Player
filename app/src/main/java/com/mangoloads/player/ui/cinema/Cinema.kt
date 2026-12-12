@@ -958,19 +958,15 @@ private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry): Imag
 @Composable
 internal fun rememberHeroArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?): List<Any>? {
     val listing = rememberStoreListing(tree, title)
+    val hasSeparateLogo = !listing?.logo.isNullOrBlank()
     val local by key(resolver, title.key, title.files) {
-        produceState<List<LocalHeroPosterCandidate>?>(null) {
-            value = resolver?.findHeroPosterCandidates(title).orEmpty()
+        // Keep the last artwork visible while a newly loaded logo changes the candidate order.
+        produceState<List<LocalHeroPosterCandidate>?>(null, hasSeparateLogo) {
+            value = resolver?.findHeroPosterCandidates(title, preferTextless = hasSeparateLogo).orEmpty()
         }
     }
     return remember(local, listing) {
-        local?.let { candidates ->
-            buildList<Any> {
-                addAll(candidates.filter { it.preferred }.map { it.uri })
-                listing?.poster?.takeIf(String::isNotBlank)?.let(::add)
-                addAll(candidates.filterNot { it.preferred }.map { it.uri })
-            }.distinct()
-        }
+        local?.let { orderHeroPosters(it, listing?.poster, hasSeparateLogo) }
     }
 }
 

@@ -1,14 +1,14 @@
-name: One-time Batch D hero canvas-join verification
+name: One-time Batch D textless hero verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-hero-join-once.yml']
+    paths: ['.github/workflows/check-batch-d-textless-hero-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1f4bc98ae3f8eeb7f830502dce87322aeb2aa58a' && github.event.head_commit.message == 'Blend cinema artwork into the active page canvas' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3031914158f2fd8b76fc37ba9dcc3736f360f6f3' && github.event.head_commit.message == 'Prefer explicitly textless artwork for marked heroes' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the hero canvas join
+      - name: Verify the textless hero policy
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#heroJoinPreservesUpperArtworkAndEndsInTheLiveCanvasColor'
+            -f instrumentation_test='com.mangoloads.player.ui.library.HeroArtworkPolicyAndroidTest#portraitTaggedSidecarLeadsOnlyWithTheIndependentTitleMark'

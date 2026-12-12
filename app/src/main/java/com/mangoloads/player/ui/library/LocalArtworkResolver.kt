@@ -43,6 +43,18 @@ internal object LocalArtworkMatcher {
     private val genericBackdropNames = setOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
     private val nonNameCharacters = Regex("[^\\p{L}\\p{N}]")
 
+    // A library owner's exact, explicit label, not a guess based on artwork dimensions.
+    private val textlessHeroTag = Regex("""^(.+?)[ ._-]+(?:poster[ ._-]+textless|textless[ ._-]+poster)$""", RegexOption.IGNORE_CASE)
+
+    fun isTextlessHeroPoster(title: LocalTitle, video: DiscoveredLocalMedia, name: String): Boolean {
+        val stem = textlessHeroTag.matchEntire(name.substringBeforeLast('.', name))
+            ?.groupValues?.get(1)?.let(::normalizedStem) ?: return false
+        if (stem.isEmpty()) return false
+        return stem == normalized(video.displayName) ||
+            stem == normalizedStem(title.title + title.year?.toString().orEmpty()) ||
+            (title.isSeries && stem == normalizedStem(title.title))
+    }
+
     fun choose(
         title: LocalTitle,
         video: DiscoveredLocalMedia,
@@ -55,6 +67,7 @@ internal object LocalArtworkMatcher {
         video: DiscoveredLocalMedia,
         siblings: List<LocalArtworkCandidate>,
         role: LocalArtworkRole = LocalArtworkRole.POSTER,
+        preferTextlessHero: Boolean = false,
     ): List<LocalArtworkCandidate> {
         val videoStem = normalized(video.displayName)
         val titleStem = normalized(title.title + (title.year?.toString().orEmpty()))
@@ -90,6 +103,7 @@ internal object LocalArtworkMatcher {
                     }
                 } else {
                     when {
+                        preferTextlessHero && isTextlessHeroPoster(title, video, image.displayName) -> 600
                         imageStem == videoStem -> 500
                         stripped != null && stripped == videoStem -> 450
                         imageStem == titleStem -> 400
@@ -116,8 +130,9 @@ internal object LocalArtworkMatcher {
         mime.startsWith("video/", ignoreCase = true) ||
             LocalMediaFileTypes.extensionOf(name) in LocalMediaFileTypes.videoExtensions
 
-    private fun normalized(name: String): String = name.substringBeforeLast('.', name)
-        .lowercase().replace(nonNameCharacters, "")
+    private fun normalized(name: String): String = normalizedStem(name.substringBeforeLast('.', name))
+
+    private fun normalizedStem(stem: String): String = stem.lowercase().replace(nonNameCharacters, "")
 }
 
 /**
@@ -200,7 +215,9 @@ internal class LocalArtworkResolver private constructor(
         find(title, role, allowFrame = false)
 
     // Bounded header-only probes for visible heroes; check orientation again on decode.
-    suspend fun findHeroPosterCandidates(title: LocalTitle): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
+    suspend fun findHeroPosterCandidates(
+        title: LocalTitle, preferTextless: Boolean,
+    ): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return@withContext emptyList()
         val found = ArrayList<LocalHeroPosterCandidate>()
@@ -221,7 +238,7 @@ internal class LocalArtworkResolver private constructor(
             } catch (_: Exception) {
                 continue
             }
-            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent)) {
+            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, preferTextlessHero = preferTextless)) {
                 currentCoroutineContext().ensureActive()
                 if (checked.size >= MAX_HERO_POSTER_PROBES) break
                 if (!checked.add(candidate.documentId)) continue
@@ -230,7 +247,8 @@ internal class LocalArtworkResolver private constructor(
                     if (!isChild(parent, uri) || !isChild(rootUri, uri)) continue
                     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options); Unit } ?: continue
-                    found.add(LocalHeroPosterCandidate(uri, options.outWidth, options.outHeight))
+                    val textless = preferTextless && LocalArtworkMatcher.isTextlessHeroPoster(title, video, candidate.displayName)
+                    found.add(LocalHeroPosterCandidate(uri, options.outWidth, options.outHeight, textless))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -238,7 +256,8 @@ internal class LocalArtworkResolver private constructor(
                 }
             }
         }
-        found.sortedWith(compareByDescending<LocalHeroPosterCandidate> { heroPosterQuality(it.width, it.height) }
+        found.sortedWith(compareByDescending<LocalHeroPosterCandidate> { it.textless && isPortraitArtwork(it.width, it.height) }
+            .thenByDescending { heroPosterQuality(it.width, it.height) }
             .thenByDescending { minOf(it.width, it.height) })
     }
 
