@@ -20,7 +20,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal data class WatchArchiveCheckpoint(val playedMs: Long, val closed: Boolean) {
+internal data class WatchArchiveCheckpoint(
+    val playedMs: Long,
+    val closed: Boolean,
+    val edition: WatchEditionIdentity? = null,
+) {
     init { require(playedMs >= 0L) }
 }
 
@@ -30,11 +34,14 @@ internal object WatchSessionArchive {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "brrPlayer.watch-history.aes.v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val VERSION_MAGIC = 0x42525731 // BRW1
+    private const val LEGACY_MAGIC = 0x42525731 // BRW1
+    private const val EDITION_MAGIC = 0x42525732 // BRW2
     private const val IV_BYTES = 12
-    private const val BODY_BYTES = 9
+    private const val LEGACY_BODY_BYTES = 9
+    private const val EDITION_BODY_BYTES = LEGACY_BODY_BYTES + WatchEditionIdentity.BYTE_COUNT
     private const val TAG_BITS = 128
-    private const val RECORD_BYTES = 4 + IV_BYTES + BODY_BYTES + TAG_BITS / 8
+    private const val HEADER_AND_TAG_BYTES = 4 + IV_BYTES + TAG_BITS / 8
+    private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + EDITION_BODY_BYTES
     private val gate = Mutex()
     private val recordName = Regex("[0-9a-f-]{36}\\.checkpoint(?:\\.bak|\\.new)?")
 
@@ -55,6 +62,9 @@ internal object WatchSessionArchive {
                 newKey()
             }
             val previous = previousBytes?.let { decode(it, key, id) }
+            if (previous != null && previous.edition != update.edition) {
+                throw IOException("History edition does not match this session")
+            }
             if (previous?.closed == true) return@withLock previous
             val merged = update.copy(playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L))
             if (previous == merged) return@withLock merged
@@ -111,15 +121,18 @@ internal object WatchSessionArchive {
             return null
         }
         return input.use {
-            val bytes = ByteArray(RECORD_BYTES)
+            val bytes = ByteArray(MAX_RECORD_BYTES + 1)
             var offset = 0
             while (offset < bytes.size) {
                 val count = it.read(bytes, offset, bytes.size - offset)
-                if (count <= 0) throw IOException("Truncated history record")
+                if (count < 0) break
+                if (count == 0) throw IOException("History record read stalled")
                 offset += count
             }
-            if (it.read() != -1) throw IOException("Oversized history record")
-            bytes
+            if (offset != HEADER_AND_TAG_BYTES + LEGACY_BODY_BYTES && offset != MAX_RECORD_BYTES) {
+                throw IOException("Unexpected history record size")
+            }
+            bytes.copyOf(offset)
         }
     }
 
@@ -141,19 +154,25 @@ internal object WatchSessionArchive {
         )
     }.generateKey()
 
-    private fun aad(id: UUID): ByteArray = ByteBuffer.allocate(20).putInt(VERSION_MAGIC)
+    private fun aad(id: UUID, magic: Int): ByteArray = ByteBuffer.allocate(20).putInt(magic)
         .putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).array()
 
     private fun encode(value: WatchArchiveCheckpoint, key: SecretKey, id: UUID): ByteArray {
+        val magic = if (value.edition == null) LEGACY_MAGIC else EDITION_MAGIC
+        val size = if (value.edition == null) LEGACY_BODY_BYTES else EDITION_BODY_BYTES
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key) // Let Android Keystore generate each random nonce.
-        cipher.updateAAD(aad(id))
+        cipher.updateAAD(aad(id, magic))
         val iv = cipher.iv
         if (iv.size != IV_BYTES) throw IOException("Unsupported history nonce")
-        val plain = ByteBuffer.allocate(BODY_BYTES).putLong(value.playedMs)
-            .put((if (value.closed) 1 else 0).toByte()).array()
+        val clear = ByteBuffer.allocate(size).putLong(value.playedMs)
+            .put((if (value.closed) 1 else 0).toByte())
+        value.edition?.let { clear.put(it.bytes()) }
+        val plain = clear.array()
         return try {
-            ByteBuffer.allocate(RECORD_BYTES).putInt(VERSION_MAGIC).put(iv).put(cipher.doFinal(plain)).array()
+            val encrypted = cipher.doFinal(plain)
+            if (encrypted.size != size + TAG_BITS / 8) throw IOException("Unsupported history tag")
+            ByteBuffer.allocate(HEADER_AND_TAG_BYTES + size).putInt(magic).put(iv).put(encrypted).array()
         } finally {
             plain.fill(0)
         }
@@ -161,20 +180,29 @@ internal object WatchSessionArchive {
 
     private fun decode(value: ByteArray, key: SecretKey, id: UUID): WatchArchiveCheckpoint {
         val envelope = ByteBuffer.wrap(value)
-        if (envelope.int != VERSION_MAGIC) throw IOException("Unsupported history record version")
+        val magic = envelope.int
+        val bodyBytes = when (magic) {
+            LEGACY_MAGIC -> LEGACY_BODY_BYTES
+            EDITION_MAGIC -> EDITION_BODY_BYTES
+            else -> throw IOException("Unsupported history record version")
+        }
+        if (value.size != HEADER_AND_TAG_BYTES + bodyBytes) throw IOException("Invalid history envelope")
         val iv = ByteArray(IV_BYTES).also { envelope.get(it) }
         val encrypted = ByteArray(envelope.remaining()).also { envelope.get(it) }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
-        cipher.updateAAD(aad(id))
+        cipher.updateAAD(aad(id, magic))
         val plain = cipher.doFinal(encrypted)
         return try {
-            if (plain.size != BODY_BYTES) throw IOException("Invalid history data")
+            if (plain.size != bodyBytes) throw IOException("Invalid history data")
             val body = ByteBuffer.wrap(plain)
             val played = body.long
             val flag = body.get().toInt()
             if (played < 0 || flag !in 0..1) throw IOException("Invalid history checkpoint")
-            WatchArchiveCheckpoint(played, flag == 1)
+            val edition = if (magic == EDITION_MAGIC) {
+                WatchEditionIdentity.fromDigest(ByteArray(WatchEditionIdentity.BYTE_COUNT).also { body.get(it) })
+            } else null
+            WatchArchiveCheckpoint(played, flag == 1, edition)
         } finally {
             plain.fill(0)
         }

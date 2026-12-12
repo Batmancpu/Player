@@ -35,6 +35,36 @@ class WatchSessionArchiveAndroidTest {
     }
 
     @Test(timeout = 15_000)
+    fun editionCheckpointReopensButCannotRelabelLegacyOrDifferentEdition() = runBlocking {
+        val first = UUID.randomUUID()
+        val legacy = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val other = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 21))
+        val value = WatchArchiveCheckpoint(3_200L, closed = false, edition = edition)
+        try {
+            WatchSessionArchive.checkpoint(app, first, value)
+            assertEquals(value, WatchSessionArchive.load(app, first))
+            val bytes = file(first).readBytes()
+            assertEquals(73, bytes.size)
+            assertTrue(runCatching {
+                WatchSessionArchive.checkpoint(app, first, value.copy(edition = other))
+            }.exceptionOrNull() is java.io.IOException)
+            assertArrayEquals(bytes, file(first).readBytes())
+            val original = WatchArchiveCheckpoint(500L, closed = false)
+            WatchSessionArchive.checkpoint(app, legacy, original)
+            assertEquals(original, WatchSessionArchive.load(app, legacy))
+            assertTrue(runCatching {
+                WatchSessionArchive.checkpoint(app, legacy, value)
+            }.exceptionOrNull() is java.io.IOException)
+            assertEquals(original, WatchSessionArchive.load(app, legacy))
+        } finally {
+            file(first).delete()
+            file(legacy).delete()
+        }
+        Unit
+    }
+
+    @Test(timeout = 15_000)
     fun rejectsCopiedOrCorruptCiphertextWithoutOverwritingIt() = runBlocking {
         val id = UUID.randomUUID()
         val other = UUID.randomUUID()
