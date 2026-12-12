@@ -1,0 +1,89 @@
+package com.mangoloads.player.data.backup
+
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class PortableRestoreRecoveryTest {
+    private val captions = PortableCaptions(.0533f, .08f, 0, PortableCaptionStyle.SYSTEM)
+    private val old = PortableHistoryRecord(UUID(1, 1), 1_000, null, true, false, null)
+    private val incoming = PortableHistoryRecord(UUID(2, 2), 2_000, null, true, false, null)
+
+    private class Journal : PortableRestoreDurability {
+        var pending: PendingPortableRestore? = null
+        var failStage = false
+        var stages = 0
+        override suspend fun read() = pending
+        override suspend fun stage(plan: PendingPortableRestore) {
+            if (failStage) throw IOException("Synthetic full storage")
+            check(pending == null)
+            pending = plan
+            stages++
+        }
+        override suspend fun acknowledgeApplied(readback: PendingPortableRestore) {
+            check(readback == pending)
+            pending = null
+        }
+    }
+
+    private class Destination(var live: PortableBackupBundle) : PortableRestoreDestination {
+        var failHistory = false
+        var writes = 0
+        override suspend fun snapshot() = live
+        override suspend fun writeCaptions(captions: PortableCaptions) {
+            live = live.copy(captions = captions)
+            writes++
+        }
+        override suspend fun mergeHistory(records: List<PortableHistoryRecord>) {
+            if (failHistory) throw IOException("Synthetic interrupted merge")
+            check(records.map { it.transferKey }.containsAll(live.history.map { it.transferKey }))
+            live = live.copy(history = records.reversed()) // Order is not an identity change.
+            writes++
+        }
+    }
+
+    @Test fun interruptedApplyIsNotVisibleThroughRecoveryGateUntilBothStoresMatch() = runBlocking {
+        val original = PortableBackupBundle(captions, listOf(old))
+        val imported = PortableBackupBundle(captions.copy(delayMs = 400), listOf(incoming))
+        val destination = Destination(original)
+        val journal = Journal()
+        destination.failHistory = true
+        val first = PortableRestoreRecovery(journal, destination)
+        assertTrue(runCatching { first.confirmMerge(original, imported, true) }.exceptionOrNull() is IOException)
+        assertNotNull(journal.pending)
+        assertEquals(listOf(old), destination.live.history)
+        assertEquals(imported.captions, destination.live.captions)
+
+        val afterRestart = PortableRestoreRecovery(journal, destination)
+        assertTrue(runCatching { afterRestart.readVisible() }.exceptionOrNull() is IOException)
+        destination.failHistory = false
+        val restored = afterRestart.readVisible()
+        assertEquals(imported.captions, restored.captions)
+        assertEquals(setOf(old, incoming), restored.history.toSet())
+        assertNull(journal.pending)
+        assertEquals(2, destination.writes)
+        assertEquals(1, journal.stages)
+        val duplicate = afterRestart.confirmMerge(restored, imported, true)
+        assertEquals(restored.captions, duplicate.captions)
+        assertEquals(restored.history.toSet(), duplicate.history.toSet())
+        assertEquals(2, destination.writes)
+    }
+
+    @Test fun stalePreviewOrIncompleteJournalWriteDoNotMutateDestinations() = runBlocking {
+        val original = PortableBackupBundle(captions, listOf(old))
+        val imported = PortableBackupBundle(captions.copy(delayMs = 400), listOf(incoming))
+        val destination = Destination(original)
+        val journal = Journal()
+        val recovery = PortableRestoreRecovery(journal, destination)
+        val stale = original.copy(captions = captions.copy(delayMs = 100))
+        assertTrue(runCatching { recovery.confirmMerge(stale, imported, true) }.exceptionOrNull() is IOException)
+        journal.failStage = true
+        assertTrue(runCatching { recovery.confirmMerge(original, imported, true) }.exceptionOrNull() is IOException)
+        assertEquals(original, destination.live)
+        assertEquals(0, destination.writes)
+        assertNull(journal.pending)
+    }
+
+}

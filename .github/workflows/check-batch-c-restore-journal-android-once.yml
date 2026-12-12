@@ -1,14 +1,14 @@
-name: One-time Batch C Android seek exit and reopen
+name: One-time Batch C Android restore journal verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-resume-seek-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-restore-journal-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b346510b608d985e63351b01c8bbd4f2f893d887' && github.event.head_commit.message == 'Test actual playback seek exit and reopen through read-only storage' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '61b3cdbd6a1465bc9b7e0a1142e5cd63fa038de9' && github.event.head_commit.message == 'Stage portable restores in an authenticated recovery journal' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest
+            -f instrumentation_test=com.mangoloads.player.data.backup.PortableRestoreJournalAndroidTest
