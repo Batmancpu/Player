@@ -20,6 +20,8 @@ import com.mangoloads.player.ui.library.LocalMediaKind
 import com.mangoloads.player.ui.library.PreviewTestActivity
 import com.mangoloads.player.ui.theme.PlayerTheme
 import java.util.UUID
+import java.io.File
+import com.mangoloads.player.ui.library.WatchPublicIdentity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,19 +50,23 @@ class PortableBackupSettingsAndroidTest {
     }
 
     @Test(timeout = 90_000)
-    fun previewIsReadOnlyAndCaptionAndGlassRestoreRequireExplicitOptInAndApply() {
+    fun previewIsReadOnlyAndOptionalSectionsRequireIndependentOptInAndApply() {
         val resolver = app.contentResolver
         val state = PlayerUiSettingsStore(app)
         val original = checkNotNull(state.portableCaptionSnapshot())
         val incoming = original.copy(delayMs = if (original.delayMs == 400) -400 else 400)
         val originalGlass = state.readPortableGeneral()
         val incomingGlass = PortableGeneralSettings(!originalGlass.glassEnabled)
+        val suggestion = PortableManualMatch(checkNotNull(WatchPublicIdentity.fromMatch("tt0123456", false)))
+        val suggestionsFile = File(app.noBackupFilesDir, "imported-manual-matches-v1.sealed")
+        assertFalse("Use an isolated emulator that has not imported manual suggestions", suggestionsFile.exists())
+        assertTrue(runBlocking { ImportedPortableManualMatches.read(app) }.isEmpty())
         val appearance = state.appearance()
         val namedAppearances = state.namedAppearances()
         val originalGrants = resolver.persistedUriPermissions.map { it.uri }.toSet()
         val key = "synthetic settings backup phrase".toCharArray()
         val bytes = try {
-            PortableBackupBundleCodec.encrypt(PortableBackupBundle(incoming, emptyList(), incomingGlass), key)
+            PortableBackupBundleCodec.encrypt(PortableBackupBundle(incoming, emptyList(), incomingGlass, listOf(suggestion)), key)
         } finally {
             key.fill(0.toChar())
         }
@@ -127,6 +133,7 @@ class PortableBackupSettingsAndroidTest {
             assertFalse(actionState(waitForText(confirm)).isEnabled)
             assertEquals("The validated preview must not apply captions", original, state.portableCaptionSnapshot())
             assertEquals("The validated preview must not apply Glass", originalGlass, state.readPortableGeneral())
+            assertFalse("Reading the backup must not store any manual suggestion", suggestionsFile.exists())
             screenshot("portable-restore-review-before-opt-in")
 
             waitForText(app.getString(R.string.portable_preview_history_unchanged))
@@ -136,6 +143,9 @@ class PortableBackupSettingsAndroidTest {
             )
             click(waitForText(glassReview))
             assertEquals("Selecting the option still must not apply Glass", originalGlass, state.readPortableGeneral())
+            val manualChoice = app.resources.getQuantityString(R.plurals.portable_include_manual_matches, 1, 1)
+            click(scrollToText(manualChoice))
+            assertFalse("Selecting the checkbox still must not store the suggestion", suggestionsFile.exists())
             val confirmed = waitFor(6_000) {
                 it.text?.toString() == confirm && actionState(it).isEnabled
             }
@@ -147,6 +157,8 @@ class PortableBackupSettingsAndroidTest {
             assertEquals(incomingGlass.glassEnabled, PortableBackupRuntime.confirmedGlass.value)
             assertEquals(appearance, state.appearance())
             assertEquals(namedAppearances, state.namedAppearances())
+            assertEquals(listOf(suggestion), runBlocking { ImportedPortableManualMatches.read(app) })
+            assertTrue("Manual suggestions are stored independently of the library", suggestionsFile.isFile)
             assertFalse(runBlocking { PortableBackupRuntime.recovery(app).hasPendingRestore() })
             assertEquals(originalGrants, resolver.persistedUriPermissions.map { it.uri }.toSet())
             assertArrayEquals(bytes, checkNotNull(resolver.openInputStream(fixture)).use { it.readBytes() })
@@ -162,6 +174,9 @@ class PortableBackupSettingsAndroidTest {
                 if (state.portableCaptionSnapshot() != original) state.commitPortableCaptions(original)
                 if (state.readPortableGeneral() != originalGlass) state.commitPortableGeneral(originalGlass)
                 runBlocking { PortableBackupRuntime.refreshConfirmedGlass(app) }
+                if (suggestionsFile.isFile && runBlocking { ImportedPortableManualMatches.read(app) } == listOf(suggestion)) {
+                    assertTrue(suggestionsFile.delete())
+                }
                 resolver.delete(fixture, null, null)
             } finally {
                 host?.let { act -> instrument.runOnMainSync { act.finish() } }

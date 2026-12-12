@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.mangoloads.player.R
 import com.mangoloads.player.data.backup.CreateLocalCaptionBackupDocument
 import com.mangoloads.player.data.backup.OpenLocalBackupDocument
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.ui.library.readSelectedManualMatchSuggestions
 import com.mangoloads.player.data.backup.PortableCaptionDocuments
 import com.mangoloads.player.data.backup.PortableHistoryChange
 import com.mangoloads.player.data.backup.PortableHistoryRecords
@@ -54,7 +56,7 @@ internal data class PortableBackupActions(
 
 /** Own pickers and dialogs at the Settings screen, not in a recyclable lazy row. */
 @Composable
-internal fun portableBackupActions(): PortableBackupActions {
+internal fun portableBackupActions(selectedLibraryTree: String? = null): PortableBackupActions {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val recovery = remember(app) { PortableBackupRuntime.recovery(app) }
@@ -65,6 +67,7 @@ internal fun portableBackupActions(): PortableBackupActions {
     var notice by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf(false) }
+    var capturedExportTree by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf<Uri?>(null) }
     var preview by remember { mutableStateOf<PortableRestorePreview?>(null) }
 
@@ -116,6 +119,7 @@ internal fun portableBackupActions(): PortableBackupActions {
 
     opened?.let { uri ->
         val exporting = exportDialog
+        val treeAtExport = capturedExportTree
         PortablePassphraseDialog(exporting, onDismiss = {
             opened = null
             if (exporting) notice = R.string.portable_empty_file_cancelled
@@ -124,7 +128,10 @@ internal fun portableBackupActions(): PortableBackupActions {
             val started = perform(if (exporting) R.string.portable_export_failed else R.string.portable_preview_failed) {
                 try {
                     if (exporting) {
-                        documents.exportBundleToNewDocument(uri, password, currentSnapshot = recovery::readForBackup)
+                        documents.exportBundleToNewDocument(uri, password, currentSnapshot = {
+                            if (treeAtExport == null) recovery.readForBackup()
+                            else recovery.readForExport { readSelectedManualMatchSuggestions(app, treeAtExport) }
+                        })
                         notice = R.string.portable_export_saved
                     } else {
                         preview = documents.previewBundle(uri, password, currentSnapshot = recovery::readForBackup)
@@ -138,10 +145,13 @@ internal fun portableBackupActions(): PortableBackupActions {
     }
 
     preview?.let { candidate ->
-        PortableRestoreReview(candidate, onDismiss = { preview = null }) { includeCaptions, includeGlass ->
+        PortableRestoreReview(candidate, onDismiss = { preview = null }) { includeCaptions, includeGlass, includeManual ->
             preview = null
             perform(R.string.portable_apply_failed) {
-                recovery.confirmPreview(candidate, includeCaptions, includeIncomingGeneral = includeGlass)
+                recovery.confirmPreview(
+                    candidate, includeCaptions, includeIncomingGeneral = includeGlass,
+                    includeIncomingManualMatches = includeManual,
+                )
                 PortableBackupRuntime.refreshConfirmedGlass(app)
                 notice = R.string.portable_restore_saved
             }
@@ -154,6 +164,7 @@ internal fun portableBackupActions(): PortableBackupActions {
         startExport = {
             if (!busy && !pending) {
                 notice = null
+                capturedExportTree = selectedLibraryTree
                 createPicker.launch("brrPlayer-backup.brrbackup")
             }
         },
@@ -259,9 +270,10 @@ private fun PortablePassphraseDialog(exporting: Boolean, onDismiss: () -> Unit, 
 private fun PortableRestoreReview(
     preview: PortableRestorePreview,
     onDismiss: () -> Unit,
-    onConfirm: (Boolean, Boolean) -> Unit,
+    onConfirm: (Boolean, Boolean, Boolean) -> Unit,
 ) {
     var includeGlass by remember(preview) { mutableStateOf(false) }
+    var includeManual by remember(preview) { mutableStateOf(false) }
     var includeCaptions by remember(preview) { mutableStateOf(false) }
     val added = preview.records.count { it.change == PortableHistoryChange.NEW }
     val advanced = preview.records.count { it.change == PortableHistoryChange.ADVANCES }
@@ -292,13 +304,24 @@ private fun PortableRestoreReview(
                         includeGlass,
                     ) { includeGlass = it }
                 }
+                if (preview.hasManualMatchConflicts || !preview.manualMatchMergeFits) {
+                    Text(stringResource(R.string.portable_manual_matches_conflict))
+                } else if (preview.manualMatchAdditions > 0) {
+                    CinemaSettingsSwitch(
+                        pluralStringResource(
+                            R.plurals.portable_include_manual_matches, preview.manualMatchAdditions, preview.manualMatchAdditions,
+                        ),
+                        includeManual,
+                    ) { includeManual = it }
+                    Text(stringResource(R.string.portable_manual_matches_unbound))
+                }
                 Text(stringResource(R.string.portable_keep_originals))
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !preview.hasConflicts && fits && (added > 0 || advanced > 0 || includeCaptions || includeGlass),
-                onClick = { onConfirm(includeCaptions, includeGlass) },
+                enabled = !preview.hasConflicts && fits && (added > 0 || advanced > 0 || includeCaptions || includeGlass || includeManual),
+                onClick = { onConfirm(includeCaptions, includeGlass, includeManual) },
             ) { Text(stringResource(R.string.portable_apply)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },

@@ -463,6 +463,37 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             assertNull(readRevisionBoundEpisodeWatchMetadata(app, tree, series, selected, edition))
             saveListing(app, tree, series, match) { response("$imdb:1:2") }
+            assertNull("Use a test device without a selected user library", access.selected())
+            val savedSuggestion = checkNotNull(WatchPublicIdentity.fromMatch(imdb, true))
+            fun savedResponse(id: String = imdb, type: String = "series"): JSONObject {
+                val value = response("$imdb:1:2")
+                value.getJSONObject("meta").put("id", id).put("type", type).put("name", "Episode Fixture")
+                return value
+            }
+            assertNull(resolveSavedManualMatch(series, savedSuggestion) { savedResponse("tt7654321") })
+            assertNull(resolveSavedManualMatch(series, savedSuggestion) { savedResponse(type = "movie") })
+            val resolvedManual = checkNotNull(resolveSavedManualMatch(series, savedSuggestion) { url ->
+                assertEquals("https://v3-cinemeta.strem.io/meta/series/$imdb.json", url)
+                savedResponse()
+            })
+            assertEquals(match, resolvedManual)
+            try {
+                access.saveSelected(tree, folder)
+                val nativeMatches = readSelectedManualMatchSuggestions(app, tree)
+                assertEquals(listOf(savedSuggestion), nativeMatches.map { it.identity })
+                assertTrue(runCatching { readSelectedManualMatchSuggestions(app, "unselected") }.exceptionOrNull() is IOException)
+                saveListing(app, tree, series, resolvedManual, requireCurrentSelection = true) { savedResponse() }
+            } finally {
+                withContext(NonCancellable) {
+                    if (access.selected() == tree) access.clearSelected()
+                }
+            }
+            assertTrue(runCatching { readSelectedManualMatchSuggestions(app, tree) }.exceptionOrNull() is IOException)
+            assertTrue(runCatching {
+                saveListing(app, tree, series, resolvedManual, requireCurrentSelection = true) {
+                    error("Do not resolve or save against a no-longer-selected library")
+                }
+            }.exceptionOrNull() is IOException)
             val association = checkNotNull(readRevisionBoundEpisodeWatchMetadata(app, tree, series, selected, edition))
             assertEquals("imdb:series:$imdb:1:2", association.identity.key)
             assertEquals(WatchMatchEvidence.USER_CONFIRMED, association.provenance)

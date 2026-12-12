@@ -18,7 +18,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clipToBounds
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
+import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.data.backup.PortableManualMatch
+import com.mangoloads.player.ui.library.resolveSavedManualMatch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -488,7 +491,7 @@ internal fun CinemaLibrary(
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true
-                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree.takeIf { manageGeneratedCache })
+                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree, tree.takeIf { manageGeneratedCache })
                                 title != null -> screenStates.SaveableStateProvider("title:${title.key}") { TitlePage(tree, title, resolver, onPlayWithArtwork, {
                                     onHide(title)
                                     selection = null
@@ -1046,6 +1049,8 @@ private fun TitlePage(
     }
     var onlineQuery by rememberSaveable(tree, title.key) { mutableStateOf(title.title) }
     var matches by remember(tree, title.key) { mutableStateOf(emptyList<ListingMatch>()) }
+    var manualSuggestions by remember(tree, title.key) { mutableStateOf<List<PortableManualMatch>?>(null) }
+    var suggestionResultId by remember(tree, title.key) { mutableStateOf<String?>(null) }
     var searching by remember(tree, title.key) { mutableStateOf(false) }
     var feedback by remember(tree, title.key) { mutableStateOf("") }
     var showLookup by rememberSaveable(tree, title.key) { mutableStateOf(false) }
@@ -1149,6 +1154,8 @@ private fun TitlePage(
                     enabled = onlineQuery.isNotBlank() && !searching,
                     onClick = {
                         val term = onlineQuery.trim()
+                        manualSuggestions = null
+                        suggestionResultId = null
                         matches = emptyList()
                         request {
                             matches = findListings(title, term)
@@ -1156,10 +1163,52 @@ private fun TitlePage(
                         }
                     },
                 ) { Text("Search Cinemeta") }
+                if (manualSuggestions == null) TextButton(
+                    enabled = !searching,
+                    onClick = {
+                        matches = emptyList()
+                        suggestionResultId = null
+                        request {
+                            manualSuggestions = PortableBackupRuntime.recovery(context).withSettledStores {
+                                ImportedPortableManualMatches.read(context).filter { it.identity.isSeries == title.isSeries }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.portable_open_saved_matches)) }
+                else {
+                    TextButton(enabled = !searching, onClick = { manualSuggestions = null }) {
+                        Text(stringResource(R.string.portable_hide_saved_matches))
+                    }
+                    val choices = manualSuggestions.orEmpty()
+                    Text(stringResource(
+                        if (choices.isEmpty()) R.string.portable_no_saved_matches else R.string.portable_pick_saved_match,
+                    ), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (feedback.isNotEmpty()) Text(feedback, color = Muted)
                 if (matches.isNotEmpty()) Text("Choose the matching title", style = MaterialTheme.typography.titleMedium)
             }
+        }
+        if (showLookup) items(manualSuggestions.orEmpty(), key = { "saved-match:${it.identity.key}" }) { suggestion ->
+            ListItem(
+                headlineContent = { Text(suggestion.identity.imdbId) },
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !searching, role = Role.Button) {
+                    manualSuggestions = null
+                    matches = emptyList()
+                    request {
+                        val verified = resolveSavedManualMatch(title, suggestion.identity)
+                        if (verified == null) {
+                            feedback = context.getString(R.string.portable_saved_match_unavailable)
+                        } else {
+                            suggestionResultId = verified.id
+                            matches = listOf(verified)
+                        }
+                        // The saved list is gone; bring its review/result back into view.
+                        listState.scrollToItem(1)
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Panel),
+            )
         }
         if (showLookup) items(matches, key = { "listing:${it.id}" }) { match ->
             ListItem(
@@ -1175,7 +1224,8 @@ private fun TitlePage(
                 },
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !searching, role = Role.Button) {
                     request {
-                        saveListing(context, tree, title, match)
+                        saveListing(context, tree, title, match, requireCurrentSelection = suggestionResultId == match.id)
+                        suggestionResultId = null
                         matches = emptyList()
                         feedback = "Artwork and details updated."
                     }
@@ -1589,10 +1639,11 @@ private fun LibrarySettings(
     hiddenFailed: Boolean,
     onRetryHidden: () -> Unit,
     onCopyDiagnostics: (() -> Unit)?,
+    selectedLibraryTree: String,
     generatedCacheTree: String?,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
-    val backupActions = portableBackupActions()
+    val backupActions = portableBackupActions(selectedLibraryTree)
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding(),

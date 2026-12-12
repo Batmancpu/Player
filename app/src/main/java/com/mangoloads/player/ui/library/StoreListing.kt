@@ -15,6 +15,7 @@ import com.mangoloads.player.ui.player.WatchEditionIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
+import java.io.IOException
 import java.util.WeakHashMap
 import javax.net.ssl.HttpsURLConnection
 
@@ -96,6 +97,19 @@ internal fun readListing(row: JSONObject): StoreListing {
 
 private fun preferences(context: Context, tree: String) =
     context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), Context.MODE_PRIVATE)
+
+/** Export only the still-selected scope; the backup gets no private key or library address. */
+internal suspend fun readSelectedManualMatchSuggestions(
+    context: Context,
+    tree: String,
+): List<com.mangoloads.player.data.backup.PortableManualMatch> = withContext(Dispatchers.IO) {
+    val access = AndroidFolderAccessStore(context)
+    if (!access.isReadableSelection(tree)) throw IOException("Selected library is no longer readable")
+    val coroutine = currentCoroutineContext()
+    val matches = projectConfirmedManualMatches(preferences(context, tree).all) { coroutine.ensureActive() }
+    if (!access.isReadableSelection(tree)) throw IOException("Selected library changed while assembling the backup")
+    matches
+}
 
 /** In-memory fence for generated writes that were already in flight on a cache clear. */
 private val initialCacheEpoch = Any()
@@ -342,6 +356,29 @@ internal suspend fun findListings(
     }
 }
 
+/** Resolve a suggestion only after a user selects its saved public ID. No local name is sent. */
+internal suspend fun resolveSavedManualMatch(
+    title: LocalTitle,
+    suggestion: WatchPublicIdentity,
+    fetch: (String) -> JSONObject = ProductionFetch,
+): ListingMatch? = withContext(Dispatchers.IO) {
+    if (suggestion.season != null || suggestion.episode != null || suggestion.isSeries != title.isSeries) {
+        return@withContext null
+    }
+    val type = title.catalogueType()
+    val id = suggestion.imdbId
+    val row = fetch("$Cinemeta/meta/$type/$id.json").optJSONObject("meta") ?: return@withContext null
+    if (!matchesSavedPublicResponse(row, id, type)) return@withContext null
+    val name = row.optString("name").takeIf(String::isNotBlank) ?: return@withContext null
+    val year = row.optString("released").ifBlank { row.optString("year") }.take(4)
+    ListingMatch(id, name, year, artwork(row, "poster"))
+}
+
+private fun matchesSavedPublicResponse(row: JSONObject, id: String, type: String): Boolean {
+    val returnedIds = listOf("id", "imdb_id").mapNotNull { key -> row.optString(key).takeIf(String::isNotBlank) }
+    return returnedIds.isNotEmpty() && returnedIds.all { it == id } && row.optString("type") == type
+}
+
 internal suspend fun saveListing(
     context: Context,
     tree: String,
@@ -351,9 +388,12 @@ internal suspend fun saveListing(
     replacingCached: String? = null,
     freshAutomaticMatch: Boolean = false,
     expectedCacheEpoch: Any? = null,
+    requireCurrentSelection: Boolean = false,
     fetch: (String) -> JSONObject = ProductionFetch,
 ) = withContext(Dispatchers.IO) {
     require(ListingId.matches(match.id))
+    val access = if (requireCurrentSelection) AndroidFolderAccessStore(context) else null
+    if (access != null && !access.isReadableSelection(tree)) throw IOException("The selected library changed")
     val prefs = preferences(context, tree)
     val epoch = expectedCacheEpoch ?: generatedCacheEpoch(prefs)
     if (automatic && generatedCacheEpoch(prefs) !== epoch) return@withContext
@@ -362,6 +402,9 @@ internal suspend fun saveListing(
     val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
     val returnedId = details.optString("imdb_id").ifBlank { details.optString("id") }
     if (returnedId.isNotBlank() && returnedId != match.id) throw org.json.JSONException("Catalogue identity changed")
+    if (requireCurrentSelection && !matchesSavedPublicResponse(details, match.id, title.catalogueType())) {
+        throw org.json.JSONException("Confirmed manual match no longer has the same public identity")
+    }
     val genres = details.optJSONArray("genres")
     val videos = details.optJSONArray("videos")
     val archiveSeries = title.isSeries && returnedId == match.id &&
@@ -420,6 +463,7 @@ internal suspend fun saveListing(
     ) {
         result.put(ArchiveEditionBinding, watchEdition.cacheBindingToken())
     }
+    if (access != null && !access.isReadableSelection(tree)) throw IOException("The selected library changed")
     currentCoroutineContext().ensureActive()
     if (automatic) {
         if (!withCurrentGeneratedCache(prefs, epoch) {

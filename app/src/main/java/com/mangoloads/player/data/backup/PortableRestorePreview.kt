@@ -33,6 +33,13 @@ internal class PortableRestorePreview internal constructor(
     )
 
     val hasGeneralChanges: Boolean get() = incomingGeneral != null && incomingGeneral != currentGeneral
+    val manualMatchAdditions: Int = run {
+        val known = currentManualMatches.mapTo(HashSet()) { it.identity.imdbId }
+        incomingManualMatches.count { it.identity.imdbId !in known }
+    }
+    val manualMatchMergeFits: Boolean =
+        currentManualMatches.size + manualMatchAdditions <= PortableManualMatches.MAX_RECORDS
+
     val hasManualMatchConflicts: Boolean get() {
         val existing = currentManualMatches.associateBy { it.identity.imdbId }
         return incomingManualMatches.any { next ->

@@ -68,6 +68,15 @@ internal class PortableRestoreRecovery(
         destination.snapshot()
     }
 
+    /** Compose the explicit selected-scope export while excluding writes or pending restore. */
+    suspend fun readForExport(
+        scopedManualChoices: suspend () -> List<PortableManualMatch>,
+    ): PortableBackupBundle = mutex.withLock {
+        requireNoPending()
+        val live = destination.snapshot()
+        live.copy(manualMatches = mergePortableManualSuggestions(live.manualMatches, scopedManualChoices()))
+    }
+
     /** Accept the exact baseline and input originally shown to the user. */
     suspend fun confirmPreview(
         preview: PortableRestorePreview,

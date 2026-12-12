@@ -168,7 +168,7 @@
     <string name="portable_caption_save_failed">Caption changes could not be saved</string>
     <string name="portable_back_to_setup">Back to library setup</string>
     <string name="portable_backup_title">Encrypted backup</string>
-    <string name="portable_backup_description">Back up captions, the Liquid Glass switch and viewing history. Media, folder access and credentials are not included.</string>
+    <string name="portable_backup_description">Back up captions, Liquid Glass, viewing history and confirmed manual matches from your selected library. Media, folder access and credentials are not included.</string>
     <string name="portable_export_action">Export encrypted backup</string>
     <string name="portable_preview_action">Preview a restore</string>
     <string name="portable_finish_pending">Finish saved restore</string>
@@ -200,5 +200,16 @@
     <string name="portable_include_glass_on">Restore Liquid Glass: On</string>
     <string name="portable_include_glass_off">Restore Liquid Glass: Off</string>
     <string name="portable_glass_save_failed">Couldn’t save the Liquid Glass setting.</string>
+    <string name="portable_manual_matches_unbound">Saved as suggestions. They won’t change your library’s current matches.</string>
+    <string name="portable_manual_matches_conflict">Saved match suggestions conflict or exceed the limit. This section will be skipped.</string>
+    <plurals name="portable_include_manual_matches">
+        <item quantity="one">Save %d manual match suggestion</item>
+        <item quantity="other">Save %d manual match suggestions</item>
+    </plurals>
+    <string name="portable_open_saved_matches">Saved match suggestions</string>
+    <string name="portable_hide_saved_matches">Hide saved suggestions</string>
+    <string name="portable_no_saved_matches">No saved suggestions for this kind of title.</string>
+    <string name="portable_pick_saved_match">Choose an IMDb ID to look it up on Cinemeta. Then confirm the title before applying it.</string>
+    <string name="portable_saved_match_unavailable">Cinemeta could not verify this saved suggestion.</string>
 </resources>
 

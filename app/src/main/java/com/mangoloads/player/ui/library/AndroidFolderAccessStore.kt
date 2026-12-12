@@ -22,6 +22,10 @@ internal class AndroidFolderAccessStore(context: Context) : FolderAccessStore {
             DocumentsContract.isTreeUri(uri) && DocumentsContract.getTreeDocumentId(uri).isNotBlank()
     }.getOrDefault(false)
 
+    /** A captured scope must still be the app's selected readable tree. Never reacquire grants. */
+    suspend fun isReadableSelection(tree: String): Boolean =
+        isSupported(tree) && selected() == tree && grants().any { it.tree == tree && it.read }
+
     override suspend fun selected(): String? = withContext(Dispatchers.IO) {
         preferences.getString(TREE_KEY, null)
     }
