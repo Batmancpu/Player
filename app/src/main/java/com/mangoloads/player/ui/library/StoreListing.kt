@@ -120,6 +120,71 @@ private inline fun withCurrentGeneratedCache(
     true
 }
 
+private const val GENERATED_AGE_PREFIX = "attempt:generated-stored:"
+private val metadataBudgets = WeakHashMap<SharedPreferences, GeneratedMetadataBudget>()
+
+// Only called while holding this store's prefs monitor. Seed legacy generated
+// payloads once; per-title writes then update the cache ledger without reparsing it.
+private fun metadataBudget(prefs: SharedPreferences): GeneratedMetadataBudget {
+    synchronized(metadataBudgets) { metadataBudgets[prefs] }?.let { return it }
+    val state = GeneratedMetadataBudget()
+    val snapshot = prefs.all
+    snapshot.forEach { (key, value) ->
+        if (value is String && isGeneratedMetadataPayload(key, value)) {
+            val writtenAt = snapshot[GENERATED_AGE_PREFIX + key] as? Long ?: 0L
+            state.restore(key, metadataBytes(value), writtenAt)
+        }
+    }
+    pruneGeneratedPayloads(prefs, state)
+    synchronized(metadataBudgets) { metadataBudgets[prefs] = state }
+    return state
+}
+
+private fun metadataBytes(value: String): Long =
+    if (value.length.toLong() > GeneratedMetadataBudget.MAX_RECORD_BYTES) GeneratedMetadataBudget.MAX_RECORD_BYTES + 1L
+    else value.toByteArray(Charsets.UTF_8).size.toLong()
+
+private fun SharedPreferences.Editor.removeGeneratedPayload(key: String) {
+    remove(key).remove(GENERATED_AGE_PREFIX + key)
+}
+
+private fun putGeneratedPayload(
+    prefs: SharedPreferences,
+    editor: SharedPreferences.Editor,
+    key: String,
+    value: String?,
+) {
+    val state = metadataBudget(prefs)
+    if (value == null) {
+        state.remove(key)
+        editor.removeGeneratedPayload(key)
+        return
+    }
+    val now = System.currentTimeMillis()
+    val evicted = state.admit(key, metadataBytes(value), now) ?: return
+    evicted.forEach(editor::removeGeneratedPayload)
+    editor.putString(key, value).putLong(GENERATED_AGE_PREFIX + key, now)
+}
+
+/** The count and UTF-8 bytes of generated payload strings only. */
+internal suspend fun generatedTitleMetadataUsage(context: Context, tree: String): GeneratedCacheUsage =
+    withContext(Dispatchers.IO) {
+        val prefs = preferences(context, tree)
+        synchronized(prefs) {
+            val state = metadataBudget(prefs)
+            pruneGeneratedPayloads(prefs, state)
+            state.usage()
+        }
+    }
+
+private fun pruneGeneratedPayloads(prefs: SharedPreferences, state: GeneratedMetadataBudget) {
+    val evicted = state.trim()
+    if (evicted.isEmpty()) return
+    val editor = prefs.edit()
+    evicted.forEach(editor::removeGeneratedPayload)
+    editor.apply()
+}
+
 private const val ArchiveEditionBinding = "watchArchiveEdition"
 
 private suspend fun verifiedMovieWatchEdition(context: Context, tree: String, title: LocalTitle): WatchEditionIdentity? =
@@ -299,13 +364,16 @@ internal suspend fun saveListing(
     if (automatic) {
         if (!withCurrentGeneratedCache(prefs, epoch) {
                 if (prefs.getString(title.key, null) == replacingCached) {
-                    prefs.edit().putString(title.key, result.toString()).apply()
+                    val editor = prefs.edit()
+                    putGeneratedPayload(prefs, editor, title.key, result.toString())
+                    editor.apply()
                 }
             }
         ) return@withContext
     } else synchronized(prefs) {
         // An explicit owner match is not generated cache data.
-        prefs.edit().putString(title.key, result.toString()).apply()
+        synchronized(metadataBudgets) { metadataBudgets[prefs]?.remove(title.key) }
+        prefs.edit().putString(title.key, result.toString()).remove(GENERATED_AGE_PREFIX + title.key).apply()
     }
     if (title.isSeries && fetch === ProductionFetch) enrichSeriesCredits(prefs, title.key, match.id, epoch)
 }
@@ -368,7 +436,8 @@ private suspend fun refreshCredits(
                 val compatible = row.optString("creditsSource") == provider
                 val merged = if (compatible) mergeCredits(existing, incoming) else incoming
                 row.put("credits", merged).put("creditsSource", provider)
-                update.putString(key, row.toString())
+                if (row.opt("manual") == false) putGeneratedPayload(prefs, update, key, row.toString())
+                else update.putString(key, row.toString())
             }
             update.apply()
         }
@@ -422,6 +491,9 @@ private fun sidecarKey(title: LocalTitle) = "local-sidecar:${title.key}"
 internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)
+    withContext(Dispatchers.IO) {
+        withCurrentGeneratedCache(prefs, epoch) { pruneGeneratedPayloads(prefs, metadataBudget(prefs)) }
+    }
     val source = LocalArtworkResolver.create(context, tree)
     if (source != null) withContext(Dispatchers.IO) {
         for (title in titles) {
@@ -444,7 +516,11 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
                 val work = currentCoroutineContext()
                 if (!withCurrentGeneratedCache(prefs, epoch) {
                         work.ensureActive()
-                        if (stored != json && prefs.getString(key, null) == stored) prefs.edit().putString(key, json).apply()
+                        if (stored != json && prefs.getString(key, null) == stored) {
+                            val editor = prefs.edit()
+                            putGeneratedPayload(prefs, editor, key, json)
+                            editor.apply()
+                        }
                     }
                 ) return@withContext
             } catch (_: java.io.IOException) {
@@ -566,21 +642,31 @@ internal suspend fun clearGeneratedTitleListings(context: Context, tree: String)
         }
         work.ensureActive()
         invalidateGeneratedCacheEpoch(prefs)
+        synchronized(metadataBudgets) { metadataBudgets.remove(prefs) }
         cleared.apply()
     }
 }
 
-private fun isGeneratedTitleEntry(key: String, value: Any?): Boolean {
-    fun titleKey(candidate: String) = candidate.startsWith("file:") || candidate.startsWith("series:")
-    return when {
-        key.startsWith("local-sidecar:") -> value is String && titleKey(key.removePrefix("local-sidecar:"))
-        key == "attempt:cinemeta-backoff" -> value is Long
-        key.startsWith("attempt:") -> value is Long && titleKey(key.removePrefix("attempt:"))
-        key.startsWith("series-credits:") -> value is Long && titleKey(key.removePrefix("series-credits:"))
-        key.startsWith("movie-credits:") -> value is Long && titleKey(key.removePrefix("movie-credits:"))
-        titleKey(key) && value is String -> runCatching { JSONObject(value).opt("manual") == false }.getOrDefault(false)
-        else -> false
+private fun isTitleKey(key: String) = key.startsWith("file:") || key.startsWith("series:")
+
+private fun isGeneratedMetadataPayload(key: String, value: String): Boolean = when {
+    key.startsWith("local-sidecar:") -> isTitleKey(key.removePrefix("local-sidecar:"))
+    isTitleKey(key) -> runCatching { JSONObject(value).opt("manual") == false }.getOrDefault(false)
+    else -> false
+}
+
+private fun isGeneratedTitleEntry(key: String, value: Any?): Boolean = when {
+    value is String -> isGeneratedMetadataPayload(key, value)
+    value !is Long -> false
+    key.startsWith(GENERATED_AGE_PREFIX) -> {
+        val source = key.removePrefix(GENERATED_AGE_PREFIX)
+        isTitleKey(source) || source.startsWith("local-sidecar:") && isTitleKey(source.removePrefix("local-sidecar:"))
     }
+    key == "attempt:cinemeta-backoff" -> true
+    key.startsWith("attempt:") -> isTitleKey(key.removePrefix("attempt:"))
+    key.startsWith("series-credits:") -> isTitleKey(key.removePrefix("series-credits:"))
+    key.startsWith("movie-credits:") -> isTitleKey(key.removePrefix("movie-credits:"))
+    else -> false
 }
 
 @Composable

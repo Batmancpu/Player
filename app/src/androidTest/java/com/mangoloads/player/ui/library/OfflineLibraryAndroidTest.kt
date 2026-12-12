@@ -346,6 +346,31 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test(timeout = 15_000)
+    fun generatedMetadataBudgetTrimsOlderPayloadsButIncludesNoManualOrLegacyData() = runBlocking {
+        val tree = "synthetic-budget:" + java.util.UUID.randomUUID()
+        val prefs = syntheticListingPreferences(tree)
+        val generated = """{"manual":false,"summary":"synthetic"}"""
+        val manual = """{"manual":true,"summary":"owner choice"}"""
+        val legacy = """{"summary":"unclassified older choice"}"""
+        try {
+            val editor = prefs.edit().putString("file:manual", manual).putString("file:legacy", legacy)
+            repeat(520) { index ->
+                editor.putString("file:" + index.toString().padStart(3, '0'), generated)
+            }
+            assertTrue(editor.commit())
+            val usage = generatedTitleMetadataUsage(context, tree)
+            assertEquals(GeneratedCacheUsage(512, 512L * generated.toByteArray(Charsets.UTF_8).size), usage)
+            assertFalse(prefs.contains("file:000"))
+            assertTrue(prefs.contains("file:519"))
+            assertEquals(manual, prefs.getString("file:manual", null))
+            assertEquals(legacy, prefs.getString("file:legacy", null))
+        } finally {
+            clearGeneratedTitleListings(context, tree)
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
     @Test fun metadataCacheCleanupPreservesManualAndLegacyRowsAndOtherTrees() = runBlocking {
         val tree = a.toString()
         val secondTree = b.toString()
