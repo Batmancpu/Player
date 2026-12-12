@@ -1,14 +1,14 @@
-name: One-time Batch C Android watch archive verification
+name: One-time private Batch C optimized APK verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-watch-archive-once.yml']
+    paths: ['.github/workflows/check-batch-c-private-optimized-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '222400d543ec5ed75b313d8293e3f682e947687a' && github.event.head_commit.message == 'Verify encrypted watch checkpoints on Android 15' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cbfc92d7534d08336c4b6e77211713bbd24e10d1' && github.event.head_commit.message == 'Verify the optimized unsigned Batch C APK privately' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch the existing test-only workflow after push CI
+      - name: Dispatch existing unsigned runner-only CI after normal push CI
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.player.WatchSessionArchiveAndroidTest
+            -f instrumentation_test=

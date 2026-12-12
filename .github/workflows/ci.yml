@@ -248,6 +248,7 @@ jobs:
           apk="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$apk"
           echo "Unsigned release APK size: $(stat -c '%s' "$apk") bytes"
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$apk"
           python scripts/verify_apk_abis.py "$apk" arm64-v8a
           python scripts/verify_release_manifest.py "$apk" "$ANDROID_HOME/build-tools/37.0.0/aapt2"
           python scripts/verify_native_license_assets.py "$apk"

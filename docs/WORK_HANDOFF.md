@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 Android proof and first private optimized checkpoint
+
+Focused Android 15 run 48943903109 job 150535367238 passed both Keystore cases: actual record reopen, fresh nonce, idempotent close, session identity binding and corrupted record rejection without overwrite. Remove its completed one-shot. Queue a separate no-publish, no-device-test, empty-selector dispatch through existing CI for the accumulated Batch C work. Verify R8 assembly and exact unsigned ARM64 artifact inside the runner only. Add the existing 16 KiB ZIP alignment command before signing, preserving the original signer check too. ELF, runtime playback and physical acceptance are distinct. No APK upload, signing or publication authorized for this checkpoint. Read exact run steps before crediting these checks. No Batch C APK.
+
 ## 2026-12-12 — Batch C06: Android archive test and internal release checks
 
 Encrypted checkpoint exact push CI 48942364920 passed the build and ordinary checks; it did not exercise Android Keystore. Queue a narrow one-shot test-only run for the two WatchSessionArchiveAndroidTest cases. After it finishes, record evidence and run a private optimized unsigned checkpoint for the substantial Batch C work in existing CI, with no release attempt. No new APK.
