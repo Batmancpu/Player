@@ -1,0 +1,53 @@
+package com.mangoloads.player.ui.library
+
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class ResumeFrameAndroidTest {
+    private val instrument get() = InstrumentationRegistry.getInstrumentation()
+
+    @Test(timeout = 25_000)
+    fun extractsObservedTimestampAndCorrectColorsFromSyntheticSdr() = runBlocking {
+        val app = instrument.targetContext
+        val file = File.createTempFile("resume-proof", ".mp4", app.cacheDir)
+        SyntheticSafProvider.reset()
+        try {
+            instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            SyntheticSafProvider.playbackFile = file
+            val local = Uri.parse("content://com.mangoloads.player.synthetic/video")
+            val frame = checkNotNull(LocalResumeFrameExtractor.decodeGrantedContent(app, local, 2_725L))
+            assertTrue("Timestamp must describe a decoded frame", frame.presentationTimeMs in 2_000L..3_500L)
+            assertNotEquals(2_725L, frame.presentationTimeMs)
+            val bitmap = checkNotNull(BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size))
+            try {
+                assertTrue(bitmap.height in 1..224)
+                val center = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+                assertTrue("Blue section rather than generic first/red frame", Color.blue(center) > Color.red(center) + 60)
+            } finally {
+                bitmap.recycle()
+            }
+        } finally {
+            SyntheticSafProvider.reset()
+            file.delete()
+        }
+        Unit
+    }
+
+    @Test(timeout = 10_000)
+    fun refusesAnUnselectedTreeAndARemoteUriBeforeExtraction() = runBlocking {
+        val app = instrument.targetContext
+        assertNull(LocalResumeFrameExtractor.capture(app,
+            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3Aunselected-proof"),
+            "primary:unselected-proof/synthetic.mp4", 1_000L))
+        assertNull(LocalResumeFrameExtractor.decodeGrantedContent(app,
+            Uri.parse("https://example.invalid/fake.mp4"), 1_000L))
+    }
+}

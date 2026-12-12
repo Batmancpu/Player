@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: real Android decode verification
+
+C04 now has a focused Android test using a purpose-built BT.709 H.264 synthetic video with visible red-to-blue timing. Instrumentation verifies JPEG color, actual nearby rather than copied request timestamp, and rejection of unselected and remote inputs. Positive decode exercises the Android content decoder through the test provider; a positive physical DocumentsUI grant and shelf/restart behavior are separate. Exact extractor CI 48930191520 passed JVM/Room. Queue a guarded one-shot existing test-only workflow after exact green push, then remove it. No production publication.
+
 ## 2026-12-12 — Batch C04: bounded observed-timestamp extraction
 
 Add the C04 off-main single-shot observed frame extractor using pinned Media3 Inspector Frame 1.11.1 (Apache-2.0). It reads only a descendant of the persisted local tree via ContentDataSource, rejects unknown/HDR/DRM or oversized inputs, and bounds decoded JPEG size and decoder wait. Actual PTS decides whether a decoded frame is usable. Existing artwork and playback remain unchanged pending exact CI and an on-emulator SDR-tagged sample. Added JVM timestamp and dimension policy tests. C03 expiry CI 48929053064 passed JVM/Room. Next verify compile, run a synthetic SDR input, then integrate private storage and shelf with artwork fallback. No Batch C APK.

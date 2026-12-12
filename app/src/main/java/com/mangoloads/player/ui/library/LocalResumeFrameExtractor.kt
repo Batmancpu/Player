@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 
 internal data class ObservedResumeFrame(val presentationTimeMs: Long, val jpeg: ByteArray)
@@ -41,11 +42,26 @@ internal object LocalResumeFrameExtractor {
     private const val HEIGHT = 224
 
     suspend fun capture(context: Context, tree: Uri, documentId: String, positionMs: Long): ObservedResumeFrame? {
-        if (positionMs <= 0L || documentId.isBlank() || !gate.tryLock()) return null
+        if (positionMs <= 0L || documentId.isBlank()) return null
+        val app = context.applicationContext
+        val source = withContext(Dispatchers.IO) {
+            try {
+                grantedSource(app, tree, documentId)
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        } ?: return null
+        return decodeGrantedContent(app, source, positionMs)
+    }
+
+    /** Decoder boundary for a content URI already authorized by the caller and Android. */
+    internal suspend fun decodeGrantedContent(context: Context, source: Uri, positionMs: Long): ObservedResumeFrame? {
+        if (positionMs <= 0L || source.scheme != "content" || !gate.tryLock()) return null
         try {
             val app = context.applicationContext
             return runInterruptible(Dispatchers.IO) {
-                val source = grantedSource(app, tree, documentId) ?: return@runInterruptible null
                 if (!eligible(app, source)) return@runInterruptible null
                 val input = DataSource.Factory { ContentDataSource(app) }
                 val factory = DefaultMediaSourceFactory(app).setDataSourceFactory(input)

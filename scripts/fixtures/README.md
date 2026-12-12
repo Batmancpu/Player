@@ -8,3 +8,15 @@ Repack from the output directory:
     tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - SHA256SUMS synthetic-video.mp4 synthetic-xvid.avi synthetic-glass-colors.mp4 | xz -9 > android-media.tar.xz
 
 Update the archive and reviewed hashes together in one commit; FFmpeg versions may produce different valid bytes. Verify the staging and Android playback tests. No CI job needs to install a host encoder.
+
+### C04 resume SDR proof (instrumentation asset)
+Generate two seconds red then two seconds blue, synthetic and created without user media:
+```sh
+ffmpeg -f lavfi -i color=c=red:s=320x180:r=24:d=2 -f lavfi -i color=c=blue:s=320x180:r=24:d=2 \
+  -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0' -an -c:v libx264 -preset ultrafast \
+  -profile:v baseline -pix_fmt yuv420p -g 24 -keyint_min 24 -sc_threshold 0 \
+  -x264-params colorprim=bt709:transfer=bt709:colormatrix=bt709 -colorspace bt709 \
+  -color_trc bt709 -color_primaries bt709 -color_range tv -movflags +faststart+write_colr \
+  app/src/androidTest/assets/resume-sdr-proof.mp4
+```
+ffprobe must report 320×180 H.264, 4 seconds, BT.709 primaries, transfer and matrix. This asset is never included in production.
