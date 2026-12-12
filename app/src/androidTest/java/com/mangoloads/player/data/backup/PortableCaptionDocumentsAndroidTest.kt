@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -25,6 +26,99 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PortableCaptionDocumentsAndroidTest {
+    @Test(timeout = 75_000)
+    fun systemCreateDocumentExportsAndNeverOverwritesItsNonemptyResult() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val app = instrument.targetContext
+        val resolver = app.contentResolver
+        val name = "brr-c07-export-" + UUID.randomUUID().toString().take(10) + ".brrbackup"
+        val password = "synthetic export test phrase".toCharArray()
+        val original = checkNotNull(PlayerUiSettingsStore(app).portableCaptionSnapshot())
+        val grants = resolver.persistedUriPermissions.map { it.uri }.toSet()
+        val destination = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", "primary:${Environment.DIRECTORY_DOWNLOADS}",
+        )
+        val contract = CreateLocalCaptionBackupDocument(destination)
+        val intent = contract.createIntent(app, name)
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
+        assertTrue(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
+        val result = AtomicReference<Uri?>()
+        val delivered = CountDownLatch(1)
+        val activity = instrument.startActivitySync(
+            Intent(app, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as PreviewTestActivity
+        var verifiedFixture: Uri? = null
+        try {
+            instrument.runOnMainSync {
+                activity.setContent {
+                    val launcher = rememberLauncherForActivityResult(contract) {
+                        result.set(it)
+                        delivered.countDown()
+                    }
+                    LaunchedEffect(Unit) { launcher.launch(name) }
+                }
+            }
+            val automation = instrument.uiAutomation
+            fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && matches(node)) return node
+                for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { find(it, matches) }?.let { return it }
+                }
+                return null
+            }
+            val deadline = SystemClock.uptimeMillis() + 12_000L
+            var saved = false
+            while (SystemClock.uptimeMillis() < deadline && !saved) {
+                val root = automation.rootInActiveWindow
+                if (root?.packageName?.toString()?.endsWith(".documentsui") == true &&
+                    find(root) { it.text?.toString() == name && it.isEditable } != null
+                ) {
+                    val label = find(root) {
+                        it.text?.toString()?.equals("Save", ignoreCase = true) == true
+                    }
+                    val button = generateSequence(label) { it.parent }.firstOrNull {
+                        it.isVisibleToUser && it.isEnabled && it.isClickable
+                    }
+                    saved = button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                }
+                if (!saved) SystemClock.sleep(160L)
+            }
+            if (!saved) {
+                val commands = listOf(
+                    "mkdir -p /sdcard/Download/player-preview-screens",
+                    "screencap -p /sdcard/Download/player-preview-screens/caption-backup-create-failure.png",
+                )
+                runCatching { commands.forEach { command ->
+                    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+                } }
+            }
+            assertTrue("Could not save the uniquely named synthetic export", saved)
+            assertTrue("CreateDocument did not return the new fixture", delivered.await(10, TimeUnit.SECONDS))
+            val uri = checkNotNull(result.get())
+            assertTrue(DocumentsContract.isDocumentUri(app, uri))
+            val fileName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+            assertEquals("Do not write or delete before verifying the fixture name", name, fileName)
+            verifiedFixture = uri
+            val documents = PortableCaptionDocuments(app)
+            runBlocking {
+                documents.exportToNewDocument(uri, password)
+                assertEquals(original, documents.preview(uri, password).incoming)
+                val originalBytes = checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
+                val refused = runCatching { documents.exportToNewDocument(uri, password) }.exceptionOrNull()
+                assertTrue("Nonempty provider document must be refused", refused is IOException)
+                assertArrayEquals(originalBytes, checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() })
+            }
+            assertEquals(original, PlayerUiSettingsStore(app).portableCaptionSnapshot())
+            assertEquals(grants, resolver.persistedUriPermissions.map { it.uri }.toSet())
+        } finally {
+            password.fill(0.toChar())
+            try { verifiedFixture?.let { DocumentsContract.deleteDocument(resolver, it) } }
+            finally { instrument.runOnMainSync { activity.finish() } }
+        }
+    }
+
     @Test(timeout = 75_000)
     fun systemPickerPreviewsOnlyTheChosenEncryptedDocument() {
         val instrument = InstrumentationRegistry.getInstrumentation()

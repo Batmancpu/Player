@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: C07 real Android import preview 48984153727 passed. Add explicit encrypted caption export with empty-document guard and verified readback. Three local JVM cases passed; exact Android create/roundtrip pending. No live restore or release. See DEVELOPMENT_LOG.
+
 - 2026-12-12: C07 read-only preview build 48982199755 passed. Add local single-document picker contract and actual DocumentsUI test with only a synthetic encrypted fixture; exact Android pending, no setting writes or release. See DEVELOPMENT_LOG.
 
 - 2026-12-12: Add C07 read-only Android single-document caption preview; authenticate and validate before reading the live allowlisted snapshot. Two standalone JVM cases and 150 source checks passed. Actual Android picker/apply still pending; no release. See DEVELOPMENT_LOG.
