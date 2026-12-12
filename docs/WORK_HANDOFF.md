@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 exact natural ending and forward-seek proof
+
+Sticky completion exact push CI 48952631500 passed. Extract the existing read-only Media3 coverage sampler for identical production/instrumentation logic, retaining the current callback cadence. Add a real synthetic-video test that must qualify uninterrupted natural ending and reject a seek to the tail. Queue six Android 15 cases (including authenticated BRW3 sticky reopen) through the guarded test-only workflow. No policy weakening, no release or physical-device acceptance. Verify the named new test genuinely ran; clean the one-shot after terminal. No Batch C APK.
+
 ## 2026-12-12 — C06 authenticated natural-completion records
 
 Production Media3 coverage exact CI 48951755025 passed. Persist observed natural completion once per edition-bound logical session in authenticated BRW3; V1/V2 remain readable and unmarked. A new completion flushes even without another millisecond of observed watch time; queued/retried or ordinary close snapshots cannot erase it. A seek or manual mark cannot create evidence. Added cadence and real Keystore reopen/stickiness regression; exact CI and natural-end instrumentation pending. No release. Next verify the new BRW3 Android case, exercise natural-end versus seek-to-end in real Media3, and finish the stable public identity/metadata archive. No APK.

@@ -185,4 +185,77 @@ class WatchSessionArchiveAndroidTest {
         Unit
     }
 
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 40_000)
+    fun sameMedia3SamplerQualifiesARealEndingButNotAForwardSeek() = runBlocking {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val fixture = File.createTempFile("natural-end-proof", ".mp4", app.cacheDir)
+        suspend fun runAttempt(skip: Boolean): Boolean {
+            val watch = LocalWatchSession(1L)
+            val sampler = WatchMedia3Sampler()
+            val started = CountDownLatch(1)
+            var player: ExoPlayer? = null
+            try {
+                withContext(Dispatchers.Main) {
+                    watch.observe(WatchRendererSignal.Attached(sampler.renderer, false), SystemClock.elapsedRealtime())
+                    player = ExoPlayer.Builder(app).build().apply {
+                        addListener(object : Player.Listener {
+                            override fun onPositionDiscontinuity(
+                                oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
+                            ) {
+                                sampler.onPositionDiscontinuity()
+                            }
+
+                            override fun onEvents(player: Player, events: Player.Events) {
+                                sampler.onEvents(player, events, foreground = true)?.let {
+                                    watch.observe(it, SystemClock.elapsedRealtime())
+                                }
+                                if (player.isPlaying) started.countDown()
+                            }
+                        })
+                        setMediaItem(MediaItem.fromUri(Uri.fromFile(fixture)))
+                        prepare()
+                        play()
+                    }
+                }
+                assertTrue("Media3 never played the test fixture", started.await(8, TimeUnit.SECONDS))
+                if (skip) {
+                    delay(350L)
+                    withContext(Dispatchers.Main) {
+                        val actual = checkNotNull(player)
+                        assertTrue(actual.duration >= 3_500L)
+                        actual.seekTo(actual.duration - 250L)
+                    }
+                }
+                withTimeout(9_000L) {
+                    var ended = false
+                    while (!ended) {
+                        ended = withContext(Dispatchers.Main) {
+                            val actual = checkNotNull(player)
+                            if (actual.isPlaying) {
+                                watch.observe(sampler.sample(actual, foreground = true), SystemClock.elapsedRealtime())
+                            }
+                            actual.playbackState == Player.STATE_ENDED
+                        }
+                        if (!ended) delay(120L)
+                    }
+                }
+                return withContext(Dispatchers.Main) { watch.completionObserved }
+            } finally {
+                withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { player?.release() }
+            }
+        }
+        try {
+            instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
+                fixture.outputStream().use { input.copyTo(it) }
+            }
+            assertTrue("Full uninterrupted synthetic video must qualify", runAttempt(skip = false))
+            assertFalse("Seeking to the tail must not qualify", runAttempt(skip = true))
+        } finally {
+            fixture.delete()
+        }
+        Unit
+    }
+
 }
