@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bf59edc7064629e152b682290c106c3c555f06e8' && github.event.head_commit.message == 'Verify Continue Watching frame cache on Android 15' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4d1f93a8c5bd17bc71ff8b5ab4938c97efb0c607' && github.event.head_commit.message == 'Test resume frames through Android’s read-only folder picker' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameAndroidTest
+            -f instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest

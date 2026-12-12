@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: real folder-picker coverage
+
+Android 15 emulator 48937573894, job 150514750433, passed all three focused tests (decoded color/actual PTS, exact private cache and isolated clear, remote/unselected denial). Replace the completed one-shot guard with a focused real DocumentsUI test for the next exact commit. The test creates only its own unique MediaStore movie, approves only that directory, persists read-only access, uses the actual shelf loader and checks missing file invalidation. No application permission, playback, signing, or release change. New test results, actual shelf pixels and seek/exit/restart remain separate. After runtime evidence remove the one-shot guard. No Batch C APK.
+
 ## 2026-12-12 — Batch C04: verify frame cache on Android 15
 
 Home shelf integration passed exact CI 48936294687. Queue the guarded test-only workflow to rerun ResumeFrameAndroidTest on Android 15: decoded PTS/color, exact checkpoint/revision cache round-trip, isolated tree cleanup and denial for an unselected tree. This run is not a real folder-picker/shelf journey or handset test, and cannot publish. Remove the one-shot dispatcher after terminal evidence. No Batch C release.
