@@ -17,6 +17,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -41,6 +43,11 @@ internal data class WatchArchiveCheckpoint(
     }
 }
 
+/** Internal only. Never use these app-generated record IDs as provider/document IDs. */
+internal data class WatchArchiveEntry(val sessionId: UUID, val checkpoint: WatchArchiveCheckpoint) {
+    override fun toString(): String = "WatchArchiveEntry(redacted)"
+}
+
 /** Local history is independent of the selected tree, resume position and regenerable caches. */
 internal object WatchSessionArchive {
     private const val DIRECTORY = "watch-history-v1"
@@ -59,6 +66,7 @@ internal object WatchSessionArchive {
     private const val TAG_BITS = 128
     private const val HEADER_AND_TAG_BYTES = 4 + IV_BYTES + TAG_BITS / 8
     private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + DATED_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES
+    internal const val MAX_SNAPSHOT_RECORDS = 4_096
     private val gate = Mutex()
     private val recordName = Regex("[0-9a-f-]{36}\\.checkpoint(?:\\.bak|\\.new)?")
 
@@ -114,6 +122,44 @@ internal object WatchSessionArchive {
             val contents = readRecord(recordFile(dir, id)) ?: return@withLock null
             val key = findKey(openKeyStore()) ?: throw IOException("History key unavailable")
             decode(contents, key, id)
+        }
+    }
+
+    /**
+     * Read one consistent authenticated view for local statistics/explicit backup. Refuse an
+     * oversized or corrupt archive instead of silently presenting an incomplete history.
+     * AtomicFile may recover a previously committed legacy .bak; uncommitted .new is not history.
+     */
+    suspend fun loadSnapshot(
+        context: Context,
+        limit: Int = MAX_SNAPSHOT_RECORDS,
+    ): List<WatchArchiveEntry> = withContext(Dispatchers.IO) {
+        require(limit in 1..MAX_SNAPSHOT_RECORDS)
+        gate.withLock {
+            val dir = archiveDirectory(context, create = false) ?: return@withLock emptyList()
+            val ids = LinkedHashSet<UUID>()
+            Files.newDirectoryStream(dir.toPath()).use { entries ->
+                for (entry in entries) {
+                    currentCoroutineContext().ensureActive()
+                    val filename = entry.fileName.toString()
+                    val stem = when {
+                        filename.endsWith(".checkpoint.bak") -> filename.removeSuffix(".checkpoint.bak")
+                        filename.endsWith(".checkpoint") -> filename.removeSuffix(".checkpoint")
+                        else -> continue
+                    }
+                    if (stem.length != 36) continue
+                    val id = runCatching { UUID.fromString(stem) }.getOrNull() ?: continue
+                    if (id.toString() != stem) continue
+                    if (ids.add(id) && ids.size > limit) throw IOException("History exceeds the snapshot limit")
+                }
+            }
+            if (ids.isEmpty()) return@withLock emptyList()
+            val key = findKey(openKeyStore()) ?: throw IOException("History key unavailable")
+            ids.sorted().map { id ->
+                currentCoroutineContext().ensureActive()
+                val bytes = readRecord(recordFile(dir, id)) ?: throw IOException("History changed while reading")
+                WatchArchiveEntry(id, decode(bytes, key, id))
+            }
         }
     }
 

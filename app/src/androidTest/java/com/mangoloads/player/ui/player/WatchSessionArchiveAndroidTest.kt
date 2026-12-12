@@ -359,4 +359,34 @@ class WatchSessionArchiveAndroidTest {
         Unit
     }
 
+    @Test(timeout = 20_000)
+    fun archiveSnapshotAuthenticatesEveryRecordAndFailsInsteadOfTruncating() = runBlocking {
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val old = WatchArchiveCheckpoint(500L, closed = true)
+        val dated = WatchArchiveCheckpoint(2_000L, closed = true, edition = edition,
+            recordedAtEpochMs = 1_788_000_000_000L)
+        try {
+            WatchSessionArchive.checkpoint(app, first, old)
+            WatchSessionArchive.checkpoint(app, second, dated)
+            val entries = WatchSessionArchive.loadSnapshot(app).associateBy { it.sessionId }
+            assertEquals(old, entries[first]?.checkpoint)
+            assertEquals(dated, entries[second]?.checkpoint)
+            assertTrue(runCatching {
+                WatchSessionArchive.loadSnapshot(app, limit = 1)
+            }.exceptionOrNull() is java.io.IOException)
+            val valid = file(second).readBytes()
+            val altered = valid.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() }
+            file(second).writeBytes(altered)
+            assertTrue(runCatching { WatchSessionArchive.loadSnapshot(app) }.exceptionOrNull() is GeneralSecurityException)
+            assertArrayEquals(altered, file(second).readBytes())
+            assertEquals(old, WatchSessionArchive.load(app, first))
+        } finally {
+            file(first).delete()
+            file(second).delete()
+        }
+        Unit
+    }
+
 }

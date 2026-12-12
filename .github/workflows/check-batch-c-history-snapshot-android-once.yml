@@ -1,14 +1,14 @@
-name: One-time Batch C Android dated playback history
+name: One-time Batch C Android authenticated history snapshot
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-dated-archive-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-history-snapshot-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ba03d75134fc468314b735af9c7e6de6b52208e8' && github.event.head_commit.message == 'Record the first verified playback observation in viewing history' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6fbcfb85e5f160e69705c6221e785d331b087fd9' && github.event.head_commit.message == 'Read a bounded authenticated snapshot of viewing history' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
