@@ -20,7 +20,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.cinema.Cinema
 import com.mangoloads.player.ui.cinema.CinemaLibrary
 import com.mangoloads.player.ui.cinema.CONTINUE_WATCHING_CAPTURED_FRAME
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
@@ -30,13 +34,15 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Real system picker/grant; the only shared file created or deleted is this test's fixture. */
 class ResumeFrameDocumentsUiAndroidTest {
-    @Test(timeout = 90_000)
+    @Test(timeout = 115_000)
     fun selectedReadOnlyEditionShowsNearbyFrameAndMissingFileDoesNotReuseIt() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -67,6 +73,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         var persisted = false
         var fixtureDeleted = false
         var savedPosition = false
+        var coldTreeOwned = false
         try {
             automation.serviceInfo = automation.serviceInfo.apply {
                 flags = previousFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
@@ -172,10 +179,49 @@ class ResumeFrameDocumentsUiAndroidTest {
                 assertEquals(1, resolver.delete(fixture, null, null))
                 fixtureDeleted = true
                 assertNull(ResumeShelfFrames.load(app, expectedTree.toString(), docId, 2_725L))
+
+                // The app remains read-only. Remove only this fixture's already-empty directory
+                // with the emulator test shell, so the real SAF root becomes unavailable.
+                assertTrue(folder.matches(Regex("brr-C04-[a-z0-9-]{12}")))
+                val path = "/sdcard/${Environment.DIRECTORY_MOVIES}/$folder"
+                check(Environment.DIRECTORY_MOVIES == "Movies")
+                val removed = shellOutput("if [ -d '$path' ]; then rmdir '$path'; fi; if [ ! -d '$path' ]; then echo absent; fi")
+                assertEquals("absent", removed.trim())
+                assertTrue(runCatching { access.probe(tree) }.isFailure)
+                assertNull("Use an isolated emulator without a selected user library", access.selected())
+                coldTreeOwned = true
+                OfflineLibraryIndex.saveSuccessfulScan(app, expectedTree, scanned)
+                access.saveSelected(tree, "Synthetic cold startup")
+                val model = AtomicReference<LibraryViewModel>()
+                instrument.runOnMainSync {
+                    val factory = viewModelFactory {
+                        initializer { LibraryViewModel(activity.application, enableCatalogueEnrichment = false) }
+                    }
+                    val cold = ViewModelProvider(activity, factory)[LibraryViewModel::class.java]
+                    model.set(cold)
+                    activity.setContent { PlayerTheme { Cinema(cold) } }
+                }
+                val cold = checkNotNull(model.get())
+                val state = withTimeout(10_000L) {
+                    cold.session.state.first { it.refreshFailed && !it.isRefreshing }
+                }
+                assertFalse("A cold refresh must not replace the cached screen with an error", state.hasError)
+                assertEquals(scanned.map { it.documentId }, state.media.map { it.documentId })
+                assertCachedMovieRemainsVisible("Resume Fixture")
+                assertEquals(scanned.map { it.documentId }, OfflineLibraryIndex.load(app, expectedTree).map { it.documentId })
+                Log.i("CinemaUiTest", "C02 cold screen rendered cached title after actual SAF root disappeared")
             }
         } finally {
             try {
+                if (coldTreeOwned) host?.let { activity ->
+                    instrument.runOnMainSync { activity.setContent {}; activity.viewModelStore.clear() }
+                }
                 runBlocking {
+                    if (coldTreeOwned) {
+                        val owned = AndroidFolderAccessStore(app)
+                        if (owned.selected() == tree) owned.clearSelected()
+                        OfflineLibraryIndex.forgetTree(app, expectedTree)
+                    }
                     if (savedPosition) ResumePositions.save(app, playback, 0L)
                     if (persisted) AndroidFolderAccessStore(app).release(expectedTree.toString(), read = true, write = false)
                     ResumeShelfFrames.clearTree(app, expectedTree.toString())
@@ -186,6 +232,40 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = previousFlags }
             }
         }
+    }
+
+    private fun shellOutput(command: String): String {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .bufferedReader().use { it.readText() }
+    }
+
+    private fun assertCachedMovieRemainsVisible(title: String) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val deadline = SystemClock.uptimeMillis() + 12_000L
+        fun containsTitle(node: AccessibilityNodeInfo): Boolean {
+            if (node.isVisibleToUser && (node.text?.toString()?.equals(title, ignoreCase = true) == true ||
+                node.contentDescription?.toString()?.equals(title, ignoreCase = true) == true)
+            ) return true
+            for (index in 0 until node.childCount) {
+                if (node.getChild(index)?.let(::containsTitle) == true) return true
+            }
+            return false
+        }
+        val successPath = "/sdcard/Download/player-preview-screens/cold-restore-cached-movie.png"
+        val failurePath = "/sdcard/Download/player-preview-screens/cold-restore-cached-movie-failure.png"
+        shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+            if (root?.packageName?.toString() == instrument.targetContext.packageName && containsTitle(root)) {
+                shellOutput("screencap -p $successPath")
+                return
+            }
+            SystemClock.sleep(200L)
+        }
+        shellOutput("screencap -p $failurePath")
+        error("Cold Cinema screen did not show the saved title after provider failure")
     }
 
     private fun assertRenderedBlueResumeFrame() {

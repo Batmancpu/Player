@@ -1,3 +1,9 @@
+## 2026-12-12 — Test the cached library screen with an unavailable SAF root
+
+C07 combined encrypted bundle and archive projection passed exact ordinary [48988628795](https://github.com/Batmancpu/Player/actions/runs/48988628795), including the JVM test step. This verifies the internal typed codec/projection, not a device restore or a public feature.
+
+Extend the existing real read-only DocumentsUI/Continue Watching scenario. After checking the actual decoded frame and missing media, remove only the synthetic test fixture's empty directory, verify the actual provider root is unavailable, seed an owned saved folder and Room snapshot, then instantiate a new real LibraryViewModel and production Cinema screen with catalogue networking disabled. Assert the automatic refresh fails quietly without dropping the cached screen or its Room row; capture actual synthetic screen pixels for visual inspection. Cleanup owns only fixture state. This checks cold ViewModel restoration and a real unavailable provider, not a force-stopped OS process or an actual seek/exit/reopen. 150 local source checks passed; exact build/Android and screenshot inspection pending. Existing test-only CI only, no APK.
+
 ## 2026-12-12 — Type encrypted backup captions and viewing history together
 
 Exact Android 15 archive snapshot [48987889546](https://github.com/Batmancpu/Player/actions/runs/48987889546), job 150675710197, passed 10/10 in digest-verified XML artifact 16622627344. Authenticated legacy and dated records were present, a too-small limit refused the snapshot, and corrupt ciphertext was rejected without changing other records. Remove the finished test guard.
