@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -265,11 +266,15 @@ private fun PortableRestoreReview(
         title = { Text(stringResource(R.string.portable_review_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.portable_preview_summary, added, advanced, retained))
+                if (added == 0 && advanced == 0 && conflict == 0) {
+                    Text(stringResource(R.string.portable_preview_history_unchanged))
+                } else {
+                    Text(stringResource(R.string.portable_preview_summary, added, advanced, retained))
+                }
                 if (conflict > 0) Text(stringResource(R.string.portable_preview_conflicts, conflict))
                 if (!fits) Text(stringResource(R.string.portable_preview_too_large))
                 if (captionsChanged > 0) CinemaSettingsSwitch(
-                    stringResource(R.string.portable_include_captions, captionsChanged),
+                    pluralStringResource(R.plurals.portable_include_captions, captionsChanged, captionsChanged),
                     includeCaptions,
                 ) { includeCaptions = it }
                 Text(stringResource(R.string.portable_keep_originals))

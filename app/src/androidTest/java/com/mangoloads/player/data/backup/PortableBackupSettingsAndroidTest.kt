@@ -124,7 +124,8 @@ class PortableBackupSettingsAndroidTest {
             assertEquals("The validated preview must not apply captions", original, state.portableCaptionSnapshot())
             screenshot("portable-restore-review-before-opt-in")
 
-            click(waitForText(app.getString(R.string.portable_include_captions, 1)))
+            waitForText(app.getString(R.string.portable_preview_history_unchanged))
+            click(waitForText(app.resources.getQuantityString(R.plurals.portable_include_captions, 1, 1)))
             val confirmed = waitFor(6_000) {
                 it.text?.toString() == confirm && actionState(it).isEnabled
             }
@@ -136,6 +137,12 @@ class PortableBackupSettingsAndroidTest {
             assertEquals(originalGrants, resolver.persistedUriPermissions.map { it.uri }.toSet())
             assertArrayEquals(bytes, checkNotNull(resolver.openInputStream(fixture)).use { it.readBytes() })
             screenshot("portable-restore-confirmed")
+        } catch (failure: Exception) {
+            captureNonsecretFailure("portable-restore-confirmed-diagnostic")
+            throw failure
+        } catch (failure: AssertionError) {
+            captureNonsecretFailure("portable-restore-confirmed-diagnostic")
+            throw failure
         } finally {
             try {
                 if (state.portableCaptionSnapshot() != original) state.commitPortableCaptions(original)
@@ -144,6 +151,118 @@ class PortableBackupSettingsAndroidTest {
                 host?.let { act -> instrument.runOnMainSync { act.finish() } }
             }
         }
+    }
+
+    @Test(timeout = 85_000)
+    fun firstRunExportUsesSystemCreateDocumentAndWritesValidCiphertext() {
+        // v0.1.534 uses these exact preference keys, numeric types, and appearance v1 format.
+        val prefs = app.getSharedPreferences(PlayerUiSettingsStore.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE)
+        val compatibility = "appearance_v1"
+        val delay = PlayerUiSettingsStore.CAPTION_DELAY_MS_KEY
+        val previousAppearance = prefs.getString(compatibility, null)
+        val previousDelay = prefs.all[delay] as? Int
+        val legacyAppearance = """{"format":"brrplayer-appearance","version":1,"reduceMotion":true,"depth":false}"""
+        val grants = app.contentResolver.persistedUriPermissions.map { it.uri }.toSet()
+        val name = "brr-ui-export-" + UUID.randomUUID().toString().take(12) + ".brrbackup"
+        val output = "/sdcard/Download/$name"
+        val activity = instrument.startActivitySync(
+            Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        var fixtureCreated = false
+        val passphrase = "synthetic export verification phrase"
+        try {
+            assertTrue(prefs.edit().putString(compatibility, legacyAppearance).putInt(delay, 200).commit())
+            val original = runBlocking { PortableBackupRuntime.recovery(app).readForBackup() }
+            assertEquals(200, original.captions.delayMs)
+            assertTrue(PlayerUiSettingsStore(app).appearance().reduceMotion)
+            waitForText("Choose library folder")
+            click(waitForText(app.getString(R.string.portable_backup_title)))
+            click(waitForText(app.getString(R.string.portable_export_action)))
+            awaitDocumentsUi()
+            val drawer = find { it.contentDescription?.toString() == "Show roots" } ?:
+                find { it.contentDescription?.toString() == "Open navigation drawer" }
+            drawer?.let(::click)
+            if (drawer != null) click(waitForText("Downloads"))
+            val nameInput = waitFor(9_000) { it.isEditable && !it.isPassword }
+            setText(nameInput, name)
+            val selected = waitFor(6_000) { it.isEditable && it.text?.toString() == name }
+            assertTrue(selected.packageName?.toString()?.endsWith(".documentsui") == true)
+            click(waitFor(6_000) { it.text?.toString()?.equals("Save", ignoreCase = true) == true })
+            val confirm = app.getString(R.string.portable_write_encrypted)
+            waitForText(confirm)
+            // Shell userdata is this clean Android test device. Never inspect another file.
+            fixtureCreated = shell("ls $output").decodeToString().trim() == output
+            assertTrue("System Save should create the exactly named synthetic Download", fixtureCreated)
+            assertFalse(actionState(waitForText(confirm)).isEnabled)
+            enterPassword(0, passphrase)
+            enterPassword(1, "different synthetic verification phrase")
+            assertFalse(actionState(waitForText(confirm)).isEnabled)
+            enterPassword(1, passphrase)
+            click(waitFor(6_000) { it.text?.toString() == confirm && actionState(it).isEnabled })
+
+            waitForText(app.getString(R.string.portable_export_saved))
+            val sealed = shell("cat $output")
+            assertTrue(sealed.size > 24)
+            val key = passphrase.toCharArray()
+            val actual = try {
+                PortableBackupBundleCodec.read(sealed.inputStream(), key)
+            } finally {
+                key.fill(0.toChar())
+            }
+            assertEquals(original, actual)
+            assertEquals(original, runBlocking { PortableBackupRuntime.recovery(app).readForBackup() })
+            assertEquals(grants, app.contentResolver.persistedUriPermissions.map { it.uri }.toSet())
+            assertEquals(legacyAppearance, prefs.getString(compatibility, null))
+            assertEquals(200, prefs.getInt(delay, -1))
+            screenshot("portable-export-verified")
+        } catch (failure: Exception) {
+            captureNonsecretFailure("portable-export-verified-diagnostic")
+            throw failure
+        } catch (failure: AssertionError) {
+            captureNonsecretFailure("portable-export-verified-diagnostic")
+            throw failure
+        } finally {
+            try {
+                // Only the exact random fixture verified after Save, not any preexisting file.
+                if (fixtureCreated) shell("rm -f $output")
+            } finally {
+                try {
+                    val restore = prefs.edit()
+                    if (previousAppearance == null) restore.remove(compatibility)
+                    else restore.putString(compatibility, previousAppearance)
+                    if (previousDelay == null) restore.remove(delay) else restore.putInt(delay, previousDelay)
+                    assertTrue(restore.commit())
+                } finally {
+                    instrument.runOnMainSync { activity.finish() }
+                }
+            }
+        }
+    }
+
+    private fun awaitDocumentsUi() = waitFor(10_000) {
+        it.packageName?.toString()?.endsWith(".documentsui") == true
+    }
+
+    private fun setText(node: AccessibilityNodeInfo, value: String) {
+        assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        }))
+    }
+
+    private fun enterPassword(index: Int, password: String) {
+        waitFor(8_000) { it.isEditable && it.isPassword }
+        val fields = mutableListOf<AccessibilityNodeInfo>()
+        fun walk(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEditable && node.isPassword) fields += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
+        }
+        walk(checkNotNull(automation.rootInActiveWindow))
+        val order = fields.sortedBy {
+            val bounds = android.graphics.Rect()
+            it.getBoundsInScreen(bounds)
+            bounds.top
+        }
+        setText(order[index], password)
     }
 
     private fun waitForText(value: String) = waitFor(10_000) {
@@ -192,6 +311,12 @@ class PortableBackupSettingsAndroidTest {
 
     private fun click(node: AccessibilityNodeInfo) {
         assertTrue(clickTarget(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    private fun captureNonsecretFailure(label: String) {
+        runCatching {
+            if (find { it.isPassword } == null) screenshot(label)
+        }
     }
 
     private fun screenshot(label: String) {

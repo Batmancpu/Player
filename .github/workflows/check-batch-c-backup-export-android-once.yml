@@ -1,14 +1,14 @@
-name: One-time Batch C Android backup Settings verification
+name: One-time Batch C Android backup export verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-backup-settings-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-backup-export-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1121cd2fc226344cc9a1ff553edb820e9b79e243' && github.event.head_commit.message == 'Add explicit encrypted backup and restore to Library Settings' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '358c4187bfac443f8d5dec793baa8f1fbf8f7dcc' && github.event.head_commit.message == 'Verify encrypted backup export and legacy settings' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

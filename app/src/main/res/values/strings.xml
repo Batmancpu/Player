@@ -190,7 +190,11 @@
     <string name="portable_preview_summary">Viewing history: %1$d new, %2$d updated, %3$d kept.</string>
     <string name="portable_preview_conflicts">Conflicting history entries: %1$d. This backup cannot be applied.</string>
     <string name="portable_preview_too_large">The combined history is too large to restore safely.</string>
-    <string name="portable_include_captions">Also restore caption settings (%1$d changes)</string>
+    <string name="portable_preview_history_unchanged">Viewing history will stay as it is.</string>
+    <plurals name="portable_include_captions">
+        <item quantity="one">Also restore captions (%1$d change)</item>
+        <item quantity="other">Also restore captions (%1$d changes)</item>
+    </plurals>
     <string name="portable_keep_originals">Existing history is kept. No media files are changed.</string>
     <string name="portable_apply">Apply restore</string>
 </resources>

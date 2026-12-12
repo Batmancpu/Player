@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 real export regression:** Add real Android create/save, passphrase confirmation, independent ciphertext readback and preservation of historical caption/appearance keys. 150 local checks; new export runtime pending. No APK.
+
 **2026-12-12 — C07 encrypted backup Settings:** Add explicit local transfer before folder selection and in Settings, authenticated read-only preview, opt-in captions, and exact-snapshot confirmation. Five standalone JVM and 150 local checks; Android UI proof pending. No APK.
 
 **2026-12-12 — C07 startup and save gate:** Android 15 proved replay against recreated real stores. Recover before mounting the library and serialize history checkpoints and final caption saves with pending restore. Four standalone JVM and 150 local checks; exact Android pending. Settings confirm and end-to-end coverage next.
