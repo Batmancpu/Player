@@ -297,7 +297,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private fun offerWatchCheckpoint(observed: Long, force: Boolean, final: Boolean, completed: Boolean) {
         val (target, cadence) = watchArchive ?: return
         cadence.consider(observed, force, final, completed) { total, closed ->
-            WatchCheckpointWriter.offer(getApplication(), target, total, closed, completed)
+            WatchCheckpointWriter.offer(
+                getApplication(), target, total, closed, completed,
+                observedAtEpochMs = System.currentTimeMillis(),
+            )
         }
     }
 

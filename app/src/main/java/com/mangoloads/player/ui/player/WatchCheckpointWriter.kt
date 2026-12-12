@@ -42,6 +42,17 @@ internal class WatchCheckpointTarget(
     // Written only by the single queue consumer. Read by producers to avoid futile work.
     @Volatile internal var disabled = false
     internal var consecutiveFailures = 0
+    // Accessed only under the pending queue lock. Do not relabel a session after a clock change.
+    private var observationCaptured = false
+    private var observationEpochMs: Long? = null
+
+    internal fun firstObservation(epochMs: Long?): Long? {
+        if (!observationCaptured) {
+            observationCaptured = true
+            observationEpochMs = epochMs?.takeIf(::isWatchObservationTime)
+        }
+        return observationEpochMs
+    }
 }
 
 internal enum class WatchCheckpointWriteStatus { SAVED, BUSY, UNAVAILABLE }
@@ -86,7 +97,8 @@ internal object WatchCheckpointWriter {
     }
 
     fun offer(
-        app: Application, target: WatchCheckpointTarget, playedMs: Long, closed: Boolean, completed: Boolean = false,
+        app: Application, target: WatchCheckpointTarget, playedMs: Long, closed: Boolean,
+        completed: Boolean = false, observedAtEpochMs: Long? = null,
     ): Boolean {
         if (target.disabled || playedMs <= 0L) return false
         val accepted = synchronized(pending) {
@@ -97,6 +109,7 @@ internal object WatchCheckpointWriter {
                 maxOf(playedMs, previous?.playedMs ?: 0L), closed, target.edition,
                 naturallyCompleted = completed || previous?.naturallyCompleted == true,
                 movie = target.movie,
+                recordedAtEpochMs = target.firstObservation(observedAtEpochMs),
             ))
             true
         }

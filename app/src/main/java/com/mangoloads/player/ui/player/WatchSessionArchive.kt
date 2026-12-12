@@ -21,17 +21,23 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Civil-time label recorded when verified positive playback is first admitted, never a duration. */
+internal fun isWatchObservationTime(epochMs: Long): Boolean =
+    epochMs in 946_684_800_000L..253_402_300_799_999L
+
 internal data class WatchArchiveCheckpoint(
     val playedMs: Long,
     val closed: Boolean,
     val edition: WatchEditionIdentity? = null,
     val naturallyCompleted: Boolean = false,
     val movie: RevisionBoundMovieWatchMetadata? = null,
+    val recordedAtEpochMs: Long? = null,
 ) {
     init {
         require(playedMs >= 0L)
         require(!naturallyCompleted || (edition != null && playedMs > 0L))
         require(movie == null || (edition != null && !movie.match.identity.isSeries))
+        require(recordedAtEpochMs == null || (edition != null && playedMs > 0L && isWatchObservationTime(recordedAtEpochMs)))
     }
 }
 
@@ -45,12 +51,14 @@ internal object WatchSessionArchive {
     private const val EDITION_MAGIC = 0x42525732 // BRW2
     private const val COMPLETED_MAGIC = 0x42525733 // BRW3
     private const val MOVIE_MAGIC = 0x42525734 // BRW4
+    private const val DATED_MAGIC = 0x42525735 // BRW5
     private const val IV_BYTES = 12
     private const val LEGACY_BODY_BYTES = 9
     private const val EDITION_BODY_BYTES = LEGACY_BODY_BYTES + WatchEditionIdentity.BYTE_COUNT
+    private const val DATED_BODY_BYTES = EDITION_BODY_BYTES + 8
     private const val TAG_BITS = 128
     private const val HEADER_AND_TAG_BYTES = 4 + IV_BYTES + TAG_BITS / 8
-    private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + EDITION_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES
+    private const val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + DATED_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES
     private val gate = Mutex()
     private val recordName = Regex("[0-9a-f-]{36}\\.checkpoint(?:\\.bak|\\.new)?")
 
@@ -79,6 +87,8 @@ internal object WatchSessionArchive {
                 playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L),
                 naturallyCompleted = update.naturallyCompleted || previous?.naturallyCompleted == true,
                 movie = previous?.movie ?: update.movie,
+                // An undated legacy record stays undated; a verified first observation is sticky.
+                recordedAtEpochMs = if (previous != null) previous.recordedAtEpochMs else update.recordedAtEpochMs,
             )
             if (previous == merged) return@withLock merged
             val encoded = encode(merged, key, id)
@@ -173,13 +183,20 @@ internal object WatchSessionArchive {
     private fun encode(value: WatchArchiveCheckpoint, key: SecretKey, id: UUID): ByteArray {
         val movie = value.movie?.let(WatchMovieRecordCodec::encode)
         val magic = when {
+            value.recordedAtEpochMs != null -> DATED_MAGIC
             movie != null -> MOVIE_MAGIC
             value.naturallyCompleted -> COMPLETED_MAGIC
             value.edition != null -> EDITION_MAGIC
             else -> LEGACY_MAGIC
         }
-        val size = (if (value.edition == null) LEGACY_BODY_BYTES else EDITION_BODY_BYTES) + (movie?.size ?: 0)
-        val flag = (if (value.closed) 1 else 0) or (if (movie != null && value.naturallyCompleted) 2 else 0)
+        val baseSize = when (magic) {
+            DATED_MAGIC -> DATED_BODY_BYTES
+            LEGACY_MAGIC -> LEGACY_BODY_BYTES
+            else -> EDITION_BODY_BYTES
+        }
+        val size = baseSize + (movie?.size ?: 0)
+        val flag = (if (value.closed) 1 else 0) or
+            (if ((magic == MOVIE_MAGIC || magic == DATED_MAGIC) && value.naturallyCompleted) 2 else 0)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key) // Let Android Keystore generate each random nonce.
         cipher.updateAAD(aad(id, magic))
@@ -188,6 +205,7 @@ internal object WatchSessionArchive {
         val clear = ByteBuffer.allocate(size).putLong(value.playedMs)
             .put(flag.toByte())
         value.edition?.let { clear.put(it.bytes()) }
+        value.recordedAtEpochMs?.let { clear.putLong(it) }
         movie?.let { clear.put(it); it.fill(0) }
         val plain = clear.array()
         return try {
@@ -208,6 +226,9 @@ internal object WatchSessionArchive {
             MOVIE_MAGIC -> (value.size - HEADER_AND_TAG_BYTES).takeIf {
                 it in (EDITION_BODY_BYTES + 1)..(EDITION_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES)
             } ?: throw IOException("Invalid movie history size")
+            DATED_MAGIC -> (value.size - HEADER_AND_TAG_BYTES).takeIf {
+                it in DATED_BODY_BYTES..(DATED_BODY_BYTES + WatchMovieRecordCodec.MAX_BYTES)
+            } ?: throw IOException("Invalid dated history size")
             else -> throw IOException("Unsupported history record version")
         }
         if (value.size != HEADER_AND_TAG_BYTES + bodyBytes) throw IOException("Invalid history envelope")
@@ -222,19 +243,24 @@ internal object WatchSessionArchive {
             val body = ByteBuffer.wrap(plain)
             val played = body.long
             val flag = body.get().toInt()
-            val flagsLimit = if (magic == MOVIE_MAGIC) 3 else 1
-            val completed = magic == COMPLETED_MAGIC || (magic == MOVIE_MAGIC && (flag and 2) != 0)
+            val extendedFlags = magic == MOVIE_MAGIC || magic == DATED_MAGIC
+            val flagsLimit = if (extendedFlags) 3 else 1
+            val completed = magic == COMPLETED_MAGIC || (extendedFlags && (flag and 2) != 0)
             if (played < 0 || flag !in 0..flagsLimit || (completed && played == 0L)) {
                 throw IOException("Invalid history checkpoint")
             }
             val edition = if (magic != LEGACY_MAGIC) {
                 WatchEditionIdentity.fromDigest(ByteArray(WatchEditionIdentity.BYTE_COUNT).also { body.get(it) })
             } else null
-            val movie = if (magic == MOVIE_MAGIC) {
+            val date = if (magic == DATED_MAGIC) {
+                body.long.takeIf(::isWatchObservationTime) ?: throw IOException("Invalid history observation time")
+            } else null
+            if (date != null && played == 0L) throw IOException("Dated history has no observed playback")
+            val movie = if (magic == MOVIE_MAGIC || (magic == DATED_MAGIC && body.hasRemaining())) {
                 val fields = ByteArray(body.remaining()).also { body.get(it) }
                 try { WatchMovieRecordCodec.decode(fields) } finally { fields.fill(0) }
             } else null
-            WatchArchiveCheckpoint(played, (flag and 1) != 0, edition, completed, movie)
+            WatchArchiveCheckpoint(played, (flag and 1) != 0, edition, completed, movie, date)
         } finally {
             plain.fill(0)
         }

@@ -141,8 +141,9 @@ class WatchSessionArchiveAndroidTest {
                 watch.playedAt(SystemClock.elapsedRealtime())
             }
             assertTrue("Only observed runtime should contribute: $paused ms", paused in 200L..3_500L)
+            val recordedAt = 1_788_000_000_000L // Deterministic wall time; played duration still comes from live Media3.
             assertTrue(cadence.consider(paused, force = true, final = false) { total, closed ->
-                WatchCheckpointWriter.offer(application, writeTarget, total, closed)
+                WatchCheckpointWriter.offer(application, writeTarget, total, closed, observedAtEpochMs = recordedAt)
             })
             delay(400)
             val closed = withContext(Dispatchers.Main) {
@@ -151,12 +152,15 @@ class WatchSessionArchiveAndroidTest {
             }
             assertEquals("Paused wall time must not accumulate", paused, closed)
             assertTrue(cadence.consider(closed, force = true, final = true) { total, final ->
-                WatchCheckpointWriter.offer(application, writeTarget, total, final)
+                WatchCheckpointWriter.offer(application, writeTarget, total, final, observedAtEpochMs = recordedAt - 5_000L)
             })
             withTimeout(8_000L) {
                 while (WatchSessionArchive.load(app, id)?.closed != true) delay(50)
             }
-            assertEquals(WatchArchiveCheckpoint(paused, closed = true, edition = edition), WatchSessionArchive.load(app, id))
+            assertEquals(
+                WatchArchiveCheckpoint(paused, closed = true, edition = edition, recordedAtEpochMs = recordedAt),
+                WatchSessionArchive.load(app, id),
+            )
         } finally {
             withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { player?.release() }
             fixture.delete()
@@ -300,6 +304,55 @@ class WatchSessionArchiveAndroidTest {
             val attempted = opened.copy(playedMs = 4_000L, closed = true, naturallyCompleted = true, movie = other)
             assertEquals(attempted.copy(movie = movie), WatchSessionArchive.checkpoint(app, id, attempted))
             assertEquals(attempted.copy(movie = movie), WatchSessionArchive.load(app, id))
+        } finally {
+            file(id).delete()
+        }
+        Unit
+    }
+
+    @Test(timeout = 15_000)
+    fun datedArchiveRetainsFirstRealObservationAndTheVerifiedMovie() = runBlocking {
+        val id = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val poster = "https://images.metahub.space/poster/tt1234567/img"
+        val movie = checkNotNull(revisionBoundMovieWatchMetadata(
+            edition, edition.cacheBindingToken(), "tt1234567", true, poster, "", "",
+        ))
+        val date = 1_788_000_000_000L
+        val target = WatchCheckpointTarget(id, edition, movie)
+        val opened = WatchArchiveCheckpoint(1_200L, false, edition, movie = movie,
+            recordedAtEpochMs = target.firstObservation(date))
+        try {
+            assertEquals(date, target.firstObservation(date - 20_000L))
+            assertEquals(opened, WatchSessionArchive.checkpoint(app, id, opened))
+            assertEquals("BRW5", file(id).readBytes().copyOfRange(0, 4).toString(Charsets.US_ASCII))
+            val closed = opened.copy(playedMs = 2_000L, closed = true, naturallyCompleted = true)
+            assertEquals(closed, WatchSessionArchive.checkpoint(app, id, closed.copy(recordedAtEpochMs = date + 6_000L)))
+            assertEquals(closed, WatchSessionArchive.load(app, id))
+            val altered = file(id).readBytes().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() }
+            file(id).writeBytes(altered)
+            assertTrue(runCatching { WatchSessionArchive.load(app, id) }.exceptionOrNull() is GeneralSecurityException)
+        } finally {
+            file(id).delete()
+        }
+        Unit
+    }
+
+    @Test(timeout = 15_000)
+    fun undatedLegacyHistoryNeverReceivesAnInventedDate() = runBlocking {
+        val id = UUID.randomUUID()
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument("tree", "doc", 10, 20))
+        val target = WatchCheckpointTarget(id, edition)
+        val date = 1_788_000_000_000L
+        assertNull(target.firstObservation(0))
+        assertNull(target.firstObservation(date))
+        try {
+            val opened = WatchArchiveCheckpoint(600L, false, edition)
+            WatchSessionArchive.checkpoint(app, id, opened)
+            val closed = opened.copy(playedMs = 1_000L, closed = true)
+            assertEquals(closed, WatchSessionArchive.checkpoint(app, id, closed.copy(recordedAtEpochMs = date)))
+            assertEquals(closed, WatchSessionArchive.load(app, id))
+            assertEquals("BRW2", file(id).readBytes().copyOfRange(0, 4).toString(Charsets.US_ASCII))
         } finally {
             file(id).delete()
         }
