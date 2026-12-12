@@ -61,6 +61,7 @@ internal class LocalWatchSession(val ticket: Long) {
     private var coverage: WatchCompletionEvidence? = null
     private var durationMs = 0L
     val completionObserved: Boolean get() = coverage?.completed == true
+    internal val observedCoverageMs: Long get() = coverage?.coveredMs ?: 0L
 
     private fun observePosition(signal: WatchRendererSignal.Position, nowMs: Long) {
         if (coverage?.completed == true) return

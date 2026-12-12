@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 natural-ending Android failure investigation
+
+Android 15 run 48953987839, job 150567874517, compiled and ran all six cases; result XML 16608431526 confirms five passed (including sticky authenticated BRW3 close/reopen) and the uninterrupted Media3 fixture failed to qualify before the seek branch ran. No failure reason is exposed yet. Add a bounded test-only trace of actual position, duration, monotonic time, discontinuity, natural flag and accepted coverage, then exercise both fixture branches on retry. Preserve production completion policy and both assertions; no APK. Classify the actual event/coverage mismatch before changing code. Device/launcher correctness still unknown.
+
 ## 2026-12-12 — C06 exact natural ending and forward-seek proof
 
 Sticky completion exact push CI 48952631500 passed. Extract the existing read-only Media3 coverage sampler for identical production/instrumentation logic, retaining the current callback cadence. Add a real synthetic-video test that must qualify uninterrupted natural ending and reject a seek to the tail. Queue six Android 15 cases (including authenticated BRW3 sticky reopen) through the guarded test-only workflow. No policy weakening, no release or physical-device acceptance. Verify the named new test genuinely ran; clean the one-shot after terminal. No Batch C APK.

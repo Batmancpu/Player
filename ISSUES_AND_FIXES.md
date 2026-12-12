@@ -1,3 +1,7 @@
+## 2026-12-12 — C06 natural-ending Android failure investigation
+
+Android 15 run 48953987839, job 150567874517, compiled and ran all six cases; result XML 16608431526 confirms five passed (including sticky authenticated BRW3 close/reopen) and the uninterrupted Media3 fixture failed to qualify before the seek branch ran. No failure reason is exposed yet. Add a bounded test-only trace of actual position, duration, monotonic time, discontinuity, natural flag and accepted coverage, then exercise both fixture branches on retry. Preserve production completion policy and both assertions; no APK. Classify the actual event/coverage mismatch before changing code. Device/launcher correctness still unknown.
+
 ## 2026-12-12 — Batch C04: DocumentsUI test confirmation timing
 
 Focused Android 15 run 48939055676 failed before the app received a picker result. Logcat artifact 16602300326 shows the real synthetic folder appeared, but its asynchronous listing finished after the test started confirmation and the picker never returned to the host Activity. Screen taps now use settled, visible explicit controls with a separate dialog window and milestone logs. Keep exact selected-folder identity, read-only grant, frame/color and missing-file assertions; rerun through exact test-only guard. No product permission or release change. Timing is the leading test-driver hypothesis, not yet a verified fix.

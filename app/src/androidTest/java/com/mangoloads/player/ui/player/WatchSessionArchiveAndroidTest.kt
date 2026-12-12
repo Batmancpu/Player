@@ -191,11 +191,23 @@ class WatchSessionArchiveAndroidTest {
     fun sameMedia3SamplerQualifiesARealEndingButNotAForwardSeek() = runBlocking {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val fixture = File.createTempFile("natural-end-proof", ".mp4", app.cacheDir)
-        suspend fun runAttempt(skip: Boolean): Boolean {
+        data class Attempt(val qualified: Boolean, val trace: List<String>)
+        suspend fun runAttempt(skip: Boolean): Attempt {
             val watch = LocalWatchSession(1L)
             val sampler = WatchMedia3Sampler()
             val started = CountDownLatch(1)
             var player: ExoPlayer? = null
+            val trace = ArrayDeque<String>()
+            fun log(line: String) {
+                if (trace.size == 64) trace.removeFirst()
+                trace.addLast(line)
+            }
+            fun accept(sample: WatchRendererSignal.Position) {
+                val now = SystemClock.elapsedRealtime()
+                watch.observe(sample, now)
+                log("ms=$now pos=${sample.positionMs}/${sample.durationMs} active=${sample.playing}" +
+                    " epoch=${sample.continuity} natural=${sample.naturallyEnded} covered=${watch.observedCoverageMs}")
+            }
             try {
                 withContext(Dispatchers.Main) {
                     watch.observe(WatchRendererSignal.Attached(sampler.renderer, false), SystemClock.elapsedRealtime())
@@ -205,12 +217,16 @@ class WatchSessionArchiveAndroidTest {
                                 oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
                             ) {
                                 sampler.onPositionDiscontinuity()
+                                log("jump reason=$reason from=${oldPosition.positionMs} to=${newPosition.positionMs}")
                             }
 
                             override fun onEvents(player: Player, events: Player.Events) {
-                                sampler.onEvents(player, events, foreground = true)?.let {
-                                    watch.observe(it, SystemClock.elapsedRealtime())
+                                if (player.playbackState == Player.STATE_ENDED) {
+                                    log("end position=${player.currentPosition} duration=${player.duration}" +
+                                        " jump=${events.contains(Player.EVENT_POSITION_DISCONTINUITY)}" +
+                                        " transition=${events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)}")
                                 }
+                                sampler.onEvents(player, events, foreground = true)?.let(::accept)
                                 if (player.isPlaying) started.countDown()
                             }
                         })
@@ -234,14 +250,14 @@ class WatchSessionArchiveAndroidTest {
                         ended = withContext(Dispatchers.Main) {
                             val actual = checkNotNull(player)
                             if (actual.isPlaying) {
-                                watch.observe(sampler.sample(actual, foreground = true), SystemClock.elapsedRealtime())
+                                accept(sampler.sample(actual, foreground = true))
                             }
                             actual.playbackState == Player.STATE_ENDED
                         }
                         if (!ended) delay(120L)
                     }
                 }
-                return withContext(Dispatchers.Main) { watch.completionObserved }
+                return withContext(Dispatchers.Main) { Attempt(watch.completionObserved, trace.toList()) }
             } finally {
                 withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { player?.release() }
             }
@@ -250,8 +266,10 @@ class WatchSessionArchiveAndroidTest {
             instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
                 fixture.outputStream().use { input.copyTo(it) }
             }
-            assertTrue("Full uninterrupted synthetic video must qualify", runAttempt(skip = false))
-            assertFalse("Seeking to the tail must not qualify", runAttempt(skip = true))
+            val full = runAttempt(skip = false)
+            val sought = runAttempt(skip = true)
+            assertTrue("Uninterrupted video must qualify; full=${full.trace}; seek=${sought.trace}", full.qualified)
+            assertFalse("Seeking to the tail must not qualify; seek=${sought.trace}", sought.qualified)
         } finally {
             fixture.delete()
         }
