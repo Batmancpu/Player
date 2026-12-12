@@ -55,17 +55,20 @@ internal fun previewPortableRestore(
     val imported = unique(incoming.history)
     val diffs = imported.values.map { next ->
         val previous = local[next.transferKey]
-        val change = when {
-            previous == null -> PortableHistoryChange.NEW
-            next == previous -> PortableHistoryChange.UNCHANGED
-            advances(next, previous) -> PortableHistoryChange.ADVANCES
-            advances(previous, next) -> PortableHistoryChange.LOCAL_NEWER
-            else -> PortableHistoryChange.CONFLICT
-        }
-        PortableHistoryDifference(change, previous, next)
+        PortableHistoryDifference(comparePortableHistory(previous, next), previous, next)
     }
     return PortableRestorePreview(CaptionBackupPreview(current.captions, incoming.captions), diffs, local.values.toList())
 }
+
+/** The merge and authenticated imported overlay must agree on conflicts and monotonic progress. */
+internal fun comparePortableHistory(previous: PortableHistoryRecord?, next: PortableHistoryRecord): PortableHistoryChange =
+    when {
+        previous == null -> PortableHistoryChange.NEW
+        previous == next -> PortableHistoryChange.UNCHANGED
+        advances(next, previous) -> PortableHistoryChange.ADVANCES
+        advances(previous, next) -> PortableHistoryChange.LOCAL_NEWER
+        else -> PortableHistoryChange.CONFLICT
+    }
 
 /** An advancing snapshot cannot retitle, relabel, reopen, or undo a completed observation. */
 private fun advances(next: PortableHistoryRecord, previous: PortableHistoryRecord): Boolean =

@@ -1,14 +1,14 @@
-name: One-time Batch C Android bundle document verification
+name: One-time Batch C Android imported history verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-bundle-documents-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-imported-history-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5b8446117df2ab4b73a48003356dc57d0719b278' && github.event.head_commit.message == 'Read and export typed portable bundles through Android documents' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fe587545e414c38332ebbaeecf8b098325de2b92' && github.event.head_commit.message == 'Store restored viewing history as authenticated portable facts' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.data.backup.PortableCaptionDocumentsAndroidTest
+            -f instrumentation_test=com.mangoloads.player.data.backup.ImportedPortableHistoryStoreAndroidTest

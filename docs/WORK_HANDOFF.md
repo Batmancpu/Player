@@ -1,3 +1,9 @@
+## 2026-12-12 — Keep imported viewing history in authenticated local storage
+
+[Exact ordinary CI 48995170033](https://github.com/Batmancpu/Player/actions/runs/48995170033) and [Android 15 DocumentsUI 48995598255](https://github.com/Batmancpu/Player/actions/runs/48995598255) passed. Digest-verified XML 16625348699 confirmed 4/4 real create/open cases for caption-only and complete backup, nonempty refusal, invalid input before the snapshot callback, and unchanged live settings and picker grants. No restore was applied.
+
+Store imported facts separately from the native session archive in app-private no-backup storage. Use a distinct Android Keystore AES-GCM key and purpose, bounded authenticated records, atomic commit and exact ciphertext readback. Keep original portable transfer IDs; use one monotonic merge rule, fail on conflicts/duplicates/oversize and avoid storing duplicate facts already represented by native history. Existing native history is not written or replaced. Five standalone Kotlin/JVM overlay and preview tests and all 150 local source checks passed; exact Gradle and focused Android synthetic-store evidence pending. This is not yet wired into the app-wide snapshot, startup and write gate. Next wire the typed app destination and require a durable caption write/readback before retiring pending restore. No signing or APK release.
+
 ## 2026-12-12 — Connect the combined encrypted backup to Android documents
 
 Exact Android 15 journal [48994399983](https://github.com/Batmancpu/Player/actions/runs/48994399983), job 150696359911, passed 1/1 in digest-verified XML 16625701559. It verifies protected staging and reopen, repeated identical staging, rejection of a different acknowledgement and tamper refusal while preserving actual caption settings. It does not establish live restore or force-stop recovery.
