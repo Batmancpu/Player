@@ -15,6 +15,7 @@ internal class AndroidPortableRestoreDestination(context: Context) : PortableRes
         val (captions, general) = settings.portableSettingsSnapshot()
         PortableBackupBundle(
             captions, combinePortableHistory(nativeHistory(), ImportedPortableHistoryStore.read(app)), general,
+            ImportedPortableManualMatches.read(app),
         )
     }
 
@@ -31,6 +32,10 @@ internal class AndroidPortableRestoreDestination(context: Context) : PortableRes
 
     override suspend fun mergeHistory(records: List<PortableHistoryRecord>) {
         ImportedPortableHistoryStore.merge(app, nativeHistory(), records)
+    }
+
+    override suspend fun mergeManualMatches(matches: List<PortableManualMatch>) {
+        ImportedPortableManualMatches.merge(app, matches)
     }
 
     private suspend fun nativeHistory() = projectPortableHistory(WatchSessionArchive.loadSnapshot(app))

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C07 sealed manual suggestions:** Glass SAF 3/3 passed in 49012780683 and all four actual rendered PNGs opened. Add sealed additive unbound public suggestions and Android destination; keep external manual sections disabled. Three JVM and 150 contracts; focused Android plus selected-scope export and explicit UI next.
+
 **2026-12-12 — C07 opt-in Glass backup:** Android journal verified (49011678288, 2/2, old and max typed frames). Wire actual Glass restore and confirmed UI state behind the existing gate without changing appearance presets. 14 JVM, 150 contracts, Android API typecheck; DocumentsUI journey pending, manual suggestions still refused.
 
 **2026-12-12 — C07 bounded optional backup sections:** C06 live Android scan/retention passed (49010419328, 1/1). Add BRB2 strict typed validation and compatible journal replay, but keep external optional restore blocked until real stores/UI are ready. Fourteen JVM + 150 contracts; focused Android journal and live destinations next.
