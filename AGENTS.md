@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-12: C07 password envelope passed Android 48979822189, including independent UTF-8 fixture and native round trip. Remove guard. Add strict reversible caption section with three JVM cases passing; exact CI pending. No live restore or release. See DEVELOPMENT_LOG.
+
 - 2026-12-12: C04 Android 48978745821 passed and the real blue shelf PNG was visually verified. Remove its guard. Add bounded authenticated C07 password encryption and JVM/Android interop cases. Five standalone JVM tests and 150 source contracts passed; queue exact ordinary and focused Android CI. Backup UI, typed payload, restore and signing are not enabled. See DEVELOPMENT_LOG.
 
 - 2026-12-12: C04 rendered CI 48977414078 failed after the real read-only grant. Actual 320×640 PNG showed title Details, not Home. Target the Home catalogue's accessibility scroll action and the real decoded card. Re-run exact focused Android CI, then inspect the shelf screenshot; no release. See DEVELOPMENT_LOG.

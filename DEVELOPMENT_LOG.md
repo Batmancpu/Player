@@ -1,3 +1,9 @@
+## 2026-12-12 — Verify the password envelope and type portable captions
+
+Exact Android 15 [48979822189](https://github.com/Batmancpu/Player/actions/runs/48979822189), job 150650041323, passed 1/1: the Android provider decrypted an independent UTF-8 Python fixture and passed fresh native encrypt/decrypt. Ordinary build 48979436652 passed. Removed the focused job guard; no APK, signing, or publication.
+
+Add a fixed-size typed caption section: preserve actual System, Outline, and Boxed settings, size, bottom padding and 100 ms subtitle delay steps. Reject unknown versions/styles, nonfinite/out-of-range values, wrong length and invalid delay steps rather than defaulting or making partial writes. Share the existing renderer/Settings ranges and rounding; no preference schema or playback behavior change. Three standalone JVM cases passed (including authenticated envelope integration and malformed data). This does not yet apply settings, access SAF, or restore other data. Next build a validated preview and recoverable store integration; keep Android cloud backup disabled.
+
 ## 2026-12-12 — Add the portable backup encryption envelope
 
 Exact Android 15 [48978745821](https://github.com/Batmancpu/Player/actions/runs/48978745821), job 150646488894, passed 1/1. The actual DocumentsUI test obtained a persisted read-only SAF grant, retained nearby decoded PTS and missing-file fallback checks, loaded an actual stored resume point and rendered its blue frame on production Home. Opened digest-verified 320×640 screenshot from artifact 16618537032: rounded blue 16:9 resume card, white progress, title and Movie label visible; the separate Movies poster is red, confirming the visual distinction. Bright hero red remains at the top behind part of the Home heading area while scrolled; do not infer general contrast or glass fidelity from one frame (D visual work). Neither player seek/exit/reopen nor phone testing is covered. Removed the finished one-shot.
