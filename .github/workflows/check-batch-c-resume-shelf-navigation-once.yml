@@ -1,14 +1,14 @@
-name: One-time Batch C Android real Continue Watching verification
+name: One-time Batch C Android resume shelf navigation verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-real-resume-shelf-once.yml']
+    paths: ['.github/workflows/check-batch-c-resume-shelf-navigation-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0a326a23f19a3bf678dda858cb0483c8f9d44f77' && github.event.head_commit.message == 'Verify the rendered Continue Watching frame from read-only storage' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1d5c03b8b69ab7d29b5451949b5f27702d54faae' && github.event.head_commit.message == 'Target the Home shelf in Android frame verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

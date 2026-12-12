@@ -622,7 +622,11 @@ internal fun CinemaLibrary(
                                                             val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry) else null
                                                             var coordinates by remember(entry.media.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                                                             val progress = remember(entry.resume) { catalogueResumeProgress(entry.resume.positionMs, entry.resume.durationMs) }
+                                                            val frameSemantics = if (BuildConfig.DEBUG && resumeFrame != null) Modifier.semantics {
+                                                                testTag = CONTINUE_WATCHING_CAPTURED_FRAME
+                                                            } else Modifier
                                                             Column(Modifier.width(catalogueLayout.resumeWidthDp.dp).clip(RoundedCornerShape(12.dp))
+                                                                .then(frameSemantics)
                                                                 .clickable(role = Role.Button, onClickLabel = "Resume ${entry.title.title}") {
                                                                     onPlayFromControl(entry.media, artwork.filterIsInstance<Uri>().firstOrNull(), coordinates.playbackOrigin())
                                                                 }) {
@@ -630,10 +634,7 @@ internal fun CinemaLibrary(
                                                                     if (resumeFrame != null) {
                                                                         Image(
                                                                             resumeFrame, null,
-                                                                            Modifier.fillMaxSize().semantics {
-                                                                                testTag = CONTINUE_WATCHING_CAPTURED_FRAME
-                                                                                testTagsAsResourceId = true
-                                                                            },
+                                                                            Modifier.fillMaxSize(),
                                                                             contentScale = ContentScale.Crop,
                                                                         )
                                                                     } else CinemaArtwork(entry.title, artwork, resolver)

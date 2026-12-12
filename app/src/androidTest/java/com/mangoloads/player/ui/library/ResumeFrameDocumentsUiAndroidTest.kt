@@ -191,13 +191,10 @@ class ResumeFrameDocumentsUiAndroidTest {
     private fun assertRenderedBlueResumeFrame() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val deadline = SystemClock.uptimeMillis() + 15_000L
-        fun findFrame(node: AccessibilityNodeInfo): Rect? {
-            if (node.isVisibleToUser && node.viewIdResourceName == CONTINUE_WATCHING_CAPTURED_FRAME) {
-                val bounds = Rect().also(node::getBoundsInScreen)
-                if (bounds.width() >= 100 && bounds.height() >= 60) return bounds
-            }
+        fun find(node: AccessibilityNodeInfo, id: String): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && node.viewIdResourceName == id) return node
             for (index in 0 until node.childCount) {
-                node.getChild(index)?.let(::findFrame)?.let { return it }
+                node.getChild(index)?.let { find(it, id) }?.let { return it }
             }
             return null
         }
@@ -206,40 +203,50 @@ class ResumeFrameDocumentsUiAndroidTest {
             ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
         }
 
+        var scrolled = false
+        var observation = "No active test window"
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
             if (root == null) {
                 SystemClock.sleep(120L)
                 continue
             }
+            val home = find(root, "cinema-catalogue-HOME")
+            val card = find(root, CONTINUE_WATCHING_CAPTURED_FRAME)
             val screen = Rect().also(root::getBoundsInScreen)
-            val region = findFrame(root)
-            if (region != null && !screen.isEmpty &&
-                region.centerY() in (screen.top + screen.height() / 8)..(screen.bottom - screen.height() / 5)
-            ) {
-                val screenshot = checkNotNull(automation.takeScreenshot())
-                try {
-                    val x = ((region.centerX() - screen.left).toLong() * screenshot.width / screen.width()).toInt()
-                    val y = ((region.centerY() - screen.top).toLong() * screenshot.height / screen.height()).toInt()
-                    val color = screenshot.getPixel(x.coerceIn(0, screenshot.width - 1), y.coerceIn(0, screenshot.height - 1))
-                    if (Color.blue(color) > Color.red(color) + 60 && Color.blue(color) > Color.green(color) + 60) {
-                        shell("mkdir -p /sdcard/Download/player-preview-screens")
-                        shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf.png")
-                        Log.i("CinemaUiTest", "C04 Continue Watching rendered the nearby blue frame through read-only SAF")
-                        return
+            val bounds = card?.let { Rect().also(it::getBoundsInScreen) }
+            observation = "home=${home != null}, scroll=${home?.stateDescription}, frame=$bounds"
+            if (home != null && bounds != null && bounds.width() >= 100) {
+                // The card starts with the production 16:9 image; text and progress are below this sample.
+                val x = bounds.centerX()
+                val y = bounds.top + bounds.width() * 9 / 32
+                if (bounds.top > screen.top + screen.height() / 16 &&
+                    y < screen.bottom - screen.height() / 8 && bounds.contains(x, y)
+                ) {
+                    val screenshot = checkNotNull(automation.takeScreenshot())
+                    try {
+                        check(x in 0 until screenshot.width && y in 0 until screenshot.height)
+                        val color = screenshot.getPixel(x, y)
+                        observation += ", sampled rgb=${Color.red(color)},${Color.green(color)},${Color.blue(color)}"
+                        if (Color.blue(color) > Color.red(color) + 60 && Color.blue(color) > Color.green(color) + 60) {
+                            shell("mkdir -p /sdcard/Download/player-preview-screens")
+                            shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf.png")
+                            Log.i("CinemaUiTest", "C04 Continue Watching rendered the nearby blue frame through read-only SAF")
+                            return
+                        }
+                    } finally {
+                        screenshot.recycle()
                     }
-                } finally {
-                    screenshot.recycle()
                 }
-                SystemClock.sleep(250L)
-            } else if (!screen.isEmpty) {
-                val from = screen.top + (screen.height() * 0.72f).toInt()
-                val to = from - (screen.height() * 0.14f).toInt()
-                shell("input swipe ${screen.centerX()} $from ${screen.centerX()} $to 380")
-                // The production shelf waits 500 ms before requesting a frame.
-                SystemClock.sleep(650L)
             }
+            if (!scrolled && home != null) {
+                // Scroll the vertical catalogue, not the foreground hero's clickable artwork.
+                scrolled = home.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                if (scrolled) SystemClock.sleep(900L)
+            }
+            SystemClock.sleep(200L)
         }
+        Log.e("CinemaUiTest", "C04 rendered shelf diagnostics: $observation")
         shell("mkdir -p /sdcard/Download/player-preview-screens")
         shell("screencap -p /sdcard/Download/player-preview-screens/continue-watching-real-saf-failure.png")
         error("Continue Watching did not render the expected decoded frame in visible bounds")
