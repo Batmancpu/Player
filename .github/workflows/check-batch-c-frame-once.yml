@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4d1f93a8c5bd17bc71ff8b5ab4938c97efb0c607' && github.event.head_commit.message == 'Test resume frames through Android’s read-only folder picker' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f3a9cb36ffefce9e832ecb020ac5fd32c1b0832a' && github.event.head_commit.message == 'Wait for the real Android folder confirmation before tapping' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

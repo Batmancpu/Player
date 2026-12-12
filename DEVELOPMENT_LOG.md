@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: DocumentsUI test confirmation timing
+
+Focused Android 15 run 48939055676 failed before the app received a picker result. Logcat artifact 16602300326 shows the real synthetic folder appeared, but its asynchronous listing finished after the test started confirmation and the picker never returned to the host Activity. Screen taps now use settled, visible explicit controls with a separate dialog window and milestone logs. Keep exact selected-folder identity, read-only grant, frame/color and missing-file assertions; rerun through exact test-only guard. No product permission or release change. Timing is the leading test-driver hypothesis, not yet a verified fix.
+
 ## 2026-12-12 — Batch C04: real folder-picker coverage
 
 Android 15 emulator 48937573894, job 150514750433, passed all three focused tests (decoded color/actual PTS, exact private cache and isolated clear, remote/unselected denial). Replace the completed one-shot guard with a focused real DocumentsUI test for the next exact commit. The test creates only its own unique MediaStore movie, approves only that directory, persists read-only access, uses the actual shelf loader and checks missing file invalidation. No application permission, playback, signing, or release change. New test results, actual shelf pixels and seek/exit/restart remain separate. After runtime evidence remove the one-shot guard. No Batch C APK.

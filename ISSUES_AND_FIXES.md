@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: DocumentsUI test confirmation timing
+
+Focused Android 15 run 48939055676 failed before the app received a picker result. Logcat artifact 16602300326 shows the real synthetic folder appeared, but its asynchronous listing finished after the test started confirmation and the picker never returned to the host Activity. Screen taps now use settled, visible explicit controls with a separate dialog window and milestone logs. Keep exact selected-folder identity, read-only grant, frame/color and missing-file assertions; rerun through exact test-only guard. No product permission or release change. Timing is the leading test-driver hypothesis, not yet a verified fix.
+
 ## 2026-12-11 — Additional Batch C first implementation slice (C05)
 
 Right playback swipe now requests actual Android STREAM_MUSIC volume steps and reports readback; hardware controls are directed to the same stream while the playback surface is active. Preserve Media3 gain/audio focus and left brightness. Add narrowly scoped normal audio-setting permission to the APK boundary and check microphone and other unrelated permissions stay denied. Exact-commit CI and Reno10 hardware parity pending. No Batch C release; continue with [the requirement matrix](docs/BATCH_C_MATRIX.md).

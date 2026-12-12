@@ -5,12 +5,15 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -80,17 +83,35 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
             }
             // Never confirm a folder unless the picker displays the test's unique folder name.
-            awaitPickerNode("synthetic folder breadcrumb") { it.text?.toString() == folder || it.contentDescription?.toString() == folder }
+            val breadcrumb = awaitPickerNode("synthetic folder breadcrumb") {
+                it.text?.toString() == folder || it.contentDescription?.toString() == folder
+            }
+            // Wait for the initial picker content to settle before using on-screen controls.
+            automation.waitForIdle(750L, 5_000L)
+            val choose = awaitPickerNode("Use this folder") {
+                it.windowId == breadcrumb.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Use this folder", ignoreCase = true) == true
+            }
             Log.i("CinemaUiTest", "C04 synthetic folder visible in DocumentsUI")
-            click(awaitPickerNode("Use this folder") {
-                it.isEnabled && (it.viewIdResourceName?.endsWith(":id/pick") == true ||
-                    it.text?.toString()?.equals("Use this folder", ignoreCase = true) == true)
-            })
-            click(awaitPickerNode("Allow") {
-                it.isEnabled && (it.viewIdResourceName == "android:id/button1" ||
-                    it.text?.toString()?.equals("Allow", ignoreCase = true) == true)
-            })
-            assertTrue("DocumentsUI did not return the selected tree", delivered.await(8, TimeUnit.SECONDS))
+            tap(choose)
+            val confirm = awaitPickerNode("Allow confirmation dialog") {
+                it.windowId != choose.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Allow", ignoreCase = true) == true
+            }
+            automation.waitForIdle(350L, 5_000L)
+            val settledConfirm = awaitPickerNode("settled Allow confirmation dialog") {
+                it.windowId == confirm.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Allow", ignoreCase = true) == true
+            }
+            Log.i("CinemaUiTest", "C04 explicit Allow dialog visible")
+            tap(settledConfirm)
+            val received = delivered.await(10, TimeUnit.SECONDS)
+            assertTrue(
+                "DocumentsUI did not return the selected tree; active package=" +
+                    automation.rootInActiveWindow?.packageName,
+                received,
+            )
+            Log.i("CinemaUiTest", "C04 result returned to test activity")
             assertEquals(expectedTree, result.get())
             runBlocking {
                 val access = AndroidFolderAccessStore(app)
@@ -150,9 +171,20 @@ class ResumeFrameDocumentsUiAndroidTest {
         error("DocumentsUI did not show $label")
     }
 
-    private fun click(node: AccessibilityNodeInfo) {
-        var candidate: AccessibilityNodeInfo? = node
-        while (candidate != null && !candidate.isClickable) candidate = candidate.parent
-        assertTrue("DocumentsUI button did not accept click", candidate?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+    private fun tap(node: AccessibilityNodeInfo) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val bounds = Rect().also(node::getBoundsInScreen)
+        assertFalse("DocumentsUI control has empty touch bounds", bounds.isEmpty)
+        val down = SystemClock.uptimeMillis()
+        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue("DocumentsUI touch was not delivered", automation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
     }
 }
