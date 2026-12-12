@@ -27,6 +27,24 @@ class OfflineLibraryAndroidTest {
         OfflineLibraryIndex.forgetTree(context, a); OfflineLibraryIndex.forgetTree(context, b)
     }
 
+    @Test fun partialOrErroredArtworkCursorDoesNotAuthoritativelyRemoveSidecar() {
+        val loading = android.provider.DocumentsContract.EXTRA_LOADING
+        val error = android.provider.DocumentsContract.EXTRA_ERROR
+        android.database.MatrixCursor(arrayOf("id")).use { cursor ->
+            cursor.addRow(arrayOf("synthetic-document"))
+            requireCompleteArtworkListing(cursor)
+            cursor.setExtras(android.os.Bundle().apply { putBoolean(loading, true) })
+            assertThrows(IOException::class.java) { requireCompleteArtworkListing(cursor) }
+            cursor.setExtras(android.os.Bundle().apply {
+                putBoolean(loading, false)
+                putString(error, "synthetic provider error")
+            })
+            assertThrows(IOException::class.java) { requireCompleteArtworkListing(cursor) }
+            cursor.setExtras(android.os.Bundle().apply { putBoolean(loading, false) })
+            requireCompleteArtworkListing(cursor)
+        }
+    }
+
     @Test fun completeRescanReconcilesAndPersistsAcrossDatabaseReopen() = runBlocking {
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("old"), media("kept")))
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("kept"), media("new")))

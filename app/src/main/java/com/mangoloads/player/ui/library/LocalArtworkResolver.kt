@@ -1,9 +1,11 @@
 package com.mangoloads.player.ui.library
 
 import android.content.Context
+import android.database.Cursor
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,6 +13,14 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** A partial SAF result is not evidence that a sidecar was removed. */
+internal fun requireCompleteArtworkListing(cursor: Cursor) {
+    val extras = cursor.extras
+    if (extras.getBoolean(DocumentsContract.EXTRA_LOADING, false) ||
+        extras.containsKey(DocumentsContract.EXTRA_ERROR)
+    ) throw IOException("Local artwork directory listing is incomplete")
+}
 
 /** Only image documents beside a title inside the one granted SAF tree. */
 internal data class LocalArtworkCandidate(
@@ -144,10 +154,12 @@ internal class LocalArtworkResolver private constructor(
     }
 
     private suspend fun findTitleSidecarOnWorker(title: LocalTitle): org.json.JSONObject? {
-        if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return null
+        if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
+            throw SecurityException("Local artwork folder read access is unavailable")
+        }
         val video = title.files.firstOrNull() ?: return null
         val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
-        if (!isGrantedParent(parentId)) return null
+        if (!isGrantedParent(parentId)) throw IOException("Local artwork parent is unavailable")
         val children = siblings(parentId)
         val expectedName = if (title.isSeries) {
             // A season directory or a mixed folder cannot identify a show by a generic sidecar name.
@@ -159,12 +171,15 @@ internal class LocalArtworkResolver private constructor(
         } else {
             video.displayName.substringBeforeLast('.') + ".nfo"
         }
-        val candidate = children.singleOrNull { it.displayName.equals(expectedName, true) } ?: return null
-        if ((candidate.sizeBytes ?: 0) > MAX_TITLE_SIDECAR_BYTES) return null
+        val matches = children.filter { it.displayName.equals(expectedName, true) }
+        if (matches.isEmpty()) return null
+        val candidate = matches.singleOrNull() ?: throw IOException("Local sidecar match is ambiguous")
+        if ((candidate.sizeBytes ?: 0) > MAX_TITLE_SIDECAR_BYTES) throw IOException("Local sidecar exceeds size limit")
         val child = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
-        if (!isChild(parentUri, child) || !isChild(rootUri, child)) return null
+        if (!isChild(parentUri, child) || !isChild(rootUri, child)) throw IOException("Local sidecar access could not be verified")
         return resolver.openInputStream(child)?.use { readLocalTitleSidecar(it, if (title.isSeries) "tvshow" else "movie") }
+            ?: throw IOException("Local sidecar could not be read")
     }
 
     suspend fun find(title: LocalTitle): Uri? {
@@ -303,6 +318,7 @@ internal class LocalArtworkResolver private constructor(
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
         val children = resolver.readSafCursor(uri, projection) { cursor, checkActive ->
+            requireCompleteArtworkListing(cursor)
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
@@ -322,6 +338,7 @@ internal class LocalArtworkResolver private constructor(
                     found += LocalArtworkCandidate(id, name, mime, size, modified)
                 }
             }
+            requireCompleteArtworkListing(cursor)
             found
         }
         siblingCache[parentId] = children

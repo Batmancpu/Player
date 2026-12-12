@@ -81,6 +81,17 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("active.loading || active.target != null", foreground)
         self.assertNotIn("updateFolder", foreground)
 
+    def test_incomplete_sidecar_listing_does_not_overwrite_cached_fields(self):
+        source = ROOT / "app/src/main/java/com/mangoloads/player/ui/library"
+        artwork = (source / "LocalArtworkResolver.kt").read_text()
+        listings = (source / "StoreListing.kt").read_text()
+        siblings = artwork.split("private suspend fun siblings", 1)[1]
+        self.assertEqual(siblings.count("requireCompleteArtworkListing(cursor)"), 2)
+        self.assertIn("DocumentsContract.EXTRA_LOADING", artwork)
+        self.assertIn("DocumentsContract.EXTRA_ERROR", artwork)
+        self.assertIn("throw IOException", artwork)
+        self.assertIn("catch (_: java.io.IOException)", listings)
+
     def test_release_contract_remains_network_free_and_documents_the_decision(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
         audit = (ROOT / "docs/APPLE_TV_REFERENCE_AUDIT.md").read_text()

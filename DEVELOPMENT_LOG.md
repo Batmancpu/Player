@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C03: incomplete sidecar reads preserve cached metadata
+
+Treat incomplete/error SAF artwork cursors and unavailable, ambiguous, oversized or unreadable sidecars as unknown rather than authoritative absence. Keep last readable metadata through the existing IOException/SecurityException cache path; only a complete valid lookup may clear absent sidecar data. Reject partial rows before populating sibling cache. Added a MatrixCursor instrumentation regression and a source boundary test. SDK references: Android DocumentsContract EXTRA_LOADING and EXTRA_ERROR. Previous focused C02 emulator run 48902480636 passed 15/15; this slice still needs exact JVM/emulator verification. No Batch C APK.
+
 ## 2026-12-12 — Batch C: focused Android 15 verification passed
 
 The corrected focused Android 15 CI 48902480636 on e376b22 passed all 15 OfflineLibraryAndroidTest cases. Job 150397200117 reports 15 started and finished, terminal success; test XML artifact 16583124432. Test covers transactional indexing, hidden/returning identity, row diff, selected-tree isolation and the strict manifest/backup boundary. The prior 14/15 result was solely the stale C05 permission assertion; no change to the actual manifest. Remove one-shot test dispatcher now. This is not a player UI, physical device, signing or release result. Next: C03 cache safety, C02 SAF metadata revision evidence and remaining C01/C04/C06/C07.
