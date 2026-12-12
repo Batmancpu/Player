@@ -18,6 +18,7 @@ internal data class PlaybackDiagnostic(
     val systemVolume: MediaVolumeLevel?,
     val playerGain: Float,
     val mediaRuntime: PlaybackMediaRuntimeFacts? = null,
+    val liveOptical: LiveOpticalDiagnostic? = null,
 ) {
     fun appendTo(report: StringBuilder) = with(report) {
         val resolution = if (widthPx > 0 && heightPx > 0) "${widthPx}x${heightPx} px" else "unknown"
@@ -36,5 +37,7 @@ internal data class PlaybackDiagnostic(
         appendLine("  Android media volume index: $stream")
         appendLine("  Player gain: $gain")
         mediaRuntime?.appendTo(this)
+        if (liveOptical != null) liveOptical.appendTo(this)
+        else if (renderMode == VideoGlassMode.LIVE) appendLine("  Live glass submitted draw: unavailable")
     }
 }

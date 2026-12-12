@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -789,11 +790,16 @@ internal fun LocalPlayerScreen(
                                             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduceMotion)
                                             chromeInteractionEpoch++
                                             scope.launch {
-                                                val cache = withTimeoutOrNull(900L) {
-                                                    captureGeneratedCacheDiagnostic(context, target.tree)
+                                                val cache = async {
+                                                    withTimeoutOrNull(900L) { captureGeneratedCacheDiagnostic(context, target.tree) }
+                                                }
+                                                val optics = liveView?.let { view ->
+                                                    withTimeoutOrNull(300L) { view.observeSubmittedOptics() }
+                                                        ?.takeIf { livePatches.view === view }
                                                 }
                                                 copyDiagnosticReport(context, scanDiagnostics.report(
-                                                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, snapshot, device, cache,
+                                                    BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,
+                                                    snapshot.copy(liveOptical = optics), device, cache.await(),
                                                 ))
                                             }
                                         },

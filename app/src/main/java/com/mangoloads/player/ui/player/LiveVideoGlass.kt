@@ -24,6 +24,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import com.mangoloads.player.ui.privacy.DiagnosticPixels
+import com.mangoloads.player.ui.privacy.LiveOpticalDiagnostic
+import com.mangoloads.player.ui.privacy.LiveOpticalDrawSample
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.roundToInt
@@ -143,6 +149,20 @@ internal class LiveVideoGlassView(
         requestRender()
     }
 
+    /** Sample only an existing live context, not an extra decoder, readback, or background poll. */
+    suspend fun observeSubmittedOptics(): LiveOpticalDiagnostic? {
+        if (ended.get() || !videoFrameAvailable) return null
+        return suspendCancellableCoroutine { continuation ->
+            val completion: (LiveOpticalDiagnostic?) -> Unit = { value ->
+                continuation.resume(value.takeUnless { ended.get() })
+            }
+            renderer.requestDiagnostic(completion)
+            continuation.invokeOnCancellation { renderer.cancelDiagnostic(completion) }
+            if (!ended.get()) requestRender()
+            else if (renderer.cancelDiagnostic(completion)) completion(null)
+        }
+    }
+
     fun close() {
         if (!ended.compareAndSet(false, true)) return
         renderer.input?.let(player::clearVideoSurface)
@@ -175,6 +195,7 @@ private class VideoGlassRenderer(
     private var closed = false
     private var frames: SurfaceTexture? = null
     private val pending = AtomicBoolean()
+    private val diagnosticRequest = AtomicReference<((LiveOpticalDiagnostic?) -> Unit)?>(null)
     private val transform = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
     private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
@@ -238,10 +259,20 @@ private class VideoGlassRenderer(
         GLES20.glViewport(0, 0, width, height)
     }
 
+    fun requestDiagnostic(completion: (LiveOpticalDiagnostic?) -> Unit) {
+        diagnosticRequest.getAndSet(completion)?.invoke(null)
+    }
+
+    fun cancelDiagnostic(completion: (LiveOpticalDiagnostic?) -> Unit): Boolean =
+        diagnosticRequest.compareAndSet(completion, null)
+
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClearColor(0f, 0f, 0f, 1f)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        // Only a cheap read on normal frames. Accumulate or query graphics state on demand.
+        val diagnostic = diagnosticRequest.get()?.let { diagnosticRequest.getAndSet(null) }
+        var snapshot: LiveOpticalDiagnostic? = null
         try {
+            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             synchronized(textureLock) {
                 val frame = frames ?: return
                 if (pending.getAndSet(false)) {
@@ -276,6 +307,7 @@ private class VideoGlassRenderer(
             GLES20.glUniform2f(opticsLocation, 0f, 0f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             val visiblePatches = patches
+            val sample = diagnostic?.let { LiveOpticalDrawSample(DiagnosticPixels(width, height)) }
             if (current.visible && visiblePatches.isNotEmpty()) {
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
                 for (region in visiblePatches) {
@@ -285,30 +317,44 @@ private class VideoGlassRenderer(
                     val top = rect.top.roundToInt().coerceIn(0, height)
                     val bottom = rect.bottom.roundToInt().coerceIn(0, height)
                     if (left >= right || top >= bottom) continue
-                    GLES20.glUniform2f(
-                        opticsLocation,
-                        (current.blur * if (region.prominent) 1.25f else 1f).coerceIn(.001f, 24f),
-                        (current.lens * if (region.prominent) 1.35f else 1f).coerceIn(0f, 96f),
-                    )
+                    val blur = (current.blur * if (region.prominent) 1.25f else 1f).coerceIn(.001f, 24f)
+                    val lens = (current.lens * if (region.prominent) 1.35f else 1f).coerceIn(0f, 96f)
+                    val saturation = current.saturation.coerceIn(0f, 2.5f)
+                    val rim = current.rim.coerceIn(0f, .65f)
+                    val edge = current.edge.coerceIn(1f, 96f)
+                    GLES20.glUniform2f(opticsLocation, blur, lens)
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
-                    GLES20.glUniform4f(materialLocation, region.radius, current.saturation.coerceIn(0f, 2.5f),
-                        current.rim.coerceIn(0f, .65f), current.edge.coerceIn(1f, 96f))
+                    GLES20.glUniform4f(materialLocation, region.radius, saturation, rim, edge)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+                    sample?.record(
+                        blur, lens, region.radius, saturation, rim, edge, right - left, bottom - top,
+                        rect.left < 0f || rect.top < 0f || rect.right > width.toFloat() || rect.bottom > height.toFloat(),
+                    )
                 }
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
             }
+            if (sample != null) {
+                // A label from the active GL context only. A diagnostic-only query must not fail playback.
+                val graphics = runCatching { GLES20.glGetString(GLES20.GL_RENDERER) }.getOrNull()
+                snapshot = sample.finish(graphics)
+            }
         } catch (_: RuntimeException) {
             failure()
+        } finally {
+            diagnostic?.invoke(snapshot)
         }
     }
 
-    fun closeInput() = synchronized(textureLock) {
-        closed = true
-        input?.release()
-        frames?.release()
-        input = null
-        frames = null
+    fun closeInput() {
+        synchronized(textureLock) {
+            closed = true
+            input?.release()
+            frames?.release()
+            input = null
+            frames = null
+        }
+        diagnosticRequest.getAndSet(null)?.invoke(null)
     }
 
     private fun createProgram(): Int {

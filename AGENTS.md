@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+**2026-12-12 — C01 live submitted optical facts:** Android 49021234602 verified the read-only scope/cache. Copy only uses the active GL draw for safe viewport/scissor and actual uniforms. Two JVM, native Android API check, 150 contracts; synthetic optical runtime and private checkpoint next.
+
 **2026-12-12 — C01 selected generated-cache diagnoses:** Android renderer test 49019451865 passed and actual synthetic frame opened. Copy-only report now measures selected-library generated counts and bytes without pruning, telemetry or paths. Two JVM, 150 contracts; exact scope/cache runtime next.
 
 **2026-12-12 — C01 observed playback copy:** Android 49018284940 passed actual selected C07 scope, guarded match confirmation and measured emulator diagnostics. Report current typed Media3 format/counters without UI-FPS claims. 2 JVM, exact API typecheck, 150 contracts; real rendered H.264 test and cache facts next.

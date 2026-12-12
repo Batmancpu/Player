@@ -971,11 +971,28 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("The glass softens a real source edge ($sharpStripe → $softenedStripe)", softenedStripe < sharpStripe - 12)
             assertTrue("The open glass patch samples the red frame", awaitColor(true))
+            val submitted = runBlocking {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    kotlinx.coroutines.withTimeoutOrNull(3_000L) { checkNotNull(liveRef).observeSubmittedOptics() }
+                }
+            }
+            val optics = checkNotNull(submitted) { "Expected submitted uniforms from the already-rendering GL surface" }
+            assertTrue(optics.viewport.width > 0 && optics.viewport.height > 0)
+            assertEquals(1, optics.submittedPatches)
+            assertEquals(0, optics.clippedPatches)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(72f, 72f), optics.scissorWidthPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(48f, 48f), optics.scissorHeightPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(5f, 5f), optics.blurPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(9f, 9f), optics.requestedLensPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(24f, 24f), optics.cornerRadiusPx)
+            assertFalse(buildString { optics.appendTo(this) }.contains(fixture.name))
+            captureSyntheticScreenshot("live-optics-red-frame")
             instrumentation.runOnMainSync {
                 checkNotNull(engineRef).player.seekTo(10_500L)
                 checkNotNull(engineRef).player.play()
             }
             assertTrue("The same open glass patch samples the blue frame during playback. ${failure.get()}", awaitColor(false))
+            captureSyntheticScreenshot("live-optics-blue-frame")
         } finally {
             instrumentation.runOnMainSync {
                 liveRef?.close()
