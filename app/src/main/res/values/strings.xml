@@ -7,7 +7,13 @@
     <string name="generated_cache_clear_artwork">Clear video thumbnails</string>
     <string name="generated_cache_clear_resume">Clear Continue Watching images</string>
     <string name="generated_cache_reading">Checking stored images…</string>
-    <string name="generated_cache_description">Clearing these images won’t change your files, history or playback positions.</string>
+    <string name="generated_cache_metadata">Generated title metadata</string>
+    <string name="generated_cache_clear_metadata">Clear generated metadata</string>
+    <string name="generated_cache_description">Clearing this cache won’t change your files, manual matches, history or playback positions.</string>
+    <plurals name="generated_cache_metadata_usage">
+        <item quantity="one">%1$d record · %2$s</item>
+        <item quantity="other">%1$d records · %2$s</item>
+    </plurals>
     <plurals name="generated_cache_usage">
         <item quantity="one">%1$d file · %2$s</item>
         <item quantity="other">%1$d files · %2$s</item>

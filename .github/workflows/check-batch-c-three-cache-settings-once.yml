@@ -1,14 +1,14 @@
-name: One-time Batch C Android generated metadata budget verification
+name: One-time Batch C Android three-category cache settings verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-metadata-budget-once.yml']
+    paths: ['.github/workflows/check-batch-c-three-cache-settings-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ad17e237cfbde9fcfcb42181ad6bbda8676639cc' && github.event.head_commit.message == 'Bound persisted generated title metadata' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9bdacca548b47e3fc789c92924389dfafdfef51d' && github.event.head_commit.message == 'Add generated title metadata controls to Library Settings' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test=com.mangoloads.player.ui.library.OfflineLibraryAndroidTest#generatedMetadataBudgetTrimsOlderPayloadsButIncludesNoManualOrLegacyData
+            -f instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition

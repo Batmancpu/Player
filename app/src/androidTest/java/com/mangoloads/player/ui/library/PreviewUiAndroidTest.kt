@@ -2141,9 +2141,17 @@ class PreviewUiAndroidTest {
         val prefix = LocalVideoArtworkCache.treeCachePrefix(tree)
         val artKey = LocalVideoArtworkCache.cacheKey(tree, document, 10_000L, 300L)
         val artwork = File(artworkDir, "$prefix-$artKey.jpg")
+        val metadata = context.getSharedPreferences("cinemeta_$prefix", android.content.Context.MODE_PRIVATE)
+        val otherMetadata = context.getSharedPreferences(
+            "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(otherTree), android.content.Context.MODE_PRIVATE,
+        )
+        val generatedValue = """{"manual":false,"summary":"Synthetic generated metadata"}"""
+        val manualValue = """{"manual":true,"id":"tt101"}"""
         val activity = launch()
         try {
             artwork.writeBytes(ByteArray(32))
+            assertTrue(metadata.edit().putString("file:generated", generatedValue).putString("file:manual", manualValue).commit())
+            assertTrue(otherMetadata.edit().putString("file:generated", generatedValue).commit())
             runBlocking {
                 assertTrue(ResumeFrameCache.store(context, edition, 2_725L, frame))
                 assertTrue(ResumeFrameCache.store(context, edition.copy(tree = otherTree), 2_725L, frame))
@@ -2168,6 +2176,7 @@ class PreviewUiAndroidTest {
             text("Library Settings")
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
             val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
+            val metadataClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_METADATA
             val cacheHeading = context.getString(R.string.generated_cache_title)
             fun button(tag: String) = find {
                 it.viewIdResourceName == tag && it.isVisibleToUser && isInsideVisibleAppBounds(it)
@@ -2177,23 +2186,40 @@ class PreviewUiAndroidTest {
                     it.isVisibleToUser && isInsideVisibleAppBounds(it)
             }
             for (attempt in 0 until 12) {
-                val both = button(artworkClear) != null && button(resumeClear) != null
+                val all = button(artworkClear) != null && button(resumeClear) != null && button(metadataClear) != null
                 val headed = heading() != null
-                if (both && headed) break
+                if (all && headed) break
                 val bounds = activeScreenBounds()
                 val start = bounds.top + bounds.height() * 2 / 3
                 val distance = bounds.height() / 12
-                val end = if (both && !headed) start + distance else start - distance
+                val end = if (all && !headed) start + distance else start - distance
                 ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
                     "input swipe ${bounds.centerX()} $start ${bounds.centerX()} $end 460",
                 )).use { it.readBytes() }
                 SystemClock.sleep(250)
             }
             val loaded = awaitCondition(5_000) {
-                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true && heading() != null
+                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true &&
+                    button(metadataClear)?.isEnabled == true && heading() != null
             }
             screenshot("generated-cache-before-clear")
-            assertTrue("Both category buttons and the heading loaded; ${activeWindowSummary()}", loaded)
+            assertTrue("Three category buttons and the heading loaded; ${activeWindowSummary()}", loaded)
+            assertTrue("Metadata clear action is clickable", checkNotNull(button(metadataClear))
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Only metadata was cleared", awaitCondition(5_000) {
+                button(metadataClear)?.isEnabled == false && button(artworkClear)?.isEnabled == true &&
+                    button(resumeClear)?.isEnabled == true
+            })
+            screenshot("generated-cache-metadata-cleared")
+            assertFalse(metadata.contains("file:generated"))
+            assertEquals(manualValue, metadata.getString("file:manual", null))
+            assertEquals(generatedValue, otherMetadata.getString("file:generated", null))
+            assertTrue(artwork.isFile)
+            runBlocking {
+                assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(context, tree))
+                assertEquals(2_725L, ResumePositions.load(context, tree, document))
+            }
+
             assertTrue("Resume clear action is clickable", checkNotNull(button(resumeClear))
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             assertTrue("Resume image button disables after cleanup", awaitCondition(5_000) {
@@ -2221,7 +2247,11 @@ class PreviewUiAndroidTest {
                 ResumeShelfFrames.clearTree(context, tree)
                 ResumeShelfFrames.clearTree(context, otherTree)
                 ResumePositions.save(context, target, 0L)
+                clearGeneratedTitleListings(context, tree)
+                clearGeneratedTitleListings(context, otherTree)
             }
+            metadata.edit().clear().commit()
+            otherMetadata.edit().clear().commit()
         }
     }
 

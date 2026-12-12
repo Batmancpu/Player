@@ -27,10 +27,13 @@ import com.mangoloads.player.R
 import com.mangoloads.player.ui.library.GeneratedCacheUsage
 import com.mangoloads.player.ui.library.LocalVideoArtworkCache
 import com.mangoloads.player.ui.library.ResumeShelfFrames
+import com.mangoloads.player.ui.library.clearGeneratedTitleListings
+import com.mangoloads.player.ui.library.generatedTitleMetadataUsage
 import kotlinx.coroutines.launch
 
 internal const val CLEAR_GENERATED_THUMBNAILS = "player-clear-generated-thumbnails"
 internal const val CLEAR_GENERATED_RESUME_IMAGES = "player-clear-generated-resume-images"
+internal const val CLEAR_GENERATED_METADATA = "player-clear-generated-metadata"
 
 /** This composable only exists while its settings row is visible. */
 @Composable
@@ -39,11 +42,25 @@ internal fun GeneratedCacheSettings(tree: String) = key(tree) {
     val scope = rememberCoroutineScope()
     var artwork by remember { mutableStateOf<GeneratedCacheUsage?>(null) }
     var resume by remember { mutableStateOf<GeneratedCacheUsage?>(null) }
+    var metadata by remember { mutableStateOf<GeneratedCacheUsage?>(null) }
     var clearing by remember { mutableStateOf(false) }
 
     LaunchedEffect(context) {
         artwork = LocalVideoArtworkCache.usageForTree(context, tree)
         resume = ResumeShelfFrames.usageForTree(context, tree)
+        metadata = generatedTitleMetadataUsage(context, tree)
+    }
+
+    fun clear(action: suspend () -> Unit) {
+        if (clearing) return
+        clearing = true
+        scope.launch {
+            try {
+                action()
+            } finally {
+                clearing = false
+            }
+        }
     }
 
     CinemaSettingsGroup(stringResource(R.string.generated_cache_title)) {
@@ -54,16 +71,9 @@ internal fun GeneratedCacheSettings(tree: String) = key(tree) {
             CLEAR_GENERATED_THUMBNAILS,
             canClear = !clearing,
         ) {
-            if (!clearing) {
-                clearing = true
-                scope.launch {
-                    try {
-                        LocalVideoArtworkCache.clearForTree(context, tree)
-                        artwork = LocalVideoArtworkCache.usageForTree(context, tree)
-                    } finally {
-                        clearing = false
-                    }
-                }
+            clear {
+                LocalVideoArtworkCache.clearForTree(context, tree)
+                artwork = LocalVideoArtworkCache.usageForTree(context, tree)
             }
         }
         HorizontalDivider(Modifier.padding(start = 16.dp))
@@ -74,16 +84,23 @@ internal fun GeneratedCacheSettings(tree: String) = key(tree) {
             CLEAR_GENERATED_RESUME_IMAGES,
             canClear = !clearing,
         ) {
-            if (!clearing) {
-                clearing = true
-                scope.launch {
-                    try {
-                        ResumeShelfFrames.clearTree(context, tree)
-                        resume = ResumeShelfFrames.usageForTree(context, tree)
-                    } finally {
-                        clearing = false
-                    }
-                }
+            clear {
+                ResumeShelfFrames.clearTree(context, tree)
+                resume = ResumeShelfFrames.usageForTree(context, tree)
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 16.dp))
+        GeneratedCacheEntry(
+            stringResource(R.string.generated_cache_metadata),
+            stringResource(R.string.generated_cache_clear_metadata),
+            metadata,
+            CLEAR_GENERATED_METADATA,
+            canClear = !clearing,
+            usageResource = R.plurals.generated_cache_metadata_usage,
+        ) {
+            clear {
+                clearGeneratedTitleListings(context, tree)
+                metadata = generatedTitleMetadataUsage(context, tree)
             }
         }
         Text(
@@ -102,6 +119,7 @@ private fun GeneratedCacheEntry(
     usage: GeneratedCacheUsage?,
     buttonTag: String,
     canClear: Boolean,
+    usageResource: Int = R.plurals.generated_cache_usage,
     onClear: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -109,7 +127,7 @@ private fun GeneratedCacheEntry(
         Text(title, style = MaterialTheme.typography.bodyLarge)
         val description = if (usage == null) stringResource(R.string.generated_cache_reading) else
             pluralStringResource(
-                R.plurals.generated_cache_usage, usage.files, usage.files,
+                usageResource, usage.files, usage.files,
                 Formatter.formatShortFileSize(context, usage.bytes),
             )
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
