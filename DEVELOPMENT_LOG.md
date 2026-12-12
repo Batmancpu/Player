@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: verify frame cache on Android 15
+
+Home shelf integration passed exact CI 48936294687. Queue the guarded test-only workflow to rerun ResumeFrameAndroidTest on Android 15: decoded PTS/color, exact checkpoint/revision cache round-trip, isolated tree cleanup and denial for an unselected tree. This run is not a real folder-picker/shelf journey or handset test, and cannot publish. Remove the one-shot dispatcher after terminal evidence. No Batch C release.
+
 ## 2026-12-12 — Batch C04: resume frame on Continue Watching
 
 Home Continue Watching now prefers an observed local frame for the exact shown checkpoint. Wait briefly for a settled foreground card, cancel on leaving Home/background/opening playback, and allow only one extraction at a time. Require a fresh complete SAF document row and positive size/mtime before decoding and the same revision afterward; no trusted revision or frame means existing artwork. Forget/switch clears only this tree’s generated resume images. Cache push CI 48935004986 passed JVM/Room; new exact CI and Android scope/cache tests pending. No Batch C APK or physical-device claim. Android regressions now include scoped cache deletion and unselected-tree rejection. Next run the focused Android tests, then exercise a real DocumentsUI grant, seek/exit, restart and missing media end-to-end.
