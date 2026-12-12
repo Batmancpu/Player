@@ -54,6 +54,11 @@ import com.mangoloads.player.ui.player.nextPlayerResizeMode
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.mangoloads.player.ui.theme.PlayerTheme
 import android.os.ParcelFileDescriptor
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import com.mangoloads.player.ui.player.LocalPlaybackTarget
+import com.mangoloads.player.ui.player.ResumePositions
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
@@ -2119,6 +2124,95 @@ class PreviewUiAndroidTest {
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             prefsSnapshot.restore()
+        }
+    }
+
+    @Test(timeout = 45_000)
+    fun generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition() {
+        isolateUiPreferences()
+        val tree = "synthetic-cache-ui:" + UUID.randomUUID()
+        val otherTree = "$tree:other"
+        val document = "synthetic-film"
+        val frame = ObservedResumeFrame(3_000L, byteArrayOf(1, 2, 3, 4))
+        val edition = ResumeFrameEdition(tree, document, 10_000L, 300L)
+        val target = LocalPlaybackTarget(tree, document, "content://synthetic/unused", "Synthetic film")
+        val artworkDir = File(context.cacheDir, "brr-local-video-art").apply { mkdirs() }
+        val prefix = LocalVideoArtworkCache.treeCachePrefix(tree)
+        val artKey = LocalVideoArtworkCache.cacheKey(tree, document, 10_000L, 300L)
+        val artwork = File(artworkDir, "$prefix-$artKey.jpg")
+        val activity = launch()
+        try {
+            artwork.writeBytes(ByteArray(32))
+            runBlocking {
+                assertTrue(ResumeFrameCache.store(context, edition, 2_725L, frame))
+                assertTrue(ResumeFrameCache.store(context, edition.copy(tree = otherTree), 2_725L, frame))
+                ResumePositions.save(context, target, 2_725L, 10_000L)
+            }
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree,
+                            folderName = "Synthetic cache library",
+                            titles = LocalCatalogue.build(listOf(
+                                DiscoveredLocalMedia(document, "Synthetic.Film.2020.mp4", LocalMediaKind.VIDEO),
+                            )),
+                            onPlay = {},
+                            manageGeneratedCache = true,
+                        )
+                    }
+                }
+            }
+            click(text("Open settings"))
+            text("Library Settings")
+            val artworkClear = context.getString(R.string.generated_cache_clear_artwork)
+            val resumeClear = context.getString(R.string.generated_cache_clear_resume)
+            val cacheHeading = context.getString(R.string.generated_cache_title)
+            fun button(label: String) = find {
+                it.text?.toString() == label && it.isVisibleToUser && isInsideVisibleAppBounds(it)
+            }
+            repeat(6) {
+                if (button(artworkClear) == null || button(resumeClear) == null) {
+                    val bounds = activeScreenBounds()
+                    val start = bounds.top + bounds.height() * 3 / 4
+                    val end = start - bounds.height() / 6
+                    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                        "input swipe ${bounds.centerX()} $start ${bounds.centerX()} $end 370",
+                    )).use { it.readBytes() }
+                    SystemClock.sleep(250)
+                }
+            }
+            assertTrue("Both category buttons loaded; ${activeWindowSummary()}", awaitCondition(5_000) {
+                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true
+            })
+            assertNotNull("Generated cache heading is rendered", find { it.text?.toString() == cacheHeading })
+            screenshot("generated-cache-before-clear")
+            click(checkNotNull(button(resumeClear)))
+            assertTrue("Resume image button disables after cleanup", awaitCondition(5_000) {
+                button(resumeClear)?.isEnabled == false && button(artworkClear)?.isEnabled == true
+            })
+            screenshot("generated-cache-resume-cleared")
+            assertTrue("Artwork category is untouched", artwork.isFile)
+            runBlocking {
+                assertEquals(GeneratedCacheUsage(), ResumeShelfFrames.usageForTree(context, tree))
+                assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(context, otherTree))
+                assertEquals(2_725L, ResumePositions.load(context, tree, document))
+            }
+
+            click(checkNotNull(button(artworkClear)))
+            assertTrue("Artwork button disables after cleanup", awaitCondition(5_000) {
+                button(artworkClear)?.isEnabled == false
+            })
+            assertFalse(artwork.exists())
+            runBlocking { assertEquals(2_725L, ResumePositions.load(context, tree, document)) }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            artwork.delete()
+            runBlocking {
+                ResumeShelfFrames.clearTree(context, tree)
+                ResumeShelfFrames.clearTree(context, otherTree)
+                ResumePositions.save(context, target, 0L)
+            }
         }
     }
 
