@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04: Android frame proof and private cache
+
+Focused Android 15 CI 48934336552 passed both tests on ffb8dcb (actual timestamp differs from request and decoded blue pixels match; unsafe source guard passes). Remove verified one-shot dispatcher. Add bounded app-private versioned binary cache with atomic write, opaque tree/edition hash and exact checkpoint comparison, limited to 64 small entries. Unknown or changed size/mtime is never reused. Add instrumented round-trip and mismatch assertions. Shelf display, real grant/restart and lifecycle integration still pending; this is not handset performance or production acceptance. No APK.
+
 ## 2026-12-12 — Batch C04: corroborate ambiguous native transfer metadata
 
 Exact focused Android 15 CI 48932986887 established that the tagged synthetic file was rejected at the native format/transfer gate, before decoding. Separate codec, HDR, and unconfirmed-color reasons and confirm uncertain native transfer with the pinned Media3 metadata reader on the same content-only source. Continue rejecting known HDR, DRM, unresolved color, unsupported codec and oversized media; keep unchanged positive decoded PTS/color and negative unsafe-source assertions. Metadata wait separately capped at two seconds, then at most 3.5 seconds for frame wait. No player surface or quality changes. Exact focused emulator rerun pending; no APK.

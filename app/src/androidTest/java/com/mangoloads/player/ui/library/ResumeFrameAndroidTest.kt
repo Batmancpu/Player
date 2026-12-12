@@ -45,6 +45,21 @@ class ResumeFrameAndroidTest {
     }
 
     @Test(timeout = 10_000)
+    fun cachedFrameRequiresExactCheckpointAndEditionAfterIndependentRead() = runBlocking {
+        val app = instrument.targetContext
+        val edition = ResumeFrameEdition("synthetic-tree", "synthetic-edition", 3711L, 100L)
+        val frame = ObservedResumeFrame(3_000L, byteArrayOf(1, 2, 3, 4))
+        assertTrue(ResumeFrameCache.store(app, edition, 2_725L, frame))
+        val reopened = checkNotNull(ResumeFrameCache.load(app, edition, 2_725L))
+        assertEquals(frame.presentationTimeMs, reopened.presentationTimeMs)
+        assertArrayEquals(frame.jpeg, reopened.jpeg)
+        assertNull(ResumeFrameCache.load(app, edition, 2_726L))
+        assertNull(ResumeFrameCache.load(app, edition.copy(modifiedAtMs = 101L), 2_725L))
+        assertNull(ResumeFrameCache.load(app, edition.copy(tree = "different-tree"), 2_725L))
+        assertFalse(ResumeFrameCache.store(app, edition, 20_000L, frame))
+    }
+
+    @Test(timeout = 10_000)
     fun refusesAnUnselectedTreeAndARemoteUriBeforeExtraction() = runBlocking {
         val app = instrument.targetContext
         assertNull(LocalResumeFrameExtractor.capture(app,
