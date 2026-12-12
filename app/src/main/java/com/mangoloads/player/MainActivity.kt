@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         lifecycle = lifecycle,
                         scanDiagnostics = libraryModel.session.scanDiagnostics,
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
+                        onWatchRendererSignal = { libraryModel.observeLocalWatch(target.sessionId, it) },
                         onClose = closePlayback,
                         onPlayAdjacentEpisode = { documentId ->
                             playbackArtwork = null

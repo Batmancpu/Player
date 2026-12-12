@@ -35,3 +35,39 @@ internal class WatchSessionClock {
         return settledPlayedMs
     }
 }
+
+/** Renderer replacements (including rotation) stay in the same logical playback session. */
+internal sealed interface WatchRendererSignal {
+    val renderer: Any
+    data class Attached(override val renderer: Any, val playing: Boolean) : WatchRendererSignal
+    data class Playing(override val renderer: Any, val playing: Boolean) : WatchRendererSignal
+    data class Detached(override val renderer: Any) : WatchRendererSignal
+}
+
+internal class LocalWatchSession(val ticket: Long) {
+    private val clock = WatchSessionClock()
+    private var renderer: Any? = null
+
+    fun observe(signal: WatchRendererSignal, nowMs: Long) {
+        when (signal) {
+            is WatchRendererSignal.Attached -> {
+                renderer = signal.renderer
+                clock.observe(signal.playing, nowMs)
+            }
+            is WatchRendererSignal.Playing -> if (renderer === signal.renderer) {
+                clock.observe(signal.playing, nowMs)
+            }
+            is WatchRendererSignal.Detached -> if (renderer === signal.renderer) {
+                clock.observe(false, nowMs)
+                renderer = null
+            }
+        }
+    }
+
+    fun playedAt(nowMs: Long): Long = clock.playedAt(nowMs)
+
+    fun finish(nowMs: Long): Long {
+        renderer = null
+        return clock.finish(nowMs)
+    }
+}

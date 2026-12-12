@@ -121,6 +121,7 @@ internal fun LocalPlayerScreen(
     openingArtwork: android.net.Uri? = null,
     openingOrigin: PlaybackLaunchOrigin? = null,
     scanDiagnostics: ScanDiagnostics? = null,
+    onWatchRendererSignal: (WatchRendererSignal) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -132,6 +133,7 @@ internal fun LocalPlayerScreen(
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
+    val archiveSignal by rememberUpdatedState(onWatchRendererSignal)
     val controlsVisibilityChanged by rememberUpdatedState(onControlsVisibilityChanged)
     var isPlaying by remember(target.uri) { mutableStateOf(false) }
     var playRequested by remember(target.uri) { mutableStateOf(target.playWhenReady) }
@@ -268,10 +270,19 @@ internal fun LocalPlayerScreen(
     fun closePlayer() = leavePlayer(onClose)
     BackHandler { closePlayer() }
     DisposableEffect(player, lifecycle) {
+        val watchRenderer = Any()
+        fun watchPlaying(value: Boolean) = archiveSignal(WatchRendererSignal.Playing(
+            watchRenderer, value && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+        ))
+        archiveSignal(WatchRendererSignal.Attached(
+            watchRenderer, player.isPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+        ))
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 player.playWhenReady = savedPlayIntent
+                watchPlaying(player.isPlaying)
             } else if (event == Lifecycle.Event.ON_PAUSE) {
+                watchPlaying(false)
                 releaseBoost()
                 savedPlayIntent = player.playWhenReady
                 saveCurrentCheckpoint(savedPlayIntent)
@@ -305,6 +316,7 @@ internal fun LocalPlayerScreen(
                 if (!value && !player.playWhenReady && playbackState == Player.STATE_READY &&
                     !locked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controlsVisible = true
                 playingChanged(value)
+                watchPlaying(value)
             }
             override fun onEvents(player: Player, events: Player.Events) {
                 transport.snapshot()?.let { transportState = it }
@@ -342,6 +354,7 @@ internal fun LocalPlayerScreen(
             player.playWhenReady = savedPlayIntent
         }
         onDispose {
+            archiveSignal(WatchRendererSignal.Detached(watchRenderer))
             if (!leavingPlayer) saveCurrentCheckpoint(savedPlayIntent)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)

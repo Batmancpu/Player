@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.library
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,8 @@ import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.PlaybackResumePoint
+import com.mangoloads.player.ui.player.LocalWatchSession
+import com.mangoloads.player.ui.player.WatchRendererSignal
 
 internal data class FolderUiState(
     val folder: LocalFolder? = null,
@@ -83,6 +86,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
     private var playbackSelectionJob: Job? = null
+    private var localWatch: LocalWatchSession? = null
     private val checkpointWrites = Mutex()
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
@@ -163,6 +167,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
         val selected = folder.value.folder ?: return
         val libraryMedia = session.state.value.media
         if (session.state.value.tree != selected.tree) return
+        finishLocalWatch()
         playbackSelectionJob?.cancel()
         val ticket = ++playbackGeneration
         mutablePlayback.value = LocalPlaybackState(loading = true)
@@ -199,6 +204,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     nextEpisodeDocumentId = selection.neighbours.nextDocumentId,
                 )
                 if (ticket == playbackGeneration && folder.value.folder?.tree == selected.tree) {
+                    localWatch = LocalWatchSession(ticket)
                     mutablePlayback.value = LocalPlaybackState(target = target)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -238,7 +244,17 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
+    fun observeLocalWatch(ticket: Long, signal: WatchRendererSignal) {
+        localWatch?.takeIf { it.ticket == ticket }?.observe(signal, SystemClock.elapsedRealtime())
+    }
+
+    private fun finishLocalWatch() {
+        localWatch?.finish(SystemClock.elapsedRealtime())
+        localWatch = null
+    }
+
     fun closePlayback() {
+        finishLocalWatch()
         playbackGeneration++
         playbackSelectionJob?.cancel()
         playbackSelectionJob = null
