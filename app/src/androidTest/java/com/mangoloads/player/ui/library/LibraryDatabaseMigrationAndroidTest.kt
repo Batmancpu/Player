@@ -9,10 +9,11 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Exercises real historical Room snapshots through the production v6 migration chain. */
+/** Exercises real historical Room snapshots through the production v7 migration chain. */
 class LibraryDatabaseMigrationAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
@@ -22,21 +23,27 @@ class LibraryDatabaseMigrationAndroidTest {
         PlayerLibraryDatabase.MIGRATION_3_4,
         PlayerLibraryDatabase.MIGRATION_4_5,
         PlayerLibraryDatabase.MIGRATION_5_6,
+        PlayerLibraryDatabase.MIGRATION_6_7,
     )
 
     @Test
     fun v1LibrarySurvivesAllMigrationsAndLegacyProviderTablesAreAbsent() = runBlocking {
-        verifyUpgrade(1, "player-library-v1-to-v6-test.db", "")
+        verifyUpgrade(1, "player-library-v1-to-v7-test.db", "")
     }
 
     @Test
     fun v4UpgradeDropsOnlyProviderTablesAndKeepsSelectedMedia() = runBlocking {
-        verifyUpgrade(4, "player-library-v4-to-v6-test.db", "synthetic-parent")
+        verifyUpgrade(4, "player-library-v4-to-v7-test.db", "synthetic-parent")
     }
 
     @Test
     fun v5UpgradeAddsOnlyPlayerOwnedHiddenState() = runBlocking {
-        verifyUpgrade(5, "player-library-v5-to-v6-test.db", "synthetic-parent")
+        verifyUpgrade(5, "player-library-v5-to-v7-test.db", "synthetic-parent")
+    }
+
+    @Test
+    fun v6UpgradePreservesHiddenMediaAndLeavesUnobservedRevisionUnknown() = runBlocking {
+        verifyUpgrade(6, "player-library-v6-to-v7-test.db", "synthetic-parent")
     }
 
     private suspend fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {
@@ -53,7 +60,14 @@ class LibraryDatabaseMigrationAndroidTest {
                 assertEquals("movie-1", media.documentId)
                 assertEquals("Example Movie", media.title)
                 assertEquals(expectedParentId, media.parentDocumentId)
-                assertEquals(6, upgraded.openHelper.writableDatabase.version)
+                assertNull(media.sizeBytes)
+                assertNull(media.modifiedAtEpochMs)
+                assertEquals("scan-v$version", media.scanToken)
+                assertEquals(7, upgraded.openHelper.writableDatabase.version)
+                if (version == 6) {
+                    assertEquals(listOf(media), upgraded.mediaDao().hiddenForTree("synthetic-tree"))
+                    assertTrue(upgraded.mediaDao().visibleForTree("synthetic-tree").isEmpty())
+                }
 
                 val tables = mutableSetOf<String>()
                 upgraded.openHelper.writableDatabase.query(
@@ -90,6 +104,9 @@ class LibraryDatabaseMigrationAndroidTest {
             for (index in 0 until setupQueries.length()) old.execSQL(setupQueries.getString(index))
             insertIndexedMedia(old, version)
             if (version == 4) insertLegacyProviderRows(old)
+            if (version == 6) old.execSQL(
+                "INSERT INTO hidden_media (treeUri, documentId) VALUES ('synthetic-tree', 'movie-1')",
+            )
             old.version = version
         } finally {
             old.close()

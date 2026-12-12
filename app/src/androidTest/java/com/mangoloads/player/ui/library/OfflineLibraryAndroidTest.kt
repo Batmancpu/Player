@@ -45,6 +45,26 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test
+    fun revisionOnlyChangeUpdatesOneRowAndKeepsUnknownDistinctFromZero() = runBlocking {
+        val changed = media("revised").copy(sizeBytes = 0L, modifiedAtEpochMs = 1_000L)
+        val stable = media("stable")
+        OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(changed, stable))
+        assertEquals(setOf(changed, stable), OfflineLibraryIndex.load(context, a).toSet())
+        val dao = PlayerLibraryDatabase.get(context).mediaDao()
+        val before = dao.forTree(a.toString()).associateBy { it.documentId }
+
+        val next = changed.copy(sizeBytes = null, modifiedAtEpochMs = 1_001L)
+        assertEquals(
+            setOf(next, stable),
+            OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(stable, next)).toSet(),
+        )
+        val after = dao.forTree(a.toString()).associateBy { it.documentId }
+        assertEquals(before.getValue("stable"), after.getValue("stable"))
+        assertFalse(before.getValue("revised").scanToken == after.getValue("revised").scanToken)
+        assertEquals(setOf(next, stable), OfflineLibraryIndex.load(context, a).toSet())
+    }
+
     @Test fun completeRescanReconcilesAndPersistsAcrossDatabaseReopen() = runBlocking {
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("old"), media("kept")))
         OfflineLibraryIndex.saveSuccessfulScan(context, a, listOf(media("kept"), media("new")))

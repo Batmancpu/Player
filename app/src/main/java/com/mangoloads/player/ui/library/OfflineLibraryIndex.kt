@@ -34,6 +34,8 @@ internal data class IndexedMedia(
     val episode: Int?,
     val scanToken: String,
     @ColumnInfo(defaultValue = "''") val parentDocumentId: String = "",
+    val sizeBytes: Long? = null,
+    val modifiedAtEpochMs: Long? = null,
 )
 
 /** Player-owned visibility preference scoped to the one selected SAF tree. */
@@ -106,7 +108,7 @@ internal interface IndexedMediaDao {
     suspend fun removeOtherHiddenTrees(selectedTree: String)
 }
 
-@Database(entities = [IndexedMedia::class, HiddenMedia::class], version = 6, exportSchema = true)
+@Database(entities = [IndexedMedia::class, HiddenMedia::class], version = 7, exportSchema = true)
 internal abstract class PlayerLibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): IndexedMediaDao
 
@@ -156,6 +158,13 @@ internal abstract class PlayerLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE indexed_media ADD COLUMN sizeBytes INTEGER")
+                db.execSQL("ALTER TABLE indexed_media ADD COLUMN modifiedAtEpochMs INTEGER")
+            }
+        }
+
         @Volatile private var instance: PlayerLibraryDatabase? = null
 
         fun get(context: Context): PlayerLibraryDatabase =
@@ -164,7 +173,7 @@ internal abstract class PlayerLibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     PlayerLibraryDatabase::class.java,
                     "player-local-library.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
             }
     }
 }
@@ -238,6 +247,8 @@ internal object OfflineLibraryIndex {
                 displayName = it.displayName,
                 kind = LocalMediaKind.valueOf(it.mediaKind),
                 parentDocumentId = it.parentDocumentId,
+                sizeBytes = it.sizeBytes,
+                modifiedAtEpochMs = it.modifiedAtEpochMs,
             )
         }
     }
@@ -281,6 +292,8 @@ internal object OfflineLibraryIndex {
                 episode = (parsed as? ParsedMediaName.Episode)?.episode,
                 scanToken = token,
                 parentDocumentId = media.parentDocumentId,
+                sizeBytes = media.sizeBytes,
+                modifiedAtEpochMs = media.modifiedAtEpochMs,
             )
         }
         val db = PlayerLibraryDatabase.get(context)

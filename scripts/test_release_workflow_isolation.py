@@ -111,7 +111,7 @@ class ReleaseWorkflowIsolationTest(unittest.TestCase):
         sign = job_section(workflow, "sign")
         self.assertIn(":app:assembleRelease", verify)
         self.assertIn("app-release-unsigned.apk", verify)
-        self.assertLess(verify.index("Verify exported Room v1 through v6 schemas"), verify.index("Build optimized unsigned release APK"))
+        self.assertLess(verify.index("Verify exported Room v1 through v7 schemas"), verify.index("Build optimized unsigned release APK"))
         instrumentation = job_section(workflow, "instrumentation")
         self.assertIn("Verify release-like benchmark APK native license assets and privacy manifest", instrumentation)
         self.assertIn("connectedDebugAndroidTest", instrumentation)
