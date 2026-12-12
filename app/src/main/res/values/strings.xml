@@ -168,7 +168,7 @@
     <string name="portable_caption_save_failed">Caption changes could not be saved</string>
     <string name="portable_back_to_setup">Back to library setup</string>
     <string name="portable_backup_title">Encrypted backup</string>
-    <string name="portable_backup_description">Back up captions and viewing history. Media, folder access and credentials are not included.</string>
+    <string name="portable_backup_description">Back up captions, the Liquid Glass switch and viewing history. Media, folder access and credentials are not included.</string>
     <string name="portable_export_action">Export encrypted backup</string>
     <string name="portable_preview_action">Preview a restore</string>
     <string name="portable_finish_pending">Finish saved restore</string>
@@ -197,5 +197,8 @@
     </plurals>
     <string name="portable_keep_originals">Existing history is kept. No media files are changed.</string>
     <string name="portable_apply">Apply restore</string>
+    <string name="portable_include_glass_on">Restore Liquid Glass: On</string>
+    <string name="portable_include_glass_off">Restore Liquid Glass: Off</string>
+    <string name="portable_glass_save_failed">Couldn’t save the Liquid Glass setting.</string>
 </resources>
 

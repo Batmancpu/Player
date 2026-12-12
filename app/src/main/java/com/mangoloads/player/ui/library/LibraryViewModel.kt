@@ -198,8 +198,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
         mutablePlayback.value = LocalPlaybackState(loading = true)
         playbackSelectionJob = viewModelScope.launch {
             try {
-                // An interrupted Settings restore must settle before a new player reads captions.
-                PortableBackupRuntime.recovery(getApplication()).recoverBeforeVisible()
+                // Settle any pending restore before a new player reads captions or Glass.
+                PortableBackupRuntime.refreshConfirmedGlass(getApplication())
                 // Closing a player checkpoints before launching a new selection. Wait
                 // for already queued local writes before resolving its Resume position.
                 checkpointWrites.withLock { }

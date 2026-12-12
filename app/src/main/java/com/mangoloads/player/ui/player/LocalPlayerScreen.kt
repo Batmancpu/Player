@@ -126,7 +126,9 @@ internal fun LocalPlayerScreen(
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
-    val glassEnabled = remember(context) { uiSettings.glassEnabled() }
+    val initialGlass = remember(uiSettings) { uiSettings.glassEnabled() }
+    val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
+    val glassEnabled = confirmedGlass ?: initialGlass
     val playerBackdrop = remember { emptyBackdrop() }
     val appearance = remember(context) { uiSettings.appearance() }
     val systemReduceMotion = rememberSystemReduceMotion()

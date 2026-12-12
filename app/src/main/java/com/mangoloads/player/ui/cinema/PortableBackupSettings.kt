@@ -138,10 +138,11 @@ internal fun portableBackupActions(): PortableBackupActions {
     }
 
     preview?.let { candidate ->
-        PortableRestoreReview(candidate, onDismiss = { preview = null }) { includeCaptions ->
+        PortableRestoreReview(candidate, onDismiss = { preview = null }) { includeCaptions, includeGlass ->
             preview = null
             perform(R.string.portable_apply_failed) {
-                recovery.confirmPreview(candidate, includeCaptions)
+                recovery.confirmPreview(candidate, includeCaptions, includeIncomingGeneral = includeGlass)
+                PortableBackupRuntime.refreshConfirmedGlass(app)
                 notice = R.string.portable_restore_saved
             }
         }
@@ -166,7 +167,7 @@ internal fun portableBackupActions(): PortableBackupActions {
             busy = true
             scope.launch {
                 try {
-                    recovery.recoverBeforeVisible()
+                    PortableBackupRuntime.refreshConfirmedGlass(app)
                     pending = false
                     notice = R.string.portable_restore_saved
                 } catch (cancelled: CancellationException) {
@@ -258,8 +259,9 @@ private fun PortablePassphraseDialog(exporting: Boolean, onDismiss: () -> Unit, 
 private fun PortableRestoreReview(
     preview: PortableRestorePreview,
     onDismiss: () -> Unit,
-    onConfirm: (Boolean) -> Unit,
+    onConfirm: (Boolean, Boolean) -> Unit,
 ) {
+    var includeGlass by remember(preview) { mutableStateOf(false) }
     var includeCaptions by remember(preview) { mutableStateOf(false) }
     val added = preview.records.count { it.change == PortableHistoryChange.NEW }
     val advanced = preview.records.count { it.change == PortableHistoryChange.ADVANCES }
@@ -283,13 +285,20 @@ private fun PortableRestoreReview(
                     pluralStringResource(R.plurals.portable_include_captions, captionsChanged, captionsChanged),
                     includeCaptions,
                 ) { includeCaptions = it }
+                if (preview.hasGeneralChanges) {
+                    val incomingGlass = checkNotNull(preview.incomingGeneral).glassEnabled
+                    CinemaSettingsSwitch(
+                        stringResource(if (incomingGlass) R.string.portable_include_glass_on else R.string.portable_include_glass_off),
+                        includeGlass,
+                    ) { includeGlass = it }
+                }
                 Text(stringResource(R.string.portable_keep_originals))
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !preview.hasConflicts && fits && (added > 0 || advanced > 0 || includeCaptions),
-                onClick = { onConfirm(includeCaptions) },
+                enabled = !preview.hasConflicts && fits && (added > 0 || advanced > 0 || includeCaptions || includeGlass),
+                onClick = { onConfirm(includeCaptions, includeGlass) },
             ) { Text(stringResource(R.string.portable_apply)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },

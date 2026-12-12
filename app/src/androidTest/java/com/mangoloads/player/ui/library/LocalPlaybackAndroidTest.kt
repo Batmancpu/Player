@@ -692,8 +692,9 @@ class LocalPlaybackAndroidTest {
         val controlsVisible = AtomicReference<Boolean?>(null)
         val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         try {
+            uiSettings.commitPortableGeneral(com.mangoloads.player.data.backup.PortableGeneralSettings(true))
+            runBlocking { com.mangoloads.player.data.backup.PortableBackupRuntime.refreshConfirmedGlass(context) }
             instrumentation.runOnMainSync {
-                uiSettings.setGlassEnabled(true)
                 activity.setContent {
                     PlayerTheme {
                         LocalPlayerScreen(
@@ -824,7 +825,8 @@ class LocalPlaybackAndroidTest {
             assertTrue("Paused transport stays visible after three seconds", awaitText("Playback position", true))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
-            uiSettings.setGlassEnabled(originalGlassEnabled)
+            uiSettings.commitPortableGeneral(com.mangoloads.player.data.backup.PortableGeneralSettings(originalGlassEnabled))
+            runBlocking { com.mangoloads.player.data.backup.PortableBackupRuntime.refreshConfirmedGlass(context) }
             SyntheticSafProvider.playbackFile = null
             fixture.delete()
         }

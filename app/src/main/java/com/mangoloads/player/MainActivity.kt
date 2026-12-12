@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         if (portableStartup?.isActive == true) return
         portableStartup = lifecycleScope.launch {
             val ready = try {
-                PortableBackupRuntime.recovery(applicationContext).recoverBeforeVisible()
+                PortableBackupRuntime.refreshConfirmedGlass(applicationContext)
                 true
             } catch (cancelled: CancellationException) {
                 throw cancelled

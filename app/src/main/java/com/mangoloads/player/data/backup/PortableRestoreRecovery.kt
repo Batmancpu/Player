@@ -28,6 +28,12 @@ internal interface PortableRestoreDestination {
         throw IOException("General restore destination unavailable")
     suspend fun mergeManualMatches(matches: List<PortableManualMatch>): Unit =
         throw IOException("Manual match restore destination unavailable")
+
+    /** Android can atomically commit both allowlisted sections in one preferences editor. */
+    suspend fun writeSettings(captions: PortableCaptions, general: PortableGeneralSettings?) {
+        writeCaptions(captions)
+        if (general != null) writeGeneral(general)
+    }
 }
 
 /**
@@ -116,10 +122,9 @@ internal class PortableRestoreRecovery(
         if (rechecked != target) throw IOException("Saved history changed during restore")
         // A failed SharedPreferences.commit can still change the in-memory snapshot.
         // Always retry a durable idempotent write before acknowledging the pending plan.
-        destination.writeCaptions(target.captions)
+        destination.writeSettings(target.captions, target.general)
         if (current.history != target.history) destination.mergeHistory(target.history)
-        // Always retry an opted-in settings/suggestions write, even if only memory matches.
-        target.general?.let { destination.writeGeneral(it) }
+        // Always retry an opted-in suggestions write, even if only memory matches.
         if (target.manualMatches.isNotEmpty()) destination.mergeManualMatches(target.manualMatches)
         val actual = destination.snapshot().canonical().projectToPending(target)
         if (actual != target) throw IOException("Restore destinations did not match their committed target")

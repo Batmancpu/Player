@@ -46,7 +46,8 @@ class AndroidPortableRestoreDestinationTest {
                 val incoming = PortableBackupBundle(replacement, listOf(imported))
                 val target = previewPortableRestore(starting, incoming).mergeCandidate(true)
                     .let { it.copy(history = it.history.sortedBy { row -> row.transferKey }) }
-                val plan = PendingPortableRestore(UUID.randomUUID(), target)
+                // Recreate a BRB1 pending file on a destination that now reads the Glass preference.
+                val plan = PendingPortableRestore(UUID.randomUUID(), target.copy(general = null))
                 val firstJournal = AndroidPortableRestoreDurability(first)
                 firstJournal.stage(plan)
                 initial.writeCaptions(replacement) // Model process interruption before history commit.
@@ -66,6 +67,15 @@ class AndroidPortableRestoreDestinationTest {
                 assertEquals(history, WatchSessionArchive.load(reopened, nativeSession))
                 assertEquals(listOf(imported), ImportedPortableHistoryStore.read(reopened))
                 assertFalse(PlayerUiSettingsStore(reopened).glassEnabled())
+                val glassOnly = target.copy(general = PortableGeneralSettings(true))
+                val beforeGlass = recovery.readForBackup()
+                val unselected = recovery.confirmMerge(beforeGlass, glassOnly, false)
+                assertEquals(beforeGlass, unselected)
+                val selected = recovery.confirmMerge(beforeGlass, glassOnly, false, includeIncomingGeneral = true)
+                assertEquals(glassOnly, selected)
+                assertTrue(PlayerUiSettingsStore(isolated()).glassEnabled())
+                assertEquals(history, WatchSessionArchive.load(reopened, nativeSession))
+                assertEquals(listOf(imported), ImportedPortableHistoryStore.read(reopened))
             }
         } finally {
             app.deleteSharedPreferences(fixturePreferences)

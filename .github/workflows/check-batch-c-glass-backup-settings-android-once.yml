@@ -1,14 +1,14 @@
-name: One-time Batch C Android extended backup journal verification
+name: One-time Batch C Android Glass backup settings verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-c-extended-backup-journal-android-once.yml']
+    paths: ['.github/workflows/check-batch-c-glass-backup-settings-android-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fc22e7d3cc818b4cbe244ca8bccc7384c821b40a' && github.event.head_commit.message == 'Validate optional backup sections before enabling restore' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '05f9b67d42b9b2871052e1058f42b66d08b172b3' && github.event.head_commit.message == 'Restore Liquid Glass only after explicit backup confirmation' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.data.backup.PortableRestoreJournalAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.data.backup.PortableBackupSettingsAndroidTest'

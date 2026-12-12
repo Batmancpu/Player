@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mangoloads.player.R
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.glass.PlayerGlassDock
 import com.mangoloads.player.ui.glass.glassControl
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
@@ -164,7 +165,9 @@ internal fun LocalLibraryContent(
         LocalArtworkResolver.create(context, folder.tree)
     }
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
-    var glassEnabled by rememberSaveable { mutableStateOf(uiSettings.glassEnabled()) }
+    val initialGlass = remember(uiSettings) { uiSettings.glassEnabled() }
+    val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
+    val glassEnabled = confirmedGlass ?: initialGlass
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -624,8 +627,7 @@ internal fun LocalLibraryContent(
                             style = MaterialTheme.typography.bodySmall)
                     }
                     fun updateGlassPreference(enabled: Boolean) {
-                        glassEnabled = enabled
-                        uiSettings.setGlassEnabled(enabled)
+                        PortableBackupRuntime.saveGlassEdit(context, enabled)
                     }
                     Switch(
                         checked = glassEnabled,

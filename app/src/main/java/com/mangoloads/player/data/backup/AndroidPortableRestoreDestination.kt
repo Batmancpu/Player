@@ -3,7 +3,6 @@ package com.mangoloads.player.data.backup
 import android.content.Context
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.player.WatchSessionArchive
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,13 +12,22 @@ internal class AndroidPortableRestoreDestination(context: Context) : PortableRes
     private val settings = PlayerUiSettingsStore(app)
 
     override suspend fun snapshot(): PortableBackupBundle = withContext(Dispatchers.IO) {
-        val captions = settings.portableCaptionSnapshot() ?: throw IOException("Unsupported current caption settings")
-        PortableBackupBundle(captions, combinePortableHistory(nativeHistory(), ImportedPortableHistoryStore.read(app)))
+        val (captions, general) = settings.portableSettingsSnapshot()
+        PortableBackupBundle(
+            captions, combinePortableHistory(nativeHistory(), ImportedPortableHistoryStore.read(app)), general,
+        )
     }
 
     override suspend fun writeCaptions(captions: PortableCaptions) = withContext(Dispatchers.IO) {
         settings.commitPortableCaptions(captions)
     }
+
+    override suspend fun writeGeneral(general: PortableGeneralSettings) = withContext(Dispatchers.IO) {
+        settings.commitPortableGeneral(general)
+    }
+
+    override suspend fun writeSettings(captions: PortableCaptions, general: PortableGeneralSettings?) =
+        withContext(Dispatchers.IO) { settings.commitPortableSettings(captions, general) }
 
     override suspend fun mergeHistory(records: List<PortableHistoryRecord>) {
         ImportedPortableHistoryStore.merge(app, nativeHistory(), records)

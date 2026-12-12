@@ -4,17 +4,36 @@ import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
+import com.mangoloads.player.data.backup.PortableGeneralSettings
 import java.io.IOException
 
 /** Local visual preferences only; these are not metadata or media-library settings. */
 internal class PlayerUiSettingsStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun glassEnabled(): Boolean = preferences.getBoolean(GLASS_ENABLED_KEY, true)
-
-    fun setGlassEnabled(enabled: Boolean) {
-        preferences.edit().putBoolean(GLASS_ENABLED_KEY, enabled).apply()
+    fun glassEnabled(): Boolean = try {
+        preferences.getBoolean(GLASS_ENABLED_KEY, true)
+    } catch (_: ClassCastException) {
+        // Render safely without altering an unreadable stored value. Backups reject it.
+        true
     }
+
+    /** Called off main inside the same transaction gate as restore. */
+    internal fun commitPortableGeneral(general: PortableGeneralSettings) {
+        val committed = preferences.edit().putBoolean(GLASS_ENABLED_KEY, general.glassEnabled).commit()
+        if (!committed || readPortableGeneral() != general) {
+            throw IOException("Restored interface setting was not committed")
+        }
+    }
+
+    internal fun readPortableGeneral(): PortableGeneralSettings =
+        readPortableGeneral(preferences.all)
+
+    private fun readPortableGeneral(snapshot: Map<String, *>): PortableGeneralSettings =
+        PortableGeneralSettings(
+            (snapshot[GLASS_ENABLED_KEY] ?: true) as? Boolean
+                ?: throw IOException("Unsupported current interface setting"),
+        )
 
     fun appearance(): PlayerAppearance = preferences.getString("appearance_v1", null)
         ?.let(PlayerAppearance::decode) ?: PlayerAppearance()
@@ -67,8 +86,15 @@ internal class PlayerUiSettingsStore(context: Context) {
     }
 
     /** Read a coherent snapshot without exporting any raw preference keys or unrelated values. */
-    fun portableCaptionSnapshot(): PortableCaptions? {
+    fun portableCaptionSnapshot(): PortableCaptions? = portableCaptionSnapshot(preferences.all)
+
+    internal fun portableSettingsSnapshot(): Pair<PortableCaptions, PortableGeneralSettings> {
         val snapshot = preferences.all
+        val captions = portableCaptionSnapshot(snapshot) ?: throw IOException("Unsupported current caption settings")
+        return captions to readPortableGeneral(snapshot)
+    }
+
+    private fun portableCaptionSnapshot(snapshot: Map<String, *>): PortableCaptions? {
         val styleValue = snapshot["caption_style"] ?: "System"
         val style = (styleValue as? String)?.let(PortableCaptionStyle::fromSetting) ?: return null
         val size = (snapshot[CAPTION_TEXT_SIZE_KEY] ?: DEFAULT_CAPTION_TEXT_SIZE) as? Float ?: return null
@@ -78,16 +104,20 @@ internal class PlayerUiSettingsStore(context: Context) {
     }
 
     /** Must run off the main thread under the app-owned restore gate. */
-    internal fun commitPortableCaptions(captions: PortableCaptions) {
-        val committed = preferences.edit()
+    internal fun commitPortableCaptions(captions: PortableCaptions) = commitPortableSettings(captions, null)
+
+    internal fun commitPortableSettings(captions: PortableCaptions, general: PortableGeneralSettings?) {
+        val editor = preferences.edit()
             .putString("caption_style", captions.style.setting)
             .putFloat(CAPTION_TEXT_SIZE_KEY, captions.textSize)
             .putFloat(CAPTION_BOTTOM_PADDING_KEY, captions.bottomPadding)
             .putInt(CAPTION_DELAY_MS_KEY, captions.delayMs)
-            .commit()
-        if (!committed || portableCaptionSnapshot() != captions) {
-            throw IOException("Restored caption settings were not committed")
-        }
+        if (general != null) editor.putBoolean(GLASS_ENABLED_KEY, general.glassEnabled)
+        if (!editor.commit()) throw IOException("Restored settings were not committed")
+        val snapshot = preferences.all
+        if (portableCaptionSnapshot(snapshot) != captions ||
+            (general != null && readPortableGeneral(snapshot) != general)
+        ) throw IOException("Restored settings did not match committed values")
     }
 
     internal companion object {

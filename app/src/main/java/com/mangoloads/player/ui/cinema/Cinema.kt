@@ -18,6 +18,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clipToBounds
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
+import com.mangoloads.player.data.backup.PortableBackupRuntime
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -272,7 +273,9 @@ internal fun CinemaLibrary(
     var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var appearanceSettings by rememberSaveable { mutableStateOf(false) }
-    var glass by rememberSaveable { mutableStateOf(settingsStore.glassEnabled()) }
+    val initialGlass = remember(settingsStore) { settingsStore.glassEnabled() }
+    val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
+    val glass = confirmedGlass ?: initialGlass
     var tab by rememberSaveable(tree) { mutableStateOf(CinemaTab.HOME) }
     var query by rememberSaveable(tree) { mutableStateOf("") }
     var selection by rememberSaveable(tree) { mutableStateOf<String?>(null) }
@@ -481,8 +484,7 @@ internal fun CinemaLibrary(
                                     settingsStore.setAppearance(it)
                                 }) { appearanceSettings = false }
                                 showingSettings -> LibrarySettings(folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore, {
-                                    glass = it
-                                    settingsStore.setGlassEnabled(it)
+                                    PortableBackupRuntime.saveGlassEdit(context, it)
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true

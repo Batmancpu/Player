@@ -48,15 +48,19 @@ class PortableBackupSettingsAndroidTest {
     }
 
     @Test(timeout = 90_000)
-    fun previewIsReadOnlyAndCaptionRestoreRequiresExplicitOptInAndApply() {
+    fun previewIsReadOnlyAndCaptionAndGlassRestoreRequireExplicitOptInAndApply() {
         val resolver = app.contentResolver
         val state = PlayerUiSettingsStore(app)
         val original = checkNotNull(state.portableCaptionSnapshot())
         val incoming = original.copy(delayMs = if (original.delayMs == 400) -400 else 400)
+        val originalGlass = state.readPortableGeneral()
+        val incomingGlass = PortableGeneralSettings(!originalGlass.glassEnabled)
+        val appearance = state.appearance()
+        val namedAppearances = state.namedAppearances()
         val originalGrants = resolver.persistedUriPermissions.map { it.uri }.toSet()
         val key = "synthetic settings backup phrase".toCharArray()
         val bytes = try {
-            PortableBackupBundleCodec.encrypt(PortableBackupBundle(incoming, emptyList()), key)
+            PortableBackupBundleCodec.encrypt(PortableBackupBundle(incoming, emptyList(), incomingGlass), key)
         } finally {
             key.fill(0.toChar())
         }
@@ -122,10 +126,16 @@ class PortableBackupSettingsAndroidTest {
             val confirm = app.getString(R.string.portable_apply)
             assertFalse(actionState(waitForText(confirm)).isEnabled)
             assertEquals("The validated preview must not apply captions", original, state.portableCaptionSnapshot())
+            assertEquals("The validated preview must not apply Glass", originalGlass, state.readPortableGeneral())
             screenshot("portable-restore-review-before-opt-in")
 
             waitForText(app.getString(R.string.portable_preview_history_unchanged))
             click(waitForText(app.resources.getQuantityString(R.plurals.portable_include_captions, 1, 1)))
+            val glassReview = app.getString(
+                if (incomingGlass.glassEnabled) R.string.portable_include_glass_on else R.string.portable_include_glass_off,
+            )
+            click(waitForText(glassReview))
+            assertEquals("Selecting the option still must not apply Glass", originalGlass, state.readPortableGeneral())
             val confirmed = waitFor(6_000) {
                 it.text?.toString() == confirm && actionState(it).isEnabled
             }
@@ -133,6 +143,10 @@ class PortableBackupSettingsAndroidTest {
             click(confirmed)
             waitForText(app.getString(R.string.portable_restore_saved))
             assertEquals(incoming, state.portableCaptionSnapshot())
+            assertEquals(incomingGlass, PlayerUiSettingsStore(app).readPortableGeneral())
+            assertEquals(incomingGlass.glassEnabled, PortableBackupRuntime.confirmedGlass.value)
+            assertEquals(appearance, state.appearance())
+            assertEquals(namedAppearances, state.namedAppearances())
             assertFalse(runBlocking { PortableBackupRuntime.recovery(app).hasPendingRestore() })
             assertEquals(originalGrants, resolver.persistedUriPermissions.map { it.uri }.toSet())
             assertArrayEquals(bytes, checkNotNull(resolver.openInputStream(fixture)).use { it.readBytes() })
@@ -146,6 +160,8 @@ class PortableBackupSettingsAndroidTest {
         } finally {
             try {
                 if (state.portableCaptionSnapshot() != original) state.commitPortableCaptions(original)
+                if (state.readPortableGeneral() != originalGlass) state.commitPortableGeneral(originalGlass)
+                runBlocking { PortableBackupRuntime.refreshConfirmedGlass(app) }
                 resolver.delete(fixture, null, null)
             } finally {
                 host?.let { act -> instrument.runOnMainSync { act.finish() } }
