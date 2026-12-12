@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.library
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -44,6 +45,35 @@ class LibraryDatabaseMigrationAndroidTest {
     @Test
     fun v6UpgradePreservesHiddenMediaAndLeavesUnobservedRevisionUnknown() = runBlocking {
         verifyUpgrade(6, "player-library-v6-to-v7-test.db", "synthetic-parent")
+    }
+
+    @Test
+    fun revisionOnlyChangeUpdatesOneRowAndKeepsUnknownDistinctFromZero() = runBlocking {
+        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/synthetic-v7-revisions")
+        val changed = DiscoveredLocalMedia(
+            "revised", "Revised.mp4", LocalMediaKind.VIDEO, "synthetic-parent",
+            sizeBytes = 0L, modifiedAtEpochMs = 1_000L,
+        )
+        val stable = DiscoveredLocalMedia("stable", "Stable.mp4", LocalMediaKind.VIDEO, "synthetic-parent")
+        OfflineLibraryIndex.forgetTree(context, tree)
+        try {
+            OfflineLibraryIndex.saveSuccessfulScan(context, tree, listOf(changed, stable))
+            assertEquals(setOf(changed, stable), OfflineLibraryIndex.load(context, tree).toSet())
+            val dao = PlayerLibraryDatabase.get(context).mediaDao()
+            val before = dao.forTree(tree.toString()).associateBy { it.documentId }
+
+            val next = changed.copy(sizeBytes = null, modifiedAtEpochMs = 1_001L)
+            assertEquals(
+                setOf(next, stable),
+                OfflineLibraryIndex.saveSuccessfulScan(context, tree, listOf(stable, next)).toSet(),
+            )
+            val after = dao.forTree(tree.toString()).associateBy { it.documentId }
+            assertEquals(before.getValue("stable"), after.getValue("stable"))
+            assertFalse(before.getValue("revised").scanToken == after.getValue("revised").scanToken)
+            assertEquals(setOf(next, stable), OfflineLibraryIndex.load(context, tree).toSet())
+        } finally {
+            OfflineLibraryIndex.forgetTree(context, tree)
+        }
     }
 
     private suspend fun verifyUpgrade(version: Int, databaseName: String, expectedParentId: String) {

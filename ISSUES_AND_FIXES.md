@@ -1,3 +1,7 @@
+## 2026-12-12 — Accept Room compiler nullable schema encoding
+
+Exact CI 48961270077 compiled Room v7 with KSP and passed JVM tests; the schema checker then raised KeyError for Room omitting notNull on nullable fields. Accept omission or explicit false only; still reject non-integer affinity, nonnull columns and defaults. Regress both encodings plus bad variants. The five Android upgrade and revision cases now share one focused class, without changing the app or migration SQL. Next inspect the actual compiler-exported schema from this rerun before pinning it, then run focused Android 15. No APK.
+
 ## 2026-12-12 — C06 observed Media3 terminal rounding
 
 Android trace run 48955095781 job 150571411919 found the real mismatch, not a seek or insufficient evidence: uninterrupted playback had 3906 ms (97.65%) distinct coverage and flagged natural end at position 4001 for a 4000 ms clip. Seek-to-tail had only 245 ms coverage. Clamp a small bounded overrun to the declared duration only on a stopped natural end; existing 90% threshold, speed/continuity barriers and both runtime assertions remain. Add exact JVM regression and rerun both Android paths. No release.

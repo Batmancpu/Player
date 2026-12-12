@@ -94,6 +94,18 @@ class AppIdentityTest(unittest.TestCase):
         self.assertLess(validated, start)
         self.assertLess(start, end)
 
+    def test_room_revision_verifier_accepts_omitted_nullable_flag_but_rejects_not_null(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        start = workflow.index('          if [field["columnName"] for field in revisions]')
+        end = workflow.index('          print("Verified historical', start)
+        verifier = compile("\n".join(line[10:] for line in workflow[start:end].splitlines()), "room-v7-gate", "exec")
+        cols = [{"columnName": name, "affinity": "INTEGER"} for name in ("sizeBytes", "modifiedAtEpochMs")]
+        exec(verifier, {"revisions": cols})
+        exec(verifier, {"revisions": [{**col, "notNull": False} for col in cols]})
+        for column_override in ({"notNull": True}, {"notNull": None}, {"affinity": "TEXT"}, {"defaultValue": "0"}):
+            with self.assertRaises(SystemExit):
+                exec(verifier, {"revisions": [cols[0], {**cols[1], **column_override}]})
+
     def test_app_source_no_longer_declares_legacy_package(self):
         for root in (ROOT / "app/src/main", ROOT / "app/src/debug", ROOT / "app/src/test", ROOT / "app/src/androidTest"):
             for source in root.rglob("*.kt"):

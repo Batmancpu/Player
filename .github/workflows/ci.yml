@@ -233,7 +233,7 @@ jobs:
               raise SystemExit("Room v7 must preserve the existing indexed fields and composite key")
           revisions = v7_media["fields"][-2:]
           if [field["columnName"] for field in revisions] != ["sizeBytes", "modifiedAtEpochMs"] or any(
-              field["affinity"] != "INTEGER" or field["notNull"] or "defaultValue" in field for field in revisions
+              field["affinity"] != "INTEGER" or field.get("notNull", False) is not False or "defaultValue" in field for field in revisions
           ):
               raise SystemExit("Room v7 revision columns must be nullable INTEGERs with no default values")
           print("Verified historical Room v1-v6 schemas and the v7 nullable local revision index")

@@ -1,3 +1,7 @@
+## 2026-12-12 — Accept Room compiler nullable schema encoding
+
+Exact CI 48961270077 compiled Room v7 with KSP and passed JVM tests; the schema checker then raised KeyError for Room omitting notNull on nullable fields. Accept omission or explicit false only; still reject non-integer affinity, nonnull columns and defaults. Regress both encodings plus bad variants. The five Android upgrade and revision cases now share one focused class, without changing the app or migration SQL. Next inspect the actual compiler-exported schema from this rerun before pinning it, then run focused Android 15. No APK.
+
 ## 2026-12-12 — C02 retain scoped revisions in Room
 
 Exact SAF discovery CI 48960414905 passed. C02 Room v7 now stores nullable size and mtime for the scoped index; migration leaves older rows unknown, preserves indexed and hidden state, and revision-only updates keep all other scan tokens unchanged. Add Android historical migration and incremental projection tests. Next require the exact KSP-exported schema artifact, pin its bytes, then run Android 15 verification. All 149 local source contracts passed; Android runtime tests have not run. No APK or release.
