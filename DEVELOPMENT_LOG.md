@@ -1,3 +1,7 @@
+## 2026-12-12 — Batch C04 real grant verified; C06 watch clock
+
+Android 15 run 48940273403, job 150523523735, passed the actual DocumentsUI journey: positive persisted read-only grant, real nearby video PTS/color and missing-file fallback. Remove the finished one-shot workflow. This proves the loaded image, not rendered shelf pixels, seek or process restart. Start C06 with a pure monotonic watch clock and five JVM regressions. It measures observed isPlaying intervals, never position or speed, and reports absolute idempotent totals. No production wiring, history writes, identity/metadata recording or Batch C APK yet. Next verify the new JVM tests on exact CI, then stage encrypted independent history storage and session wiring without letting trailers or synthetic preview paths count.
+
 ## 2026-12-12 — Batch C04: DocumentsUI test confirmation timing
 
 Focused Android 15 run 48939055676 failed before the app received a picker result. Logcat artifact 16602300326 shows the real synthetic folder appeared, but its asynchronous listing finished after the test started confirmation and the picker never returned to the host Activity. Screen taps now use settled, visible explicit controls with a separate dialog window and milestone logs. Keep exact selected-folder identity, read-only grant, frame/color and missing-file assertions; rerun through exact test-only guard. No product permission or release change. Timing is the leading test-driver hypothesis, not yet a verified fix.
