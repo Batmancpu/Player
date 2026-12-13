@@ -1,3 +1,9 @@
+## 2026-12-13 — Batch D Android and visual acceptance
+
+Exact push `49063739223` and [integrated Android 15 CI 49064084607](https://github.com/Batmancpu/Player/actions/runs/49064084607) passed at `750fbe556206e63f190be7a933a07a6f6d7bcdbc`: 141/141 distinct tests, zero skipped, including isolated offline playback, exact runtime R8 launch, both ABI checks, 16 KiB alignment, manifest and native notices. All five result archives were digest-verified. The real timed Cast reversal shows separate readable roster and actor states without the previous text overlap, and the exact red/blue optical frames change with the decoded picture. All seven inspected Saver frames show the owned slate picture. Do not infer phone performance or exact calibration.
+
+See the [Batch D closeout](ADDITIONAL_BATCH_D_CLOSEOUT.md) for D01–D07, remaining optional handset evidence, Apple reference scope and release status. This checkpoint changes no app/test source. Remove the spent integrated dispatcher; verify the optimized unsigned ARM64 APK using existing CI, entirely on its runner. No signing or publication yet; Batch E follows verified public release.
+
 ## 2026-12-13 — Run the full Batch D Android matrix
 
 [Exact push 49060773550](https://github.com/Batmancpu/Player/actions/runs/49060773550) and [Android 15 49061177444](https://github.com/Batmancpu/Player/actions/runs/49061177444), job 150913085660, passed at `290e938`. Digest-verified artifact 16653074795 XML confirms 1/1: the real app opens the cast sheet, selects a person and returns to the same roster twice. Opened the one available screenshot, which shows both clearly labeled roster rows and the original Details page behind one sheet. The native recording reported success, but the emulator went offline during transfer after the first image. No person, reverse or recording inspection is claimed from that run.

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Batch D integrated Android CI 49064084607 passed 141/141; actual Cast motion, decoded optics and Saver images inspected. [D closeout](docs/ADDITIONAL_BATCH_D_CLOSEOUT.md) recorded; private optimized ARM64 check next, no publication yet.
+
 - 2026-12-13: Matrix 49062258766 had 139/141 pass. Check persisted presets, require consecutive visible Saver restore frames, and remove cast text overlap seen on video. Full retry pending; no release.
 
 - 2026-12-13: Android 49061177444 passed actual cast selection and reversal. After the roster screenshot, the emulator disconnected during artifact transfer. Retain synthetic cast proof through AndroidX test storage and run the complete Android matrix; no release.

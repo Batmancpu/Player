@@ -1,14 +1,14 @@
-name: One-time Batch D integrated Android verification
+name: One-time Batch D private optimized verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-matrix-retry-once.yml']
+    paths: ['.github/workflows/check-batch-d-private-optimized-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bd7b288ea8b63e72a0f266775a3f1c5cbc7c1d3d' && github.event.head_commit.message == 'Resolve Batch D Android matrix regressions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '750fbe556206e63f190be7a933a07a6f6d7bcdbc' && github.event.head_commit.message == 'Record Batch D Android acceptance and verify the unsigned APK' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the existing integrated Android matrix
+      - name: Queue the existing runner-only optimized verification
         shell: bash
         run: |
           set -euo pipefail
@@ -47,5 +47,5 @@ jobs:
             exit 0
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
-            -f publish_release=false -f run_device_tests=true \
+            -f publish_release=false -f run_device_tests=false \
             -f instrumentation_test=''
