@@ -528,7 +528,7 @@ internal suspend fun loadTitleCredits(context: Context, tree: String, title: Loc
     else refreshCredits(prefs, title.key, imdbId, "wikidata", epoch) { fetchWikiFilmCredits(it) }
 }
 
-private val ProductionFetch: (String) -> JSONObject = ::fetchObject
+internal val ProductionFetch: (String) -> JSONObject = ::fetchObject
 private val activeCreditRequests = mutableSetOf<Pair<SharedPreferences, String>>()
 
 private suspend fun enrichSeriesCredits(prefs: SharedPreferences, key: String, id: String, epoch: Any) {

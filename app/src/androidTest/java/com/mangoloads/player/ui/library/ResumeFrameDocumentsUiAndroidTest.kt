@@ -276,9 +276,13 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realPosterChoiceSurvivesLibraryRebuildAndCanReturnToAutomatic() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualPoster = true)
 
+    @Test(timeout = 110_000)
+    fun realDetailsSearchLetsTheOwnerSelectTheExactEdition() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualChoice = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
-        manualPoster: Boolean = false,
+        manualPoster: Boolean = false, manualChoice: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -300,6 +304,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         val capturePrefix = when {
             manualReset -> "e03-locked-title"
             manualPoster -> "e03-auto-poster"
+            manualChoice -> "e03-manual-edition"
             independentLogo -> "e02-real-local-mark"
             else -> "d04-real-portrait"
         }
@@ -474,7 +479,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                         DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
                     }, art.findSidecarArtworkChoices(discovered.single(), LocalArtworkRole.POSTER))
                 }
-                if (manualReset || manualPoster) {
+                if (manualReset || manualPoster || manualChoice) {
                     assertNull("The fixture must not replace another selected library", access.selected())
                     access.saveSelected(tree, folder)
                     selectedByTest = true
@@ -486,6 +491,11 @@ class ResumeFrameDocumentsUiAndroidTest {
                     }, localPosterOptions(art, discovered.single()))
                     val unrelated = discovered.single().copy(key = "file:other-poster", title = "Different Movie", files = emptyList())
                     assertFalse("A different title cannot pin this poster", setLocalPoster(app, tree, unrelated, chosen))
+                }
+                if (manualChoice) {
+                    val owned = discovered.single()
+                    val prefs = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
+                    assertTrue(prefs.edit().putLong("movie-credits:${owned.key}:tt1234567", System.currentTimeMillis()).commit())
                 }
                 if (manualReset) {
                     val owned = discovered.single()
@@ -513,6 +523,24 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 discovered
             }
+            val queries = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val fetchEdition: (String) -> JSONObject = { address ->
+                queries.add(address)
+                when (address) {
+                    "https://v3-cinemeta.strem.io/catalog/movie/top/search=Sunset%20Fixture.json" -> {
+                        fun result(id: String, type: String, name: String, year: String) = JSONObject()
+                            .put("id", id).put("type", type).put("name", name).put("releaseInfo", year)
+                        JSONObject().put("metas", JSONArray()
+                            .put(result("tt1111111", "series", "Wrong scope fixture", "2024"))
+                            .put(result("tt7654321", "movie", "Older fixture edition", "1998"))
+                            .put(result("tt1234567", "movie", "Restored fixture edition", "2024")))
+                    }
+                    "https://v3-cinemeta.strem.io/meta/movie/tt1234567.json" ->
+                        JSONObject().put("meta", JSONObject().put("id", "tt1234567").put("type", "movie")
+                            .put("released", "2024-11-08").put("description", "Verified restored fixture"))
+                    else -> error("Unexpected catalogue request from fixture: $address")
+                }
+            }
             instrument.runOnMainSync {
                 androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.window, false)
                 activity.window.statusBarColor = Color.TRANSPARENT
@@ -524,7 +552,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                 activity.setContent {
                     PlayerTheme {
                         CinemaLibrary(tree, "Synthetic portrait fixture", titles, onPlay = {},
-                            onPlayFromControl = { media, artwork, _ -> previewPlayed.set(media to artwork) })
+                            onPlayFromControl = { media, artwork, _ -> previewPlayed.set(media to artwork) },
+                            catalogueFetch = if (manualChoice) fetchEdition else ProductionFetch)
                     }
                 }
             }
@@ -540,6 +569,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                     assertEquals(titles.single().files.single().documentId, retained.single { it.kind == LocalMediaKind.VIDEO }.documentId)
                 } else if (manualPoster) {
                     assertActualPortraitChoice(activity, tree, expectedTree, titles.single())
+                } else if (manualChoice) {
+                    assertActualEditionSelection(app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE),
+                        titles.single(), queries)
                 } else if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
@@ -550,7 +582,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (selectedByTest && access.selected() == tree) access.clearSelected()
                     access.release(tree, read = true, write = false)
                 }
-                if (manualReset) app.deleteSharedPreferences(scopePreferences)
+                if (manualReset || manualChoice) app.deleteSharedPreferences(scopePreferences)
                 if (manualPoster) app.deleteSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree))
             } finally {
                 fixtures.asReversed().forEach { resolver.delete(it, null, null) }
@@ -561,6 +593,49 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertActualEditionSelection(
+        prefs: android.content.SharedPreferences, title: LocalTitle, queries: List<String>,
+    ) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && (node.text?.toString() == label || node.contentDescription?.toString() == label)) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, label) }?.let { return it }
+            return null
+        }
+        fun await(label: String): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 6_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                automation.rootInActiveWindow?.let { find(it, label) }?.let { return it }
+                SystemClock.sleep(120L)
+            }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-edition-failed.png")
+            error("Expected the visible title-correction action $label")
+        }
+        fun click(label: String) {
+            val node = await(label)
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
+        }
+        assertFalse("Fixture starts without an owner match", prefs.contains(title.key))
+        click("More")
+        click("Find artwork and details")
+        click("Search Cinemeta")
+        await("Choose the matching title")
+        assertFalse("Displaying candidates cannot silently save one", prefs.contains(title.key))
+        val exact = await("Restored fixture edition")
+        assertNull(automation.rootInActiveWindow?.let { find(it, "Wrong scope fixture") })
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-edition-choices.png")
+        if (!exact.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(exact)
+        await("Artwork and details updated.")
+        val saved = readListing(JSONObject(checkNotNull(prefs.getString(title.key, null))))
+        assertTrue("The result must be an explicit owner lock", saved.manualMatchLocked)
+        assertEquals("tt1234567", saved.id)
+        assertEquals("2024-11-08", saved.released)
+        assertEquals("Verified restored fixture", saved.summary)
+        assertEquals(listOf("https://v3-cinemeta.strem.io/catalog/movie/top/search=Sunset%20Fixture.json",
+            "https://v3-cinemeta.strem.io/meta/movie/tt1234567.json"), queries.toList())
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-edition-locked.png")
     }
 
     private fun assertActualPortraitChoice(

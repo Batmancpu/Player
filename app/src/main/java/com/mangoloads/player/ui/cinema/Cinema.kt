@@ -284,6 +284,7 @@ internal fun CinemaLibrary(
     onCopyDiagnostics: ((Boolean) -> Unit)? = null,
     loadResumeFrames: Boolean = false,
     manageGeneratedCache: Boolean = false,
+    catalogueFetch: (String) -> org.json.JSONObject = ProductionFetch,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -522,7 +523,7 @@ internal fun CinemaLibrary(
                                     dockScroll, catalogueDirection, current, backdrop, { related ->
                                     history = ArrayList(history + title.key)
                                     openTitle(related, "related:${title.key}")
-                                }, onPlayFromControl) }
+                                }, onPlayFromControl, catalogueFetch) }
                                 else -> screenStates.SaveableStateProvider(tab.name) {
                                     val results = remember(titles, tab, localMatches) {
                                         when (tab) {
@@ -1090,6 +1091,7 @@ private fun TitlePage(
     backdrop: LayerBackdrop,
     onRelated: (LocalTitle) -> Unit,
     onPlayFromControl: (DiscoveredLocalMedia, Uri?, PlaybackLaunchOrigin?) -> Unit,
+    catalogueFetch: (String) -> org.json.JSONObject,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1218,7 +1220,7 @@ private fun TitlePage(
                         suggestionResultId = null
                         matches = emptyList()
                         request {
-                            matches = findListings(title, term)
+                            matches = findListings(title, term, catalogueFetch)
                             if (matches.isEmpty()) feedback = "No results. Try a shorter title."
                         }
                     },
@@ -1256,7 +1258,7 @@ private fun TitlePage(
                     manualSuggestions = null
                     matches = emptyList()
                     request {
-                        val verified = resolveSavedManualMatch(title, suggestion.identity)
+                        val verified = resolveSavedManualMatch(title, suggestion.identity, catalogueFetch)
                         if (verified == null) {
                             feedback = context.getString(R.string.portable_saved_match_unavailable)
                         } else {
@@ -1284,7 +1286,7 @@ private fun TitlePage(
                 },
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !searching, role = Role.Button) {
                     request {
-                        saveListing(context, tree, title, match, requireCurrentSelection = true)
+                        saveListing(context, tree, title, match, requireCurrentSelection = true, fetch = catalogueFetch)
                         suggestionResultId = null
                         matches = emptyList()
                         feedback = "Artwork and details updated."

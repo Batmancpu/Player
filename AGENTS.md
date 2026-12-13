@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Seven Android SAF tests passed and six artwork/Details screenshots inspected. Verify explicit title/edition correction through the actual search UI, offline fixture only. No release.
+
 - 2026-12-13: Verified all 29 Android library regressions. Add only scoped local poster choice and a compact explicit search reveal; verify actual artwork. No release.
 
 - 2026-12-13: Actual Android manual-reset confirmation and result inspected. Verify that automatic writes preserve owner matches through rescan; no release.

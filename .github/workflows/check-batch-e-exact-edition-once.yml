@@ -1,14 +1,14 @@
-name: One-time Batch E local poster choice Android verification
+name: One-time Batch E exact manual edition Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-local-poster-choice-once.yml']
+    paths: ['.github/workflows/check-batch-e-exact-edition-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b898dc92b70259d53c2f5cf09e176dadd7bcbb16' && github.event.head_commit.message == 'Allow an explicit local poster choice for each title' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '067c006e9913a3a1332a8ad513639619a9c97f7a' && github.event.head_commit.message == 'Verify the exact manual edition correction journey' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the real read-only artwork and reset journeys
+      - name: Queue the real exact edition correction journey
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realDetailsSearchLetsTheOwnerSelectTheExactEdition'

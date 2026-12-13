@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify local poster persistence and exact manual edition choice
+
+Exact [ordinary CI 49083199095](https://github.com/Batmancpu/Player/actions/runs/49083199095) and [Android 15 run 49083601976](https://github.com/Batmancpu/Player/actions/runs/49083601976) passed at `067c006e9913a3a1332a8ad513639619a9c97f7a`. All seven distinct unskipped read-only journeys passed (job 150984143104, digest-verified ZIP 16663153867 SHA-256 `89751bd2ed41b4021ab2daa52df00703063d3e752d677d2f82d6ddb711bf3e17`). Opened the chooser, pinned Details, rebuilt Home and Details, automatic reset and manual-reset result captures. The chosen green/purple portrait is legible and remains after real SAF rescan and UI rebuild; Use automatic restores orange/blue. The compact Search section title now sits below the floating action row. No process-restart, handset, live service or release claim.
+
+Exercise the existing title correction UI from a real selected read-only library using owned offline catalogue fixtures. Show two public movie editions, suppress a wrong-type row, and explicitly choose the restored edition. Require no saved metadata on preview alone, exactly the chosen ID for the details request, and the manually locked confirmed release row. Keep the existing default transport, allowed data/query structure, write boundaries and cancellation. An internal test seam supplies synthetic responses only; no new production endpoint, permission or provider. This verifies the manual title/edition choice, not later grouped-copy playback selection. Exact ordinary and Android journey pending; no release.
+
 ## 2026-12-13 — Verify manual lock persistence and enable deliberate local poster choice
 
 Exact [ordinary CI 49082035363](https://github.com/Batmancpu/Player/actions/runs/49082035363) and [Android 15 run 49082417518](https://github.com/Batmancpu/Player/actions/runs/49082417518) passed at `b898dc92b70259d53c2f5cf09e176dadd7bcbb16`. All 29 distinct tests passed without skips (job 150980436798, digest-verified artifact 16662852461 SHA-256 `8c5c691cd5659af0f296d7c3c738506419ca3db9aa1bbd66063cf3b1f208c4dd`). Verified a valid competing automatic write cannot replace a manual match, even with the exact prior cache snapshot; checked indexed rescan and database reopen, unselected lookup denial, scoped stale reset and neighbor/sidecar preservation. No live provider or APK.
@@ -98,7 +104,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
-| E03 Manual correction | In progress: reset and automatic write protection verified, including indexed reopen. Deliberate local artwork choice and compact search reveal in real Android CI; verify remaining correction journeys. |
+| E03 Manual correction | In progress: reset, refresh protection, local poster choice and compact search reveal verified. Exact real manual title/edition selection in final E03 Android verification. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
