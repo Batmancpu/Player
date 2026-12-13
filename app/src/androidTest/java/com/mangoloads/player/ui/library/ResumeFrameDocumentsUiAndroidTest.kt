@@ -694,7 +694,10 @@ class ResumeFrameDocumentsUiAndroidTest {
                 all(matches).firstOrNull()?.let { return it }
                 SystemClock.sleep(100L)
             }
-            error("Missing $label on the actual movie-versions screen")
+            val visible = all { it.text != null || it.contentDescription != null }.take(24).map {
+                "${it.text ?: it.contentDescription} (checked=${it.isChecked}, selected=${it.isSelected}, state=${it.stateDescription})"
+            }
+            error("Missing $label on the actual movie-versions screen; visible=$visible")
         }
         fun click(node: AccessibilityNodeInfo) {
             if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
@@ -704,7 +707,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         fun text(value: String) = find(value) { it.text?.toString() == value || it.contentDescription?.toString() == value }
         fun openVersions() {
             val moviePoster: (AccessibilityNodeInfo) -> Boolean = {
-                it.contentDescription?.toString()?.startsWith("Sunset Fixture, Movie") == true
+                it.contentDescription?.toString() == "Sunset Fixture, 2024, Movie"
             }
             click(find("Movies dock tab") { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable })
             val poster = find("one confirmed movie poster") { candidate ->

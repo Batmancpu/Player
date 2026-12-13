@@ -1,14 +1,14 @@
-name: One-time Batch E exact movie editions verification
+name: One-time Batch E dated movie editions verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-movie-editions-once.yml']
+    paths: ['.github/workflows/check-batch-e-dated-movie-editions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3c5dd786231a4f5772101a7b9c4892c02aa089c9' && github.event.head_commit.message == 'Group verified movie copies with exact local version selection' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e0d217168d018df90486de5464a5becc0d32e617' && github.event.head_commit.message == 'Verify the dated movie poster accessibility label' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
