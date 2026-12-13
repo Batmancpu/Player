@@ -3,15 +3,19 @@ package com.mangoloads.player.ui.library
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
+import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -31,6 +35,10 @@ import com.mangoloads.player.ui.player.LocalPlaybackState
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntime
+import com.mangoloads.player.ui.player.EnglishSubtitleSearch
+import com.mangoloads.player.ui.player.SubtitleAcquisitionResult
+import com.mangoloads.player.ui.player.SubtitleQueueRunResult
 import com.mangoloads.player.ui.player.generatedCaptionPlaybackOptions
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
@@ -71,6 +79,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     initialLibrary: LibrarySessionState = LibrarySessionState(),
     private val restorePersistedFolder: Boolean = true,
     private val enableCatalogueEnrichment: Boolean = true,
+    subtitleQueue: AndroidSubtitleQueueRuntime? = null,
 ) : AndroidViewModel(application) {
     private val access = FolderAccessManager(AndroidFolderAccessStore(application))
     private val mutableFolder = MutableStateFlow(initialFolder)
@@ -111,6 +120,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
     private var playbackSelectionJob: Job? = null
+    private val captionForeground = MutableStateFlow<Long?>(null)
+    private var captionForegroundGeneration = 0L
+    private val subtitleRuntime by lazy { subtitleQueue ?: AndroidSubtitleQueueRuntime(getApplication<Application>()) }
     private var localWatch: LocalWatchSession? = null
     private var watchRevisionJob: Job? = null
     private var watchArchive: Pair<WatchCheckpointTarget, WatchArchiveCadence>? = null
@@ -247,22 +259,30 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
-    /** Local fetch only, called from the subtitle controls rather than initial play. */
-    suspend fun generatedCaptionOptions(target: LocalPlaybackTarget): List<LocalPlaybackSubtitle> {
-        fun stillActive() = mutablePlayback.value.target?.let {
-            it.sessionId == target.sessionId && it.tree == target.tree && it.documentId == target.documentId
-        } == true && folder.value.folder?.tree == target.tree
-        if (!stillActive()) return emptyList()
+    private fun ownsCaptionPlayback(target: LocalPlaybackTarget, current: LocalPlaybackTarget?): Boolean =
+        current != null && current.sessionId == target.sessionId && current.tree == target.tree &&
+            current.documentId == target.documentId && current.uri == target.uri
+
+    private fun ownsCaptionPlayback(target: LocalPlaybackTarget): Boolean =
+        ownsCaptionPlayback(target, mutablePlayback.value.target) && folder.value.folder?.tree == target.tree
+
+    private suspend fun currentCaptionBinding(target: LocalPlaybackTarget): VerifiedCaptionScope? {
+        if (!ownsCaptionPlayback(target)) return null
         val state = session.state.value
-        if (state.tree != target.tree) return emptyList()
+        if (state.tree != target.tree) return null
         val media = withContext(Dispatchers.Default) {
             state.media.singleOrNull { it.kind == LocalMediaKind.VIDEO && it.documentId == target.documentId }
-        } ?: return emptyList()
-        val app = getApplication<Application>()
-        suspend fun currentBinding() = VerifiedCaptionScope.resolve(app, target.tree, media) {
+        } ?: return null
+        val binding = VerifiedCaptionScope.resolve(getApplication<Application>(), target.tree, media) {
             catalogue.value to session.state.value
         }
-        val expected = currentBinding() ?: return emptyList()
+        return binding.takeIf { ownsCaptionPlayback(target) }
+    }
+
+    /** Local fetch only, called from the subtitle controls rather than initial play. */
+    suspend fun generatedCaptionOptions(target: LocalPlaybackTarget): List<LocalPlaybackSubtitle> {
+        val expected = currentCaptionBinding(target) ?: return emptyList()
+        val app = getApplication<Application>()
         val tracks = try {
             GeneratedCaptionMediaStore.tracks(app, expected.key)
         } catch (_: java.io.IOException) {
@@ -270,10 +290,53 @@ internal class LibraryViewModel @JvmOverloads constructor(
         } catch (_: SecurityException) {
             return emptyList()
         }
-        if (tracks.isEmpty() || !stillActive() || currentBinding()?.key != expected.key || !stillActive()) return emptyList()
+        if (tracks.isEmpty() || currentCaptionBinding(target)?.key != expected.key || !ownsCaptionPlayback(target)) return emptyList()
         return generatedCaptionPlaybackOptions(app.packageName, expected.key,
             app.getString(com.mangoloads.player.R.string.player_generated_caption_primary),
             app.getString(com.mangoloads.player.R.string.player_generated_caption_alternate), tracks)
+    }
+
+    /**
+     * A future authorized foreground adapter supplies consent, connection and the collection
+     * implementation. This never starts from initial playback or substitutes for explicit tracks.
+     */
+    suspend fun acquireForegroundCaptions(
+        target: LocalPlaybackTarget,
+        authorizedAndOnline: suspend () -> Boolean,
+        collect: suspend (EnglishSubtitleSearch, suspend () -> Boolean) -> SubtitleAcquisitionResult,
+    ): SubtitleQueueRunResult = coroutineScope {
+        val epoch = captionForeground.value ?: return@coroutineScope SubtitleQueueRunResult.NOT_READY
+        val power = getApplication<Application>().getSystemService(PowerManager::class.java)
+            ?: return@coroutineScope SubtitleQueueRunResult.NOT_READY
+        suspend fun eligible(): Boolean =
+            captionForeground.value == epoch && ownsCaptionPlayback(target) && !power.isPowerSaveMode &&
+                authorizedAndOnline()
+        if (!eligible()) return@coroutineScope SubtitleQueueRunResult.NOT_READY
+        val expected = currentCaptionBinding(target)?.key
+            ?: return@coroutineScope SubtitleQueueRunResult.NOT_READY
+        val operation = async {
+            val queued = subtitleRuntime.enqueueVerified(expected, ::eligible, {
+                currentCaptionBinding(target)?.key
+            })
+            if (!queued) return@async SubtitleQueueRunResult.NOT_READY
+            subtitleRuntime.processVerified(expected, { currentCaptionBinding(target)?.key }, ::eligible) { query ->
+                collect(query) { eligible() && currentCaptionBinding(target)?.key == expected }
+            }
+        }
+        val invalidation = launch {
+            combine(captionForeground, playback, folder) { foreground, active, selected ->
+                foreground != epoch || selected.folder?.tree != target.tree || !ownsCaptionPlayback(target, active.target)
+            }.first { it }
+            operation.cancel(CancellationException("Caption playback scope changed"))
+        }
+        try {
+            operation.await()
+        } catch (cancelled: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            SubtitleQueueRunResult.STALE_SCOPE
+        } finally {
+            invalidation.cancel()
+        }
     }
 
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {
@@ -404,9 +467,13 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
-    fun onLibraryBackground(elapsedMs: Long) = session.onBackground(elapsedMs)
+    fun onLibraryBackground(elapsedMs: Long) {
+        captionForeground.value = null
+        session.onBackground(elapsedMs)
+    }
 
     fun onLibraryForeground(elapsedMs: Long) {
+        if (captionForeground.value == null) captionForeground.value = ++captionForegroundGeneration
         val active = playback.value
         session.onForeground(elapsedMs, playbackActive = active.loading || active.target != null)
     }

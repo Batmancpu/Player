@@ -1,14 +1,14 @@
-name: One-time Batch E caption worker verification
+name: One-time Batch E caption foreground verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-worker-once.yml']
+    paths: ['.github/workflows/check-batch-e-caption-foreground-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '78e970f25c02dd250b8b4342840352dd9c7532df' && github.event.head_commit.message == 'Connect durable local subtitle acquisition' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '76361cbb5aa6491ca341b1a6b404e9e79302c9a3' && github.event.head_commit.message == 'Bind subtitle requests to the foreground player' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify durable local caption acquisition
+      - name: Verify local caption request ownership
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntimeTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realCaptionScopeRequiresCurrentReadOnlyEditionAndRechecksCorrection'

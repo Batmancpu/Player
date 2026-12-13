@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.MediaItem
@@ -35,6 +36,12 @@ import com.mangoloads.player.ui.cinema.Cinema
 import com.mangoloads.player.ui.cinema.CinemaLibrary
 import com.mangoloads.player.ui.cinema.CONTINUE_WATCHING_CAPTURED_FRAME
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
+import com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntime
+import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.SubtitleDurableLedger
+import com.mangoloads.player.ui.player.SubtitleLedgerDisk
+import com.mangoloads.player.ui.player.SubtitleQueueRunResult
+import com.mangoloads.player.ui.player.SubtitleQueueStateAccess
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.ui.player.WatchRendererSignal
@@ -47,6 +54,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -619,6 +632,8 @@ class ResumeFrameDocumentsUiAndroidTest {
             catalogue to state
         })
 
+        assertForegroundCaptionOwnership(app, tree, media, state, first)
+
         val corrected = "tt7654321"
         val prefs = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
         assertTrue(prefs.edit().putLong("movie-credits:${title.key}:$corrected", System.currentTimeMillis()).commit())
@@ -633,6 +648,83 @@ class ResumeFrameDocumentsUiAndroidTest {
         access.clearSelected()
         assertTrue(access.grants().single { it.tree == tree }.read)
         assertNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state })
+    }
+
+    private suspend fun assertForegroundCaptionOwnership(
+        app: android.content.Context,
+        tree: String,
+        media: DiscoveredLocalMedia,
+        state: LibrarySessionState,
+        expected: VerifiedCaptionScope,
+    ) = coroutineScope {
+        val root = File(app.cacheDir, "owned-caption-foreground-${UUID.randomUUID()}")
+        assertTrue(root.mkdir())
+        val file = SubtitleLedgerDisk(root)
+        val disk = object : SubtitleQueueStateAccess {
+            override suspend fun <T> transact(
+                nowMs: Long, change: (SubtitleDurableLedger) -> Pair<SubtitleDurableLedger, T>,
+            ): T = file.transact(nowMs, change)
+        }
+        val start = 1_000L
+        val model = withContext(Dispatchers.Main) {
+            LibraryViewModel(
+                app.applicationContext as Application, FolderUiState(LocalFolder(tree, "Owned caption test"), busy = false),
+                state, restorePersistedFolder = false, enableCatalogueEnrichment = false,
+                subtitleQueue = AndroidSubtitleQueueRuntime(app, disk) { start },
+            ).also {
+                it.onLibraryForeground(start)
+                it.playDocument(media.documentId)
+            }
+        }
+        try {
+            withTimeout(5_000L) { model.catalogue.first { it.tree == tree && it.titles.isNotEmpty() } }
+            val active = withTimeout(10_000L) { checkNotNull(model.playback.first { it.target != null }.target) }
+            val declined = model.acquireForegroundCaptions(active, { false }) { _, _ ->
+                error("The unauthorized adapter should not run")
+            }
+            assertEquals(SubtitleQueueRunResult.NOT_READY, declined)
+            val stale = active.copy(sessionId = active.sessionId + 1L)
+            assertEquals(SubtitleQueueRunResult.NOT_READY,
+                model.acquireForegroundCaptions(stale, { error("A stale session cannot ask for authorization") }) { _, _ ->
+                    error("A stale session cannot reach an adapter")
+                })
+            assertTrue(file.transact(start) { it to it }.rows.isEmpty())
+            val entered = CompletableDeferred<Unit>()
+            val exited = CompletableDeferred<Unit>()
+            val running = async {
+                model.acquireForegroundCaptions(active, { true }) { query, stillCurrent ->
+                    try {
+                        assertEquals(expected.search.identity, query.identity)
+                        assertEquals(expected.search.language, query.language)
+                        assertTrue(stillCurrent())
+                        entered.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        exited.complete(Unit)
+                    }
+                }
+            }
+            try {
+                withTimeout(10_000L) { entered.await() }
+                withContext(Dispatchers.Main) { model.onLibraryBackground(start + 1L) }
+                withTimeout(5_000L) { exited.await() }
+                assertEquals(SubtitleQueueRunResult.STALE_SCOPE, withTimeout(5_000L) { running.await() })
+                assertNull(file.transact(start) { it to it }.lease)
+                assertTrue(GeneratedCaptionMediaStore.tracks(app, expected.key).isEmpty())
+                assertEquals(active.sessionId, model.playback.value.target?.sessionId)
+                assertEquals(SubtitleQueueRunResult.NOT_READY, model.acquireForegroundCaptions(active, { true }) { _, _ ->
+                    error("A background player cannot launch another foreground lookup")
+                })
+            } finally {
+                running.cancelAndJoin()
+            }
+        } finally {
+            withContext(Dispatchers.Main) {
+                model.closePlayback()
+                model.viewModelScope.cancel()
+            }
+            root.deleteRecursively()
+        }
     }
 
     private fun assertActualEditionSelection(

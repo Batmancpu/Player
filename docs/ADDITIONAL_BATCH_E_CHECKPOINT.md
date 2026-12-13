@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify the durable worker and bind requests to the foreground player
+
+Exact [ordinary CI 49099798587](https://github.com/Batmancpu/Player/actions/runs/49099798587) and [focused Android 15 49100225615](https://github.com/Batmancpu/Player/actions/runs/49100225615) passed at `76361cbb5aa6491ca341b1a6b404e9e79302c9a3` (job 151036660299, digest-verified results ZIP 16669968425, SHA-256 `f768f023db9a3efcd98890a7330f0098ac26bba00e7404beeaf2c06e4c7da6de`). Two distinct unskipped Android disk tests confirmed the unauthorized path doesn't call the owned adapter; authorized synthetic inputs leave only two distinct private choices; a stale match can't replace the existing marker, which also survives denial at the final guard. No preview image is expected for disk tests. This is not proof of actual provider or network access.
+
+Use the active playback session and selected read-only edition for both local caption choices and future foreground acquisition. A foreground request requires an explicit authorized-and-online adapter; backgrounding, switching playback or selecting another library invalidates its operation while leaving playback alone. Recheck verified catalogue scope before publishing. The expanded real Android SAF fixture exercises denied and owned in-flight requests, cancellation and unchanged playback while preserving the exact match-correction checks. Local source checks passed; exact build and focused Android verification next. No production adapter, new permission, startup work, playback default or APK.
+
 ## 2026-12-13 — Verify caption viewport clearance and connect durable acquisition
 
 Exact [ordinary CI 49098654179](https://github.com/Batmancpu/Player/actions/runs/49098654179) and [focused Android 15 49099044914](https://github.com/Batmancpu/Player/actions/runs/49099044914) passed at `78e970f25c02dd250b8b4342840352dd9c7532df` (job 151032915696, SHA-256-verified ZIP 16670670349, `8d33131359328a880750ae2167ed394f78b90b41ec3a70bed3cff5f2deed372d`). The one unskipped player test preserves an explicit Off after stale results and verifies separate choices. Inspected both actual rendered frames on the same blue fixture: the two-line alternate cue clears the timeline and countdown when shown, and moves back to its ordinary lower position once chrome is hidden. The alternate row is also visibly selected. This is portrait SDR fixture evidence, not a claim about all cue formats, HDR or the physical handset.
@@ -185,7 +191,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: Android 15 verified ledger, storage, selected ownership and native cues. Android 15 verified explicit player choices and portrait timeline clearance. Durable acquisition in verification; scheduling, default and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: Android 15 verified ledger, storage, selected ownership and native cues. Android 15 verified explicit player choices and portrait timeline clearance. Durable acquisition verified on Android 15 with owned data; active foreground scope is in verification. Scheduling, default and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.
