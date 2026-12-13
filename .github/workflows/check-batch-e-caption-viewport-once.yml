@@ -1,14 +1,14 @@
-name: One-time Batch E caption clearance verification
+name: One-time Batch E caption viewport verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-clearance-once.yml']
+    paths: ['.github/workflows/check-batch-e-caption-viewport-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c8554d5cc07c3ff5f3d62a4c3cd014034492c0db' && github.event.head_commit.message == 'Keep subtitles clear of the playback timeline' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f83a9ee8c761238cecb3529b3a4dee6572849a38' && github.event.head_commit.message == 'Reserve the caption viewport for anchored subtitles' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify captions clear the playback controls
+      - name: Verify anchored captions clear the playback controls
         shell: bash
         run: |
           set -euo pipefail

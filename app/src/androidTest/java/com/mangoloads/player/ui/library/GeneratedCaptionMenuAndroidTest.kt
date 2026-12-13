@@ -104,19 +104,6 @@ class GeneratedCaptionMenuAndroidTest {
             await("Pause state after alternate selection") { text(it) == "Play" }
             SystemClock.sleep(450)
             capture("e04-generated-menu-alternate-cue.png")
-            val viewport = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
-            val x = viewport.left + viewport.width() / 4
-            val y = viewport.centerY()
-            fun tapVideo() {
-                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input tap $x $y"))
-                    .use { it.readBytes() }
-            }
-            tapVideo()
-            // Let both the control exit and its caption clearance settle.
-            SystemClock.sleep(550)
-            capture("e04-generated-menu-alternate-chrome-hidden.png")
-            tapVideo()
-            await("Paused Play after returning the chrome") { text(it) == "Play" }
             openSubtitles()
             await("Active alternate") {
                 it.contentDescription?.toString()?.startsWith(secondLabel) == true && selected(it)
@@ -125,6 +112,22 @@ class GeneratedCaptionMenuAndroidTest {
             activate(await("Subtitles off") { text(it) == "Subtitles off" })
             openSubtitles()
             await("Subtitles off selected") { text(it) == "Subtitles off" && selected(it) }
+            assertEquals(4, requests.get())
+            activate(await("Reselect the alternate for the unobstructed viewport") {
+                it.contentDescription?.toString()?.startsWith(secondLabel) == true && it.isClickable
+            })
+            await("Pause state before hiding controls") { text(it) == "Play" }
+            SystemClock.sleep(700)
+            val viewport = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
+            val x = viewport.left + viewport.width() / 4
+            val y = viewport.centerY()
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input tap $x $y"))
+                .use { it.readBytes() }
+            // Test all menu actions first; the final touch can leave the chrome hidden.
+            SystemClock.sleep(550)
+            assertNull("The final capture should not have visible playback controls",
+                findVisible { it.contentDescription?.toString() == "Playback options" })
+            capture("e04-generated-menu-alternate-chrome-hidden.png")
             assertEquals(4, requests.get())
         } finally {
             releaseFirstApply.complete(Unit)
@@ -149,15 +152,19 @@ class GeneratedCaptionMenuAndroidTest {
     private fun text(node: AccessibilityNodeInfo) =
         node.contentDescription?.toString()?.takeIf(String::isNotBlank) ?: node.text?.toString()
 
-    private fun await(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        val stop = SystemClock.uptimeMillis() + 8_000
+    private fun findVisible(matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (node.isVisibleToUser && node.isEnabled && matches(node)) return node
             for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)?.let { return it }
             return null
         }
+        return automation.rootInActiveWindow?.let(::visit)
+    }
+
+    private fun await(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+        val stop = SystemClock.uptimeMillis() + 8_000
         while (SystemClock.uptimeMillis() < stop) {
-            automation.rootInActiveWindow?.let(::visit)?.let { return it }
+            findVisible(matches)?.let { return it }
             SystemClock.sleep(60)
         }
         capture("e04-generated-menu-failed.png")

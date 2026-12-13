@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.util.TypedValue
 import android.net.Uri
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -771,7 +772,6 @@ internal fun LocalPlayerScreen(
                                         if (outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
                                         black, null))
                                 } else setUserDefaultStyle()
-                                setFractionalTextSize(captionTextSize, true)
                                 val inWideFit = resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT &&
                                     videoSize.width > 0 && videoSize.height > 0 && width > 0 && height > 0
                                 val pictureFraction = if (inWideFit) {
@@ -779,9 +779,20 @@ internal fun LocalPlayerScreen(
                                         .coerceIn(0f, 1f)
                                 } else 1f
                                 val letterbox = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
-                                setBottomPaddingFraction(captionBottomFraction(
+                                val viewport = captionViewportLayout(
                                     captionBottomPadding, letterbox, captionChromeClearancePx, captionViewportHeightPx,
-                                ))
+                                )
+                                // WebVTT's implicit negative line ignores the fractional bottom
+                                // margin. Adjust the actual caption viewport, not the video.
+                                if (paddingBottom != viewport.bottomInsetPx) {
+                                    setPadding(paddingLeft, paddingTop, paddingRight, viewport.bottomInsetPx)
+                                }
+                                if (captionViewportHeightPx > 0) {
+                                    setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, captionTextSize * captionViewportHeightPx)
+                                } else {
+                                    setFractionalTextSize(captionTextSize, true)
+                                }
+                                setBottomPaddingFraction(viewport.remainingBottomFraction)
                             }
                         },
                         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)

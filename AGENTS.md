@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android showed WebVTT anchored lines ignoring fractional clearance. Reserve real subtitle viewport space, preserve text size and rerun the full menu and visual check. No release.
+
 - 2026-12-13: Explicit Android caption selection passed, but the rendered alternate cue overlapped the controls. Measure subtitle clearance, then visually retest with chrome visible and hidden. No release.
 
 - 2026-12-13: Inspected actual Off-selected failure capture. Verify the accessible radio state and hide the conflicting empty hint when downloaded choices exist; exact Android rerun pending.
