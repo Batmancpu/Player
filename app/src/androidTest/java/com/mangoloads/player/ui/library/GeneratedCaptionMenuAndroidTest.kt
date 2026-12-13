@@ -229,7 +229,24 @@ class GeneratedCaptionMenuAndroidTest {
             await("The same track survives reordering") { text(it)?.startsWith(desired) == true && selected(it) }
             assertFalse("The track now occupying the earlier list position wasn't selected",
                 selected(await(alternate) { text(it)?.startsWith(alternate) == true }))
+            fun awaitCaptionOverlay(expected: Int) {
+                val deadline = SystemClock.uptimeMillis() + 4_000L
+                var actual: Int? = null
+                while (actual != expected && SystemClock.uptimeMillis() < deadline) {
+                    instrument.runOnMainSync {
+                        actual = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)?.visibility
+                    }
+                    if (actual != expected) SystemClock.sleep(40L)
+                }
+                assertEquals("Only the caption presentation should change when a track picker is open", expected, actual)
+            }
+            awaitCaptionOverlay(android.view.View.INVISIBLE)
+            SystemClock.sleep(180L)
             capture("e05-track-reordered.png")
+            activate(await("Close track picker") { it.contentDescription?.toString() == "Close playback menu" })
+            awaitCaptionOverlay(android.view.View.VISIBLE)
+            SystemClock.sleep(200L)
+            capture("e05-track-cue-restored.png")
         } finally {
             instrument.runOnMainSync { activity.setContent {}; activity.finish() }
             runBlocking { uiSettings.saveEditionTrackPreference(edition, StoredTrackType.SUBTITLES, null) }

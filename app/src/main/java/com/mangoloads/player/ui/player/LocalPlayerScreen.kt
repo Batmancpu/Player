@@ -801,6 +801,11 @@ internal fun LocalPlayerScreen(
                             it.keepScreenOn = isPlaying
                             it.setResizeMode(resizeMode)
                             it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
+                                // The track picker may occupy the entire caption landing area.
+                                // Hide only the view, never the selected track or current cue.
+                                val showCue = menu != PlayerMenuPage.SUBTITLES && menu != PlayerMenuPage.AUDIO
+                                val desiredVisibility = if (showCue) android.view.View.VISIBLE else android.view.View.INVISIBLE
+                                if (visibility != desiredVisibility) visibility = desiredVisibility
                                 val customStyle = captionStyle != "System"
                                 setApplyEmbeddedStyles(!customStyle)
                                 setApplyEmbeddedFontSizes(false)

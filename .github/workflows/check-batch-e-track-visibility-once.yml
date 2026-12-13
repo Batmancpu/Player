@@ -1,14 +1,14 @@
-name: One-time Batch E edition track verification
+name: One-time Batch E track visibility verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-track-edition-once.yml']
+    paths: ['.github/workflows/check-batch-e-track-visibility-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '89a3d034e0ab0abba8ea5f84fb66332beef04f18' && github.event.head_commit.message == 'Remember audio and subtitle choices for a verified file' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4659e26e2dcf68071650abc0a61a3347e4afc8ba' && github.event.head_commit.message == 'Keep caption cues clear of track pickers' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify edition audio and subtitle preferences
+      - name: Verify captions yield to track choices
         shell: bash
         run: |
           set -euo pipefail

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified file-scoped Off/reset and semantic track restoration. Hide cue presentation while a track picker covers it, then restore without touching playback. Exact visual verification pending, no APK.
+
 - 2026-12-13: Android verified series speed precedence and a Speed pane clear of the player header. Add verified-file track preferences by semantic digest, with Off/reset and no raw metadata storage. Exact Android verification pending; no APK.
 
 - 2026-12-13: Verified isolated per-file speed on Android. Add confirmed movie/series speed and keep the Speed pane clear of the header. Exact Android verification pending. No APK.
