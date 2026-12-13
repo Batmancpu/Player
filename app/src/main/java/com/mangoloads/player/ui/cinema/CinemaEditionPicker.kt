@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +39,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.library.ConfirmedEditionGroup
 import com.mangoloads.player.ui.library.DiscoveredLocalMedia
 import com.mangoloads.player.ui.library.LocalTrackFacts
 import com.mangoloads.player.ui.library.readLocalTrackFacts
@@ -47,12 +47,13 @@ import com.mangoloads.player.ui.library.readLocalTrackFacts
 @Composable
 internal fun CinemaEditionPicker(
     tree: String,
-    group: ConfirmedEditionGroup,
+    copies: List<DiscoveredLocalMedia>,
     selected: DiscoveredLocalMedia,
     indexedMedia: List<DiscoveredLocalMedia>,
     saving: Boolean,
     saveError: Boolean,
     choose: (DiscoveredLocalMedia) -> Unit,
+    removeGroup: (() -> Unit)? = null,
     dismiss: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -69,7 +70,7 @@ internal fun CinemaEditionPicker(
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.heightIn(max = 440.dp).selectableGroup(),
                 contentPadding = PaddingValues(bottom = 20.dp)) {
-                items(group.copies, key = DiscoveredLocalMedia::documentId) { copy ->
+                items(copies, key = DiscoveredLocalMedia::documentId) { copy ->
                     val facts by key(tree, copy, indexedMedia) {
                         produceState<LocalTrackFacts?>(null) {
                             value = readLocalTrackFacts(context, tree, copy, indexedMedia)
@@ -117,6 +118,11 @@ internal fun CinemaEditionPicker(
                             Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                }
+                if (removeGroup != null) item("separate-versions") {
+                    TextButton(onClick = removeGroup, enabled = !saving) {
+                        Text(stringResource(R.string.player_separate_episode_versions))
                     }
                 }
             }

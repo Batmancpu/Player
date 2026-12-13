@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified separate unconfirmed episode actions. Add a private explicitly confirmed subset and remembered exact original, plus pinned Details contrast. Exact native follow-up pending; no APK.
+
 - 2026-12-13: Android verified confirmed movie copies, source dimensions and exact distinct resume across rebuild. Preserve all unconfirmed episode files and stop guessed adjacent-copy plays; exact native retest pending, no APK.
 
 - 2026-12-13: E07 Android reached one visible movie poster, but the test omitted the year in its accessibility selector. Require the exact dated label and keep all version-selection checks. Retest pending; no APK.

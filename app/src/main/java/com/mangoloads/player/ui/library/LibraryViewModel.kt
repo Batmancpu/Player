@@ -587,6 +587,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 com.mangoloads.player.ui.player.clearImportedPlayerSubtitles(getApplication())
                 clearGeneratedTitleListings(getApplication(), tree)
                 check(PreferredLocalEditionStore(getApplication(), tree).clear()) { "Unable to clear selected local version preferences" }
+                check(LocalEpisodeEditionStore(getApplication(), tree).clear()) { "Unable to clear local episode version associations" }
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 ResumeShelfFrames.clearTree(getApplication(), tree)

@@ -1,14 +1,14 @@
-name: One-time Batch E separate episode copies verification
+name: One-time Batch E owner-confirmed episode versions verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-episode-copies-once.yml']
+    paths: ['.github/workflows/check-batch-e-explicit-episode-versions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '585a65d5bee0118f385be6ad8e454b540494cd12' && github.event.head_commit.message == 'Keep unconfirmed episode files separate and stop guessed next playback' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '69090fd816ebd837a0fd1ca250b58afff19d2c99' && github.event.head_commit.message == 'Remember only owner-confirmed exact episode versions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify separate episode-file actions in the actual series Details view
+      - name: Verify explicit episode-version choice through the read-only system picker
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionSeriesKeepsBothUnconfirmedEpisodeFilesIndividuallyPlayable'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset'

@@ -301,10 +301,14 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun verifiedMovieCopiesShareOnePosterButPlayTheRememberedReadOnlyFile() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, multipleEditions = true)
 
+    @Test(timeout = 160_000)
+    fun explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, episodeEditionSubset = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
-        multipleEditions: Boolean = false,
+        multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -316,8 +320,9 @@ class ResumeFrameDocumentsUiAndroidTest {
         val authority = "com.android.externalstorage.documents"
         val expectedTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
         val tree = expectedTree.toString()
-        val fileName = "Sunset Fixture 2024.mp4"
-        val otherVersion = "Sunset Fixture 2024 Extended 4K.mp4"
+        val fileName = if (episodeEditionSubset) "Sunset Fixture 2024 S01E01 720p.mp4" else "Sunset Fixture 2024.mp4"
+        val otherVersion = if (episodeEditionSubset) "Sunset Fixture 2024 S01E01 Extended 4K.mp4" else "Sunset Fixture 2024 Extended 4K.mp4"
+        val unconfirmedEpisode = "Sunset Fixture 2024 S01E01 Unconfirmed.mp4"
         val imageName = "Sunset Fixture 2024-poster.png"
         val landscapeName = "Sunset Fixture 2024.png"
         val unreadableName = "Sunset Fixture 2024-cover.png"
@@ -364,9 +369,14 @@ class ResumeFrameDocumentsUiAndroidTest {
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
             }
-            if (multipleEditions) {
+            if (multipleEditions || episodeEditionSubset) {
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), otherVersion, "video/mp4") { out ->
                     instrument.context.assets.open("synthetic-bilingual.mp4").use { it.copyTo(out) }
+                }
+            }
+            if (episodeEditionSubset) {
+                putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), unconfirmedEpisode, "video/mp4") { out ->
+                    instrument.context.assets.open("synthetic-bilingual-reordered.mp4").use { it.copyTo(out) }
                 }
             }
             val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -486,7 +496,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
             assertEquals(expectedTree, result.get())
 
-            if (multipleEditions) {
+            if (multipleEditions || episodeEditionSubset) {
                 runBlocking {
                     val access = AndroidFolderAccessStore(app)
                     access.takeRead(tree)
@@ -498,7 +508,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                     access.saveSelected(tree, folder)
                     selectedByTest = true
                 }
-                assertRememberedReadOnlyMovieCopy(activity, expectedTree, listOf(fileName, otherVersion))
+                if (episodeEditionSubset) assertConfirmedEpisodeSubset(activity, app, expectedTree, fileName, otherVersion, unconfirmedEpisode)
+                else assertRememberedReadOnlyMovieCopy(activity, expectedTree, listOf(fileName, otherVersion))
                 return
             }
             val previewPlayed = AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>()
@@ -628,6 +639,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 if (manualReset || manualChoice || multipleEditions) app.deleteSharedPreferences(scopePreferences)
                 if (multipleEditions) app.deleteSharedPreferences("cinema_editions_" + LocalVideoArtworkCache.treeCachePrefix(tree))
+                if (episodeEditionSubset) app.deleteSharedPreferences("cinema_episode_versions_" + LocalVideoArtworkCache.treeCachePrefix(tree))
                 if (manualPoster) app.deleteSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree))
             } finally {
                 fixtures.asReversed().forEach { resolver.delete(it, null, null) }
@@ -637,6 +649,139 @@ class ResumeFrameDocumentsUiAndroidTest {
                 testPreferences.restore()
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
+        }
+    }
+
+    private fun assertConfirmedEpisodeSubset(
+        host: PreviewTestActivity,
+        app: android.content.Context,
+        tree: Uri,
+        firstName: String,
+        chosenName: String,
+        unknownName: String,
+    ) = runBlocking {
+        val t = tree.toString()
+        val indexed = SafLocalMediaSource(app, tree).scan()
+        val title = LocalCatalogue.build(indexed).single()
+        assertTrue(title.isSeries)
+        val first = indexed.single { it.displayName == firstName }
+        val chosen = indexed.single { it.displayName == chosenName }
+        val unknown = indexed.single { it.displayName == unknownName }
+        val slot = checkNotNull(EpisodeEditionCandidates.forSlot(t, title.key, 1, 1, title.files))
+        val token = { file: DiscoveredLocalMedia -> checkNotNull(indexedWatchEdition(t, file)).cacheBindingToken() }
+        val picks = setOf(token(first), token(chosen))
+        val store = LocalEpisodeEditionStore(app, t)
+        assertTrue("A filename never records an episode grouping", store.load(listOf(slot)).isEmpty())
+        assertNull("Reject an association when the original selection is obsolete", store.confirm(slot, picks) { false })
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val model = LibraryViewModel(app.applicationContext as Application,
+            FolderUiState(folder = LocalFolder(t, "Owned episode copies"), busy = false),
+            LibrarySessionState(tree = t, media = indexed, hasCompletedScan = true, committedScanRevision = 1L),
+            restorePersistedFolder = false, enableCatalogueEnrichment = false)
+        fun all(predicate: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> = buildList {
+            fun walk(node: AccessibilityNodeInfo) {
+                if (node.isVisibleToUser && predicate(node)) add(node)
+                for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
+            }
+            automation.rootInActiveWindow?.let(::walk)
+        }
+        fun waitNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 11_000
+            while (SystemClock.uptimeMillis() < deadline) {
+                all(matches).firstOrNull()?.let { return it }
+                SystemClock.sleep(100)
+            }
+            val seen = all { it.text != null || it.contentDescription != null }.take(20).map { it.text ?: it.contentDescription }
+            error("Missing $label in owned episode journey; visible=$seen")
+        }
+        fun named(label: String): (AccessibilityNodeInfo) -> Boolean =
+            { it.text?.toString() == label || it.contentDescription?.toString() == label }
+        fun activate(node: AccessibilityNodeInfo) {
+            for (ancestor in generateSequence(node) { it.parent }.take(4)) {
+                if (ancestor.isClickable && ancestor.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            }
+            tap(node)
+        }
+        fun show(label: String, forward: Boolean = true): AccessibilityNodeInfo {
+            repeat(5) {
+                all(named(label)).firstOrNull()?.let { return it }
+                val pane = waitNode("Details list") { it.viewIdResourceName == "cinema-title-details" }
+                pane.performAction(if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                SystemClock.sleep(250)
+            }
+            return waitNode(label, named(label))
+        }
+        fun picture(name: String) {
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/$name.png")
+        }
+        fun target(file: DiscoveredLocalMedia) =
+            LocalPlaybackTarget(t, file.documentId, DocumentsContract.buildDocumentUriUsingTree(tree, file.documentId).toString(), file.displayName)
+        try {
+            ResumePositions.save(app, target(first), 2_725L, 4_000L)
+            ResumePositions.save(app, target(chosen), 820L, 4_000L)
+            instrument.runOnMainSync {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(host.window, false)
+                host.setContent { PlayerTheme { Cinema(model) } }
+            }
+            activate(waitNode("Shows dock tab") { it.viewIdResourceName == "player-dock-tab-2" && it.isClickable })
+            activate(waitNode("fixture series poster") {
+                it.contentDescription?.toString()?.startsWith("Sunset Fixture, 2024, TV show") == true
+            })
+            activate(show("Group episode versions"))
+            val unchecked = waitNode("initially unchecked original", named(firstName))
+            assertFalse(generateSequence(unchecked) { it.parent }.take(4).any { it.isCheckable && it.isChecked })
+            activate(unchecked)
+            activate(waitNode("second original", named(chosenName)))
+            picture("e07-confirm-episode-subset")
+            activate(waitNode("Group selected files", named("Group selected files")))
+            val proofLabel = app.getString(com.mangoloads.player.R.string.player_episode_with_confirmed_versions, 1, 2)
+            show(proofLabel)
+            show(unknownName)
+            val confirmed = store.load(listOf(slot)).getValue(slot.slotKey)
+            assertEquals(picks, confirmed.revisions.toSet())
+            assertEquals(setOf(first, chosen), confirmed.activeCopies(slot).toSet())
+            assertFalse("An unchecked copy remains separate", unknown in confirmed.activeCopies(slot))
+            assertNull("Cannot select a file outside the owner-confirmed subset", store.choose(slot, confirmed, unknown) { true })
+            // Versions belongs to the grouped row above the remaining independent file.
+            activate(show("Versions", forward = false))
+            val candidate = waitNode("selected file version") { it.contentDescription?.toString()?.startsWith("$chosenName,") == true }
+            activate(candidate)
+            waitNode("closed version picker") { it.text?.toString() == proofLabel }
+            val reloaded = LocalEpisodeEditionStore(app, t).load(listOf(slot)).getValue(slot.slotKey)
+            assertEquals(chosen, reloaded.chosenFile(slot))
+            activate(show("Versions"))
+            waitNode("checked original after opening picker again") {
+                it.contentDescription?.toString()?.startsWith("$chosenName,") == true &&
+                    (it.isChecked || it.isSelected || it.stateDescription?.toString() == app.getString(com.mangoloads.player.R.string.nav_item_selected))
+            }
+            picture("e07-confirmed-episode-version")
+            assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            activate(show(proofLabel))
+            val native = withTimeout(10_000) { model.playback.first { it.target != null }.target!! }
+            assertEquals(target(chosen).uri, native.uri)
+            assertEquals(820L, native.positionMs)
+            assertEquals(2_725L, ResumePositions.load(app, t, first.documentId))
+            instrument.runOnMainSync { model.closePlayback() }
+            val wrongRevision = first.copy(modifiedAtEpochMs = checkNotNull(first.modifiedAtEpochMs) + 1L)
+            val changed = checkNotNull(EpisodeEditionCandidates.forSlot(t, title.key, 1, 1, listOf(wrongRevision, chosen, unknown)))
+            assertTrue("A replaced member invalidates the saved view", store.load(listOf(changed)).isEmpty())
+            activate(show("Versions"))
+            activate(waitNode("Separate versions", named("Separate versions")))
+            show("Episode 1 · Unconfirmed local file")
+            assertTrue(store.load(listOf(slot)).isEmpty())
+            assertEquals(indexed.filter { it.kind == LocalMediaKind.VIDEO }.map { it.documentId }.toSet(),
+                SafLocalMediaSource(app, tree).scan().filter { it.kind == LocalMediaKind.VIDEO }.map { it.documentId }.toSet())
+            val grant = AndroidFolderAccessStore(app).grants().single { it.tree == t }
+            assertTrue(grant.read)
+            assertFalse(grant.write)
+        } catch (failure: Throwable) {
+            runCatching { picture("e07-confirm-episode-failed") }
+            throw failure
+        } finally {
+            instrument.runOnMainSync { model.closePlayback(); model.viewModelScope.cancel() }
+            ResumePositions.save(app, target(first), 0)
+            ResumePositions.save(app, target(chosen), 0)
         }
     }
 

@@ -291,6 +291,7 @@ internal fun Cinema(
     CinemaLibrary(
         tree = folder.tree,
         movieEditionGroups = confirmedMovieEditions,
+        episodeVersionsReady = library.hasCompletedScan && snapshot.enrichmentRevision(library) != null,
         chosenEditions = storedEditions + chosenOverrides,
         onChooseEdition = { group, video ->
             val token = editionStore.save(group, video)
@@ -381,6 +382,7 @@ internal fun CinemaLibrary(
     continueVisibilityReady: Boolean = true,
     onRemoveContinue: ((DiscoveredLocalMedia) -> Unit)? = null,
     movieEditionGroups: List<ConfirmedEditionGroup> = emptyList(),
+    episodeVersionsReady: Boolean = false,
     chosenEditions: Map<WatchPublicIdentity, String> = emptyMap(),
     onChooseEdition: (suspend (ConfirmedEditionGroup, DiscoveredLocalMedia) -> Boolean)? = null,
 ) {
@@ -669,6 +671,7 @@ internal fun CinemaLibrary(
                                         onMarkTitleWatched = onMarkTitleWatched,
                                         movieEditions = groupsByPoster[title.key], preferredCopy = selectedMovies[title.key],
                                         onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
+                                        episodeVersionsReady = episodeVersionsReady,
                                     )
                                 }
                                 else -> screenStates.SaveableStateProvider(tab.name) {
@@ -1092,11 +1095,20 @@ private fun Poster(
     watched: Boolean = false, onOpen: () -> Unit,
 ) {
     val watchedLabel = stringResource(R.string.player_watched_badge)
+    val countExactEpisodes = remember(title.isSeries, title.files) {
+        if (!title.isSeries) false else {
+            val episodes = title.files.mapNotNull { MediaNameParser.parse(it.displayName) as? ParsedMediaName.Episode }
+            episodes.size == title.files.size && episodes.map { it.season to it.episode }.distinct().size == episodes.size &&
+                episodes.mapNotNull { it.year }.distinct().size <= 1
+        }
+    }
+    val filesLabel = if (title.isSeries && !countExactEpisodes)
+        stringResource(R.string.player_series_local_files_count, title.files.size) else null
     val accessibilityLabel = buildList {
         add(title.title)
         title.year?.let { add(it.toString()) }
         add(if (title.isSeries) "TV show" else "Movie")
-        if (title.isSeries) add("${title.files.size} episodes")
+        if (title.isSeries) add(filesLabel ?: "${title.files.size} episodes")
         if (watched) add(watchedLabel)
     }.joinToString(", ")
     Column(
@@ -1309,6 +1321,7 @@ private fun TitlePage(
     preferredCopy: DiscoveredLocalMedia? = null,
     onChooseEdition: (suspend (ConfirmedEditionGroup, DiscoveredLocalMedia) -> Boolean)? = null,
     navigationAnchorKey: String = title.key,
+    episodeVersionsReady: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1376,6 +1389,10 @@ private fun TitlePage(
             (parsed.season to parsed.episode) to file
         }.groupBy({ it.first }, { it.second })
     }
+    val episodeVersions = rememberEpisodeVersions(tree, title.key, title.isSeries && episodeVersionsReady, localEpisodes)
+    var episodeVersionSlot by remember(tree, title.key, episodeVersions?.provenCandidates) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var episodeVersionSaving by remember(tree, title.key) { mutableStateOf(false) }
+    var episodeVersionError by remember(tree, title.key) { mutableStateOf(false) }
     val onlineEpisodes = remember(listing) {
         listing?.episodes.orEmpty().associateBy { it.season to it.number }
     }
@@ -1563,13 +1580,27 @@ private fun TitlePage(
             val rows = (localEpisodes.keys + onlineEpisodes.keys).filter { it.first == season }.distinct().sortedBy { it.second }
                 .flatMap { slot ->
                     val copies = localEpisodes[slot].orEmpty()
-                    if (copies.isEmpty()) listOf(slot to null) else copies.map { slot to it }
+                    val candidates = episodeVersions?.provenCandidates?.get(slot)
+                    val record = candidates?.let { episodeVersions?.records?.get(it.slotKey) }
+                    val preferred = candidates?.let { record?.chosenFile(it) }
+                    when {
+                        copies.isEmpty() -> listOf(Triple(slot, null, false))
+                        preferred == null || candidates == null || record == null -> copies.map { Triple(slot, it, false) }
+                        else -> listOf(Triple(slot, preferred, true)) +
+                            copies.filterNot { it in record.activeCopies(candidates) }.map { Triple(slot, it, false) }
+                    }
                 }
-            items(rows, key = { (slot, local) -> "episode:${slot.first}:${slot.second}:${local?.let { "file:${it.documentId}" } ?: "listing"}" }) { (episodeKey, local) ->
-                val ambiguous = localEpisodes[episodeKey].orEmpty().size > 1
+            items(rows, key = { (slot, local, grouped) ->
+                "episode:${slot.first}:${slot.second}:${if (grouped) "confirmed" else local?.let { "file:${it.documentId}" } ?: "listing"}"
+            }) { (episodeKey, local, grouped) ->
+                val candidates = episodeVersions?.provenCandidates?.get(episodeKey)
+                val record = candidates?.let { episodeVersions?.records?.get(it.slotKey) }
+                val original = localEpisodes[episodeKey].orEmpty()
+                val ambiguous = original.size > 1
+                val canManage = candidates != null && (grouped || (record == null && original.firstOrNull() == local))
                 // Same filename coordinate is not proof they are different versions of the same episode.
                 val online = onlineEpisodes[episodeKey]?.takeUnless { ambiguous }
-                val titleText = if (ambiguous && local != null) local.displayName
+                val titleText = if (ambiguous && !grouped && local != null) local.displayName
                     else online?.name?.takeIf(String::isNotBlank) ?: "Episode ${episodeKey.second}"
                 val onlineImage = online?.image?.takeIf(String::isNotBlank)
                 var onlineImageFailed by remember(tree, title.key, episodeKey, local, onlineImage) { mutableStateOf(false) }
@@ -1588,11 +1619,25 @@ private fun TitlePage(
                     headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = {
                         Text(when {
+                            grouped -> stringResource(R.string.player_episode_with_confirmed_versions,
+                                episodeKey.second, record?.revisions?.size ?: 0)
                             ambiguous -> stringResource(R.string.player_ambiguous_local_episode, episodeKey.second)
                             local == null -> "Episode ${episodeKey.second} · Artwork and details only"
                             else -> "Episode ${episodeKey.second} · Play"
                         })
                     },
+                    trailingContent = if (canManage) {
+                        {
+                            val details = stringResource(if (grouped) R.string.player_local_versions else R.string.player_confirm_episode_versions)
+                            TextButton(
+                                onClick = {
+                                    episodeVersionError = false
+                                    episodeVersionSlot = episodeKey
+                                },
+                                modifier = Modifier.semantics { contentDescription = details },
+                            ) { Text(stringResource(if (grouped) R.string.player_local_versions else R.string.player_group_versions_short), maxLines = 1) }
+                        }
+                    } else null,
                     leadingContent = {
                         AsyncImage(
                             image, null,
@@ -1693,8 +1738,17 @@ private fun TitlePage(
     if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter), maxAlpha = .20f)
     }
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth()
-            .statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().drawWithContent {
+            // Keep the pinned buttons legible when the next section scrolls under
+            // them; preserve the full-bleed hero and live material on entry.
+            val ink = if (listState.firstVisibleItemIndex > 0) 1f else {
+                val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
+                if (heroHeight == 0) 0f else
+                    ((listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .45f) / .30f).coerceIn(0f, 1f)
+            }
+            if (ink > 0f) drawRect(pageInk.copy(alpha = ink))
+            drawContent()
+        }.statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
@@ -1758,7 +1812,7 @@ private fun TitlePage(
             onCancel = { matchReset = null })
     }
     if (showVersions && movieEditions != null && onChooseEdition != null) {
-        CinemaEditionPicker(tree, movieEditions, playFile, indexedMedia, savingVersion, versionError, { copy ->
+        CinemaEditionPicker(tree, movieEditions.copies, playFile, indexedMedia, savingVersion, versionError, { copy ->
             if (!savingVersion) {
                 savingVersion = true
                 versionError = false
@@ -1771,6 +1825,39 @@ private fun TitlePage(
                 }
             }
         }) { if (!savingVersion) { showVersions = false; versionError = false } }
+    }
+    val managedEpisodeSlot = episodeVersionSlot?.let { episodeVersions?.provenCandidates?.get(it) }
+    if (managedEpisodeSlot != null && episodeVersions != null) {
+        val proof = episodeVersions.records[managedEpisodeSlot.slotKey]
+        val active = proof?.chosenFile(managedEpisodeSlot)
+        fun dismissEpisodeDialog() {
+            if (!episodeVersionSaving) {
+                episodeVersionSlot = null
+                episodeVersionError = false
+            }
+        }
+        fun episodeChange(change: suspend () -> Boolean) {
+            if (!episodeVersionSaving) {
+                episodeVersionSaving = true
+                episodeVersionError = false
+                scope.launch {
+                    try {
+                        if (change()) episodeVersionSlot = null else episodeVersionError = true
+                    } finally {
+                        episodeVersionSaving = false
+                    }
+                }
+            }
+        }
+        if (proof != null && active != null) {
+            CinemaEditionPicker(tree, proof.activeCopies(managedEpisodeSlot), active, indexedMedia,
+                episodeVersionSaving, episodeVersionError,
+                choose = { copy -> episodeChange { episodeVersions.choose(managedEpisodeSlot, proof, copy) } },
+                removeGroup = { episodeChange { episodeVersions.unlink(managedEpisodeSlot) } },
+                dismiss = ::dismissEpisodeDialog)
+        } else CinemaConfirmEpisodeVersions(managedEpisodeSlot, episodeVersionSaving, episodeVersionError,
+            submit = { checked -> episodeChange { episodeVersions.confirm(managedEpisodeSlot, checked) } },
+            dismiss = ::dismissEpisodeDialog)
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings. Your video and subtitle files stay untouched.", onHide) { confirmHide = false }
     if (showSynopsis) {
