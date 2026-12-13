@@ -340,14 +340,24 @@ class ResumeFrameDocumentsUiAndroidTest {
                 it.windowId == breadcrumb.windowId && it.isEnabled &&
                     it.text?.toString()?.equals("Use this folder", ignoreCase = true) == true
             }
-            tap(choose)
-            val confirm = awaitPickerNode("Allow this exact folder") {
-                it.windowId != choose.windowId && it.isEnabled && it.text?.toString() == "Allow"
+            // Activate the focusable picker action, not a stale coordinate during a provider refresh.
+            if (!choose.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(choose)
+            shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+            val confirm = try {
+                awaitPickerNode("Allow this exact folder") {
+                    it.windowId != choose.windowId && it.isEnabled &&
+                        it.text?.toString()?.trim()?.equals("Allow", ignoreCase = true) == true
+                }
+            } catch (failure: IllegalStateException) {
+                shellOutput("screencap -p /sdcard/Download/player-preview-screens/d04-picker-confirmation-failed.png")
+                throw failure
             }
             automation.waitForIdle(350L, 5_000L)
-            tap(awaitPickerNode("settled Allow for portrait fixture") {
-                it.windowId == confirm.windowId && it.isEnabled && it.text?.toString() == "Allow"
-            })
+            val settled = awaitPickerNode("settled Allow for portrait fixture") {
+                it.windowId == confirm.windowId && it.isEnabled &&
+                    it.text?.toString()?.trim()?.equals("Allow", ignoreCase = true) == true
+            }
+            tap(settled)
             assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
             assertEquals(expectedTree, result.get())
 

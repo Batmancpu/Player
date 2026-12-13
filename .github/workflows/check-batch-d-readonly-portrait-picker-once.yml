@@ -1,14 +1,14 @@
-name: One-time Batch D read-only portrait verification
+name: One-time Batch D read-only portrait picker verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-readonly-portrait-once.yml']
+    paths: ['.github/workflows/check-batch-d-readonly-portrait-picker-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '88938766c98923e56fd59fa4490cd8671a954206' && github.event.head_commit.message == 'Verify the real read-only portrait in Home and Details' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2daf7b48d11d82c0f1035735b8579b5d02002224' && github.event.head_commit.message == 'Recognize the settled DocumentsUI confirmation for the portrait test' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

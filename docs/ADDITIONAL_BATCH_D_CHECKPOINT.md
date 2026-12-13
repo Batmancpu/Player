@@ -1,3 +1,9 @@
+## 2026-12-13 — Stabilize the portrait journey’s system confirmation
+
+[Ordinary CI 49044654195](https://github.com/Batmancpu/Player/actions/runs/49044654195) passed at `2daf7b4`. [Android 15 49045086427](https://github.com/Batmancpu/Player/actions/runs/49045086427), job 150860626917, stopped before the grant. Digest-verified XML and logcat in artifact 16646901932 show both owned files were created and DocumentsUI opened the exact synthetic DCIM subfolder, but the fixture failed waiting for Allow. No app artwork assertion ran and no screenshot was available.
+
+Activate the picker’s verified Use this folder accessibility action first, with its existing touch fallback; wait for a distinct confirmation window and match Allow case-insensitively as in the known working resume journey. Capture the synthetic picker if recognition fails again. Still assert the exact returned tree, and persist read access only. This correction does not loosen the production picker, permissions, visual assertions or release gate. The failure point is known; the exact unrecognized dialog text is not.
+
 ## 2026-12-13 — Check real portrait art through the read-only library
 
 [Exact ordinary 49043612286](https://github.com/Batmancpu/Player/actions/runs/49043612286) and [Android 15 49044002507](https://github.com/Batmancpu/Player/actions/runs/49044002507), job 150857104282, passed on `8893876`. Digest-verified XML artifact 16646108264 confirms 1/1. Inspected both production Details captures: the Play action was visible in the same position across open/reopen, and the check exercised its playback callback twice. Also inspected both scan captures; the test observed moving spokes and unchanged rendered frames with reduced motion. These are not a recording or physical frame-timing proof.
