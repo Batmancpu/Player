@@ -896,60 +896,84 @@ class ResumeFrameDocumentsUiAndroidTest {
             return null
         }
         val deadline = SystemClock.uptimeMillis() + 24_000L
-        var details = false
-        var scrolledAt = 0L
+        var stage = "Home"
+        var inputAt = 0L
+        var observation = "Waiting for the owned series"
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
             if (root?.packageName?.toString() == app.packageName) {
-                if (!details) {
-                    find(root) { it.isClickable && it.contentDescription?.toString() == "Title details" }?.let {
-                        tap(it)
-                        details = true
+                val now = SystemClock.uptimeMillis()
+                val detailList = find(root) { it.viewIdResourceName?.endsWith("cinema-title-details") == true }
+                val shelf = find(root) { it.viewIdResourceName?.endsWith("cinema-catalogue-SHOWS") == true }
+                val hero = find(root) { it.contentDescription?.toString() == "Title artwork for Episode Fixture" }
+                if (detailList != null || hero != null) stage = "Details"
+                if (stage != "Details") {
+                    if (now - inputAt >= 800L) {
+                        // Navigate through the exact series card, not the generic hero
+                        // description, whose click and label can be separate nodes.
+                        val tab = find(root) { it.viewIdResourceName?.endsWith("player-dock-tab-2") == true }
+                        val onShows = shelf != null || tab?.isSelected == true ||
+                            tab?.stateDescription?.toString() == app.getString(com.mangoloads.player.R.string.nav_item_selected)
+                        if (onShows) {
+                            stage = "Shows"
+                            find(root) { it.contentDescription?.toString()?.startsWith("Episode Fixture,") == true }
+                                ?.let { card ->
+                                    if (!card.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(card)
+                                    inputAt = now
+                                }
+                        } else if (tab?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) inputAt = now
                     }
                 } else {
-                    val detailList = find(root) { it.viewIdResourceName?.endsWith("cinema-title-details") == true }
                     val row = find(root) { it.viewIdResourceName?.endsWith("cinema-episode-row") == true && it.isClickable }
-                    if (row != null) {
-                        val bounds = Rect().also(row::getBoundsInScreen)
-                        val screen = Rect().also(root::getBoundsInScreen)
-                        if (bounds.height() >= 48 * app.resources.displayMetrics.density &&
-                            bounds.top > screen.top + screen.height() / 12 && bounds.bottom < screen.bottom - screen.height() / 9
-                        ) {
-                            val screenshot = checkNotNull(automation.takeScreenshot())
-                            try {
-                                val x = bounds.left + (62 * app.resources.displayMetrics.density).toInt()
-                                val y = bounds.centerY()
+                    val screen = Rect().also(root::getBoundsInScreen)
+                    val bounds = row?.let { Rect().also(it::getBoundsInScreen) }
+                    observation = "stage=$stage list=${detailList != null} episodeRow=$bounds"
+                    val clearRow = bounds != null && bounds.height() > screen.height() / 15 &&
+                        bounds.top > screen.top + screen.height() / 12 &&
+                        bounds.bottom < screen.bottom - screen.height() / 9
+                    if (clearRow && row != null && bounds != null) {
+                        val screenshot = checkNotNull(automation.takeScreenshot())
+                        try {
+                            var red = 0
+                            for (column in 1..4) for (line in 4..6) {
+                                val x = bounds.left + bounds.width() * column / 12
+                                val y = bounds.top + bounds.height() * line / 10
+                                if (x !in 0 until screenshot.width || y !in 0 until screenshot.height) continue
                                 val pixel = screenshot.getPixel(x, y)
                                 if (Color.red(pixel) >= 120 && Color.red(pixel) > Color.blue(pixel) + 65 &&
                                     Color.red(pixel) > Color.green(pixel) + 65
-                                ) {
-                                    shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
-                                    shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-episode-fallback.png")
-                                    val clicked = row.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                                    assertTrue("Episode row must expose Play through accessibility", clicked)
-                                    automation.waitForIdle(200, 3_000)
-                                    return
-                                }
-                            } finally {
-                                screenshot.recycle()
+                                ) red++
                             }
-                        } else if (SystemClock.uptimeMillis() - scrolledAt > 850L) {
-                            val backwards = bounds.top <= screen.top + screen.height() / 12
-                            val action = if (backwards) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                            detailList?.performAction(action)
-                            scrolledAt = SystemClock.uptimeMillis()
+                            observation += " red thumbnail samples=$red/12"
+                            if (red >= 8) {
+                                shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+                                shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-episode-fallback.png")
+                                assertTrue("Episode row must expose Play through accessibility",
+                                    row.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                                automation.waitForIdle(200, 3_000)
+                                return
+                            }
+                        } finally {
+                            screenshot.recycle()
                         }
-                    } else if (SystemClock.uptimeMillis() - scrolledAt > 850L) {
-                        detailList?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                        scrolledAt = SystemClock.uptimeMillis()
+                    } else if (now - inputAt >= 800L && !screen.isEmpty) {
+                        val backwards = bounds != null && bounds.top <= screen.top + screen.height() / 12
+                        val above = screen.top + screen.height() * 4 / 9
+                        val below = screen.top + screen.height() * 3 / 4
+                        val x = screen.left + screen.width() * 4 / 5
+                        val start = if (backwards) above else below
+                        val end = if (backwards) below else above
+                        // Smaller than a full viewport so the single episode cannot be paged over.
+                        shellOutput("input swipe $x $start $x $end 330")
+                        inputAt = now
                     }
                 }
             }
-            SystemClock.sleep(180L)
+            SystemClock.sleep(150L)
         }
         shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
         shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-episode-fallback-failure.png")
-        error("Details never rendered the red frame of the local synthetic episode after artwork failed")
+        error("Details never rendered the red frame of the local synthetic episode after artwork failed; stage=$stage. $observation")
     }
 
     private fun awaitPickerNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {

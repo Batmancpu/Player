@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Navigate the actual series card before sampling its episode row
+
+Exact [ordinary CI 49074189713](https://github.com/Batmancpu/Player/actions/runs/49074189713) passed at `2a5e2d5078fb6f8078eb9d0f014a98988ddc6f6a`. Exact [Android 15 run 49074593837](https://github.com/Batmancpu/Player/actions/runs/49074593837) failed its one focused test. Opened the screenshot in digest-verified ZIP 16660220012, SHA-256 `54fb44877d25ff81256c81658505464e38c07bc4fafc87c76017912dbb548134`, job 150955798178. The screenshot is still on Home with the fixture's hero, not the Details episode row. This test did not exercise the episode fallback; do not claim a failure or pass of actual episode rendering yet.
+
+Use the established Shows dock and exact owned title card, detect entry into Details, and scroll short distances to bring the episode row into view. Sample several pixels within the visible thumbnail rather than guessing a device density, and preserve the missing-image failure, actual read-only grant, accessible episode action, exact playback/transition and archived-scope assertions. New failure output distinguishes navigation, row visibility and sampled art. No application change, signing or release in this test-repair checkpoint. The local logo work remains unpushed.
+
 ## 2026-12-13 — Close E01 and start exact episode artwork fallback
 
 Exact [ordinary CI 49073279901](https://github.com/Batmancpu/Player/actions/runs/49073279901) and [Android 15 run 49073665673](https://github.com/Batmancpu/Player/actions/runs/49073665673) passed at `4e786207e6ba14865f1f81f30fe03c009d4dec44`; job 150952915393, digest-verified artifact 16659521206, SHA-256 `f4534e613c32a127cfec2ed3778800f4754db1f29e8104be4b2e42906048df4e`. Four distinct tests passed without skips including designated, incomplete and restricted Commons credit and the existing partial refresh/role cases. [Provider boundaries](UPSTREAM_AND_PRIVACY.md#active-metadata-provider-boundaries-additional-e01) record retained provider access, constraints, credits and fallback; no new provider, live lookups, signing or release.

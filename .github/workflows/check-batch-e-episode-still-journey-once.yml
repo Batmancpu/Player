@@ -1,14 +1,14 @@
-name: One-time Batch E episode artwork fallback Android verification
+name: One-time Batch E episode row journey Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-episode-still-once.yml']
+    paths: ['.github/workflows/check-batch-e-episode-still-journey-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4e786207e6ba14865f1f81f30fe03c009d4dec44' && github.event.head_commit.message == 'Fall back to the exact local episode still' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2a5e2d5078fb6f8078eb9d0f014a98988ddc6f6a' && github.event.head_commit.message == 'Open the exact episode card in the Android artwork test' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
