@@ -611,7 +611,12 @@ private const val NfoCacheRevision = "nfoRevisionV1"
 
 private fun sidecarKey(title: LocalTitle) = "local-sidecar:${title.key}"
 
-internal suspend fun enrichCatalogue(context: Context, tree: String, titles: List<LocalTitle>) {
+internal suspend fun enrichCatalogue(
+    context: Context,
+    tree: String,
+    titles: List<LocalTitle>,
+    fetch: (String) -> JSONObject = ProductionFetch,
+) {
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)
     withContext(Dispatchers.IO) {
@@ -689,20 +694,19 @@ internal suspend fun enrichCatalogue(context: Context, tree: String, titles: Lis
             continue
         }
         try {
-            val existingId = old?.let { row ->
-                row.optString("id").takeIf(ListingId::matches)
-                    ?: ListingId.find(row.optString("poster") + " " + row.optString("backdrop"))?.value
-            }
+            // A cached poster/backdrop is not evidence of this item's public identity.
+            val existingId = (old?.opt("id") as? String)?.takeIf(ListingId::matches)
             val match = when {
                 updateFromSidecar -> ListingMatch(sidecarId, title.title, "", "")
                 existingId != null -> ListingMatch(existingId, title.title, "", old?.optString("poster").orEmpty())
-                cached != null -> null
-                else -> automaticMatch(title, findListings(title, title.title))
+                cached != null -> continue // Preserve an unverified older row for display/manual matching.
+                else -> automaticMatch(title, findListings(title, title.title, fetch))
             }
             if (match != null) saveListing(
                 context, tree, title, match, automatic = true, replacingCached = cached,
                 freshAutomaticMatch = old == null && cached == null && !updateFromSidecar,
                 expectedCacheEpoch = epoch,
+                fetch = fetch,
             )
             currentCoroutineContext().ensureActive()
             if (!withCurrentGeneratedCache(prefs, epoch) { prefs.edit().putLong(attemptKey, now).apply() }) return

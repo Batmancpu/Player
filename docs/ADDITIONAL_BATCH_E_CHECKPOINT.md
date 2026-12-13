@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Keep old artwork without inventing a public title identity
+
+Exact [ordinary CI 49071248900](https://github.com/Batmancpu/Player/actions/runs/49071248900) passed at `9f5f138f99d11789e543de1ab34d131b220f29f2`, job 150945275896. The logs show the Kotlin unit-test compilation and the actual `:app:testDebugUnitTest` task succeeded, not a skipped task, together with offline native policy/source tests and Room schema checks. Individual XML was not published. No live TVmaze probe, Android run, unsigned APK, signing or release for this pacing checkpoint.
+
+Automatic refresh no longer infers a public IMDb ID from an older row's poster/backdrop URL. Keep those older rows and display fields as-is until an explicit cached ID or the existing verified sidecar route can support refresh; the new seam defaults to the existing production fetch and enables owned synthetic verification. Tests check that an unrelated ID inside a legacy poster causes zero requests or writes, and that a directly saved valid ID still makes exactly one confirmed refresh while preserving the prior poster. No extra providers, data migration, permissions or APK. Exact ordinary and focused Android gates pending.
+
 ## 2026-12-13 — Verify Cast motion and pace TVmaze credit requests
 
 [Exact push 49070170039](https://github.com/Batmancpu/Player/actions/runs/49070170039) and [Android 15 run 49070563581](https://github.com/Batmancpu/Player/actions/runs/49070563581) passed at `4e6164cc980d89207dd8e8529fb28c81cf30f022`. Verified XML 1/1, job 150943155394, ZIP 16657912876 (SHA-256 `7435da0b39185805a72efc47d77cd011cc8eae1df99527772f9e5ef69cf0a226`). Opened the final actor and returned roster PNGs and all 28 decoded recording frames through both directions. The text panes remain separate and the TVmaze source action stays legible. The recording has sparse, duplicate timestamps; it verifies drawn states, not timing precision or handset frame rate. No browser tap or live provider request.

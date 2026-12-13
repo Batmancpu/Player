@@ -343,6 +343,39 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun legacyArtworkDoesNotProveIdentityOrTriggerAProviderLookup() = runBlocking {
+        val tree = "synthetic-art-is-not-identity:" + java.util.UUID.randomUUID()
+        val file = DiscoveredLocalMedia("legacy-movie", "Northern.Lights.2021.mp4", LocalMediaKind.VIDEO)
+        val title = LocalCatalogue.build(listOf(file)).single()
+        val prefs = syntheticListingPreferences(tree)
+        try {
+            val legacy = """{"version":2,"poster":"https://images.metahub.space/poster/medium/tt1234567/img","summary":"Keep visible legacy details"}"""
+            assertTrue(prefs.edit().putString(title.key, legacy).commit())
+            val before = prefs.all.toMap()
+            enrichCatalogue(context, tree, listOf(title)) {
+                error("Do not treat a poster URL as a provider identifier")
+            }
+            assertEquals(before, prefs.all)
+            assertEquals("Keep visible legacy details", readListing(org.json.JSONObject(legacy)).summary)
+
+            val explicit = org.json.JSONObject(legacy).put("id", "tt7654321").put("manual", false)
+            assertTrue(prefs.edit().putString(title.key, explicit.toString()).commit())
+            val requests = mutableListOf<String>()
+            enrichCatalogue(context, tree, listOf(title)) { url ->
+                requests.add(url)
+                assertTrue("Only the saved public ID can be refreshed", url.endsWith("/meta/movie/tt7654321.json"))
+                org.json.JSONObject("""{"meta":{"id":"tt7654321","type":"movie","description":"Confirmed refreshed details"}}""")
+            }
+            assertEquals(1, requests.size)
+            val saved = readListing(org.json.JSONObject(checkNotNull(prefs.getString(title.key, null))))
+            assertEquals("tt7654321", saved.id)
+            assertEquals("Confirmed refreshed details", saved.summary)
+            assertEquals(explicit.getString("poster"), saved.poster)
+        } finally {
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
     private fun syntheticListingPreferences(tree: String) = context.getSharedPreferences(
         "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), android.content.Context.MODE_PRIVATE,
     )
