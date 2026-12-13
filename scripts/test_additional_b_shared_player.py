@@ -26,7 +26,7 @@ class SharedPlayerContractTest(unittest.TestCase):
         adapter = (ROOT/"ui/player/Media3PlaybackBackend.kt").read_text()
         self.assertIn("key(target.uri, target.sessionId)",main)
         self.assertIn("PlaybackIdentity(target.sessionId, target.documentId, target.displayTitle)",screen)
-        self.assertIn("createLocalPlaybackEngine(context, uiSettings.captionDelayMs())",screen)
+        self.assertIn("createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles)",screen)
         self.assertIn("transport.release()",screen)
         self.assertIn("player.removeListener(listener)",screen)
         self.assertIn("ContentDataSource(context.applicationContext)",engine)

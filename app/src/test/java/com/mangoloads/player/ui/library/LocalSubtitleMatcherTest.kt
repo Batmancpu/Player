@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.library
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,6 +57,17 @@ class LocalSubtitleMatcherTest {
                 listOf(sidecar.documentId),
                 LocalSubtitleMatcher.forVideo(video, listOf(sidecar)).map { it.documentId },
             )
+        }
+    }
+
+    @Test
+    fun onlyUnambiguousMatchingEnglishSidecarsGetADefaultLanguage() {
+        val film = "A Film.2026.mkv"
+        assertEquals("en", LocalSubtitleMatcher.verifiedEnglishLanguage(film, "A Film.2026.EN-in.srt"))
+        assertEquals("en", LocalSubtitleMatcher.verifiedEnglishLanguage(film, "A Film.2026.eng.SDH.vtt"))
+        for (name in listOf("A Film.2026.srt", "A Film.2026.en.forced.srt", "A Film.2026.en.es.srt",
+            "A Film.2026.en-junk.srt", "A Film.2026.fr.vtt", "Another.Film.en.srt", "A Film.2026.en.exe")) {
+            assertNull(name, LocalSubtitleMatcher.verifiedEnglishLanguage(film, name))
         }
     }
 

@@ -39,6 +39,17 @@ internal object LocalSubtitleMatcher {
             .take(maxResults)
     }
 
+    /** Tag only an unambiguous full English sidecar matched to the same local video stem. */
+    fun verifiedEnglishLanguage(videoName: String, subtitleName: String): String? {
+        val video = normalizedStem(videoName, LocalMediaFileTypes.videoExtensions) ?: return null
+        val subtitle = normalizedStem(subtitleName, LocalMediaFileTypes.subtitleExtensions) ?: return null
+        if (!subtitle.startsWith("$video.") || stripSubtitleSuffixes(subtitle) != video) return null
+        val suffixes = subtitle.removePrefix("$video.").split('.').map { it.replace('_', '-') }
+        if ("forced" in suffixes) return null
+        val tag = suffixes.filterNot(suffixFlags::contains).singleOrNull() ?: return null
+        return if (tag.substringBefore('-') in setOf("en", "eng")) "en" else null
+    }
+
     private fun normalizedStem(name: String, extensions: Set<String>): String? {
         if (name.isBlank() || name.any { it == '/' || it == '\\' || it.isISOControl() }) return null
         val extension = LocalMediaFileTypes.extensionOf(name)

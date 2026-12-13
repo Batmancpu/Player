@@ -72,7 +72,9 @@ class GeneratedCaptionEngineAndroidTest {
             SyntheticSafProvider.subtitleContents = "1\n00:00:00,000 --> 00:00:08,000\n$manual\n".toByteArray()
 
             instrumentation.runOnMainSync {
-                val playback = createLocalPlaybackEngine(app)
+                val sidecar = LocalPlaybackSubtitle("owned-srt", "owned-parent", "Owned manual sidecar",
+                    "application/x-subrip", "content://com.mangoloads.player.synthetic/subtitle", language = "en")
+                val playback = createLocalPlaybackEngine(app, localSidecars = listOf(sidecar))
                 engine.set(playback)
                 val player = playback.player
                 player.volume = 0f
@@ -97,8 +99,6 @@ class GeneratedCaptionEngineAndroidTest {
                         ready.countDown()
                     }
                 })
-                val sidecar = LocalPlaybackSubtitle("owned-srt", "owned-parent", "Owned manual sidecar",
-                    "application/x-subrip", "content://com.mangoloads.player.synthetic/subtitle")
                 val target = LocalPlaybackTarget("owned-engine-tree", nonce, "content://com.mangoloads.player.synthetic/video",
                     "Owned fixture", sidecarSubtitles = listOf(sidecar) + options)
                 player.setMediaItem(createLocalMediaItem(target))
@@ -115,12 +115,11 @@ class GeneratedCaptionEngineAndroidTest {
                     }
                 }
                 val index = (0 until manualGroup.length).single { manualGroup.getTrackFormat(it).label == "Owned manual sidecar" }
-                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                    .setOverrideForType(TrackSelectionOverride(manualGroup.mediaTrackGroup, listOf(index))).build()
+                assertTrue("The known English sidecar is selected before user overrides", manualGroup.isTrackSelected(index))
+                assertTrue(player.trackSelectionParameters.overrides.values.none { it.type == C.TRACK_TYPE_TEXT })
                 player.play()
             }
-            assertTrue("Existing sidecar still renders", cueLatches.getValue(manual).await(6, TimeUnit.SECONDS))
+            assertTrue("The existing English sidecar renders by default", cueLatches.getValue(manual).await(6, TimeUnit.SECONDS))
             options.zip(listOf(primary, alternate)).forEachIndexed { i, (option, text) ->
                 instrumentation.runOnMainSync {
                     val player = engine.get().player

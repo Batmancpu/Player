@@ -19,6 +19,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import android.os.Looper
 import com.mangoloads.player.ui.library.LocalMediaFileTypes
+import com.mangoloads.player.ui.library.LocalSubtitleMatcher
+import android.view.accessibility.CaptioningManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegMediaSourceFactory
@@ -87,7 +89,7 @@ internal object LocalPlaybackAccess {
                 throw SecurityException("Document is outside the selected folder")
             }
             val safeSidecars = if (parentDocumentId.isBlank()) emptyList() else try {
-                resolveSidecars(context, root, parentDocumentId, documentId, sidecarCandidates)
+                resolveSidecars(context, root, parentDocumentId, documentId, label, sidecarCandidates)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -106,6 +108,7 @@ internal object LocalPlaybackAccess {
         tree: Uri,
         parentDocumentId: String,
         videoDocumentId: String,
+        videoDocumentName: String,
         candidates: List<LocalPlaybackSubtitle>,
     ): List<LocalPlaybackSubtitle> {
         if (candidates.isEmpty() || candidates.size > MAX_SIDECARS) return emptyList()
@@ -257,7 +260,11 @@ internal object ResumePositions {
 
 /** All primary and sidecar reads stay on content URIs through the same SAF-only data source. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs: Int = 0): LocalPlaybackEngine {
+internal fun createLocalPlaybackEngine(
+    context: Context,
+    initialSubtitleDelayMs: Int = 0,
+    localSidecars: List<LocalPlaybackSubtitle> = emptyList(),
+): LocalPlaybackEngine {
     val localDataSourceFactory = DataSource.Factory { ContentDataSource(context.applicationContext) }
     val extractorsFactory = FfmpegSubtitleExtractorsFactory(DefaultExtractorsFactory(), matroskaFlags = 0)
     val defaultMediaSourceFactory = DefaultMediaSourceFactory(context.applicationContext, extractorsFactory)
@@ -284,8 +291,20 @@ internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs:
     return try {
         // NextLib requires attachment after construction but before the first item is prepared.
         decoderManager.attach(player)
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        val selection = player.trackSelectionParameters
+        player.trackSelectionParameters = selection.buildUpon()
             .setPreferredAudioLanguage("en")
+            .apply {
+                val systemCaptions = context.getSystemService(CaptioningManager::class.java)
+                if (systemCaptions?.isEnabled != true && selection.preferredTextLanguages.isEmpty()) {
+                    setPreferredTextLanguage("en")
+                    if (selection.preferredTextLabels.isEmpty()) {
+                        val labels = localSidecars.asSequence().filter { it.language == "en" && it.stableTrackId == null }
+                            .map { it.displayName }.distinct().take(8).toList()
+                        if (labels.isNotEmpty()) setPreferredTextLabels(*labels.toTypedArray())
+                    }
+                }
+            }
             .build()
         player.subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(initialSubtitleDelayMs).toLong()
         LocalPlaybackEngine(player, decoderManager)

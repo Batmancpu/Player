@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified foreground cancellation and read-only matching. Prefer verified local English captions with no extra startup work and preserve explicit Off; exact native check pending. No provider or APK.
+
 - 2026-12-13: Android verified the private subtitle worker. Tie future requests to an active read-only edition and cancel on foreground loss; exact application-scope verification pending. No provider or APK.
 
 - 2026-12-13: Verified Android caption clearance and choices. Connect the durable private worker and distinguish interrupted bodies from no match; exact worker Android verification pending. No provider or release.

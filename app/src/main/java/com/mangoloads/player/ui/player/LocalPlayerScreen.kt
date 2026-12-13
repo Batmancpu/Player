@@ -244,7 +244,7 @@ internal fun LocalPlayerScreen(
         if (menu == PlayerMenuPage.SUBTITLES && attachedGenerated.isEmpty()) offeredGenerated = generatedSource()
     }
     val playbackEngine = remember(target.uri) {
-        createLocalPlaybackEngine(context, uiSettings.captionDelayMs()).also { engine ->
+        createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles).also { engine ->
             try {
                 engine.player.apply {
                     setMediaItem(createLocalMediaItem(target.copy(sidecarSubtitles = target.sidecarSubtitles + listOfNotNull(importedSubtitle))))

@@ -115,7 +115,7 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         media_types = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalMediaFileTypes.kt").read_text()
         self.assertIn('"avi" to "video/x-msvideo"', media_types)
         self.assertIn('"divx" to "video/x-msvideo"', media_types)
-        self.assertIn("internal fun createLocalPlaybackEngine(context: Context, initialSubtitleDelayMs: Int = 0)", playback)
+        self.assertRegex(playback, r"internal fun createLocalPlaybackEngine\(\s*context: Context,\s*initialSubtitleDelayMs: Int = 0,\s*localSidecars: List<LocalPlaybackSubtitle> = emptyList\(\)")
         self.assertNotIn("HttpDataSource", playback)
         self.assertNotIn("DefaultDataSource", playback)
 
