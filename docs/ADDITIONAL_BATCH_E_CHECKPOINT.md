@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Enforce serial subtitle queue eligibility and provider retry limits
+
+Exact [ordinary CI 49085995428](https://github.com/Batmancpu/Player/actions/runs/49085995428) passed at `5ca178569cca0c23f230ca9dfc8ce3c43a1b46e8` (JVM/offline/Room validation job 150991698355). No emulator, signing or release was run for the local ranking checkpoint.
+
+The subtitle queue policy now covers opaque verified edition plus exact public movie/episode, bounded deduplication, correction invalidation, current-edition priority, selection of only one eligible job, offline and saver deferral, provider/operation cooldown and explicit authorization. It honours Retry-After seconds or HTTP dates without truncating a valid server delay, does not shorten persistent cooldowns on clock rollback, uses capped positive-jitter backoff for transient errors, and provides a separate negative-cache duration usable only for a complete no-match response. Four standalone Kotlin/JUnit tests passed using actual ranking and identity types. Selection is not an atomic claim, and this has no Android queue lifecycle, durable storage, provider transport, credentials, permission, playback switch or APK. Next: exact ordinary CI then persist opaque bounded work and provider cooldowns with atomic, restart-safe claims; revalidate read access and exact scope before any execution or generated-caption write.
+
 ## 2026-12-13 — Rank English subtitles for a verified public edition
 
 Exact [ordinary CI 49085507396](https://github.com/Batmancpu/Player/actions/runs/49085507396) passed at `a740287b7c86f673a2ab46b93e1c8a4417729775`. Job 150990151745 completed the JVM suite, release-checker regression fixtures, generated NextLib offline and plugin checks, and Room v1–v7 schema verification. Signing, publication and device jobs were not run at this source-only checkpoint.
@@ -117,7 +123,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: bounded validation passed exact CI; conservative public identity and English ranking passed three standalone tests. Exact ranking CI, persistence, queue, playback and provider access remain open. |
+| E04 Subtitle queue | In progress: bounded validation and conservative English ranking passed exact CI; four local queue policy tests passed. Exact queue policy CI, durable execution, storage, playback and provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.

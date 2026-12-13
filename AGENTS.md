@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: English ranking passed exact CI. Add serial eligibility, provider cooldowns and Retry-After handling before durable queue work. No release.
+
 - 2026-12-13: Bounded subtitle validation passed exact CI. Add local ranking for verified movies and episodes only; no provider or release.
 
 - 2026-12-13: Exact manual edition choice passed Android 15; inspected both Details captures. Start E04 bounded local subtitle validation. No provider or release.
