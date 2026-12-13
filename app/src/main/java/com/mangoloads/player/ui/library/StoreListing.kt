@@ -504,7 +504,8 @@ internal suspend fun saveListing(
     currentCoroutineContext().ensureActive()
     if (automatic) {
         if (!withCurrentGeneratedCache(prefs, epoch) {
-                if (prefs.getString(title.key, null) == replacingCached) {
+                val current = prefs.getString(title.key, null)
+                if (current == replacingCached && !isManualListing(current)) {
                     val editor = prefs.edit()
                     putGeneratedPayload(prefs, editor, title.key, result.toString())
                     editor.apply()
@@ -645,15 +646,20 @@ internal fun removeExactManualMatch(prefs: SharedPreferences, expected: ManualMa
     saved
 }
 
+private fun isManualListing(raw: String?): Boolean =
+    raw?.let { runCatching { JSONObject(it).optBoolean("manual") }.getOrDefault(false) } == true
+
 internal suspend fun lookupListing(
     context: Context,
     tree: String,
     title: LocalTitle,
     term: String = title.title,
+    requireCurrentSelection: Boolean = false,
     fetch: (String) -> JSONObject = ProductionFetch,
 ): Boolean {
+    if (requireCurrentSelection && !AndroidFolderAccessStore(context).isReadableSelection(tree)) return false
     val match = automaticMatch(title.copy(title = term), findListings(title, term, fetch)) ?: return false
-    saveListing(context, tree, title, match, fetch = fetch)
+    saveListing(context, tree, title, match, requireCurrentSelection = requireCurrentSelection, fetch = fetch)
     return true
 }
 

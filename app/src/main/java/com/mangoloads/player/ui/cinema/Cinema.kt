@@ -1276,7 +1276,7 @@ private fun TitlePage(
                 },
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !searching, role = Role.Button) {
                     request {
-                        saveListing(context, tree, title, match, requireCurrentSelection = suggestionResultId == match.id)
+                        saveListing(context, tree, title, match, requireCurrentSelection = true)
                         suggestionResultId = null
                         matches = emptyList()
                         feedback = "Artwork and details updated."

@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify explicit reset and preserve owner matches at the write boundary
+
+Exact [ordinary CI 49081012922](https://github.com/Batmancpu/Player/actions/runs/49081012922) and [Android 15 run 49081372702](https://github.com/Batmancpu/Player/actions/runs/49081372702) passed at `b2b717494ca5d8bd4ae4927ed8b81bfa0d5cbad5`. One unskipped real selected-folder reset case, job 150977140498, digest-verified ZIP 16662657412 SHA-256 `7ae5ae8a6db2e4346785820d8bbb12b80af276f081799e109c1b0070c3ffd196`. Opened both actual captures: the confirmation explains the scope with visible Cancel and Confirm; the result message is readable. On compact Details, the search-section heading still starts under the floating header after automated scroll; retain as an E03 layout follow-up. Test rejected stale same-ID confirmation, preserved the row on Cancel, and cleared only the selected match on Confirm while the peer, sidecar and local video remained. No live provider, signing, release or handset measurement.
+
+Guard the final automatic write, not just the scan caller: even a response with a valid catalogue ID and matching generated-cache snapshot cannot replace an explicit owner lock. Require the selected readable tree for ordinary manual UI writes as already done for imported matches; an unselected manual one-step search does not start. Add Android evidence of a valid competing automatic response, indexed Room rescan/reopen, and untouched manual row. Run the existing manual reset backend and library cases together in exact Android CI. Deliberate artwork selection and compact search reveal remain E03 work; no new service or APK.
+
 ## 2026-12-13 — Verify compact preview touch and start scoped manual match reset
 
 Exact [ordinary CI 49079957309](https://github.com/Batmancpu/Player/actions/runs/49079957309) and [Android 15 run 49080355369](https://github.com/Batmancpu/Player/actions/runs/49080355369) passed at `64237eb7018a7de459d9f4184a4e2dc0aa964a2d`. The SHA-256-verified ZIP 16661842978 (`f39b6063009aad26b9cd6c724b9b23c495e04eb6e86537af3726efe5ad3dcb93`; job 150973963825) contains the single unskipped real read-only Details test. Opened the new capture: secondary Play sits beside its Video preview heading clear above the dock; the primary Play remains visible. A real touch passed the exact local video and still to the playback transition. This closes E02's scoped artwork and compact preview verification, not physical-device or whole-screen motion acceptance.
@@ -86,7 +92,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
-| E03 Manual correction | In progress: exact-row reset and confirmation in CI. Preserve locks through refresh and verify explicit artwork/edition correction journeys. |
+| E03 Manual correction | In progress: real exact-row reset confirmed. Manual write/refresh safeguards now in CI; explicit artwork/edition correction and compact search reveal remain. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 

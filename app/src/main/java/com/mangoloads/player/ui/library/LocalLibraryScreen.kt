@@ -382,7 +382,7 @@ internal fun LocalLibraryContent(
         LaunchedEffect(selected.key, looking) {
             if (looking) {
                 message = try {
-                    if (lookupListing(context, folder.tree, selected)) "" else "No unique Cinemeta match found. Your saved details are unchanged."
+                    if (lookupListing(context, folder.tree, selected, requireCurrentSelection = true)) "" else "No unique Cinemeta match found. Your saved details are unchanged."
                 } catch (e: java.io.IOException) {
                     "Cinemeta lookup unavailable. Try again later."
                 } catch (e: org.json.JSONException) {

@@ -1,14 +1,14 @@
-name: One-time Batch E manual match Android verification
+name: One-time Batch E manual lock persistence Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-manual-reset-once.yml']
+    paths: ['.github/workflows/check-batch-e-manual-preservation-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '64237eb7018a7de459d9f4184a4e2dc0aa964a2d' && github.event.head_commit.message == 'Make manual match reset explicit and scoped' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b2b717494ca5d8bd4ae4927ed8b81bfa0d5cbad5' && github.event.head_commit.message == 'Preserve locked matches against automatic replacement' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the real manual match confirmation test
+      - name: Queue the existing Android library history and lock tests
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realDetailsManualResetCancelsThenClearsOnlyTheSelectedMatch'
+            -f instrumentation_test='com.mangoloads.player.ui.library.OfflineLibraryAndroidTest'

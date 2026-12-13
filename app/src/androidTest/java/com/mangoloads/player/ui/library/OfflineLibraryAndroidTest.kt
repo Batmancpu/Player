@@ -308,6 +308,38 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun manualMatchSurvivesValidAutomaticResultAndIndexedRescan() = runBlocking {
+        val tree = "synthetic-manual-guard:" + java.util.UUID.randomUUID()
+        val treeUri = Uri.parse(tree)
+        val prefs = syntheticListingPreferences(tree)
+        val file = DiscoveredLocalMedia("owner-doc", "Owned.Film.2020.mp4", LocalMediaKind.VIDEO)
+        val title = LocalCatalogue.build(listOf(file)).single()
+        fun result(id: String) = org.json.JSONObject()
+            .put("meta", org.json.JSONObject().put("id", id).put("type", "movie").put("description", "Fixture $id"))
+        try {
+            saveListing(context, tree, title, ListingMatch("tt1234567", "Owned Film", "2020", "")) { result("tt1234567") }
+            val original = checkNotNull(prefs.getString(title.key, null))
+            assertTrue(readListing(org.json.JSONObject(original)).manualMatchLocked)
+            saveListing(context, tree, title, ListingMatch("tt7654321", "Owned Film", "2020", ""),
+                automatic = true, replacingCached = original) { result("tt7654321") }
+            assertEquals("Even an exact CAS snapshot must not authorize automation to replace an owner match",
+                original, prefs.getString(title.key, null))
+            val indexed = OfflineLibraryIndex.saveSuccessfulScan(context, treeUri, listOf(file))
+            val reopened = Room.databaseBuilder(context, PlayerLibraryDatabase::class.java, "player-local-library.db").build()
+            try {
+                assertEquals(listOf(file.documentId), reopened.mediaDao().forTree(tree).map { it.documentId })
+            } finally { reopened.close() }
+            enrichCatalogue(context, tree, LocalCatalogue.build(indexed)) { error("Locked title must not fetch replacements") }
+            assertEquals(original, prefs.getString(title.key, null))
+            assertFalse(lookupListing(context, tree, title, requireCurrentSelection = true) {
+                error("Without a readable selection no manual lookup should start")
+            })
+        } finally {
+            clearSyntheticListingPreferences(tree)
+            OfflineLibraryIndex.forgetTree(context, treeUri)
+        }
+    }
+
     @Test fun manualResetRequiresTheExactRowAndKeptNonTargetMetadata() = runBlocking {
         val tree = "synthetic-manual-reset:" + java.util.UUID.randomUUID()
         val target = LocalTitle("file:reset-target", "Owned fixture", 2020, false, emptyList())
