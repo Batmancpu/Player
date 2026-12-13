@@ -1,6 +1,8 @@
 package com.mangoloads.player.ui.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -22,5 +24,12 @@ class PreferredTrackLanguageTest {
         assertEquals(listOf("fr", "en"), preferredAudioLanguageOrder(PreferredTrackLanguage.read("fr")))
         assertEquals(listOf("en"), preferredAudioLanguageOrder(PreferredTrackLanguage.read("en")))
         assertEquals(listOf("en"), preferredAudioLanguageOrder(null))
+    }
+
+    @Test fun regionalCaptionPreferenceDoesNotTurnOffSystemFallbackForUnrelatedTracks() {
+        assertTrue(matchesCaptionLanguage("fr-CA", "fr"))
+        assertTrue(matchesCaptionLanguage("fr-CA", "fr-FR"))
+        assertFalse(matchesCaptionLanguage("fr-CA", "en"))
+        assertFalse(matchesCaptionLanguage("fr-CA", null))
     }
 }

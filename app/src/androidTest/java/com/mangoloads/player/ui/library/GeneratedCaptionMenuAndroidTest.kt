@@ -15,6 +15,7 @@ import com.mangoloads.player.ui.player.StoredTrackType
 import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.PreferredTrackLanguage
 import com.mangoloads.player.ui.player.selectedAudioLanguage
+import com.mangoloads.player.ui.player.selectedTrackLanguage
 import com.mangoloads.player.ui.player.VerifiedTrackPreference
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
@@ -476,6 +477,156 @@ class GeneratedCaptionMenuAndroidTest {
                 settings.saveDefaultAudioLanguage(oldAppDefault)
             }
             SyntheticSafProvider.playbackFile = null
+            video.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 110_000)
+    fun subtitleLanguageInheritsWithoutOverridingOffOrSystemFallback() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val video = File(app.cacheDir, "owned-subtitle-language-$nonce.mp4")
+        instrument.context.assets.open("synthetic-video.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val tree = "owned-subtitle-series-$nonce"
+        val title = checkNotNull(PlaybackTitleScope.fromVerifiedMatch(tree, WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 1)), WatchMatchEvidence.USER_CONFIRMED,
+        )))
+        val settings = PlayerUiSettingsStore(app)
+        val type = StoredTrackType.SUBTITLES
+        val previousApp = settings.defaultTrackLanguage(type)
+        val french = checkNotNull(PreferredTrackLanguage.read("fr"))
+        val fLabel = "Owned French caption"
+        val eLabel = "Owned English caption"
+        fun shell(command: String): String =
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .use { it.readBytes().decodeToString().trim() }
+        val oldEnabled = shell("settings get secure accessibility_captioning_enabled")
+        val oldLocale = shell("settings get secure accessibility_captioning_locale")
+        fun restore(key: String, value: String) {
+            if (value == "null" || value.isBlank()) shell("settings delete secure $key")
+            else if (Regex("[A-Za-z0-9_-]+").matches(value)) shell("settings put secure $key $value")
+        }
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+        SyntheticSafProvider.subtitleContents = "1\n00:00:00,000 --> 00:00:08,000\nOwned subtitle language cue\n".encodeToByteArray()
+        fun track(label: String, language: String) = LocalPlaybackSubtitle(
+            "owned-$language", "owned-parent", label, "application/x-subrip",
+            "content://com.mangoloads.player.synthetic/subtitle", language = language,
+        )
+        val en = track(eLabel, "en")
+        val fr = track(fLabel, "fr")
+        fun edition(id: Long) = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            tree, "episode-$id", video.length(), video.lastModified(),
+        ))
+        fun mount(id: Long, withFrench: Boolean = true) {
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget(tree, "episode-$id", "content://com.mangoloads.player.synthetic/video",
+                                    "Owned subtitle language proof $id", playWhenReady = false, sessionId = id,
+                                    sidecarSubtitles = if (withFrench) listOf(en, fr) else listOf(en),
+                                    preferenceEdition = edition(id), preferenceTitle = title),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            await("Subtitle language proof $id") { text(it) == "Owned subtitle language proof $id" }
+        }
+        fun awaitPlayer(description: String, predicate: (androidx.media3.common.Player) -> Boolean) {
+            val stop = SystemClock.uptimeMillis() + 5_000
+            while (SystemClock.uptimeMillis() < stop) {
+                var found = false
+                instrument.runOnMainSync {
+                    val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    val player = generateSequence(captions) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.player
+                    found = player?.let(predicate) == true
+                }
+                if (found) return
+                SystemClock.sleep(50)
+            }
+            capture("e05-subtitle-language-failed.png")
+            fail(description)
+        }
+        val defaults = app.getString(com.mangoloads.player.R.string.player_subtitle_language_defaults)
+        val frenchLabel = java.util.Locale.FRENCH.getDisplayLanguage(java.util.Locale.getDefault())
+        val scope = app.getString(com.mangoloads.player.R.string.player_speed_scope_series)
+        val save = app.getString(com.mangoloads.player.R.string.player_audio_language_save, frenchLabel, scope)
+        val reset = app.getString(com.mangoloads.player.R.string.player_subtitle_language_reset, scope)
+        val updated = app.getString(com.mangoloads.player.R.string.player_framing_saved)
+        fun openDefaults() {
+            openSubtitles()
+            activate(await(defaults) { text(it) == defaults })
+        }
+        try {
+            shell("settings put secure accessibility_captioning_locale en_US")
+            shell("settings put secure accessibility_captioning_enabled 1")
+            assertTrue(app.getSystemService(android.view.accessibility.CaptioningManager::class.java)?.isEnabled == true)
+            assertTrue(runBlocking { settings.saveDefaultTrackLanguage(type, null) })
+            mount(1L)
+            awaitPlayer("System caption language active by default") {
+                it.trackSelectionParameters.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager &&
+                    selectedTrackLanguage(it, type)?.tag == "en"
+            }
+            openSubtitles()
+            activate(await(fLabel) { text(it)?.startsWith(fLabel) == true })
+            awaitPlayer("Manual French is selected") { selectedTrackLanguage(it, type) == french }
+            openDefaults()
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertEquals(french, settings.titleTrackLanguage(title, type))
+            assertNull(settings.defaultTrackLanguage(type))
+            capture("e05-subtitle-language-saved.png")
+
+            mount(2L)
+            awaitPlayer("Different verified episode selects its series language") {
+                selectedTrackLanguage(it, type) == french &&
+                    !it.trackSelectionParameters.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager
+            }
+            mount(3L, withFrench = false)
+            awaitPlayer("Missing preferred language leaves the Android caption fallback") {
+                it.trackSelectionParameters.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager &&
+                    selectedTrackLanguage(it, type)?.tag == "en"
+            }
+            assertTrue(runBlocking { settings.saveEditionTrackPreference(edition(4L), type, VerifiedTrackPreference.Off) })
+            mount(4L)
+            awaitPlayer("Explicit file Off remains stronger than a series language") {
+                C.TRACK_TYPE_TEXT in it.trackSelectionParameters.disabledTrackTypes && selectedTrackLanguage(it, type) == null
+            }
+
+            mount(5L)
+            awaitPlayer("Series language still applies to other revisions") { selectedTrackLanguage(it, type) == french }
+            openDefaults()
+            activate(await(reset) { text(it) == reset })
+            await(updated) { text(it) == updated }
+            awaitPlayer("Reset leaves current subtitle playback unchanged") { selectedTrackLanguage(it, type) == french }
+            capture("e05-subtitle-language-reset.png")
+            mount(6L)
+            awaitPlayer("Future episodes return to the system caption language") {
+                it.trackSelectionParameters.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager &&
+                    selectedTrackLanguage(it, type)?.tag == "en"
+            }
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            runBlocking {
+                settings.saveTitleTrackLanguage(title, type, null)
+                settings.saveDefaultTrackLanguage(type, previousApp)
+                settings.saveEditionTrackPreference(edition(4L), type, null)
+            }
+            restore("accessibility_captioning_locale", oldLocale)
+            restore("accessibility_captioning_enabled", oldEnabled)
+            SyntheticSafProvider.playbackFile = null
+            SyntheticSafProvider.subtitleContents = null
             video.delete()
         }
     }

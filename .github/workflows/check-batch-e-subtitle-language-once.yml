@@ -1,14 +1,14 @@
-name: One-time Batch E nullable audio language verification
+name: One-time Batch E subtitle language verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-audio-defaults-nullable-once.yml']
+    paths: ['.github/workflows/check-batch-e-subtitle-language-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cc9f652e18fd22bd1b820a47dab2231b7ab62d72' && github.event.head_commit.message == 'Guard untagged audio before Media3 language normalization' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '77186136413a63f6bb4293cfa4d988b2e336740a' && github.event.head_commit.message == 'Remember subtitle language without losing system fallback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify scoped native audio language through the actual player
+      - name: Verify subtitle language, file Off and system caption fallback
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#audioLanguageDefaultsApplyToOtherEpisodesAndResetProspectively'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#subtitleLanguageInheritsWithoutOverridingOffOrSystemFallback'

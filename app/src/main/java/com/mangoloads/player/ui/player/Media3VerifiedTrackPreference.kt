@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 
@@ -64,11 +65,48 @@ internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType,
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun selectedAudioLanguage(player: Player): PreferredTrackLanguage? {
-    val selected = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+internal fun selectedAudioLanguage(player: Player): PreferredTrackLanguage? =
+    selectedTrackLanguage(player, StoredTrackType.AUDIO)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun selectedTrackLanguage(player: Player, type: StoredTrackType): PreferredTrackLanguage? {
+    val selected = player.currentTracks.groups.filter { it.type == type.nativeType() }.flatMap { group ->
         (0 until group.length).filter { group.isTrackSupported(it) && group.isTrackSelected(it) }.map { index ->
             PreferredTrackLanguage.read(group.getTrackFormat(index).language?.let(Util::normalizeLanguageCode))
         }
     }
     return selected.distinct().singleOrNull()
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun applyPreferredSubtitleLanguage(
+    player: Player,
+    language: PreferredTrackLanguage?,
+    original: TrackSelectionParameters,
+    systemCaptionsEnabled: Boolean,
+) {
+    if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return
+    val wanted: String? = language?.tag?.let { Util.normalizeLanguageCode(it) }
+    val present = wanted != null && player.currentTracks.groups.any { group ->
+        group.type == C.TRACK_TYPE_TEXT && (0 until group.length).any { index ->
+            group.isTrackSupported(index) &&
+                matchesCaptionLanguage(wanted, group.getTrackFormat(index).language?.let(Util::normalizeLanguageCode))
+        }
+    }
+    val current = player.trackSelectionParameters
+    val next = current.buildUpon().apply {
+        if (!present && original.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager) {
+            // Even setPreferredTextLanguages() with an empty vararg turns this flag off.
+            setPreferredTextLanguageAndRoleFlagsToCaptioningManagerSettings()
+        } else {
+            setPreferredTextLanguages(*(listOfNotNull(wanted?.takeIf { present }) + original.preferredTextLanguages)
+                .distinct().toTypedArray())
+            val accessibilityRoles = if (present && systemCaptionsEnabled &&
+                original.usePreferredTextLanguagesAndRoleFlagsFromCaptioningManager
+            ) C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0
+            setPreferredTextRoleFlags(original.preferredTextRoleFlags or accessibilityRoles)
+        }
+        // Do not replace the per-file track identity, disabled (Off) state or local label ranking.
+    }.build()
+    if (next != current) player.trackSelectionParameters = next
 }

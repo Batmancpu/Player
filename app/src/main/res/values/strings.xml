@@ -266,5 +266,10 @@
     <string name="player_audio_language_current">Current audio language: %1$s</string>
     <string name="player_audio_language_save">Prefer %1$s for %2$s</string>
     <string name="player_audio_language_reset">Clear audio language for %1$s</string>
+    <string name="player_subtitle_language_defaults">Subtitle language defaults</string>
+    <string name="player_subtitle_language_fallback">Automatic</string>
+    <string name="player_subtitle_language_unavailable">No selected subtitle has a recognized language.</string>
+    <string name="player_subtitle_language_current">Current subtitle language: %1$s</string>
+    <string name="player_subtitle_language_reset">Clear subtitle language for %1$s</string>
 </resources>
 

@@ -138,28 +138,46 @@ internal class PlayerUiSettingsStore(context: Context) {
     private fun trackPreferenceKey(edition: WatchEditionIdentity, type: StoredTrackType): String =
         "$EDITION_TRACK_PREFIX${type.name}:${edition.cacheBindingToken()}"
 
-    fun defaultAudioLanguage(): PreferredTrackLanguage? = readAudioLanguage(AUDIO_LANGUAGE_DEFAULT_KEY)
+    fun defaultAudioLanguage(): PreferredTrackLanguage? = defaultTrackLanguage(StoredTrackType.AUDIO)
 
     fun titleAudioLanguage(title: PlaybackTitleScope): PreferredTrackLanguage? =
-        readAudioLanguage(TITLE_AUDIO_LANGUAGE_PREFIX + title.key)
+        titleTrackLanguage(title, StoredTrackType.AUDIO)
 
-    private fun readAudioLanguage(key: String): PreferredTrackLanguage? = try {
+    fun defaultTrackLanguage(type: StoredTrackType): PreferredTrackLanguage? =
+        readTrackLanguage(if (type == StoredTrackType.AUDIO) AUDIO_LANGUAGE_DEFAULT_KEY else SUBTITLE_LANGUAGE_DEFAULT_KEY)
+
+    fun titleTrackLanguage(title: PlaybackTitleScope, type: StoredTrackType): PreferredTrackLanguage? =
+        readTrackLanguage(titleLanguagePrefix(type) + title.key)
+
+    private fun titleLanguagePrefix(type: StoredTrackType): String =
+        if (type == StoredTrackType.AUDIO) TITLE_AUDIO_LANGUAGE_PREFIX else TITLE_SUBTITLE_LANGUAGE_PREFIX
+
+    private fun readTrackLanguage(key: String): PreferredTrackLanguage? = try {
         PreferredTrackLanguage.read(preferences.getString(key, null))
     } catch (_: ClassCastException) {
         null
     }
 
     suspend fun saveDefaultAudioLanguage(language: PreferredTrackLanguage?): Boolean =
-        saveAudioLanguage(AUDIO_LANGUAGE_DEFAULT_KEY, false, language)
+        saveDefaultTrackLanguage(StoredTrackType.AUDIO, language)
 
     suspend fun saveTitleAudioLanguage(title: PlaybackTitleScope, language: PreferredTrackLanguage?): Boolean =
-        saveAudioLanguage(TITLE_AUDIO_LANGUAGE_PREFIX + title.key, true, language)
+        saveTitleTrackLanguage(title, StoredTrackType.AUDIO, language)
 
-    private suspend fun saveAudioLanguage(key: String, scoped: Boolean, language: PreferredTrackLanguage?): Boolean =
+    suspend fun saveDefaultTrackLanguage(type: StoredTrackType, language: PreferredTrackLanguage?): Boolean =
+        saveTrackLanguage(
+            if (type == StoredTrackType.AUDIO) AUDIO_LANGUAGE_DEFAULT_KEY else SUBTITLE_LANGUAGE_DEFAULT_KEY,
+            null, language,
+        )
+
+    suspend fun saveTitleTrackLanguage(title: PlaybackTitleScope, type: StoredTrackType, language: PreferredTrackLanguage?): Boolean =
+        saveTrackLanguage(titleLanguagePrefix(type) + title.key, titleLanguagePrefix(type), language)
+
+    private suspend fun saveTrackLanguage(key: String, prefix: String?, language: PreferredTrackLanguage?): Boolean =
         withContext(Dispatchers.IO) {
             scopedPreferenceWrites.withLock {
-                if (scoped && language != null && !preferences.contains(key) &&
-                    preferences.all.keys.count { it.startsWith(TITLE_AUDIO_LANGUAGE_PREFIX) } >= MAX_TITLE_SETTING_ENTRIES
+                if (prefix != null && language != null && !preferences.contains(key) &&
+                    preferences.all.keys.count { it.startsWith(prefix) } >= MAX_TITLE_SETTING_ENTRIES
                 ) return@withLock false
                 val editor = preferences.edit()
                 if (language == null) editor.remove(key) else editor.putString(key, language.tag)
@@ -278,6 +296,8 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val TITLE_FRAMING_PREFIX = "title_framing_v1:"
         private const val AUDIO_LANGUAGE_DEFAULT_KEY = "audio_language_default_v1"
         private const val TITLE_AUDIO_LANGUAGE_PREFIX = "title_audio_language_v1:"
+        private const val SUBTITLE_LANGUAGE_DEFAULT_KEY = "subtitle_language_default_v1"
+        private const val TITLE_SUBTITLE_LANGUAGE_PREFIX = "title_subtitle_language_v1:"
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
         private val scopedPreferenceWrites = Mutex()

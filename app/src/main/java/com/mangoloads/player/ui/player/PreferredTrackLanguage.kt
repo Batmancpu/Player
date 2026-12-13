@@ -33,3 +33,7 @@ internal class PreferredTrackLanguage private constructor(val tag: String) {
 /** Preserve the original English preference and native default fallback when not matched. */
 internal fun preferredAudioLanguageOrder(language: PreferredTrackLanguage?): List<String> =
     listOfNotNull(language?.tag, "en").distinct()
+
+/** Media3 can fall back from a regional language tag to a supported track in the same language. */
+internal fun matchesCaptionLanguage(desired: String, available: String?): Boolean =
+    available != null && desired.substringBefore('-') == available.substringBefore('-')

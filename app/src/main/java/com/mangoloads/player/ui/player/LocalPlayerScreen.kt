@@ -250,6 +250,12 @@ internal fun LocalPlayerScreen(
     val verifiedTitle = target.preferenceTitle
     var appAudioLanguage by remember(uiSettings) { mutableStateOf(uiSettings.defaultAudioLanguage()) }
     var titleAudioLanguage by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titleAudioLanguage)) }
+    var appSubtitleLanguage by remember(uiSettings) {
+        mutableStateOf(uiSettings.defaultTrackLanguage(StoredTrackType.SUBTITLES))
+    }
+    var titleSubtitleLanguage by remember(verifiedTitle) {
+        mutableStateOf(verifiedTitle?.let { uiSettings.titleTrackLanguage(it, StoredTrackType.SUBTITLES) })
+    }
     var titleSpeed by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titlePlaybackSpeed)) }
     var appFraming by remember(uiSettings) { mutableStateOf(uiSettings.defaultPlaybackFraming()) }
     var titleFraming by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titlePlaybackFraming)) }
@@ -302,6 +308,18 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    val originalSubtitleSelection = remember(player) { player.trackSelectionParameters }
+    var appliedBroadSubtitleLanguage by remember(player) { mutableStateOf(false) }
+    LaunchedEffect(player, verifiedTitle, availableTracks) {
+        val language = titleSubtitleLanguage ?: appSubtitleLanguage
+        if (!sessionSubtitlesChosen && (language != null || appliedBroadSubtitleLanguage)) {
+            applyPreferredSubtitleLanguage(
+                player, language, originalSubtitleSelection,
+                context.getSystemService(android.view.accessibility.CaptioningManager::class.java)?.isEnabled == true,
+            )
+            appliedBroadSubtitleLanguage = language != null
+        }
+    }
     LaunchedEffect(player, edition, verifiedTitle) {
         val verifiedSpeed = editionSpeed ?: titleSpeed
         // The existing watch-revision query completes asynchronously; never override a user's
@@ -717,6 +735,7 @@ internal fun LocalPlayerScreen(
         menu = when (menu) {
             PlayerMenuPage.CAPTIONS -> PlayerMenuPage.SUBTITLES
             PlayerMenuPage.AUDIO_LANGUAGE -> PlayerMenuPage.AUDIO
+            PlayerMenuPage.SUBTITLE_LANGUAGE -> PlayerMenuPage.SUBTITLES
             PlayerMenuPage.FRAMING_DEFAULTS -> PlayerMenuPage.VIDEO
             PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO -> PlayerMenuPage.MORE
             else -> null
@@ -845,7 +864,7 @@ internal fun LocalPlayerScreen(
                                 // The track picker may occupy the entire caption landing area.
                                 // Hide only the view, never the selected track or current cue.
                                 val showCue = menu != PlayerMenuPage.SUBTITLES && menu != PlayerMenuPage.AUDIO &&
-                                    menu != PlayerMenuPage.AUDIO_LANGUAGE
+                                    menu != PlayerMenuPage.AUDIO_LANGUAGE && menu != PlayerMenuPage.SUBTITLE_LANGUAGE
                                 val desiredVisibility = if (showCue) android.view.View.VISIBLE else android.view.View.INVISIBLE
                                 if (visibility != desiredVisibility) visibility = desiredVisibility
                                 val customStyle = captionStyle != "System"
@@ -1116,6 +1135,7 @@ internal fun LocalPlayerScreen(
                                     PlayerMenuPage.FRAMING_DEFAULTS -> stringResource(R.string.player_framing_defaults)
                                     PlayerMenuPage.AUDIO -> audioTitle
                                     PlayerMenuPage.AUDIO_LANGUAGE -> stringResource(R.string.player_audio_language_defaults)
+                                    PlayerMenuPage.SUBTITLE_LANGUAGE -> stringResource(R.string.player_subtitle_language_defaults)
                                     PlayerMenuPage.SUBTITLES -> subtitleTitle
                                     PlayerMenuPage.CAPTIONS -> menuLabels
                                 }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
@@ -1376,13 +1396,17 @@ internal fun LocalPlayerScreen(
                                     }
 
                                 }
-                                PlayerMenuPage.AUDIO_LANGUAGE -> {
-                                    val language = remember(player, availableTracks) { selectedAudioLanguage(player) }
-                                    val englishFallback = stringResource(R.string.player_audio_language_fallback)
+                                PlayerMenuPage.AUDIO_LANGUAGE, PlayerMenuPage.SUBTITLE_LANGUAGE -> {
+                                    val audio = page == PlayerMenuPage.AUDIO_LANGUAGE
+                                    val type = if (audio) StoredTrackType.AUDIO else StoredTrackType.SUBTITLES
+                                    val language = remember(player, type, availableTracks) { selectedTrackLanguage(player, type) }
+                                    val global = if (audio) appAudioLanguage else appSubtitleLanguage
+                                    val grouped = if (audio) titleAudioLanguage else titleSubtitleLanguage
+                                    val fallback = stringResource(if (audio) R.string.player_audio_language_fallback else R.string.player_subtitle_language_fallback)
                                     fun saveLanguage(write: suspend () -> Boolean, onSaved: () -> Unit) {
                                         if (trackPreferenceSaving) return
                                         // Writing a preference changes later playback, not the currently audible track.
-                                        sessionAudioChosen = true
+                                        if (audio) sessionAudioChosen = true else sessionSubtitlesChosen = true
                                         trackPreferenceSaving = true
                                         trackPreferenceNotice = null
                                         scope.launch {
@@ -1397,24 +1421,32 @@ internal fun LocalPlayerScreen(
                                         }
                                     }
                                     Text(
-                                        if (language == null) stringResource(R.string.player_audio_language_unavailable)
-                                        else stringResource(R.string.player_audio_language_current, language.displayName()),
+                                        if (language == null) stringResource(if (audio) R.string.player_audio_language_unavailable else R.string.player_subtitle_language_unavailable)
+                                        else stringResource(if (audio) R.string.player_audio_language_current else R.string.player_subtitle_language_current, language.displayName()),
                                         Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
-                                    AudioLanguageScopeActions(
+                                    TrackLanguageScopeActions(
                                         stringResource(R.string.player_framing_scope_app),
-                                        appAudioLanguage?.displayName() ?: englishFallback,
-                                        language, appAudioLanguage, trackPreferenceSaving,
-                                        onSave = { saveLanguage({ uiSettings.saveDefaultAudioLanguage(language) }, { appAudioLanguage = language }) },
-                                        onReset = { saveLanguage({ uiSettings.saveDefaultAudioLanguage(null) }, { appAudioLanguage = null }) },
+                                        global?.displayName() ?: fallback,
+                                        language, global, trackPreferenceSaving, audio,
+                                        onSave = { saveLanguage({ uiSettings.saveDefaultTrackLanguage(type, language) }, {
+                                            if (audio) appAudioLanguage = language else appSubtitleLanguage = language
+                                        }) },
+                                        onReset = { saveLanguage({ uiSettings.saveDefaultTrackLanguage(type, null) }, {
+                                            if (audio) appAudioLanguage = null else appSubtitleLanguage = null
+                                        }) },
                                     )
-                                    if (verifiedTitle != null) AudioLanguageScopeActions(
+                                    if (verifiedTitle != null) TrackLanguageScopeActions(
                                         stringResource(if (verifiedTitle.isSeries) R.string.player_speed_scope_series else R.string.player_speed_scope_movie),
-                                        titleAudioLanguage?.displayName() ?: stringResource(R.string.player_framing_inherits),
-                                        language, titleAudioLanguage, trackPreferenceSaving,
-                                        onSave = { saveLanguage({ uiSettings.saveTitleAudioLanguage(verifiedTitle, language) }, { titleAudioLanguage = language }) },
-                                        onReset = { saveLanguage({ uiSettings.saveTitleAudioLanguage(verifiedTitle, null) }, { titleAudioLanguage = null }) },
+                                        grouped?.displayName() ?: stringResource(R.string.player_framing_inherits),
+                                        language, grouped, trackPreferenceSaving, audio,
+                                        onSave = { saveLanguage({ uiSettings.saveTitleTrackLanguage(verifiedTitle, type, language) }, {
+                                            if (audio) titleAudioLanguage = language else titleSubtitleLanguage = language
+                                        }) },
+                                        onReset = { saveLanguage({ uiSettings.saveTitleTrackLanguage(verifiedTitle, type, null) }, {
+                                            if (audio) titleAudioLanguage = null else titleSubtitleLanguage = null
+                                        }) },
                                     )
                                     trackPreferenceNotice?.let { notice ->
                                         Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1439,9 +1471,10 @@ internal fun LocalPlayerScreen(
                                     inline = true,
                                     hasAdditionalSubtitleChoices = attachedGenerated.isEmpty() && offeredGenerated.isNotEmpty(),
                                     trackPreferenceActions = {
-                                        if (page == PlayerMenuPage.AUDIO) DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.player_audio_language_defaults)) },
-                                            onClick = { menu = PlayerMenuPage.AUDIO_LANGUAGE },
+                                        val audio = page == PlayerMenuPage.AUDIO
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(if (audio) R.string.player_audio_language_defaults else R.string.player_subtitle_language_defaults)) },
+                                            onClick = { menu = if (audio) PlayerMenuPage.AUDIO_LANGUAGE else PlayerMenuPage.SUBTITLE_LANGUAGE },
                                         )
                                         if (edition != null) {
                                             val type = if (page == PlayerMenuPage.AUDIO) StoredTrackType.AUDIO else StoredTrackType.SUBTITLES
@@ -1909,18 +1942,19 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, CAPTIONS, VIDEO, FRAMING_DEFAULTS, SPEED }
+private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, VIDEO, FRAMING_DEFAULTS, SPEED }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())
 
 @Composable
-private fun AudioLanguageScopeActions(
+private fun TrackLanguageScopeActions(
     scopeLabel: String,
     savedLabel: String,
     current: PreferredTrackLanguage?,
     saved: PreferredTrackLanguage?,
     saving: Boolean,
+    audio: Boolean,
     onSave: () -> Unit,
     onReset: () -> Unit,
 ) {
@@ -1934,7 +1968,7 @@ private fun AudioLanguageScopeActions(
         enabled = !saving, onClick = onSave,
     )
     if (saved != null) DropdownMenuItem(
-        text = { Text(stringResource(R.string.player_audio_language_reset, scopeLabel)) },
+        text = { Text(stringResource(if (audio) R.string.player_audio_language_reset else R.string.player_subtitle_language_reset, scopeLabel)) },
         enabled = !saving, onClick = onReset,
     )
 }
