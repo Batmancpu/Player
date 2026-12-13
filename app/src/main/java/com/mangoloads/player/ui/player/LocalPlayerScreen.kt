@@ -211,7 +211,6 @@ internal fun LocalPlayerScreen(
     val controlPatches = livePatches.takeIf { useLiveGlass }
     val liveGlassActive by rememberUpdatedState(useLiveGlass)
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
-    var resizeMode by remember(target.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
     var captionStyle by remember(target.uri) { mutableStateOf(uiSettings.captionStyle()) }
     var captionTextSize by remember(target.uri) { mutableFloatStateOf(uiSettings.captionTextSize()) }
@@ -250,6 +249,23 @@ internal fun LocalPlayerScreen(
     var editionSpeed by remember(edition) { mutableStateOf(edition?.let(uiSettings::editionPlaybackSpeed)) }
     val verifiedTitle = target.preferenceTitle
     var titleSpeed by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titlePlaybackSpeed)) }
+    var appFraming by remember(uiSettings) { mutableStateOf(uiSettings.defaultPlaybackFraming()) }
+    var titleFraming by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titlePlaybackFraming)) }
+    var editionFraming by remember(edition) { mutableStateOf(edition?.let(uiSettings::editionPlaybackFraming)) }
+    var framing by remember(target.uri, target.sessionId) {
+        mutableStateOf(editionFraming ?: titleFraming ?: appFraming)
+    }
+    var userChoseFraming by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var framingSaving by remember { mutableStateOf(false) }
+    var framingNotice by remember(menu) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(target.uri, target.sessionId, edition, verifiedTitle) {
+        if (!userChoseFraming) framing = editionFraming ?: titleFraming ?: appFraming
+    }
+    val resizeMode = when (framing) {
+        PlaybackFraming.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        PlaybackFraming.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        PlaybackFraming.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+    }
     var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionAudioChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionSubtitlesChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
@@ -684,6 +700,7 @@ internal fun LocalPlayerScreen(
     fun backInMenu() {
         menu = when (menu) {
             PlayerMenuPage.CAPTIONS -> PlayerMenuPage.SUBTITLES
+            PlayerMenuPage.FRAMING_DEFAULTS -> PlayerMenuPage.VIDEO
             PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO -> PlayerMenuPage.MORE
             else -> null
         }
@@ -1078,6 +1095,7 @@ internal fun LocalPlayerScreen(
                                     PlayerMenuPage.MORE -> "Playback options"
                                     PlayerMenuPage.SPEED -> "Speed"
                                     PlayerMenuPage.VIDEO -> "Video"
+                                    PlayerMenuPage.FRAMING_DEFAULTS -> stringResource(R.string.player_framing_defaults)
                                     PlayerMenuPage.AUDIO -> audioTitle
                                     PlayerMenuPage.SUBTITLES -> subtitleTitle
                                     PlayerMenuPage.CAPTIONS -> menuLabels
@@ -1139,16 +1157,73 @@ internal fun LocalPlayerScreen(
                                 PlayerMenuPage.VIDEO -> {
                                     Text(videoDiagnostic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
-                                    for ((label, mode) in listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
-                                        "Crop to fill" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                                        "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL)) {
-                                        DropdownMenuItem(text = { Text(if (mode == resizeMode) "✓  $label" else label) },
-                                            onClick = { resizeMode = mode; menu = null; chromeInteractionEpoch++ })
+                                    for (mode in PlaybackFraming.entries) {
+                                        val label = stringResource(mode.labelRes())
+                                        val chosen = framing == mode
+                                        DropdownMenuItem(
+                                            text = { Text(if (chosen) "✓  $label" else label) },
+                                            modifier = Modifier.semantics { selected = chosen },
+                                            onClick = {
+                                                userChoseFraming = true
+                                                framing = mode
+                                                menu = null
+                                                chromeInteractionEpoch++
+                                            },
+                                        )
                                     }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_framing_defaults)) },
+                                        onClick = { menu = PlayerMenuPage.FRAMING_DEFAULTS },
+                                    )
                                     DropdownMenuItem(text = {
                                         Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
                                     }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
                                     if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
+                                }
+                                PlayerMenuPage.FRAMING_DEFAULTS -> {
+                                    Text(
+                                        stringResource(R.string.player_framing_current, stringResource(framing.labelRes())),
+                                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    fun saveFraming(write: suspend () -> Boolean, onSaved: () -> Unit) {
+                                        if (framingSaving) return
+                                        userChoseFraming = true
+                                        framingSaving = true
+                                        framingNotice = null
+                                        scope.launch {
+                                            try {
+                                                val saved = write()
+                                                if (saved) onSaved()
+                                                framingNotice = if (saved) R.string.player_framing_saved else R.string.player_framing_failed
+                                            } finally {
+                                                framingSaving = false
+                                            }
+                                        }
+                                    }
+                                    val current = framing
+                                    FramingScopeActions(
+                                        stringResource(R.string.player_framing_scope_app), appFraming, current, framingSaving,
+                                        canReset = appFraming != PlaybackFraming.FIT,
+                                        onSave = { saveFraming({ uiSettings.saveDefaultPlaybackFraming(current) }, { appFraming = current }) },
+                                        onReset = { saveFraming({ uiSettings.saveDefaultPlaybackFraming(null) }, { appFraming = PlaybackFraming.FIT }) },
+                                    )
+                                    if (verifiedTitle != null) FramingScopeActions(
+                                        stringResource(if (verifiedTitle.isSeries) R.string.player_speed_scope_series else R.string.player_speed_scope_movie),
+                                        titleFraming, current, framingSaving, canReset = titleFraming != null,
+                                        onSave = { saveFraming({ uiSettings.saveTitlePlaybackFraming(verifiedTitle, current) }, { titleFraming = current }) },
+                                        onReset = { saveFraming({ uiSettings.saveTitlePlaybackFraming(verifiedTitle, null) }, { titleFraming = null }) },
+                                    )
+                                    if (edition != null) FramingScopeActions(
+                                        stringResource(R.string.player_framing_scope_file), editionFraming, current,
+                                        framingSaving, canReset = editionFraming != null,
+                                        onSave = { saveFraming({ uiSettings.saveEditionPlaybackFraming(edition, current) }, { editionFraming = current }) },
+                                        onReset = { saveFraming({ uiSettings.saveEditionPlaybackFraming(edition, null) }, { editionFraming = null }) },
+                                    )
+                                    framingNotice?.let { notice ->
+                                        Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                                 PlayerMenuPage.SPEED -> {
                                     fun saveSpeed(
@@ -1766,7 +1841,40 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, SUBTITLES, CAPTIONS, VIDEO, SPEED }
+private enum class PlayerMenuPage { MORE, AUDIO, SUBTITLES, CAPTIONS, VIDEO, FRAMING_DEFAULTS, SPEED }
+
+private fun PlaybackFraming.labelRes(): Int = when (this) {
+    PlaybackFraming.FIT -> R.string.player_resize_fit
+    PlaybackFraming.CROP -> R.string.player_framing_crop
+    PlaybackFraming.STRETCH -> R.string.player_framing_stretch
+}
+
+@Composable
+private fun FramingScopeActions(
+    scopeLabel: String,
+    saved: PlaybackFraming?,
+    current: PlaybackFraming,
+    saving: Boolean,
+    canReset: Boolean,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+) {
+    val savedLabel = if (saved == null) stringResource(R.string.player_framing_inherits)
+        else stringResource(saved.labelRes())
+    Text(
+        stringResource(R.string.player_framing_scope_value, scopeLabel, savedLabel),
+        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (saved != current) DropdownMenuItem(
+        text = { Text(stringResource(R.string.player_framing_save, scopeLabel)) },
+        enabled = !saving, onClick = onSave,
+    )
+    if (canReset) DropdownMenuItem(
+        text = { Text(stringResource(R.string.player_framing_reset, scopeLabel)) },
+        enabled = !saving, onClick = onReset,
+    )
+}
 
 private const val PLAYER_CHROME_AUTO_HIDE_MS = 3_000L
 

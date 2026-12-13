@@ -690,6 +690,126 @@ class LocalPlaybackAndroidTest {
     fun verifiedSeriesSpeedAppliesAcrossEpisodesUntilExplicitlyReset() =
         verifySpeedDefaults(includeEdition = false, includeGroup = true)
 
+    @Test(timeout = 115_000)
+    fun verifiedFileFramingOverridesSeriesAndResetOnlyAffectsFuturePlays() {
+        val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val prefs = context.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME, Context.MODE_PRIVATE,
+        )
+        uiPreferencesSnapshot = SharedPreferencesSnapshot(prefs)
+        val fixture = File.createTempFile("owned-framing-", ".mp4", context.cacheDir)
+        instrumentation.context.assets.open("resume-sdr-proof.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-framing", fixture.name, fixture.length(), fixture.lastModified(),
+        ))
+        val changed = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-framing", fixture.name, fixture.length(), fixture.lastModified() + 1,
+        ))
+        val group = checkNotNull(PlaybackTitleScope.fromVerifiedMatch("owned-framing", WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 1)), WatchMatchEvidence.USER_CONFIRMED,
+        )))
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ) as PreviewTestActivity
+        fun mount(id: Int, file: WatchEditionIdentity?, scope: PlaybackTitleScope?) {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget("owned-framing", fixture.name,
+                                    "content://com.mangoloads.player.synthetic/video",
+                                    "Owned framing proof $id", playWhenReady = false, sessionId = id.toLong(),
+                                    preferenceEdition = file, preferenceTitle = scope),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            assertTrue(awaitText("Owned framing proof $id", true))
+        }
+        fun assertNativeMode(expected: Int) {
+            var actual: Int? = null
+            val deadline = SystemClock.uptimeMillis() + 4_000L
+            do {
+                instrumentation.runOnMainSync {
+                    val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    actual = generateSequence(captions) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.resizeMode
+                }
+                if (actual == expected) return
+                SystemClock.sleep(50)
+            } while (SystemClock.uptimeMillis() < deadline)
+            assertEquals("Existing PlayerView receives the selected framing without changing the media", expected, actual)
+        }
+        fun click(label: String) {
+            val root = checkNotNull(automation.rootInActiveWindow)
+            val rootBounds = android.graphics.Rect().also(root::getBoundsInScreen)
+            var node: AccessibilityNodeInfo? = awaitNode {
+                it.isVisibleToUser && (it.contentDescription?.toString() == label || it.text?.toString() == label)
+            }
+            while (node != null) {
+                val candidate = node
+                if (android.graphics.Rect().also(candidate::getBoundsInScreen) == rootBounds) break
+                if (candidate.isClickable && candidate.isVisibleToUser && candidate.isEnabled &&
+                    candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                node = candidate.parent
+            }
+            captureSyntheticScreenshot("e05-framing-unreachable")
+            error("Unable to activate $label")
+        }
+        fun openVideo() { click("Playback options"); click("Video") }
+        val defaults = context.getString(com.mangoloads.player.R.string.player_framing_defaults)
+        val scopeLabel = context.getString(com.mangoloads.player.R.string.player_framing_scope_file)
+        val save = context.getString(com.mangoloads.player.R.string.player_framing_save, scopeLabel)
+        val reset = context.getString(com.mangoloads.player.R.string.player_framing_reset, scopeLabel)
+        val updated = context.getString(com.mangoloads.player.R.string.player_framing_saved)
+        try {
+            assertTrue(runBlocking { store.saveDefaultPlaybackFraming(PlaybackFraming.CROP) })
+            assertTrue(runBlocking { store.saveTitlePlaybackFraming(group, PlaybackFraming.STRETCH) })
+            mount(1, edition, group)
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL)
+            openVideo()
+            click(context.getString(com.mangoloads.player.R.string.player_resize_fit))
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            assertNull("Adjusting framing is session-only until explicitly saved", store.editionPlaybackFraming(edition))
+            openVideo()
+            click(defaults)
+            click(save)
+            assertTrue(awaitText(updated, true))
+            assertEquals(PlaybackFraming.FIT, store.editionPlaybackFraming(edition))
+            assertEquals(PlaybackFraming.STRETCH, store.titlePlaybackFraming(group))
+            assertEquals(PlaybackFraming.CROP, store.defaultPlaybackFraming())
+            captureSyntheticScreenshot("e05-framing-saved-file")
+
+            mount(2, changed, group)
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL)
+            mount(3, edition, group)
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            openVideo()
+            click(defaults)
+            click(reset)
+            assertTrue(awaitText(updated, true))
+            assertNull(store.editionPlaybackFraming(edition))
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            captureSyntheticScreenshot("e05-framing-reset-file")
+            mount(4, edition, group)
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL)
+            mount(5, changed, null)
+            assertNativeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
+        } finally {
+            instrumentation.runOnMainSync { activity.setContent {}; activity.finish() }
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     private fun verifySpeedDefaults(includeEdition: Boolean, includeGroup: Boolean = false) {
         val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
         val prefs = context.getSharedPreferences(

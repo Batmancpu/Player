@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.glass
 import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
+import com.mangoloads.player.ui.player.PlaybackFraming
 import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.StoredTrackType
 import com.mangoloads.player.ui.player.VerifiedTrackPreference
@@ -93,15 +94,15 @@ internal class PlayerUiSettingsStore(context: Context) {
 
     /** A scoped 1× is a real override. Only an explicit reset inherits the broader setting. */
     suspend fun saveEditionPlaybackSpeed(edition: WatchEditionIdentity, speed: Float?): Boolean =
-        saveScopedSpeed(editionSpeedKey(edition), EDITION_SPEED_PREFIX, MAX_EDITION_SPEEDS, speed)
+        saveScopedSpeed(editionSpeedKey(edition), EDITION_SPEED_PREFIX, MAX_EDITION_SETTING_ENTRIES, speed)
 
     suspend fun saveTitlePlaybackSpeed(title: PlaybackTitleScope, speed: Float?): Boolean =
-        saveScopedSpeed(TITLE_SPEED_PREFIX + title.key, TITLE_SPEED_PREFIX, MAX_TITLE_SPEEDS, speed)
+        saveScopedSpeed(TITLE_SPEED_PREFIX + title.key, TITLE_SPEED_PREFIX, MAX_TITLE_SETTING_ENTRIES, speed)
 
     private suspend fun saveScopedSpeed(key: String, prefix: String, cap: Int, speed: Float?): Boolean =
         withContext(Dispatchers.IO) {
             if (speed != null && !PlaybackSpeedDefaults.isSupported(speed)) return@withContext false
-            scopedSpeedWrites.withLock {
+            scopedPreferenceWrites.withLock {
                 if (speed != null && !preferences.contains(key) &&
                     preferences.all.keys.count { it.startsWith(prefix) } >= cap
                 ) return@withLock false
@@ -122,7 +123,7 @@ internal class PlayerUiSettingsStore(context: Context) {
         edition: WatchEditionIdentity, type: StoredTrackType, choice: VerifiedTrackPreference?,
     ): Boolean = withContext(Dispatchers.IO) {
         if (choice == VerifiedTrackPreference.Off && type != StoredTrackType.SUBTITLES) return@withContext false
-        scopedSpeedWrites.withLock {
+        scopedPreferenceWrites.withLock {
             val key = trackPreferenceKey(edition, type)
             if (choice != null && !preferences.contains(key) &&
                 preferences.all.keys.count { it.startsWith(EDITION_TRACK_PREFIX) } >= MAX_EDITION_TRACKS
@@ -135,6 +136,42 @@ internal class PlayerUiSettingsStore(context: Context) {
 
     private fun trackPreferenceKey(edition: WatchEditionIdentity, type: StoredTrackType): String =
         "$EDITION_TRACK_PREFIX${type.name}:${edition.cacheBindingToken()}"
+
+    fun defaultPlaybackFraming(): PlaybackFraming =
+        readPlaybackFraming(FRAMING_DEFAULT_KEY) ?: PlaybackFraming.FIT
+
+    fun editionPlaybackFraming(edition: WatchEditionIdentity): PlaybackFraming? =
+        readPlaybackFraming(EDITION_FRAMING_PREFIX + edition.cacheBindingToken())
+
+    fun titlePlaybackFraming(title: PlaybackTitleScope): PlaybackFraming? =
+        readPlaybackFraming(TITLE_FRAMING_PREFIX + title.key)
+
+    private fun readPlaybackFraming(key: String): PlaybackFraming? = try {
+        PlaybackFraming.read(preferences.getString(key, null))
+    } catch (_: ClassCastException) {
+        null
+    }
+
+    suspend fun saveDefaultPlaybackFraming(choice: PlaybackFraming?): Boolean =
+        savePlaybackFraming(FRAMING_DEFAULT_KEY, null, 1, choice)
+
+    suspend fun saveEditionPlaybackFraming(edition: WatchEditionIdentity, choice: PlaybackFraming?): Boolean =
+        savePlaybackFraming(EDITION_FRAMING_PREFIX + edition.cacheBindingToken(), EDITION_FRAMING_PREFIX, MAX_EDITION_SETTING_ENTRIES, choice)
+
+    suspend fun saveTitlePlaybackFraming(title: PlaybackTitleScope, choice: PlaybackFraming?): Boolean =
+        savePlaybackFraming(TITLE_FRAMING_PREFIX + title.key, TITLE_FRAMING_PREFIX, MAX_TITLE_SETTING_ENTRIES, choice)
+
+    private suspend fun savePlaybackFraming(key: String, prefix: String?, cap: Int, choice: PlaybackFraming?): Boolean =
+        withContext(Dispatchers.IO) {
+            scopedPreferenceWrites.withLock {
+                if (prefix != null && choice != null && !preferences.contains(key) &&
+                    preferences.all.keys.count { it.startsWith(prefix) } >= cap
+                ) return@withLock false
+                val editor = preferences.edit()
+                if (choice == null) editor.remove(key) else editor.putString(key, choice.storageKey)
+                editor.commit()
+            }
+        }
 
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
         .coerceIn(MIN_CAPTION_TEXT_SIZE, MAX_CAPTION_TEXT_SIZE)
@@ -203,12 +240,15 @@ internal class PlayerUiSettingsStore(context: Context) {
         const val PREFERENCES_NAME = "player_interface_settings"
         const val PLAYBACK_SPEED_DEFAULT_KEY = "playback_speed_default_v1"
         private const val EDITION_SPEED_PREFIX = "edition_speed_v1:"
-        private const val MAX_EDITION_SPEEDS = 512
+        private const val MAX_EDITION_SETTING_ENTRIES = 512
         private const val TITLE_SPEED_PREFIX = "title_speed_v1:"
-        private const val MAX_TITLE_SPEEDS = 256
+        private const val MAX_TITLE_SETTING_ENTRIES = 256
+        private const val FRAMING_DEFAULT_KEY = "playback_framing_default_v1"
+        private const val EDITION_FRAMING_PREFIX = "edition_framing_v1:"
+        private const val TITLE_FRAMING_PREFIX = "title_framing_v1:"
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
-        private val scopedSpeedWrites = Mutex()
+        private val scopedPreferenceWrites = Mutex()
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"
         const val CAPTION_BOTTOM_PADDING_KEY = "caption_bottom_padding"

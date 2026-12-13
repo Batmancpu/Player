@@ -248,5 +248,17 @@
     <string name="player_track_preference_applies_next">Updated for future plays of this file.</string>
     <string name="player_track_preference_ambiguous">This track cannot be identified reliably.</string>
     <string name="player_track_preference_failed">Could not save the track preference.</string>
+    <string name="player_framing_defaults">Framing defaults</string>
+    <string name="player_framing_crop">Crop to fill</string>
+    <string name="player_framing_stretch">Stretch</string>
+    <string name="player_framing_current">Current framing: %1$s</string>
+    <string name="player_framing_scope_app">the app</string>
+    <string name="player_framing_scope_file">this file</string>
+    <string name="player_framing_inherits">Inherits default</string>
+    <string name="player_framing_scope_value">Default for %1$s: %2$s</string>
+    <string name="player_framing_save">Save current framing for %1$s</string>
+    <string name="player_framing_reset">Reset framing for %1$s</string>
+    <string name="player_framing_saved">Updated for future plays.</string>
+    <string name="player_framing_failed">Could not save framing.</string>
 </resources>
 
