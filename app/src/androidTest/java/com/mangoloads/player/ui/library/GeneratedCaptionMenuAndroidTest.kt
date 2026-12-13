@@ -824,7 +824,7 @@ class GeneratedCaptionMenuAndroidTest {
             activate(await(policy) { text(it) == policy })
         }
         fun expectChoice(label: String) = await("Decoder recovery choice: $label") {
-            text(it) == "✓  $label" && selected(it)
+            it.contentDescription?.toString() == label && selected(it)
         }
         try {
             assertTrue(runBlocking { settings.saveDefaultDecoderRecovery(null) })

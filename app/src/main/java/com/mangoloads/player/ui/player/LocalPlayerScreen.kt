@@ -1306,10 +1306,10 @@ internal fun LocalPlayerScreen(
                                     val choice = sessionDecoderRecovery ?: storedDecoderRecovery
                                     Text(stringResource(R.string.player_decoder_recovery_help), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         style = MaterialTheme.typography.bodySmall)
-                                    for (option in PlaybackDecoderRecovery.entries) DropdownMenuItem(
-                                        text = { Text((if (choice == option) "✓  " else "") + stringResource(option.labelRes())) },
-                                        modifier = Modifier.semantics { selected = choice == option },
-                                        onClick = { sessionDecoderRecovery = option },
+                                    for (option in PlaybackDecoderRecovery.entries) TrackOptionRow(
+                                        label = stringResource(option.labelRes()),
+                                        selected = choice == option,
+                                        onActivate = { sessionDecoderRecovery = option },
                                     )
                                     fun savePolicy(write: suspend () -> Boolean, committed: () -> Unit) {
                                         if (decoderRecoverySaving) return

@@ -1,14 +1,14 @@
-name: One-time Batch E decoder recovery verification
+name: One-time Batch E accessible decoder recovery verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-decoder-recovery-once.yml']
+    paths: ['.github/workflows/check-batch-e-decoder-radio-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c210837ef26c11826bd60ac24490bc948be436d7' && github.event.head_commit.message == 'Scope opt-in decoder recovery without changing normal playback' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8f3dba6c9fdc8fdf720477fd72081de8ee1f0414' && github.event.head_commit.message == 'Expose accessible radio choices for decoder recovery' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify decoder recovery scope without interrupting healthy playback
+      - name: Verify accessible recovery policy without restarting playback
         shell: bash
         run: |
           set -euo pipefail

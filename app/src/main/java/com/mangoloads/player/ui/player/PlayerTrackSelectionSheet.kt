@@ -163,7 +163,7 @@ internal fun PlayerTrackSelectionSheet(
 }
 
 @Composable
-private fun TrackOptionRow(label: String, selected: Boolean, onActivate: () -> Unit) {
+internal fun TrackOptionRow(label: String, selected: Boolean, onActivate: () -> Unit) {
     val state = stringResource(if (selected) R.string.nav_item_selected else R.string.nav_item_not_selected)
     Row(
         Modifier.fillMaxWidth()
