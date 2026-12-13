@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified owner-confirmed exact episode groups, chosen originals, separate resumes and unlink. Add independent touch/accessibility seek distances through Playback options. Exact native proof pending, no APK.
+
 - 2026-12-13: Native capture showed Group visible but the test also demanded a raw test ID. Verify the real spoken action and give filenames their width by moving Version controls beneath the row. Retest pending; no APK.
 
 - 2026-12-13: E07 Android reached Information after full-page scrolling passed the first Group control. Use bounded reversible touches and stable accessible control selectors, preserving all assertions. Native retest pending; no APK.

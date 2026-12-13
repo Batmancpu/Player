@@ -4,6 +4,8 @@ import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.ui.player.PlaybackFraming
+import com.mangoloads.player.ui.player.DoubleTapSeekDirection
+import com.mangoloads.player.ui.player.DoubleTapSeekSteps
 import com.mangoloads.player.ui.player.PlaybackDecoderRecovery
 import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.PreferredTrackLanguage
@@ -71,6 +73,24 @@ internal class PlayerUiSettingsStore(context: Context) {
     fun removeAppearance(name: String) {
         preferences.edit().remove(PRESET_PREFIX + name).apply()
     }
+
+    fun doubleTapSeekSteps(): DoubleTapSeekSteps {
+        fun read(field: String): Int? = try {
+            preferences.getInt(field, DoubleTapSeekSteps.FACTORY_SECONDS)
+        } catch (_: ClassCastException) {
+            null
+        }
+        return DoubleTapSeekSteps(read("double_tap_seek_back_v1"), read("double_tap_seek_forward_v1"))
+    }
+
+    suspend fun saveDoubleTapSeekStep(direction: DoubleTapSeekDirection, seconds: Int): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!DoubleTapSeekSteps.isSupported(seconds)) return@withContext false
+            val key = if (direction == DoubleTapSeekDirection.BACK) "double_tap_seek_back_v1" else "double_tap_seek_forward_v1"
+            val edit = preferences.edit()
+            if (seconds == DoubleTapSeekSteps.FACTORY_SECONDS) edit.remove(key) else edit.putInt(key, seconds)
+            edit.commit()
+        }
 
     fun defaultPlaybackSpeed(): Float = try {
         PlaybackSpeedDefaults.read(preferences.getFloat(PLAYBACK_SPEED_DEFAULT_KEY, PlaybackSpeedDefaults.FACTORY))

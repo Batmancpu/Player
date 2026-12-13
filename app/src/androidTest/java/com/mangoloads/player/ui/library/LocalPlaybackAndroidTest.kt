@@ -1016,6 +1016,149 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 95_000)
+    fun configuredDoubleTapAndAccessibilityUseTheSameExactSignedSeekSteps() {
+        val prefs = context.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME, Context.MODE_PRIVATE,
+        )
+        uiPreferencesSnapshot = SharedPreferencesSnapshot(prefs)
+        uiPreferencesSnapshot?.clearForTest()
+        val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val fixture = File.createTempFile("owned-double-tap-", ".mp4", context.cacheDir)
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { input.copyTo(it) }
+        }
+        val oldLength = fixture.length()
+        val oldModified = fixture.lastModified()
+        val originalDigest = java.security.MessageDigest.getInstance("SHA-256").digest(fixture.readBytes())
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ) as PreviewTestActivity
+        fun native(): Player? {
+            val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+            return generateSequence(captions) { it.parent as? android.view.View }
+                .filterIsInstance<PlayerView>().firstOrNull()?.player
+        }
+        fun position(): Long {
+            var value = -1L
+            instrumentation.runOnMainSync { value = native()?.currentPosition ?: -1L }
+            return value
+        }
+        fun awaitPosition(expected: Long, tolerance: Long = 750L) {
+            val until = SystemClock.uptimeMillis() + 8_000
+            while (SystemClock.uptimeMillis() < until && kotlin.math.abs(position() - expected) > tolerance)
+                SystemClock.sleep(80)
+            assertEquals("Exact local native seek position", expected.toDouble(), position().toDouble(), tolerance.toDouble())
+        }
+        fun activate(label: String) {
+            val root = checkNotNull(automation.rootInActiveWindow)
+            val bounds = android.graphics.Rect().also(root::getBoundsInScreen)
+            val node = awaitNode {
+                it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label)
+            }
+            for (parent in generateSequence(node) { it.parent }.take(5)) {
+                val parentBounds = android.graphics.Rect().also(parent::getBoundsInScreen)
+                if (parentBounds == bounds) break
+                if (parent.isClickable && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            }
+            error("The fixture option '$label' has no screen action")
+        }
+        fun injectVideoDoubleTap(right: Boolean) {
+            val root = checkNotNull(automation.rootInActiveWindow)
+            val area = android.graphics.Rect().also(root::getBoundsInScreen)
+            val x = area.left + area.width() * if (right) .75f else .25f
+            // Above the center transport cluster, below the top toolbar.
+            val y = area.top + area.height() * .32f
+            repeat(2) { tap ->
+                val down = SystemClock.uptimeMillis()
+                for (action in intArrayOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                    val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    try {
+                        assertTrue("Owned test video receives a real touch gesture", automation.injectInputEvent(event, true))
+                    } finally { event.recycle() }
+                }
+                if (tap == 0) SystemClock.sleep(105)
+            }
+        }
+        fun accessibleSeek(label: String) {
+            val surface = awaitNode { node ->
+                node.isVisibleToUser && node.actionList.any { it.label?.toString() == label }
+            }
+            val action = surface.actionList.single { it.label?.toString() == label }
+            assertTrue("The exact configured seek action is accessible", surface.performAction(action.id))
+        }
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget("owned-synthetic-seek", fixture.name,
+                                "content://com.mangoloads.player.synthetic/video", "Owned seek sample",
+                                positionMs = 9_000L, playWhenReady = false),
+                            activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                            isFullScreen = false, onToggleFullScreen = {},
+                        )
+                    }
+                }
+            }
+            assertTrue(awaitText("Owned seek sample", true))
+            awaitPosition(9_000L)
+            var duration = 0L
+            instrumentation.runOnMainSync { duration = native()?.duration ?: 0L }
+            assertTrue("The owned 30-second asset is loaded", duration in 29_000L..31_000L)
+            assertEquals(10, store.doubleTapSeekSteps().backSeconds)
+            assertEquals(10, store.doubleTapSeekSteps().forwardSeconds)
+            activate("Playback options")
+            activate("Double-tap seek")
+            activate("Seek back · 10 seconds")
+            activate("5 seconds")
+            activate("Seek forward · 10 seconds")
+            activate("20 seconds")
+            assertTrue(awaitText("Seek back · 5 seconds", true))
+            assertTrue(awaitText("Seek forward · 20 seconds", true))
+            captureSyntheticScreenshot("e08-configured-seek-intervals")
+            assertEquals(5, store.doubleTapSeekSteps().backSeconds)
+            assertEquals(20, store.doubleTapSeekSteps().forwardSeconds)
+            activate("Close playback menu")
+            awaitPosition(9_000L)
+            val mediaVolume = checkNotNull(context.getSystemService(android.media.AudioManager::class.java))
+            val volumeBefore = mediaVolume.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            var brightnessBefore = Float.NaN
+            instrumentation.runOnMainSync { brightnessBefore = activity.window.attributes.screenBrightness }
+            injectVideoDoubleTap(right = true)
+            awaitPosition(29_000L)
+            injectVideoDoubleTap(right = false)
+            awaitPosition(24_000L)
+            accessibleSeek("Seek back 5 seconds")
+            awaitPosition(19_000L)
+            accessibleSeek("Seek forward 20 seconds")
+            awaitPosition(duration)
+            instrumentation.runOnMainSync { native()?.seekTo(1_000L) }
+            awaitPosition(1_000L, tolerance = 500L)
+            injectVideoDoubleTap(right = false)
+            awaitPosition(0L, tolerance = 500L)
+            assertEquals("Seeking must not alter system media volume", volumeBefore,
+                mediaVolume.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
+            instrumentation.runOnMainSync {
+                assertEquals("Seeking must not alter the separate brightness gesture", brightnessBefore,
+                    activity.window.attributes.screenBrightness, .001f)
+            }
+            assertEquals(oldLength, fixture.length())
+            assertEquals(oldModified, fixture.lastModified())
+            assertArrayEquals(originalDigest, java.security.MessageDigest.getInstance("SHA-256").digest(fixture.readBytes()))
+        } catch (failure: Throwable) {
+            runCatching { captureSyntheticScreenshot("e08-configured-seek-failed", settleMs = 0) }
+            throw failure
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            SyntheticSafProvider.reset()
+            fixture.delete()
+        }
+    }
+
     @Test(timeout = 45_000) fun playerOverlayFollowsTransportControllerVisibility() {
         val uiSettings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
         val originalGlassEnabled = uiSettings.glassEnabled()

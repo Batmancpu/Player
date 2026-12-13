@@ -157,6 +157,13 @@ internal fun LocalPlayerScreen(
     val glassEnabled = confirmedGlass ?: initialGlass
     val playerBackdrop = remember { emptyBackdrop() }
     val savedAppearance = remember(context) { uiSettings.appearance() }
+    var seekSteps by remember(uiSettings) { mutableStateOf(uiSettings.doubleTapSeekSteps()) }
+    val currentSeekSteps by rememberUpdatedState(seekSteps)
+    var seekChoiceSaving by remember(uiSettings) { mutableStateOf(false) }
+    var seekChoiceFailed by remember(uiSettings) { mutableStateOf(false) }
+    val seekGestureLabel = stringResource(R.string.player_double_tap_seek)
+    val seekBackValue = stringResource(R.string.player_seek_seconds_option, seekSteps.backSeconds)
+    val seekForwardValue = stringResource(R.string.player_seek_seconds_option, seekSteps.forwardSeconds)
     val saver = rememberSystemPowerSaver()
     val appearance = remember(savedAppearance, saver) { savedAppearance.forSystemPowerSaver(saver) }
     val systemReduceMotion = rememberSystemReduceMotion()
@@ -795,13 +802,15 @@ internal fun LocalPlayerScreen(
     val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled && transportState.capabilities.speed)
     val configuration = LocalConfiguration.current
     val orientation = configuration.orientation
-    val seekBackLabel = stringResource(R.string.player_seek_back)
-    val seekForwardLabel = stringResource(R.string.player_seek_forward)
+    val seekBackLabel = stringResource(R.string.player_seek_back, seekSteps.backSeconds)
+    val seekForwardLabel = stringResource(R.string.player_seek_forward, seekSteps.forwardSeconds)
     val mediaSliderLabel = stringResource(R.string.player_media_slider)
     val brightnessSliderLabel = stringResource(R.string.player_brightness_slider)
-    fun jump(delta: Long): Boolean {
-        if (!transport.seekRelative(delta)) return false
-        gestureLabel = if (delta < 0L) "−10 s" else "+10 s"
+    fun jump(direction: DoubleTapSeekDirection): Boolean {
+        val step = currentSeekSteps
+        if (!transport.seekRelative(step.deltaMs(direction))) return false
+        val sign = if (direction == DoubleTapSeekDirection.BACK) "−" else "+"
+        gestureLabel = context.getString(R.string.player_seek_feedback, sign, step.seconds(direction))
         gestureEpoch++
         chromeInteractionEpoch++
         return true
@@ -813,7 +822,8 @@ internal fun LocalPlayerScreen(
             PlayerMenuPage.AUDIO_LANGUAGE -> PlayerMenuPage.AUDIO
             PlayerMenuPage.SUBTITLE_LANGUAGE -> PlayerMenuPage.SUBTITLES
             PlayerMenuPage.FRAMING_DEFAULTS, PlayerMenuPage.DECODER_RECOVERY -> PlayerMenuPage.VIDEO
-            PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO -> PlayerMenuPage.MORE
+            PlayerMenuPage.SEEK_BACK, PlayerMenuPage.SEEK_FORWARD -> PlayerMenuPage.SEEK
+            PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO, PlayerMenuPage.SEEK -> PlayerMenuPage.MORE
             else -> null
         }
         chromeInteractionEpoch++
@@ -1017,7 +1027,7 @@ internal fun LocalPlayerScreen(
                                     }
                                 },
                                 onTap = { controlsVisible = !controlsVisible; chromeInteractionEpoch++ },
-                                onDoubleTap = { jump(if (it.x < size.width / 2f) -10_000L else 10_000L) },
+                                onDoubleTap = { jump(if (it.x < size.width / 2f) DoubleTapSeekDirection.BACK else DoubleTapSeekDirection.FORWARD) },
                                 onLongPress = {
                                     if (canBoost) {
                                         userChoseSpeed = true
@@ -1098,8 +1108,8 @@ internal fun LocalPlayerScreen(
                             onClick(videoSurfaceDescription) { controlsVisible = !controlsVisible; chromeInteractionEpoch++; true }
                             customActions = buildList {
                                 if (transportState.capabilities.seek) {
-                                    add(CustomAccessibilityAction(seekBackLabel) { jump(-10_000L) })
-                                    add(CustomAccessibilityAction(seekForwardLabel) { jump(10_000L) })
+                                    add(CustomAccessibilityAction(seekBackLabel) { jump(DoubleTapSeekDirection.BACK) })
+                                    add(CustomAccessibilityAction(seekForwardLabel) { jump(DoubleTapSeekDirection.FORWARD) })
                                 }
                                 if (mediaVolume != null) add(CustomAccessibilityAction(mediaSliderLabel, ::showMediaSlider))
                                 if (window != null) add(CustomAccessibilityAction(brightnessSliderLabel, ::showBrightnessSlider))
@@ -1203,11 +1213,16 @@ internal fun LocalPlayerScreen(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
-                                    IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to playback options", tint = Color.White) }
+                                    val backLabel = if (page == PlayerMenuPage.SEEK_BACK || page == PlayerMenuPage.SEEK_FORWARD)
+                                        stringResource(R.string.player_back_to_double_tap_seek) else "Back to playback options"
+                                    IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, backLabel, tint = Color.White) }
                                 }
                                 Text(when (page) {
                                     PlayerMenuPage.MORE -> "Playback options"
                                     PlayerMenuPage.SPEED -> "Speed"
+                                    PlayerMenuPage.SEEK -> seekGestureLabel
+                                    PlayerMenuPage.SEEK_BACK -> stringResource(R.string.player_double_tap_back)
+                                    PlayerMenuPage.SEEK_FORWARD -> stringResource(R.string.player_double_tap_forward)
                                     PlayerMenuPage.VIDEO -> "Video"
                                     PlayerMenuPage.FRAMING_DEFAULTS -> stringResource(R.string.player_framing_defaults)
                                     PlayerMenuPage.DECODER_RECOVERY -> stringResource(R.string.player_decoder_recovery)
@@ -1225,6 +1240,10 @@ internal fun LocalPlayerScreen(
                                     if (hasAudioTracks && transportState.capabilities.trackSelection) DropdownMenuItem(text = { Text(audioTitle) }, onClick = { menu = PlayerMenuPage.AUDIO })
                                     DropdownMenuItem(text = { Text(subtitleTitle) }, onClick = { menu = PlayerMenuPage.SUBTITLES })
                                     DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
+                                    DropdownMenuItem(text = { Text(seekGestureLabel) }, onClick = {
+                                        seekChoiceFailed = false
+                                        menu = PlayerMenuPage.SEEK
+                                    })
                                     target.previousEpisodeDocumentId?.let { doc ->
                                         DropdownMenuItem(text = { Text(stringResource(R.string.player_previous_episode)) },
                                             onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
@@ -1388,6 +1407,38 @@ internal fun LocalPlayerScreen(
                                         Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                             style = MaterialTheme.typography.bodySmall)
                                     }
+                                }
+                                PlayerMenuPage.SEEK -> {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.player_double_tap_back_choice, seekBackValue)) },
+                                        onClick = { seekChoiceFailed = false; menu = PlayerMenuPage.SEEK_BACK })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.player_double_tap_forward_choice, seekForwardValue)) },
+                                        onClick = { seekChoiceFailed = false; menu = PlayerMenuPage.SEEK_FORWARD })
+                                }
+                                PlayerMenuPage.SEEK_BACK, PlayerMenuPage.SEEK_FORWARD -> {
+                                    val direction = if (page == PlayerMenuPage.SEEK_BACK) DoubleTapSeekDirection.BACK else DoubleTapSeekDirection.FORWARD
+                                    DoubleTapSeekSteps.supportedSeconds.forEach { seconds ->
+                                        TrackOptionRow(
+                                            label = stringResource(R.string.player_seek_seconds_option, seconds),
+                                            selected = seekSteps.seconds(direction) == seconds,
+                                        ) {
+                                            if (!seekChoiceSaving) {
+                                                seekChoiceSaving = true
+                                                seekChoiceFailed = false
+                                                scope.launch {
+                                                    try {
+                                                        if (uiSettings.saveDoubleTapSeekStep(direction, seconds)) {
+                                                            seekSteps = uiSettings.doubleTapSeekSteps()
+                                                            if (menu == page) menu = PlayerMenuPage.SEEK
+                                                        } else seekChoiceFailed = true
+                                                    } finally {
+                                                        seekChoiceSaving = false
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (seekChoiceFailed) Text(stringResource(R.string.player_seek_choice_not_saved),
+                                        color = Color.White, modifier = Modifier.padding(12.dp))
                                 }
                                 PlayerMenuPage.SPEED -> {
                                     fun saveSpeed(
@@ -2123,7 +2174,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED }
+private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED, SEEK, SEEK_BACK, SEEK_FORWARD }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())

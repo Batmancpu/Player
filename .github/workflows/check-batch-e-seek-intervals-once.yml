@@ -1,14 +1,14 @@
-name: One-time Batch E accessible episode versions verification
+name: One-time Batch E configurable seek verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-episode-version-a11y-once.yml']
+    paths: ['.github/workflows/check-batch-e-seek-intervals-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4cc8cb0e431d6e3e2f452ed6f3c2f2ab9ca652a3' && github.event.head_commit.message == 'Give episode filenames and accessible version actions room' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '75df18584b4b58d85dfbc4e17e21c307343a2845' && github.event.head_commit.message == 'Make playback double-tap seek intervals independently configurable' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify explicit episode-version choice through the read-only system picker
+      - name: Verify native touch and accessible seek on the owned media fixture
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#configuredDoubleTapAndAccessibilityUseTheSameExactSignedSeekSteps'

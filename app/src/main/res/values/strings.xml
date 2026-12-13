@@ -145,8 +145,8 @@
     <string name="player_speed_accessibility">Playback speed %1$s</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
-    <string name="player_seek_back">Seek back 10 seconds</string>
-    <string name="player_seek_forward">Seek forward 10 seconds</string>
+    <string name="player_seek_back">Seek back %1$d seconds</string>
+    <string name="player_seek_forward">Seek forward %1$d seconds</string>
     <string name="player_previous_episode">Previous episode</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_previous">Previous</string>
@@ -307,5 +307,14 @@
     <string name="player_episode_with_confirmed_versions">Episode %1$d · %2$d confirmed versions</string>
     <string name="player_separate_episode_versions">Separate versions</string>
     <string name="player_series_local_files_count">%1$d local files</string>
+    <string name="player_double_tap_seek">Double-tap seek</string>
+    <string name="player_double_tap_back">Seek back</string>
+    <string name="player_double_tap_forward">Seek forward</string>
+    <string name="player_double_tap_back_choice">Seek back · %1$s</string>
+    <string name="player_double_tap_forward_choice">Seek forward · %1$s</string>
+    <string name="player_seek_seconds_option">%1$d seconds</string>
+    <string name="player_seek_feedback">%1$s%2$d s</string>
+    <string name="player_seek_choice_not_saved">Couldn’t save the seek interval. Try again.</string>
+    <string name="player_back_to_double_tap_seek">Back to double-tap seek</string>
 </resources>
 
