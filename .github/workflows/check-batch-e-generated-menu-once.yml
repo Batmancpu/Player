@@ -1,14 +1,14 @@
-name: One-time Batch E generated subtitle cue verification
+name: One-time Batch E generated caption menu verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-generated-cues-once.yml']
+    paths: ['.github/workflows/check-batch-e-generated-menu-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2f2ac032e9d4a5147dcf275b046fee6c040ffd7a' && github.event.head_commit.message == 'Render generated captions without replacing playback' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cb33d266dc3ad2431722f0384ccc7778888a793e' && github.event.head_commit.message == 'Let the player explicitly select verified generated captions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify actual generated subtitle cues
+      - name: Verify explicit generated caption choices
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionEngineAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest'

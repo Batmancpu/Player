@@ -220,5 +220,9 @@
     <string name="appearance_reset_adjustment">Reset %1$s</string>
     <string name="appearance_reset_control">Reset</string>
     <string name="appearance_preview_temporary_material">This preview uses simpler glass for now. Your saved settings are unchanged.</string>
+    <string name="player_generated_caption_primary">English (Downloaded)</string>
+    <string name="player_generated_caption_alternate">English (Alternate download)</string>
+    <string name="player_generated_caption_unavailable">Those downloaded captions are no longer available for this edition.</string>
+    <string name="player_generated_caption_failed">The downloaded caption could not load.</string>
 </resources>
 

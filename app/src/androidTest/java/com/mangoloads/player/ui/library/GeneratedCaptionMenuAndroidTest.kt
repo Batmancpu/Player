@@ -1,0 +1,169 @@
+package com.mangoloads.player.ui.library
+
+import android.content.Intent
+import android.graphics.Rect
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.LocalPlaybackTarget
+import com.mangoloads.player.ui.player.LocalPlayerScreen
+import com.mangoloads.player.ui.player.SubtitleDownloadValidation
+import com.mangoloads.player.ui.player.SubtitleLedgerToken
+import com.mangoloads.player.ui.player.SubtitleQueueKey
+import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.player.generatedCaptionPlaybackOptions
+import com.mangoloads.player.ui.theme.PlayerTheme
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class GeneratedCaptionMenuAndroidTest {
+    private val instrument get() = InstrumentationRegistry.getInstrumentation()
+    private val automation get() = instrument.uiAutomation
+
+    @Test(timeout = 95_000)
+    fun downloadedCaptionsAreLookedUpOnlyFromTheMenuAndAnExplicitChoiceRespectsOff() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val video = File(app.cacheDir, "owned-caption-menu-$nonce.mp4")
+        instrument.context.assets.open("synthetic-video.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val key = SubtitleQueueKey(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-caption-menu", nonce, video.length(), video.lastModified(),
+        )!!, WatchPublicIdentity.fromMatch("tt1234567", false)!!)
+        val cache = File(app.filesDir, "generated-subtitles-v1/${SubtitleLedgerToken.derive(key).binding}")
+        val requests = AtomicInteger()
+        val releaseFirstApply = CompletableDeferred<Unit>()
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        try {
+            val primary = checkNotNull(SubtitleDownloadValidation.read("first.srt",
+                "1\n00:00:00,020 --> 00:00:08,000\nOwned first menu cue\n".byteInputStream())).single()
+            val alternate = checkNotNull(SubtitleDownloadValidation.read("second.vtt",
+                "WEBVTT\n\n00:00.020 --> 00:08.000\nOwned alternate menu cue\n".byteInputStream())).single()
+            val tracks = runBlocking { GeneratedCaptionMediaStore.save(app, key, listOf(primary, alternate)) }
+            val firstLabel = app.getString(com.mangoloads.player.R.string.player_generated_caption_primary)
+            val secondLabel = app.getString(com.mangoloads.player.R.string.player_generated_caption_alternate)
+            val options = generatedCaptionPlaybackOptions(app.packageName, key, firstLabel, secondLabel, tracks)
+            assertEquals(2, options.size)
+            SyntheticSafProvider.reset()
+            SyntheticSafProvider.playbackFile = video
+            val target = LocalPlaybackTarget("owned-caption-menu", nonce,
+                "content://com.mangoloads.player.synthetic/video", "Owned caption menu fixture", positionMs = 400L, playWhenReady = false)
+            instrument.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(target, activity.lifecycle, onCheckpoint = { _, _, _ -> },
+                            onClose = {}, isFullScreen = false, onToggleFullScreen = {}, loadGeneratedCaptions = {
+                                if (requests.incrementAndGet() == 2) releaseFirstApply.await()
+                                options
+                            })
+                    }
+                }
+            }
+            await("Paused media Play control") { text(it) == "Play" }
+            assertEquals("Straight local playback must not load generated captions", 0, requests.get())
+            openSubtitles()
+            val first = await(firstLabel) { text(it) == firstLabel }
+            await(secondLabel) { text(it) == secondLabel }
+            assertEquals("Opening the sheet reads options without attaching them", 1, requests.get())
+            capture("e04-generated-menu-before-choice.png")
+            activate(first)
+            val started = SystemClock.uptimeMillis() + 4_000
+            while (requests.get() < 2 && SystemClock.uptimeMillis() < started) SystemClock.sleep(40)
+            assertEquals("The first click is waiting on a fresh binding", 2, requests.get())
+            activate(await("Subtitles off while verification is pending") { text(it) == "Subtitles off" })
+            releaseFirstApply.complete(Unit)
+            openSubtitles()
+            await("Off survives the stale generated result") { text(it) == "Subtitles off" && it.isSelected }
+            capture("e04-generated-menu-off-stale.png")
+            activate(await("Generated English can be chosen anew") { text(it) == firstLabel })
+            // The actual selection closes the menu and should not resume paused playback.
+            await("Paused Play after attach") { text(it) == "Play" }
+            openSubtitles()
+            await("Active generated English") {
+                it.contentDescription?.toString()?.startsWith(firstLabel) == true && it.isSelected
+            }
+            assertEquals("Explicit apply rechecked the local binding; attached tracks need no extra lookup", 4, requests.get())
+            val second = await("Selectable alternate") {
+                it.contentDescription?.toString()?.startsWith(secondLabel) == true && it.isClickable
+            }
+            activate(second)
+            await("Pause state after alternate selection") { text(it) == "Play" }
+            SystemClock.sleep(450)
+            capture("e04-generated-menu-alternate-cue.png")
+            openSubtitles()
+            await("Active alternate") {
+                it.contentDescription?.toString()?.startsWith(secondLabel) == true && it.isSelected
+            }
+            capture("e04-generated-menu-alternate.png")
+            activate(await("Subtitles off") { text(it) == "Subtitles off" })
+            openSubtitles()
+            await("Subtitles off selected") { text(it) == "Subtitles off" && it.isSelected }
+            assertEquals(4, requests.get())
+        } finally {
+            releaseFirstApply.complete(Unit)
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            SyntheticSafProvider.playbackFile = null
+            cache.deleteRecursively()
+            video.delete()
+        }
+    }
+
+    private fun openSubtitles() {
+        activate(await("Playback options") { it.contentDescription?.toString() == "Playback options" })
+        activate(await("Subtitles") { it.text?.toString() == "Subtitles" })
+    }
+
+    private fun text(node: AccessibilityNodeInfo) =
+        node.contentDescription?.toString()?.takeIf(String::isNotBlank) ?: node.text?.toString()
+
+    private fun await(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+        val stop = SystemClock.uptimeMillis() + 8_000
+        fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && node.isEnabled && matches(node)) return node
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)?.let { return it }
+            return null
+        }
+        while (SystemClock.uptimeMillis() < stop) {
+            automation.rootInActiveWindow?.let(::visit)?.let { return it }
+            SystemClock.sleep(60)
+        }
+        capture("e04-generated-menu-failed.png")
+        error("Missing visible control: $label")
+    }
+
+    private fun activate(candidate: AccessibilityNodeInfo) {
+        val root = automation.rootInActiveWindow ?: error("No active player")
+        val rootBounds = Rect().also(root::getBoundsInScreen)
+        val labelBounds = Rect().also(candidate::getBoundsInScreen)
+        var parent: AccessibilityNodeInfo? = candidate
+        while (parent != null) {
+            val node = parent
+            val bounds = Rect().also(node::getBoundsInScreen)
+            if (bounds == rootBounds || !bounds.contains(labelBounds)) break
+            if (node.isEnabled && node.isVisibleToUser &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ) return
+            parent = node.parent
+        }
+        capture("e04-generated-menu-click-failed.png")
+        error("The expected player control was not actionable")
+    }
+
+    private fun capture(name: String) {
+        fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .use { it.readBytes() }
+        shell("mkdir -p /sdcard/Download/player-preview-screens")
+        shell("screencap -p /sdcard/Download/player-preview-screens/$name")
+    }
+}

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Native Android verified local sidecar and generated cues and Off without unwarranted seek. Wire explicit generated subtitle choices in the existing menu; no provider or release.
+
 - 2026-12-13: Selected read-only caption scope passed Android with the actual Details chooser. Verify stable generated IDs, real subtitle cues and explicit Off without replacing the media. No release.
 
 - 2026-12-13: Android verified two per-edition generated captions through the private data source. Add current selected read-only identity proof before wiring the queue. No provider or release.

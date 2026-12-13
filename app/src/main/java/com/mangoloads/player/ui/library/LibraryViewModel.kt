@@ -30,6 +30,8 @@ import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.player.LocalPlaybackState
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
+import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.generatedCaptionPlaybackOptions
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.PlaybackResumePoint
@@ -243,6 +245,35 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 if (ticket == playbackGeneration) playbackSelectionJob = null
             }
         }
+    }
+
+    /** Local fetch only, called from the subtitle controls rather than initial play. */
+    suspend fun generatedCaptionOptions(target: LocalPlaybackTarget): List<LocalPlaybackSubtitle> {
+        fun stillActive() = mutablePlayback.value.target?.let {
+            it.sessionId == target.sessionId && it.tree == target.tree && it.documentId == target.documentId
+        } == true && folder.value.folder?.tree == target.tree
+        if (!stillActive()) return emptyList()
+        val state = session.state.value
+        if (state.tree != target.tree) return emptyList()
+        val media = withContext(Dispatchers.Default) {
+            state.media.singleOrNull { it.kind == LocalMediaKind.VIDEO && it.documentId == target.documentId }
+        } ?: return emptyList()
+        val app = getApplication<Application>()
+        suspend fun currentBinding() = VerifiedCaptionScope.resolve(app, target.tree, media) {
+            catalogue.value to session.state.value
+        }
+        val expected = currentBinding() ?: return emptyList()
+        val tracks = try {
+            GeneratedCaptionMediaStore.tracks(app, expected.key)
+        } catch (_: java.io.IOException) {
+            return emptyList()
+        } catch (_: SecurityException) {
+            return emptyList()
+        }
+        if (tracks.isEmpty() || !stillActive() || currentBinding()?.key != expected.key || !stillActive()) return emptyList()
+        return generatedCaptionPlaybackOptions(app.packageName, expected.key,
+            app.getString(com.mangoloads.player.R.string.player_generated_caption_primary),
+            app.getString(com.mangoloads.player.R.string.player_generated_caption_alternate), tracks)
     }
 
     fun checkpoint(target: LocalPlaybackTarget, position: Long, playWhenReady: Boolean, duration: Long) {

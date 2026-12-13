@@ -37,4 +37,8 @@ internal fun generatedCaptionPlaybackOptions(
     }
 }
 
+/** Media3 merging prefixes child IDs with a colon-delimited source index. */
+internal fun recognizesGeneratedCaptionId(mediaId: String?, expected: String): Boolean =
+    mediaId == expected || mediaId?.endsWith(":$expected") == true
+
 private val DIGEST = Regex("[0-9a-f]{64}")

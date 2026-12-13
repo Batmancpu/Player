@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
                         scanDiagnostics = libraryModel.session.scanDiagnostics,
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
                         onWatchRendererSignal = { libraryModel.observeLocalWatch(target.sessionId, it) },
+                        loadGeneratedCaptions = { libraryModel.generatedCaptionOptions(target) },
                         onClose = closePlayback,
                         onPlayAdjacentEpisode = { documentId ->
                             playbackArtwork = null
