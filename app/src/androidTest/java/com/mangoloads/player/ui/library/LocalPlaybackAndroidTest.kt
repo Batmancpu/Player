@@ -103,8 +103,8 @@ class LocalPlaybackAndroidTest {
         return containsText(value) == expected
     }
 
-    private fun captureSyntheticScreenshot(name: String) {
-        SystemClock.sleep(350)
+    private fun captureSyntheticScreenshot(name: String, settleMs: Long = 350) {
+        if (settleMs > 0) SystemClock.sleep(settleMs)
         fun shell(command: String) {
             ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
         }
@@ -880,7 +880,11 @@ class LocalPlaybackAndroidTest {
         SyntheticSafProvider.playbackFile = fixture
         var testActivity: PreviewTestActivity? = null
         val checkpoint = "Volume transport fixture"
+        val automationFlags = automation.serviceInfo.flags
         try {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = automationFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
             audio.setStreamVolume(stream, initial, 0)
             assertEquals("Synthetic emulator begins near 10% volume", initial, audio.getStreamVolume(stream))
             val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java)
@@ -924,12 +928,18 @@ class LocalPlaybackAndroidTest {
             assertTrue("Right swipe must change actual Android STREAM_MUSIC, not just player gain", afterSwipe > initial)
             val level = MediaVolumeLevel(min, max, afterSwipe, false)
             val expectedReading = context.getString(com.mangoloads.player.R.string.player_media_volume_percent, level.percent)
-            val volumeReading = awaitNode {
-                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_media_slider) &&
-                    it.stateDescription?.toString() == expectedReading
-            }
+            captureSyntheticScreenshot("side-slider-volume-raw", settleMs = 0)
+            val volumeReading = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
+            android.util.Log.i("CinemaUiTest", "Volume swipe Android=$afterSwipe expected=$expectedReading " +
+                "slider label=${volumeReading.contentDescription} reading=${volumeReading.stateDescription} " +
+                "range=${volumeReading.rangeInfo?.current}")
+            assertEquals("The range control also exposes its accessible name",
+                context.getString(com.mangoloads.player.R.string.player_media_slider),
+                volumeReading.contentDescription?.toString())
             assertEquals("Swipe label must match actual Android stream readback", expectedReading,
                 volumeReading.stateDescription?.toString())
+            assertEquals("Swipe range also matches the Android operating range",
+                (afterSwipe - min).toFloat() / (max - min), checkNotNull(volumeReading.rangeInfo).current, .001f)
             val priorBrightness = AtomicReference<Float>()
             instrumentation.runOnMainSync { priorBrightness.set(activity.window.attributes.screenBrightness) }
             val left = bounds.left + bounds.width() / 8
@@ -943,9 +953,7 @@ class LocalPlaybackAndroidTest {
             // Exercise direct touch left for volume, right for brightness after the raw gestures.
             input("input swipe $x $from $x $to 380")
             val beforeDirectVolume = audio.getStreamVolume(stream)
-            val leftSlider = awaitNode {
-                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_media_slider)
-            }
+            val leftSlider = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
             val volumeBounds = android.graphics.Rect().also(leftSlider::getBoundsInScreen)
             assertTrue("Volume is shown at the physical left", volumeBounds.centerX() < bounds.centerX())
             val brightnessBeforeVolume = AtomicReference<Float>()
@@ -961,9 +969,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("side-slider-volume-left")
 
             input("input swipe $left $from $left $to 380")
-            val rightSlider = awaitNode {
-                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_brightness_slider)
-            }
+            val rightSlider = awaitNode { it.viewIdResourceName == "player-side-slider-brightness" && it.isVisibleToUser }
             val brightnessBounds = android.graphics.Rect().also(rightSlider::getBoundsInScreen)
             assertTrue("Brightness is shown at the physical right", brightnessBounds.centerX() > bounds.centerX())
             val beforeDirectBrightness = AtomicReference<Float>()
@@ -977,7 +983,7 @@ class LocalPlaybackAndroidTest {
             assertEquals("Direct right brightness must not leak into Android volume", mediaBeforeBrightness, audio.getStreamVolume(stream))
             captureSyntheticScreenshot("side-slider-brightness-right")
             val accessibleBrightness = awaitNode {
-                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_brightness_slider)
+                it.viewIdResourceName == "player-side-slider-brightness" && it.isVisibleToUser
             }
             val requestedBrightness = android.os.Bundle().apply {
                 putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, .45f)
@@ -1015,6 +1021,7 @@ class LocalPlaybackAndroidTest {
                 afterKey < afterSwipe)
 
         } finally {
+            automation.serviceInfo = automation.serviceInfo.apply { flags = automationFlags }
             testActivity?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
             audio.setStreamVolume(stream, original, 0)
             SyntheticSafProvider.playbackFile = null

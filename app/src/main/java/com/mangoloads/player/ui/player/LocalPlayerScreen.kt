@@ -489,7 +489,7 @@ internal fun LocalPlayerScreen(
             sideTouch = false
             sideDirectTouch = false
         } else if (showSideReading && !sideTouch) {
-            delay(if (touchExploration) 6_000 else 1_150)
+            delay(if (touchExploration) 6_000 else 2_200)
             showSideReading = false
         }
     }

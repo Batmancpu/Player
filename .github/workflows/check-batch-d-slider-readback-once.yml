@@ -1,14 +1,14 @@
-name: One-time Batch D opposite-side playback sliders verification
+name: One-time Batch D side slider readback verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-side-sliders-once.yml']
+    paths: ['.github/workflows/check-batch-d-slider-readback-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'daf6b49b7a1e7ec3b65337f9df0f1d8a6af92a68' && github.event.head_commit.message == 'Add direct opposite-side playback sliders' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'dea4ce9ad96e97c51ce2a6b81585e39b5c78cdd8' && github.event.head_commit.message == 'Expose stable identities and keep playback sliders briefly reachable' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

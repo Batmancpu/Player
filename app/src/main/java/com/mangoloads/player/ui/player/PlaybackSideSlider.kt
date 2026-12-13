@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +40,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,7 @@ import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 
 /** The material can stretch; the input bounds, label and track never move with the material. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun PlaybackSideSlider(
     modifier: Modifier,
@@ -76,6 +80,9 @@ internal fun PlaybackSideSlider(
     Box(
         modifier.width(76.dp).height(height)
             .semantics(mergeDescendants = true) {
+                testTagsAsResourceId = true
+                testTag = if (kind == PlaybackAdjustmentKind.MEDIA_VOLUME) "player-side-slider-volume"
+                    else "player-side-slider-brightness"
                 contentDescription = label
                 stateDescription = readbackLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f, steps)

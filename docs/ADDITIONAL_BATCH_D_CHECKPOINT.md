@@ -1,3 +1,9 @@
+## 2026-12-13 — Make playback slider readback independently verifiable
+
+[Ordinary CI 49048250260](https://github.com/Batmancpu/Player/actions/runs/49048250260) and Android app/test compilation passed at `dea4ce9`. [Android 15 49048610567](https://github.com/Batmancpu/Player/actions/runs/49048610567), job 150872232534, reached the live SDR path and confirmed that a right swipe changed the native stream, then stopped because the test could not find a node matching both the expected name and reading. Digest-verified artifact 16648567503 had no slider capture. It does not establish why the lookup missed or whether either direct path worked.
+
+Give each control a stable testing identity. Independently require its accessible name, exact Android readback and normalized range; never treat a node's presence alone as proof. Capture the overlay immediately and print the observed readback so a failed check gives visual and semantic evidence. Keep the transient control visible for 2.2 seconds after touch to allow crossing to the other side; retain the longer screen-reader timeout. No gain, brightness range, release or renderer change.
+
 ## 2026-12-13 — Put direct playback adjustment on the opposite side
 
 [Exact ordinary 49047286041](https://github.com/Batmancpu/Player/actions/runs/49047286041) and [Android 15 49047672912](https://github.com/Batmancpu/Player/actions/runs/49047672912), job 150869210828, passed at `daf6b49`. Digest-verified artifact 16648097316 contains the passing real read-only tree journey. Opened both updated 320×640 captures. Home still paints the original orange/blue upper portrait and maintains the readable title/action. All six samples below the hero now match the actual gray canvas (`#1D1D1F`), and the former 30 px band is absent. Details remains intact. This verifies the synthetic static portrait in those two routes, not all art, live video or landscape.
