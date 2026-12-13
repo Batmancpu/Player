@@ -63,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -114,6 +116,8 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+
+private const val BOTTOM_CHROME_EXIT_MS = 140
 
 private data class GeneratedCaptionRollback(
     val positionMs: Long,
@@ -670,6 +674,22 @@ internal fun LocalPlayerScreen(
     val audioTitle = stringResource(R.string.player_audio_tracks)
     val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
     val menuLabels = stringResource(R.string.player_caption_appearance)
+    val bottomChromeVisible = playerChromeVisible && !locked && !playerMenuExpanded
+    var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
+    var captionViewportHeightPx by remember { mutableIntStateOf(0) }
+    var retainingBottomChrome by remember { mutableStateOf(bottomChromeVisible) }
+    LaunchedEffect(bottomChromeVisible, reduceMotion) {
+        if (!bottomChromeVisible && !reduceMotion) delay(BOTTOM_CHROME_EXIT_MS.toLong())
+        retainingBottomChrome = bottomChromeVisible
+    }
+    val captionChromeClearancePx = with(LocalDensity.current) {
+        when {
+            locked -> 62.dp.roundToPx()
+            bottomChromeVisible || (retainingBottomChrome && !reduceMotion) ->
+                bottomChromeHeightPx.takeIf { it > 0 } ?: 60.dp.roundToPx()
+            else -> 0
+        }.let { if (it == 0) 0 else it + 8.dp.roundToPx() }
+    }
     CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides Color.White,
         LocalLiquidGlassEnabled provides glassEnabled,
@@ -683,6 +703,7 @@ internal fun LocalPlayerScreen(
             state = transportState,
             chrome = PlaybackChromeState(playerChromeVisible, locked, playerMenuExpanded, reduceMotion, error),
             controlPatches = controlPatches,
+            onBottomChromeHeight = { bottomChromeHeightPx = it },
             onClose = ::closePlayer,
             onOpenOptions = { openPlayerMenu(PlayerMenuPage.MORE) },
             onOpenAudio = if (transportState.capabilities.trackSelection && configuration.screenWidthDp >= 660 &&
@@ -758,10 +779,13 @@ internal fun LocalPlayerScreen(
                                         .coerceIn(0f, 1f)
                                 } else 1f
                                 val letterbox = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
-                                setBottomPaddingFraction((captionBottomPadding + letterbox).coerceAtMost(.48f))
+                                setBottomPaddingFraction(captionBottomFraction(
+                                    captionBottomPadding, letterbox, captionChromeClearancePx, captionViewportHeightPx,
+                                ))
                             }
                         },
-                        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                            .onSizeChanged { captionViewportHeightPx = it.height },
                     )
                 }
                 AnimatedVisibility(
@@ -1189,6 +1213,7 @@ internal fun UniversalPlaybackPresentation(
     state: PlaybackSnapshot,
     chrome: PlaybackChromeState,
     controlPatches: VideoGlassPatches?,
+    onBottomChromeHeight: (Int) -> Unit = {},
     onClose: () -> Unit,
     onOpenOptions: (() -> Unit)?,
     onOpenAudio: (() -> Unit)?,
@@ -1274,10 +1299,12 @@ internal fun UniversalPlaybackPresentation(
                 visible = playerChromeVisible && !locked && !playerMenuExpanded,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 6 },
-                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 6 },
+                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(BOTTOM_CHROME_EXIT_MS)) +
+                    slideOutVertically(tween(BOTTOM_CHROME_EXIT_MS)) { it / 6 },
             ) {
                 Row(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
+                        .onSizeChanged { onBottomChromeHeight(it.height) }
                         .padding(horizontal = 14.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

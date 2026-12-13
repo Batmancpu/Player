@@ -104,6 +104,19 @@ class GeneratedCaptionMenuAndroidTest {
             await("Pause state after alternate selection") { text(it) == "Play" }
             SystemClock.sleep(450)
             capture("e04-generated-menu-alternate-cue.png")
+            val viewport = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
+            val x = viewport.left + viewport.width() / 4
+            val y = viewport.centerY()
+            fun tapVideo() {
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input tap $x $y"))
+                    .use { it.readBytes() }
+            }
+            tapVideo()
+            // Let both the control exit and its caption clearance settle.
+            SystemClock.sleep(550)
+            capture("e04-generated-menu-alternate-chrome-hidden.png")
+            tapVideo()
+            await("Paused Play after returning the chrome") { text(it) == "Play" }
             openSubtitles()
             await("Active alternate") {
                 it.contentDescription?.toString()?.startsWith(secondLabel) == true && selected(it)
