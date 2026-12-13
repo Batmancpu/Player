@@ -1255,14 +1255,15 @@ class LocalPlaybackAndroidTest {
                 }
             }
 
-            fun directPicture(view: android.view.View): Boolean {
+            fun directSurface(view: android.view.View): android.view.SurfaceView? {
                 if (view is androidx.media3.ui.PlayerView) {
-                    return (view.videoSurfaceView as? android.view.SurfaceView)?.holder?.surface?.isValid == true
+                    return (view.videoSurfaceView as? android.view.SurfaceView)
+                        ?.takeIf { it.holder.surface.isValid }
                 }
                 if (view is android.view.ViewGroup) for (i in 0 until view.childCount) {
-                    if (directPicture(view.getChildAt(i))) return true
+                    directSurface(view.getChildAt(i))?.let { return it }
                 }
-                return false
+                return null
             }
 
             fun routeReady(liveExpected: Boolean): Boolean {
@@ -1272,7 +1273,7 @@ class LocalPlaybackAndroidTest {
                     val live = livePicture(decor)
                     result.set(!activity.isDestroyed && activity.lifecycle.currentState.isAtLeast(
                         androidx.lifecycle.Lifecycle.State.RESUMED,
-                    ) && if (liveExpected) live?.videoFrameAvailable == true else live == null && directPicture(decor))
+                    ) && if (liveExpected) live?.videoFrameAvailable == true else live == null && directSurface(decor) != null)
                 }
                 return result.get()
             }
@@ -1291,6 +1292,52 @@ class LocalPlaybackAndroidTest {
                 return try { isSlate(pictureColor(frame)) } finally { frame.recycle() }
             }
 
+            fun writeFixturePng(bitmap: Bitmap, file: String) {
+                // UiAutomation executes argv directly, so there is no shell redirection.
+                val encoded = java.io.ByteArrayOutputStream().apply {
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, this)) { "PNG encoding failed" }
+                }.toByteArray()
+                val pipes = automation.executeShellCommandRw("dd of=$file")
+                ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { stdout ->
+                    ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { it.write(encoded) }
+                    stdout.readBytes()
+                }
+                assertEquals("Exact PNG reached the synthetic artifact path", encoded.size,
+                    shell("wc -c $file").trim().substringBefore(' ').toIntOrNull())
+            }
+
+            fun recordDirectSurfaceOnFailure(file: String) {
+                // This bitmap is only for the owned flat SDR fixture in this test.
+                val result = AtomicReference<Int?>()
+                val ready = CountDownLatch(1)
+                val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+                try {
+                    instrumentation.runOnMainSync {
+                        val surface = directSurface(activity.window.decorView)?.holder?.surface
+                        if (surface == null) {
+                            ready.countDown()
+                        } else {
+                            try {
+                                PixelCopy.request(surface, bitmap, { status ->
+                                    result.set(status)
+                                    ready.countDown()
+                                }, Handler(Looper.getMainLooper()))
+                            } catch (_: IllegalArgumentException) {
+                                ready.countDown()
+                            }
+                        }
+                    }
+                    if (ready.await(2, TimeUnit.SECONDS) && result.get() == PixelCopy.SUCCESS) {
+                        android.util.Log.i("SaverFixture", "directSurfaceColor=${pictureColor(bitmap).toUInt().toString(16)}")
+                        writeFixturePng(bitmap, file)
+                    } else {
+                        android.util.Log.i("SaverFixture", "directSurfaceCopy=${result.get()}")
+                    }
+                } finally {
+                    if (ready.count == 0L) bitmap.recycle()
+                }
+            }
+
             fun captureSteadyPicture(phase: String, liveExpected: Boolean) {
                 val folder = "/sdcard/Download/player-preview-screens"
                 shell("mkdir -p $folder")
@@ -1298,15 +1345,15 @@ class LocalPlaybackAndroidTest {
                     SystemClock.sleep(300)
                     val frame = checkNotNull(automation.takeScreenshot()) { "Cannot sample $phase fixture picture" }
                     try {
-                        // Save the very sample we assert; a later shell capture can show another frame.
-                        val pipes = automation.executeShellCommandRw("cat > $folder/player-saver-$phase-$sample.png")
-                        ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { out ->
-                            assertTrue(frame.compress(Bitmap.CompressFormat.PNG, 100, out))
-                        }
-                        ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { it.readBytes() }
                         val color = pictureColor(frame)
                         val stillCorrectRoute = routeReady(liveExpected)
                         android.util.Log.i("SaverFixture", "phase=$phase sample=$sample color=${color.toUInt().toString(16)} route=$stillCorrectRoute playing=${playing.get()} checkpoint=${position.get()}")
+                        // Save the very sample we assert; a later shell capture can show another frame.
+                        writeFixturePng(frame, "$folder/player-saver-$phase-$sample.png")
+                        if (!liveExpected && !isSlate(color)) {
+                            runCatching { recordDirectSurfaceOnFailure("$folder/player-saver-direct-buffer.png") }
+                                .onFailure { android.util.Log.i("SaverFixture", "directSurfaceCapture=${it.javaClass.simpleName}") }
+                        }
                         assertTrue("The $phase fixture keeps showing its slate picture (sample $sample)", isSlate(color))
                         assertTrue("The same route is ready and playing at $phase sample $sample", stillCorrectRoute && playing.get())
                     } finally {

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android 49055764064 failed exporting the first steady frame due to a broken screenshot pipe, before the visual assertion. Use argv-safe artifact output with byte count and a synthetic decoder sample on a dark direct frame. Retry exact runtime; no release.
+
 - 2026-12-13: Android 49054713990 passed actual saver/render-route continuity and saved settings; active screenshot is black while before/restored show slate. Add post-checkpoint steady picture assertions and save those exact Android samples before accepting the visuals. No release.
 
 - 2026-12-13: Android 49053490022 showed Battery Saver enters night mode and recreates the Activity, releasing playback. Keep the Compose activity and matched debug host alive through uiMode; require actual direct/live surface pictures and the same resumed host during Android retry. No release.
