@@ -18,6 +18,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
@@ -1443,15 +1444,19 @@ private fun TitlePage(
                             val direction = if (targetState != null) 1 else -1
                             (fadeIn(tween(260, easing = FastOutSlowInEasing), initialAlpha = .76f) +
                                 slideInVertically(tween(340, easing = FastOutSlowInEasing)) { direction * travel })
-                                // Swap the outgoing body immediately so names and actions cannot
-                                // cross through one another, then settle the new body in place.
-                                .togetherWith(fadeOut(tween(0)))
+                                .togetherWith(ExitTransition.None)
                         }
                     },
                     label = "Cast person",
                 ) { selectedPerson ->
                     val personScroll = rememberLazyListState()
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            // AnimatedContent can retain the old body for the size transition.
+                            // Only the selected body may draw or expose its accessibility nodes.
+                            .drawWithContent { if (selectedPerson == person) drawContent() }
+                            .then(if (selectedPerson == person) Modifier else Modifier.clearAndSetSemantics {}),
+                    ) {
                         if (selectedPerson != null) {
                             TextButton(onClick = { person = null }, enabled = selectedPerson == person) { Text("Back to Cast & Crew") }
                         }

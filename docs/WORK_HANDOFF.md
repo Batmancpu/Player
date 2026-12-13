@@ -1,3 +1,9 @@
+## 2026-12-13 — Keep only the active Cast pane visible and accessible
+
+Exact push [49069155609](https://github.com/Batmancpu/Player/actions/runs/49069155609) and focused Android 15 [49069499037](https://github.com/Batmancpu/Player/actions/runs/49069499037) passed at `3f23fe82e079e72027ebefc6f4477922bac3b124`. Job 150939751834 and digest-verified artifact 16657368781 show 1/1 real Cast test passed, including the explicit TVmaze source action and no false labeling for local, unknown or Wikidata credits. Opened early, settled and returned Android captures. The action is legible and accessible; no live browser or provider request was made.
+
+The 1.60-second Android recording exposed one short frame with both text panes on entry and a similar reversal frame. This is visible despite the prior immediate exit specification when the sheet height changes. Explicitly allow drawing and exposing accessibility content only for the selected pane. Keep the incoming animation, existing sheet geometry and roster scroll ownership; do not replay a second pane's drawing. Run the same actual Cast test and inspect the new intermediate frames before accepting this visual change. No other player behavior, new provider or APK release.
+
 ## 2026-12-13 — Link only confirmed TVmaze credit attribution
 
 Exact push [49068298064](https://github.com/Batmancpu/Player/actions/runs/49068298064) and focused Android 15 [49068640986](https://github.com/Batmancpu/Player/actions/runs/49068640986) passed at `a2543496f2da8c42fa5b0309feae9c3b1acb96cc`. All 24 distinct `OfflineLibraryAndroidTest` cases passed without skips, including wrong-scope preview rejection and the accented same-title ambiguity: one catalogue request, no detail fetch and no change to the saved match. Digest-verified artifact 16656787943, job 150937010025, SHA-256 `6828307ebaf78b1750eaf9eceb5f2cf7c8e1132ecbcb2c2be0d1bf8a8c55c695`. No release.

@@ -1,14 +1,14 @@
-name: One-time Batch E credits attribution Android verification
+name: One-time Batch E cast pane visibility
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-credits-attribution-once.yml']
+    paths: ['.github/workflows/check-batch-e-credits-motion-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a2543496f2da8c42fa5b0309feae9c3b1acb96cc' && github.event.head_commit.message == 'Link only confirmed TVmaze credit attribution' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3f23fe82e079e72027ebefc6f4477922bac3b124' && github.event.head_commit.message == 'Prevent outgoing cast content from drawing over active credits' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
