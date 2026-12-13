@@ -43,7 +43,7 @@ class GeneratedCaptionMenuAndroidTest {
         val requests = AtomicInteger()
         val releaseFirstApply = CompletableDeferred<Unit>()
         val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         try {
             val primary = checkNotNull(SubtitleDownloadValidation.read("first.srt",
                 "1\n00:00:00,020 --> 00:00:08,000\nOwned first menu cue\n".byteInputStream())).single()
