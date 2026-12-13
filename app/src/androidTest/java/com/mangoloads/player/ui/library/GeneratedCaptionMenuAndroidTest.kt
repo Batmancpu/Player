@@ -49,7 +49,7 @@ class GeneratedCaptionMenuAndroidTest {
                 "1\n00:00:00,020 --> 00:00:08,000\nOwned first menu cue\n".byteInputStream())).single()
             val alternate = checkNotNull(SubtitleDownloadValidation.read("second.vtt",
                 "WEBVTT\n\n00:00.020 --> 00:08.000\nOwned alternate menu cue\n".byteInputStream())).single()
-            val tracks = runBlocking { GeneratedCaptionMediaStore.save(app, key, listOf(primary, alternate)) }
+            val tracks = runBlocking { GeneratedCaptionMediaStore.save(app, key, listOf(primary, alternate)) { true } }
             val firstLabel = app.getString(com.mangoloads.player.R.string.player_generated_caption_primary)
             val secondLabel = app.getString(com.mangoloads.player.R.string.player_generated_caption_alternate)
             val options = generatedCaptionPlaybackOptions(app.packageName, key, firstLabel, secondLabel, tracks)

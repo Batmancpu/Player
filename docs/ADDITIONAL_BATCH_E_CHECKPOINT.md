@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify caption viewport clearance and connect durable acquisition
+
+Exact [ordinary CI 49098654179](https://github.com/Batmancpu/Player/actions/runs/49098654179) and [focused Android 15 49099044914](https://github.com/Batmancpu/Player/actions/runs/49099044914) passed at `78e970f25c02dd250b8b4342840352dd9c7532df` (job 151032915696, SHA-256-verified ZIP 16670670349, `8d33131359328a880750ae2167ed394f78b90b41ec3a70bed3cff5f2deed372d`). The one unskipped player test preserves an explicit Off after stale results and verifies separate choices. Inspected both actual rendered frames on the same blue fixture: the two-line alternate cue clears the timeline and countdown when shown, and moves back to its ordinary lower position once chrome is hidden. The alternate row is also visibly selected. This is portrait SDR fixture evidence, not a claim about all cue formats, HDR or the physical handset.
+
+Connect the app-private runtime around one durable claim with bounded acquisition of up to two distinct validated compatible captions. Recheck exact scope and the lease immediately before publishing the ready marker; preserve prior ready bytes when authorization is lost. An interrupted body or failed stream close is retryable, not false no-match. A complete unsupported payload remains rejected. Seventeen standalone Kotlin and all 153 source contracts passed; exact push and two Android disk checks next. Nothing schedules or activates a live provider here; no credentials, permissions, playback defaults or APK.
+
 ## 2026-12-13 — Give line-anchored captions real viewport clearance
 
 Exact [ordinary CI 49097353779](https://github.com/Batmancpu/Player/actions/runs/49097353779) passed at `f83a9ee8c761238cecb3529b3a4dee6572849a38`. [Focused Android 15 49097791125](https://github.com/Batmancpu/Player/actions/runs/49097791125), job 151028912094, did not pass. SHA-256-verified ZIP 16668784135 (`d26f7c5c83ec7621a59343510dd969f881280e0458e21d97654ad1377fc5edaa`) contains inspected visible, hidden and failed captures. The two-line VTT caption still overlaps the transport when visible and remains legible with chrome hidden; the test then tried to activate a hidden control. Neither the change nor the full journey is accepted.
@@ -179,7 +185,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: Android 15 verified ledger, storage, selected ownership and native cues. Explicit player menu wiring is in verification; worker, default and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: Android 15 verified ledger, storage, selected ownership and native cues. Android 15 verified explicit player choices and portrait timeline clearance. Durable acquisition in verification; scheduling, default and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.

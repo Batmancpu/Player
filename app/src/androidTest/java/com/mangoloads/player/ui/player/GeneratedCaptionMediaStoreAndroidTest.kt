@@ -56,7 +56,7 @@ class GeneratedCaptionMediaStoreAndroidTest {
             val repetition = subtitle("duplicate.srt", firstText.replace("\n", "\r\n"))
             val second = subtitle("another provider name.vtt", secondText)
             val third = subtitle("an ignored third caption.srt", firstText.replace("first", "third"))
-            val saved = GeneratedCaptionMediaStore.save(app, key, listOf(first, repetition, second, third))
+            val saved = GeneratedCaptionMediaStore.save(app, key, listOf(first, repetition, second, third)) { true }
             assertEquals(listOf(first.digest, second.digest), saved.map { it.contentDigest })
             assertEquals(listOf(firstText, secondText), saved.map { readByActualMediaSource(it.uri) })
             assertTrue(saved.all { Uri.parse(it.uri).scheme == "content" })
@@ -83,10 +83,10 @@ class GeneratedCaptionMediaStoreAndroidTest {
             val sample = "1\n00:00:00,250 --> 00:00:01,100\nOwned caption one.\n"
             val first = SubtitleDownloadValidation.read("first.srt", sample.byteInputStream())!!.single()
             val second = SubtitleDownloadValidation.read("second.srt", sample.replace("one", "two").byteInputStream())!!.single()
-            val current = GeneratedCaptionMediaStore.save(app, key, listOf(first))
+            val current = GeneratedCaptionMediaStore.save(app, key, listOf(first)) { true }
             assertEquals(listOf(first.digest), current.map { it.contentDigest })
             File(folder, "${second.digest}.srt").writeText("owned damaged unpublished caption")
-            assertTrue(runCatching { GeneratedCaptionMediaStore.save(app, key, listOf(first, second)) }
+            assertTrue(runCatching { GeneratedCaptionMediaStore.save(app, key, listOf(first, second)) { true } }
                 .exceptionOrNull() is IOException)
             assertEquals(current, GeneratedCaptionMediaStore.tracks(app, key))
         } finally {

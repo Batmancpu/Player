@@ -61,7 +61,7 @@ class GeneratedCaptionEngineAndroidTest {
                 "1\n00:00:00,020 --> 00:00:08,000\n$primary\n".byteInputStream())!!.single()
             val second = SubtitleDownloadValidation.read("second.vtt",
                 "WEBVTT\n\n00:00.020 --> 00:08.000\n$alternate\n".byteInputStream())!!.single()
-            val stored = runBlocking { GeneratedCaptionMediaStore.save(app, key, listOf(first, second)) }
+            val stored = runBlocking { GeneratedCaptionMediaStore.save(app, key, listOf(first, second)) { true } }
             val options = generatedCaptionPlaybackOptions(app.packageName, key, "English (Downloaded)",
                 "English (Alternate)", stored)
             assertEquals(2, options.size)

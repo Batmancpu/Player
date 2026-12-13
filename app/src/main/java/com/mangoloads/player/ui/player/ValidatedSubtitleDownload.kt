@@ -27,10 +27,15 @@ internal object SubtitleDownloadValidation {
     private const val MAX_ENTRIES = 8
     private const val MAX_LINE_CHARS = 16_384
 
-    fun read(name: String, input: InputStream): List<ValidatedSubtitleDownload>? {
+    fun read(name: String, input: InputStream): List<ValidatedSubtitleDownload>? =
+        try { readTransfer(name, input) } catch (_: IOException) { null }
+
+    /** Preserve failures reading the transfer separately from rejected complete bytes. */
+    @Throws(IOException::class)
+    fun readTransfer(name: String, input: InputStream): List<ValidatedSubtitleDownload>? {
         if (!flatName(name)) return null
+        val raw = readAtMost(input, MAX_DOWNLOAD_BYTES) ?: return null
         return try {
-            val raw = readAtMost(input, MAX_DOWNLOAD_BYTES) ?: return null
             if (name.endsWith(".zip", ignoreCase = true)) readArchive(raw)
             else decode(name, raw)?.let(::listOf)
         } catch (_: IOException) {

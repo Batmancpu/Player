@@ -9,6 +9,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,9 +39,10 @@ internal object GeneratedCaptionMediaStore {
         context: Context,
         key: SubtitleQueueKey,
         ranked: List<ValidatedSubtitleDownload>,
+        mayPublish: suspend () -> Boolean,
     ): List<GeneratedCaptionTrack> = withContext(Dispatchers.IO) {
         lock.withLock {
-            if (ranked.size !in 1..12) return@withLock emptyList()
+            if (!mayPublish() || ranked.size !in 1..12) return@withLock emptyList()
             val chosen = LinkedHashMap<String, Pair<String, ByteArray>>()
             for (item in ranked) {
                 if (item.utf8.size !in 1..MAX_CAPTION_BYTES) continue
@@ -83,6 +86,8 @@ internal object GeneratedCaptionMediaStore {
                     requireDigest(atomic, name.substringBefore('.'))
                 }
             }
+            if (!mayPublish()) return@withLock emptyList()
+            currentCoroutineContext().ensureActive()
             val ready = checkedAtomic(selected, READY)
             write(ready, marker)
             if (!ready.openRead().use { it.readSmallDocument(MAX_READY_BYTES) }.contentEquals(marker)) {

@@ -1,14 +1,14 @@
-name: One-time Batch E caption viewport verification
+name: One-time Batch E caption worker verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-viewport-once.yml']
+    paths: ['.github/workflows/check-batch-e-caption-worker-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f83a9ee8c761238cecb3529b3a4dee6572849a38' && github.event.head_commit.message == 'Reserve the caption viewport for anchored subtitles' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '78e970f25c02dd250b8b4342840352dd9c7532df' && github.event.head_commit.message == 'Connect durable local subtitle acquisition' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify anchored captions clear the playback controls
+      - name: Verify durable local caption acquisition
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntimeTest'
