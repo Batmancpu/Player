@@ -217,5 +217,8 @@
     <string name="portable_pick_saved_match">Choose an IMDb ID to look it up on Cinemeta. Then confirm the title before applying it.</string>
     <string name="portable_saved_match_unavailable">Cinemeta could not verify this saved suggestion.</string>
     <string name="appearance_amoled_backgrounds">AMOLED black backgrounds</string>
+    <string name="appearance_reset_adjustment">Reset %1$s</string>
+    <string name="appearance_reset_control">Reset</string>
+    <string name="appearance_preview_temporary_material">This preview uses simpler glass for now. Your saved settings are unchanged.</string>
 </resources>
 

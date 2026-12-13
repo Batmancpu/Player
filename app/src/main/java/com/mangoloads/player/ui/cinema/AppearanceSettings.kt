@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.cinema
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.*
 import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
@@ -32,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AppearanceSettings(
     appearance: PlayerAppearance,
@@ -81,8 +85,10 @@ internal fun AppearanceSettings(
     }
     fun matches(label: String) = query.isBlank() || label.contains(query.trim(), ignoreCase = true)
 
+    val canvasColor = if (dark && appearance.amoledBackgrounds) Color.Black else scheme.background
+    val usingTemporaryMaterial = LocalReduceDynamicBlur.current && !appearance.reduceBlur
     MaterialTheme(colorScheme = scheme) {
-        Surface(color = if (dark && appearance.amoledBackgrounds) Color.Black else scheme.background,
+        Surface(color = canvasColor,
             contentColor = scheme.onBackground) {
             LazyColumn(
                 Modifier.fillMaxSize().safeDrawingPadding(),
@@ -104,12 +110,22 @@ internal fun AppearanceSettings(
                         }
                     }
                 }
-                if (query.isBlank()) {
-                    item {
-                        CompositionLocalProvider(LocalPlayerAppearance provides sliderPreview) {
-                            GlassAppearancePreview()
+                // Keep the actual sample in view for advanced or filtered adjustments.
+                stickyHeader(key = "glass-preview") {
+                    Surface(color = canvasColor) {
+                        Column {
+                            CompositionLocalProvider(LocalPlayerAppearance provides sliderPreview) {
+                                GlassAppearancePreview()
+                            }
+                            if (usingTemporaryMaterial) {
+                                Text(stringResource(R.string.appearance_preview_temporary_material),
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
+                }
+                if (query.isBlank()) {
                     item {
                         Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,7 +254,7 @@ private fun GlassAppearancePreview() {
     val enabled = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     var selected by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().then(if (enabled) Modifier.layerBackdrop(source) else Modifier)
             .background(Brush.linearGradient(listOf(Color(0xFF493331), Color(0xFF0A161B), Color(0xFF327D83))), shape))
         TextButton(
@@ -253,12 +269,24 @@ private fun GlassAppearancePreview() {
 private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearance,
     onPreview: (PlayerAppearance) -> Unit, onChange: (PlayerAppearance) -> Unit) {
     var draft by remember(appearance, field) { mutableFloatStateOf(appearance[field]) }
+    val resetLabel = stringResource(R.string.appearance_reset_adjustment, field.label)
     Column {
-        Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
-            style = MaterialTheme.typography.titleSmall)
-        Slider(draft, { draft = it; onPreview(appearance.with(field, it)) }, valueRange = field.range, onValueChangeFinished = {
-            onChange(appearance.with(field, draft))
-        })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            TextButton(
+                onClick = { onChange(appearance.copy(optics = appearance.optics - field)) },
+                enabled = appearance[field] != field.default,
+                modifier = Modifier.semantics { contentDescription = resetLabel },
+            ) {
+                Text(stringResource(R.string.appearance_reset_control))
+            }
+        }
+        Slider(draft, { draft = it; onPreview(appearance.with(field, it)) },
+            modifier = Modifier.semantics { contentDescription = field.label },
+            valueRange = field.range, onValueChangeFinished = {
+                onChange(appearance.with(field, draft))
+            })
     }
 }
 

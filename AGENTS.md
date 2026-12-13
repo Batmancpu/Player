@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android 49058090416 passed Battery Saver with seven inspected frames visibly showing the source in both modes and no saved changes. Keep the live Appearance sample while filtering and add field-only resets; focused verification pending. No release.
+
 - 2026-12-13: Android 49057059166 reproduced a black Battery Saver frame in both the composited picture and raw direct SDR buffer. Reprepare the same media/position once the new direct surface is valid. Keep the exact visual, settings and playback retry; no release.
 
 - 2026-12-13: Android 49055764064 failed exporting the first steady frame due to a broken screenshot pipe, before the visual assertion. Use argv-safe artifact output with byte count and a synthetic decoder sample on a dark direct frame. Retry exact runtime; no release.

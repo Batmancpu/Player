@@ -1,14 +1,14 @@
-name: One-time Batch D Android Battery Saver verification
+name: One-time Batch D Android appearance verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-saver-surface-once.yml']
+    paths: ['.github/workflows/check-batch-d-appearance-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cade2199c5f846bf0cb041129c3d0c9a07390d02' && github.event.head_commit.message == 'Refresh decoder buffers on the Battery Saver surface handoff' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ecce77fb17c3d205a237a5bf2995e8a8ad94b4bc' && github.event.head_commit.message == 'Keep the glass preview visible while adjusting individual settings' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue exact Android Battery Saver continuity verification
+      - name: Queue the existing scoped Android appearance check
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride'
+            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#filteredAppearanceAdjustsAndResetsOnlyTheSelectedOptic'

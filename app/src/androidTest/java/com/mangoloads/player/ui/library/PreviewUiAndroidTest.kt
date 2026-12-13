@@ -2080,6 +2080,63 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 45_000)
+    fun filteredAppearanceAdjustsAndResetsOnlyTheSelectedOptic() {
+        val activity = launch()
+        isolateUiPreferences()
+        val settings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val width = com.mangoloads.player.ui.glass.GlassAdjustment.WIDTH
+        val before = settings.appearance().copy(
+            settingsTheme = com.mangoloads.player.ui.glass.SettingsTheme.DARK,
+            amoledBackgrounds = true,
+        ).with(com.mangoloads.player.ui.glass.GlassAdjustment.INDICATOR_SATURATION, 1.18f)
+            .with(width, 1.32f)
+        settings.setAppearance(before)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-appearance",
+                            folderName = "Synthetic Appearance fixture",
+                            titles = emptyList(),
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            text("Home")
+            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(text("Appearance and Liquid Glass"))
+            val input = awaitNode { it.isEditable }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, width.label)
+            }))
+            val preview = text("Glass preview")
+            val slider = awaitNode { it.contentDescription?.toString() == width.label && it.rangeInfo != null }
+            assertTrue("The preview is still visible when filtering an optical control", isInsideVisibleAppBounds(preview))
+            assertTrue("The independent range is fully visible", isInsideVisibleAppBounds(slider))
+            captureSyntheticScreenshot("appearance-filtered-width-before")
+            val targetWidth = .36f
+            assertTrue(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply {
+                putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetWidth)
+            }))
+            assertTrue("Set progress persists only the selected optical setting", awaitCondition(5_000) {
+                before.with(width, targetWidth).encode() == settings.appearance().encode()
+            })
+            assertTrue(isInsideVisibleAppBounds(text("Glass preview")))
+            captureSyntheticScreenshot("appearance-filtered-width-adjusted")
+            val reset = context.getString(R.string.appearance_reset_adjustment, width.label)
+            click(awaitNode { it.contentDescription?.toString() == reset })
+            assertTrue("Reset restores the original precision and preserves all other choices", awaitCondition(5_000) {
+                before.with(width, width.default).encode() == settings.appearance().encode()
+            })
+            captureSyntheticScreenshot("appearance-filtered-width-reset")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 45_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
         val activity = launch()
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
