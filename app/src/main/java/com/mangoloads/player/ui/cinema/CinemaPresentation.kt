@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -229,7 +230,9 @@ internal fun FeaturedPager(
     val state = rememberPagerState { titles.size }
     val height = rememberCatalogueLayout().heroHeightDp.dp
     val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    Box(bounds.reserveArtworkPull(pull).fillMaxWidth()) {
+    // Clip the effect outside the reserved pull height, not the pulled artwork inside it.
+    // The render effect otherwise paints repeated edge pixels below the Home pager.
+    Box(bounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth()) {
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)

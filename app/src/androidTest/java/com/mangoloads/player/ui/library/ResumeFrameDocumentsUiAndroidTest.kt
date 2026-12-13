@@ -444,7 +444,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                             val a = frame.getPixel(aX, y)
                             val b = frame.getPixel(bX, y)
                             observed = "$bounds orange=${Integer.toHexString(a)} blue=${Integer.toHexString(b)}"
-                            if (Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45) {
+                            // The next Home item is separated from the actual displayed hero by page canvas.
+                            // Runout color outside that boundary was previously visible as a full-width stripe.
+                            val home = label == "Title details"
+                            val canvasPixels = if (home && bounds.bottom + 13 < frame.height) {
+                                listOf(2, 7, 13).flatMap { offset ->
+                                    listOf(frame.getPixel(aX, bounds.bottom + offset),
+                                        frame.getPixel(bX, bounds.bottom + offset))
+                                }
+                            } else emptyList()
+                            if (home) observed += ", gap=" + canvasPixels.map { Integer.toHexString(it) }
+                            val joinsPage = !home || canvasPixels.size == 6 && canvasPixels.all {
+                                it == Color.rgb(29, 29, 31)
+                            }
+                            if (joinsPage && Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45) {
                                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture.png")
                                 Log.i("CinemaUiTest", "$label read-only portrait $observed")
                                 return node

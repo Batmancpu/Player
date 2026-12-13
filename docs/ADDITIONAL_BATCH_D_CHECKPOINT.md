@@ -1,3 +1,9 @@
+## 2026-12-13 — Keep the Home hero layer inside the pager
+
+[Ordinary CI 49045772639](https://github.com/Batmancpu/Player/actions/runs/49045772639) and [Android 15 49046214274](https://github.com/Batmancpu/Player/actions/runs/49046214274), job 150864340652, passed at `08b5abc`. Digest-verified artifact 16647234185 proves the exact read-only tree and correct portrait in Home and Details: both source color patches were visible, and the separate title and Play were present. Opened both actual 320×640 captures.
+
+Visual inspection found a regression the first test did not assert. Home's artwork reaches the gray page at row 484, then repeats the original orange and blue as a 30 px full-width band below its hero (bounds end at row 486). Details has the same effect but its outer boundary already clips it, and its gap stayed gray. Give Home the same outer clip around the reserved pull height, retaining the in-hero shader, foreground, canvas fade and elastic space. The retry asserts exact page color on both sides at three rows below the Home hero before accepting the captures. This is not a declaration of landscape, physical or moving-source parity.
+
 ## 2026-12-13 — Stabilize the portrait journey’s system confirmation
 
 [Ordinary CI 49044654195](https://github.com/Batmancpu/Player/actions/runs/49044654195) passed at `2daf7b4`. [Android 15 49045086427](https://github.com/Batmancpu/Player/actions/runs/49045086427), job 150860626917, stopped before the grant. Digest-verified XML and logcat in artifact 16646901932 show both owned files were created and DocumentsUI opened the exact synthetic DCIM subfolder, but the fixture failed waiting for Allow. No app artwork assertion ran and no screenshot was available.

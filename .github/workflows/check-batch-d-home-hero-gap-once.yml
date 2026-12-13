@@ -1,14 +1,14 @@
-name: One-time Batch D read-only portrait picker verification
+name: One-time Batch D Home hero boundary verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-readonly-portrait-picker-once.yml']
+    paths: ['.github/workflows/check-batch-d-home-hero-gap-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2daf7b48d11d82c0f1035735b8579b5d02002224' && github.event.head_commit.message == 'Recognize the settled DocumentsUI confirmation for the portrait test' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '08b5abc28e3d2b13e060bd162339fba0e980d482' && github.event.head_commit.message == 'Keep the Home hero effect inside its artwork boundary' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

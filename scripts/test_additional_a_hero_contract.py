@@ -33,6 +33,7 @@ class AdditionalAHeroContract(unittest.TestCase):
         self.assertIn("!appearance.reduceBlur", background)
         self.assertIn("cinemaCanvasColor(appearance.amoledBackgrounds)", background)
         self.assertIn("1f to canvas", background)
+        self.assertIn("bounds.clipToBounds().reserveArtworkPull(pull)", home)
         self.assertNotIn("0f to Color.Black.copy(alpha", background)
         self.assertIn('createRuntimeShaderEffect(shader, "page")', edge)
         self.assertIn("smoothstep(0.35, 0.94, edge)", edge)
