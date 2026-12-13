@@ -1,14 +1,14 @@
-name: One-time Batch E local caption default verification
+name: One-time Batch E speed default verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-local-default-once.yml']
+    paths: ['.github/workflows/check-batch-e-speed-default-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8a4f7f9c9e68f08c0f8ef0dca00cbd25f9523135' && github.event.head_commit.message == 'Prefer verified local English captions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b33053fe0aee74250a69bebdfd050cd3bf15ab1f' && github.event.head_commit.message == 'Save an explicit default playback speed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the local English caption default
+      - name: Verify explicitly saved playback speed
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionEngineAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#speedSelectionIsSessionOnlyUntilExplicitlySavedAndReset'

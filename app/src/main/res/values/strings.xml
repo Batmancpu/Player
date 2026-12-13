@@ -224,5 +224,10 @@
     <string name="player_generated_caption_alternate">English (Alternate download)</string>
     <string name="player_generated_caption_unavailable">Those downloaded captions are no longer available for this edition.</string>
     <string name="player_generated_caption_failed">The downloaded caption could not load.</string>
+    <string name="player_speed_default_current">Default for new videos: %1$s</string>
+    <string name="player_speed_save_default">Save %1$s as default</string>
+    <string name="player_speed_reset_default">Reset default to 1×</string>
+    <string name="player_speed_default_saved">Default updated for new videos.</string>
+    <string name="player_speed_default_failed">Could not save the default speed.</string>
 </resources>
 

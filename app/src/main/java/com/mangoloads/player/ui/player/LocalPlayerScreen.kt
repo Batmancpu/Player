@@ -39,6 +39,7 @@ import android.app.Activity
 import android.media.AudioManager
 import android.os.Build
 import com.mangoloads.player.BuildConfig
+import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
@@ -243,12 +244,18 @@ internal fun LocalPlayerScreen(
     LaunchedEffect(target.uri, menu, attachedGenerated) {
         if (menu == PlayerMenuPage.SUBTITLES && attachedGenerated.isEmpty()) offeredGenerated = generatedSource()
     }
+    var defaultSpeed by remember { mutableFloatStateOf(uiSettings.defaultPlaybackSpeed()) }
+    var speedDefaultSaving by remember { mutableStateOf(false) }
+    var speedDefaultNotice by remember { mutableStateOf<Int?>(null) }
     val playbackEngine = remember(target.uri) {
         createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles).also { engine ->
             try {
                 engine.player.apply {
                     setMediaItem(createLocalMediaItem(target.copy(sidecarSubtitles = target.sidecarSubtitles + listOfNotNull(importedSubtitle))))
                     seekTo(target.positionMs)
+                    if (defaultSpeed != PlaybackSpeedDefaults.FACTORY) {
+                        setPlaybackParameters(PlaybackParameters(defaultSpeed, playbackParameters.pitch))
+                    }
                     prepare()
                 }
             } catch (failure: Throwable) {
@@ -711,7 +718,7 @@ internal fun LocalPlayerScreen(
                 availableTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.sumOf { it.length } > 1) {
                 { openPlayerMenu(PlayerMenuPage.AUDIO) }
             } else null,
-            onOpenSpeed = { openPlayerMenu(PlayerMenuPage.SPEED) },
+            onOpenSpeed = { speedDefaultNotice = null; openPlayerMenu(PlayerMenuPage.SPEED) },
             onLock = { releaseBoost(); locked = true; controlsVisible = false; gestureLabel = null },
             onUnlock = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
             onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
@@ -1089,17 +1096,61 @@ internal fun LocalPlayerScreen(
                                     if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
                                 }
                                 PlayerMenuPage.SPEED -> {
-                                    Text("Playback speed", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                                    for (speed in PLAYER_SPEED_OPTIONS) DropdownMenuItem(
-                                        text = { Text((if (transportState.speed == speed) "✓  " else "") + formatPlayerSpeed(speed)) },
-                                        enabled = transportState.capabilities.speed,
-                                        onClick = {
-                                            if (transport.setSpeed(speed)) {
-                                                menu = null
-                                                chromeInteractionEpoch++
+                                    fun saveSpeedDefault(next: Float) {
+                                        if (speedDefaultSaving) return
+                                        speedDefaultNotice = null
+                                        speedDefaultSaving = true
+                                        scope.launch {
+                                            try {
+                                                val saved = uiSettings.saveDefaultPlaybackSpeed(next)
+                                                if (saved) defaultSpeed = next
+                                                speedDefaultNotice = if (saved) R.string.player_speed_default_saved
+                                                else R.string.player_speed_default_failed
+                                            } finally {
+                                                speedDefaultSaving = false
                                             }
-                                        },
-                                    )
+                                        }
+                                    }
+                                    Text(stringResource(R.string.player_speed_default_current, formatPlayerSpeed(defaultSpeed)),
+                                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        color = Color.White.copy(alpha = .82f), style = MaterialTheme.typography.bodySmall)
+                                    val currentSpeed = transportState.speed
+                                    if (PlaybackSpeedDefaults.isSupported(currentSpeed) && currentSpeed != defaultSpeed) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.player_speed_save_default, formatPlayerSpeed(currentSpeed))) },
+                                            enabled = transportState.capabilities.speed && !speedDefaultSaving,
+                                            onClick = { saveSpeedDefault(currentSpeed) },
+                                        )
+                                    }
+                                    if (defaultSpeed != PlaybackSpeedDefaults.FACTORY) {
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.player_speed_reset_default)) },
+                                            enabled = !speedDefaultSaving,
+                                            onClick = { saveSpeedDefault(PlaybackSpeedDefaults.FACTORY) })
+                                    }
+                                    speedDefaultNotice?.let { notice ->
+                                        Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    for (speed in PLAYBACK_SPEED_OPTIONS) {
+                                        val selectedSpeed = transportState.speed == speed
+                                        val selectedState = stringResource(
+                                            if (selectedSpeed) R.string.nav_item_selected else R.string.nav_item_not_selected,
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text((if (selectedSpeed) "✓  " else "") + formatPlayerSpeed(speed)) },
+                                            enabled = transportState.capabilities.speed,
+                                            modifier = Modifier.semantics {
+                                                selected = selectedSpeed
+                                                stateDescription = selectedState
+                                            },
+                                            onClick = {
+                                                if (transport.setSpeed(speed)) {
+                                                    menu = null
+                                                    chromeInteractionEpoch++
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                                 PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES -> PlayerTrackSelectionSheet(
                                     player = player,
@@ -1591,7 +1642,7 @@ internal fun PlayerSpeedButton(
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
         ) {
-            PLAYER_SPEED_OPTIONS.forEach { option ->
+            PLAYBACK_SPEED_OPTIONS.forEach { option ->
                 val optionLabel = formatPlayerSpeed(option)
                 val isSelected = option == speed
                 val selectedState = stringResource(R.string.nav_item_selected)
@@ -1620,7 +1671,7 @@ internal fun PlayerSpeedButton(
 internal fun formatPlayerSpeed(speed: Float): String =
     if (speed % 1f == 0f) "${speed.toInt()}×" else "${speed}×"
 
-private val PLAYER_SPEED_OPTIONS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+private val PLAYBACK_SPEED_OPTIONS = PlaybackSpeedDefaults.options
 
 @Composable
 private fun Modifier.videoControlGlass(

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Native Android verified local English default and explicit caption choices. Leave unavailable live subtitle access open; start E05 with explicit speed defaults while ordinary changes remain session-only. No APK.
+
 - 2026-12-13: Android verified foreground cancellation and read-only matching. Prefer verified local English captions with no extra startup work and preserve explicit Off; exact native check pending. No provider or APK.
 
 - 2026-12-13: Android verified the private subtitle worker. Tie future requests to an active read-only edition and cancel on foreground loss; exact application-scope verification pending. No provider or APK.

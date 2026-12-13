@@ -2,10 +2,13 @@ package com.mangoloads.player.ui.glass
 
 import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
+import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.data.backup.PortableGeneralSettings
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Local visual preferences only; these are not metadata or media-library settings. */
 internal class PlayerUiSettingsStore(context: Context) {
@@ -56,6 +59,21 @@ internal class PlayerUiSettingsStore(context: Context) {
 
     fun removeAppearance(name: String) {
         preferences.edit().remove(PRESET_PREFIX + name).apply()
+    }
+
+    fun defaultPlaybackSpeed(): Float = try {
+        PlaybackSpeedDefaults.read(preferences.getFloat(PLAYBACK_SPEED_DEFAULT_KEY, PlaybackSpeedDefaults.FACTORY))
+    } catch (_: ClassCastException) {
+        PlaybackSpeedDefaults.FACTORY
+    }
+
+    /** Only the explicit default action calls this. Removing it does not touch other settings. */
+    suspend fun saveDefaultPlaybackSpeed(speed: Float): Boolean = withContext(Dispatchers.IO) {
+        if (!PlaybackSpeedDefaults.isSupported(speed)) return@withContext false
+        val editor = preferences.edit()
+        if (speed == PlaybackSpeedDefaults.FACTORY) editor.remove(PLAYBACK_SPEED_DEFAULT_KEY)
+        else editor.putFloat(PLAYBACK_SPEED_DEFAULT_KEY, speed)
+        editor.commit()
     }
 
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
@@ -123,6 +141,7 @@ internal class PlayerUiSettingsStore(context: Context) {
     internal companion object {
         private const val PRESET_PREFIX = "appearance_preset:"
         const val PREFERENCES_NAME = "player_interface_settings"
+        const val PLAYBACK_SPEED_DEFAULT_KEY = "playback_speed_default_v1"
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"
         const val CAPTION_BOTTOM_PADDING_KEY = "caption_bottom_padding"

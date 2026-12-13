@@ -680,6 +680,103 @@ class LocalPlaybackAndroidTest {
         assertEquals(10_000, reopened.captionDelayMs())
     }
 
+    @Test(timeout = 90_000)
+    fun speedSelectionIsSessionOnlyUntilExplicitlySavedAndReset() {
+        val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val prefs = context.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE,
+        )
+        uiPreferencesSnapshot = SharedPreferencesSnapshot(prefs)
+        assertTrue(runBlocking { store.saveDefaultPlaybackSpeed(1f) })
+        val fixture = File.createTempFile("owned-speed-", ".mp4", context.cacheDir)
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input ->
+            fixture.outputStream().use { input.copyTo(it) }
+        }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ) as PreviewTestActivity
+        fun mount(id: Int) = instrumentation.runOnMainSync {
+            activity.setContent {
+                androidx.compose.runtime.key(id) {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget(
+                                "owned-speed", "fixture-$id", "content://com.mangoloads.player.synthetic/video",
+                                "Owned speed fixture $id", playWhenReady = false, sessionId = id.toLong(),
+                            ),
+                            activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                            isFullScreen = false, onToggleFullScreen = {},
+                        )
+                    }
+                }
+            }
+        }
+        fun activate(label: String) {
+            val deadline = SystemClock.uptimeMillis() + 6_000
+            while (SystemClock.uptimeMillis() < deadline) {
+                val root = automation.rootInActiveWindow
+                fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if (node.isVisibleToUser && node.isEnabled &&
+                        (node.text?.toString() == label || node.contentDescription?.toString() == label)
+                    ) return node
+                    for (index in 0 until node.childCount) node.getChild(index)?.let { find(it) }?.let { return it }
+                    return null
+                }
+                val bounds = android.graphics.Rect().also { root?.getBoundsInScreen(it) }
+                var candidate = root?.let { find(it) }
+                while (candidate != null) {
+                    val node = candidate
+                    if (android.graphics.Rect().also(node::getBoundsInScreen) == bounds) break
+                    if (node.isClickable && node.isVisibleToUser && node.isEnabled &&
+                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    ) return
+                    candidate = node.parent
+                }
+                SystemClock.sleep(60)
+            }
+            captureSyntheticScreenshot("e05-speed-default-unreachable")
+            error("Cannot activate owned control $label")
+        }
+        fun openSpeed() = activate("Playback speed")
+        fun currentDefault(value: String) =
+            context.getString(com.mangoloads.player.R.string.player_speed_default_current, value)
+
+        try {
+            mount(1)
+            assertTrue(awaitText("Owned speed fixture 1", true))
+            openSpeed()
+            assertTrue(awaitText(currentDefault("1×"), true))
+            activate("1.25×")
+            assertEquals("Ordinary speed changes must not change the global value", 1f, store.defaultPlaybackSpeed(), 0f)
+            openSpeed()
+            activate(context.getString(com.mangoloads.player.R.string.player_speed_save_default, "1.25×"))
+            assertTrue(awaitText(currentDefault("1.25×"), true))
+            assertEquals(1.25f, store.defaultPlaybackSpeed(), 0f)
+            captureSyntheticScreenshot("e05-speed-default-saved")
+
+            mount(2)
+            assertTrue(awaitText("Owned speed fixture 2", true))
+            openSpeed()
+            assertTrue("A fresh video applies the explicit default", awaitText("✓  1.25×", true))
+            activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_default))
+            assertTrue(awaitText(currentDefault("1×"), true))
+            assertTrue("Reset is for new videos, not an unsolicited change to the current speed", awaitText("✓  1.25×", true))
+            assertEquals(1f, store.defaultPlaybackSpeed(), 0f)
+            captureSyntheticScreenshot("e05-speed-default-reset")
+
+            mount(3)
+            assertTrue(awaitText("Owned speed fixture 3", true))
+            openSpeed()
+            assertTrue(awaitText("✓  1×", true))
+        } finally {
+            instrumentation.runOnMainSync { activity.setContent {}; activity.finish() }
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test(timeout = 45_000) fun playerOverlayFollowsTransportControllerVisibility() {
         val uiSettings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
         val originalGlassEnabled = uiSettings.glassEnabled()
