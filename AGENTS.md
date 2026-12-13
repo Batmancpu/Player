@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified the pinned Home title fix and visible Recent shelf. Begin E07 confirmed exact movie copies with original-file selection, measured raster and private remembered version. Android release-mode and runtime evidence pending; no APK.
+
 - 2026-12-13: Android verified watch ordering/undo, separate resume removal and Recently Added above the dock. Actual screenshot revealed the hero title under pinned Home; add the page-ink mask and a raster assertion. Exact retest pending; no APK.
 
 - 2026-12-13: E06 Android test passed the build but overscrolled the resume action before testing removal. Bound the real touch scroll, restore the full dock at the actual Home top, and capture failures. Exact retest pending; no APK.

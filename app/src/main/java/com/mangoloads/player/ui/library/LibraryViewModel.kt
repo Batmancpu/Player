@@ -586,6 +586,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 checkpointWrites.withLock { ResumePositions.clearAll(getApplication()) }
                 com.mangoloads.player.ui.player.clearImportedPlayerSubtitles(getApplication())
                 clearGeneratedTitleListings(getApplication(), tree)
+                check(PreferredLocalEditionStore(getApplication(), tree).clear()) { "Unable to clear selected local version preferences" }
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 ResumeShelfFrames.clearTree(getApplication(), tree)

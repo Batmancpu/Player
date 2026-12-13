@@ -1,14 +1,14 @@
-name: One-time Batch E pinned Home verification
+name: One-time Batch E exact movie editions verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-pinned-home-once.yml']
+    paths: ['.github/workflows/check-batch-e-movie-editions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '542bd5e54fd096abdeedd52fcef9c3600f075255' && github.event.head_commit.message == 'Keep the pinned Home heading clear of scrolling hero text' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3c5dd786231a4f5772101a7b9c4892c02aa089c9' && github.event.head_commit.message == 'Group verified movie copies with exact local version selection' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify watch actions and pinned Home header contrast on Android
+      - name: Verify exact confirmed movie edition choice through Android SAF
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionWatchedMarksReorderAndRemovingContinueWatchingKeepsResume'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedMovieCopiesShareOnePosterButPlayTheRememberedReadOnlyFile'

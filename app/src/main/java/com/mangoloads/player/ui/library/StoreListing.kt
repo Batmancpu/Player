@@ -256,6 +256,65 @@ internal suspend fun readRevisionBoundMovieWatchMetadata(
     )
 }
 
+/**
+ * Browse-only grouping from explicit movie matches already recorded against exact SAF revisions.
+ * Ignore cached automatic suggestions and previously unbound rows, and do not query providers
+ * or open each document while projecting a completed catalogue.
+ */
+internal suspend fun loadConfirmedMovieEditionGroups(
+    context: Context,
+    tree: String,
+    titles: List<LocalTitle>,
+): List<ConfirmedEditionGroup> = withContext(Dispatchers.IO) {
+    val access = AndroidFolderAccessStore(context)
+    if (!access.isReadableSelection(tree)) return@withContext emptyList()
+    val prefs = preferences(context, tree)
+    val work = currentCoroutineContext()
+    val rows = prefs.all
+    val evidence = buildMap {
+        for (title in titles) {
+            work.ensureActive()
+            if (title.isSeries) continue
+            val file = title.files.singleOrNull() ?: continue
+            val raw = rows[title.key] as? String ?: continue
+            if (raw.length > 256 * 1024) continue
+            val row = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+            if (row.opt("manual") != true) continue
+            val revision = indexedWatchEdition(tree, file) ?: continue
+            if (row.opt(ArchiveEditionBinding) != revision.cacheBindingToken()) continue
+            val publicId = WatchPublicIdentity.fromMatch(row.optString("id"), false) ?: continue
+            put(file.documentId, ConfirmedEditionEvidence(revision, WatchPublicMatch(publicId, WatchMatchEvidence.USER_CONFIRMED)))
+        }
+    }
+    if (!access.isReadableSelection(tree)) return@withContext emptyList()
+    confirmedEditionGroups(tree, titles, evidence) { work.ensureActive() }
+}
+
+@Composable
+internal fun rememberConfirmedMovieEditionGroups(
+    tree: String,
+    snapshot: CatalogueSnapshot,
+    library: LibrarySessionState,
+): List<ConfirmedEditionGroup> {
+    val indexed = snapshot.enrichmentRevision(library)
+    if (indexed == null || !library.hasCompletedScan || snapshot.tree != tree || snapshot.titles.size < 2) return emptyList()
+    val context = LocalContext.current.applicationContext
+    val prefs = preferences(context, tree)
+    var revision by remember(prefs) { mutableIntStateOf(0) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, name ->
+            if (name == null || name.startsWith("file:")) revision++
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return key(tree, snapshot, indexed, revision) {
+        produceState<List<ConfirmedEditionGroup>>(emptyList()) {
+            value = loadConfirmedMovieEditionGroups(context, tree, snapshot.titles)
+        }.value
+    }
+}
+
 /** Only bound proof for the exact live edition and current complete series group; no network. */
 internal suspend fun readRevisionBoundEpisodeWatchMetadata(
     context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, edition: WatchEditionIdentity,

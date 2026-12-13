@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.cinema
 
+import com.mangoloads.player.ui.player.PlaybackResumePoint
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.util.AtomicFile
@@ -225,6 +226,8 @@ internal fun FeaturedPager(
     onPlay: (DiscoveredLocalMedia) -> Unit,
     onPlayFromControl: (DiscoveredLocalMedia, android.net.Uri?, PlaybackLaunchOrigin?) -> Unit = { media, _, _ -> onPlay(media) },
     showHeader: Boolean = true,
+    selectedLocalCopies: Map<String, DiscoveredLocalMedia> = emptyMap(),
+    rawPositions: Map<String, PlaybackResumePoint> = emptyMap(),
 ) {
     if (titles.isEmpty()) return
     val state = rememberPagerState { titles.size }
@@ -255,7 +258,10 @@ internal fun FeaturedPager(
                     CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
-                    val media = resume[title.key] ?: title.files.firstOrNull()
+                    val preferred = selectedLocalCopies[title.key]
+                    val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
+                    val offerResume = if (preferred == null) resume.containsKey(title.key)
+                        else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L
                     Button(
                         enabled = media != null,
                         onClick = { media?.let { onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin()) } },
@@ -265,7 +271,7 @@ internal fun FeaturedPager(
                     ) {
                         PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (resume.containsKey(title.key)) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
+                        Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

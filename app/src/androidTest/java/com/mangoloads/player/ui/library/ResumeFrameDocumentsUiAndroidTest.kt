@@ -297,9 +297,14 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realCaptionScopeRequiresCurrentReadOnlyEditionAndRechecksCorrection() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualChoice = true, verifyCaptionScope = true)
 
+    @Test(timeout = 125_000)
+    fun verifiedMovieCopiesShareOnePosterButPlayTheRememberedReadOnlyFile() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, multipleEditions = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
+        multipleEditions: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -312,6 +317,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         val expectedTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
         val tree = expectedTree.toString()
         val fileName = "Sunset Fixture 2024.mp4"
+        val otherVersion = "Sunset Fixture 2024 Extended 4K.mp4"
         val imageName = "Sunset Fixture 2024-poster.png"
         val landscapeName = "Sunset Fixture 2024.png"
         val unreadableName = "Sunset Fixture 2024-cover.png"
@@ -357,6 +363,11 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
+            }
+            if (multipleEditions) {
+                putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), otherVersion, "video/mp4") { out ->
+                    instrument.context.assets.open("synthetic-bilingual.mp4").use { it.copyTo(out) }
+                }
             }
             val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             if (posterAlternates) {
@@ -475,6 +486,21 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
             assertEquals(expectedTree, result.get())
 
+            if (multipleEditions) {
+                runBlocking {
+                    val access = AndroidFolderAccessStore(app)
+                    access.takeRead(tree)
+                    persisted = true
+                    val grant = access.grants().single { it.tree == tree }
+                    assertTrue(grant.read)
+                    assertFalse(grant.write)
+                    assertNull("Do not replace an existing owner library", access.selected())
+                    access.saveSelected(tree, folder)
+                    selectedByTest = true
+                }
+                assertRememberedReadOnlyMovieCopy(activity, expectedTree, listOf(fileName, otherVersion))
+                return
+            }
             val previewPlayed = AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>()
             val titles = runBlocking {
                 val access = AndroidFolderAccessStore(app)
@@ -600,7 +626,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (selectedByTest && access.selected() == tree) access.clearSelected()
                     access.release(tree, read = true, write = false)
                 }
-                if (manualReset || manualChoice) app.deleteSharedPreferences(scopePreferences)
+                if (manualReset || manualChoice || multipleEditions) app.deleteSharedPreferences(scopePreferences)
+                if (multipleEditions) app.deleteSharedPreferences("cinema_editions_" + LocalVideoArtworkCache.treeCachePrefix(tree))
                 if (manualPoster) app.deleteSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree))
             } finally {
                 fixtures.asReversed().forEach { resolver.delete(it, null, null) }
@@ -609,6 +636,141 @@ class ResumeFrameDocumentsUiAndroidTest {
                 shellOutput("rmdir /sdcard/$directory")
                 testPreferences.restore()
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
+            }
+        }
+    }
+
+    private fun assertRememberedReadOnlyMovieCopy(host: PreviewTestActivity, tree: Uri, names: List<String>) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val app = instrument.targetContext
+        val treeText = tree.toString()
+        val publicId = "tt1234567"
+        val (indexed, group) = runBlocking {
+            val indexed = SafLocalMediaSource(app, tree).scan()
+            val raw = LocalCatalogue.build(indexed)
+            assertEquals(names.toSet(), raw.map { it.files.single().displayName }.toSet())
+            val prefs = app.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(treeText), 0)
+            for (title in raw) {
+                assertTrue(prefs.edit().putLong("movie-credits:${title.key}:$publicId", System.currentTimeMillis()).commit())
+                saveListing(app, treeText, title, ListingMatch(publicId, title.title, "2024", ""),
+                    requireCurrentSelection = true) { url ->
+                    assertTrue(url.endsWith("/meta/movie/$publicId.json"))
+                    JSONObject().put("meta", JSONObject().put("id", publicId).put("type", "movie").put("name", title.title))
+                }
+            }
+            indexed to loadConfirmedMovieEditionGroups(app, treeText, raw).single()
+        }
+        val ordinary = group.copies.first()
+        val wanted = group.copies.last()
+        assertNotEquals(ordinary.documentId, wanted.documentId)
+        fun target(copy: DiscoveredLocalMedia) = LocalPlaybackTarget(
+            treeText, copy.documentId, DocumentsContract.buildDocumentUriUsingTree(tree, copy.documentId).toString(), copy.displayName,
+        )
+        runBlocking {
+            ResumePositions.save(app, target(ordinary), 2_725L, 4_000L)
+            ResumePositions.save(app, target(wanted), 820L, 4_000L)
+        }
+        val model = LibraryViewModel(app.applicationContext as Application,
+            FolderUiState(folder = LocalFolder(treeText, "Owned movie copies"), busy = false),
+            LibrarySessionState(tree = treeText, media = indexed, hasCompletedScan = true, committedScanRevision = 1L),
+            restorePersistedFolder = false, enableCatalogueEnrichment = false)
+        fun composeCinema() {
+            instrument.runOnMainSync {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(host.window, false)
+                host.setContent { PlayerTheme { Cinema(model) } }
+            }
+        }
+        val automation = instrument.uiAutomation
+        fun all(predicate: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> = buildList {
+            fun collect(visible: AccessibilityNodeInfo) {
+                if (visible.isVisibleToUser && predicate(visible)) add(visible)
+                for (i in 0 until visible.childCount) visible.getChild(i)?.let(::collect)
+            }
+            automation.rootInActiveWindow?.let(::collect)
+        }
+        fun find(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+            val until = SystemClock.uptimeMillis() + 10_000L
+            while (SystemClock.uptimeMillis() < until) {
+                all(matches).firstOrNull()?.let { return it }
+                SystemClock.sleep(100L)
+            }
+            error("Missing $label on the actual movie-versions screen")
+        }
+        fun click(node: AccessibilityNodeInfo) {
+            if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            if (node.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            tap(node)
+        }
+        fun text(value: String) = find(value) { it.text?.toString() == value || it.contentDescription?.toString() == value }
+        fun openVersions() {
+            val moviePoster: (AccessibilityNodeInfo) -> Boolean = {
+                it.contentDescription?.toString()?.startsWith("Sunset Fixture, Movie") == true
+            }
+            click(find("Movies dock tab") { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable })
+            val poster = find("one confirmed movie poster") { candidate ->
+                moviePoster(candidate) && all(moviePoster).size == 1
+            }
+            assertEquals("Two confirmed copies should show one catalogue poster", 1, all(moviePoster).size)
+            click(poster)
+            val deadline = SystemClock.uptimeMillis() + 8_000L
+            while (all { it.text?.toString() == "Versions" }.isEmpty() && SystemClock.uptimeMillis() < deadline) {
+                val view = all { it.viewIdResourceName == "cinema-title-details" }.firstOrNull()
+                view?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                SystemClock.sleep(350)
+            }
+            click(text("Versions"))
+        }
+        try {
+            composeCinema()
+            openVersions()
+            find("two measured 320 × 180 video rasters") { candidate ->
+                candidate.contentDescription?.toString()?.endsWith("320 × 180") == true &&
+                    all { it.contentDescription?.toString()?.endsWith("320 × 180") == true }.size == 2
+            }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e07-versions-picker.png")
+            fun wantedRadio() = find("the exact version radio option") {
+                it.contentDescription?.toString()?.startsWith("${wanted.displayName},") == true
+            }
+            click(wantedRadio())
+            val deadline = SystemClock.uptimeMillis() + 7_000
+            val store = PreferredLocalEditionStore(app, treeText)
+            while (runBlocking { store.load(listOf(group)) }[group.identity] != indexedWatchEdition(treeText, wanted)?.cacheBindingToken() &&
+                SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(100)
+            }
+            val saved = runBlocking { store.load(listOf(group)) }.getValue(group.identity)
+            assertEquals(wanted, selectedEdition(treeText, group, saved))
+            instrument.runOnMainSync { host.setContent {} }
+            composeCinema()
+            openVersions()
+            val selected = app.getString(com.mangoloads.player.R.string.nav_item_selected)
+            find("saved copy selected after rebuilding the UI") {
+                it.contentDescription?.toString()?.startsWith("${wanted.displayName},") == true &&
+                    (it.isChecked || it.isSelected || it.stateDescription?.toString() == selected)
+            }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e07-versions-remembered.png")
+            assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            repeat(4) {
+                if (all { it.text?.toString() == "Resume" }.isEmpty()) {
+                    val list = find("Details list") { it.viewIdResourceName == "cinema-title-details" }
+                    list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                    SystemClock.sleep(350)
+                }
+            }
+            click(text("Resume"))
+            val playing = runBlocking { withTimeout(10_000) { model.playback.first { it.target != null }.target!! } }
+            assertEquals(wanted.documentId, playing.documentId)
+            assertEquals(target(wanted).uri, playing.uri)
+            assertEquals(820L, playing.positionMs)
+            assertEquals(2_725L, runBlocking { ResumePositions.load(app, treeText, ordinary.documentId) })
+        } catch (failure: Throwable) {
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/e07-versions-failed.png") }
+            throw failure
+        } finally {
+            instrument.runOnMainSync { model.closePlayback(); model.viewModelScope.cancel() }
+            runBlocking {
+                ResumePositions.save(app, target(ordinary), 0)
+                ResumePositions.save(app, target(wanted), 0)
             }
         }
     }

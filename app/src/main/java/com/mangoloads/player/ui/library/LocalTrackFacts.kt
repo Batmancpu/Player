@@ -13,7 +13,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal data class LocalTrackFacts(val runtimeMinutes: Long?, val audio: List<String>, val subtitles: List<String>, val complete: Boolean)
+internal data class LocalVideoRaster(val width: Int, val height: Int)
+
+internal data class LocalTrackFacts(
+    val runtimeMinutes: Long?,
+    val audio: List<String>,
+    val subtitles: List<String>,
+    val complete: Boolean,
+    val videoRaster: LocalVideoRaster? = null,
+)
 
 private data class TrackRevision(val uri: String, val bytes: Long, val modified: Long, val sidecars: List<String>)
 private val trackCache = LruCache<TrackRevision, LocalTrackFacts>(96)
@@ -52,12 +60,18 @@ internal suspend fun readLocalTrackFacts(
                 if (it.declaredLength >= 0L) extractor.setDataSource(it.fileDescriptor, it.startOffset, it.declaredLength)
                 else extractor.setDataSource(it.fileDescriptor)
                 var duration = 0L
+                var raster: LocalVideoRaster? = null
                 for (index in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(index)
                     val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
                     val language = trackLanguage(format.getString(MediaFormat.KEY_LANGUAGE))
                     if (format.containsKey(MediaFormat.KEY_DURATION)) duration = maxOf(duration, format.getLong(MediaFormat.KEY_DURATION))
                     when {
+                        mime.startsWith("video/") && raster == null -> {
+                            val width = format.getInteger(MediaFormat.KEY_WIDTH, 0)
+                            val height = format.getInteger(MediaFormat.KEY_HEIGHT, 0)
+                            if (width in 1..16_384 && height in 1..16_384) raster = LocalVideoRaster(width, height)
+                        }
                         mime.startsWith("audio/") -> {
                             val codec = when (mime) {
                                 "audio/mp4a-latm" -> "AAC"
@@ -83,7 +97,7 @@ internal suspend fun readLocalTrackFacts(
                         }
                     }
                 }
-                val facts = LocalTrackFacts((duration / 60_000_000L).takeIf { it > 0 }, audio.distinct(), subtitles, extractor.trackCount > 0)
+                val facts = LocalTrackFacts((duration / 60_000_000L).takeIf { it > 0 }, audio.distinct(), subtitles, extractor.trackCount > 0, raster)
                 if (revision != null && facts.complete) trackCache.put(revision, facts)
                 facts
             }
