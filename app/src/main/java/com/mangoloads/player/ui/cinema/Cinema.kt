@@ -25,6 +25,12 @@ import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnect
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.data.backup.PortableManualMatch
+import com.mangoloads.player.ui.library.TitleWatchProgress
+import com.mangoloads.player.ui.library.LocalWatchMarks
+import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.library.titleWatchProgress
+import com.mangoloads.player.ui.library.indexedWatchEdition
+import com.mangoloads.player.ui.library.watchedTitlesLast
 import com.mangoloads.player.ui.library.AndroidIndexObservationStore
 import com.mangoloads.player.ui.library.recentlyIndexedTitles
 import com.mangoloads.player.ui.library.resolveSavedManualMatch
@@ -54,6 +60,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
@@ -234,6 +242,33 @@ internal fun Cinema(
         }
         value = activeTree to additions
     }
+    val markRevision by model.localWatchMarksRevision.collectAsState()
+    val completedRevision by model.watchCompletionRevision.collectAsState()
+    val naturalWatchKeys by produceState<Set<WatchEditionIdentity>>(emptySet(), completedRevision, playback.target == null) {
+        if (playback.target == null) value = model.loadCompletedWatchEditions().orEmpty()
+    }
+    val manualWatchKeys by produceState<Pair<String, LocalWatchMarks>?>(null, folder.tree, markRevision) {
+        value = folder.tree to model.loadManualWatchMarks(folder.tree)
+    }
+    val watchProjection by produceState<Pair<String, Map<String, TitleWatchProgress>>?>(null,
+        folder.tree, snapshot, library, manualWatchKeys, naturalWatchKeys, playback.target == null) {
+        val activeTree = folder.tree
+        if (playback.target != null || snapshot.tree != activeTree || library.tree != activeTree ||
+            snapshot.sourceMedia != library.media || library.isLoading || library.isScanning ||
+            library.isRefreshing || library.isMutating
+        ) return@produceState
+        val manual = manualWatchKeys?.takeIf { it.first == activeTree }?.second ?: return@produceState
+        val natural = naturalWatchKeys
+        val resolved = withContext(Dispatchers.Default) {
+            val work = currentCoroutineContext()
+            snapshot.titles.associate { title ->
+                work.ensureActive()
+                title.key to titleWatchProgress(activeTree, title, natural, manual)
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        value = activeTree to resolved
+    }
     CinemaLibrary(
         tree = folder.tree,
         folderName = folder.label,
@@ -243,6 +278,11 @@ internal fun Cinema(
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         loadResumeFrames = !playback.loading && playback.target == null,
         recentlyAdded = indexedAdditions?.takeIf { it.first == folder.tree }?.second.orEmpty(),
+        watchProgress = watchProjection?.takeIf { it.first == folder.tree }?.second.orEmpty(),
+        onMarkTitleWatched = { title, watched -> model.markTitleWatched(folder.tree, title, watched) },
+        hiddenContinue = manualWatchKeys?.takeIf { it.first == folder.tree }?.second?.hiddenContinue.orEmpty(),
+        continueVisibilityReady = manualWatchKeys?.first == folder.tree,
+        onRemoveContinue = { media -> model.hideContinueWatching(folder.tree, media) },
         manageGeneratedCache = true,
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         hiddenLoading = hidden.tree != folder.tree || hidden.isLoading,
@@ -309,10 +349,34 @@ internal fun CinemaLibrary(
     manageGeneratedCache: Boolean = false,
     catalogueFetch: (String) -> org.json.JSONObject = ProductionFetch,
     recentlyAdded: List<LocalTitle> = emptyList(),
+    watchProgress: Map<String, TitleWatchProgress> = emptyMap(),
+    onMarkTitleWatched: ((LocalTitle, Boolean) -> Unit)? = null,
+    hiddenContinue: Set<String> = emptySet(),
+    continueVisibilityReady: Boolean = true,
+    onRemoveContinue: ((DiscoveredLocalMedia) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
+    val scopedContinueResume by produceState<Pair<String, Map<String, PlaybackResumePoint>>?>(null,
+        tree, titles, resume, hiddenContinue, continueVisibilityReady) {
+        if (!continueVisibilityReady) return@produceState
+        val visible = if (hiddenContinue.isEmpty() || resume.isEmpty()) resume else withContext(Dispatchers.Default) {
+            val work = currentCoroutineContext()
+            val hiddenIds = HashSet<String>()
+            for (title in titles) for (file in title.files) {
+                work.ensureActive()
+                val token = if (file.documentId in resume) indexedWatchEdition(tree, file)?.cacheBindingToken() else null
+                if (token != null && token in hiddenContinue) hiddenIds += file.documentId
+            }
+            resume.filterKeys { it !in hiddenIds }
+        }
+        value = tree to visible
+    }
+    val visibleContinueResume = scopedContinueResume?.takeIf { it.first == tree }?.second.orEmpty()
+    val watchedKeys = remember(watchProgress) {
+        watchProgress.filterValues(TitleWatchProgress::allWatched).keys
+    }
     var appearance by remember { mutableStateOf(settingsStore.appearance()) }
     val pageInk = cinemaCanvasColor(appearance.amoledBackgrounds)
     var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
@@ -525,7 +589,8 @@ internal fun CinemaLibrary(
                                     openTitle(it, "files")
                                     showFiles = false
                                     returnToFiles = true
-                                }, onPlay = onPlay, onHide = onHide, onBack = { showFiles = false }, resolver = resolver) }
+                                }, onPlay = onPlay, onHide = onHide, onBack = { showFiles = false }, resolver = resolver,
+                                    watchProgress = watchProgress, onMarkTitleWatched = onMarkTitleWatched) }
                                 showingSettings && showingAppearance -> AppearanceSettings(appearance, settingsStore, {
                                     appearance = it
                                     settingsStore.setAppearance(it)
@@ -547,20 +612,20 @@ internal fun CinemaLibrary(
                                     dockScroll, catalogueDirection, current, backdrop, { related ->
                                     history = ArrayList(history + title.key)
                                     openTitle(related, "related:${title.key}")
-                                }, onPlayFromControl, catalogueFetch) }
+                                }, onPlayFromControl, catalogueFetch, watchProgress[title.key], onMarkTitleWatched) }
                                 else -> screenStates.SaveableStateProvider(tab.name) {
-                                    val results = remember(titles, tab, localMatches) {
+                                    val results = remember(titles, tab, localMatches, watchedKeys) {
                                         when (tab) {
-                                            CinemaTab.HOME -> titles
-                                            CinemaTab.MOVIES -> titles.filterNot { it.isSeries }
-                                            CinemaTab.SHOWS -> titles.filter { it.isSeries }
+                                            CinemaTab.HOME -> watchedTitlesLast(titles, watchedKeys)
+                                            CinemaTab.MOVIES -> watchedTitlesLast(titles.filterNot { it.isSeries }, watchedKeys)
+                                            CinemaTab.SHOWS -> watchedTitlesLast(titles.filter { it.isSeries }, watchedKeys)
                                             CinemaTab.SEARCH -> localMatches.orEmpty()
                                         }
                                     }
                                     val filtering = tab == CinemaTab.SEARCH && localMatches == null
                                     val home = tab == CinemaTab.HOME
-                                    val allRecent = remember(titles, resume, home) {
-                                        if (home) LocalCatalogue.continueWatching(titles, resume) else emptyList()
+                                    val allRecent = remember(titles, visibleContinueResume, home) {
+                                        if (home) LocalCatalogue.continueWatching(titles, visibleContinueResume) else emptyList()
                                     }
                                     val recent = remember(allRecent) { allRecent.take(12) }
                                     val featuredResume = remember(allRecent) { allRecent.associate { it.title.key to it.media } }
@@ -691,8 +756,20 @@ internal fun CinemaLibrary(
                                                             val frameSemantics = if (BuildConfig.DEBUG && resumeFrame != null) Modifier.semantics {
                                                                 testTag = CONTINUE_WATCHING_CAPTURED_FRAME
                                                             } else Modifier
+                                                            var continueMenu by remember(entry.media.documentId) { mutableStateOf(false) }
+                                                            val remove = onRemoveContinue?.takeIf {
+                                                                entry.media.sizeBytes?.let { size -> size > 0 } == true &&
+                                                                    entry.media.modifiedAtEpochMs?.let { date -> date > 0 } == true
+                                                            }
+                                                            val removeLabel = stringResource(R.string.player_remove_continue_watching)
                                                             Column(Modifier.width(catalogueLayout.resumeWidthDp.dp).clip(RoundedCornerShape(12.dp))
                                                                 .then(frameSemantics)
+                                                                .then(if (remove != null) Modifier.semantics {
+                                                                    customActions = listOf(CustomAccessibilityAction(removeLabel) {
+                                                                        remove(entry.media)
+                                                                        true
+                                                                    })
+                                                                } else Modifier)
                                                                 .clickable(role = Role.Button, onClickLabel = "Resume ${entry.title.title}") {
                                                                     onPlayFromControl(entry.media, acceptedArtwork, coordinates.playbackOrigin())
                                                                 }) {
@@ -713,7 +790,21 @@ internal fun CinemaLibrary(
                                                                         )
                                                                     }
                                                                 }
-                                                                Text(entry.title.title, Modifier.padding(top = 7.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                                    Text(entry.title.title, Modifier.weight(1f).padding(top = 7.dp),
+                                                                        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                                    if (remove != null) Box {
+                                                                        IconButton(onClick = { continueMenu = true }) {
+                                                                            PlayerGlyphIcon(PlayerGlyph.MORE, stringResource(R.string.player_continue_watching_options))
+                                                                        }
+                                                                        LiquidMenu(expanded = continueMenu, onDismissRequest = { continueMenu = false }) {
+                                                                            DropdownMenuItem(text = { Text(removeLabel) }, onClick = {
+                                                                                continueMenu = false
+                                                                                remove(entry.media)
+                                                                            })
+                                                                        }
+                                                                    }
+                                                                }
                                                                 val episode = remember(entry.media.displayName) { MediaNameParser.parse(entry.media.displayName) as? ParsedMediaName.Episode }
                                                                 Text(episode?.let { "Season ${it.season}, Episode ${it.episode}" } ?: entry.title.caption(),
                                                                     color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -727,19 +818,19 @@ internal fun CinemaLibrary(
                                                 recentlyAdded.filter { it.key in visibleKeys }
                                             }
                                             if (additions.isNotEmpty()) item(key = "home-recently-added") {
-                                                PosterShelf(stringResource(R.string.player_recently_added), "home-recently-added", tree, additions, resolver) {
+                                                PosterShelf(stringResource(R.string.player_recently_added), "home-recently-added", tree, additions, resolver, watchedKeys = watchedKeys) {
                                                     openTitle(it, "home-recently-added")
                                                 }
                                             }
                                             val movies = results.filterNot { it.isSeries }
                                             val shows = results.filter { it.isSeries }
-                                            if (movies.isNotEmpty()) item(key = "home-movies") { PosterShelf("Movies", "home-movies", tree, movies, resolver, onBrowse = { chooseTab(CinemaTab.MOVIES) }) { openTitle(it, "home-movies") } }
-                                            if (shows.isNotEmpty()) item(key = "home-shows") { PosterShelf("TV Shows", "home-shows", tree, shows, resolver, onBrowse = { chooseTab(CinemaTab.SHOWS) }) { openTitle(it, "home-shows") } }
+                                            if (movies.isNotEmpty()) item(key = "home-movies") { PosterShelf("Movies", "home-movies", tree, movies, resolver, onBrowse = { chooseTab(CinemaTab.MOVIES) }, watchedKeys = watchedKeys) { openTitle(it, "home-movies") } }
+                                            if (shows.isNotEmpty()) item(key = "home-shows") { PosterShelf("TV Shows", "home-shows", tree, shows, resolver, onBrowse = { chooseTab(CinemaTab.SHOWS) }, watchedKeys = watchedKeys) { openTitle(it, "home-shows") } }
                                         } else if (tab != CinemaTab.SEARCH || query.isNotBlank() || genre != null) {
                                             items(displayed.chunked(catalogueLayout.gridColumns), key = { it.first().key }) { row ->
                                                 Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                     row.forEach { item ->
-                                                        Poster(tree, item, resolver, Modifier.weight(1f), "grid:${tab.name}") {
+                                                        Poster(tree, item, resolver, Modifier.weight(1f), "grid:${tab.name}", watched = item.key in watchedKeys) {
                                                     if (tab == CinemaTab.SEARCH) recentSearches =
                                                         ArrayList((listOf(item.key) + recentSearches).distinct().take(10))
                                                     openTitle(item, "grid:${tab.name}")
@@ -901,7 +992,10 @@ private fun CinemaSearchField(
 }
 
 @Composable
-private fun PosterShelf(label: String, slot: String, tree: String, titles: List<LocalTitle>, resolver: LocalArtworkResolver?, onBrowse: (() -> Unit)? = null, onOpen: (LocalTitle) -> Unit) {
+private fun PosterShelf(
+    label: String, slot: String, tree: String, titles: List<LocalTitle>, resolver: LocalArtworkResolver?,
+    onBrowse: (() -> Unit)? = null, watchedKeys: Set<String> = emptySet(), onOpen: (LocalTitle) -> Unit,
+) {
     val width = rememberCatalogueLayout().posterWidthDp.dp
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -912,19 +1006,24 @@ private fun PosterShelf(label: String, slot: String, tree: String, titles: List<
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(titles, key = { it.key }) {
-                Poster(tree, it, resolver, Modifier.width(width), slot) { onOpen(it) }
+                Poster(tree, it, resolver, Modifier.width(width), slot, watched = it.key in watchedKeys) { onOpen(it) }
             }
         }
     }
 }
 
 @Composable
-private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, modifier: Modifier, slot: String, onOpen: () -> Unit) {
+private fun Poster(
+    tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, modifier: Modifier, slot: String,
+    watched: Boolean = false, onOpen: () -> Unit,
+) {
+    val watchedLabel = stringResource(R.string.player_watched_badge)
     val accessibilityLabel = buildList {
         add(title.title)
         title.year?.let { add(it.toString()) }
         add(if (title.isSeries) "TV show" else "Movie")
         if (title.isSeries) add("${title.files.size} episodes")
+        if (watched) add(watchedLabel)
     }.joinToString(", ")
     Column(
         modifier.semantics { contentDescription = accessibilityLabel }
@@ -933,6 +1032,11 @@ private fun Poster(tree: String, title: LocalTitle, resolver: LocalArtworkResolv
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).cinemaPosterBounds("$slot:${title.key}").clip(RoundedCornerShape(16.dp))) {
             CinemaArt(tree, title, resolver, wide = false)
+            if (watched) Text(watchedLabel,
+                Modifier.align(Alignment.BottomEnd).padding(7.dp)
+                    .background(Color.Black.copy(alpha = .82f), RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall)
         }
         Text(title.title, Modifier.padding(top = 7.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
         Text(title.caption(), color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -1125,6 +1229,8 @@ private fun TitlePage(
     onRelated: (LocalTitle) -> Unit,
     onPlayFromControl: (DiscoveredLocalMedia, Uri?, PlaybackLaunchOrigin?) -> Unit,
     catalogueFetch: (String) -> org.json.JSONObject,
+    watchProgress: TitleWatchProgress? = null,
+    onMarkTitleWatched: ((LocalTitle, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1499,6 +1605,12 @@ private fun TitlePage(
                 PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
             }
             LiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false }) {
+                if (onMarkTitleWatched != null && watchProgress != null && watchProgress.canMarkWholeTitle) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (watchProgress.allWatched) R.string.player_mark_unwatched else R.string.player_mark_watched)) },
+                        onClick = { detailMenu = false; onMarkTitleWatched(title, !watchProgress.allWatched) },
+                    )
+                }
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
                     detailMenu = false
                     showLookup = !showLookup

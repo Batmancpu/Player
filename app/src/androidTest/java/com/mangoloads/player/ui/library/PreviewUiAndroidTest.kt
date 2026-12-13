@@ -232,6 +232,127 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 80_000)
+    fun productionWatchedMarksReorderAndRemovingContinueWatchingKeepsResume() {
+        val activity = launch()
+        val treeId = "owned-watch-shelf-" + java.util.UUID.randomUUID().toString()
+        val tree = "content://$treeId/tree/library"
+        val first = DiscoveredLocalMedia("watch-a", "Alpha Proof.mp4", LocalMediaKind.VIDEO, "root", 200, 100)
+        val second = DiscoveredLocalMedia("watch-b", "Bravo Proof.mp4", LocalMediaKind.VIDEO, "root", 300, 200)
+        val target = LocalPlaybackTarget(tree, first.documentId, "content://$treeId/document/${first.documentId}", "Alpha Proof")
+        val edition = checkNotNull(indexedWatchEdition(tree, first))
+        val marks = LocalWatchMarkStore(context, tree)
+        val recentArchive = java.io.File(context.noBackupFilesDir, "index-observations-v1")
+        val priorArchiveFiles = recentArchive.listFiles().orEmpty().toSet()
+        var ownedArchive: java.io.File? = null
+        val e06Saved = context.getSharedPreferences(
+            "cinema_marks_" + LocalVideoArtworkCache.treeCachePrefix(tree), android.content.Context.MODE_PRIVATE,
+        )
+        val moreResume = context.getString(com.mangoloads.player.R.string.player_continue_watching_options)
+        val remove = context.getString(com.mangoloads.player.R.string.player_remove_continue_watching)
+        val mark = context.getString(com.mangoloads.player.R.string.player_mark_watched)
+        val unmark = context.getString(com.mangoloads.player.R.string.player_mark_unwatched)
+        val watchedLabel = context.getString(com.mangoloads.player.R.string.player_watched_badge)
+        fun visible(label: String): AccessibilityNodeInfo? = find {
+            it.isVisibleToUser && (it.contentDescription?.toString() == label || it.text?.toString() == label)
+        }
+        fun button(label: String) = click(awaitNode {
+            it.isVisibleToUser && (it.contentDescription?.toString() == label || it.text?.toString() == label)
+        })
+        fun moviePoster(name: String): AccessibilityNodeInfo? = find {
+            it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("$name, Movie") == true
+        }
+        fun bravoBeforeAlpha(): Boolean {
+            val a = moviePoster("Alpha Proof") ?: return false
+            val b = moviePoster("Bravo Proof") ?: return false
+            val ar = Rect().also(a::getBoundsInScreen)
+            val br = Rect().also(b::getBoundsInScreen)
+            return if (kotlin.math.abs(ar.top - br.top) < 10) br.left < ar.left else br.top < ar.top
+        }
+        try {
+            kotlinx.coroutines.runBlocking {
+                ResumePositions.save(context, target, 1900L, 30_000L)
+                assertTrue(AndroidIndexObservationStore.recordCommittedScan(
+                    context, tree, listOf(edition), java.time.LocalDate.of(2026, 12, 13),
+                ) { true })
+            }
+            ownedArchive = (recentArchive.listFiles().orEmpty().toSet() - priorArchiveFiles)
+                .single { it.name.matches(Regex("[a-f0-9]{64}\\.brx")) }
+            setProductionCinema(activity, treeId, listOf(first, second))
+            repeat(5) {
+                if (visible(moreResume) == null) {
+                    swipeProductionHome(upward = true)
+                    SystemClock.sleep(350)
+                }
+            }
+            button(moreResume)
+            button(remove)
+            assertTrue("Removal is a durable edition-scoped preference", awaitCondition(6_000) {
+                kotlinx.coroutines.runBlocking { marks.load().hidesContinue(edition) }
+            })
+            assertTrue("Removed card stays off the Continue Watching shelf", awaitCondition(6_000) {
+                visible(moreResume) == null && visible("Continue Watching") == null
+            })
+            assertEquals("Removing the card does not delete its saved position", 1900L,
+                kotlinx.coroutines.runBlocking { ResumePositions.load(context, tree, first.documentId) })
+            captureSyntheticScreenshot("e06-continue-hidden-resume-retained")
+            val recentlyAdded = context.getString(com.mangoloads.player.R.string.player_recently_added)
+            fun recentPosterClearOfDock(): Boolean {
+                val header = visible(recentlyAdded) ?: return false
+                val headingBounds = Rect().also(header::getBoundsInScreen)
+                val dockTop = visibleDockTabs().minOfOrNull { Rect().also(it::getBoundsInScreen).top } ?: return false
+                return find { node ->
+                    if (!node.isVisibleToUser || node.contentDescription?.toString()?.startsWith("Alpha Proof, Movie") != true) false
+                    else {
+                        val poster = Rect().also(node::getBoundsInScreen)
+                        poster.top >= headingBounds.bottom && poster.top - headingBounds.bottom < 80 &&
+                            poster.height() >= 120 && poster.bottom <= dockTop
+                    }
+                } != null
+            }
+            if (!recentPosterClearOfDock()) revealByScrolling(recentlyAdded)
+            repeat(4) {
+                if (!recentPosterClearOfDock()) {
+                    swipeProductionHome(upward = true)
+                    SystemClock.sleep(350)
+                }
+            }
+            assertTrue("The entire recent poster can scroll above the floating dock", recentPosterClearOfDock())
+            captureSyntheticScreenshot("e06-recently-added-clear-of-dock")
+
+            clickDockTab(1)
+            assertTrue(awaitCondition(6_000) { moviePoster("Alpha Proof") != null && moviePoster("Bravo Proof") != null })
+            click(checkNotNull(moviePoster("Alpha Proof")))
+            button("More")
+            button(mark)
+            assertTrue("Explicit watched marker is stored for the exact file", awaitCondition(6_000) {
+                kotlinx.coroutines.runBlocking { marks.load().forEdition(edition) } == LocalWatchMark.WATCHED
+            })
+            button("Back to library")
+            assertTrue("Default Movies puts the watched poster last and exposes its badge", awaitCondition(6_000) {
+                moviePoster("Alpha Proof")?.contentDescription?.toString()?.contains(watchedLabel) == true && bravoBeforeAlpha()
+            })
+            captureSyntheticScreenshot("e06-watched-movie-ordered-last")
+            click(checkNotNull(moviePoster("Alpha Proof")))
+            button("More")
+            button(unmark)
+            assertTrue("Explicit unwatched marker is stored separately", awaitCondition(6_000) {
+                kotlinx.coroutines.runBlocking { marks.load().forEdition(edition) } == LocalWatchMark.UNWATCHED
+            })
+            button("Back to library")
+            assertTrue("Default order and badge reflect the explicit undo", awaitCondition(6_000) {
+                moviePoster("Alpha Proof")?.contentDescription?.toString()?.contains(watchedLabel) == false &&
+                    moviePoster("Bravo Proof") != null && !bravoBeforeAlpha()
+            })
+            assertEquals(1900L, kotlinx.coroutines.runBlocking { ResumePositions.load(context, tree, first.documentId) })
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            kotlinx.coroutines.runBlocking { ResumePositions.save(context, target, 0L) }
+            e06Saved.edit().clear().commit()
+            ownedArchive?.delete()
+        }
+    }
+
     @Test(timeout = 20_000)
     fun liquidLensRefractsARecordedSiblingAndKeepsTheActionClickable() {
         val activity = launch()

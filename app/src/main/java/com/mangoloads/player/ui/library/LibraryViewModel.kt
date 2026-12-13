@@ -48,6 +48,7 @@ import com.mangoloads.player.ui.player.LocalWatchSession
 import com.mangoloads.player.ui.player.WatchRendererSignal
 import com.mangoloads.player.ui.player.WatchArchiveCadence
 import com.mangoloads.player.ui.player.WatchCheckpointTarget
+import com.mangoloads.player.ui.player.WatchSessionArchive
 import com.mangoloads.player.ui.player.WatchCheckpointWriter
 import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.ui.player.isWatchObservationTime
@@ -130,6 +131,73 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private val checkpointWrites = Mutex()
     private val mutableResumeCatalogue = MutableStateFlow(ResumeCatalogueSnapshot())
     val resumeCatalogue = mutableResumeCatalogue.asStateFlow()
+    private val mutableLocalWatchMarksRevision = MutableStateFlow(0L)
+    val localWatchMarksRevision = mutableLocalWatchMarksRevision.asStateFlow()
+    val watchCompletionRevision = WatchSessionArchive.completionRevision
+
+    suspend fun loadManualWatchMarks(tree: String): LocalWatchMarks {
+        if (folder.value.folder?.tree != tree) return LocalWatchMarks()
+        return LocalWatchMarkStore(getApplication(), tree).load()
+    }
+
+    suspend fun loadCompletedWatchEditions(): Set<WatchEditionIdentity>? =
+        try {
+            WatchSessionArchive.loadSnapshot(getApplication()).mapNotNull {
+                it.checkpoint.takeIf { saved -> saved.naturallyCompleted }?.edition
+            }.toSet()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
+    /** Only currently committed, verified files in the still-selected read-only library can be marked. */
+    fun markTitleWatched(tree: String, title: LocalTitle, watched: Boolean) {
+        val current = catalogue.value
+        val library = session.state.value
+        if (current.tree != tree || current.enrichmentRevision(library) == null || folder.value.folder?.tree != tree) return
+        val verifiedTitle = current.titles.firstOrNull { it.key == title.key && it.files == title.files } ?: return
+        viewModelScope.launch {
+            val stamps = withContext(Dispatchers.Default) {
+                val scope = currentCoroutineContext()
+                verifiedTitle.files.mapNotNull { media ->
+                    scope.ensureActive()
+                    indexedWatchEdition(tree, media)
+                }.toSet()
+            }
+            if (stamps.isEmpty() || stamps.size != verifiedTitle.files.size) return@launch
+            val saved = LocalWatchMarkStore(getApplication(), tree).set(stamps,
+                if (watched) LocalWatchMark.WATCHED else LocalWatchMark.UNWATCHED) {
+                folder.value.folder?.tree == tree && catalogue.value === current &&
+                    current.enrichmentRevision(session.state.value) != null
+            }
+            if (saved != null) mutableLocalWatchMarksRevision.value += 1L
+        }
+    }
+
+    fun hideContinueWatching(tree: String, media: DiscoveredLocalMedia) {
+        val indexed = catalogue.value
+        if (indexed.tree != tree || indexed.enrichmentRevision(session.state.value) == null ||
+            folder.value.folder?.tree != tree || media !in indexed.sourceMedia
+        ) return
+        val edition = indexedWatchEdition(tree, media) ?: return
+        viewModelScope.launch {
+            if (LocalWatchMarkStore(getApplication(), tree).setContinueHidden(edition, true) {
+                    catalogue.value === indexed && folder.value.folder?.tree == tree
+                }
+            ) mutableLocalWatchMarksRevision.value += 1L
+        }
+    }
+
+    private fun noteContinueWatchingPlayback(target: LocalPlaybackTarget, edition: WatchEditionIdentity) {
+        viewModelScope.launch {
+            if (LocalWatchMarkStore(getApplication(), target.tree).setContinueHidden(edition, false) {
+                    folder.value.folder?.tree == target.tree && ownsCaptionPlayback(target)
+                }
+            ) mutableLocalWatchMarksRevision.value += 1L
+        }
+    }
+
     private val mutableHiddenLibrary = MutableStateFlow(HiddenLibraryState())
     val hiddenLibrary = mutableHiddenLibrary.asStateFlow()
     private var hiddenLoadGeneration = 0L
@@ -387,6 +455,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
             // This is the same read-only revision already verified for watch history. Do not
             // issue another SAF lookup or delay preparing media for a stored preference.
             mutablePlayback.value = LocalPlaybackState(target = active.copy(preferenceEdition = edition))
+            if (watch.isPlaying) noteContinueWatchingPlayback(target, edition)
             // Verify the archive admission cutoff before optional metadata work. Existing
             // playing time after this verified local revision is not lost if matching is slow.
             val verifiedAtPlayedMs = watch.playedAt(SystemClock.elapsedRealtime())
@@ -424,6 +493,11 @@ internal class LibraryViewModel @JvmOverloads constructor(
         val before = watch.isPlaying
         val completedBefore = watch.completionObserved
         watch.observe(signal, now)
+        if (!before && watch.isPlaying) {
+            mutablePlayback.value.target?.takeIf { it.sessionId == ticket }?.let { target ->
+                target.preferenceEdition?.let { edition -> noteContinueWatchingPlayback(target, edition) }
+            }
+        }
         if ((before && !watch.isPlaying) || (!completedBefore && watch.completionObserved)) {
             offerWatchCheckpoint(watch.playedAt(now), true, false, watch.completionObserved)
         }

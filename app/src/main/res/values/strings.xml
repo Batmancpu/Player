@@ -285,5 +285,11 @@
     <string name="player_decoder_recovery_reset">Clear recovery choice for %1$s</string>
     <string name="player_decoder_recovery_save_failed">Could not save the decoder recovery choice.</string>
     <string name="player_recently_added">Recently Added</string>
+    <string name="player_watched_badge">Watched</string>
+    <string name="player_mark_watched">Mark watched</string>
+    <string name="player_mark_unwatched">Mark unwatched</string>
+    <string name="player_previous_watched_marks">Older watched marks</string>
+    <string name="player_remove_continue_watching">Remove from Continue Watching</string>
+    <string name="player_continue_watching_options">Continue Watching options</string>
 </resources>
 

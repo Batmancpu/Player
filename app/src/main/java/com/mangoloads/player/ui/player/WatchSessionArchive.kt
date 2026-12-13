@@ -20,6 +20,8 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -69,6 +71,8 @@ internal object WatchSessionArchive {
     private val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + DATED_BODY_BYTES +
         maxOf(WatchMovieRecordCodec.MAX_BYTES, WatchEpisodeRecordCodec.MAX_BYTES)
     internal const val MAX_SNAPSHOT_RECORDS = 4_096
+    private val mutableCompletionRevision = MutableStateFlow(0L)
+    val completionRevision = mutableCompletionRevision.asStateFlow()
     private val gate = Mutex()
     private val recordName = Regex("[0-9a-f-]{36}\\.checkpoint(?:\\.bak|\\.new)?")
 
@@ -115,6 +119,9 @@ internal object WatchSessionArchive {
                 throw failure
             }
             if (readRecord(target)?.contentEquals(encoded) != true) throw IOException("History write not committed")
+            if (merged.naturallyCompleted && previous?.naturallyCompleted != true) {
+                mutableCompletionRevision.value += 1L
+            }
             merged
         }
     }

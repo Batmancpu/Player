@@ -1,14 +1,14 @@
-name: One-time Batch E Recently Added verification
+name: One-time Batch E watched and resume verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-recently-added-once.yml']
+    paths: ['.github/workflows/check-batch-e-watched-and-resume-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bdeb8902cbe4f5de437b0bf8a98c365176a3cf12' && github.event.head_commit.message == 'Show Recently Added from verified first-index dates' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1b3d20c5eeb11489dbea0eacd83a725f61d5085f' && github.event.head_commit.message == 'Keep watched marks and Continue Watching visibility separate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify Home Recently Added from authenticated index history
+      - name: Verify watched sorting and Continue Watching removal on Home
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionRecentlyAddedUsesPrivateFirstIndexObservation'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionWatchedMarksReorderAndRemovingContinueWatchingKeepsResume'

@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import com.mangoloads.player.ui.library.searchWords
+import com.mangoloads.player.ui.library.TitleWatchProgress
+import com.mangoloads.player.R
+import androidx.compose.ui.res.stringResource
 
 internal class LibraryMarks(context: Context, tree: String) {
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -37,7 +40,7 @@ internal class LibraryMarks(context: Context, tree: String) {
 }
 
 private enum class FileFilter(val label: String) {
-    ALL("All files"), UNMATCHED("Unmatched"), EDITIONS("Multiple editions"), WATCHLIST("Watchlist"), WATCHED("Watched"),
+    ALL("All files"), UNMATCHED("Unmatched"), EDITIONS("Multiple editions"), WATCHLIST("Watchlist"), WATCHED("Watched"), OLDER_WATCHED("Older watched marks"),
 }
 
 @Composable
@@ -50,6 +53,8 @@ internal fun CinemaFileManager(
     onHide: (LocalTitle) -> Unit,
     onBack: () -> Unit,
     resolver: LocalArtworkResolver? = null,
+    watchProgress: Map<String, TitleWatchProgress> = emptyMap(),
+    onMarkTitleWatched: ((LocalTitle, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val marks = remember(context, tree) { LibraryMarks(context, tree) }
@@ -67,7 +72,7 @@ internal fun CinemaFileManager(
         groups.values.filter { it.size > 1 }.flatten().map(LocalTitle::key).toSet()
     }
     val matched = if (filter == FileFilter.UNMATCHED) rememberMatchedTitleKeys(tree, titles) else null
-    val rows by produceState<List<LocalTitle>?>(null, titles, query, reverse, filter, editions, watchlist, watched, matched) {
+    val rows by produceState<List<LocalTitle>?>(null, titles, query, reverse, filter, editions, watchlist, watched, matched, watchProgress) {
         value = null
         if (filter == FileFilter.UNMATCHED && matched == null) return@produceState
         value = withContext(Dispatchers.Default) {
@@ -79,7 +84,9 @@ internal fun CinemaFileManager(
                     FileFilter.UNMATCHED -> title.key !in matched.orEmpty()
                     FileFilter.EDITIONS -> title.key in editions
                     FileFilter.WATCHLIST -> title.key in watchlist
-                    FileFilter.WATCHED -> title.key in watched
+                    FileFilter.WATCHED -> if (onMarkTitleWatched == null) title.key in watched
+                        else watchProgress[title.key]?.allWatched == true
+                    FileFilter.OLDER_WATCHED -> title.key in watched
                 }
             }
             val filtered = findCinemaTitles(candidates, query) { context.ensureActive() }
@@ -103,8 +110,11 @@ internal fun CinemaFileManager(
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FileFilter.entries) { option ->
-                    FilterChip(filter == option, { filter = option }, { Text(option.label) })
+                val filters = FileFilter.entries.filter { it != FileFilter.OLDER_WATCHED || (onMarkTitleWatched != null && watched.isNotEmpty()) }
+                items(filters) { option ->
+                    val label = if (option == FileFilter.OLDER_WATCHED) stringResource(R.string.player_previous_watched_marks)
+                        else option.label
+                    FilterChip(filter == option, { filter = option }, { Text(label) })
                 }
             }
         }
@@ -146,11 +156,21 @@ internal fun CinemaFileManager(
                                     marks.save("watchlist", watchlist)
                                     menu = false
                                 })
-                                DropdownMenuItem({ Text(if (title.key in watched) "Mark unwatched" else "Mark watched") }, {
-                                    watched = if (title.key in watched) watched - title.key else watched + title.key
-                                    marks.save("watched", watched)
-                                    menu = false
-                                })
+                                val progress = watchProgress[title.key]
+                                if (onMarkTitleWatched != null && progress != null && progress.canMarkWholeTitle) {
+                                    DropdownMenuItem({
+                                        Text(stringResource(if (progress.allWatched) R.string.player_mark_unwatched else R.string.player_mark_watched))
+                                    }, {
+                                        onMarkTitleWatched(title, !progress.allWatched)
+                                        menu = false
+                                    })
+                                } else if (onMarkTitleWatched == null) {
+                                    DropdownMenuItem({ Text(if (title.key in watched) "Mark unwatched" else "Mark watched") }, {
+                                        watched = if (title.key in watched) watched - title.key else watched + title.key
+                                        marks.save("watched", watched)
+                                        menu = false
+                                    })
+                                }
                                 DropdownMenuItem({ Text("Hide from library") }, { menu = false; pendingHide = title })
                             }
                         }
