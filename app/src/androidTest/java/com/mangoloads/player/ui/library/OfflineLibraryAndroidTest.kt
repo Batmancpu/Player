@@ -222,7 +222,7 @@ class OfflineLibraryAndroidTest {
             assertTrue(lookupListing(context, a.toString(), title) { url ->
                 requests.add(url)
                 if (url.contains("/catalog/")) org.json.JSONObject(
-                    """{"metas":[{"name":"North Star","releaseInfo":"1998","imdb_id":"tt1"},{"name":"North Star","releaseInfo":"2020","imdb_id":"tt2"}]}"""
+                    """{"metas":[{"name":"North Star","releaseInfo":"1998","id":"tt1","type":"movie"},{"name":"North Star","releaseInfo":"2020","id":"tt2","type":"movie","imdb_id":"tt2"}]}"""
                 ) else org.json.JSONObject("""{"meta":{"id":"tt2","type":"movie","description":"A voyage","genres":["Drama"]}}""")
             })
             assertEquals(listOf(
@@ -232,7 +232,7 @@ class OfflineLibraryAndroidTest {
             val alternatives = findListings(title, "North") { url ->
                 assertTrue(url.endsWith("/search=North.json"))
                 org.json.JSONObject(
-                    """{"metas":[{"name":"North Star","releaseInfo":"1998","id":"tt1"},{"name":"The North Star","releaseInfo":"2020","id":"tt2"},{"name":"Malformed","id":"other"}]}"""
+                    """{"metas":[{"name":"North Star","releaseInfo":"1998","id":"tt1","type":"movie"},{"name":"The North Star","releaseInfo":"2020","id":"tt2","type":"movie"},{"name":"Malformed","id":"other","type":"movie"},{"name":"Wrong scope","id":"tt3","type":"series"},{"name":"Conflicting identity","id":"tt4","type":"movie","imdb_id":"tt5"},{"name":"Missing standard identity","imdb_id":"tt6","type":"movie"},{"name":"Missing scope","id":"tt7"}]}"""
                 )
             }
             assertEquals(listOf("tt2", "tt1"), alternatives.map(ListingMatch::id))
@@ -251,6 +251,31 @@ class OfflineLibraryAndroidTest {
             assertEquals(frame, catalogueArtwork(frame, null))
         } finally {
             clearSyntheticListingPreferences(a.toString())
+        }
+    }
+
+    @Test fun ambiguousSameNameLookupDoesNotFetchDetailsOrReplaceExistingMatch() = runBlocking {
+        val tree = "synthetic-ambiguous-listing:" + java.util.UUID.randomUUID()
+        val title = LocalTitle("file:ambiguous-match", "Éclipse", null, false, emptyList())
+        val match = ListingMatch("tt11", title.title, "2021", "")
+        val prefs = syntheticListingPreferences(tree)
+        try {
+            saveListing(context, tree, title, match) {
+                org.json.JSONObject("""{"meta":{"id":"tt11","type":"movie","description":"Existing manual details"}}""")
+            }
+            val before = prefs.all.toMap()
+            var requests = 0
+            assertFalse(lookupListing(context, tree, title) { url ->
+                requests++
+                assertTrue("The ambiguity must stop before any detail fetch", url.contains("/catalog/movie/"))
+                org.json.JSONObject(
+                    """{"metas":[{"name":"Eclipse","releaseInfo":"1998","id":"tt12","type":"movie"},{"name":"Éclipse","releaseInfo":"2020","id":"tt13","type":"movie"}]}"""
+                )
+            })
+            assertEquals(1, requests)
+            assertEquals(before, prefs.all)
+        } finally {
+            clearSyntheticListingPreferences(tree)
         }
     }
 

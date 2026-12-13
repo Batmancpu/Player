@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: E01 identity writes passed 23 Android tests, including no saved-data changes with invalid responses. Enforce preview scope and decline ambiguous one-step matches; exact CI and focused Android pending. No release.
+
 - 2026-12-13: Verified [Batch D v0.1.756](docs/ADDITIONAL_BATCH_D_CLOSEOUT.md) from the public ARM64 download and original certificate. E01 now rejects misidentified Cinemeta details before writes; exact CI and focused Android metadata validation next. No E release.
 
 - 2026-12-13: Private optimized Batch D CI 49065569461 verified the unsigned ARM64 APK without APK upload, signing or publication. Request the single permanent APK; public tag and signed APK verification pending.

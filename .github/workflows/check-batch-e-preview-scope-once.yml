@@ -1,14 +1,14 @@
-name: One-time Batch E confirmed metadata Android verification
+name: One-time Batch E preview identity Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-confirmed-meta-once.yml']
+    paths: ['.github/workflows/check-batch-e-preview-scope-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ac9d62e42c7f32bd13e059ed537be6f4aa5b3a9f' && github.event.head_commit.message == 'Require confirmed public identity before saving catalogue metadata' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9131076a1151175efaaa7f289584689e00c36529' && github.event.head_commit.message == 'Keep catalogue previews scoped and reject ambiguous matches' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

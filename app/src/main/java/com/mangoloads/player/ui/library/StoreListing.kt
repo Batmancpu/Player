@@ -359,14 +359,15 @@ internal suspend fun findListings(
     term: String,
     fetch: (String) -> JSONObject = ProductionFetch,
 ): List<ListingMatch> = withContext(Dispatchers.IO) {
-    val rows = fetch("$Cinemeta/catalog/${title.catalogueType()}/top/search=${Uri.encode(term)}.json")
+    val type = title.catalogueType()
+    val rows = fetch("$Cinemeta/catalog/$type/top/search=${Uri.encode(term)}.json")
         .getJSONArray("metas")
     buildList {
         for (index in 0 until minOf(rows.length(), 30)) {
             val row = rows.optJSONObject(index) ?: continue
-            val id = row.optString("imdb_id").ifBlank { row.optString("id") }
-            val name = row.optString("name")
-            if (ListingId.matches(id) && name.isNotBlank()) {
+            val id = row.opt("id") as? String ?: continue
+            val name = row.opt("name") as? String ?: continue
+            if (ListingId.matches(id) && name.isNotBlank() && matchesCataloguePublicResponse(row, id, type)) {
                 add(ListingMatch(id, name, row.optString("releaseInfo"), artwork(row, "poster")))
             }
         }
@@ -594,9 +595,7 @@ internal suspend fun lookupListing(
     term: String = title.title,
     fetch: (String) -> JSONObject = ProductionFetch,
 ): Boolean {
-    val match = findListings(title, term, fetch).firstOrNull {
-        it.name.equals(term, ignoreCase = true) && (title.year == null || it.year.take(4) == title.year.toString())
-    } ?: return false
+    val match = automaticMatch(title.copy(title = term), findListings(title, term, fetch)) ?: return false
     saveListing(context, tree, title, match, fetch = fetch)
     return true
 }
