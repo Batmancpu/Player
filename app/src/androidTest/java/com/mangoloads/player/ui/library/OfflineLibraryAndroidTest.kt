@@ -283,12 +283,12 @@ class OfflineLibraryAndroidTest {
         val tree = a.toString()
         val title = LocalTitle("series:synthetic", "North Star", 2020, true, emptyList())
         try {
-            saveListing(context, tree, title, ListingMatch("tt2", "North Star", "2020", "")) {
-                assertTrue(it.endsWith("/meta/series/tt2.json"))
+            saveListing(context, tree, title, ListingMatch("tt0000002", "North Star", "2020", "")) {
+                assertTrue(it.endsWith("/meta/series/tt0000002.json"))
                 org.json.JSONObject(
-                    """{"meta":{"id":"tt2","type":"series","cast":["A. Actor"],"trailerStreams":[{"ytId":"xEQP4VVuyrY"}],"videos":[
-                        {"season":1,"episode":2,"name":"Voyage","thumbnail":"https://episodes.metahub.space/tt2/1/2/w780.jpg"},
-                        {"season":2,"number":1,"name":"Home","thumbnail":"https://invalid.example/unsafe.jpg"}
+                    """{"meta":{"id":"tt0000002","type":"series","cast":["A. Actor"],"trailerStreams":[{"ytId":"xEQP4VVuyrY"}],"videos":[
+                        {"id":"tt0000002:1:2","season":1,"episode":2,"name":"Voyage","thumbnail":"https://episodes.metahub.space/tt0000002/1/2/w780.jpg"},
+                        {"id":"tt0000002:2:1","season":2,"number":1,"name":"Home","thumbnail":"https://invalid.example/unsafe.jpg"}
                     ]}}"""
                 )
             }
@@ -299,10 +299,83 @@ class OfflineLibraryAndroidTest {
             assertEquals(listOf("A. Actor"), saved.cast)
             assertEquals("xEQP4VVuyrY", saved.trailerId)
             assertEquals(
-                listOf(EpisodeListing(1, 2, "Voyage", "https://episodes.metahub.space/tt2/1/2/w780.jpg"),
+                listOf(EpisodeListing(1, 2, "Voyage", "https://episodes.metahub.space/tt0000002/1/2/w780.jpg"),
                     EpisodeListing(2, 1, "Home", "")),
                 saved.episodes,
             )
+        } finally {
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
+    @Test fun cannotSaveArtworkForAnUnprovenEpisodeOrAmbiguousSlot() = runBlocking {
+        val tree = "synthetic-episode-artwork:" + java.util.UUID.randomUUID()
+        val title = LocalTitle("series:episode-art-fixture", "North Star", 2020, true, emptyList())
+        val prefs = syntheticListingPreferences(tree)
+        val exact = "https://episodes.metahub.space/tt0000002/1/2/w780.jpg"
+        fun episode(id: String?, season: Any = 1, number: Int = 2, url: String = exact) =
+            org.json.JSONObject().put("season", season).put("episode", number).put("name", "Kept fixture name")
+                .put("thumbnail", url).apply { id?.let { put("id", it) } }
+        try {
+            for ((videos, accepts) in listOf(
+                listOf(episode("tt0000002:1:2")) to true,
+                listOf(episode(null)) to false,
+                listOf(episode("tt0000007:1:2")) to false,
+                listOf(episode("tt0000002:1:3")) to false,
+                listOf(episode("tt0000002:1:2", season = "1")) to false,
+                listOf(episode("tt0000002:1:2").put("number", 3)) to false,
+                listOf(episode("tt0000002:1:2", url = "https://episodes.metahub.space:8443/w780.jpg")) to false,
+                listOf(episode("tt0000002:1:2"), episode("tt0000007:1:2")) to false,
+            )) {
+                saveListing(context, tree, title, ListingMatch("tt0000002", title.title, "2020", "")) {
+                    org.json.JSONObject().put("meta", org.json.JSONObject().put("id", "tt0000002").put("type", "series")
+                        .put("videos", org.json.JSONArray(videos)))
+                }
+                val saved = readListing(org.json.JSONObject(checkNotNull(prefs.getString(title.key, null))))
+                assertEquals(videos.size, saved.episodes.size)
+                assertTrue(saved.episodes.all { it.name == "Kept fixture name" })
+                assertEquals(if (accepts) listOf(exact) else emptyList<String>(),
+                    saved.episodes.map { it.image }.filter(String::isNotBlank))
+            }
+        } finally {
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
+    @Test fun partialRefreshKeepsOnlyThePreviouslyProvenArtworkForTheSameEpisode() = runBlocking {
+        val tree = "synthetic-episode-artwork-retention:" + java.util.UUID.randomUUID()
+        val title = LocalTitle("series:episode-art-retention", "North Star", 2020, true, emptyList())
+        val prefs = syntheticListingPreferences(tree)
+        val exact = "https://episodes.metahub.space/tt0000002/1/2/w780.jpg"
+        fun episode(id: String, number: Int = 2) = org.json.JSONObject()
+            .put("id", id).put("season", 1).put("episode", number).put("name", "Fixture episode")
+        suspend fun refresh(parent: String, video: org.json.JSONObject) {
+            saveListing(context, tree, title, ListingMatch(parent, title.title, "2020", ""),
+                automatic = true, replacingCached = prefs.getString(title.key, null)) {
+                org.json.JSONObject().put("meta", org.json.JSONObject().put("id", parent).put("type", "series")
+                    .put("videos", org.json.JSONArray().put(video)))
+            }
+        }
+        fun saved() = org.json.JSONObject(checkNotNull(prefs.getString(title.key, null)))
+        fun image() = readListing(saved()).episodes.single().image
+        try {
+            refresh("tt0000002", episode("tt0000002:1:2").put("thumbnail", exact))
+            assertEquals(exact, image())
+            refresh("tt0000002", episode("tt0000002:1:2"))
+            assertEquals(exact, image())
+            refresh("tt0000002", episode("tt0000002:1:2").put("thumbnail", ""))
+            assertEquals("", image())
+            refresh("tt0000002", episode("tt0000002:1:2").put("thumbnail", exact))
+            refresh("tt0000002", episode("tt0000002:1:3", 3))
+            assertEquals("", image())
+            refresh("tt0000002", episode("tt0000002:1:2").put("thumbnail", exact))
+            refresh("tt0000007", episode("tt0000007:1:2"))
+            assertEquals("", image())
+            refresh("tt0000002", episode("tt0000002:1:2").put("thumbnail", exact))
+            val legacy = saved().apply { getJSONArray("episodes").getJSONObject(0).remove("episodeArtworkVideoIdV1") }
+            assertTrue(prefs.edit().putString(title.key, legacy.toString()).commit())
+            refresh("tt0000002", episode("tt0000002:1:2"))
+            assertEquals("", image())
         } finally {
             clearSyntheticListingPreferences(tree)
         }

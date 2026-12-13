@@ -20,6 +20,7 @@ import java.util.WeakHashMap
 import javax.net.ssl.HttpsURLConnection
 
 private const val MAX_CINEMETA_RESPONSE_BYTES = 8 * 1024 * 1024
+private const val EpisodeArtworkProof = "episodeArtworkVideoIdV1"
 
 internal data class EpisodeListing(val season: Int, val number: Int, val name: String, val image: String)
 
@@ -435,6 +436,10 @@ internal suspend fun saveListing(
         .take(4).toIntOrNull()?.takeIf { it in 1888..2100 }
     val episodes = org.json.JSONArray()
     if (title.isSeries && videos != null) {
+        // Count display slots before picking art. A malformed but display-equivalent row
+        // must not let a duplicate endpoint entry choose which thumbnail gets shown.
+        val episodeSlotCounts = boundedEpisodeThumbnailSlots(videos)
+        val previousArtwork = provenEpisodeThumbnails(replacingCached, match.id)
         for (index in 0 until minOf(videos.length(), 5_000)) {
             val video = videos.optJSONObject(index) ?: continue
             val season = video.optInt("season", -1)
@@ -444,7 +449,16 @@ internal suspend fun saveListing(
                 .put("season", season)
                 .put("number", number)
                 .put("name", video.optString("name"))
-                .put("image", artwork(video, "thumbnail", "episodes.metahub.space"))
+            val artworkId = confirmedEpisodeArtworkId(video, match.id, season, number, episodeSlotCounts[season to number])
+            val image = if (artworkId == null) "" else if (video.has("thumbnail")) {
+                validatedEpisodeThumbnail(video.opt("thumbnail") as? String)
+            } else {
+                // A partial refresh can omit artwork. Keep only old proof bound to this same
+                // identity and slot; an explicit empty/invalid replacement does not restore it.
+                previousArtwork[artworkId].orEmpty()
+            }
+            episode.put("image", image)
+            if (image.isNotEmpty() && artworkId != null) episode.put(EpisodeArtworkProof, artworkId)
             val exactEpisode = video.strictEpisodeNumber("episode") ?: video.strictEpisodeNumber("number")
             val videoId = video.optString("id")
             if (archiveSeries && video.strictEpisodeNumber("season") == season && exactEpisode == number &&
@@ -733,6 +747,67 @@ private val NameSeparators = Regex("""[^\p{L}\p{N}]+""")
 internal fun searchWords(value: String): List<String> =
     java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
         .replace(NameMarks, "").split(NameSeparators).filter(String::isNotEmpty)
+
+private fun boundedEpisodeThumbnailSlots(videos: JSONArray): Map<Pair<Int, Int>, Int> {
+    if (videos.length() !in 1..5_000) return emptyMap()
+    val counts = HashMap<Pair<Int, Int>, Int>()
+    for (index in 0 until videos.length()) {
+        val video = videos.optJSONObject(index) ?: continue
+        val season = video.optInt("season", -1)
+        val number = video.optInt("episode", video.optInt("number"))
+        if (season < 0 || number < 1) continue
+        val slot = season to number
+        counts[slot] = (counts[slot] ?: 0) + 1
+    }
+    return counts
+}
+
+private fun confirmedEpisodeArtworkId(
+    video: JSONObject, parentId: String, season: Int, number: Int, slotCount: Int?,
+): String? {
+    if (slotCount != 1 || video.strictEpisodeNumber("season") != season) return null
+    // Do not coerce a string or allow an inconsistent alias to prove an artwork role.
+    val claimedNumber = if (video.has("episode")) video.strictEpisodeNumber("episode")
+        else video.strictEpisodeNumber("number")
+    if (claimedNumber != number ||
+        (video.has("number") && video.strictEpisodeNumber("number") != number) ||
+        WatchPublicIdentity.fromMatch(parentId, true, season, number) == null
+    ) return null
+    return "$parentId:$season:$number".takeIf { video.opt("id") == it }
+}
+
+private fun validatedEpisodeThumbnail(address: String?): String {
+    if (address.isNullOrBlank() || address.length > 2048) return ""
+    val uri = runCatching { java.net.URI(address) }.getOrNull() ?: return ""
+    return address.takeIf {
+        uri.scheme == "https" &&
+            (uri.rawAuthority == "episodes.metahub.space" || uri.rawAuthority == "episodes.metahub.space:443") &&
+            !uri.rawPath.isNullOrBlank() && uri.rawFragment == null
+    }.orEmpty()
+}
+
+private fun provenEpisodeThumbnails(previous: String?, parentId: String): Map<String, String> {
+    if (previous == null || previous.length > GeneratedMetadataBudget.MAX_RECORD_BYTES) return emptyMap()
+    val row = runCatching { JSONObject(previous) }.getOrNull() ?: return emptyMap()
+    if (row.opt("id") != parentId) return emptyMap()
+    val videos = row.optJSONArray("episodes") ?: return emptyMap()
+    if (videos.length() !in 1..5_000) return emptyMap()
+    val slotCounts = boundedEpisodeThumbnailSlots(videos)
+    return buildMap {
+        for (index in 0 until videos.length()) {
+            val video = videos.optJSONObject(index) ?: continue
+            val season = video.strictEpisodeNumber("season") ?: continue
+            val episode = video.strictEpisodeNumber("number") ?: continue
+            if (slotCounts[season to episode] != 1 ||
+                WatchPublicIdentity.fromMatch(parentId, true, season, episode) == null
+            ) continue
+            val id = "$parentId:$season:$episode"
+            if (video.opt(EpisodeArtworkProof) != id) continue
+            val url = validatedEpisodeThumbnail(video.opt("image") as? String)
+            if (url.isNotEmpty()) put(id, url)
+        }
+    }
+}
 
 private fun artwork(details: JSONObject, key: String, vararg hosts: String): String {
     val uri = Uri.parse(details.optString(key))

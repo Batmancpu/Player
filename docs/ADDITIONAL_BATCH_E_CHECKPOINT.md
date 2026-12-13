@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify independent local marks and bind remote thumbnails to exact episodes
+
+Exact [ordinary CI 49076425627](https://github.com/Batmancpu/Player/actions/runs/49076425627) and [Android 15 run 49076828076](https://github.com/Batmancpu/Player/actions/runs/49076828076) passed at `75acde507ec0476e721f25549c6aff5aee686730`. All four distinct real read-only SAF tests passed without skips (job 150962869109, artifact 16659829310, SHA-256 `7d99c29a5fd17f658898a156a0b70d08bf8975a5d6140b1a26387450169b7347`). Opened four actual Home/Details captures: the mint title mark was legible, unclipped and paired with the explicit orange/blue textless portrait on both screens, while the no-logo cases kept the readable plain title. Episode still/playback and stale resume-frame coverage stayed green. A separate compact Details observation: the dock crosses the secondary Video preview play affordance; the main Play stays clear. Keep this as a targeted layout follow-up rather than claiming whole-screen acceptance. No handset, signing or release.
+
+The [official Video metadata contract](https://stremio.github.io/stremio-addon-sdk/api/responses/meta.html#video-object) requires an explicit video ID. New episode thumbnails must come from a unique, strictly typed season/episode slot with agreeing aliases, confirmed canonical video ID and approved HTTPS thumbnail authority. Missing, wrong or duplicate identity produces no new art lookup and leaves the local still available. A partial refresh can retain previously proven artwork when the same exact episode omits the thumbnail field. It cannot reattach a previous URL after an explicit removal, across episodes or series, or from unproven older cache. Display fields and playback/archive scope stay separate; no rewrite on reading older state and no new provider. New synthetic Android cases cover both exact identity and bounded retention. Ordinary and focused Android verification pending.
+
 ## 2026-12-13 — Verify the episode still and pair a local title logo with textless artwork
 
 Exact [ordinary CI 49075409569](https://github.com/Batmancpu/Player/actions/runs/49075409569) and [Android 15 run 49075760131](https://github.com/Batmancpu/Player/actions/runs/49075760131) passed at `47320d3861581670a22aa3723631c5566800aaeb`. One distinct test passed without skips (job 150959513116, digest-verified ZIP 16660531466 SHA-256 `e158cc0d53199d6259d2681fd22facec05a95d989580cfaaa321c21c31830fa9`). Opened the actual screenshot: Episode 2's red local still and readable title and Play label are fully visible within the rounded row. The test then opens the exact read-only document and verifies the same local frame feeds playback and the known episode identity reaches portable history. Scrolling near the top and bottom of the screenshot puts unrelated labels under floating buttons; noted for separate chrome review, not evidence of episode clipping or handset acceptance.
@@ -61,7 +67,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | Requirement | Continuation |
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
-| E02 Artwork roles | In progress: exact local episode fallback verified. Independent logo/textless portrait in CI; verify alternative artwork, dimensions, and distinct remote episode identity. |
+| E02 Artwork roles | In progress: local episode fallback and independent logo/textless portrait verified. Exact remote episode proof in CI; verify ordered alternate roles and dimensions. |
 | E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
