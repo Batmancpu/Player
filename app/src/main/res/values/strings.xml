@@ -277,5 +277,12 @@
     <string name="player_caption_defaults_save">Save caption changes for %1$s</string>
     <string name="player_caption_defaults_clear">Clear caption defaults for %1$s</string>
     <string name="player_caption_defaults_failed">Could not save caption defaults.</string>
+    <string name="player_decoder_recovery">Decoder recovery</string>
+    <string name="player_decoder_recovery_help">Normal playback still selects a decoder automatically. Software retry is limited to compatible 8-bit SDR H.264 video up to 1080p after a decoder error.</string>
+    <string name="player_decoder_recovery_manual">Ask before retrying</string>
+    <string name="player_decoder_recovery_once">Try software once after a failure</string>
+    <string name="player_decoder_recovery_save">Save recovery choice for %1$s</string>
+    <string name="player_decoder_recovery_reset">Clear recovery choice for %1$s</string>
+    <string name="player_decoder_recovery_save_failed">Could not save the decoder recovery choice.</string>
 </resources>
 

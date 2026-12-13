@@ -4,6 +4,7 @@ import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.ui.player.PlaybackFraming
+import com.mangoloads.player.ui.player.PlaybackDecoderRecovery
 import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.PreferredTrackLanguage
 import com.mangoloads.player.ui.player.StoredTrackType
@@ -187,6 +188,45 @@ internal class PlayerUiSettingsStore(context: Context) {
             }
         }
 
+    fun defaultDecoderRecovery(): PlaybackDecoderRecovery? = readDecoderRecovery(DECODER_RECOVERY_DEFAULT_KEY)
+
+    fun titleDecoderRecovery(title: PlaybackTitleScope): PlaybackDecoderRecovery? =
+        readDecoderRecovery(TITLE_DECODER_RECOVERY_PREFIX + title.key)
+
+    fun editionDecoderRecovery(edition: WatchEditionIdentity): PlaybackDecoderRecovery? =
+        readDecoderRecovery(EDITION_DECODER_RECOVERY_PREFIX + edition.cacheBindingToken())
+
+    private fun readDecoderRecovery(key: String): PlaybackDecoderRecovery? = try {
+        PlaybackDecoderRecovery.read(preferences.getString(key, null))
+    } catch (_: ClassCastException) {
+        null
+    }
+
+    suspend fun saveDefaultDecoderRecovery(value: PlaybackDecoderRecovery?): Boolean =
+        saveDecoderRecovery(DECODER_RECOVERY_DEFAULT_KEY, null, 1, value)
+
+    suspend fun saveTitleDecoderRecovery(title: PlaybackTitleScope, value: PlaybackDecoderRecovery?): Boolean =
+        saveDecoderRecovery(TITLE_DECODER_RECOVERY_PREFIX + title.key, TITLE_DECODER_RECOVERY_PREFIX, MAX_TITLE_SETTING_ENTRIES, value)
+
+    suspend fun saveEditionDecoderRecovery(edition: WatchEditionIdentity, value: PlaybackDecoderRecovery?): Boolean =
+        saveDecoderRecovery(
+            EDITION_DECODER_RECOVERY_PREFIX + edition.cacheBindingToken(), EDITION_DECODER_RECOVERY_PREFIX,
+            MAX_EDITION_SETTING_ENTRIES, value,
+        )
+
+    private suspend fun saveDecoderRecovery(
+        key: String, prefix: String?, cap: Int, value: PlaybackDecoderRecovery?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        scopedPreferenceWrites.withLock {
+            if (prefix != null && value != null && !preferences.contains(key) &&
+                preferences.all.keys.count { it.startsWith(prefix) } >= cap
+            ) return@withLock false
+            val editor = preferences.edit()
+            if (value == null) editor.remove(key) else editor.putString(key, value.key)
+            editor.commit()
+        }
+    }
+
     fun defaultPlaybackFraming(): PlaybackFraming =
         readPlaybackFraming(FRAMING_DEFAULT_KEY) ?: PlaybackFraming.FIT
 
@@ -349,6 +389,9 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val TITLE_SUBTITLE_LANGUAGE_PREFIX = "title_subtitle_language_v1:"
         private const val EDITION_CAPTION_APPEARANCE_PREFIX = "edition_caption_appearance_v1:"
         private const val TITLE_CAPTION_APPEARANCE_PREFIX = "title_caption_appearance_v1:"
+        private const val DECODER_RECOVERY_DEFAULT_KEY = "decoder_recovery_default_v1"
+        private const val TITLE_DECODER_RECOVERY_PREFIX = "title_decoder_recovery_v1:"
+        private const val EDITION_DECODER_RECOVERY_PREFIX = "edition_decoder_recovery_v1:"
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
         private val scopedPreferenceWrites = Mutex()

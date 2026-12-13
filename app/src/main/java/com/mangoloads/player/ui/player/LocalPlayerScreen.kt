@@ -116,6 +116,8 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.R as Media3R
 import androidx.media3.ui.AspectRatioFrameLayout
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
+import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -290,6 +292,16 @@ internal fun LocalPlayerScreen(
     val captionStyle = activeCaption.style.setting
     var captionDefaultsSaving by remember { mutableStateOf(false) }
     var captionDefaultsNotice by remember(menu) { mutableStateOf<Int?>(null) }
+    var appDecoderRecovery by remember(uiSettings) { mutableStateOf(uiSettings.defaultDecoderRecovery()) }
+    var titleDecoderRecovery by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titleDecoderRecovery)) }
+    var editionDecoderRecovery by remember(edition) { mutableStateOf(edition?.let(uiSettings::editionDecoderRecovery)) }
+    val storedDecoderRecovery = resolveDecoderRecovery(appDecoderRecovery, titleDecoderRecovery, editionDecoderRecovery)
+    var sessionDecoderRecovery by remember(target.uri, target.sessionId) { mutableStateOf<PlaybackDecoderRecovery?>(null) }
+    val effectiveDecoderRecovery by rememberUpdatedState(sessionDecoderRecovery ?: storedDecoderRecovery)
+    var decoderRecoveryAttempted by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var pendingSoftwareRecovery by remember(target.uri, target.sessionId) { mutableStateOf<Pair<Long, Boolean>?>(null) }
+    var decoderRecoverySaving by remember { mutableStateOf(false) }
+    var decoderRecoveryNotice by remember(menu) { mutableStateOf<Int?>(null) }
     var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionAudioChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionSubtitlesChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
@@ -431,6 +443,26 @@ internal fun LocalPlayerScreen(
         if (player.playbackState == Player.STATE_ENDED) savedPlayIntent = false
         checkpoint(position, effectivePlayIntent, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
     }
+    LaunchedEffect(player, pendingSoftwareRecovery) {
+        val (position, playIntent) = pendingSoftwareRecovery ?: return@LaunchedEffect
+        pendingSoftwareRecovery = null
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            error = true
+            return@LaunchedEffect
+        }
+        try {
+            // Automatic recovery changes only the video decoder after the direct route was tried.
+            val resume = playIntent && player.playWhenReady
+            softwareDecoderForced = true
+            playbackEngine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
+            player.seekTo(position)
+            player.prepare()
+            player.playWhenReady = resume
+            error = false
+        } catch (_: RuntimeException) {
+            error = true
+        }
+    }
     var leavingPlayer by remember(player) { mutableStateOf(false) }
     fun leavePlayer(action: () -> Unit) {
         if (leavingPlayer) return
@@ -484,8 +516,30 @@ internal fun LocalPlayerScreen(
                     retryDirectVideo = player.currentPosition.coerceAtLeast(0L) to player.playWhenReady
                     return
                 }
-                error = true
                 decoderRetryAvailable = isDecoderFallbackError(failure.errorCodeName)
+                val rendererFailure = failure as? ExoPlaybackException
+                val failingVideo = rendererFailure?.rendererFormat
+                val knownCodecError = rendererFailure?.type == ExoPlaybackException.TYPE_RENDERER &&
+                    (failure.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                        failure.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
+                val requested = playbackEngine.decoderManager
+                val safeFormat = failingVideo?.let { format ->
+                    val color = format.colorInfo
+                    format.sampleMimeType == MimeTypes.VIDEO_H264 && format.drmInitData == null &&
+                        color != null && color.colorTransfer == C.COLOR_TRANSFER_SDR && color.lumaBitdepth == 8 && color.chromaBitdepth == 8
+                } == true
+                if (canTrySoftwareDecoderRecovery(
+                        effectiveDecoderRecovery, decoderRecoveryAttempted,
+                        requested.videoMode == DecoderMode.FFMPEG || requested.activeVideoMode == DecoderMode.FFMPEG,
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED), knownCodecError, safeFormat,
+                        failingVideo?.width ?: -1, failingVideo?.height ?: -1, failingVideo?.frameRate ?: -1f,
+                    ) && FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H264)
+                ) {
+                    decoderRecoveryAttempted = true
+                    pendingSoftwareRecovery = player.currentPosition.coerceAtLeast(0L) to player.playWhenReady
+                    return
+                }
+                error = true
             }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
@@ -758,7 +812,7 @@ internal fun LocalPlayerScreen(
             PlayerMenuPage.CAPTION_DEFAULTS -> PlayerMenuPage.CAPTIONS
             PlayerMenuPage.AUDIO_LANGUAGE -> PlayerMenuPage.AUDIO
             PlayerMenuPage.SUBTITLE_LANGUAGE -> PlayerMenuPage.SUBTITLES
-            PlayerMenuPage.FRAMING_DEFAULTS -> PlayerMenuPage.VIDEO
+            PlayerMenuPage.FRAMING_DEFAULTS, PlayerMenuPage.DECODER_RECOVERY -> PlayerMenuPage.VIDEO
             PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO -> PlayerMenuPage.MORE
             else -> null
         }
@@ -887,7 +941,7 @@ internal fun LocalPlayerScreen(
                                 // Hide only the view, never the selected track or current cue.
                                 val showCue = menu != PlayerMenuPage.SUBTITLES && menu != PlayerMenuPage.AUDIO &&
                                     menu != PlayerMenuPage.AUDIO_LANGUAGE && menu != PlayerMenuPage.SUBTITLE_LANGUAGE &&
-                                    menu != PlayerMenuPage.CAPTION_DEFAULTS
+                                    menu != PlayerMenuPage.CAPTION_DEFAULTS && menu != PlayerMenuPage.DECODER_RECOVERY
                                 val desiredVisibility = if (showCue) android.view.View.VISIBLE else android.view.View.INVISIBLE
                                 if (visibility != desiredVisibility) visibility = desiredVisibility
                                 val customStyle = captionStyle != "System"
@@ -1156,6 +1210,7 @@ internal fun LocalPlayerScreen(
                                     PlayerMenuPage.SPEED -> "Speed"
                                     PlayerMenuPage.VIDEO -> "Video"
                                     PlayerMenuPage.FRAMING_DEFAULTS -> stringResource(R.string.player_framing_defaults)
+                                    PlayerMenuPage.DECODER_RECOVERY -> stringResource(R.string.player_decoder_recovery)
                                     PlayerMenuPage.AUDIO -> audioTitle
                                     PlayerMenuPage.AUDIO_LANGUAGE -> stringResource(R.string.player_audio_language_defaults)
                                     PlayerMenuPage.SUBTITLE_LANGUAGE -> stringResource(R.string.player_subtitle_language_defaults)
@@ -1238,10 +1293,56 @@ internal fun LocalPlayerScreen(
                                         text = { Text(stringResource(R.string.player_framing_defaults)) },
                                         onClick = { menu = PlayerMenuPage.FRAMING_DEFAULTS },
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_decoder_recovery)) },
+                                        onClick = { menu = PlayerMenuPage.DECODER_RECOVERY },
+                                    )
                                     DropdownMenuItem(text = {
                                         Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
                                     }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
                                     if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
+                                }
+                                PlayerMenuPage.DECODER_RECOVERY -> {
+                                    val choice = sessionDecoderRecovery ?: storedDecoderRecovery
+                                    Text(stringResource(R.string.player_decoder_recovery_help), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    for (option in PlaybackDecoderRecovery.entries) DropdownMenuItem(
+                                        text = { Text((if (choice == option) "✓  " else "") + stringResource(option.labelRes())) },
+                                        modifier = Modifier.semantics { selected = choice == option },
+                                        onClick = { sessionDecoderRecovery = option },
+                                    )
+                                    fun savePolicy(write: suspend () -> Boolean, committed: () -> Unit) {
+                                        if (decoderRecoverySaving) return
+                                        sessionDecoderRecovery = choice
+                                        decoderRecoverySaving = true
+                                        decoderRecoveryNotice = null
+                                        scope.launch {
+                                            try {
+                                                val saved = write()
+                                                if (saved) committed()
+                                                decoderRecoveryNotice = if (saved) R.string.player_framing_saved else R.string.player_decoder_recovery_save_failed
+                                            } finally {
+                                                decoderRecoverySaving = false
+                                            }
+                                        }
+                                    }
+                                    DecoderRecoveryScopeActions(stringResource(R.string.player_framing_scope_app),
+                                        appDecoderRecovery, choice, decoderRecoverySaving,
+                                        onSave = { savePolicy({ uiSettings.saveDefaultDecoderRecovery(choice) }, { appDecoderRecovery = choice }) },
+                                        onReset = { savePolicy({ uiSettings.saveDefaultDecoderRecovery(null) }, { appDecoderRecovery = null }) })
+                                    if (verifiedTitle != null) DecoderRecoveryScopeActions(
+                                        stringResource(if (verifiedTitle.isSeries) R.string.player_speed_scope_series else R.string.player_speed_scope_movie),
+                                        titleDecoderRecovery, choice, decoderRecoverySaving,
+                                        onSave = { savePolicy({ uiSettings.saveTitleDecoderRecovery(verifiedTitle, choice) }, { titleDecoderRecovery = choice }) },
+                                        onReset = { savePolicy({ uiSettings.saveTitleDecoderRecovery(verifiedTitle, null) }, { titleDecoderRecovery = null }) })
+                                    if (edition != null) DecoderRecoveryScopeActions(stringResource(R.string.player_framing_scope_file),
+                                        editionDecoderRecovery, choice, decoderRecoverySaving,
+                                        onSave = { savePolicy({ uiSettings.saveEditionDecoderRecovery(edition, choice) }, { editionDecoderRecovery = choice }) },
+                                        onReset = { savePolicy({ uiSettings.saveEditionDecoderRecovery(edition, null) }, { editionDecoderRecovery = null }) })
+                                    decoderRecoveryNotice?.let { notice ->
+                                        Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                                 PlayerMenuPage.FRAMING_DEFAULTS -> {
                                     Text(
@@ -2022,7 +2123,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, SPEED }
+private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())
@@ -2049,6 +2150,33 @@ private fun TrackLanguageScopeActions(
     )
     if (saved != null) DropdownMenuItem(
         text = { Text(stringResource(if (audio) R.string.player_audio_language_reset else R.string.player_subtitle_language_reset, scopeLabel)) },
+        enabled = !saving, onClick = onReset,
+    )
+}
+
+private fun PlaybackDecoderRecovery.labelRes(): Int = when (this) {
+    PlaybackDecoderRecovery.MANUAL -> R.string.player_decoder_recovery_manual
+    PlaybackDecoderRecovery.SOFTWARE_ONCE -> R.string.player_decoder_recovery_once
+}
+
+@Composable
+private fun DecoderRecoveryScopeActions(
+    scopeLabel: String,
+    saved: PlaybackDecoderRecovery?,
+    current: PlaybackDecoderRecovery,
+    saving: Boolean,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+) {
+    val value = saved?.let { stringResource(it.labelRes()) } ?: stringResource(R.string.player_framing_inherits)
+    Text(stringResource(R.string.player_framing_scope_value, scopeLabel, value),
+        Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
+    if (saved != current) DropdownMenuItem(
+        text = { Text(stringResource(R.string.player_decoder_recovery_save, scopeLabel)) },
+        enabled = !saving, onClick = onSave,
+    )
+    if (saved != null) DropdownMenuItem(
+        text = { Text(stringResource(R.string.player_decoder_recovery_reset, scopeLabel)) },
         enabled = !saving, onClick = onReset,
     )
 }

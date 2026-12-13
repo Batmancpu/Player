@@ -1,14 +1,14 @@
-name: One-time Batch E caption field verification
+name: One-time Batch E decoder recovery verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-fields-once.yml']
+    paths: ['.github/workflows/check-batch-e-decoder-recovery-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '394e61576b104921433a762d1fb30065bba042eb' && github.event.head_commit.message == 'Keep caption edits session-only until explicitly saved' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c210837ef26c11826bd60ac24490bc948be436d7' && github.event.head_commit.message == 'Scope opt-in decoder recovery without changing normal playback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify explicit caption timing scope and prospective reset
+      - name: Verify decoder recovery scope without interrupting healthy playback
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#scopedCaptionDelayPreservesOtherFieldsAndResetsProspectively'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#savedDecoderRecoveryDoesNotRestartHealthyPlayback'

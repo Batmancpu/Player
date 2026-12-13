@@ -19,6 +19,7 @@ import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
 import com.mangoloads.player.ui.player.StoredTrackType
 import com.mangoloads.player.ui.player.PlaybackTitleScope
+import com.mangoloads.player.ui.player.PlaybackDecoderRecovery
 import com.mangoloads.player.ui.player.PreferredTrackLanguage
 import com.mangoloads.player.ui.player.selectedAudioLanguage
 import com.mangoloads.player.ui.player.selectedTrackLanguage
@@ -750,6 +751,134 @@ class GeneratedCaptionMenuAndroidTest {
             backup.restore()
             SyntheticSafProvider.playbackFile = null
             SyntheticSafProvider.subtitleContents = null
+            video.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 105_000)
+    fun savedDecoderRecoveryDoesNotRestartHealthyPlayback() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val tree = "owned-decoder-policy-$nonce"
+        val video = File(app.cacheDir, "$tree.mp4")
+        instrument.context.assets.open("resume-sdr-proof.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val title = checkNotNull(PlaybackTitleScope.fromVerifiedMatch(tree, WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 1)), WatchMatchEvidence.USER_CONFIRMED,
+        )))
+        val file = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, "one", video.length(), video.lastModified()))
+        val changed = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, "one", video.length(), video.lastModified() + 1))
+        val settings = PlayerUiSettingsStore(app)
+        val backup = SharedPreferencesSnapshot(app.getSharedPreferences(PlayerUiSettingsStore.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE))
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+        fun mount(id: Long, edition: WatchEditionIdentity) {
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget(tree, "one", "content://com.mangoloads.player.synthetic/video",
+                                    "Owned decoder policy proof $id", positionMs = 1200L, playWhenReady = false,
+                                    sessionId = id, preferenceEdition = edition, preferenceTitle = title),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            await("Decoder policy proof $id") { text(it) == "Owned decoder policy proof $id" }
+        }
+        fun preparedPlayer(): androidx.media3.common.Player {
+            var ready: androidx.media3.common.Player? = null
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            while (ready == null && SystemClock.uptimeMillis() < deadline) {
+                instrument.runOnMainSync {
+                    val subtitles = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    ready = generateSequence(subtitles) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.player?.takeIf {
+                            it.playbackState == androidx.media3.common.Player.STATE_READY && it.videoSize.width > 0 &&
+                                it.currentPosition in 1100L..1300L && !it.playWhenReady
+                        }
+                }
+                if (ready == null) SystemClock.sleep(50L)
+            }
+            return checkNotNull(ready) { "Expected healthy paused native playback at the existing timestamp" }
+        }
+
+        val policy = app.getString(com.mangoloads.player.R.string.player_decoder_recovery)
+        val manual = app.getString(com.mangoloads.player.R.string.player_decoder_recovery_manual)
+        val automatic = app.getString(com.mangoloads.player.R.string.player_decoder_recovery_once)
+        val fileScope = app.getString(com.mangoloads.player.R.string.player_framing_scope_file)
+        val save = app.getString(com.mangoloads.player.R.string.player_decoder_recovery_save, fileScope)
+        val clear = app.getString(com.mangoloads.player.R.string.player_decoder_recovery_reset, fileScope)
+        val updated = app.getString(com.mangoloads.player.R.string.player_framing_saved)
+        fun openPolicy() {
+            activate(await("Playback options") { it.contentDescription?.toString() == "Playback options" })
+            activate(await("Video") { text(it) == "Video" })
+            activate(await(policy) { text(it) == policy })
+        }
+        fun expectChoice(label: String) = await("Decoder recovery choice: $label") {
+            text(it) == "✓  $label" && selected(it)
+        }
+        try {
+            assertTrue(runBlocking { settings.saveDefaultDecoderRecovery(null) })
+            assertTrue(runBlocking { settings.saveTitleDecoderRecovery(title, PlaybackDecoderRecovery.SOFTWARE_ONCE) })
+            mount(1L, file)
+            val original = preparedPlayer()
+            val interruptions = AtomicInteger()
+            val listener = object : androidx.media3.common.Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != androidx.media3.common.Player.STATE_READY) interruptions.incrementAndGet()
+                }
+                override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                    interruptions.incrementAndGet()
+                }
+            }
+            instrument.runOnMainSync { original.addListener(listener) }
+            openPolicy()
+            expectChoice(automatic)
+            activate(await(manual) { text(it) == manual })
+            expectChoice(manual)
+            activate(await(automatic) { text(it) == automatic })
+            expectChoice(automatic)
+            activate(await(manual) { text(it) == manual })
+            expectChoice(manual)
+            assertNull(settings.editionDecoderRecovery(file))
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertEquals(PlaybackDecoderRecovery.MANUAL, settings.editionDecoderRecovery(file))
+            assertSame(original, preparedPlayer())
+            assertEquals("Changing the recovery policy neither rebuffered nor replaced the healthy media", 0, interruptions.get())
+            instrument.runOnMainSync { original.removeListener(listener) }
+            capture("e05-decoder-recovery-file-saved.png")
+
+            mount(2L, changed)
+            preparedPlayer()
+            openPolicy()
+            expectChoice(automatic)
+            mount(3L, file)
+            val beforeReset = preparedPlayer()
+            openPolicy()
+            expectChoice(manual)
+            activate(await(clear) { text(it) == clear })
+            await(updated) { text(it) == updated }
+            expectChoice(manual)
+            assertSame(beforeReset, preparedPlayer())
+            capture("e05-decoder-recovery-file-cleared.png")
+            mount(4L, file)
+            preparedPlayer()
+            openPolicy()
+            expectChoice(automatic)
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            backup.restore()
+            SyntheticSafProvider.playbackFile = null
             video.delete()
         }
     }
