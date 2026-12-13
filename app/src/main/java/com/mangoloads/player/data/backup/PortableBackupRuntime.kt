@@ -4,6 +4,8 @@ import android.content.Context
 import android.widget.Toast
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
+import com.mangoloads.player.ui.player.ScopedCaptionAppearance
+import com.mangoloads.player.ui.player.resolveCaptionAppearance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +61,27 @@ internal object PortableBackupRuntime {
                 Toast.makeText(app, R.string.portable_glass_save_failed, Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /** A deliberate global change merges with the latest backup-compatible values under the restore gate. */
+    suspend fun saveGlobalCaptionDefaults(context: Context, edits: ScopedCaptionAppearance): Boolean {
+        val app = context.applicationContext
+        var saved = false
+        try {
+            recovery(app).withSettledStores {
+                withContext(Dispatchers.IO) {
+                    val settings = PlayerUiSettingsStore(app)
+                    val current = settings.portableCaptionSnapshot() ?: return@withContext
+                    settings.commitPortableCaptions(resolveCaptionAppearance(current, session = edits))
+                    saved = true
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        return saved
     }
 
     fun saveCaptionEdit(context: Context, edit: PlayerUiSettingsStore.() -> Unit) {

@@ -41,6 +41,7 @@ import android.os.Build
 import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
 import com.mangoloads.player.ui.privacy.PlaybackRouteDiagnostic
@@ -212,10 +213,6 @@ internal fun LocalPlayerScreen(
     val liveGlassActive by rememberUpdatedState(useLiveGlass)
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
-    var captionStyle by remember(target.uri) { mutableStateOf(uiSettings.captionStyle()) }
-    var captionTextSize by remember(target.uri) { mutableFloatStateOf(uiSettings.captionTextSize()) }
-    var captionBottomPadding by remember(target.uri) { mutableFloatStateOf(uiSettings.captionBottomPadding()) }
-    var captionDelayMs by remember(target.uri) { mutableIntStateOf(uiSettings.captionDelayMs()) }
     var locked by remember(target.uri) { mutableStateOf(false) }
     var surfacePressed by remember(target.uri) { mutableStateOf(false) }
     val accessibility = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
@@ -274,6 +271,25 @@ internal fun LocalPlayerScreen(
         PlaybackFraming.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
         PlaybackFraming.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
     }
+    // Capture the play's inherited values separately from the save/reset status shown in the menu.
+    // An explicit reset changes only future playback, even if the old value was inherited here.
+    val openedAppCaption = remember(uiSettings, target.uri, target.sessionId) { uiSettings.playbackCaptionDefaults() }
+    val openedTitleCaption = remember(verifiedTitle, target.sessionId) {
+        verifiedTitle?.let(uiSettings::titleCaptionAppearance) ?: ScopedCaptionAppearance()
+    }
+    val openedFileCaption = remember(edition, target.sessionId) {
+        edition?.let(uiSettings::editionCaptionAppearance) ?: ScopedCaptionAppearance()
+    }
+    var savedTitleCaption by remember(openedTitleCaption, verifiedTitle) { mutableStateOf(openedTitleCaption) }
+    var savedFileCaption by remember(openedFileCaption, edition) { mutableStateOf(openedFileCaption) }
+    var sessionCaptionEdits by remember(target.uri, target.sessionId) { mutableStateOf(ScopedCaptionAppearance()) }
+    val activeCaption = resolveCaptionAppearance(openedAppCaption, openedTitleCaption, openedFileCaption, sessionCaptionEdits)
+    val captionTextSize = activeCaption.textSize
+    val captionBottomPadding = activeCaption.bottomPadding
+    val captionDelayMs = activeCaption.delayMs
+    val captionStyle = activeCaption.style.setting
+    var captionDefaultsSaving by remember { mutableStateOf(false) }
+    var captionDefaultsNotice by remember(menu) { mutableStateOf<Int?>(null) }
     var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionAudioChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionSubtitlesChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
@@ -289,6 +305,7 @@ internal fun LocalPlayerScreen(
         createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles).also { engine ->
             try {
                 engine.player.apply {
+                    subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(captionDelayMs).toLong()
                     (titleAudioLanguage ?: appAudioLanguage)?.let { language ->
                         trackSelectionParameters = trackSelectionParameters.buildUpon()
                             .setPreferredAudioLanguages(*preferredAudioLanguageOrder(language).toTypedArray()).build()
@@ -308,6 +325,10 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    LaunchedEffect(player, captionDelayMs) {
+        val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(captionDelayMs)
+        player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
+    }
     val originalSubtitleSelection = remember(player) { player.trackSelectionParameters }
     var appliedBroadSubtitleLanguage by remember(player) { mutableStateOf(false) }
     LaunchedEffect(player, verifiedTitle, availableTracks) {
@@ -734,6 +755,7 @@ internal fun LocalPlayerScreen(
     fun backInMenu() {
         menu = when (menu) {
             PlayerMenuPage.CAPTIONS -> PlayerMenuPage.SUBTITLES
+            PlayerMenuPage.CAPTION_DEFAULTS -> PlayerMenuPage.CAPTIONS
             PlayerMenuPage.AUDIO_LANGUAGE -> PlayerMenuPage.AUDIO
             PlayerMenuPage.SUBTITLE_LANGUAGE -> PlayerMenuPage.SUBTITLES
             PlayerMenuPage.FRAMING_DEFAULTS -> PlayerMenuPage.VIDEO
@@ -864,7 +886,8 @@ internal fun LocalPlayerScreen(
                                 // The track picker may occupy the entire caption landing area.
                                 // Hide only the view, never the selected track or current cue.
                                 val showCue = menu != PlayerMenuPage.SUBTITLES && menu != PlayerMenuPage.AUDIO &&
-                                    menu != PlayerMenuPage.AUDIO_LANGUAGE && menu != PlayerMenuPage.SUBTITLE_LANGUAGE
+                                    menu != PlayerMenuPage.AUDIO_LANGUAGE && menu != PlayerMenuPage.SUBTITLE_LANGUAGE &&
+                                    menu != PlayerMenuPage.CAPTION_DEFAULTS
                                 val desiredVisibility = if (showCue) android.view.View.VISIBLE else android.view.View.INVISIBLE
                                 if (visibility != desiredVisibility) visibility = desiredVisibility
                                 val customStyle = captionStyle != "System"
@@ -1138,6 +1161,7 @@ internal fun LocalPlayerScreen(
                                     PlayerMenuPage.SUBTITLE_LANGUAGE -> stringResource(R.string.player_subtitle_language_defaults)
                                     PlayerMenuPage.SUBTITLES -> subtitleTitle
                                     PlayerMenuPage.CAPTIONS -> menuLabels
+                                    PlayerMenuPage.CAPTION_DEFAULTS -> stringResource(R.string.player_caption_defaults)
                                 }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
                                 IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
                             }
@@ -1577,33 +1601,89 @@ internal fun LocalPlayerScreen(
                                 PlayerMenuPage.CAPTIONS -> PlayerCaptionSettingsSheet(
                                     textSize = captionTextSize,
                                     bottomPadding = captionBottomPadding,
-                                    onTextSizeChange = { captionTextSize = it },
-                                    onTextSizeChangeFinished = { value ->
-                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionTextSize(value) }
-                                    },
-                                    onBottomPaddingChange = { captionBottomPadding = it },
-                                    onBottomPaddingChangeFinished = { value ->
-                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionBottomPadding(value) }
-                                    },
+                                    onTextSizeChange = { sessionCaptionEdits = sessionCaptionEdits.copy(textSize = it) },
+                                    onTextSizeChangeFinished = {},
+                                    onBottomPaddingChange = { sessionCaptionEdits = sessionCaptionEdits.copy(bottomPadding = it) },
+                                    onBottomPaddingChangeFinished = {},
                                     subtitleDelayMs = captionDelayMs,
-                                    onSubtitleDelayChange = { captionDelayMs = it },
-                                    onSubtitleDelayChangeFinished = { delayMs ->
-                                        val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(delayMs)
-                                        captionDelayMs = normalizedDelayMs
-                                        PortableBackupRuntime.saveCaptionEdit(context) {
-                                            setCaptionDelayMs(normalizedDelayMs)
-                                        }
-                                        player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
-                                        chromeInteractionEpoch++
+                                    onSubtitleDelayChange = {
+                                        sessionCaptionEdits = sessionCaptionEdits.copy(delayMs = SubtitleDelayPolicy.normalizeDelayMs(it))
                                     },
+                                    onSubtitleDelayChangeFinished = { chromeInteractionEpoch++ },
                                     onDismiss = ::backInMenu,
                                     inline = true,
                                     style = captionStyle,
                                     onStyleChange = { value ->
-                                        captionStyle = value
-                                        PortableBackupRuntime.saveCaptionEdit(context) { setCaptionStyle(value) }
+                                        PortableCaptionStyle.fromSetting(value)?.let { style ->
+                                            sessionCaptionEdits = sessionCaptionEdits.copy(style = style)
+                                        }
                                     },
+                                    onOpenDefaults = { menu = PlayerMenuPage.CAPTION_DEFAULTS },
                                 )
+                                PlayerMenuPage.CAPTION_DEFAULTS -> {
+                                    fun saveCaptionScope(write: suspend () -> Boolean, onSaved: () -> Unit = {}) {
+                                        if (captionDefaultsSaving) return
+                                        captionDefaultsSaving = true
+                                        captionDefaultsNotice = null
+                                        scope.launch {
+                                            try {
+                                                val saved = write()
+                                                if (saved) onSaved()
+                                                captionDefaultsNotice = if (saved) R.string.player_framing_saved
+                                                    else R.string.player_caption_defaults_failed
+                                            } finally {
+                                                captionDefaultsSaving = false
+                                            }
+                                        }
+                                    }
+                                    val edits = sessionCaptionEdits.readSafe()
+                                    val hasEdits = edits != ScopedCaptionAppearance()
+                                    Text(
+                                        stringResource(if (hasEdits) R.string.player_caption_defaults_merge else R.string.player_caption_defaults_no_edits),
+                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    if (hasEdits) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_caption_defaults_save,
+                                            stringResource(R.string.player_framing_scope_app))) },
+                                        enabled = !captionDefaultsSaving,
+                                        onClick = { saveCaptionScope({ PortableBackupRuntime.saveGlobalCaptionDefaults(context, edits) }) },
+                                    )
+                                    if (verifiedTitle != null) {
+                                        val label = stringResource(if (verifiedTitle.isSeries) R.string.player_speed_scope_series else R.string.player_speed_scope_movie)
+                                        if (hasEdits) DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.player_caption_defaults_save, label)) },
+                                            enabled = !captionDefaultsSaving,
+                                            onClick = { saveCaptionScope({ uiSettings.saveTitleCaptionAppearance(verifiedTitle, edits) },
+                                                { savedTitleCaption = savedTitleCaption.mergeEdited(edits) }) },
+                                        )
+                                        if (savedTitleCaption != ScopedCaptionAppearance()) DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.player_caption_defaults_clear, label)) },
+                                            enabled = !captionDefaultsSaving,
+                                            onClick = { saveCaptionScope({ uiSettings.saveTitleCaptionAppearance(verifiedTitle, null) },
+                                                { savedTitleCaption = ScopedCaptionAppearance() }) },
+                                        )
+                                    }
+                                    if (edition != null) {
+                                        val label = stringResource(R.string.player_framing_scope_file)
+                                        if (hasEdits) DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.player_caption_defaults_save, label)) },
+                                            enabled = !captionDefaultsSaving,
+                                            onClick = { saveCaptionScope({ uiSettings.saveEditionCaptionAppearance(edition, edits) },
+                                                { savedFileCaption = savedFileCaption.mergeEdited(edits) }) },
+                                        )
+                                        if (savedFileCaption != ScopedCaptionAppearance()) DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.player_caption_defaults_clear, label)) },
+                                            enabled = !captionDefaultsSaving,
+                                            onClick = { saveCaptionScope({ uiSettings.saveEditionCaptionAppearance(edition, null) },
+                                                { savedFileCaption = ScopedCaptionAppearance() }) },
+                                        )
+                                    }
+                                    captionDefaultsNotice?.let {
+                                        Text(stringResource(it), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1942,7 +2022,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, VIDEO, FRAMING_DEFAULTS, SPEED }
+private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, SPEED }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())

@@ -3,13 +3,19 @@ package com.mangoloads.player.ui.library
 import android.content.Intent
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.media3.common.C
+import androidx.media3.exoplayer.ExoPlayer
+import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import androidx.media3.ui.PlayerView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
+import com.mangoloads.player.ui.player.ScopedCaptionAppearance
+import com.mangoloads.player.data.backup.PortableCaptions
+import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
 import com.mangoloads.player.ui.player.StoredTrackType
 import com.mangoloads.player.ui.player.PlaybackTitleScope
@@ -625,6 +631,123 @@ class GeneratedCaptionMenuAndroidTest {
             }
             restore("accessibility_captioning_locale", oldLocale)
             restore("accessibility_captioning_enabled", oldEnabled)
+            SyntheticSafProvider.playbackFile = null
+            SyntheticSafProvider.subtitleContents = null
+            video.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 105_000)
+    fun scopedCaptionDelayPreservesOtherFieldsAndResetsProspectively() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val tree = "owned-caption-timing-$nonce"
+        val video = File(app.cacheDir, "$tree.mp4")
+        instrument.context.assets.open("synthetic-video.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val title = checkNotNull(PlaybackTitleScope.fromVerifiedMatch(tree, WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 1)), WatchMatchEvidence.USER_CONFIRMED,
+        )))
+        val file = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, "one", video.length(), video.lastModified()))
+        val changed = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, "one", video.length(), video.lastModified() + 1))
+        val settings = PlayerUiSettingsStore(app)
+        val prefs = app.getSharedPreferences(PlayerUiSettingsStore.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE)
+        val backup = SharedPreferencesSnapshot(prefs)
+        val global = PortableCaptions(.0533f, .08f, 500, PortableCaptionStyle.SYSTEM)
+        val group = ScopedCaptionAppearance(style = PortableCaptionStyle.OUTLINE, delayMs = 200)
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+        SyntheticSafProvider.subtitleContents = "1\n00:00:00,000 --> 00:00:08,000\nOwned caption timing cue\n".encodeToByteArray()
+        val subtitle = LocalPlaybackSubtitle("owned-timing", "owned-parent", "Owned timing caption",
+            "application/x-subrip", "content://com.mangoloads.player.synthetic/subtitle", language = "en")
+        fun mount(id: Long, edition: WatchEditionIdentity, scope: PlaybackTitleScope? = title) {
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget(tree, "one", "content://com.mangoloads.player.synthetic/video",
+                                    "Owned caption timing proof $id", positionMs = 2000L, playWhenReady = false,
+                                    sessionId = id, sidecarSubtitles = listOf(subtitle), preferenceEdition = edition,
+                                    preferenceTitle = scope),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            await("Caption timing proof $id") { text(it) == "Owned caption timing proof $id" }
+        }
+
+        fun assertRendererDelay(expected: Long) {
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            var actual: Long? = null
+            do {
+                instrument.runOnMainSync {
+                    val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    val player = generateSequence(captions) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.player as? ExoPlayer
+                    actual = player?.subtitleDelayMilliseconds
+                }
+                if (actual == expected) return
+                SystemClock.sleep(50L)
+            } while (SystemClock.uptimeMillis() < deadline)
+            assertEquals("The actual local renderer received the resolved delay", expected, actual)
+        }
+        val appearance = app.getString(com.mangoloads.player.R.string.player_caption_appearance)
+        val defaults = app.getString(com.mangoloads.player.R.string.player_caption_defaults)
+        val delay = app.getString(com.mangoloads.player.R.string.player_caption_delay)
+        val fileScope = app.getString(com.mangoloads.player.R.string.player_framing_scope_file)
+        val save = app.getString(com.mangoloads.player.R.string.player_caption_defaults_save, fileScope)
+        val clear = app.getString(com.mangoloads.player.R.string.player_caption_defaults_clear, fileScope)
+        val updated = app.getString(com.mangoloads.player.R.string.player_framing_saved)
+        fun openAppearance() {
+            openSubtitles()
+            activate(await(appearance) { text(it) == appearance })
+        }
+        fun openDefaults() = activate(await(defaults) { text(it) == defaults })
+        try {
+            settings.commitPortableCaptions(global)
+            assertTrue(runBlocking { settings.saveTitleCaptionAppearance(title, group) })
+            mount(1L, file)
+            assertRendererDelay(200L)
+            openAppearance()
+            val slider = await(delay) { it.contentDescription?.toString() == delay }
+            assertTrue(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 1.2f) }))
+            assertRendererDelay(1200L)
+            assertEquals(ScopedCaptionAppearance(), settings.editionCaptionAppearance(file))
+            assertEquals(global, settings.portableCaptionSnapshot())
+            openDefaults()
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertEquals(ScopedCaptionAppearance(delayMs = 1200), settings.editionCaptionAppearance(file))
+            assertEquals(group, settings.titleCaptionAppearance(title))
+            assertEquals(global, settings.portableCaptionSnapshot())
+            capture("e05-caption-defaults-file-saved.png")
+
+            mount(2L, changed)
+            assertRendererDelay(200L)
+            mount(3L, file)
+            assertRendererDelay(1200L)
+            openAppearance()
+            openDefaults()
+            activate(await(clear) { text(it) == clear })
+            await(updated) { text(it) == updated }
+            assertRendererDelay(1200L)
+            capture("e05-caption-defaults-file-cleared.png")
+            mount(4L, file)
+            assertRendererDelay(200L)
+            mount(5L, changed, scope = null)
+            assertRendererDelay(500L)
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            backup.restore()
             SyntheticSafProvider.playbackFile = null
             SyntheticSafProvider.subtitleContents = null
             video.delete()

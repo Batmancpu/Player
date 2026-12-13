@@ -7,6 +7,8 @@ import com.mangoloads.player.ui.player.PlaybackFraming
 import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.PreferredTrackLanguage
 import com.mangoloads.player.ui.player.StoredTrackType
+import com.mangoloads.player.ui.player.ScopedCaptionAppearance
+import com.mangoloads.player.ui.player.resolveCaptionAppearance
 import com.mangoloads.player.ui.player.VerifiedTrackPreference
 import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.data.backup.PortableCaptions
@@ -221,6 +223,53 @@ internal class PlayerUiSettingsStore(context: Context) {
             }
         }
 
+    fun playbackCaptionDefaults(): PortableCaptions {
+        val data = preferences.all
+        val fallback = PortableCaptions(
+            DEFAULT_CAPTION_TEXT_SIZE, DEFAULT_CAPTION_BOTTOM_PADDING, DEFAULT_CAPTION_DELAY_MS, PortableCaptionStyle.SYSTEM,
+        )
+        return resolveCaptionAppearance(fallback, session = ScopedCaptionAppearance(
+            style = (data[CAPTION_STYLE_KEY] as? String)?.let(PortableCaptionStyle::fromSetting),
+            textSize = data[CAPTION_TEXT_SIZE_KEY] as? Float,
+            bottomPadding = data[CAPTION_BOTTOM_PADDING_KEY] as? Float,
+            delayMs = data[CAPTION_DELAY_MS_KEY] as? Int,
+        ))
+    }
+
+    fun titleCaptionAppearance(title: PlaybackTitleScope): ScopedCaptionAppearance =
+        readScopedCaptionAppearance(TITLE_CAPTION_APPEARANCE_PREFIX + title.key)
+
+    fun editionCaptionAppearance(edition: WatchEditionIdentity): ScopedCaptionAppearance =
+        readScopedCaptionAppearance(EDITION_CAPTION_APPEARANCE_PREFIX + edition.cacheBindingToken())
+
+    private fun readScopedCaptionAppearance(key: String): ScopedCaptionAppearance = try {
+        ScopedCaptionAppearance.decode(preferences.getString(key, null))
+    } catch (_: ClassCastException) {
+        ScopedCaptionAppearance()
+    }
+
+    suspend fun saveTitleCaptionAppearance(title: PlaybackTitleScope, edits: ScopedCaptionAppearance?): Boolean =
+        saveScopedCaptionAppearance(TITLE_CAPTION_APPEARANCE_PREFIX + title.key, TITLE_CAPTION_APPEARANCE_PREFIX, MAX_TITLE_SETTING_ENTRIES, edits)
+
+    suspend fun saveEditionCaptionAppearance(edition: WatchEditionIdentity, edits: ScopedCaptionAppearance?): Boolean =
+        saveScopedCaptionAppearance(
+            EDITION_CAPTION_APPEARANCE_PREFIX + edition.cacheBindingToken(),
+            EDITION_CAPTION_APPEARANCE_PREFIX, MAX_EDITION_SETTING_ENTRIES, edits,
+        )
+
+    private suspend fun saveScopedCaptionAppearance(key: String, prefix: String, cap: Int, edits: ScopedCaptionAppearance?): Boolean =
+        withContext(Dispatchers.IO) {
+            scopedPreferenceWrites.withLock {
+                if (edits != null && !preferences.contains(key) &&
+                    preferences.all.keys.count { it.startsWith(prefix) } >= cap
+                ) return@withLock false
+                val editor = preferences.edit()
+                if (edits == null) editor.remove(key)
+                else editor.putString(key, readScopedCaptionAppearance(key).mergeEdited(edits).encode())
+                editor.commit()
+            }
+        }
+
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
         .coerceIn(MIN_CAPTION_TEXT_SIZE, MAX_CAPTION_TEXT_SIZE)
 
@@ -235,10 +284,10 @@ internal class PlayerUiSettingsStore(context: Context) {
         preferences.edit().putFloat(CAPTION_BOTTOM_PADDING_KEY, padding.coerceIn(MIN_CAPTION_BOTTOM_PADDING, MAX_CAPTION_BOTTOM_PADDING)).apply()
     }
 
-    fun captionStyle(): String = preferences.getString("caption_style", "System") ?: "System"
+    fun captionStyle(): String = preferences.getString(CAPTION_STYLE_KEY, "System") ?: "System"
 
     fun setCaptionStyle(style: String) {
-        preferences.edit().putString("caption_style", style).apply()
+        preferences.edit().putString(CAPTION_STYLE_KEY, style).apply()
     }
 
     fun captionDelayMs(): Int =
@@ -258,7 +307,7 @@ internal class PlayerUiSettingsStore(context: Context) {
     }
 
     private fun portableCaptionSnapshot(snapshot: Map<String, *>): PortableCaptions? {
-        val styleValue = snapshot["caption_style"] ?: "System"
+        val styleValue = snapshot[CAPTION_STYLE_KEY] ?: "System"
         val style = (styleValue as? String)?.let(PortableCaptionStyle::fromSetting) ?: return null
         val size = (snapshot[CAPTION_TEXT_SIZE_KEY] ?: DEFAULT_CAPTION_TEXT_SIZE) as? Float ?: return null
         val padding = (snapshot[CAPTION_BOTTOM_PADDING_KEY] ?: DEFAULT_CAPTION_BOTTOM_PADDING) as? Float ?: return null
@@ -271,7 +320,7 @@ internal class PlayerUiSettingsStore(context: Context) {
 
     internal fun commitPortableSettings(captions: PortableCaptions, general: PortableGeneralSettings?) {
         val editor = preferences.edit()
-            .putString("caption_style", captions.style.setting)
+            .putString(CAPTION_STYLE_KEY, captions.style.setting)
             .putFloat(CAPTION_TEXT_SIZE_KEY, captions.textSize)
             .putFloat(CAPTION_BOTTOM_PADDING_KEY, captions.bottomPadding)
             .putInt(CAPTION_DELAY_MS_KEY, captions.delayMs)
@@ -298,10 +347,13 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val TITLE_AUDIO_LANGUAGE_PREFIX = "title_audio_language_v1:"
         private const val SUBTITLE_LANGUAGE_DEFAULT_KEY = "subtitle_language_default_v1"
         private const val TITLE_SUBTITLE_LANGUAGE_PREFIX = "title_subtitle_language_v1:"
+        private const val EDITION_CAPTION_APPEARANCE_PREFIX = "edition_caption_appearance_v1:"
+        private const val TITLE_CAPTION_APPEARANCE_PREFIX = "title_caption_appearance_v1:"
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
         private val scopedPreferenceWrites = Mutex()
         const val GLASS_ENABLED_KEY = "glass_enabled"
+        private const val CAPTION_STYLE_KEY = "caption_style"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"
         const val CAPTION_BOTTOM_PADDING_KEY = "caption_bottom_padding"
         const val CAPTION_DELAY_MS_KEY = "caption_delay_ms"

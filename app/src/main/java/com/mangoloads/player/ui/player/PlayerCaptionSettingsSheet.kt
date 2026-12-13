@@ -59,6 +59,7 @@ internal fun PlayerCaptionSettingsSheet(
     inline: Boolean = false,
     style: String = "System",
     onStyleChange: (String) -> Unit = {},
+    onOpenDefaults: (() -> Unit)? = null,
 ) {
     var currentTextSize by remember(textSize) { mutableFloatStateOf(textSize) }
     var currentBottomPadding by remember(bottomPadding) { mutableFloatStateOf(bottomPadding) }
@@ -86,9 +87,13 @@ internal fun PlayerCaptionSettingsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.player_caption_appearance), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.headlineSmall)
+            if (!inline) Text(stringResource(R.string.player_caption_appearance), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.player_caption_appearance_description), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.player_caption_formats_note), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
+
+            if (onOpenDefaults != null) TextButton(onClick = onOpenDefaults) {
+                Text(stringResource(R.string.player_caption_defaults), color = PlayerPalette.textPrimary)
+            }
 
             Text(stringResource(R.string.player_caption_size_value, (currentTextSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Slider(

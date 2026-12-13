@@ -1,14 +1,14 @@
-name: One-time Batch E subtitle language verification
+name: One-time Batch E caption field verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subtitle-language-once.yml']
+    paths: ['.github/workflows/check-batch-e-caption-fields-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '77186136413a63f6bb4293cfa4d988b2e336740a' && github.event.head_commit.message == 'Remember subtitle language without losing system fallback' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '394e61576b104921433a762d1fb30065bba042eb' && github.event.head_commit.message == 'Keep caption edits session-only until explicitly saved' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify subtitle language, file Off and system caption fallback
+      - name: Verify explicit caption timing scope and prospective reset
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#subtitleLanguageInheritsWithoutOverridingOffOrSystemFallback'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#scopedCaptionDelayPreservesOtherFieldsAndResetsProspectively'

@@ -271,5 +271,11 @@
     <string name="player_subtitle_language_unavailable">No selected subtitle has a recognized language.</string>
     <string name="player_subtitle_language_current">Current subtitle language: %1$s</string>
     <string name="player_subtitle_language_reset">Clear subtitle language for %1$s</string>
+    <string name="player_caption_defaults">Caption defaults</string>
+    <string name="player_caption_defaults_merge">Save only the caption settings you changed in this play. Other defaults stay as they are.</string>
+    <string name="player_caption_defaults_no_edits">Change a caption setting first to save it for future plays.</string>
+    <string name="player_caption_defaults_save">Save caption changes for %1$s</string>
+    <string name="player_caption_defaults_clear">Clear caption defaults for %1$s</string>
+    <string name="player_caption_defaults_failed">Could not save caption defaults.</string>
 </resources>
 
