@@ -1,3 +1,9 @@
+## 2026-12-13 — Verify the unsigned package, then request the single Batch D release
+
+[Runner-only optimized CI 49065569461](https://github.com/Batmancpu/Player/actions/runs/49065569461) at `9d380babeef016bc0d7383118bbe762742de4bfe` passed R8, unsigned production ARM64 packaging (21,511,813 bytes), 16 KiB alignment, the final privacy manifest and native license checks (job 150927196062). The only uploaded artifacts were native build-cache payloads and Room schemas. No APK upload, signing or publishing occurred. Product and test sources are identical to the integrated candidate.
+
+Remove the spent one-shot workflow. No app, test, signing or permission changes. Use the existing permanent production pipeline. Verify the exact signed public APK and source tag before announcing the release or starting E.
+
 ## 2026-12-13 — Batch D Android and visual acceptance
 
 Exact push `49063739223` and [integrated Android 15 CI 49064084607](https://github.com/Batmancpu/Player/actions/runs/49064084607) passed at `750fbe556206e63f190be7a933a07a6f6d7bcdbc`: 141/141 distinct tests, zero skipped, including isolated offline playback, exact runtime R8 launch, both ABI checks, 16 KiB alignment, manifest and native notices. All five result archives were digest-verified. The real timed Cast reversal shows separate readable roster and actor states without the previous text overlap, and the exact red/blue optical frames change with the decoded picture. All seven inspected Saver frames show the owned slate picture. Do not infer phone performance or exact calibration.
