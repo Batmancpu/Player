@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android ledger test compile identified an unavailable optional runner annotation. Use the existing runner without changing assertions or adding a dependency; focused retest pending.
+
 - 2026-12-13: Subtitle queue policy passed exact CI. Persist opaque claims and cooldowns, then verify Android restart/cancel and corruption. No provider or release.
 
 - 2026-12-13: English ranking passed exact CI. Add serial eligibility, provider cooldowns and Retry-After handling before durable queue work. No release.

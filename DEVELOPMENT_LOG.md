@@ -1,3 +1,7 @@
+## 2026-12-13 — Use the existing Android runner for subtitle ledger verification
+
+Exact [ordinary CI 49087361933](https://github.com/Batmancpu/Player/actions/runs/49087361933) passed at `200f1afcfa0fbab0081ea23d85b77a402612f108`; [focused Android 49087758403](https://github.com/Batmancpu/Player/actions/runs/49087758403), job 150997315591, failed at instrumentation compilation before the emulator started. The new test used an optional `androidx.test.ext.junit` annotation that this repository does not include. Use the existing AndroidJUnitRunner with ordinary JUnit tests, as the rest of this suite does; keep all three cases and assertions. No dependency, runtime, permission, provider, signing or release changes. A fresh one-shot guard targets only this exact fix and the same three Android disk cases after ordinary CI. The earlier failing run is not device evidence.
+
 ## 2026-12-13 — Persist private subtitle queue claims and cooldowns
 
 Exact [ordinary CI 49086517486](https://github.com/Batmancpu/Player/actions/runs/49086517486) passed at `fe41a9add6a2bf033d6b357dcd543e060ef16714`. Job 150993328248 ran the JVM suite, NextLib offline/plugin checks and Room v1–v7 schema verification. No emulator, signing or release was attempted for the pure queue rule checkpoint.

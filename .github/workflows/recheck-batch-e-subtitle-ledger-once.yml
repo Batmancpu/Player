@@ -1,14 +1,14 @@
-name: One-time Batch E private subtitle ledger verification
+name: One-time Batch E subtitle ledger runner verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subtitle-ledger-once.yml']
+    paths: ['.github/workflows/recheck-batch-e-subtitle-ledger-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fe41a9add6a2bf033d6b357dcd543e060ef16714' && github.event.head_commit.message == 'Persist opaque subtitle queue claims on Android' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '200f1afcfa0fbab0081ea23d85b77a402612f108' && github.event.head_commit.message == 'Use existing runner for Android subtitle ledger tests' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
