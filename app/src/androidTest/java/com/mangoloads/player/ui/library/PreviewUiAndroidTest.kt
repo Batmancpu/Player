@@ -3391,6 +3391,86 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 55_000)
+    fun productionDetailsKeepsPlayInPlaceAndScanMotionCanStop() {
+        val activity = launch()
+        val plays = AtomicInteger()
+        val selected = AtomicReference<String?>()
+        val fixture = DiscoveredLocalMedia("detail-motion", "Motion Fixture 2024.mp4", LocalMediaKind.VIDEO)
+        try {
+            setProductionCinema(activity, "synthetic-detail-motion", listOf(fixture)) {
+                selected.set(it.documentId)
+                plays.incrementAndGet()
+            }
+            clickDockTab(1)
+            repeat(2) { attempt ->
+                clickTitleCard("Motion Fixture")
+                val initial = text("Play")
+                val before = Rect().also(initial::getBoundsInScreen)
+                assertTrue("Play is on screen when Details appears", isInsideVisibleAppBounds(initial))
+                assertFalse("Play has a nonempty action area", before.isEmpty)
+                captureSyntheticScreenshot("detail-action-visible-" + attempt, settleMs = 0)
+                awaitStableScreenshot(listOf(before)).recycle()
+                val after = Rect().also(text("Play")::getBoundsInScreen)
+                assertEquals("The title reveal does not move Play", before, after)
+                click(text("Play"))
+                assertTrue("Play reaches the actual Details selection callback",
+                    awaitCondition(2_000) { plays.get() == attempt + 1 })
+                assertEquals(fixture.documentId, selected.get())
+                click(text("Back to library"))
+                awaitNode { it.contentDescription?.toString()?.startsWith("Motion Fixture,") == true }
+            }
+
+            val reduced = mutableStateOf(false)
+            val indicatorBounds = AtomicReference<Rect>()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                            Box(Modifier.onGloballyPositioned {
+                                val top = it.localToScreen(Offset.Zero)
+                                indicatorBounds.set(Rect(top.x.toInt(), top.y.toInt(),
+                                    top.x.toInt() + it.size.width, top.y.toInt() + it.size.height))
+                            }) {
+                                CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalReduceMotion provides reduced.value) {
+                                    com.mangoloads.player.ui.cinema.ScanIndicator(null)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue(awaitCondition(4_000) { indicatorBounds.get() != null })
+            val scan = checkNotNull(indicatorBounds.get())
+            fun sampleScan(): IntArray {
+                val frame = checkNotNull(automation.takeScreenshot())
+                return try {
+                    IntArray(scan.width() * scan.height()).also {
+                        frame.getPixels(it, 0, scan.width(), scan.left, scan.top, scan.width(), scan.height())
+                    }
+                } finally { frame.recycle() }
+            }
+            assertTrue("The scan indicator is painted before motion sampling",
+                awaitCondition(2_000) { sampleScan().any { it != android.graphics.Color.BLACK } })
+            val rotating = sampleScan()
+            assertTrue("The normal scan indicator changes its drawn spokes",
+                awaitCondition(2_000) { !sampleScan().contentEquals(rotating) })
+            captureSyntheticScreenshot("scan-motion-enabled", settleMs = 0)
+            instrumentation.runOnMainSync { reduced.value = true }
+            val nowStill = awaitStableScreenshot(listOf(scan))
+            nowStill.recycle()
+            val staticFrame = sampleScan()
+            assertTrue("Reduced motion leaves a visible scanner", staticFrame.any { it != android.graphics.Color.BLACK })
+            repeat(3) {
+                SystemClock.sleep(120)
+                assertTrue("Reduced motion keeps the frame still", sampleScan().contentEquals(staticFrame))
+            }
+            captureSyntheticScreenshot("scan-reduced-motion", settleMs = 0)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 60_000) fun detailsReturnToTheSameScrolledPosterAndShelfPosition() {
         val activity = launch()
         val files = (1..18).map { index ->

@@ -1,3 +1,9 @@
+## 2026-12-13 — Keep playback actions steady while the title settles
+
+[Exact ordinary 49042115285](https://github.com/Batmancpu/Player/actions/runs/49042115285) and [Android 15 49042503304](https://github.com/Batmancpu/Player/actions/runs/49042503304), job 150852217783, passed on `6f1838c`. Digest-checked XML artifact 16645648454 confirms the independent-logo policy prefers the exact tagged portrait URI, rejects a tagged landscape, deduplicates art, and preserves the ordinary sequence without a title mark. This is Android ordering, not a rendered Home or Details verdict.
+
+D06 removes the additional fixed title-intro delay and no longer fades or moves Play/More with the title. Only the visible title and caption settle gently, with no change to Android pull behavior or the route transition. Reduced motion gets the resting state. The scan loop takes 1.25 seconds, draws a continuous trail without recomposing its label each frame, and is static under reduced motion. Focused Android evidence will cover the real Details action and scan pixels; physical timing and broader motion coverage remain open. No Batch D release.
+
 ## 2026-12-12 — Pair explicitly textless local portraits with a separate title mark
 
 [Exact ordinary CI 49041056025](https://github.com/Batmancpu/Player/actions/runs/49041056025) and [Android 15 49041488909](https://github.com/Batmancpu/Player/actions/runs/49041488909), job 150848973331, passed at `3031914`. Digest-checked artifact 16645098148 contains one passing test and three synthetic captures inspected directly. Bright orange and dark navy retain their color at the top, meet the gray/black canvas at the foot, and leave a separate white foreground mark sharp. The reduced-blur fallback has a stronger lower fade. These captures isolate the compositor; they are not real title cards, movie movement, OLED output or reference parity.

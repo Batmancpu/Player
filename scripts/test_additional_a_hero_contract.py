@@ -71,6 +71,21 @@ class AdditionalAHeroContract(unittest.TestCase):
         self.assertLess(energy(.82), raw * .70)
         self.assertLess(energy(.94), raw * .70)
 
+    def test_title_reveal_does_not_gate_play_or_recompose_the_scan_label(self):
+        cinema = (UI / "cinema/Cinema.kt").read_text()
+        detail = cinema.split("private fun DetailHeader(", 1)[1].split("private fun SeasonSelector(", 1)[0]
+        self.assertNotIn("delayMillis", detail)
+        self.assertIn("LaunchedEffect(reveal, reduceMotion)", detail)
+        self.assertIn("if (reduceMotion) 1f else reveal.value", detail)
+        self.assertIn(".graphicsLayer { translationY = pull() }", detail)
+        self.assertLess(detail.index("alpha = .58f"), detail.index("CinemaTitleMark("))
+        self.assertLess(detail.index("Text(title.caption()"), detail.index("Button("))
+        presentation = (UI / "cinema/CinemaPresentation.kt").read_text()
+        scan = presentation.split("internal fun ScanIndicator(", 1)[1].split("internal class CinemaProfile", 1)[0]
+        self.assertIn("tween(1_250", scan)
+        self.assertLess(scan.index("Canvas("), scan.index("phase?.value"))
+        self.assertIn("!LocalReduceMotion.current", scan)
+
     def test_bounded_read_only_header_probes(self):
         source = (UI / "library/LocalArtworkResolver.kt").read_text()
         hero = source.split("suspend fun findHeroPosterCandidates(", 1)[1].split("private suspend fun find(", 1)[0]

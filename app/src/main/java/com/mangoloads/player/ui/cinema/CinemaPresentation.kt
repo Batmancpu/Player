@@ -59,20 +59,24 @@ internal fun ScanIndicator(label: String?) {
     val phase = if (motion) {
         val transition = rememberInfiniteTransition(label = "Scan progress")
         transition.animateFloat(
-            0f, 12f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "Spokes",
-        ).value.toInt()
-    } else 0
+            0f, 12f, infiniteRepeatable(tween(1_250, easing = LinearEasing)), label = "Spokes",
+        )
+    } else null
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.semantics { contentDescription = label ?: "Scanning folder" },
     ) {
         Canvas(Modifier.size(28.dp)) {
+            // Read animation in draw so a scan does not recompose the label or layout on each frame.
+            val rotation = phase?.value ?: 0f
             for (index in 0 until 12) {
                 val angle = index * Math.PI / 6
                 val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                val offset = (rotation - index + 12f) % 12f
+                val intensity = if (offset < 10f) 1f - offset / 10f else (offset - 10f) / 2f
                 drawLine(
-                    Color.White.copy(alpha = .18f + .6f * ((index - phase + 12) % 12) / 11),
+                    Color.White.copy(alpha = .18f + .6f * intensity),
                     center + direction * (size.minDimension * .24f),
                     center + direction * (size.minDimension * .43f),
                     strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,

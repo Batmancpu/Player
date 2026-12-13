@@ -1535,9 +1535,9 @@ private fun DetailHeader(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
-    LaunchedEffect(reduceMotion) {
+    LaunchedEffect(reveal, reduceMotion) {
         if (reduceMotion) reveal.snapTo(1f)
-        else reveal.animateTo(1f, tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing))
+        else reveal.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
@@ -1557,16 +1557,25 @@ private fun DetailHeader(
             }
         }
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp).graphicsLayer {
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-                alpha = reveal.value
-                translationY = pull() + (1f - reveal.value) * 14.dp.toPx()
-            },
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp)
+                .graphicsLayer { translationY = pull() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CinemaTitleMark(title.title, listing?.logo)
-            Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
+            // The action stays visible and still; only supporting title information settles.
+            Column(
+                Modifier.fillMaxWidth().graphicsLayer {
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    val progress = if (reduceMotion) 1f else reveal.value
+                    alpha = .58f + .42f * progress
+                    translationY = -(1f - progress) * 6.dp.toPx()
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CinemaTitleMark(title.title, listing?.logo)
+                Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
+            }
             Button(
                 onClick = {
                     val origin = controlCoordinates?.takeIf { it.isAttached }?.let { coordinates ->
