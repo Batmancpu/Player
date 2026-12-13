@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Confirmed all 25 Android library tests, including legacy identity. Require complete Commons portrait attribution and verify with owned fixtures. No release.
+
 - 2026-12-13: TVmaze pacing passed GitHub JVM CI. Preserve old cached artwork without treating its URL as title identity; exact build and Android tests next. No release.
 
 - 2026-12-13: Cast Android motion retest passed; inspected 28 actual frames with no text overlap. TVmaze credit pacing and 429 cooldown now in exact build/JVM verification. No release.

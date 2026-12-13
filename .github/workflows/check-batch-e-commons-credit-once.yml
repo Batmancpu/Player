@@ -1,14 +1,14 @@
-name: One-time Batch E legacy metadata identity Android verification
+name: One-time Batch E Commons portrait attribution Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-explicit-legacy-id-once.yml']
+    paths: ['.github/workflows/check-batch-e-commons-credit-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9f5f138f99d11789e543de1ab34d131b220f29f2' && github.event.head_commit.message == 'Use only explicit public identities for legacy metadata refresh' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3bf9cc9aa4d417ce4f0598f224bce5f4dc7a1d0c' && github.event.head_commit.message == 'Require complete Commons portrait attribution' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.OfflineLibraryAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.PortraitCreditsAndroidTest'

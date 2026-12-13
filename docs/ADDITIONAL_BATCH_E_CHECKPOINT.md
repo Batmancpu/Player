@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Require complete Commons portrait attribution
+
+Exact [ordinary CI 49071837052](https://github.com/Batmancpu/Player/actions/runs/49071837052) and [Android 15 run 49072199654](https://github.com/Batmancpu/Player/actions/runs/49072199654) passed at `3bf9cc9aa4d417ce4f0598f224bce5f4dc7a1d0c`. Verified 25 distinct library tests with no failures or skips from job 150948352377, ZIP 16659185195, SHA-256 `541c75e51eaed4efbe81a43374ff05607ee792ff9da5c7e0ffc93cf8a6420d97`. Legacy artwork alone makes no provider request or saved change; an explicit cache ID makes one verified refresh while keeping the earlier poster. No signing or publication.
+
+[CommonsMetadata](https://www.mediawiki.org/wiki/Extension:CommonsMetadata/en) specifies that a designated attribution replaces Artist plus Credit and documents file-specific reuse restrictions. Newly resolved portraits require an explicitly supported CC/public-domain license, no reported reuse restrictions, and complete bounded readable attribution when required. Incomplete or unsupported results do not supply a new portrait; names, roles, accepted cached data and source-page links stay intact. Synthetic Android tests cover custom and standard credit, unsupported licenses, explicit restrictions, malformed or missing/oversized required credit and public-domain handling. No live provider call or APK. Ordinary and focused Android verification pending.
+
 ## 2026-12-13 — Keep old artwork without inventing a public title identity
 
 Exact [ordinary CI 49071248900](https://github.com/Batmancpu/Player/actions/runs/49071248900) passed at `9f5f138f99d11789e543de1ab34d131b220f29f2`, job 150945275896. The logs show the Kotlin unit-test compilation and the actual `:app:testDebugUnitTest` task succeeded, not a skipped task, together with offline native policy/source tests and Room schema checks. Individual XML was not published. No live TVmaze probe, Android run, unsigned APK, signing or release for this pacing checkpoint.
@@ -36,7 +42,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 
 | Requirement | Continuation |
 |---|---|
-| E01 Stable provider identity | Detail validation verified; this preview and ambiguity change pending. Verify provenance, bounded pacing and approved-provider constraints separately. |
+| E01 Stable provider identity | Detail, preview, ambiguity, legacy identity and TVmaze pacing verified. Commons attribution Android verification and provider-boundary closeout pending. |
 | E02 Artwork roles | Pending. Preserve local artwork preference and independently verify portrait, backdrop, logo and episode roles. |
 | E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |

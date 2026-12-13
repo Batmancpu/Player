@@ -85,17 +85,12 @@ private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> 
             val entry = pages.optJSONObject(key) ?: continue
             val photo = entry.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
             val metadata = photo.optJSONObject("extmetadata") ?: continue
-            val license = metadata.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
-            if (!license.startsWith("CC BY ") && !license.startsWith("CC BY-SA ") &&
-                !license.startsWith("CC0") && !license.equals("Public domain", ignoreCase = true)) continue
+            val credit = commonsPortraitCredit(metadata) ?: continue
             val url = photo.optString("thumburl").substringBefore('?')
             val page = photo.optString("descriptionurl")
             if (!onHttpsHost(url, "upload.wikimedia.org", "thumb.wikimedia.org") ||
                 !onHttpsHost(page, "commons.wikimedia.org")
             ) continue
-            val html = metadata.optJSONObject("Artist")?.optString("value").orEmpty()
-            val artist = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim().take(250)
-            val credit = listOf(artist, license).filter(String::isNotBlank).joinToString(" · ")
             put(entry.optString("title"), CommonsPortrait(url, credit, page))
         }
     }
@@ -106,6 +101,49 @@ private fun commonsPortraits(files: List<String>): Map<String, CommonsPortrait> 
             canonical[title]?.let { put(file, it) }
         }
     }
+}
+
+private val commonsAttributionLicense = Regex("""CC BY(?:-SA)? (?:1[.]0|2[.][05]|3[.]0|4[.]0)""")
+private val commonsCcZero = setOf("CC0", "CC0 1.0", "CC0 1.0 Universal")
+
+/** A verified file page is still required separately; this validates the complete readable credit. */
+internal fun commonsPortraitCredit(metadata: JSONObject): String? {
+    fun field(name: String): String =
+        (metadata.optJSONObject(name)?.opt("value") as? String).orEmpty().trim()
+
+    fun plain(html: String): String? {
+        if (html.length > 4_096) return null
+        val text = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+        return text.takeIf { it.length <= 480 }
+    }
+
+    // File-specific reuse restrictions are distinct from the copyright license.
+    if (metadata.has("Restrictions")) {
+        val restrictions = metadata.optJSONObject("Restrictions")?.opt("value")
+        if (restrictions !is JSONArray || restrictions.length() != 0) return null
+    }
+    val license = field("LicenseShortName")
+    val attributionLicense = commonsAttributionLicense.matches(license)
+    if (!attributionLicense && license !in commonsCcZero &&
+        !license.equals("Public domain", ignoreCase = true)
+    ) return null
+    val needsCredit = attributionLicense ||
+        metadata.optJSONObject("AttributionRequired")?.optString("value").equals("true", ignoreCase = true)
+    val customField = metadata.optJSONObject("Attribution")?.opt("value")
+    if (metadata.has("Attribution") && customField !is String) return null
+    val custom = (customField as? String).orEmpty().trim()
+    val credit = if (custom.isNotEmpty()) {
+        // A designated credit replaces the Artist + Credit pair, not just the artist.
+        plain(custom) ?: return null
+    } else {
+        val artist = plain(field("Artist")) ?: return null
+        if (needsCredit && artist.isBlank()) return null
+        val source = plain(field("Credit")) ?: return null
+        listOf(artist, source).filter(String::isNotBlank).distinct().joinToString(" · ")
+    }
+    if (needsCredit && credit.isBlank()) return null
+    // Do not truncate a required creator line to make the photo fit.
+    return listOf(credit, license).filter(String::isNotBlank).joinToString(" · ").takeIf { it.length <= 480 }
 }
 
 private fun onHttpsHost(address: String, vararg hosts: String): Boolean {
