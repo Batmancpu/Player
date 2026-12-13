@@ -280,9 +280,13 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realDetailsSearchLetsTheOwnerSelectTheExactEdition() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualChoice = true)
 
+    @Test(timeout = 120_000)
+    fun realCaptionScopeRequiresCurrentReadOnlyEditionAndRechecksCorrection() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualChoice = true, verifyCaptionScope = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
-        manualPoster: Boolean = false, manualChoice: Boolean = false,
+        manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -572,6 +576,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 } else if (manualChoice) {
                     assertActualEditionSelection(app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE),
                         titles.single(), queries)
+                    if (verifyCaptionScope) assertActualCaptionScope(app, tree, expectedTree, titles.single(), scopePreferences)
                 } else if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
@@ -593,6 +598,41 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertActualCaptionScope(
+        app: android.content.Context, tree: String, selected: Uri, title: LocalTitle, scopePreferences: String,
+    ) = runBlocking {
+        val access = AndroidFolderAccessStore(app)
+        val indexed = SafLocalMediaSource(app, selected).scan()
+        val media = indexed.single { it.kind == LocalMediaKind.VIDEO }
+        assertEquals(title.files.single(), media)
+        val catalogue = CatalogueSnapshot(tree, listOf(title), indexed)
+        val state = LibrarySessionState(tree = tree, media = indexed, hasCompletedScan = true, committedScanRevision = 1)
+        val first = checkNotNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state })
+        assertEquals("tt1234567", first.search.identity.imdbId)
+        assertEquals("en", first.search.language)
+        assertTrue(access.grants().single { it.tree == tree }.read)
+        assertFalse(access.grants().single { it.tree == tree }.write)
+        assertNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state.copy(isRefreshing = true) })
+        assertNull(VerifiedCaptionScope.resolve(app, tree, media.copy(documentId = "not-an-indexed-media")) {
+            catalogue to state
+        })
+
+        val corrected = "tt7654321"
+        val prefs = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
+        assertTrue(prefs.edit().putLong("movie-credits:${title.key}:$corrected", System.currentTimeMillis()).commit())
+        saveListing(app, tree, title, ListingMatch(corrected, title.title, "1998", ""), requireCurrentSelection = true) { url ->
+            assertTrue(url.endsWith("/meta/movie/$corrected.json"))
+            JSONObject().put("meta", JSONObject().put("id", corrected).put("type", "movie").put("name", title.title))
+        }
+        val correctedScope = checkNotNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state })
+        assertEquals(corrected, correctedScope.search.identity.imdbId)
+        assertEquals(first.key.edition, correctedScope.key.edition)
+        assertTrue(first.key != correctedScope.key)
+        access.clearSelected()
+        assertTrue(access.grants().single { it.tree == tree }.read)
+        assertNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state })
     }
 
     private fun assertActualEditionSelection(

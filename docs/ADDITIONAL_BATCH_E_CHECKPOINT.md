@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify generated caption scope against the active local revision
+
+Exact [ordinary CI 49089857332](https://github.com/Batmancpu/Player/actions/runs/49089857332) and [Android 15 run 49090249250](https://github.com/Batmancpu/Player/actions/runs/49090249250) passed at `96dd60080712a3c58e13927d737a8a66ed135245`. Job 151005109245, digest-verified ZIP 16666333002 SHA-256 `bcc0bc36497b5032354c1cd3c59a42158c2bf3cc3eca619c28ff7f8e90b46762`, contains two distinct unskipped cases. Verified Android ContentDataSource read from the private non-exported provider, distinct first/alternate bytes, correct binding and rejection across revision or corrected ID, damaged bytes rejected, and previous ready marker intact after a failed replacement. No rendered playback, device-wide offline-mode test or handset claim.
+
+Add the shared local trust boundary for future generated-caption reads and queue attempts. Require the active selected readable SAF tree, a stable catalogue generation, current local revision and already-confirmed public movie or episode metadata. Expected proof contains exact public ID/English search only, with no filename or path sent; current helper does not make a provider request or change playback. Existing DocumentsUI fixture now has a focused method selecting an exact edition using the actual owned Details search, verifying the resulting scoped proof and denying an updating catalogue, wrong document and unselected tree even while its read grant remains. An owned explicit correction must rebind the same edition to a different public identity. Exact ordinary and focused tests pending. The worker must repeat scope authorization before committing deferred results; no product connection, new permission, provider or APK here.
+
 ## 2026-12-13 — Store two validated generated captions for one edition
 
 Exact [ordinary CI 49088361459](https://github.com/Batmancpu/Player/actions/runs/49088361459) and [Android 15 run 49088848077](https://github.com/Batmancpu/Player/actions/runs/49088848077) passed at `39d963507ea4d4713b5b11e94f8f450af06707b8`. The verified ZIP 16665962138 SHA-256 `60edb3eacdc4d4c46f0d83017088ce404a6db012dae5df6ea00cedea550d1fa8` contains three distinct unskipped cases from job 151000773121: concurrent claim admission with cold recovery and persisted cancellation, incomplete first-write recovery, and corrupt committed bytes preserved with no mutation callback. These are Android disk tests, not a player or visual test.
@@ -139,7 +145,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: validation, ranking and rules pass exact CI; Android 15 verified the private ledger. Generated storage is in verification; worker, playback and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: validation, ranking and rules pass exact CI; Android 15 verified private ledger and generated storage. Verifying current-selection proof; worker, playback and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.
