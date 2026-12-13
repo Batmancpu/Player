@@ -234,6 +234,8 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    var directVideoView by remember(player) { mutableStateOf<android.view.SurfaceView?>(null) }
+    var previousLiveSurface by remember(player) { mutableStateOf(false) }
     var videoDiagnostic by remember(player) { mutableStateOf("") }
     LaunchedEffect(player, menu, glassMode, videoMime, videoTransfer) {
         if (menu == PlayerMenuPage.VIDEO) {
@@ -402,6 +404,30 @@ internal fun LocalPlayerScreen(
             player.seekTo(recovery.first)
             player.prepare()
             player.playWhenReady = recovery.second && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+    }
+    LaunchedEffect(player, useLiveGlass, saver) {
+        val fromLiveSurface = previousLiveSurface
+        previousLiveSurface = useLiveGlass
+        if (fromLiveSurface && !useLiveGlass && saver) {
+            // Some decoders can keep advancing the clock but lose picture buffers after an
+            // in-place swap from SurfaceTexture to SurfaceView. Start the existing media on
+            // the new output only after Android has attached that output.
+            val outputReady = withTimeoutOrNull(1_500L) {
+                while (directVideoView?.let { it.isAttachedToWindow && it.holder.surface.isValid } != true) {
+                    withFrameNanos { }
+                }
+                true
+            } == true
+            if (outputReady && !leavingPlayer && !error && player.currentMediaItem != null &&
+                player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) {
+                val position = player.currentPosition.coerceAtLeast(0L)
+                val playIntent = player.playWhenReady
+                player.stop()
+                player.seekTo(position)
+                player.prepare()
+                player.playWhenReady = playIntent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            }
         }
     }
     LaunchedEffect(player, useLiveGlass, playRequested, playbackState) {
@@ -641,9 +667,13 @@ internal fun LocalPlayerScreen(
                             view.setUseController(false)
                             view
                         },
-                        onRelease = { it.player = null },
+                        onRelease = {
+                            if (directVideoView === it.videoSurfaceView) directVideoView = null
+                            it.player = null
+                        },
                         update = {
                             it.player = player
+                            if (!useLiveGlass) directVideoView = it.videoSurfaceView as? android.view.SurfaceView
                             it.keepScreenOn = isPlaying
                             it.setResizeMode(resizeMode)
                             it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {

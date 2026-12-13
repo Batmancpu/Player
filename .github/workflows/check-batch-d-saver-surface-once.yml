@@ -2,13 +2,13 @@ name: One-time Batch D Android Battery Saver verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-saver-png-once.yml']
+    paths: ['.github/workflows/check-batch-d-saver-surface-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ee74f6b4ce912460cf3a119af5e96118e997bd6f' && github.event.head_commit.message == 'Save the exact Android Battery Saver picture samples' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cade2199c5f846bf0cb041129c3d0c9a07390d02' && github.event.head_commit.message == 'Refresh decoder buffers on the Battery Saver surface handoff' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
