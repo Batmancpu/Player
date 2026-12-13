@@ -1,3 +1,9 @@
+## 2026-12-13 — Expose one named Android action per Appearance control
+
+[Exact push 49058709220](https://github.com/Batmancpu/Player/actions/runs/49058709220) passed. [Android 15 49059090995](https://github.com/Batmancpu/Player/actions/runs/49059090995), job 150906364299, failed before adjusting the slider. The digest-verified XML in artifact 16653058048 shows the filtered preview is visible. Android exposed an unnamed SeekBar with value 1.32 and a separate Refraction width node at the same bounds. Reset's name was also exposed separately. No PNG was captured before the lookup failure.
+
+Replace the merged semantics with one named adjustable Android node and one named reset action. Keep Material's actual visual slider, touch handling and keyboard input. Both actions reuse the existing adjustment or reset path. Keep exact defaults and all other settings intact. The focused journey now captures the filtered screen even if the named range fails; keep the original readback, visibility, accessibility and reset assertions. No Batch D release.
+
 ## 2026-12-13 — Keep the Appearance sample visible and reset just one adjustment
 
 [Exact push 49057685063](https://github.com/Batmancpu/Player/actions/runs/49057685063) and [Android 15 49058090416](https://github.com/Batmancpu/Player/actions/runs/49058090416), job 150903147041, passed at `ecce77f`. Digest-verified artifact 16652697583 XML confirms 1/1. Opened all seven 320×640 frames: slate is visible before, in three successive direct-mode frames, and in three successive restored live frames. The reported checkpoints advance to 5,859 and 9,899 ms, the same Activity stays in use, and saved preferences are unchanged. Direct and live mode produced different screenshot RGB values on this emulator; this does not establish imperceptible handoff timing, hardware colour accuracy or OPPO battery results.

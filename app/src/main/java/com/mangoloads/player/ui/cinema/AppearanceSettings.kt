@@ -22,9 +22,15 @@ import com.mangoloads.player.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.*
 import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
@@ -270,23 +276,46 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
     onPreview: (PlayerAppearance) -> Unit, onChange: (PlayerAppearance) -> Unit) {
     var draft by remember(appearance, field) { mutableFloatStateOf(appearance[field]) }
     val resetLabel = stringResource(R.string.appearance_reset_adjustment, field.label)
+    val canReset = appearance[field] != field.default
+    val reset = { onChange(appearance.copy(optics = appearance.optics - field)) }
+    fun preview(value: Float) {
+        draft = value
+        onPreview(appearance.with(field, value))
+    }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
-                modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                style = MaterialTheme.typography.titleSmall)
             TextButton(
-                onClick = { onChange(appearance.copy(optics = appearance.optics - field)) },
-                enabled = appearance[field] != field.default,
-                modifier = Modifier.semantics { contentDescription = resetLabel },
+                onClick = reset, enabled = canReset,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = resetLabel
+                    role = Role.Button
+                    if (canReset) onClick { reset(); true } else disabled()
+                },
             ) {
                 Text(stringResource(R.string.appearance_reset_control))
             }
         }
-        Slider(draft, { draft = it; onPreview(appearance.with(field, it)) },
-            modifier = Modifier.semantics { contentDescription = field.label },
-            valueRange = field.range, onValueChangeFinished = {
+        // Material's merging range semantics put the name on a separate Android node.
+        // Publish one named adjustable node while leaving the real slider's touch and keys intact.
+        Box(Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = field.label
+            progressBarRangeInfo = ProgressBarRangeInfo(draft, field.range)
+            setProgress { requested ->
+                val value = requested.takeIf(Float::isFinite)?.coerceIn(field.range) ?: draft
+                if (value == draft) false else {
+                    preview(value)
+                    onChange(appearance.with(field, value))
+                    true
+                }
+            }
+        }) {
+            Slider(draft, ::preview, valueRange = field.range, onValueChangeFinished = {
                 onChange(appearance.with(field, draft))
             })
+        }
     }
 }
 

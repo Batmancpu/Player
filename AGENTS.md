@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android 49059090995 saw the live filtered preview but split the range and name across same-bounds nodes. Provide individual named range and reset actions without changing touch or visuals; focused retry pending. No release.
+
 - 2026-12-13: Android 49058090416 passed Battery Saver with seven inspected frames visibly showing the source in both modes and no saved changes. Keep the live Appearance sample while filtering and add field-only resets; focused verification pending. No release.
 
 - 2026-12-13: Android 49057059166 reproduced a black Battery Saver frame in both the composited picture and raw direct SDR buffer. Reprepare the same media/position once the new direct surface is valid. Keep the exact visual, settings and playback retry; no release.

@@ -2113,10 +2113,10 @@ class PreviewUiAndroidTest {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, width.label)
             }))
             val preview = text("Glass preview")
+            captureSyntheticScreenshot("appearance-filtered-width-before")
             val slider = awaitNode { it.contentDescription?.toString() == width.label && it.rangeInfo != null }
             assertTrue("The preview is still visible when filtering an optical control", isInsideVisibleAppBounds(preview))
             assertTrue("The independent range is fully visible", isInsideVisibleAppBounds(slider))
-            captureSyntheticScreenshot("appearance-filtered-width-before")
             val targetWidth = .36f
             assertTrue(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply {
                 putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetWidth)

@@ -2,13 +2,13 @@ name: One-time Batch D Android appearance verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-appearance-once.yml']
+    paths: ['.github/workflows/check-batch-d-appearance-semantics-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ecce77fb17c3d205a237a5bf2995e8a8ad94b4bc' && github.event.head_commit.message == 'Keep the glass preview visible while adjusting individual settings' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'edac847302e0f0683cbf4e51962bff5c0dcd457e' && github.event.head_commit.message == 'Expose named appearance adjustments as single Android actions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
