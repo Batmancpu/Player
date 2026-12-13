@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Cast Android motion retest passed; inspected 28 actual frames with no text overlap. TVmaze credit pacing and 429 cooldown now in exact build/JVM verification. No release.
+
 - 2026-12-13: Exact Android verified the TVmaze source action. Its recording exposed brief Cast text overlap during height changes. Render only the active body and recheck actual motion; no release.
 
 - 2026-12-13: E01 Android search passed 24 tests, including no fetch or save on ambiguous remakes. Keep existing credits and link only confirmed TVmaze attribution; actual Cast test pending. No release.

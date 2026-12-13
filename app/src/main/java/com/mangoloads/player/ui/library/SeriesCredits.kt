@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import android.os.SystemClock
 import com.mangoloads.player.io.readBoundedUtf8
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,7 @@ internal data class TitleCredit(
     val portraitPage: String = "",
 )
 
-internal fun fetchSeriesCredits(imdbId: String): JSONArray {
+internal suspend fun fetchSeriesCredits(imdbId: String): JSONArray {
     require(imdbId.matches(Regex("tt[0-9]+")))
     val lookup = tvMazeResponse("/lookup/shows?imdb=$imdbId", allowMissing = true) ?: return JSONArray()
     val show = JSONObject(lookup)
@@ -54,25 +55,35 @@ internal fun parseSeriesCredits(cast: JSONArray, crew: JSONArray): JSONArray {
     return credits
 }
 
-private fun tvMazeResponse(path: String, allowMissing: Boolean = false): String? {
+private val tvMazeRequests = TvMazeRequestGate(SystemClock::elapsedRealtime)
+
+private suspend fun tvMazeResponse(path: String, allowMissing: Boolean = false): String? {
     val url = URI("https://api.tvmaze.com$path")
-    val connection = url.toURL().openConnection() as HttpsURLConnection
-    connection.instanceFollowRedirects = false
-    connection.connectTimeout = 5000
-    connection.readTimeout = 5000
-    try {
-        return when (val status = connection.responseCode) {
-            200 -> connection.inputStream.use { it.readBoundedUtf8(MAX_TVMAZE_RESPONSE_BYTES) }
-            301, 302 -> {
-                val target = url.resolve(connection.getHeaderField("Location") ?: throw IOException("Missing redirect"))
-                if (allowMissing && target.scheme == "https" && target.host == url.host &&
-                    target.path.matches(Regex("/shows/[0-9]+")) && target.rawQuery == null
-                ) tvMazeResponse(target.path) else throw IOException("Unexpected TVmaze redirect")
+    var redirectPath: String? = null
+    val result = tvMazeRequests.request {
+        val connection = url.toURL().openConnection() as HttpsURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        try {
+            when (val status = connection.responseCode) {
+                200 -> connection.inputStream.use { it.readBoundedUtf8(MAX_TVMAZE_RESPONSE_BYTES) }
+                301, 302 -> {
+                    val target = url.resolve(connection.getHeaderField("Location") ?: throw IOException("Missing redirect"))
+                    if (allowMissing && target.scheme == "https" && target.host == url.host &&
+                        target.path.matches(Regex("/shows/[0-9]+")) && target.rawQuery == null &&
+                        target.userInfo == null && (target.port == -1 || target.port == 443) && target.rawFragment == null
+                    ) redirectPath = target.path else throw IOException("Unexpected TVmaze redirect")
+                    null
+                }
+                404 -> if (allowMissing) null else throw IOException("TVmaze credits absent")
+                429 -> throw TvMazeRateLimited(connection.getHeaderField("Retry-After"), System.currentTimeMillis())
+                else -> throw IOException("TVmaze returned $status")
             }
-            404 -> if (allowMissing) null else throw IOException("TVmaze credits absent")
-            else -> throw IOException("TVmaze returned $status")
+        } finally {
+            connection.disconnect()
         }
-    } finally {
-        connection.disconnect()
     }
+    // A valid lookup may redirect once, and both physical requests use the same gate.
+    return redirectPath?.let { tvMazeResponse(it) } ?: result
 }

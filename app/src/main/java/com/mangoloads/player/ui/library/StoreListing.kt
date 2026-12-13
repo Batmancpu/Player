@@ -508,7 +508,7 @@ internal suspend fun loadTitleCredits(context: Context, tree: String, title: Loc
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)
     if (title.isSeries) enrichSeriesCredits(prefs, title.key, imdbId, epoch)
-    else refreshCredits(prefs, title.key, imdbId, "wikidata", epoch, ::fetchWikiFilmCredits)
+    else refreshCredits(prefs, title.key, imdbId, "wikidata", epoch) { fetchWikiFilmCredits(it) }
 }
 
 private val ProductionFetch: (String) -> JSONObject = ::fetchObject
@@ -524,7 +524,7 @@ private suspend fun refreshCredits(
     id: String,
     provider: String,
     epoch: Any,
-    fetch: (String) -> JSONArray,
+    fetch: suspend (String) -> JSONArray,
 ) {
     if (generatedCacheEpoch(prefs) !== epoch) return
     val cached = runCatching { prefs.getString(key, null) }.getOrNull() ?: return

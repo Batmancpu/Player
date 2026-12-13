@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify Cast motion and pace TVmaze credit requests
+
+[Exact push 49070170039](https://github.com/Batmancpu/Player/actions/runs/49070170039) and [Android 15 run 49070563581](https://github.com/Batmancpu/Player/actions/runs/49070563581) passed at `4e6164cc980d89207dd8e8529fb28c81cf30f022`. Verified XML 1/1, job 150943155394, ZIP 16657912876 (SHA-256 `7435da0b39185805a72efc47d77cd011cc8eae1df99527772f9e5ef69cf0a226`). Opened the final actor and returned roster PNGs and all 28 decoded recording frames through both directions. The text panes remain separate and the TVmaze source action stays legible. The recording has sparse, duplicate timestamps; it verifies drawn states, not timing precision or handset frame rate. No browser tap or live provider request.
+
+[TVmaze's public API](https://www.tvmaze.com/api) describes its shared-IP request threshold and handling of HTTP 429. Serialize physical credit API requests within this app process with 650 ms minimum between starts, including the one already supported same-host lookup redirect. Existing credit cache, source link, per-title cooldown and public-ID restrictions remain. A 429 stops subsequent credit requests process-wide through its Retry-After window (seconds or HTTP date, with conservative fallback); never auto-retry or keep queued work sleeping through server cooldown. Suspended spacing does not block playback or main-thread input. No claims about other apps on the IP; no new request paths, credentials, uploads or costs. Authored five fake-clock JVM tests for spacing, slow responses, cooldown, cancellation and parsing. Exact compile/JVM CI pending; no APK.
+
 ## 2026-12-13 — Keep only the active Cast pane visible and accessible
 
 Exact push [49069155609](https://github.com/Batmancpu/Player/actions/runs/49069155609) and focused Android 15 [49069499037](https://github.com/Batmancpu/Player/actions/runs/49069499037) passed at `3f23fe82e079e72027ebefc6f4477922bac3b124`. Job 150939751834 and digest-verified artifact 16657368781 show 1/1 real Cast test passed, including the explicit TVmaze source action and no false labeling for local, unknown or Wikidata credits. Opened early, settled and returned Android captures. The action is legible and accessible; no live browser or provider request was made.
