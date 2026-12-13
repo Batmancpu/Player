@@ -923,10 +923,13 @@ class LocalPlaybackAndroidTest {
             val afterSwipe = audio.getStreamVolume(stream)
             assertTrue("Right swipe must change actual Android STREAM_MUSIC, not just player gain", afterSwipe > initial)
             val level = MediaVolumeLevel(min, max, afterSwipe, false)
-            assertTrue("Swipe label must match actual Android stream readback", awaitText(
-                context.getString(com.mangoloads.player.R.string.player_media_volume_percent, level.percent),
-                true, timeoutMs = 750,
-            ))
+            val expectedReading = context.getString(com.mangoloads.player.R.string.player_media_volume_percent, level.percent)
+            val volumeReading = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_media_slider) &&
+                    it.stateDescription?.toString() == expectedReading
+            }
+            assertEquals("Swipe label must match actual Android stream readback", expectedReading,
+                volumeReading.stateDescription?.toString())
             val priorBrightness = AtomicReference<Float>()
             instrumentation.runOnMainSync { priorBrightness.set(activity.window.attributes.screenBrightness) }
             val left = bounds.left + bounds.width() / 8
@@ -937,6 +940,58 @@ class LocalPlaybackAndroidTest {
                     changed in 0.02f..1f && changed > priorBrightness.get())
             }
             assertEquals("Left swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
+            // Exercise direct touch left for volume, right for brightness after the raw gestures.
+            input("input swipe $x $from $x $to 380")
+            val beforeDirectVolume = audio.getStreamVolume(stream)
+            val leftSlider = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_media_slider)
+            }
+            val volumeBounds = android.graphics.Rect().also(leftSlider::getBoundsInScreen)
+            assertTrue("Volume is shown at the physical left", volumeBounds.centerX() < bounds.centerX())
+            val brightnessBeforeVolume = AtomicReference<Float>()
+            val playerActivity = checkNotNull(testActivity)
+            instrumentation.runOnMainSync { brightnessBeforeVolume.set(playerActivity.window.attributes.screenBrightness) }
+            input("input swipe ${volumeBounds.centerX()} ${volumeBounds.top + 16} ${volumeBounds.centerX()} ${volumeBounds.bottom - 18} 280")
+            assertTrue("The visible left volume slider changes the Android stream",
+                audio.getStreamVolume(stream) < beforeDirectVolume)
+            instrumentation.runOnMainSync {
+                assertEquals("Direct left volume must not leak into brightness", brightnessBeforeVolume.get(),
+                    playerActivity.window.attributes.screenBrightness)
+            }
+            captureSyntheticScreenshot("side-slider-volume-left")
+
+            input("input swipe $left $from $left $to 380")
+            val rightSlider = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_brightness_slider)
+            }
+            val brightnessBounds = android.graphics.Rect().also(rightSlider::getBoundsInScreen)
+            assertTrue("Brightness is shown at the physical right", brightnessBounds.centerX() > bounds.centerX())
+            val beforeDirectBrightness = AtomicReference<Float>()
+            instrumentation.runOnMainSync { beforeDirectBrightness.set(playerActivity.window.attributes.screenBrightness) }
+            val mediaBeforeBrightness = audio.getStreamVolume(stream)
+            input("input swipe ${brightnessBounds.centerX()} ${brightnessBounds.top + 16} ${brightnessBounds.centerX()} ${brightnessBounds.bottom - 18} 280")
+            instrumentation.runOnMainSync {
+                assertTrue("The visible right brightness slider changes the real playback window",
+                    playerActivity.window.attributes.screenBrightness < beforeDirectBrightness.get())
+            }
+            assertEquals("Direct right brightness must not leak into Android volume", mediaBeforeBrightness, audio.getStreamVolume(stream))
+            captureSyntheticScreenshot("side-slider-brightness-right")
+            val accessibleBrightness = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_brightness_slider)
+            }
+            val requestedBrightness = android.os.Bundle().apply {
+                putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, .45f)
+            }
+            assertTrue("Android accessibility can adjust the same visible brightness slider",
+                accessibleBrightness.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                    requestedBrightness))
+            instrumentation.runOnMainSync {
+                assertEquals("Accessibility adjusts the real window, not an independent value", .45f,
+                    playerActivity.window.attributes.screenBrightness, .015f)
+            }
+            assertEquals(mediaBeforeBrightness, audio.getStreamVolume(stream))
+            audio.setStreamVolume(stream, afterSwipe, 0)
+            assertEquals("Restore the earlier index before testing hardware-key readback", afterSwipe, audio.getStreamVolume(stream))
             fun awaitMediaKeyReadback(timeoutMs: Long): Int {
                 val deadline = SystemClock.uptimeMillis() + timeoutMs
                 var observed = audio.getStreamVolume(stream)
@@ -958,6 +1013,7 @@ class LocalPlaybackAndroidTest {
             if (afterKey >= afterSwipe) captureSyntheticScreenshot("system-volume-key-readback-failed")
             assertTrue("The Android volume-key must decrease STREAM_MUSIC ($afterSwipe -> $afterKey)",
                 afterKey < afterSwipe)
+
         } finally {
             testActivity?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
             audio.setStreamVolume(stream, original, 0)

@@ -161,6 +161,11 @@
     <string name="settings_glass_on">On</string>
     <string name="settings_glass_off">Off</string>
     <string name="player_replay">Replay</string>
+    <string name="player_media_slider">Media volume slider</string>
+    <string name="player_brightness_slider">Screen brightness slider</string>
+    <string name="player_slider_percent">%1$d%%</string>
+    <string name="player_brightness_automatic">Automatic</string>
+    <string name="player_brightness_percent">Brightness %1$d%%</string>
     <string name="player_media_volume_percent">Volume %1$d%%</string>
     <string name="portable_recovery_failed">Restore could not finish</string>
     <string name="portable_recovery_retry_detail">Your saved restore is still on this device. Try again before opening your library.</string>

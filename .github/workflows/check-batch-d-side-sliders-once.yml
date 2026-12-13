@@ -1,14 +1,14 @@
-name: One-time Batch D Home hero boundary verification
+name: One-time Batch D opposite-side playback sliders verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-home-hero-gap-once.yml']
+    paths: ['.github/workflows/check-batch-d-side-sliders-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '08b5abc28e3d2b13e060bd162339fba0e980d482' && github.event.head_commit.message == 'Keep the Home hero effect inside its artwork boundary' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'daf6b49b7a1e7ec3b65337f9df0f1d8a6af92a68' && github.event.head_commit.message == 'Add direct opposite-side playback sliders' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realReadOnlyPortraitRendersInHomeAndDetails'
+            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#rightSwipeChangesAndroidMediaStreamAndVolumeKeyUsesTheSameStream'

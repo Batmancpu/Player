@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
@@ -463,11 +464,80 @@ internal fun LocalPlayerScreen(
         }
     }
     val videoInputEnabled = !locked && !playerMenuExpanded && !error
+    var sideReading by remember(player) { mutableStateOf<PlaybackSideReading?>(null) }
+    var showSideReading by remember(player) { mutableStateOf(false) }
+    var sideTouch by remember(player) { mutableStateOf(false) }
+    var sideDirectTouch by remember(player) { mutableStateOf(false) }
+    var sideDirectEpoch by remember(player) { mutableIntStateOf(0) }
+    var surfaceStretch by remember(player) { mutableStateOf(0f) }
+    var sideEpoch by remember(player) { mutableIntStateOf(0) }
+    fun markSideInteraction(active: Boolean) {
+        val changed = sideTouch != active
+        sideTouch = active
+        surfacePressed = active
+        if (!active) surfaceStretch = 0f
+        showSideReading = true
+        if (changed || !active) {
+            sideEpoch++
+            chromeInteractionEpoch++
+        }
+    }
+    LaunchedEffect(player, videoInputEnabled, showSideReading, sideTouch, sideEpoch, touchExploration) {
+        if (!videoInputEnabled) {
+            showSideReading = false
+            if (sideTouch) surfacePressed = false
+            sideTouch = false
+            sideDirectTouch = false
+        } else if (showSideReading && !sideTouch) {
+            delay(if (touchExploration) 6_000 else 1_150)
+            showSideReading = false
+        }
+    }
+    LaunchedEffect(player, showSideReading, sideReading?.kind, sideTouch) {
+        if (showSideReading && !sideTouch && sideReading?.kind == PlaybackAdjustmentKind.MEDIA_VOLUME) {
+            while (true) {
+                delay(200)
+                val level = mediaVolume?.snapshot() ?: continue
+                if (sideReading?.kind == PlaybackAdjustmentKind.MEDIA_VOLUME) sideReading = level.asSideReading()
+            }
+        }
+    }
+    fun setWindowBrightness(requested: Float): Boolean {
+        if (window == null || !requested.isFinite()) return false
+        window.attributes = window.attributes.apply { screenBrightness = requested.coerceIn(.02f, 1f) }
+        val readback = window.attributes.screenBrightness.coerceIn(.02f, 1f)
+        sideReading = PlaybackSideReading(
+            PlaybackAdjustmentKind.WINDOW_BRIGHTNESS, readback, (readback * 100).roundToInt(),
+        )
+        return true
+    }
+    fun setMediaSlider(fraction: Float): Boolean {
+        val level = mediaVolume?.snapshot() ?: return false
+        val index = mediaSliderIndex(level, fraction) ?: return false
+        val readback = mediaVolume.request(index) ?: return false
+        sideReading = readback.asSideReading()
+        return true
+    }
+    fun showMediaSlider(): Boolean {
+        sideReading = mediaVolume?.snapshot()?.asSideReading() ?: return false
+        markSideInteraction(false)
+        return true
+    }
+    fun showBrightnessSlider(): Boolean {
+        val windowLevel = window?.attributes?.screenBrightness ?: return false
+        val fraction = windowLevel.takeIf { it in .02f..1f } ?: .5f
+        sideReading = PlaybackSideReading(PlaybackAdjustmentKind.WINDOW_BRIGHTNESS, fraction,
+            (fraction * 100).roundToInt(), automatic = windowLevel < 0f)
+        markSideInteraction(false)
+        return true
+    }
     val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled && transportState.capabilities.speed)
     val configuration = LocalConfiguration.current
     val orientation = configuration.orientation
     val seekBackLabel = stringResource(R.string.player_seek_back)
     val seekForwardLabel = stringResource(R.string.player_seek_forward)
+    val mediaSliderLabel = stringResource(R.string.player_media_slider)
+    val brightnessSliderLabel = stringResource(R.string.player_brightness_slider)
     fun jump(delta: Long): Boolean {
         if (!transport.seekRelative(delta)) return false
         gestureLabel = if (delta < 0L) "−10 s" else "+10 s"
@@ -540,7 +610,7 @@ internal fun LocalPlayerScreen(
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
                             surface.updateVideo(
-                                videoSize, resizeMode, (playerChromeVisible || locked) && !error,
+                                videoSize, resizeMode, (playerChromeVisible || locked || showSideReading) && !error,
                                 blur = (4f + 10f * appearance.blurScale) * appearance[GlassAdjustment.BLUR] *
                                     context.resources.displayMetrics.density,
                                 saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
@@ -638,54 +708,117 @@ internal fun LocalPlayerScreen(
                         }
                         .pointerInput(window, mediaVolume, orientation, touchExploration) {
                             if (touchExploration) return@pointerInput
-                            var zone = 0
+                            var zone: PlaybackAdjustmentKind? = null
                             var value = 0f
+                            var rawSide = 0f
+                            var rawEpoch = 0
                             var volumeDrag: MediaVolumeDrag? = null
                             detectVerticalDragGestures(
                                 onDragStart = { start ->
-                                    zone = when {
-                                        start.x < size.width * .25f && window != null -> -1
-                                        start.x > size.width * .75f && mediaVolume != null -> 1
-                                        else -> 0
-                                    }
-                                    volumeDrag = if (zone == 1) mediaVolume?.snapshot()?.let(::MediaVolumeDrag) else null
-                                    if (zone == 1 && volumeDrag == null) zone = 0
+                                    rawEpoch = sideDirectEpoch
+                                    zone = if (sideDirectTouch) null else
+                                        PlaybackAdjustmentKind.forSurfaceStart(start.x / size.width.coerceAtLeast(1))
+                                    volumeDrag = if (zone == PlaybackAdjustmentKind.MEDIA_VOLUME) {
+                                        mediaVolume?.snapshot()?.let(::MediaVolumeDrag)
+                                    } else null
+                                    if ((zone == PlaybackAdjustmentKind.MEDIA_VOLUME && volumeDrag == null) ||
+                                        (zone == PlaybackAdjustmentKind.WINDOW_BRIGHTNESS && window == null)) zone = null
                                     value = window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: .5f
-                                    if (zone != 0) surfacePressed = true
+                                    rawSide = volumeDrag?.current?.let(::mediaSliderFraction)
+                                        ?: ((value - .02f) / .98f).coerceIn(0f, 1f)
+                                    surfaceStretch = 0f
                                 },
-                                onDragEnd = { surfacePressed = false; chromeInteractionEpoch++ },
-                                onDragCancel = { surfacePressed = false; chromeInteractionEpoch++ },
+                                onDragEnd = {
+                                    if (zone != null && sideTouch && rawEpoch == sideDirectEpoch) markSideInteraction(false)
+                                },
+                                onDragCancel = {
+                                    if (zone != null && sideTouch && rawEpoch == sideDirectEpoch) markSideInteraction(false)
+                                },
                                 onVerticalDrag = { change, amount ->
-                                    if (zone != 0) {
-                                        change.consume()
-                                        val delta = -amount / size.height.coerceAtLeast(1)
-                                        if (zone == 1) {
-                                            val drag = volumeDrag ?: return@detectVerticalDragGestures
-                                            val requested = drag.move(delta)
-                                            if (requested != null) mediaVolume?.request(requested)?.let(drag::observed)
-                                            gestureLabel = context.getString(R.string.player_media_volume_percent, drag.current.percent)
-                                        } else {
-                                            value = (value + delta).coerceIn(0f, 1f)
-                                            if (window != null) window.attributes = window.attributes.apply {
-                                                screenBrightness = value.coerceAtLeast(.02f)
-                                            }
-                                            gestureLabel = "Brightness ${(value * 100).toInt()}%"
-                                        }
-                                        gestureEpoch++
+                                    val kind = zone ?: return@detectVerticalDragGestures
+                                    if (rawEpoch != sideDirectEpoch || sideDirectTouch) return@detectVerticalDragGestures
+                                    change.consume()
+                                    val delta = -amount / size.height.coerceAtLeast(1)
+                                    val nextRaw = (rawSide + delta).coerceIn(-2f, 3f)
+                                    // Pay off the elastic displacement before changing the actual value on reversal.
+                                    val validDelta = nextRaw.coerceIn(0f, 1f) - rawSide.coerceIn(0f, 1f)
+                                    rawSide = nextRaw
+                                    if (kind == PlaybackAdjustmentKind.MEDIA_VOLUME) {
+                                        val drag = volumeDrag ?: return@detectVerticalDragGestures
+                                        val requested = drag.move(validDelta)
+                                        if (requested != null) mediaVolume?.request(requested)?.let(drag::observed)
+                                        sideReading = drag.current.asSideReading()
+                                    } else {
+                                        value = (value + validDelta * .98f).coerceIn(.02f, 1f)
+                                        setWindowBrightness(value)
                                     }
+                                    val reading = sideReading
+                                    if (reading?.adjustable == true) {
+                                        when {
+                                            rawSide < 0f && reading.fraction <= (if (kind == PlaybackAdjustmentKind.WINDOW_BRIGHTNESS) .02f else 0f) ->
+                                                surfaceStretch = PlaybackSidePosition.fromFraction(rawSide).stretch
+                                            rawSide > 1f && reading.fraction >= 1f ->
+                                                surfaceStretch = PlaybackSidePosition.fromFraction(rawSide).stretch
+                                            else -> {
+                                                surfaceStretch = 0f
+                                                rawSide = rawSide.coerceIn(0f, 1f)
+                                            }
+                                        }
+                                    }
+                                    gestureLabel = null
+                                    markSideInteraction(true)
                                 },
                             )
                         }
                         .semantics {
                             contentDescription = videoSurfaceDescription
                             onClick(videoSurfaceDescription) { controlsVisible = !controlsVisible; chromeInteractionEpoch++; true }
-                            customActions = if (transportState.capabilities.seek) listOf(
-                                CustomAccessibilityAction(seekBackLabel) { jump(-10_000L) },
-                                CustomAccessibilityAction(seekForwardLabel) { jump(10_000L) },
-                            ) else emptyList()
+                            customActions = buildList {
+                                if (transportState.capabilities.seek) {
+                                    add(CustomAccessibilityAction(seekBackLabel) { jump(-10_000L) })
+                                    add(CustomAccessibilityAction(seekForwardLabel) { jump(10_000L) })
+                                }
+                                if (mediaVolume != null) add(CustomAccessibilityAction(mediaSliderLabel, ::showMediaSlider))
+                                if (window != null) add(CustomAccessibilityAction(brightnessSliderLabel, ::showBrightnessSlider))
+                            }
                         },
                 )
-                gestureLabel?.takeUnless { locked }?.let { label ->
+                val side = sideReading
+                if (side != null) {
+                    AnimatedVisibility(
+                        visible = showSideReading && videoInputEnabled,
+                        modifier = Modifier.align(
+                            if (side.kind.sliderOnLeft) androidx.compose.ui.AbsoluteAlignment.CenterLeft
+                            else androidx.compose.ui.AbsoluteAlignment.CenterRight,
+                        ).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp),
+                        enter = fadeIn(tween(if (reduceMotion) 0 else 120)),
+                        exit = fadeOut(tween(if (reduceMotion) 0 else 130)),
+                    ) {
+                        val volume = side.kind == PlaybackAdjustmentKind.MEDIA_VOLUME
+                        val name = stringResource(if (volume) R.string.player_media_slider else R.string.player_brightness_slider)
+                        val reading = if (side.automatic) stringResource(R.string.player_brightness_automatic)
+                        else stringResource(
+                            if (volume) R.string.player_media_volume_percent else R.string.player_brightness_percent,
+                            side.percent,
+                        )
+                        PlaybackSideSlider(
+                            Modifier, side.kind, name, reading,
+                            valueLabel = if (side.automatic) reading else stringResource(R.string.player_slider_percent, side.percent),
+                            fraction = side.fraction,
+                            enabled = side.adjustable && videoInputEnabled, steps = side.steps,
+                            height = if (configuration.screenHeightDp < 360) 98.dp else 130.dp,
+                            surfaceStretch = surfaceStretch,
+                            onRequest = if (volume) ::setMediaSlider else ::setWindowBrightness,
+                            onTouch = { active ->
+                                if (active) { sideDirectEpoch++; surfaceStretch = 0f }
+                                sideDirectTouch = active
+                                markSideInteraction(active)
+                            },
+                            material = { videoControlGlass(controlPatches, RoundedCornerShape(50)) },
+                        )
+                    }
+                }
+                gestureLabel?.takeUnless { locked || showSideReading }?.let { label ->
                     Text(label, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(top = 66.dp).background(Color.Black.copy(alpha = .72f), CircleShape)
                         .padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White)
