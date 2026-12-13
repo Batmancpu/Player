@@ -2,6 +2,10 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Repair nullable Media3 language metadata at the Kotlin boundary
+
+Exact [ordinary CI 49113623442](https://github.com/Batmancpu/Player/actions/runs/49113623442) failed before tests at `cc9f652e18fd22bd1b820a47dab2231b7ab62d72`, Verify job 151079136120: Kotlin rejects passing nullable `Format.language` directly to Media3's language normalizer. The exact one-shot guard correctly declined to dispatch instrumentation. A null language now bypasses normalization and remains absent; known tags still use the published Media3 normalization. No filtering, tests, provider behavior or fallbacks changed. Re-run ordinary CI and the same native app/series language journey on the corrected commit; no APK.
+
 ## 2026-12-13 — Verify scoped framing and add native audio language defaults
 
 Exact [ordinary CI 49112382219](https://github.com/Batmancpu/Player/actions/runs/49112382219) and [focused Android 15 49112801058](https://github.com/Batmancpu/Player/actions/runs/49112801058) passed at `11c5fbba07a25f0335f30bdf85fe15be7599b998`. Emulator job 151076472798, digest-verified ZIP 16675547910 SHA-256 `1be3ef8b22722782bc1fa1800088180c918961247cbda4f4c609eba2a3e3df2d`, contains one distinct unskipped test. Native PlayerView readback verified app Crop to fill, series Stretch, exact-file Fit, different-revision isolation, and reset preserving current Fit. Opened the saved and reset actual 320×640 captures: current framing remains Fit and the file label changes to “Inherits default,” while the app and series labels stay intact and all displayed actions fit and are legible. This verifies this portrait app journey, not physical-device, HDR, optics or all layout conditions.

@@ -67,7 +67,7 @@ internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType,
 internal fun selectedAudioLanguage(player: Player): PreferredTrackLanguage? {
     val selected = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
         (0 until group.length).filter { group.isTrackSupported(it) && group.isTrackSelected(it) }.map { index ->
-            PreferredTrackLanguage.read(Util.normalizeLanguageCode(group.getTrackFormat(index).language))
+            PreferredTrackLanguage.read(group.getTrackFormat(index).language?.let(Util::normalizeLanguageCode))
         }
     }
     return selected.distinct().singleOrNull()

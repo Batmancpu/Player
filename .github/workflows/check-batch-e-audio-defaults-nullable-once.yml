@@ -1,14 +1,14 @@
-name: One-time Batch E audio language verification
+name: One-time Batch E nullable audio language verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-audio-defaults-once.yml']
+    paths: ['.github/workflows/check-batch-e-audio-defaults-nullable-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '11c5fbba07a25f0335f30bdf85fe15be7599b998' && github.event.head_commit.message == 'Remember native audio language for an app or confirmed title' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cc9f652e18fd22bd1b820a47dab2231b7ab62d72' && github.event.head_commit.message == 'Guard untagged audio before Media3 language normalization' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
