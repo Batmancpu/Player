@@ -264,7 +264,11 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realIndependentLocalLogoPairsWithExplicitTextlessPortrait() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = true)
 
-    private fun assertReadOnlyHeroWithOptionalLogo(independentLogo: Boolean) {
+    @Test(timeout = 85_000)
+    fun realMovieCardFallsBackToItsLocalPortraitWhenEarlierArtIsWrongOrUnreadable() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, posterAlternates = true)
+
+    private fun assertReadOnlyHeroWithOptionalLogo(independentLogo: Boolean, posterAlternates: Boolean = false) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
         val resolver = app.contentResolver
@@ -277,6 +281,8 @@ class ResumeFrameDocumentsUiAndroidTest {
         val tree = expectedTree.toString()
         val fileName = "Sunset Fixture 2024.mp4"
         val imageName = "Sunset Fixture 2024-poster.png"
+        val landscapeName = "Sunset Fixture 2024.png"
+        val unreadableName = "Sunset Fixture 2024-cover.png"
         val logoName = "Sunset Fixture 2024-clearlogo.png"
         val textlessName = "Sunset Fixture 2024-poster-textless.png"
         val capturePrefix = if (independentLogo) "e02-real-local-mark" else "d04-real-portrait"
@@ -312,6 +318,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
             }
             val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            if (posterAlternates) {
+                putFixture(images, landscapeName, "image/png") { out ->
+                    val wide = Bitmap.createBitmap(720, 405, Bitmap.Config.ARGB_8888)
+                    try {
+                        wide.eraseColor(Color.rgb(24, 201, 72))
+                        check(wide.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    } finally {
+                        wide.recycle()
+                    }
+                }
+                putFixture(images, unreadableName, "image/png") { out ->
+                    out.write("Synthetic invalid PNG candidate".toByteArray())
+                }
+            }
             if (independentLogo) {
                 putFixture(images, imageName, "image/png") { out ->
                     val plain = Bitmap.createBitmap(720, 1080, Bitmap.Config.ARGB_8888)
@@ -414,6 +434,11 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val poster = candidates.single { it.uri == DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$imageName") }
                 assertEquals(720, poster.width)
                 assertEquals(1080, poster.height)
+                if (posterAlternates) {
+                    assertEquals(listOf(landscapeName, unreadableName, imageName).map {
+                        DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
+                    }, art.findSidecarArtworkChoices(discovered.single(), LocalArtworkRole.POSTER))
+                }
                 if (independentLogo) {
                     assertEquals(listOf(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$logoName")),
                         art.findHeroLogos(discovered.single()))
@@ -438,9 +463,13 @@ class ResumeFrameDocumentsUiAndroidTest {
                     }
                 }
             }
-            val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
-            tap(home)
-            assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+            if (posterAlternates) {
+                assertOwnedAlternateMoviePoster()
+            } else {
+                val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
+                tap(home)
+                assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+            }
         } finally {
             try {
                 host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
@@ -456,6 +485,59 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertOwnedAlternateMoviePoster() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val app = instrument.targetContext
+        fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && matches(node)) return node
+            for (index in 0 until node.childCount) node.getChild(index)?.let { find(it, matches) }?.let { return it }
+            return null
+        }
+        val deadline = SystemClock.uptimeMillis() + 13_000L
+        var requested = 0L
+        var latest = "Movies not visible"
+        shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == app.packageName }
+            if (root != null) {
+                val tab = find(root) { it.viewIdResourceName?.endsWith("player-dock-tab-1") == true }
+                val grid = find(root) { it.viewIdResourceName?.endsWith("cinema-catalogue-MOVIES") == true }
+                val moviesActive = grid != null || tab?.isSelected == true ||
+                    tab?.stateDescription?.toString() == app.getString(com.mangoloads.player.R.string.nav_item_selected)
+                if (!moviesActive && SystemClock.uptimeMillis() - requested > 850L) {
+                    if (tab?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) requested = SystemClock.uptimeMillis()
+                }
+                val card = if (moviesActive) find(grid ?: root) {
+                    it.contentDescription?.toString()?.startsWith("Sunset Fixture,") == true
+                } else null
+                val bounds = card?.let { Rect().also(it::getBoundsInScreen) }
+                if (bounds != null && bounds.width() >= 50 && bounds.height() >= 80) {
+                    val frame = checkNotNull(automation.takeScreenshot())
+                    try {
+                        val left = bounds.left + bounds.width() / 4
+                        val right = bounds.right - bounds.width() / 4
+                        val y = bounds.top + bounds.height() / 3
+                        if (left in 0 until frame.width && right in 0 until frame.width && y in 0 until frame.height) {
+                            val a = frame.getPixel(left, y)
+                            val b = frame.getPixel(right, y)
+                            latest = "$bounds left=${Integer.toHexString(a)} right=${Integer.toHexString(b)}"
+                            if (Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45) {
+                                shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-local-alternate-poster.png")
+                                return
+                            }
+                        }
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+            }
+            SystemClock.sleep(150L)
+        }
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-local-alternate-poster-failed.png")
+        error("Movies did not render the later same-title portrait after a wrong-shape and an unreadable image: $latest")
     }
 
     /** Sample both halves of the settled real hero, below status chrome and above the title. */

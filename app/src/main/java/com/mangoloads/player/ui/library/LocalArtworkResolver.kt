@@ -224,8 +224,9 @@ internal class LocalArtworkResolver private constructor(
 
     suspend fun findVideoFrame(title: LocalTitle): Uri? = find(title, LocalArtworkRole.BACKDROP, frameOnly = true)
 
-    suspend fun findSidecarArtwork(title: LocalTitle, role: LocalArtworkRole): Uri? =
-        find(title, role, allowFrame = false)
+    /** Ordered candidates for visible cards; only the selected decoder opens image bytes. */
+    suspend fun findSidecarArtworkChoices(title: LocalTitle, role: LocalArtworkRole): List<Uri> =
+        rankedReadableSidecars(title, role, preferTextless = false, limit = 4).map { it.uri }
 
     // Bounded header-only probes for visible heroes; check orientation again on decode.
     suspend fun findHeroPosterCandidates(title: LocalTitle, preferTextless: Boolean): List<LocalHeroPosterCandidate> =
@@ -238,17 +239,36 @@ internal class LocalArtworkResolver private constructor(
         findSizedHeroSidecars(title, LocalArtworkRole.LOGO, preferTextless = false)
             .filter { isTitleLogoArtwork(it.width, it.height) }.map { it.uri }
 
+    private data class RankedSidecar(val uri: Uri, val textless: Boolean)
+
     private suspend fun findSizedHeroSidecars(
         title: LocalTitle, role: LocalArtworkRole, preferTextless: Boolean,
     ): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
+        rankedReadableSidecars(title, role, preferTextless, limit = MAX_HERO_POSTER_PROBES).mapNotNull { candidate ->
+            currentCoroutineContext().ensureActive()
+            try {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(candidate.uri)?.use { BitmapFactory.decodeStream(it, null, options); Unit } ?: return@mapNotNull null
+                LocalHeroPosterCandidate(candidate.uri, options.outWidth, options.outHeight, candidate.textless)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private suspend fun rankedReadableSidecars(
+        title: LocalTitle, role: LocalArtworkRole, preferTextless: Boolean, limit: Int,
+    ): List<RankedSidecar> = withContext(Dispatchers.IO) {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return@withContext emptyList()
-        val found = ArrayList<LocalHeroPosterCandidate>()
+        val found = ArrayList<RankedSidecar>()
         val checked = HashSet<String>()
         val parents = HashSet<String>()
         for (video in title.files.asSequence().filter { it.kind == LocalMediaKind.VIDEO }.take(16)) {
             currentCoroutineContext().ensureActive()
-            if (checked.size >= MAX_HERO_POSTER_PROBES) break
+            if (found.size >= limit || checked.size >= MAX_HERO_POSTER_PROBES) break
             val parentId = video.parentDocumentId.takeIf(String::isNotBlank) ?: rootId
             if (parentId !in parents && parents.size >= MAX_HERO_POSTER_DIRECTORIES) continue
             if (!isGrantedParent(parentId)) continue
@@ -263,15 +283,13 @@ internal class LocalArtworkResolver private constructor(
             }
             for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, role, preferTextlessHero = preferTextless)) {
                 currentCoroutineContext().ensureActive()
-                if (checked.size >= MAX_HERO_POSTER_PROBES) break
+                if (found.size >= limit || checked.size >= MAX_HERO_POSTER_PROBES) break
                 if (!checked.add(candidate.documentId)) continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, candidate.documentId)
                 try {
                     if (!isChild(parent, uri) || !isChild(rootUri, uri)) continue
-                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options); Unit } ?: continue
                     val textless = preferTextless && LocalArtworkMatcher.isTextlessHeroPoster(title, video, candidate.displayName)
-                    found.add(LocalHeroPosterCandidate(uri, options.outWidth, options.outHeight, textless))
+                    found.add(RankedSidecar(uri, textless))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

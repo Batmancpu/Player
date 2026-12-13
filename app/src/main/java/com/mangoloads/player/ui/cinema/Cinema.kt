@@ -657,6 +657,9 @@ internal fun CinemaLibrary(
                                                         items(recent, key = { it.title.key }) { entry ->
                                                             val artwork = rememberCinemaArtwork(tree, entry.title, resolver, wide = true)
                                                             val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry) else null
+                                                            var acceptedArtwork by remember(entry.media.documentId, artwork, resumeFrame != null) {
+                                                                mutableStateOf<Uri?>(null)
+                                                            }
                                                             var coordinates by remember(entry.media.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                                                             val progress = remember(entry.resume) { catalogueResumeProgress(entry.resume.positionMs, entry.resume.durationMs) }
                                                             val frameSemantics = if (BuildConfig.DEBUG && resumeFrame != null) Modifier.semantics {
@@ -665,7 +668,7 @@ internal fun CinemaLibrary(
                                                             Column(Modifier.width(catalogueLayout.resumeWidthDp.dp).clip(RoundedCornerShape(12.dp))
                                                                 .then(frameSemantics)
                                                                 .clickable(role = Role.Button, onClickLabel = "Resume ${entry.title.title}") {
-                                                                    onPlayFromControl(entry.media, artwork.filterIsInstance<Uri>().firstOrNull(), coordinates.playbackOrigin())
+                                                                    onPlayFromControl(entry.media, acceptedArtwork, coordinates.playbackOrigin())
                                                                 }) {
                                                                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).onGloballyPositioned { coordinates = it }.clip(RoundedCornerShape(12.dp))) {
                                                                     if (resumeFrame != null) {
@@ -674,7 +677,7 @@ internal fun CinemaLibrary(
                                                                             Modifier.fillMaxSize(),
                                                                             contentScale = ContentScale.Crop,
                                                                         )
-                                                                    } else CinemaArtwork(entry.title, artwork, resolver)
+                                                                    } else CinemaArtwork(entry.title, artwork, resolver) { acceptedArtwork = it }
                                                                     if (progress != null) {
                                                                         LinearProgressIndicator(
                                                                             progress = { progress },
@@ -906,29 +909,33 @@ internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkRe
     CinemaArtwork(title, rememberCinemaArtwork(tree, title, resolver, wide), resolver)
 }
 
-@Composable
-internal fun rememberCatalogueArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): List<Any> =
-    rememberCinemaArtwork(tree, title, resolver, wide)
+private data class CinemaArtworkChoice(val model: Any, val role: LocalArtworkRole)
 
 @Composable
-internal fun CatalogueArtwork(title: LocalTitle, artwork: List<Any>, resolver: LocalArtworkResolver?) =
-    CinemaArtwork(title, artwork, resolver)
-
-@Composable
-private fun rememberCinemaArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean): List<Any> {
+private fun rememberCinemaArtwork(
+    tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean,
+): List<CinemaArtworkChoice>? {
     val listing = rememberStoreListing(tree, title)
     val local by key(resolver, title.key, title.files, wide) {
-        produceState<List<Uri>>(emptyList()) {
+        produceState<List<CinemaArtworkChoice>?>(null) {
             val roles = if (wide) listOf(LocalArtworkRole.BACKDROP, LocalArtworkRole.POSTER) else listOf(LocalArtworkRole.POSTER)
-            value = roles.mapNotNull { role -> resolver?.findSidecarArtwork(title, role) }
+            value = roles.flatMap { role ->
+                resolver?.findSidecarArtworkChoices(title, role).orEmpty().map { CinemaArtworkChoice(it, role) }
+            }
         }
     }
     return remember(local, listing, wide) {
-        buildList {
-            addAll(local)
-            if (wide) listing?.backdrop?.takeIf(String::isNotBlank)?.let(::add)
-            listing?.poster?.takeIf(String::isNotBlank)?.let(::add)
-        }.distinct()
+        local?.let { candidates ->
+            buildList {
+                addAll(candidates)
+                if (wide) listing?.backdrop?.takeIf(String::isNotBlank)?.let {
+                    add(CinemaArtworkChoice(it, LocalArtworkRole.BACKDROP))
+                }
+                listing?.poster?.takeIf(String::isNotBlank)?.let {
+                    add(CinemaArtworkChoice(it, LocalArtworkRole.POSTER))
+                }
+            }.distinct()
+        }
     }
 }
 
@@ -993,25 +1000,26 @@ internal fun rememberHeroArtwork(
 
 @Composable
 internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?, onResolved: (Uri?) -> Unit) {
-    CinemaArtwork(title, artwork.orEmpty(), resolver, portraitOnly = true, allowFrame = artwork != null, onResolved = onResolved)
+    val choices = remember(artwork) { artwork?.map { CinemaArtworkChoice(it, LocalArtworkRole.POSTER) } }
+    CinemaArtwork(title, choices, resolver, portraitOnly = true, onResolved = onResolved)
 }
 
 @Composable
 private fun CinemaArtwork(
     title: LocalTitle,
-    images: List<Any>,
+    images: List<CinemaArtworkChoice>?,
     resolver: LocalArtworkResolver?,
     portraitOnly: Boolean = false,
-    allowFrame: Boolean = true,
     onResolved: (Uri?) -> Unit = {},
 ) {
     var index by remember(title.key, images) { mutableIntStateOf(0) }
-    val useFrame = allowFrame && index >= images.size
+    val useFrame = images != null && index >= images.size
     val frame by key(resolver, title.key, title.files, useFrame) {
         produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
-    val image = images.getOrNull(index) ?: frame.takeUnless { frameFailed }
+    val choice = images?.getOrNull(index)
+    val image = choice?.model ?: frame.takeUnless { frameFailed }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
         // Keep a stable local fallback visible beneath an async poster/frame request.
         // This avoids a blank hero/card while Coil or the bounded frame cache resolves.
@@ -1023,14 +1031,22 @@ private fun CinemaArtwork(
         )
         if (image != null) {
             val attempt = index
-            var accepted by remember(title.key, images, index, image) { mutableStateOf(!portraitOnly || useFrame) }
+            var accepted by remember(title.key, images, index, image) { mutableStateOf(useFrame) }
             AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 alpha = if (accepted) 1f else 0f,
                 onSuccess = { state ->
                     if (attempt == index) {
                         val decoded = state.result.image
-                        if (portraitOnly && !useFrame && !isPortraitArtwork(decoded.width, decoded.height)) {
-                            index++
+                        val wideEnough = decoded.width > decoded.height && decoded.height > 0
+                        val portraitOrSquare = decoded.width > 0 && decoded.height >= decoded.width
+                        val matchesRole = when (choice?.role) {
+                            LocalArtworkRole.BACKDROP -> wideEnough
+                            LocalArtworkRole.POSTER -> if (portraitOnly) isPortraitArtwork(decoded.width, decoded.height) else portraitOrSquare
+                            LocalArtworkRole.LOGO -> false // Marks have a separate foreground loader.
+                            null -> useFrame
+                        }
+                        if (!matchesRole) {
+                            if (useFrame) frameFailed = true else index++
                         } else {
                             accepted = true
                             onResolved(image as? Uri)

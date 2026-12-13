@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Verified 27 exact Android library tests including thumbnail identity/retention. Verify ranked local alternatives and role resilience next; no release.
+
 - 2026-12-13: Four Android 15 SAF tests passed; opened both logo/no-logo views. Verify exact remote episode art identity and same-episode retention next. No release.
 
 - 2026-12-13: Verified exact local episode art and playback in Android 15, opened the capture. Verify independent local mark and textless portrait next; no release.
