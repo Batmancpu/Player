@@ -1,3 +1,7 @@
+## 2026-12-13 — Stabilize Home navigation in the watch-state Android journey
+
+Exact ordinary [49122400291](https://github.com/Batmancpu/Player/actions/runs/49122400291) passed on `f4599dec9a909eff5a1d564e4d6b97a524afdded`. Focused [49122830644](https://github.com/Batmancpu/Player/actions/runs/49122830644) job 151108106902 failed before the first removal interaction: the 320×640 accessibility snapshot already put Recently Added at y=0–12, with the Continue Watching action missing at that scroll position. Digest-verified artifact 16680465219 (`45fd6b09427f90019ee0c816a0ac5ac65692a62a7ad161a4b8240df0159cf98c`) included the XML and geometry but no screenshot. Replace large Home flings in that journey with bounded real touches toward the shelf and reverse on crossing, explicitly return to the real top to restore all dock destinations before opening Movies, and record a frame on failure. Continue requiring real overflow removal, unchanged saved position, whole recents-poster clearance, exact manual marks and verified sorting/undo; product defaults and release gates unchanged. Verify the corrected exact commit and visually open the actual evidence before E06 acceptance. No APK.
+
 # Additional Batch E — verification checkpoints
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).

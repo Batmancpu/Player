@@ -279,10 +279,19 @@ class PreviewUiAndroidTest {
             ownedArchive = (recentArchive.listFiles().orEmpty().toSet() - priorArchiveFiles)
                 .single { it.name.matches(Regex("[a-f0-9]{64}\\.brx")) }
             setProductionCinema(activity, treeId, listOf(first, second))
-            repeat(5) {
+            awaitNode { it.viewIdResourceName == "cinema-catalogue-HOME" && it.isVisibleToUser }
+            val recentlyAdded = context.getString(com.mangoloads.player.R.string.player_recently_added)
+            // At 320x640 an ordinary fling can clear both the hero and entire resume shelf.
+            // Let the initial effects settle, then advance in small real touches. If the next
+            // shelf has crossed the center, reverse instead of overscrolling past the target.
+            awaitCondition(1_000) { visible(moreResume) != null }
+            repeat(12) {
                 if (visible(moreResume) == null) {
-                    swipeProductionHome(upward = true)
-                    SystemClock.sleep(350)
+                    val screen = activeScreenBounds()
+                    val next = visible(recentlyAdded)?.let { Rect().also(it::getBoundsInScreen) }
+                    val up = next == null || next.top > screen.centerY()
+                    swipeProductionHome(upward = up, stepPx = maxOf(44, screen.height() / 7))
+                    awaitCondition(350) { visible(moreResume) != null }
                 }
             }
             button(moreResume)
@@ -296,7 +305,6 @@ class PreviewUiAndroidTest {
             assertEquals("Removing the card does not delete its saved position", 1900L,
                 kotlinx.coroutines.runBlocking { ResumePositions.load(context, tree, first.documentId) })
             captureSyntheticScreenshot("e06-continue-hidden-resume-retained")
-            val recentlyAdded = context.getString(com.mangoloads.player.R.string.player_recently_added)
             fun recentPosterClearOfDock(): Boolean {
                 val header = visible(recentlyAdded) ?: return false
                 val headingBounds = Rect().also(header::getBoundsInScreen)
@@ -310,16 +318,29 @@ class PreviewUiAndroidTest {
                     }
                 } != null
             }
-            if (!recentPosterClearOfDock()) revealByScrolling(recentlyAdded)
-            repeat(4) {
+            repeat(12) {
                 if (!recentPosterClearOfDock()) {
-                    swipeProductionHome(upward = true)
-                    SystemClock.sleep(350)
+                    val screen = activeScreenBounds()
+                    val header = visible(recentlyAdded)?.let { Rect().also(it::getBoundsInScreen) }
+                    val up = header == null || header.top >= screen.top + screen.height() / 7
+                    swipeProductionHome(upward = up, stepPx = maxOf(44, screen.height() / 7))
+                    awaitCondition(350, ::recentPosterClearOfDock)
                 }
             }
             assertTrue("The entire recent poster can scroll above the floating dock", recentPosterClearOfDock())
             captureSyntheticScreenshot("e06-recently-added-clear-of-dock")
 
+            fun actualHomeTop(): Boolean = find {
+                it.viewIdResourceName == "cinema-catalogue-HOME" &&
+                    it.stateDescription?.toString() == "Dock scroll 0:0"
+            } != null
+            repeat(4) {
+                if (!actualHomeTop()) {
+                    assertTrue("Home accepts the reverse scroll that reveals its dock destinations", swipeProductionHome(upward = false))
+                    awaitCondition(750, ::actualHomeTop)
+                }
+            }
+            assertTrue("Home returns to the actual top before opening Movies", actualHomeTop())
             clickDockTab(1)
             assertTrue(awaitCondition(6_000) { moviePoster("Alpha Proof") != null && moviePoster("Bravo Proof") != null })
             click(checkNotNull(moviePoster("Alpha Proof")))
@@ -345,6 +366,9 @@ class PreviewUiAndroidTest {
                     moviePoster("Bravo Proof") != null && !bravoBeforeAlpha()
             })
             assertEquals(1900L, kotlinx.coroutines.runBlocking { ResumePositions.load(context, tree, first.documentId) })
+        } catch (failure: Throwable) {
+            runCatching { captureSyntheticScreenshot("e06-watched-resume-failed", settleMs = 0) }
+            throw failure
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             kotlinx.coroutines.runBlocking { ResumePositions.save(context, target, 0L) }
@@ -1923,7 +1947,7 @@ class PreviewUiAndroidTest {
     }
 
     /** Use the actual Home LazyColumn, not its nested horizontally scrollable spotlight. */
-    private fun swipeProductionHome(upward: Boolean): Boolean {
+    private fun swipeProductionHome(upward: Boolean, stepPx: Int? = null): Boolean {
         if (automation.rootInActiveWindow?.packageName?.toString() != context.packageName) return false
         val viewport = freshVisibleBounds("cinema-catalogue-HOME") ?: return false
         val screen = activeScreenBounds()
@@ -1936,9 +1960,11 @@ class PreviewUiAndroidTest {
         if (bottom - top < screen.height() / 5) return false
         val x = viewport.left + viewport.width() / 4
         val startY = if (upward) bottom else top
-        val endY = if (upward) top else bottom
+        val endY = if (upward) stepPx?.let { maxOf(top, bottom - it) } ?: top
+            else stepPx?.let { minOf(bottom, top + it) } ?: bottom
+        val durationMs = if (stepPx == null) 280 else 440
         ParcelFileDescriptor.AutoCloseInputStream(
-            automation.executeShellCommand("input swipe $x $startY $x $endY 280"),
+            automation.executeShellCommand("input swipe $x $startY $x $endY $durationMs"),
         ).use { it.readBytes() }
         return true
     }

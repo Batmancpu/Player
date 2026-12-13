@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: E06 Android test passed the build but overscrolled the resume action before testing removal. Bound the real touch scroll, restore the full dock at the actual Home top, and capture failures. Exact retest pending; no APK.
+
 - 2026-12-13: Verified picker readability and cue restoration on Android. Run the existing private optimized unsigned checkpoint; no APK upload, signing, tag or release.
 
 - 2026-12-13: Android verified file-scoped Off/reset and semantic track restoration. Hide cue presentation while a track picker covers it, then restore without touching playback. Exact visual verification pending, no APK.

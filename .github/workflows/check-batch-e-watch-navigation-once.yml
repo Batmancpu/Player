@@ -1,14 +1,14 @@
-name: One-time Batch E watched and resume verification
+name: One-time Batch E watched navigation verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-watched-and-resume-once.yml']
+    paths: ['.github/workflows/check-batch-e-watch-navigation-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '1b3d20c5eeb11489dbea0eacd83a725f61d5085f' && github.event.head_commit.message == 'Keep watched marks and Continue Watching visibility separate' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f4599dec9a909eff5a1d564e4d6b97a524afdded' && github.event.head_commit.message == 'Navigate the compact Home shelf without skipping its controls' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify watched sorting and Continue Watching removal on Home
+      - name: Verify exact accessible watch actions after bounded Home scrolling
         shell: bash
         run: |
           set -euo pipefail
