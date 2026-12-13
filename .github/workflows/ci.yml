@@ -624,6 +624,7 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
+            app/build/outputs/connected_android_test_additional_output/
             ${{ runner.temp }}/player-emulator.log
             ${{ runner.temp }}/player-crash.log
             ${{ runner.temp }}/player-anr-events.log

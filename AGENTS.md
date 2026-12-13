@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android 49061177444 passed actual cast selection and reversal. After the roster screenshot, the emulator disconnected during artifact transfer. Retain synthetic cast proof through AndroidX test storage and run the complete Android matrix; no release.
+
 - 2026-12-13: Android 49060133934 verified the named width slider, field-only reset and pinned preview; all three screenshots inspected. Add interruptible actor-detail motion inside the existing cast sheet; focused Android and recording review pending. No release.
 
 - 2026-12-13: Android 49059090995 saw the live filtered preview but split the range and name across same-bounds nodes. Provide individual named range and reset actions without changing touch or visuals; focused retry pending. No release.

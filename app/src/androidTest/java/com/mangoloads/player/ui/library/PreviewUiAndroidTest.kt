@@ -48,6 +48,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.platform.io.PlatformTestStorageRegistry
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.player.PlayerFullscreenButton
 import com.mangoloads.player.ui.player.PlayerResizeButton
@@ -2328,30 +2329,56 @@ class PreviewUiAndroidTest {
             revealByScrolling("Cast & Crew")
             click(awaitNode { it.contentDescription?.toString() == "View all cast and crew" })
             text(anotherActor)
-            captureSyntheticScreenshot("cast-sheet-roster")
+            fun castCapture(name: String, settleMs: Long = 350) {
+                SystemClock.sleep(settleMs)
+                val saved = runCatching {
+                    val bitmap = checkNotNull(automation.takeScreenshot())
+                    try {
+                        PlatformTestStorageRegistry.getInstance().openOutputFile("$name.png").use { out ->
+                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out))
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }.isSuccess
+                if (!saved) captureSyntheticScreenshot(name, settleMs = 0)
+            }
+            castCapture("cast-sheet-roster")
+            val recordingPath = "/sdcard/Download/player-preview-screens/cast-sheet-transition.mp4"
             // Record only this owned fixture with the existing emulator screenshot artifact.
             val recording = runCatching {
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                    "mkdir -p /sdcard/Download/player-preview-screens",
+                )).use { it.readBytes() }
                 automation.executeShellCommand(
-                    "screenrecord --time-limit 6 /sdcard/Download/player-preview-screens/cast-sheet-transition.mp4",
+                    "screenrecord --time-limit 6 --bit-rate 1000000 $recordingPath",
                 )
             }.getOrNull()
             try {
                 if (recording != null) SystemClock.sleep(300)
                 click(text(actor))
                 text("Back to Cast & Crew")
-                captureSyntheticScreenshot("cast-sheet-person-early", settleMs = 0)
+                castCapture("cast-sheet-person-early", settleMs = 0)
                 text(role)
-                captureSyntheticScreenshot("cast-sheet-person-settled")
+                castCapture("cast-sheet-person-settled")
                 click(text("Back to Cast & Crew"))
                 text(anotherActor)
                 assertTrue("The person pane leaves the actual sheet accessibility tree on return", awaitCondition(3_000) {
                     find { it.text?.toString() == "Back to Cast & Crew" } == null
                 })
-                captureSyntheticScreenshot("cast-sheet-returned")
+                castCapture("cast-sheet-returned")
             } finally {
                 recording?.let { descriptor ->
-                    runCatching { ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() } }
-                        .onFailure { android.util.Log.i("CastFixture", "Recording could not be collected") }
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+                        ParcelFileDescriptor.AutoCloseInputStream(
+                            automation.executeShellCommand("cat $recordingPath"),
+                        ).use { bytes ->
+                            val recordingBytes = bytes.readBytes()
+                            if (recordingBytes.isNotEmpty()) PlatformTestStorageRegistry.getInstance()
+                                .openOutputFile("cast-sheet-transition.mp4").use { it.write(recordingBytes) }
+                        }
+                    }.onFailure { android.util.Log.i("CastFixture", "Recording could not be collected") }
                 }
             }
             click(text(actor))

@@ -1,14 +1,14 @@
-name: One-time Batch D Android cast motion verification
+name: One-time Batch D integrated Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-cast-motion-once.yml']
+    paths: ['.github/workflows/check-batch-d-integrated-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3389046de3b6e8c9cdea73a178b3a7cec1b33f99' && github.event.head_commit.message == 'Settle cast details inside the existing sheet' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '290e9380e857a39fd1c95a9a07881e99356947ae' && github.event.head_commit.message == 'Verify Batch D on the integrated Android matrix' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the existing scoped Android cast journey
+      - name: Queue the existing integrated Android matrix
         shell: bash
         run: |
           set -euo pipefail
@@ -47,5 +47,5 @@ jobs:
             exit 0
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
-            -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#castSheetPersonCanReverseToTheOwnedRoster'
+            -f publish_release=false -f run_device_tests=true \
+            -f instrumentation_test=''
