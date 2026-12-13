@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
@@ -916,6 +917,7 @@ private fun rememberCinemaArtwork(
     tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, wide: Boolean,
 ): List<CinemaArtworkChoice>? {
     val listing = rememberStoreListing(tree, title)
+    val pinnedPoster = rememberLocalPosterToken(tree, title.key)
     val local by key(resolver, title.key, title.files, wide) {
         produceState<List<CinemaArtworkChoice>?>(null) {
             val roles = if (wide) listOf(LocalArtworkRole.BACKDROP, LocalArtworkRole.POSTER) else listOf(LocalArtworkRole.POSTER)
@@ -924,10 +926,12 @@ private fun rememberCinemaArtwork(
             }
         }
     }
-    return remember(local, listing, wide) {
+    return remember(local, listing, wide, pinnedPoster) {
         local?.let { candidates ->
             buildList {
-                addAll(candidates)
+                addAll(candidates.filter { it.role == LocalArtworkRole.BACKDROP })
+                val posters = candidates.filter { it.role == LocalArtworkRole.POSTER }.mapNotNull { it.model as? Uri }
+                addAll(preferPinnedLocalPoster(posters, pinnedPoster).map { CinemaArtworkChoice(it, LocalArtworkRole.POSTER) })
                 if (wide) listing?.backdrop?.takeIf(String::isNotBlank)?.let {
                     add(CinemaArtworkChoice(it, LocalArtworkRole.BACKDROP))
                 }
@@ -985,16 +989,17 @@ internal fun rememberTitleLogoCandidates(title: LocalTitle, resolver: LocalArtwo
 
 @Composable
 internal fun rememberHeroArtwork(
-    title: LocalTitle, resolver: LocalArtworkResolver?, remotePoster: String?, hasSeparateLogo: Boolean,
+    tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, remotePoster: String?, hasSeparateLogo: Boolean,
 ): List<Any>? {
+    val pinnedPoster = rememberLocalPosterToken(tree, title.key)
     val local by key(resolver, title.key, title.files) {
         // Keep the last artwork visible while a newly loaded logo changes the candidate order.
         produceState<List<LocalHeroPosterCandidate>?>(null, hasSeparateLogo) {
             value = resolver?.findHeroPosterCandidates(title, preferTextless = hasSeparateLogo).orEmpty()
         }
     }
-    return remember(local, remotePoster, hasSeparateLogo) {
-        local?.let { orderHeroPosters(it, remotePoster, hasSeparateLogo) }
+    return remember(local, remotePoster, hasSeparateLogo, pinnedPoster) {
+        local?.let { orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster) }
     }
 }
 
@@ -1101,6 +1106,7 @@ private fun TitlePage(
     var showLookup by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     var confirmHide by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     var matchReset by remember(tree, title.key) { mutableStateOf<ManualMatchResetTarget?>(null) }
+    var showPosterChoices by remember(tree, title.key) { mutableStateOf(false) }
     fun request(action: suspend () -> Unit) {
         searching = true
         feedback = ""
@@ -1117,6 +1123,8 @@ private fun TitlePage(
         }
     }
     val listState = key(title.key) { rememberLazyListState() }
+    val revealLookupInset = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) + 64.dp.roundToPx() }
+    suspend fun revealLookup() = listState.animateScrollToItem(1, scrollOffset = -revealLookupInset)
     val detailDockObserver = rememberCatalogueDockObserver(listState, dockDirection, dockScroll, active)
     val playFile = remember(title, resume) {
         LocalCatalogue.continueWatching(listOf(title), resume).firstOrNull()?.media ?: title.files.first()
@@ -1187,7 +1195,7 @@ private fun TitlePage(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
-            DetailHeader(title, resolver, listing, listState, { origin, localArtwork ->
+            DetailHeader(tree, title, resolver, listing, listState, { origin, localArtwork ->
                 onPlayFromControl(playFile, preview ?: localArtwork, origin)
             },
                 localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
@@ -1459,7 +1467,11 @@ private fun TitlePage(
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
                     detailMenu = false
                     showLookup = !showLookup
-                    if (showLookup) scope.launch { listState.animateScrollToItem(1) }
+                    if (showLookup) scope.launch { revealLookup() }
+                })
+                DropdownMenuItem(text = { Text("Choose local poster") }, enabled = resolver != null, onClick = {
+                    detailMenu = false
+                    showPosterChoices = true
                 })
                 if (listing?.manualMatchLocked == true) {
                     DropdownMenuItem(text = { Text("Reset manual match") }, enabled = !searching, onClick = {
@@ -1469,7 +1481,7 @@ private fun TitlePage(
                             if (target != null) matchReset = target else {
                                 showLookup = true
                                 feedback = "The saved match or selected library changed."
-                                listState.animateScrollToItem(1)
+                                revealLookup()
                             }
                         }
                     })
@@ -1478,6 +1490,9 @@ private fun TitlePage(
             }
         }
     }
+    }
+    if (showPosterChoices && resolver != null) {
+        LocalPosterChoiceSheet(tree, title, resolver) { showPosterChoices = false }
     }
     matchReset?.let { expected ->
         Confirmation("Reset manual match?",
@@ -1488,7 +1503,7 @@ private fun TitlePage(
                     showLookup = true
                     matches = emptyList()
                     feedback = if (cleared) "Manual match reset." else "The saved match changed or could not be reset."
-                    listState.animateScrollToItem(1)
+                    revealLookup()
                 }
             },
             onCancel = { matchReset = null })
@@ -1610,6 +1625,61 @@ private fun TvMazeCreditSource(enabled: Boolean = true) {
 }
 
 @Composable
+private fun LocalPosterChoiceSheet(
+    tree: String, title: LocalTitle, resolver: LocalArtworkResolver, onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pinned = rememberLocalPosterToken(tree, title.key)
+    var busy by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf("") }
+    val choices by produceState<List<Uri>?>(null, resolver, title) {
+        value = localPosterOptions(resolver, title)
+    }
+    fun store(choice: Uri?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            if (setLocalPoster(context, tree, title, choice)) onDismiss()
+            else {
+                busy = false
+                feedback = "The folder or poster is no longer readable."
+            }
+        }
+    }
+    CinemaActionSheet("Choose local poster", onDismiss, body = {
+        val options = choices
+        when {
+            options == null -> ScanIndicator("Checking local posters…")
+            options.isEmpty() -> Text("No matching portrait posters in this folder.", color = Muted)
+            else -> LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(options, key = { _, uri -> uri }) { index, uri ->
+                    val selected = remember(uri, pinned) { pinned != null && localPosterToken(uri) == pinned }
+                    var valid by remember(uri) { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
+                        .clickable(enabled = valid && !busy, role = Role.Button,
+                            onClickLabel = "Use poster ${index + 1}") { store(uri) }
+                        .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AsyncImage(uri, null, Modifier.size(width = 54.dp, height = 81.dp).clip(RoundedCornerShape(6.dp)),
+                            contentScale = ContentScale.Crop, onSuccess = {
+                                valid = isPortraitArtwork(it.result.image.width, it.result.image.height)
+                            }, onError = { valid = false })
+                        Column {
+                            Text("Poster ${index + 1}", style = MaterialTheme.typography.titleMedium)
+                            if (selected) Text("Selected", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        if (feedback.isNotEmpty()) Text(feedback, color = Muted)
+    }) {
+        if (pinned != null) TextButton(enabled = !busy, onClick = { store(null) }) { Text("Use automatic poster") }
+    }
+}
+
+@Composable
 private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(
@@ -1646,6 +1716,7 @@ private fun CreditImage(credit: TitleCredit) {
  */
 @Composable
 private fun DetailHeader(
+    tree: String,
     title: LocalTitle,
     resolver: LocalArtworkResolver?,
     listing: StoreListing?,
@@ -1665,7 +1736,7 @@ private fun DetailHeader(
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
     var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-    val artwork = rememberHeroArtwork(title, resolver, listing?.poster, logoReady)
+    val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)
     var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {

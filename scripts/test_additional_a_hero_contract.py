@@ -9,11 +9,11 @@ class AdditionalAHeroContract(unittest.TestCase):
         home = (UI / "cinema/CinemaPresentation.kt").read_text()
         hero = cinema.split("internal fun rememberHeroArtwork(", 1)[1].split("private fun CinemaArtwork(", 1)[0]
         self.assertIn("findHeroPosterCandidates(title, preferTextless = hasSeparateLogo)", hero)
-        self.assertIn("orderHeroPosters(it, remotePoster, hasSeparateLogo)", hero)
+        self.assertIn("orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster)", hero)
         self.assertNotIn("listing?.backdrop", hero)
-        self.assertIn("rememberHeroArtwork(title, resolver, listing?.poster, logoReady)", home)
+        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)", home)
         detail = cinema.split("private fun DetailHeader(", 1)[1].split("private fun SeasonSelector(", 1)[0]
-        self.assertIn("rememberHeroArtwork(title, resolver, listing?.poster, logoReady)", detail)
+        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)", detail)
         for surface in (home, detail):
             self.assertIn("rememberTitleLogoCandidates(title, resolver, listing?.logo)", surface)
             self.assertIn("CinemaTitleMark(title.title, logoCandidates) { logoReady = it }", surface)

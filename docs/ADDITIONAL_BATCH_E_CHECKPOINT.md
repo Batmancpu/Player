@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify manual lock persistence and enable deliberate local poster choice
+
+Exact [ordinary CI 49082035363](https://github.com/Batmancpu/Player/actions/runs/49082035363) and [Android 15 run 49082417518](https://github.com/Batmancpu/Player/actions/runs/49082417518) passed at `b898dc92b70259d53c2f5cf09e176dadd7bcbb16`. All 29 distinct tests passed without skips (job 150980436798, digest-verified artifact 16662852461 SHA-256 `8c5c691cd5659af0f296d7c3c738506419ca3db9aa1bbd66063cf3b1f208c4dd`). Verified a valid competing automatic write cannot replace a manual match, even with the exact prior cache snapshot; checked indexed rescan and database reopen, unselected lookup denial, scoped stale reset and neighbor/sidecar preservation. No live provider or APK.
+
+Let the user pin a decoded portrait from the title's exact existing read-only sidecars in Details. Store only a per-tree/title opaque token; a current known candidate must match, and the app never opens stored text as a path. The scoped choice survives an index refresh, locally outranks other eligible posters, and does not displace a qualified landscape backdrop. Use automatic poster clears just this override. Preserve existing search, title match, media and history, with no new provider or permission. The compact search reveal now respects status and action-row clearance on explicit Find/reset scroll. Real Android fixture verifies local candidates, chosen color in Details and rebuilt Home, and original art after scoped clear. Exact ordinary and emulator evidence pending.
+
 ## 2026-12-13 — Verify explicit reset and preserve owner matches at the write boundary
 
 Exact [ordinary CI 49081012922](https://github.com/Batmancpu/Player/actions/runs/49081012922) and [Android 15 run 49081372702](https://github.com/Batmancpu/Player/actions/runs/49081372702) passed at `b2b717494ca5d8bd4ae4927ed8b81bfa0d5cbad5`. One unskipped real selected-folder reset case, job 150977140498, digest-verified ZIP 16662657412 SHA-256 `7ae5ae8a6db2e4346785820d8bbb12b80af276f081799e109c1b0070c3ffd196`. Opened both actual captures: the confirmation explains the scope with visible Cancel and Confirm; the result message is readable. On compact Details, the search-section heading still starts under the floating header after automated scroll; retain as an E03 layout follow-up. Test rejected stale same-ID confirmation, preserved the row on Cancel, and cleared only the selected match on Confirm while the peer, sidecar and local video remained. No live provider, signing, release or handset measurement.
@@ -92,7 +98,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
-| E03 Manual correction | In progress: real exact-row reset confirmed. Manual write/refresh safeguards now in CI; explicit artwork/edition correction and compact search reveal remain. |
+| E03 Manual correction | In progress: reset and automatic write protection verified, including indexed reopen. Deliberate local artwork choice and compact search reveal in real Android CI; verify remaining correction journeys. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 

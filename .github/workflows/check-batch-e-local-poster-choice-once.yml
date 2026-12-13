@@ -1,14 +1,14 @@
-name: One-time Batch E manual lock persistence Android verification
+name: One-time Batch E local poster choice Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-manual-preservation-once.yml']
+    paths: ['.github/workflows/check-batch-e-local-poster-choice-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b2b717494ca5d8bd4ae4927ed8b81bfa0d5cbad5' && github.event.head_commit.message == 'Preserve locked matches against automatic replacement' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b898dc92b70259d53c2f5cf09e176dadd7bcbb16' && github.event.head_commit.message == 'Allow an explicit local poster choice for each title' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the existing Android library history and lock tests
+      - name: Queue the real read-only artwork and reset journeys
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.OfflineLibraryAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest'

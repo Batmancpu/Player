@@ -238,7 +238,7 @@ internal fun FeaturedPager(
             val listing = rememberStoreListing(tree, title)
             val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
             var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-            val artwork = rememberHeroArtwork(title, resolver, listing?.poster, logoReady)
+            val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)
             var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {

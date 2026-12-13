@@ -272,8 +272,13 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realDetailsManualResetCancelsThenClearsOnlyTheSelectedMatch() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualReset = true)
 
+    @Test(timeout = 120_000)
+    fun realPosterChoiceSurvivesLibraryRebuildAndCanReturnToAutomatic() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualPoster = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
+        manualPoster: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -289,10 +294,12 @@ class ResumeFrameDocumentsUiAndroidTest {
         val imageName = "Sunset Fixture 2024-poster.png"
         val landscapeName = "Sunset Fixture 2024.png"
         val unreadableName = "Sunset Fixture 2024-cover.png"
+        val alternateName = "Sunset Fixture 2024-thumbnail.png"
         val logoName = "Sunset Fixture 2024-clearlogo.png"
         val textlessName = "Sunset Fixture 2024-poster-textless.png"
         val capturePrefix = when {
             manualReset -> "e03-locked-title"
+            manualPoster -> "e03-auto-poster"
             independentLogo -> "e02-real-local-mark"
             else -> "d04-real-portrait"
         }
@@ -342,6 +349,21 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 putFixture(images, unreadableName, "image/png") { out ->
                     out.write("Synthetic invalid PNG candidate".toByteArray())
+                }
+            }
+            if (manualPoster) {
+                putFixture(images, alternateName, "image/png") { out ->
+                    val alternate = Bitmap.createBitmap(720, 1080, Bitmap.Config.ARGB_8888)
+                    try {
+                        Canvas(alternate).apply {
+                            drawColor(Color.rgb(133, 41, 184))
+                            drawRect(0f, 0f, 360f, 1080f,
+                                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25, 178, 98) })
+                        }
+                        check(alternate.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    } finally {
+                        alternate.recycle()
+                    }
                 }
             }
             if (independentLogo) {
@@ -452,10 +474,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                         DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
                     }, art.findSidecarArtworkChoices(discovered.single(), LocalArtworkRole.POSTER))
                 }
-                if (manualReset) {
+                if (manualReset || manualPoster) {
                     assertNull("The fixture must not replace another selected library", access.selected())
                     access.saveSelected(tree, folder)
                     selectedByTest = true
+                }
+                if (manualPoster) {
+                    val chosen = DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$alternateName")
+                    assertEquals(listOf(imageName, alternateName).map {
+                        DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
+                    }, localPosterOptions(art, discovered.single()))
+                    val unrelated = discovered.single().copy(key = "file:other-poster", title = "Different Movie", files = emptyList())
+                    assertFalse("A different title cannot pin this poster", setLocalPoster(app, tree, unrelated, chosen))
+                }
+                if (manualReset) {
                     val owned = discovered.single()
                     val publicId = "tt1234567"
                     saveListing(app, tree, owned, ListingMatch(publicId, owned.title, "2024", ""), requireCurrentSelection = true) { url ->
@@ -506,6 +538,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                     assertActualManualReset(tree, app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE), titles.single())
                     val retained = runBlocking { SafLocalMediaSource(app, expectedTree).scan() }
                     assertEquals(titles.single().files.single().documentId, retained.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+                } else if (manualPoster) {
+                    assertActualPortraitChoice(activity, tree, expectedTree, titles.single())
                 } else if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
@@ -517,6 +551,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     access.release(tree, read = true, write = false)
                 }
                 if (manualReset) app.deleteSharedPreferences(scopePreferences)
+                if (manualPoster) app.deleteSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree))
             } finally {
                 fixtures.asReversed().forEach { resolver.delete(it, null, null) }
                 check(folder.matches(Regex("brr-D04-[a-z0-9-]{12}")))
@@ -526,6 +561,62 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertActualPortraitChoice(
+        activity: PreviewTestActivity, tree: String, selected: Uri, title: LocalTitle,
+    ) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val app = instrument.targetContext
+        fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && matches(node)) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, matches) }?.let { return it }
+            return null
+        }
+        fun await(label: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                automation.rootInActiveWindow?.let { find(it, match) }?.let { return it }
+                SystemClock.sleep(120L)
+            }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-failed.png")
+            error("Missing visible poster action: $label")
+        }
+        fun click(label: String) {
+            val node = await(label) { it.text?.toString() == label || it.contentDescription?.toString() == label }
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
+        }
+        fun openChoices() {
+            click("More")
+            click("Choose local poster")
+        }
+        openChoices()
+        val second = await("decoded poster 2") { node ->
+            node.isEnabled && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == "Use poster 2" }
+        }
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-picker.png")
+        assertTrue(second.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-pinned-details", alternateColors = true)
+
+        val afterScan = runBlocking { LocalCatalogue.build(SafLocalMediaSource(app, selected).scan()) }
+        assertEquals(title.key, afterScan.single().key)
+        instrument.runOnMainSync {
+            activity.setContent {
+                androidx.compose.runtime.key("reopened-choice-fixture") {
+                    PlayerTheme { CinemaLibrary(tree, "Synthetic portrait fixture", afterScan, onPlay = {}) }
+                }
+            }
+        }
+        val home = assertHeroShowsOwnedPortrait("Title details", "e03-local-poster-rebuilt-home", alternateColors = true)
+        tap(home)
+        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-rebuilt-details", alternateColors = true)
+        openChoices()
+        click("Use automatic poster")
+        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-automatic")
+        val prefs = app.getSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree),
+            android.content.Context.MODE_PRIVATE)
+        assertFalse("Automatic poster action clears only the stored override", prefs.contains(title.key))
     }
 
     private fun assertActualManualReset(tree: String, prefs: android.content.SharedPreferences, title: LocalTitle) {
@@ -675,7 +766,9 @@ class ResumeFrameDocumentsUiAndroidTest {
     }
 
     /** Sample both halves of the settled real hero, below status chrome and above the title. */
-    private fun assertHeroShowsOwnedPortrait(label: String, capture: String, requireLogo: Boolean = false): AccessibilityNodeInfo {
+    private fun assertHeroShowsOwnedPortrait(
+        label: String, capture: String, requireLogo: Boolean = false, alternateColors: Boolean = false,
+    ): AccessibilityNodeInfo {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
         val deadline = SystemClock.uptimeMillis() + 9_000L
@@ -745,9 +838,11 @@ class ResumeFrameDocumentsUiAndroidTest {
                                 }
                                 observed += ", logo samples=$logoPixels"
                             }
-                            if (joinsPage && (!requireLogo || logoPixels >= 10) &&
-                                Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45
-                            ) {
+                            val correctColors = if (alternateColors) {
+                                Color.green(a) > Color.red(a) + 65 &&
+                                    Color.red(b) > Color.green(b) + 35 && Color.blue(b) > Color.green(b) + 65
+                            } else Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45
+                            if (joinsPage && (!requireLogo || logoPixels >= 10) && correctColors) {
                                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture.png")
                                 Log.i("CinemaUiTest", "$label read-only portrait $observed")
                                 return node

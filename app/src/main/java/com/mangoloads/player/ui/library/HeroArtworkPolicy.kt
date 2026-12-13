@@ -20,8 +20,12 @@ internal data class LocalHeroPosterCandidate(val uri: Uri, val width: Int, val h
 
 /** An explicit textless portrait can pair with a separate title mark; otherwise retain the established order. */
 internal fun orderHeroPosters(
-    local: List<LocalHeroPosterCandidate>, remotePoster: String?, preferTextless: Boolean,
+    local: List<LocalHeroPosterCandidate>, remotePoster: String?, preferTextless: Boolean, pinnedPoster: String? = null,
 ): List<Any> = buildList<Any> {
+    if (pinnedPoster != null) {
+        local.firstOrNull { !it.textless && isPortraitArtwork(it.width, it.height) &&
+            localPosterToken(it.uri) == pinnedPoster }?.let { add(it.uri) }
+    }
     if (preferTextless) {
         addAll(local.filter { it.textless && isPortraitArtwork(it.width, it.height) }.map { it.uri })
     }
