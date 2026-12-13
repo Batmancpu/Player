@@ -177,6 +177,61 @@ class PreviewUiAndroidTest {
             })
     }
 
+    @Test(timeout = 45_000)
+    fun productionRecentlyAddedUsesPrivateFirstIndexObservation() {
+        val activity = launch()
+        val treeId = "owned-recent-index-" + java.util.UUID.randomUUID().toString()
+        val tree = "content://$treeId/tree/library"
+        val current = DiscoveredLocalMedia("owned-new", "New Index Proof.mp4", LocalMediaKind.VIDEO, "root", 200, 100)
+        val old = DiscoveredLocalMedia("owned-old", "Old Index Proof.mp4", LocalMediaKind.VIDEO, "root", 301, 300)
+        val unknown = DiscoveredLocalMedia("owned-null", "Unknown Index Proof.mp4", LocalMediaKind.VIDEO, "root")
+        val hiddenHistoryOnly = DiscoveredLocalMedia("owned-absent", "Absent Index Proof.mp4", LocalMediaKind.VIDEO, "root", 500, 999)
+        val day = java.time.LocalDate.of(2026, 12, 13)
+        val dir = java.io.File(context.noBackupFilesDir, "index-observations-v1")
+        val priorFiles = dir.listFiles().orEmpty().toSet()
+        fun key(media: DiscoveredLocalMedia) = checkNotNull(com.mangoloads.player.ui.player.WatchEditionIdentity.fromVerifiedDocument(
+            tree, media.documentId, checkNotNull(media.sizeBytes), checkNotNull(media.modifiedAtEpochMs),
+        ))
+        fun label(node: AccessibilityNodeInfo) = node.text?.toString() ?: node.contentDescription?.toString()
+        val heading = context.getString(com.mangoloads.player.R.string.player_recently_added)
+        var ownedRecord: java.io.File? = null
+        try {
+            kotlinx.coroutines.runBlocking {
+                assertTrue(AndroidIndexObservationStore.recordCommittedScan(context, tree, listOf(key(old)), day.minusDays(40)) { true })
+                assertTrue(AndroidIndexObservationStore.recordCommittedScan(context, tree,
+                    listOf(key(old), key(current), key(hiddenHistoryOnly)), day) { true })
+            }
+            ownedRecord = (dir.listFiles().orEmpty().toSet() - priorFiles)
+                .single { it.name.matches(Regex("[a-f0-9]{64}\\.brx")) }
+            setProductionCinema(activity, treeId, listOf(current, old, unknown))
+            fun section() = find { node -> node.isVisibleToUser && label(node) == heading }
+            fun posterBelowSection(): AccessibilityNodeInfo? {
+                val shelf = section() ?: return null
+                val shelfBounds = android.graphics.Rect().also(shelf::getBoundsInScreen)
+                return find { node ->
+                    if (!node.isVisibleToUser || label(node)?.contains("New Index Proof") != true) false
+                    else {
+                        val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                        bounds.top >= shelfBounds.bottom && bounds.top - shelfBounds.bottom < 80
+                    }
+                }
+            }
+            repeat(5) {
+                if (posterBelowSection() == null) {
+                    swipeProductionHome(upward = true)
+                    SystemClock.sleep(360)
+                }
+            }
+            assertNotNull("Home should render the authenticated recently-added shelf", section())
+            assertNotNull("The recently indexed verified poster appears immediately under its shelf heading", posterBelowSection())
+            assertNull(find { it.isVisibleToUser && label(it)?.contains("Absent Index Proof") == true })
+            captureSyntheticScreenshot("e06-recently-added-home")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            ownedRecord?.delete()
+        }
+    }
+
     @Test(timeout = 20_000)
     fun liquidLensRefractsARecordedSiblingAndKeepsTheActionClickable() {
         val activity = launch()

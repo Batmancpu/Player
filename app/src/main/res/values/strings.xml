@@ -284,5 +284,6 @@
     <string name="player_decoder_recovery_save">Save recovery choice for %1$s</string>
     <string name="player_decoder_recovery_reset">Clear recovery choice for %1$s</string>
     <string name="player_decoder_recovery_save_failed">Could not save the decoder recovery choice.</string>
+    <string name="player_recently_added">Recently Added</string>
 </resources>
 

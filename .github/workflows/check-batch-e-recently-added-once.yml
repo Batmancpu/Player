@@ -1,14 +1,14 @@
-name: One-time Batch E accessible decoder recovery verification
+name: One-time Batch E Recently Added verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-decoder-radio-once.yml']
+    paths: ['.github/workflows/check-batch-e-recently-added-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8f3dba6c9fdc8fdf720477fd72081de8ee1f0414' && github.event.head_commit.message == 'Expose accessible radio choices for decoder recovery' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bdeb8902cbe4f5de437b0bf8a98c365176a3cf12' && github.event.head_commit.message == 'Show Recently Added from verified first-index dates' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify accessible recovery policy without restarting playback
+      - name: Verify Home Recently Added from authenticated index history
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#savedDecoderRecoveryDoesNotRestartHealthyPlayback'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionRecentlyAddedUsesPrivateFirstIndexObservation'

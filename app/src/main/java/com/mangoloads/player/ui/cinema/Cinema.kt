@@ -25,6 +25,8 @@ import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnect
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.data.backup.PortableManualMatch
+import com.mangoloads.player.ui.library.AndroidIndexObservationStore
+import com.mangoloads.player.ui.library.recentlyIndexedTitles
 import com.mangoloads.player.ui.library.resolveSavedManualMatch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -212,6 +214,26 @@ internal fun Cinema(
     LaunchedEffect(folder.tree, library.isMutating, library.isScanning, library.isRefreshing) {
         if (!library.isMutating && !library.isScanning && !library.isRefreshing) model.refreshHiddenTitles(folder.tree)
     }
+    val indexedAdditions by produceState<Pair<String, List<LocalTitle>>?>(null,
+        folder.tree, snapshot, library.committedScanRevision, library.isLoading, library.isRefreshing, library.isScanning) {
+        val activeTree = folder.tree
+        if (snapshot.tree != activeTree || library.tree != activeTree || snapshot.sourceMedia != library.media ||
+            library.isLoading || library.isScanning || library.isRefreshing
+        ) return@produceState
+        val loaded = try {
+            AndroidIndexObservationStore.load(context, activeTree)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            value = null
+            return@produceState
+        }
+        val additions = withContext(Dispatchers.Default) {
+            val work = currentCoroutineContext()
+            recentlyIndexedTitles(activeTree, snapshot.titles, loaded) { work.ensureActive() }
+        }
+        value = activeTree to additions
+    }
     CinemaLibrary(
         tree = folder.tree,
         folderName = folder.label,
@@ -220,6 +242,7 @@ internal fun Cinema(
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         loadResumeFrames = !playback.loading && playback.target == null,
+        recentlyAdded = indexedAdditions?.takeIf { it.first == folder.tree }?.second.orEmpty(),
         manageGeneratedCache = true,
         hidden = hidden.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
         hiddenLoading = hidden.tree != folder.tree || hidden.isLoading,
@@ -285,6 +308,7 @@ internal fun CinemaLibrary(
     loadResumeFrames: Boolean = false,
     manageGeneratedCache: Boolean = false,
     catalogueFetch: (String) -> org.json.JSONObject = ProductionFetch,
+    recentlyAdded: List<LocalTitle> = emptyList(),
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -696,6 +720,15 @@ internal fun CinemaLibrary(
                                                             }
                                                         }
                                                     }
+                                                }
+                                            }
+                                            val additions = if (recentlyAdded.isEmpty()) emptyList() else {
+                                                val visibleKeys = results.mapTo(HashSet()) { it.key }
+                                                recentlyAdded.filter { it.key in visibleKeys }
+                                            }
+                                            if (additions.isNotEmpty()) item(key = "home-recently-added") {
+                                                PosterShelf(stringResource(R.string.player_recently_added), "home-recently-added", tree, additions, resolver) {
+                                                    openTitle(it, "home-recently-added")
                                                 }
                                             }
                                             val movies = results.filterNot { it.isSeries }
