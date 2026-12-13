@@ -1,14 +1,14 @@
-name: One-time Batch E dated movie editions verification
+name: One-time Batch E separate episode copies verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-dated-movie-editions-once.yml']
+    paths: ['.github/workflows/check-batch-e-episode-copies-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e0d217168d018df90486de5464a5becc0d32e617' && github.event.head_commit.message == 'Verify the dated movie poster accessibility label' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '585a65d5bee0118f385be6ad8e454b540494cd12' && github.event.head_commit.message == 'Keep unconfirmed episode files separate and stop guessed next playback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify exact confirmed movie edition choice through Android SAF
+      - name: Verify separate episode-file actions in the actual series Details view
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedMovieCopiesShareOnePosterButPlayTheRememberedReadOnlyFile'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionSeriesKeepsBothUnconfirmedEpisodeFilesIndividuallyPlayable'

@@ -65,7 +65,7 @@ internal object LocalCatalogue {
         }
     }
 
-    /** Adjacent recognized episodes in the same locally parsed series; edges never wrap. */
+    /** Adjacent unambiguous episode slots, not another copy of the current episode. Edges never wrap. */
     fun episodeNeighbours(
         current: DiscoveredLocalMedia,
         library: List<DiscoveredLocalMedia>,
@@ -84,14 +84,24 @@ internal object LocalCatalogue {
                 episodes += media to episode
             }
         }
-        val ordered = episodes.sortedWith(compareBy<Pair<DiscoveredLocalMedia, ParsedMediaName.Episode>>(
-            { it.second.season }, { it.second.episode }, { it.first.displayName.lowercase() }, { it.first.documentId },
-        ))
-        val index = ordered.indexOfFirst { it.first.documentId == current.documentId }
+        if (episodes.none { it.first.documentId == current.documentId && it.second == currentEpisode }) {
+            return EpisodeNeighbours(null, null)
+        }
+        val years = episodes.mapNotNull { it.second.year }.toSet()
+        // If remakes are present, an undated file has no safe neighbouring series identity.
+        if (years.size > 1 && currentEpisode.year == null) return EpisodeNeighbours(null, null)
+        val sameSeries = if (years.size <= 1) episodes else episodes.filter { it.second.year == currentEpisode.year }
+        val slots = sameSeries
+            .groupBy { (_, episode) -> episode.season to episode.episode }
+            .toSortedMap(compareBy<Pair<Int, Int>>({ it.first }, { it.second }))
+            .entries.toList()
+        val slot = currentEpisode.season to currentEpisode.episode
+        val index = slots.indexOfFirst { it.key == slot }
         if (index < 0) return EpisodeNeighbours(null, null)
+        // Do not jump past an ambiguous episode or silently pick a different edition.
         return EpisodeNeighbours(
-            previousDocumentId = ordered.getOrNull(index - 1)?.first?.documentId,
-            nextDocumentId = ordered.getOrNull(index + 1)?.first?.documentId,
+            previousDocumentId = slots.getOrNull(index - 1)?.value?.singleOrNull()?.first?.documentId,
+            nextDocumentId = slots.getOrNull(index + 1)?.value?.singleOrNull()?.first?.documentId,
         )
     }
 

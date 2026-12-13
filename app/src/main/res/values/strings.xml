@@ -298,5 +298,6 @@
     <string name="player_local_video_raster_with_class">%1$s · %2$s</string>
     <string name="player_local_video_checking_raster">Checking resolution…</string>
     <string name="player_local_video_unknown_raster">Resolution unavailable</string>
+    <string name="player_ambiguous_local_episode">Episode %1$d · Unconfirmed local file</string>
 </resources>
 

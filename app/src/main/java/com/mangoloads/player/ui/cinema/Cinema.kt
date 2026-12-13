@@ -1374,7 +1374,7 @@ private fun TitlePage(
         title.files.mapNotNull { file ->
             val parsed = MediaNameParser.parse(file.displayName) as? ParsedMediaName.Episode ?: return@mapNotNull null
             (parsed.season to parsed.episode) to file
-        }.toMap()
+        }.groupBy({ it.first }, { it.second })
     }
     val onlineEpisodes = remember(listing) {
         listing?.episodes.orEmpty().associateBy { it.season to it.number }
@@ -1560,11 +1560,17 @@ private fun TitlePage(
                     onChange = { requestedSeason = it },
                 )
             }
-            val keys = (localEpisodes.keys + onlineEpisodes.keys).filter { it.first == season }.distinct().sortedBy { it.second }
-            items(keys, key = { "episode:${it.first}:${it.second}" }) { episodeKey ->
-                val local = localEpisodes[episodeKey]
-                val online = onlineEpisodes[episodeKey]
-                val titleText = online?.name?.takeIf(String::isNotBlank) ?: "Episode ${episodeKey.second}"
+            val rows = (localEpisodes.keys + onlineEpisodes.keys).filter { it.first == season }.distinct().sortedBy { it.second }
+                .flatMap { slot ->
+                    val copies = localEpisodes[slot].orEmpty()
+                    if (copies.isEmpty()) listOf(slot to null) else copies.map { slot to it }
+                }
+            items(rows, key = { (slot, local) -> "episode:${slot.first}:${slot.second}:${local?.let { "file:${it.documentId}" } ?: "listing"}" }) { (episodeKey, local) ->
+                val ambiguous = localEpisodes[episodeKey].orEmpty().size > 1
+                // Same filename coordinate is not proof they are different versions of the same episode.
+                val online = onlineEpisodes[episodeKey]?.takeUnless { ambiguous }
+                val titleText = if (ambiguous && local != null) local.displayName
+                    else online?.name?.takeIf(String::isNotBlank) ?: "Episode ${episodeKey.second}"
                 val onlineImage = online?.image?.takeIf(String::isNotBlank)
                 var onlineImageFailed by remember(tree, title.key, episodeKey, local, onlineImage) { mutableStateOf(false) }
                 val useLocalFrame = onlineImage == null || onlineImageFailed
@@ -1580,7 +1586,13 @@ private fun TitlePage(
                 var episodeCoordinates by remember(local?.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                 ListItem(
                     headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text("Episode ${episodeKey.second}" + if (local == null) " · Artwork and details only" else " · Play") },
+                    supportingContent = {
+                        Text(when {
+                            ambiguous -> stringResource(R.string.player_ambiguous_local_episode, episodeKey.second)
+                            local == null -> "Episode ${episodeKey.second} · Artwork and details only"
+                            else -> "Episode ${episodeKey.second} · Play"
+                        })
+                    },
                     leadingContent = {
                         AsyncImage(
                             image, null,

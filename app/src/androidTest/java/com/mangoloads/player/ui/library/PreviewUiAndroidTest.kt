@@ -3147,6 +3147,40 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 55_000)
+    fun productionSeriesKeepsBothUnconfirmedEpisodeFilesIndividuallyPlayable() {
+        val activity = launch()
+        val cutA = DiscoveredLocalMedia("episode-cut-a", "North.Star.S01E01.1080p.mkv", LocalMediaKind.VIDEO)
+        val cutB = DiscoveredLocalMedia("episode-cut-b", "North.Star.S01E01.720p.mkv", LocalMediaKind.VIDEO)
+        val next = DiscoveredLocalMedia("episode-next", "North.Star.S01E02.mp4", LocalMediaKind.VIDEO)
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            setProductionCinema(activity, "synthetic-episode-versions", listOf(cutA, cutB, next)) { played.set(it) }
+            clickDockTab(2)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(2) })
+            clickTitleCard("North Star")
+            text("Season 1 ▾")
+            val firstCopy = revealByScrolling(cutA.displayName)
+            assertTrue("Ambiguous local files are explicitly labelled", find {
+                it.isVisibleToUser && it.text?.toString() ==
+                    context.getString(com.mangoloads.player.R.string.player_ambiguous_local_episode, 1)
+            } != null)
+            click(firstCopy)
+            assertTrue("The first file gets its own playback action", awaitCondition(3_000) { played.get() == cutA })
+            val secondCopy = revealByScrolling(cutB.displayName)
+            captureSyntheticScreenshot("e07-episode-separate-copies")
+            click(secondCopy)
+            assertTrue("The second file gets a separate playback action", awaitCondition(3_000) { played.get() == cutB })
+            click(revealByScrolling("Episode 2 · Play"))
+            assertTrue("The next episode stays separately available", awaitCondition(3_000) { played.get() == next })
+        } catch (failure: Throwable) {
+            runCatching { captureSyntheticScreenshot("e07-episode-separate-failed", settleMs = 0) }
+            throw failure
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test(timeout = 25_000) fun legacyLocalLibraryFolderForgetCancellationDoesNotDelete() {
         val activity = launch()
         val files = listOf(DiscoveredLocalMedia("movie-A", "Aurora.2022.mp4", LocalMediaKind.VIDEO))

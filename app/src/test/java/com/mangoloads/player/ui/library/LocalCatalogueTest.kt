@@ -47,6 +47,32 @@ class LocalCatalogueTest {
         assertEquals(EpisodeNeighbours("e2", null), LocalCatalogue.episodeNeighbours(third, library))
     }
 
+    @Test fun episodesSkipNoSlotAndNeverNavigateToAnUnconfirmedCopy() {
+        val first = video("one", "The Show S01E01.mp4")
+        val twoA = video("two-cut-a", "The Show S01E02 720p.mkv")
+        val twoB = video("two-cut-b", "The Show S01E02 Extended 4K.mp4")
+        val third = video("three", "The Show S01E03.mp4")
+        val copies = listOf(third, twoA, twoB, first)
+
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(first, copies))
+        assertEquals(EpisodeNeighbours("one", "three"), LocalCatalogue.episodeNeighbours(twoA, copies))
+        assertEquals(EpisodeNeighbours("one", "three"), LocalCatalogue.episodeNeighbours(twoB, copies))
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(third, copies))
+    }
+
+    @Test fun episodeNeighboursNeverCrossKnownRemakesOrAssignAnUndatedEditionToEither() {
+        val first = video("old-one", "The Show 1989 S01E01.mp4")
+        val remake = video("new-two", "The Show 2024 S01E02.mp4")
+        val undated = video("unknown-three", "The Show S01E03.mp4")
+        val next = video("old-four", "The Show 1989 S01E04.mp4")
+        val shows = listOf(first, remake, next, undated)
+
+        assertEquals(EpisodeNeighbours(null, "old-four"), LocalCatalogue.episodeNeighbours(first, shows))
+        assertEquals(EpisodeNeighbours("old-one", null), LocalCatalogue.episodeNeighbours(next, shows))
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(remake, shows))
+        assertEquals(EpisodeNeighbours(null, null), LocalCatalogue.episodeNeighbours(undated, shows))
+    }
+
     @Test fun episodeNeighboursRequireCurrentVideoInSelectedSeries() {
         val episode = video("e1", "The.Show.S01E01.mkv")
         val duplicate = episode.copy(displayName = "the.show.s01e01.mp4")
