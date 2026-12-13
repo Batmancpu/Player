@@ -5,6 +5,7 @@ import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.ui.player.PlaybackFraming
 import com.mangoloads.player.ui.player.PlaybackTitleScope
+import com.mangoloads.player.ui.player.PreferredTrackLanguage
 import com.mangoloads.player.ui.player.StoredTrackType
 import com.mangoloads.player.ui.player.VerifiedTrackPreference
 import com.mangoloads.player.ui.player.WatchEditionIdentity
@@ -137,6 +138,35 @@ internal class PlayerUiSettingsStore(context: Context) {
     private fun trackPreferenceKey(edition: WatchEditionIdentity, type: StoredTrackType): String =
         "$EDITION_TRACK_PREFIX${type.name}:${edition.cacheBindingToken()}"
 
+    fun defaultAudioLanguage(): PreferredTrackLanguage? = readAudioLanguage(AUDIO_LANGUAGE_DEFAULT_KEY)
+
+    fun titleAudioLanguage(title: PlaybackTitleScope): PreferredTrackLanguage? =
+        readAudioLanguage(TITLE_AUDIO_LANGUAGE_PREFIX + title.key)
+
+    private fun readAudioLanguage(key: String): PreferredTrackLanguage? = try {
+        PreferredTrackLanguage.read(preferences.getString(key, null))
+    } catch (_: ClassCastException) {
+        null
+    }
+
+    suspend fun saveDefaultAudioLanguage(language: PreferredTrackLanguage?): Boolean =
+        saveAudioLanguage(AUDIO_LANGUAGE_DEFAULT_KEY, false, language)
+
+    suspend fun saveTitleAudioLanguage(title: PlaybackTitleScope, language: PreferredTrackLanguage?): Boolean =
+        saveAudioLanguage(TITLE_AUDIO_LANGUAGE_PREFIX + title.key, true, language)
+
+    private suspend fun saveAudioLanguage(key: String, scoped: Boolean, language: PreferredTrackLanguage?): Boolean =
+        withContext(Dispatchers.IO) {
+            scopedPreferenceWrites.withLock {
+                if (scoped && language != null && !preferences.contains(key) &&
+                    preferences.all.keys.count { it.startsWith(TITLE_AUDIO_LANGUAGE_PREFIX) } >= MAX_TITLE_SETTING_ENTRIES
+                ) return@withLock false
+                val editor = preferences.edit()
+                if (language == null) editor.remove(key) else editor.putString(key, language.tag)
+                editor.commit()
+            }
+        }
+
     fun defaultPlaybackFraming(): PlaybackFraming =
         readPlaybackFraming(FRAMING_DEFAULT_KEY) ?: PlaybackFraming.FIT
 
@@ -246,6 +276,8 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val FRAMING_DEFAULT_KEY = "playback_framing_default_v1"
         private const val EDITION_FRAMING_PREFIX = "edition_framing_v1:"
         private const val TITLE_FRAMING_PREFIX = "title_framing_v1:"
+        private const val AUDIO_LANGUAGE_DEFAULT_KEY = "audio_language_default_v1"
+        private const val TITLE_AUDIO_LANGUAGE_PREFIX = "title_audio_language_v1:"
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
         private val scopedPreferenceWrites = Mutex()

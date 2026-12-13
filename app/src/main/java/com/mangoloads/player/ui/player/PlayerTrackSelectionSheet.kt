@@ -106,7 +106,7 @@ internal fun PlayerTrackSelectionSheet(
                 .selectableGroup().padding(horizontal = if (inline) 8.dp else 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+            if (!inline) Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             TrackOptionRow(
                 label = stringResource(R.string.player_tracks_automatic),
                 selected = automaticSelected,

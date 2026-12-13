@@ -1,14 +1,14 @@
-name: One-time Batch E framing verification
+name: One-time Batch E audio language verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-framing-once.yml']
+    paths: ['.github/workflows/check-batch-e-audio-defaults-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6e2ae7bfb6dbe63cb4728903a11c6829b41f43af' && github.event.head_commit.message == 'Remember video framing only at an explicit scope' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '11c5fbba07a25f0335f30bdf85fe15be7599b998' && github.event.head_commit.message == 'Remember native audio language for an app or confirmed title' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify scoped video framing through the actual player
+      - name: Verify scoped native audio language through the actual player
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#verifiedFileFramingOverridesSeriesAndResetOnlyAffectsFuturePlays'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#audioLanguageDefaultsApplyToOtherEpisodesAndResetProspectively'

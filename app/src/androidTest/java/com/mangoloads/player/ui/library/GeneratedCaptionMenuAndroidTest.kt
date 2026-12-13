@@ -12,6 +12,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
 import com.mangoloads.player.ui.player.StoredTrackType
+import com.mangoloads.player.ui.player.PlaybackTitleScope
+import com.mangoloads.player.ui.player.PreferredTrackLanguage
+import com.mangoloads.player.ui.player.selectedAudioLanguage
 import com.mangoloads.player.ui.player.VerifiedTrackPreference
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
@@ -364,6 +367,116 @@ class GeneratedCaptionMenuAndroidTest {
             SyntheticSafProvider.playbackFile = null
             original.delete()
             reordered.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 100_000)
+    fun audioLanguageDefaultsApplyToOtherEpisodesAndResetProspectively() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val video = File(app.cacheDir, "owned-group-language-$nonce.mp4")
+        instrument.context.assets.open("synthetic-bilingual.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val tree = "owned-audio-series-$nonce"
+        val title = checkNotNull(PlaybackTitleScope.fromVerifiedMatch(tree, WatchPublicMatch(
+            checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", true, 1, 1)), WatchMatchEvidence.USER_CONFIRMED,
+        )))
+        val settings = PlayerUiSettingsStore(app)
+        val oldAppDefault = settings.defaultAudioLanguage()
+        val english = checkNotNull(PreferredTrackLanguage.read("en"))
+        val french = checkNotNull(PreferredTrackLanguage.read("fr"))
+        val frenchLabel = java.util.Locale.FRENCH.getDisplayLanguage(java.util.Locale.getDefault())
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+        fun mount(id: Long, scope: PlaybackTitleScope?) {
+            val file = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, "episode-$id", video.length(), video.lastModified()))
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget(tree, "episode-$id", "content://com.mangoloads.player.synthetic/video",
+                                    "Owned language proof $id", playWhenReady = false, sessionId = id,
+                                    preferenceEdition = file, preferenceTitle = scope),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            await("Owned language proof $id") { text(it) == "Owned language proof $id" }
+        }
+
+        fun assertNativeLanguage(expected: PreferredTrackLanguage) {
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            var actual: PreferredTrackLanguage? = null
+            do {
+                instrument.runOnMainSync {
+                    val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    val player = generateSequence(captions) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.player
+                    actual = player?.let(::selectedAudioLanguage)
+                }
+                if (expected == actual) return
+                SystemClock.sleep(50)
+            } while (SystemClock.uptimeMillis() < deadline)
+            assertEquals("Media3 selects the requested language", expected.tag, actual?.tag)
+        }
+
+        val audio = app.getString(com.mangoloads.player.R.string.player_audio_tracks)
+        val defaults = app.getString(com.mangoloads.player.R.string.player_audio_language_defaults)
+        val thisSeries = app.getString(com.mangoloads.player.R.string.player_speed_scope_series)
+        val save = app.getString(com.mangoloads.player.R.string.player_audio_language_save, frenchLabel, thisSeries)
+        val reset = app.getString(com.mangoloads.player.R.string.player_audio_language_reset, thisSeries)
+        val updated = app.getString(com.mangoloads.player.R.string.player_framing_saved)
+        fun openAudio() {
+            activate(await("Playback options") { it.contentDescription?.toString() == "Playback options" })
+            activate(await(audio) { text(it) == audio })
+        }
+        fun openDefaults() {
+            openAudio()
+            activate(await(defaults) { text(it) == defaults })
+        }
+        try {
+            assertTrue(runBlocking { settings.saveDefaultAudioLanguage(null) })
+            mount(1, title)
+            assertNativeLanguage(english)
+            openAudio()
+            activate(await("French audio option") { text(it)?.substringBefore(" · ") == frenchLabel })
+            assertNativeLanguage(french)
+            assertNull(settings.titleAudioLanguage(title))
+            openDefaults()
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertEquals(french, settings.titleAudioLanguage(title))
+            assertNull(settings.defaultAudioLanguage())
+            capture("e05-series-audio-language-saved.png")
+
+            mount(2, null)
+            assertNativeLanguage(english)
+            mount(3, title)
+            assertNativeLanguage(french)
+            openDefaults()
+            activate(await(reset) { text(it) == reset })
+            await(updated) { text(it) == updated }
+            assertNull(settings.titleAudioLanguage(title))
+            assertNativeLanguage(french)
+            capture("e05-series-audio-language-reset.png")
+            mount(4, title)
+            assertNativeLanguage(english)
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            runBlocking {
+                settings.saveTitleAudioLanguage(title, null)
+                settings.saveDefaultAudioLanguage(oldAppDefault)
+            }
+            SyntheticSafProvider.playbackFile = null
+            video.delete()
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 
 private fun StoredTrackType.nativeType(): Int = if (this == StoredTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
 
@@ -60,4 +61,14 @@ internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType,
             applyPlayerTrackSelection(player, native, group, index)
         }
     }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun selectedAudioLanguage(player: Player): PreferredTrackLanguage? {
+    val selected = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+        (0 until group.length).filter { group.isTrackSupported(it) && group.isTrackSelected(it) }.map { index ->
+            PreferredTrackLanguage.read(Util.normalizeLanguageCode(group.getTrackFormat(index).language))
+        }
+    }
+    return selected.distinct().singleOrNull()
 }

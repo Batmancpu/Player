@@ -260,5 +260,11 @@
     <string name="player_framing_reset">Reset framing for %1$s</string>
     <string name="player_framing_saved">Updated for future plays.</string>
     <string name="player_framing_failed">Could not save framing.</string>
+    <string name="player_audio_language_defaults">Audio language defaults</string>
+    <string name="player_audio_language_fallback">English if available</string>
+    <string name="player_audio_language_unavailable">The current audio track has no recognized language.</string>
+    <string name="player_audio_language_current">Current audio language: %1$s</string>
+    <string name="player_audio_language_save">Prefer %1$s for %2$s</string>
+    <string name="player_audio_language_reset">Clear audio language for %1$s</string>
 </resources>
 
