@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Exact manual edition choice passed Android 15; inspected both Details captures. Start E04 bounded local subtitle validation. No provider or release.
+
 - 2026-12-13: Seven Android SAF tests passed and six artwork/Details screenshots inspected. Verify explicit title/edition correction through the actual search UI, offline fixture only. No release.
 
 - 2026-12-13: Verified all 29 Android library regressions. Add only scoped local poster choice and a compact explicit search reveal; verify actual artwork. No release.

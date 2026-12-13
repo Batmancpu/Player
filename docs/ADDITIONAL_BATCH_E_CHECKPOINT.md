@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Close scoped manual correction and bound caption payloads
+
+Exact [ordinary CI 49084394237](https://github.com/Batmancpu/Player/actions/runs/49084394237) and [Android 15 run 49084749151](https://github.com/Batmancpu/Player/actions/runs/49084749151) passed at `7e68b841e1ea659e4aaeb57f06673dd05d8483cf`. Job 150987751567 ran one distinct, unskipped real read-only folder journey. Verified ZIP 16663803683 SHA-256 `2e3e584209865fb23df68e6871861ce26ed6124485721fcb86878c441ed0796d` and opened both captures. The compact chooser shows the 2024 restored and 1998 older editions with readable labels and years; the saved result shows the restored summary, lock and success message. The selected edition alone generated a details request, no preview wrote a match, and the resulting row has the chosen ID, release and manual lock. Only synthetic provider data was used. Together with reset, cache/reindex protection and local poster persistence receipts below, this closes scoped E03. E07 local multi-copy grouping, live provider and handset verification are not claimed.
+
+Start E04 with an in-memory Kotlin validator for bounded provider subtitle bytes. Standalone Kotlin 2.4.21/JUnit passed six owned cases covering SRT, VTT, ASS and SSA, BOM/encoding/newline normalization, content deduplication, complete single-volume ZIPs, rejection of unsupported names and records, and byte/entry/line limits. No extraction to disk; archive names are not paths. Existing embedded, adjacent and manually imported subtitles are unchanged. This validator is not yet wired into the app queue, persisted downloads or playback. No remote provider, credentials, permissions, network, signing or release changes. Next: exact ordinary CI, then conservative scoped English match/rank, queue and private storage; live credentials and access remain unverified.
+
 ## 2026-12-13 — Verify local poster persistence and exact manual edition choice
 
 Exact [ordinary CI 49083199095](https://github.com/Batmancpu/Player/actions/runs/49083199095) and [Android 15 run 49083601976](https://github.com/Batmancpu/Player/actions/runs/49083601976) passed at `067c006e9913a3a1332a8ad513639619a9c97f7a`. All seven distinct unskipped read-only journeys passed (job 150984143104, digest-verified ZIP 16663153867 SHA-256 `89751bd2ed41b4021ab2daa52df00703063d3e752d677d2f82d6ddb711bf3e17`). Opened the chooser, pinned Details, rebuilt Home and Details, automatic reset and manual-reset result captures. The chosen green/purple portrait is legible and remains after real SAF rescan and UI rebuild; Use automatic restores orange/blue. The compact Search section title now sits below the floating action row. No process-restart, handset, live service or release claim.
@@ -104,8 +110,8 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
-| E03 Manual correction | In progress: reset, refresh protection, local poster choice and compact search reveal verified. Exact real manual title/edition selection in final E03 Android verification. |
-| E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
+| E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
+| E04 Subtitle queue | In progress: bounded format/archive validator passed six standalone JVM tests; exact CI, matching, private storage, queue, playback and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.
