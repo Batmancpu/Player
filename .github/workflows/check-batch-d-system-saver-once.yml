@@ -1,14 +1,14 @@
-name: One-time Batch D landscape side slider verification
+name: One-time Batch D Android Battery Saver verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-slider-landscape-once.yml']
+    paths: ['.github/workflows/check-batch-d-system-saver-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '338eeee8c4d6a93acd98b37f3c2ee65114793aa4' && github.event.head_commit.message == 'Verify side sliders through landscape reversal and cancellation' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c986a2e7b3fa2e97c6a5bf0f1951c3b9501c8410' && github.event.head_commit.message == 'Use the lightweight renderer during Android Battery Saver' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#oppositeSideSlidersSurviveLandscapeReversalAndCancellation'
+            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride'

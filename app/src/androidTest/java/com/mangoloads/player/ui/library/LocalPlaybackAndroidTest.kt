@@ -1175,6 +1175,133 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 85_000)
+    fun actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride() {
+        val power = checkNotNull(context.getSystemService(android.os.PowerManager::class.java))
+        val savedMode = power.isPowerSaveMode
+        val fixture = File(context.cacheDir, "synthetic-power-saver.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use(input::copyTo) }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val preferences = context.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
+            android.content.Context.MODE_PRIVATE,
+        )
+        uiPreferencesSnapshot = SharedPreferencesSnapshot(preferences).also { it.clearForTest() }
+        val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val savedAppearance = store.appearance().copy(amoledBackgrounds = true, reduceBlur = false)
+        store.setAppearance(savedAppearance)
+        val expectedSettings = preferences.all.toMap()
+        val position = AtomicReference(0L)
+        val playing = AtomicReference(false)
+        var host: PreviewTestActivity? = null
+        var batteryWasSimulated = false
+
+        fun shell(command: String): String =
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .bufferedReader().use { it.readText() }
+
+        fun waitFor(label: String, condition: () -> Boolean) {
+            val end = SystemClock.uptimeMillis() + 9_000L
+            while (!condition() && SystemClock.uptimeMillis() < end) SystemClock.sleep(85)
+            assertTrue(label, condition())
+        }
+
+        fun setSystemMode(on: Boolean) {
+            val response = shell("cmd power set-mode " + (if (on) "1" else "0"))
+            waitFor("Android Battery Saver state must be $on (shell response=$response)") {
+                power.isPowerSaveMode == on
+            }
+        }
+
+        fun livePicture(view: android.view.View): LiveVideoGlassView? {
+            if (view is LiveVideoGlassView) return view
+            if (view is android.view.ViewGroup) for (i in 0 until view.childCount) {
+                livePicture(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+
+        try {
+            // This instrumentation runs on the hosted, isolated Android test device.
+            // Battery Saver cannot be held while charging, so remove only that simulated source.
+            shell("dumpsys battery unplug")
+            batteryWasSimulated = true
+            setSystemMode(false)
+            val activity = instrumentation.startActivitySync(
+                Intent(context, PreviewTestActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            ) as PreviewTestActivity
+            host = activity
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget(
+                                tree = "synthetic-saver-tree",
+                                documentId = "saver-fixture",
+                                uri = "content://com.mangoloads.player.synthetic/video",
+                                label = "Battery Saver transport fixture",
+                                positionMs = 2_000L,
+                            ),
+                            activity.lifecycle,
+                            onCheckpoint = { current, _, _ -> position.set(current) },
+                            onClose = {},
+                            isFullScreen = false,
+                            onToggleFullScreen = {},
+                            onIsPlayingChanged = { playing.set(it) },
+                        )
+                    }
+                }
+            }
+
+            fun route(): Pair<Boolean, Boolean> {
+                val result = AtomicReference(false to false)
+                instrumentation.runOnMainSync {
+                    val live = livePicture(activity.window.decorView)
+                    result.set((live != null) to (live?.videoFrameAvailable == true))
+                }
+                return result.get()
+            }
+
+            waitFor("The same normal SDR fixture uses the live path and draws a decoded frame") {
+                playing.get() && route().second
+            }
+            val before = position.get()
+            captureSyntheticScreenshot("player-saver-before")
+            setSystemMode(true)
+            waitFor("Real Android Battery Saver selects the direct video surface") { !route().first }
+            val afterDirect = position.get()
+            waitFor("Playback advances on the direct surface, without reopening the film") {
+                playing.get() && position.get() > maxOf(before, afterDirect)
+            }
+            assertEquals("Battery Saver must not persist an appearance override", expectedSettings, preferences.all)
+            captureSyntheticScreenshot("player-saver-active")
+            setSystemMode(false)
+            waitFor("Leaving Battery Saver restores the live path on the same active title") {
+                playing.get() && route().second
+            }
+            val afterRestore = position.get()
+            waitFor("Playback advances after restoring the preferred material") {
+                playing.get() && position.get() > afterRestore
+            }
+            assertEquals("Leaving Battery Saver keeps AMOLED and the saved appearance", savedAppearance.encode(),
+                store.appearance().encode())
+            assertEquals(expectedSettings, preferences.all)
+            captureSyntheticScreenshot("player-saver-restored")
+        } finally {
+            try {
+                host?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+                if (batteryWasSimulated) {
+                    try { setSystemMode(savedMode) } finally { shell("dumpsys battery reset") }
+                }
+            } finally {
+                SyntheticSafProvider.playbackFile = null
+                fixture.delete()
+            }
+        }
+    }
+
     @Test(timeout = 35_000)
     fun liveGlassPatchChangesWithTheDecodedFrame() {
         val fixture = File(context.cacheDir, "synthetic-glass-colors.mp4")

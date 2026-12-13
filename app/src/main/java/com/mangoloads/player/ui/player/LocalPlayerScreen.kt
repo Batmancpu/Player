@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import com.mangoloads.player.ui.glass.forSystemPowerSaver
+import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import androidx.compose.animation.slideInVertically
@@ -137,7 +139,9 @@ internal fun LocalPlayerScreen(
     val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
     val glassEnabled = confirmedGlass ?: initialGlass
     val playerBackdrop = remember { emptyBackdrop() }
-    val appearance = remember(context) { uiSettings.appearance() }
+    val savedAppearance = remember(context) { uiSettings.appearance() }
+    val saver = rememberSystemPowerSaver()
+    val appearance = remember(savedAppearance, saver) { savedAppearance.forSystemPowerSaver(saver) }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)

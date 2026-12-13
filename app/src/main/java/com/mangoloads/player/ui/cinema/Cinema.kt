@@ -17,6 +17,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clipToBounds
+import com.mangoloads.player.ui.glass.forSystemPowerSaver
+import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
@@ -372,7 +374,9 @@ internal fun CinemaLibrary(
         showFiles = false
         tab = destination
     }
-    val capture = glass && isGlassSupported() && !appearance.reduceBlur
+    val saver = rememberSystemPowerSaver()
+    val effectiveAppearance = remember(appearance, saver) { appearance.forSystemPowerSaver(saver) }
+    val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur
     val homeScroll = rememberLazyListState()
     val movieScroll = rememberLazyListState()
     val showScroll = rememberLazyListState()
@@ -440,9 +444,9 @@ internal fun CinemaLibrary(
         LocalAppBackdrop provides backdrop,
         LocalLiquidGlassEnabled provides glass,
         LocalReduceMotion provides reduceMotion,
-        LocalPlayerAppearance provides appearance,
+        LocalPlayerAppearance provides effectiveAppearance,
         LocalGlassIndicator provides appearance.indicator,
-        LocalReduceDynamicBlur provides appearance.reduceBlur,
+        LocalReduceDynamicBlur provides effectiveAppearance.reduceBlur,
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
             SharedTransitionLayout(Modifier.fillMaxSize()) {
