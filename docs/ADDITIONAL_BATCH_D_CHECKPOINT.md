@@ -1,3 +1,11 @@
+## 2026-12-13 — Verify side sliders through landscape reversal and cancellation
+
+[Exact ordinary 49050698731](https://github.com/Batmancpu/Player/actions/runs/49050698731) and [Android 15 49051117423](https://github.com/Batmancpu/Player/actions/runs/49051117423), job 150880431560, passed at `338eeee8`. Digest-verified artifact 16649403981 confirms 1/1 with matching native volume step 7 and accessible name, 46% reading, and range 0.4667 on the same Android node. The test exercised raw gestures, direct drag on both sliders, independent native readback, brightness through Android's range action, and a hardware media-volume key; neither direct slider touched the other setting.
+
+Opened all three portrait screenshots: the named controls are on their expected sides, labels and chrome are readable, and only the active slider is visible. The paused fixture captures have a black picture area; they do not establish refraction, contrast over moving video, or physical display timing.
+
+The next test uses a real landscape Activity, checks both ranges stay inside the viewport and off the timeline, drives overdrag/reversal/cancellation with injected touches, and checks that the opposite adjustment still works. It changes no production code. No D release.
+
 ## 2026-12-13 — Keep the playback slider name on its range node
 
 [Ordinary CI 49049682985](https://github.com/Batmancpu/Player/actions/runs/49049682985) passed at `277efb0`. [Android 15 run 49050009429](https://github.com/Batmancpu/Player/actions/runs/49050009429), job 150876840209, reached the live SDR path and found the left slider by its stable ID. Digest-verified artifact 16649585871 shows Android stream step 6, matching state “Volume 40%” and range 0.4, but the range node's accessible name was null. The observed portrait capture shows the left volume pill and percentage. The run stopped at this named-node assertion, before direct-touch, brightness and key checks.

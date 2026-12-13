@@ -1029,6 +1029,152 @@ class LocalPlaybackAndroidTest {
         }
     }
 
+    @Test(timeout = 65_000)
+    fun oppositeSideSlidersSurviveLandscapeReversalAndCancellation() {
+        val audio = checkNotNull(context.getSystemService(android.media.AudioManager::class.java))
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        val previous = audio.getStreamVolume(stream)
+        val min = audio.getStreamMinVolume(stream)
+        val max = audio.getStreamMaxVolume(stream)
+        assertTrue("The landscape fixture needs an adjustable emulator stream", !audio.isVolumeFixed && max - min >= 5)
+        val fixture = File(context.cacheDir, "synthetic-side-slider-landscape.mp4")
+        instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use(input::copyTo) }
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = fixture
+        val activity = instrumentation.startActivitySync(Intent(context, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        val previousOrientation = activity.requestedOrientation
+        val originalFlags = automation.serviceInfo.flags
+        val checkpoint = "Landscape side sliders"
+        val volumeLabel = context.getString(com.mangoloads.player.R.string.player_media_slider)
+        val brightnessLabel = context.getString(com.mangoloads.player.R.string.player_brightness_slider)
+        val surfaceLabel = context.getString(com.mangoloads.player.R.string.player_video_surface)
+        fun awaitChange(label: String, condition: () -> Boolean) {
+            val end = SystemClock.uptimeMillis() + 3_000
+            while (!condition() && SystemClock.uptimeMillis() < end) SystemClock.sleep(40)
+            assertTrue(label, condition())
+        }
+        fun inject(action: Int, down: Long, x: Float, y: Float) {
+            val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue("Landscape touch event was injected", automation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
+
+        try {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            audio.setStreamVolume(stream, min + 2, 0)
+            instrumentation.runOnMainSync {
+                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                activity.setContent {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget(
+                                tree = "synthetic-slider-tree",
+                                documentId = "slider-landscape",
+                                uri = "content://com.mangoloads.player.synthetic/video",
+                                label = checkpoint,
+                                playWhenReady = false,
+                            ),
+                            activity.lifecycle,
+                            onCheckpoint = { _, _, _ -> },
+                            onClose = {},
+                            isFullScreen = false,
+                            onToggleFullScreen = {},
+                        )
+                    }
+                }
+            }
+            assertTrue(awaitText(checkpoint, true))
+            assertFalse("Rotation keeps the owning playback Activity", activity.isDestroyed)
+            awaitChange("Artwork and controls are laid out in actual landscape") {
+                val root = automation.rootInActiveWindow ?: return@awaitChange false
+                val bounds = android.graphics.Rect().also(root::getBoundsInScreen)
+                bounds.width() > bounds.height()
+            }
+            val seek = awaitNode {
+                it.isVisibleToUser && it.contentDescription?.toString() ==
+                    context.getString(com.mangoloads.player.R.string.player_position)
+            }
+            val timeline = android.graphics.Rect().also(seek::getBoundsInScreen)
+            assertFalse("Landscape timeline has a visible target", timeline.isEmpty)
+            val surface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
+            val viewport = android.graphics.Rect().also(surface::getBoundsInScreen)
+            val volumeAction = surface.actionList.single { it.label?.toString() == volumeLabel }
+            assertTrue(surface.performAction(volumeAction.id))
+            val volume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
+            assertEquals(volumeLabel, volume.contentDescription?.toString())
+            val left = android.graphics.Rect().also(volume::getBoundsInScreen)
+            assertTrue("Left slider fits within the landscape viewport", viewport.contains(left))
+            assertTrue(left.centerX() < viewport.centerX())
+            assertFalse("Volume does not cover the timeline", android.graphics.Rect.intersects(timeline, left))
+            assertNotNull("Volume exposes a real accessibility range", volume.rangeInfo)
+            val originalBrightness = AtomicReference<Float>()
+            instrumentation.runOnMainSync { originalBrightness.set(activity.window.attributes.screenBrightness) }
+            captureSyntheticScreenshot("side-slider-landscape-volume")
+
+            val started = SystemClock.uptimeMillis()
+            val x = left.exactCenterX()
+            val middle = left.exactCenterY()
+            val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
+            assertTrue("Room remains for bounded overdrag", beyondBottom > left.bottom.toFloat())
+            inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
+            inject(android.view.MotionEvent.ACTION_MOVE, started, x, beyondBottom)
+            awaitChange("A bottom overdrag clamps the OS media index at its actual minimum") {
+                audio.getStreamVolume(stream) == min
+            }
+            inject(android.view.MotionEvent.ACTION_MOVE, started, x, middle)
+            awaitChange("Reversing the direct drag brings the OS media value back above minimum") {
+                audio.getStreamVolume(stream) > min
+            }
+            val adjustedVolume = audio.getStreamVolume(stream)
+            inject(android.view.MotionEvent.ACTION_CANCEL, started, x, middle)
+            instrumentation.runOnMainSync {
+                assertEquals("Landscape volume gesture never writes the window brightness",
+                    originalBrightness.get(), activity.window.attributes.screenBrightness)
+            }
+
+            val freshSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
+            val brightnessAction = freshSurface.actionList.single { it.label?.toString() == brightnessLabel }
+            assertTrue("After ACTION_CANCEL a different control can claim the input",
+                freshSurface.performAction(brightnessAction.id))
+            val brightness = awaitNode { it.viewIdResourceName == "player-side-slider-brightness" && it.isVisibleToUser }
+            assertEquals(brightnessLabel, brightness.contentDescription?.toString())
+            val right = android.graphics.Rect().also(brightness::getBoundsInScreen)
+            assertTrue("Right slider fits within the landscape viewport", viewport.contains(right))
+            assertTrue(right.centerX() > viewport.centerX())
+            assertFalse("Brightness does not cover the timeline", android.graphics.Rect.intersects(timeline, right))
+            assertNotNull("Brightness exposes a real accessibility range", brightness.rangeInfo)
+            assertFalse("The opposite-side controls have separate tap bounds", android.graphics.Rect.intersects(left, right))
+            val second = SystemClock.uptimeMillis()
+            inject(android.view.MotionEvent.ACTION_DOWN, second, right.exactCenterX(), right.exactCenterY())
+            inject(android.view.MotionEvent.ACTION_UP, second, right.exactCenterX(), right.exactCenterY())
+            instrumentation.runOnMainSync {
+                assertTrue("Direct right slider still applies real brightness after cancellation",
+                    activity.window.attributes.screenBrightness in .02f..1f)
+            }
+            assertEquals("Landscape brightness leaves the adjusted volume untouched", adjustedVolume, audio.getStreamVolume(stream))
+            captureSyntheticScreenshot("side-slider-landscape-brightness")
+        } catch (failure: AssertionError) {
+            captureSyntheticScreenshot("side-slider-landscape-failed")
+            throw failure
+        } finally {
+            automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
+            instrumentation.runOnMainSync {
+                activity.requestedOrientation = previousOrientation
+                activity.finish()
+            }
+            audio.setStreamVolume(stream, previous, 0)
+            SyntheticSafProvider.playbackFile = null
+            fixture.delete()
+        }
+    }
+
     @Test(timeout = 35_000)
     fun liveGlassPatchChangesWithTheDecodedFrame() {
         val fixture = File(context.cacheDir, "synthetic-glass-colors.mp4")
