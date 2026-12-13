@@ -1,14 +1,14 @@
-name: One-time Batch E configurable seek verification
+name: One-time Batch E private unsigned optimized verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-seek-intervals-once.yml']
+    paths: ['.github/workflows/check-batch-e-private-optimized-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '338df978bca5564b60c457982689366e5a69414b' && github.event.head_commit.message == 'Exercise both seek boundaries through native playback actions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '35a2282ca2ae39591f6093e2f37f0eb7ad07788e' && github.event.head_commit.message == 'Checkpoint Batch E with a private unsigned optimized build' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify native touch and accessible seek on the owned media fixture
+      - name: Verify optimized release candidate without publication
         shell: bash
         run: |
           set -euo pipefail
@@ -47,5 +47,5 @@ jobs:
             exit 0
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
-            -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#configuredDoubleTapAndAccessibilityUseTheSameExactSignedSeekSteps'
+            -f publish_release=false -f run_device_tests=false \
+            -f 'instrumentation_test='

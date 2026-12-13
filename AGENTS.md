@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified configured touch/accessibility seek and both native limits. Start exact private optimized E verification; no APK upload, signing or publication. E04 production subtitling remains gated.
+
 - 2026-12-13: Exact native seek failed only after the test reset the player at the terminal endpoint. Retest both bounds in one user-driven journey without the raw native seek. No APK.
 
 - 2026-12-13: Android verified owner-confirmed exact episode groups, chosen originals, separate resumes and unlink. Add independent touch/accessibility seek distances through Playback options. Exact native proof pending, no APK.
