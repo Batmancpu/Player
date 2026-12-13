@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Verified [Batch D v0.1.756](docs/ADDITIONAL_BATCH_D_CLOSEOUT.md) from the public ARM64 download and original certificate. E01 now rejects misidentified Cinemeta details before writes; exact CI and focused Android metadata validation next. No E release.
+
 - 2026-12-13: Private optimized Batch D CI 49065569461 verified the unsigned ARM64 APK without APK upload, signing or publication. Request the single permanent APK; public tag and signed APK verification pending.
 
 - 2026-12-13: Batch D integrated Android CI 49064084607 passed 141/141; actual Cast motion, decoded optics and Saver images inspected. [D closeout](docs/ADDITIONAL_BATCH_D_CLOSEOUT.md) recorded; private optimized ARM64 check next, no publication yet.

@@ -389,15 +389,17 @@ internal suspend fun resolveSavedManualMatch(
     val type = title.catalogueType()
     val id = suggestion.imdbId
     val row = fetch("$Cinemeta/meta/$type/$id.json").optJSONObject("meta") ?: return@withContext null
-    if (!matchesSavedPublicResponse(row, id, type)) return@withContext null
+    if (!matchesCataloguePublicResponse(row, id, type)) return@withContext null
     val name = row.optString("name").takeIf(String::isNotBlank) ?: return@withContext null
     val year = row.optString("released").ifBlank { row.optString("year") }.take(4)
     ListingMatch(id, name, year, artwork(row, "poster"))
 }
 
-private fun matchesSavedPublicResponse(row: JSONObject, id: String, type: String): Boolean {
-    val returnedIds = listOf("id", "imdb_id").mapNotNull { key -> row.optString(key).takeIf(String::isNotBlank) }
-    return returnedIds.isNotEmpty() && returnedIds.all { it == id } && row.optString("type") == type
+private fun matchesCataloguePublicResponse(row: JSONObject, id: String, type: String): Boolean {
+    // Cinemeta's standard Meta Object requires an id and type. A second identity
+    // is optional; if present it must corroborate, never replace, the requested ID.
+    return row.opt("id") == id && row.opt("type") == type &&
+        (!row.has("imdb_id") || row.isNull("imdb_id") || row.opt("imdb_id") == id)
 }
 
 internal suspend fun saveListing(
@@ -420,17 +422,14 @@ internal suspend fun saveListing(
     if (automatic && generatedCacheEpoch(prefs) !== epoch) return@withContext
     val watchEdition = if (!automatic || freshAutomaticMatch)
         verifiedMovieWatchEdition(context, tree, title) else null
-    val details = fetch("$Cinemeta/meta/${title.catalogueType()}/${match.id}.json").getJSONObject("meta")
-    val returnedId = details.optString("imdb_id").ifBlank { details.optString("id") }
-    if (returnedId.isNotBlank() && returnedId != match.id) throw org.json.JSONException("Catalogue identity changed")
-    if (requireCurrentSelection && !matchesSavedPublicResponse(details, match.id, title.catalogueType())) {
-        throw org.json.JSONException("Confirmed manual match no longer has the same public identity")
+    val type = title.catalogueType()
+    val details = fetch("$Cinemeta/meta/$type/${match.id}.json").getJSONObject("meta")
+    if (!matchesCataloguePublicResponse(details, match.id, type)) {
+        throw org.json.JSONException("Catalogue response does not confirm the requested public identity and type")
     }
     val genres = details.optJSONArray("genres")
     val videos = details.optJSONArray("videos")
-    val archiveSeries = title.isSeries && returnedId == match.id &&
-        details.optString("type").let { it.isEmpty() || it == "series" } &&
-        (!automatic || freshAutomaticMatch) && videos != null && videos.length() in 1..5_000
+    val archiveSeries = title.isSeries && (!automatic || freshAutomaticMatch) && videos != null && videos.length() in 1..5_000
     val providerYear = details.optString("released").ifBlank { details.optString("year") }
         .take(4).toIntOrNull()?.takeIf { it in 1888..2100 }
     val episodes = org.json.JSONArray()
@@ -479,7 +478,7 @@ internal suspend fun saveListing(
         result.put(ArchiveSeriesProof, true)
         providerYear?.let { result.put("watchSeriesYear", it) }
     }
-    if (watchEdition != null && returnedId == match.id &&
+    if (watchEdition != null &&
         watchEdition == verifiedMovieWatchEdition(context, tree, title)
     ) {
         result.put(ArchiveEditionBinding, watchEdition.cacheBindingToken())

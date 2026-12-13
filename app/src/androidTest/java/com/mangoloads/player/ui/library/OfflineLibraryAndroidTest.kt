@@ -223,7 +223,7 @@ class OfflineLibraryAndroidTest {
                 requests.add(url)
                 if (url.contains("/catalog/")) org.json.JSONObject(
                     """{"metas":[{"name":"North Star","releaseInfo":"1998","imdb_id":"tt1"},{"name":"North Star","releaseInfo":"2020","imdb_id":"tt2"}]}"""
-                ) else org.json.JSONObject("""{"meta":{"description":"A voyage","genres":["Drama"]}}""")
+                ) else org.json.JSONObject("""{"meta":{"id":"tt2","type":"movie","description":"A voyage","genres":["Drama"]}}""")
             })
             assertEquals(listOf(
                 "https://v3-cinemeta.strem.io/catalog/movie/top/search=North%20Star.json",
@@ -241,7 +241,7 @@ class OfflineLibraryAndroidTest {
             assertEquals("tt1", automaticMatch(title.copy(year = null), alternatives)?.id)
             saveListing(context, a.toString(), title, alternatives.last()) { url ->
                 assertTrue(url.endsWith("/tt1.json"))
-                org.json.JSONObject("""{"meta":{"description":"The 1998 listing"}}""")
+                org.json.JSONObject("""{"meta":{"id":"tt1","type":"movie","description":"The 1998 listing"}}""")
             }
             val sidecar = Uri.parse("content://synthetic/poster.jpg")
             val frame = Uri.parse("file:///synthetic/frame.jpg")
@@ -261,7 +261,7 @@ class OfflineLibraryAndroidTest {
             saveListing(context, tree, title, ListingMatch("tt2", "North Star", "2020", "")) {
                 assertTrue(it.endsWith("/meta/series/tt2.json"))
                 org.json.JSONObject(
-                    """{"meta":{"cast":["A. Actor"],"trailerStreams":[{"ytId":"xEQP4VVuyrY"}],"videos":[
+                    """{"meta":{"id":"tt2","type":"series","cast":["A. Actor"],"trailerStreams":[{"ytId":"xEQP4VVuyrY"}],"videos":[
                         {"season":1,"episode":2,"name":"Voyage","thumbnail":"https://episodes.metahub.space/tt2/1/2/w780.jpg"},
                         {"season":2,"number":1,"name":"Home","thumbnail":"https://invalid.example/unsafe.jpg"}
                     ]}}"""
@@ -278,6 +278,41 @@ class OfflineLibraryAndroidTest {
                     EpisodeListing(2, 1, "Home", "")),
                 saved.episodes,
             )
+        } finally {
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
+    @Test fun mismatchedCatalogueIdentityCannotReplaceGeneratedOrManualMetadata() = runBlocking {
+        val tree = "synthetic-catalogue-identity:" + java.util.UUID.randomUUID()
+        val title = LocalTitle("file:identity-fixture", "North Star", 2020, false, emptyList())
+        val match = ListingMatch("tt102", title.title, "2020", "")
+        val prefs = syntheticListingPreferences(tree)
+        fun response(meta: String) = org.json.JSONObject("""{"meta":$meta}""")
+        try {
+            for (existingManual in listOf(false, true)) {
+                clearSyntheticListingPreferences(tree)
+                saveListing(context, tree, title, match, automatic = !existingManual) {
+                    response("""{"id":"tt102","type":"movie","description":"Verified existing metadata"}""")
+                }
+                assertTrue(prefs.contains(title.key))
+                val before = prefs.all.toMap()
+                for (wrong in listOf(
+                    """{"type":"movie","description":"No public ID"}""",
+                    """{"id":"tt104","imdb_id":"tt102","type":"movie"}""",
+                    """{"id":"tt102","imdb_id":"tt104","type":"movie"}""",
+                    """{"id":"tt102","type":"series"}""",
+                    """{"id":"tt102"}""",
+                )) {
+                    for (automatic in listOf(false, true)) {
+                        assertTrue(runCatching {
+                            saveListing(context, tree, title, match, automatic = automatic,
+                                replacingCached = prefs.getString(title.key, null)) { response(wrong) }
+                        }.exceptionOrNull() is org.json.JSONException)
+                        assertEquals(before, prefs.all)
+                    }
+                }
+            }
         } finally {
             clearSyntheticListingPreferences(tree)
         }
@@ -320,7 +355,7 @@ class OfflineLibraryAndroidTest {
         val match = ListingMatch("tt101", title.title, "", "")
         val started = CompletableDeferred<Unit>()
         val release = java.util.concurrent.CountDownLatch(1)
-        val response = """{"meta":{"imdb_id":"tt101","description":"Synthetic result"}}"""
+        val response = """{"meta":{"id":"tt101","type":"movie","imdb_id":"tt101","description":"Synthetic result"}}"""
         val prefs = syntheticListingPreferences(tree)
         clearSyntheticListingPreferences(tree)
         val pending = async {
