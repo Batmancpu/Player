@@ -703,15 +703,37 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             tap(node)
         }
-        fun show(label: String, forward: Boolean = true): AccessibilityNodeInfo {
-            repeat(5) {
-                all(named(label)).firstOrNull()?.let { return it }
+        fun show(label: String, forward: Boolean = true, selector: (AccessibilityNodeInfo) -> Boolean = named(label)): AccessibilityNodeInfo {
+            fun scroll(down: Boolean) {
+                val root = checkNotNull(automation.rootInActiveWindow)
+                val viewport = android.graphics.Rect().also(root::getBoundsInScreen)
                 val pane = waitNode("Details list") { it.viewIdResourceName == "cinema-title-details" }
-                pane.performAction(if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                SystemClock.sleep(250)
+                assertTrue("The episode list intersects the app viewport", viewport.intersect(android.graphics.Rect().also(pane::getBoundsInScreen)))
+                val x = viewport.centerX()
+                val mid = viewport.centerY()
+                val delta = maxOf(28, viewport.height() / 14)
+                val start = if (down) mid + delta else mid - delta
+                val finish = if (down) mid - delta else mid + delta
+                shellOutput("input swipe $x $start $x $finish 480")
+                SystemClock.sleep(120)
             }
-            return waitNode(label, named(label))
+            // A one-page accessibility jump can skip the only Group button on a
+            // 320×640 viewport. Search through bounded real touch increments.
+            repeat(12) {
+                all(selector).firstOrNull()?.let { return it }
+                scroll(forward)
+            }
+            repeat(10) {
+                all(selector).firstOrNull()?.let { return it }
+                scroll(!forward)
+            }
+            return waitNode(label, selector)
         }
+        fun episodeAction(id: String, spoken: String): (AccessibilityNodeInfo) -> Boolean = {
+            it.viewIdResourceName == id && it.contentDescription?.toString()?.contains(spoken) == true
+        }
+        val groupAction = episodeAction("cinema-group-episode-versions", "Group episode versions")
+        val versionsAction = episodeAction("cinema-episode-versions", "Versions")
         fun picture(name: String) {
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/$name.png")
         }
@@ -728,7 +750,9 @@ class ResumeFrameDocumentsUiAndroidTest {
             activate(waitNode("fixture series poster") {
                 it.contentDescription?.toString()?.startsWith("Sunset Fixture, 2024, TV show") == true
             })
-            activate(show("Group episode versions"))
+            show(title.files.first().displayName)
+            picture("e07-confirm-episode-controls")
+            activate(show("Group episode versions", selector = groupAction))
             val unchecked = waitNode("initially unchecked original", named(firstName))
             assertFalse(generateSequence(unchecked) { it.parent }.take(4).any { it.isCheckable && it.isChecked })
             activate(unchecked)
@@ -744,13 +768,13 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertFalse("An unchecked copy remains separate", unknown in confirmed.activeCopies(slot))
             assertNull("Cannot select a file outside the owner-confirmed subset", store.choose(slot, confirmed, unknown) { true })
             // Versions belongs to the grouped row above the remaining independent file.
-            activate(show("Versions", forward = false))
+            activate(show("Versions", forward = false, selector = versionsAction))
             val candidate = waitNode("selected file version") { it.contentDescription?.toString()?.startsWith("$chosenName,") == true }
             activate(candidate)
             waitNode("closed version picker") { it.text?.toString() == proofLabel }
             val reloaded = LocalEpisodeEditionStore(app, t).load(listOf(slot)).getValue(slot.slotKey)
             assertEquals(chosen, reloaded.chosenFile(slot))
-            activate(show("Versions"))
+            activate(show("Versions", selector = versionsAction))
             waitNode("checked original after opening picker again") {
                 it.contentDescription?.toString()?.startsWith("$chosenName,") == true &&
                     (it.isChecked || it.isSelected || it.stateDescription?.toString() == app.getString(com.mangoloads.player.R.string.nav_item_selected))
@@ -766,7 +790,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             val wrongRevision = first.copy(modifiedAtEpochMs = checkNotNull(first.modifiedAtEpochMs) + 1L)
             val changed = checkNotNull(EpisodeEditionCandidates.forSlot(t, title.key, 1, 1, listOf(wrongRevision, chosen, unknown)))
             assertTrue("A replaced member invalidates the saved view", store.load(listOf(changed)).isEmpty())
-            activate(show("Versions"))
+            activate(show("Versions", selector = versionsAction))
             activate(waitNode("Separate versions", named("Separate versions")))
             show("Episode 1 · Unconfirmed local file")
             assertTrue(store.load(listOf(slot)).isEmpty())

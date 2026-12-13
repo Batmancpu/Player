@@ -1634,7 +1634,11 @@ private fun TitlePage(
                                     episodeVersionError = false
                                     episodeVersionSlot = episodeKey
                                 },
-                                modifier = Modifier.semantics { contentDescription = details },
+                                modifier = Modifier.semantics {
+                                    contentDescription = details
+                                    testTag = if (grouped) "cinema-episode-versions" else "cinema-group-episode-versions"
+                                    testTagsAsResourceId = true
+                                },
                             ) { Text(stringResource(if (grouped) R.string.player_local_versions else R.string.player_group_versions_short), maxLines = 1) }
                         }
                     } else null,
