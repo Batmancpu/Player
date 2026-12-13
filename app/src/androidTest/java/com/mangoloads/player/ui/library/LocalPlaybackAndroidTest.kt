@@ -1128,18 +1128,19 @@ class LocalPlaybackAndroidTest {
             val volumeBefore = mediaVolume.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
             var brightnessBefore = Float.NaN
             instrumentation.runOnMainSync { brightnessBefore = activity.window.attributes.screenBrightness }
-            injectVideoDoubleTap(right = true)
-            awaitPosition(29_000L)
+            // Exercise both clamps in one user-driven sequence. The duration boundary
+            // can enter Media3's terminal state, so leave it last instead of injecting
+            // a native seek during the transition to set up the lower-bound case.
             injectVideoDoubleTap(right = false)
-            awaitPosition(24_000L)
-            accessibleSeek("Seek back 5 seconds")
-            awaitPosition(19_000L)
-            accessibleSeek("Seek forward 20 seconds")
-            awaitPosition(duration)
-            instrumentation.runOnMainSync { native()?.seekTo(1_000L) }
-            awaitPosition(1_000L, tolerance = 500L)
+            awaitPosition(4_000L)
             injectVideoDoubleTap(right = false)
             awaitPosition(0L, tolerance = 500L)
+            injectVideoDoubleTap(right = true)
+            awaitPosition(20_000L)
+            accessibleSeek("Seek back 5 seconds")
+            awaitPosition(15_000L)
+            accessibleSeek("Seek forward 20 seconds")
+            awaitPosition(duration, tolerance = 500L)
             assertEquals("Seeking must not alter system media volume", volumeBefore,
                 mediaVolume.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
             instrumentation.runOnMainSync {

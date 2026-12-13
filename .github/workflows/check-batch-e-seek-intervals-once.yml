@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '75df18584b4b58d85dfbc4e17e21c307343a2845' && github.event.head_commit.message == 'Make playback double-tap seek intervals independently configurable' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '338df978bca5564b60c457982689366e5a69414b' && github.event.head_commit.message == 'Exercise both seek boundaries through native playback actions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
