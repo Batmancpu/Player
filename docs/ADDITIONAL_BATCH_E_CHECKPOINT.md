@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify generated captions render without replacing playback
+
+Exact [ordinary CI 49091034722](https://github.com/Batmancpu/Player/actions/runs/49091034722) and [Android 15 run 49091525800](https://github.com/Batmancpu/Player/actions/runs/49091525800) passed at `2f2ac032e9d4a5147dcf275b046fee6c040ffd7a`. Verified ZIP 16666957478 SHA-256 `2c14a2ec1959f07d1690fa5e7f87522ea32e475769217ff25713b3c5467b54dc` from job 151009149266 contains the single actual read-only selected-folder test without skips. Opened both captures: the 2024/1998 choices and years remain legible, and the selected details view shows the manual lock and success notice. The verified local edition keeps the same revision when the owner corrects the public ID and rejects refreshing state, an unmatched document and an unselected yet still granted tree. No live catalogue, playback-cue or physical handset claim from this gate.
+
+Map verified generated captions to the existing content-only media source and use stable IDs and English language metadata without default selection flags or changes to manual/adjacent inputs. The Android engine fixture will verify real existing sidecar text followed by two distinct SRT/VTT cues selected from the private store, stable track identity, explicit Off and no implicit media replacement or playhead reset. Exact ordinary and focused emulator checks pending. This is not app session wiring, provider transport, permission expansion or a release. The app still needs to pass current scoped options without delaying or forcibly replacing active playback.
+
 ## 2026-12-13 — Verify generated caption scope against the active local revision
 
 Exact [ordinary CI 49089857332](https://github.com/Batmancpu/Player/actions/runs/49089857332) and [Android 15 run 49090249250](https://github.com/Batmancpu/Player/actions/runs/49090249250) passed at `96dd60080712a3c58e13927d737a8a66ed135245`. Job 151005109245, digest-verified ZIP 16666333002 SHA-256 `bcc0bc36497b5032354c1cd3c59a42158c2bf3cc3eca619c28ff7f8e90b46762`, contains two distinct unskipped cases. Verified Android ContentDataSource read from the private non-exported provider, distinct first/alternate bytes, correct binding and rejection across revision or corrected ID, damaged bytes rejected, and previous ready marker intact after a failed replacement. No rendered playback, device-wide offline-mode test or handset claim.
@@ -145,7 +151,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: validation, ranking and rules pass exact CI; Android 15 verified private ledger and generated storage. Verifying current-selection proof; worker, playback and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: Android 15 verified private ledger, generated storage and current selected-edition proof. Rendering in verification; app wiring, worker and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.

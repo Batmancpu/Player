@@ -51,6 +51,8 @@ internal data class LocalPlaybackSubtitle(
     val displayName: String,
     val mimeType: String,
     val uri: String,
+    val stableTrackId: String? = null,
+    val language: String? = null,
 )
 internal data class LocalPlaybackState(
     val target: LocalPlaybackTarget? = null,
@@ -164,6 +166,8 @@ internal fun createLocalMediaItem(target: LocalPlaybackTarget): MediaItem =
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.uri))
                 .setMimeType(subtitle.mimeType)
                 .setLabel(subtitle.displayName)
+                .setId(subtitle.stableTrackId)
+                .setLanguage(subtitle.language)
                 .build()
         })
         .apply {
