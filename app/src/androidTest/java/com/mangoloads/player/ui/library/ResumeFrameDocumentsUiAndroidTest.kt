@@ -419,6 +419,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
             assertEquals(expectedTree, result.get())
 
+            val previewPlayed = AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>()
             val titles = runBlocking {
                 val access = AndroidFolderAccessStore(app)
                 access.takeRead(tree)
@@ -459,7 +460,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 activity.setContent {
                     PlayerTheme {
-                        CinemaLibrary(tree, "Synthetic portrait fixture", titles, onPlay = {})
+                        CinemaLibrary(tree, "Synthetic portrait fixture", titles, onPlay = {},
+                            onPlayFromControl = { media, artwork, _ -> previewPlayed.set(media to artwork) })
                     }
                 }
             }
@@ -469,6 +471,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
                 tap(home)
                 assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+                if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
             try {
@@ -485,6 +488,48 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertOwnedPreviewPlayAboveDock(
+        played: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>, expected: DiscoveredLocalMedia,
+    ) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && matches(node)) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, matches) }?.let { return it }
+            return null
+        }
+        val deadline = SystemClock.uptimeMillis() + 6_000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+                ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
+            val preview = root?.let { find(it) { node ->
+                node.viewIdResourceName?.endsWith("cinema-local-preview-play") == true && node.isClickable
+            } }
+            val dock = root?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
+            if (preview != null && dock != null) {
+                val previewBounds = Rect().also(preview::getBoundsInScreen)
+                val dockBounds = Rect().also(dock::getBoundsInScreen)
+                val headerY = previewBounds.top + minOf(24, (dockBounds.top - previewBounds.top) / 2)
+                assertTrue("The secondary action needs a visible region above the dock",
+                    dockBounds.top - previewBounds.top >= 30 && headerY in previewBounds.top until previewBounds.bottom)
+                assertTrue("Preview exposes a named accessibility action", preview.actionList.any { action ->
+                    action.id == AccessibilityNodeInfo.ACTION_CLICK && action.label?.toString() == "Play local video"
+                })
+                shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-compact-preview-play.png")
+                val x = previewBounds.left + previewBounds.width() * 7 / 8
+                shellOutput("input tap $x $headerY")
+                val playDeadline = SystemClock.uptimeMillis() + 3_000L
+                while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) SystemClock.sleep(100L)
+                assertEquals("The unobscured touch plays the selected local title", expected, played.get()?.first)
+                assertNotNull("Existing local still is supplied for playback transition", played.get()?.second)
+                return
+            }
+            SystemClock.sleep(120L)
+        }
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-compact-preview-play-failed.png")
+        error("Could not find the separate preview Play action and dock on compact Details")
     }
 
     private fun assertOwnedAlternateMoviePoster() {

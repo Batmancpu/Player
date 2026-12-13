@@ -1282,16 +1282,24 @@ private fun TitlePage(
         }
         item(key = "video-preview") {
             preview?.let { image ->
-                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Video preview", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    var coordinates by remember(playFile.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coordinates = it }
-                        .clip(RoundedCornerShape(16.dp)).background(Color.Black)
-                        .clickable(role = Role.Button, onClickLabel = "Play") { onPlayFromControl(playFile, image, coordinates.playbackOrigin()) }) {
-                        AsyncImage(image, "Frame from ${title.title}", Modifier.matchParentSize(), contentScale = ContentScale.Fit)
-                        Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .65f)), contentAlignment = Alignment.Center) {
-                            PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Color.White)
+                var coordinates by remember(playFile.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
+                Column(Modifier.padding(horizontal = 18.dp)
+                    .semantics { testTag = "cinema-local-preview-play"; testTagsAsResourceId = true }
+                    .clickable(role = Role.Button, onClickLabel = "Play local video") {
+                        onPlayFromControl(playFile, image, coordinates.playbackOrigin())
+                    }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Keep the play affordance above the image so the floating dock does not
+                    // cover it on compact screens. The preview still remains tappable.
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Video preview", Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge)
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
+                            PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Color.White, size = 15.dp)
                         }
+                    }
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coordinates = it }
+                        .clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
+                        AsyncImage(image, "Frame from ${title.title}", Modifier.matchParentSize(), contentScale = ContentScale.Fit)
                     }
                     Text("Still frame from your local video", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }

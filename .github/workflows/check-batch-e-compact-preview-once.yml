@@ -1,14 +1,14 @@
-name: One-time Batch E ranked local artwork Android verification
+name: One-time Batch E compact Details preview Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-ranked-local-art-once.yml']
+    paths: ['.github/workflows/check-batch-e-compact-preview-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '7adfb1876c507ae77f5d44aac354d4061ad54777' && github.event.head_commit.message == 'Try ranked read-only alternatives for catalogue artwork' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '992732da1676e118b3395b09d92b0b3f618e057b' && github.event.head_commit.message == 'Keep local preview Play above the dock' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue existing real read-only Android artwork tests
+      - name: Queue the existing compact Details visual test
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realReadOnlyPortraitRendersInHomeAndDetails'

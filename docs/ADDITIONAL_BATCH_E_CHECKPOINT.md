@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify alternate posters and keep compact preview Play clear
+
+Exact [ordinary CI 49078790299](https://github.com/Batmancpu/Player/actions/runs/49078790299) and [Android 15 run 49079185045](https://github.com/Batmancpu/Player/actions/runs/49079185045) passed at `992732da1676e118b3395b09d92b0b3f618e057b`. Five unique unskipped tests passed (job 150970249276, digest-verified artifact 16661269270, SHA-256 `fd1c7c12045f8f29ebd6085ff5bafdce4867d7ac1aae6ac115e92718b99838d1`). Opened the actual Movies capture: the correct portrait fills the card with legible labels after wrong-shape and unreadable same-title options were rejected. Existing exact episode, read-only playback, and with/without-logo journeys stayed green. Actual compact Details capture again showed the floating dock over the secondary preview glyph while the main Play remained clear.
+
+Place the secondary play glyph in the visible Video preview heading instead of the center of the preview artwork. The heading and still share one accessible action, and the still stays tappable. Pass the same exact local file, decoded still and image playback origin; leave the main Play, navigation dock, original media and visual settings untouched. Extend the existing read-only Android fixture to check the above-dock hit region, its accessibility label, and actual tap yielding the same local file and frame, with a screenshot for inspection. This targets the witnessed compact obstruction at rest, not a blanket claim about content scrolled beneath the dock. Focused Android verification pending. No release.
+
 ## 2026-12-13 — Verify remote episode identity and try ranked local artwork alternatives
 
 Exact [ordinary CI 49077779427](https://github.com/Batmancpu/Player/actions/runs/49077779427) and [Android 15 run 49078130729](https://github.com/Batmancpu/Player/actions/runs/49078130729) passed at `7adfb1876c507ae77f5d44aac354d4061ad54777`. Digest-verified artifact 16661227153, job 150966977831, SHA-256 `a5f53c9d901eb9b9a31c816a48d34b51d47db1bbfa702fd77cd9218de8f2dc2d`: all 27 unique tests passed, including matching thumbnail, missing/wrong/ambiguous identity rejection, and proven same-episode artwork retention without cross-episode or legacy reuse. No provider contacted, handset or release.
@@ -73,7 +79,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | Requirement | Continuation |
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
-| E02 Artwork roles | In progress: local episode fallback, verified remote episode proof, and independent logo/textless portrait passed. Ordered alternate roles and grid geometry now in CI. |
+| E02 Artwork roles | Artwork paths and ordered local alternates passed; real compact Details preview/Dock interaction in final E02 verification. |
 | E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
