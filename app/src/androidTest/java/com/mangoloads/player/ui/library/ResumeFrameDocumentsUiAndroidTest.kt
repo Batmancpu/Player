@@ -4,7 +4,10 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
@@ -252,6 +255,200 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = previousFlags }
             }
         }
+    }
+
+    @Test(timeout = 85_000)
+    fun realReadOnlyPortraitRendersInHomeAndDetails() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val app = instrument.targetContext
+        val resolver = app.contentResolver
+        val automation = instrument.uiAutomation
+        val folder = "brr-D04-" + UUID.randomUUID().toString().take(12)
+        val directory = "${Environment.DIRECTORY_DCIM}/$folder"
+        val rootId = "primary:$directory"
+        val authority = "com.android.externalstorage.documents"
+        val expectedTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
+        val tree = expectedTree.toString()
+        val fileName = "Sunset Fixture 2024.mp4"
+        val imageName = "Sunset Fixture 2024-poster.png"
+        val originalFlags = automation.serviceInfo.flags
+        val testPreferences = SharedPreferencesSnapshot(app.getSharedPreferences(
+            com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
+            android.content.Context.MODE_PRIVATE,
+        ))
+        val fixtures = mutableListOf<Uri>()
+        var persisted = false
+        var host: PreviewTestActivity? = null
+
+        fun putFixture(collection: Uri, name: String, mime: String, write: (java.io.OutputStream) -> Unit) {
+            val item = checkNotNull(resolver.insert(collection, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }))
+            fixtures += item
+            checkNotNull(resolver.openOutputStream(item)).use(write)
+            assertEquals(1, resolver.update(item, ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }, null, null))
+        }
+
+        try {
+            testPreferences.clearForTest()
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = originalFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
+                instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
+            }
+            putFixture(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), imageName, "image/png") { out ->
+                val poster = Bitmap.createBitmap(720, 1080, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(poster)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                    canvas.drawColor(Color.rgb(22, 43, 129))
+                    paint.color = Color.rgb(245, 96, 36)
+                    canvas.drawRect(0f, 0f, 360f, 1080f, paint)
+                    paint.color = Color.rgb(255, 202, 112)
+                    canvas.drawCircle(360f, 216f, 96f, paint)
+                    check(poster.compress(Bitmap.CompressFormat.PNG, 100, out))
+                } finally {
+                    poster.recycle()
+                }
+            }
+            val activity = instrument.startActivitySync(
+                Intent(app, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as PreviewTestActivity
+            host = activity
+            val result = AtomicReference<Uri?>()
+            val delivered = CountDownLatch(1)
+            instrument.runOnMainSync {
+                activity.setContent {
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+                        result.set(it)
+                        delivered.countDown()
+                    }
+                    LaunchedEffect(Unit) { picker.launch(DocumentsContract.buildDocumentUri(authority, rootId)) }
+                }
+            }
+            val breadcrumb = awaitPickerNode("exact synthetic portrait folder breadcrumb") {
+                it.text?.toString() == folder || it.contentDescription?.toString() == folder
+            }
+            automation.waitForIdle(750L, 5_000L)
+            val choose = awaitPickerNode("Use this exact folder") {
+                it.windowId == breadcrumb.windowId && it.isEnabled &&
+                    it.text?.toString()?.equals("Use this folder", ignoreCase = true) == true
+            }
+            tap(choose)
+            val confirm = awaitPickerNode("Allow this exact folder") {
+                it.windowId != choose.windowId && it.isEnabled && it.text?.toString() == "Allow"
+            }
+            automation.waitForIdle(350L, 5_000L)
+            tap(awaitPickerNode("settled Allow for portrait fixture") {
+                it.windowId == confirm.windowId && it.isEnabled && it.text?.toString() == "Allow"
+            })
+            assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
+            assertEquals(expectedTree, result.get())
+
+            val titles = runBlocking {
+                val access = AndroidFolderAccessStore(app)
+                access.takeRead(tree)
+                persisted = true
+                val grant = access.grants().single { it.tree == tree }
+                assertTrue(grant.read)
+                assertFalse(grant.write)
+                val scanned = SafLocalMediaSource(app, expectedTree).scan()
+                assertEquals("$rootId/$fileName", scanned.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+                val discovered = LocalCatalogue.build(scanned)
+                val candidates = checkNotNull(LocalArtworkResolver.create(app, tree))
+                    .findHeroPosterCandidates(discovered.single(), preferTextless = false)
+                val poster = candidates.single { it.uri == DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$imageName") }
+                assertEquals(720, poster.width)
+                assertEquals(1080, poster.height)
+                discovered
+            }
+            instrument.runOnMainSync {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+                activity.window.statusBarColor = Color.TRANSPARENT
+                activity.window.navigationBarColor = Color.TRANSPARENT
+                androidx.core.view.WindowInsetsControllerCompat(activity.window, activity.window.decorView).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+                activity.setContent {
+                    PlayerTheme {
+                        CinemaLibrary(tree, "Synthetic portrait fixture", titles, onPlay = {})
+                    }
+                }
+            }
+            val home = assertHeroShowsOwnedPortrait("Title details", "d04-real-portrait-home")
+            tap(home)
+            assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "d04-real-portrait-details")
+        } finally {
+            try {
+                host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
+                if (persisted) runBlocking {
+                    AndroidFolderAccessStore(app).release(tree, read = true, write = false)
+                }
+            } finally {
+                fixtures.asReversed().forEach { resolver.delete(it, null, null) }
+                check(folder.matches(Regex("brr-D04-[a-z0-9-]{12}")))
+                check(Environment.DIRECTORY_DCIM == "DCIM")
+                shellOutput("rmdir /sdcard/$directory")
+                testPreferences.restore()
+                automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
+            }
+        }
+    }
+
+    /** Sample both halves of the settled real hero, below status chrome and above the title. */
+    private fun assertHeroShowsOwnedPortrait(label: String, capture: String): AccessibilityNodeInfo {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val deadline = SystemClock.uptimeMillis() + 9_000L
+        fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && matches(node)) return node
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { find(it, matches) }?.let { return it }
+            }
+            return null
+        }
+        var observed = "no production artwork node"
+        shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+                ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
+            val node = root?.let { find(it) { entry -> entry.contentDescription?.toString() == label } }
+            val hasTitle = root?.let { find(it) { entry -> entry.text?.toString() == "Sunset Fixture" } } != null
+            val hasPlay = root?.let { find(it) { entry -> entry.text?.toString() == "Play" && entry.isEnabled } } != null
+            if (node != null && hasTitle && hasPlay) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (bounds.width() > 160 && bounds.height() > 200) {
+                    val frame = checkNotNull(automation.takeScreenshot())
+                    try {
+                        val y = bounds.top + bounds.height() / 3
+                        val aX = bounds.left + bounds.width() / 4
+                        val bX = bounds.right - bounds.width() / 4
+                        if (aX in 0 until frame.width && bX in 0 until frame.width && y in 0 until frame.height) {
+                            val a = frame.getPixel(aX, y)
+                            val b = frame.getPixel(bX, y)
+                            observed = "$bounds orange=${Integer.toHexString(a)} blue=${Integer.toHexString(b)}"
+                            if (Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45) {
+                                shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture.png")
+                                Log.i("CinemaUiTest", "$label read-only portrait $observed")
+                                return node
+                            }
+                        }
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+            }
+            SystemClock.sleep(125L)
+        }
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-failed.png")
+        error("$label did not render the synthetic portrait: $observed")
     }
 
     private fun shellOutput(command: String): String {

@@ -1,3 +1,9 @@
+## 2026-12-13 — Check real portrait art through the read-only library
+
+[Exact ordinary 49043612286](https://github.com/Batmancpu/Player/actions/runs/49043612286) and [Android 15 49044002507](https://github.com/Batmancpu/Player/actions/runs/49044002507), job 150857104282, passed on `8893876`. Digest-verified XML artifact 16646108264 confirms 1/1. Inspected both production Details captures: the Play action was visible in the same position across open/reopen, and the check exercised its playback callback twice. Also inspected both scan captures; the test observed moving spokes and unchanged rendered frames with reduced motion. These are not a recording or physical frame-timing proof.
+
+Add a D04 verification journey using a test-owned portrait and video in a unique DCIM subfolder. It requires the real Android picker and only a persisted read grant, verifies exact portrait dimensions and artwork URI, and runs Home and Details with no external fetch. It samples the opposing colors of the actual painted hero and captures both routes. It deletes only its own fixture and restores UI preferences. No product code, permissions or signing changes. Actual Android test result and captures are pending.
+
 ## 2026-12-13 — Keep playback actions steady while the title settles
 
 [Exact ordinary 49042115285](https://github.com/Batmancpu/Player/actions/runs/49042115285) and [Android 15 49042503304](https://github.com/Batmancpu/Player/actions/runs/49042503304), job 150852217783, passed on `6f1838c`. Digest-checked XML artifact 16645648454 confirms the independent-logo policy prefers the exact tagged portrait URI, rejects a tagged landscape, deduplicates art, and preserves the ordinary sequence without a title mark. This is Android ordering, not a rendered Home or Details verdict.

@@ -1,14 +1,14 @@
-name: One-time Batch D detail and scan motion verification
+name: One-time Batch D read-only portrait verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-detail-motion-once.yml']
+    paths: ['.github/workflows/check-batch-d-readonly-portrait-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6f1838cf089c57fce22a0af2c90ab80efcd64396' && github.event.head_commit.message == 'Keep detail playback actions visible during title motion' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '88938766c98923e56fd59fa4490cd8671a954206' && github.event.head_commit.message == 'Verify the real read-only portrait in Home and Details' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the detail and scan motion policy
+      - name: Verify the read-only portrait policy
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDetailsKeepsPlayInPlaceAndScanMotionCanStop'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realReadOnlyPortraitRendersInHomeAndDetails'
