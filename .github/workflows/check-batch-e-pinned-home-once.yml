@@ -1,14 +1,14 @@
-name: One-time Batch E watched navigation verification
+name: One-time Batch E pinned Home verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-watch-navigation-once.yml']
+    paths: ['.github/workflows/check-batch-e-pinned-home-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f4599dec9a909eff5a1d564e4d6b97a524afdded' && github.event.head_commit.message == 'Navigate the compact Home shelf without skipping its controls' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '542bd5e54fd096abdeedd52fcef9c3600f075255' && github.event.head_commit.message == 'Keep the pinned Home heading clear of scrolling hero text' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify exact accessible watch actions after bounded Home scrolling
+      - name: Verify watch actions and pinned Home header contrast on Android
         shell: bash
         run: |
           set -euo pipefail

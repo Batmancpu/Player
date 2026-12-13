@@ -868,7 +868,17 @@ internal fun CinemaLibrary(
             }
             if (tab == CinemaTab.HOME && title == null && !settings && !showFiles && titles.isNotEmpty()) {
                 CatalogueHeader("Home", profile, { settings = true }, Modifier.align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .08f), Color.Transparent))))
+                    .drawWithContent {
+                        // The separate pinned heading must occlude scrolling hero text, even
+                        // with glass/edge blur disabled. At rest, leave the hero top visible.
+                        val scrolled = if (browseScroll.firstVisibleItemIndex > 0) 1f else
+                            (browseScroll.firstVisibleItemScrollOffset / 48.dp.toPx()).coerceIn(0f, 1f)
+                        if (scrolled < 1f) drawRect(Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = .08f * (1f - scrolled)), Color.Transparent),
+                        ))
+                        if (scrolled > 0f) drawRect(pageInk.copy(alpha = scrolled))
+                        drawContent()
+                    })
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor

@@ -329,6 +329,26 @@ class PreviewUiAndroidTest {
             }
             assertTrue("The entire recent poster can scroll above the floating dock", recentPosterClearOfDock())
             captureSyntheticScreenshot("e06-recently-added-clear-of-dock")
+            val pinnedHome = awaitNode {
+                it.text?.toString() == "Home" && it.isVisibleToUser && Rect().also(it::getBoundsInScreen).top < 80
+            }
+            val header = Rect().also(pinnedHome::getBoundsInScreen)
+            val screen = activeScreenBounds()
+            val headerMiddle = Rect(screen.centerX() - 8, header.top, screen.centerX() + 8, header.bottom)
+            val frame = checkNotNull(automation.takeScreenshot())
+            try {
+                assertTrue("The synthetic header has a visible center sample", headerMiddle.intersect(Rect(0, 0, frame.width, frame.height)))
+                val competingWhitePixels = (headerMiddle.top until headerMiddle.bottom).sumOf { y ->
+                    (headerMiddle.left until headerMiddle.right).count { x ->
+                        val pixel = frame.getPixel(x, y)
+                        android.graphics.Color.red(pixel) > 145 && android.graphics.Color.green(pixel) > 145 &&
+                            android.graphics.Color.blue(pixel) > 145
+                    }
+                }
+                assertEquals("The scrolled hero title must not show through the pinned Home heading", 0, competingWhitePixels)
+            } finally {
+                frame.recycle()
+            }
 
             fun actualHomeTop(): Boolean = find {
                 it.viewIdResourceName == "cinema-catalogue-HOME" &&
