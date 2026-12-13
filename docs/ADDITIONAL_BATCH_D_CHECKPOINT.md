@@ -1,3 +1,9 @@
+## 2026-12-13 — Keep the playback slider name on its range node
+
+[Ordinary CI 49049682985](https://github.com/Batmancpu/Player/actions/runs/49049682985) passed at `277efb0`. [Android 15 run 49050009429](https://github.com/Batmancpu/Player/actions/runs/49050009429), job 150876840209, reached the live SDR path and found the left slider by its stable ID. Digest-verified artifact 16649585871 shows Android stream step 6, matching state “Volume 40%” and range 0.4, but the range node's accessible name was null. The observed portrait capture shows the left volume pill and percentage. The run stopped at this named-node assertion, before direct-touch, brightness and key checks.
+
+The [AndroidX accessibility bridge](https://android.googlesource.com/platform/frameworks/support/+/4d0b56080497b79e6ac3d1b3b87f1029edf9c3c7/compose/ui/ui/src/androidMain/kotlin/androidx/compose/ui/platform/AndroidComposeViewAccessibilityDelegateCompat.android.kt#754) puts a merged node's content description on a separate generated child when it has children. Keep the name, value and range on a single unmerged slider semantics node; the visual percent remains decorative. The same release assertions, gesture zones, native readback, picture quality and optical material are unchanged. No D release.
+
 ## 2026-12-13 — Make playback slider readback independently verifiable
 
 [Ordinary CI 49048250260](https://github.com/Batmancpu/Player/actions/runs/49048250260) and Android app/test compilation passed at `dea4ce9`. [Android 15 49048610567](https://github.com/Batmancpu/Player/actions/runs/49048610567), job 150872232534, reached the live SDR path and confirmed that a right swipe changed the native stream, then stopped because the test could not find a node matching both the expected name and reading. Digest-verified artifact 16648567503 had no slider capture. It does not establish why the lookup missed or whether either direct path worked.

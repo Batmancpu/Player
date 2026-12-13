@@ -1,14 +1,14 @@
-name: One-time Batch D side slider readback verification
+name: One-time Batch D named slider range verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-slider-readback-once.yml']
+    paths: ['.github/workflows/check-batch-d-slider-label-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'dea4ce9ad96e97c51ce2a6b81585e39b5c78cdd8' && github.event.head_commit.message == 'Expose stable identities and keep playback sliders briefly reachable' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '277efb0e3d63e374bb656c3fc8bdb3c849fb21d6' && github.event.head_commit.message == 'Keep the playback slider name on the adjustable Android node' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

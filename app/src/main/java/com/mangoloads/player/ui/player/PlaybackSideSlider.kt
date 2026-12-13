@@ -79,7 +79,9 @@ internal fun PlaybackSideSlider(
     val bottomInset = 28.dp
     Box(
         modifier.width(76.dp).height(height)
-            .semantics(mergeDescendants = true) {
+            // The drawn percent is decorative. Keep the label, value and range on this
+            // single adjustable Android node rather than a generated merged-label child.
+            .semantics {
                 testTagsAsResourceId = true
                 testTag = if (kind == PlaybackAdjustmentKind.MEDIA_VOLUME) "player-side-slider-volume"
                     else "player-side-slider-brightness"
