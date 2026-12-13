@@ -1255,22 +1255,49 @@ class LocalPlaybackAndroidTest {
                 }
             }
 
-            fun route(): Pair<Boolean, Boolean> {
-                val result = AtomicReference(false to false)
+            fun directPicture(view: android.view.View): Boolean {
+                if (view is androidx.media3.ui.PlayerView) {
+                    return (view.videoSurfaceView as? android.view.SurfaceView)?.holder?.surface?.isValid == true
+                }
+                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) {
+                    if (directPicture(view.getChildAt(i))) return true
+                }
+                return false
+            }
+
+            fun routeReady(liveExpected: Boolean): Boolean {
+                val result = AtomicReference(false)
                 instrumentation.runOnMainSync {
-                    val live = livePicture(activity.window.decorView)
-                    result.set((live != null) to (live?.videoFrameAvailable == true))
+                    val decor = activity.window.decorView
+                    val live = livePicture(decor)
+                    result.set(!activity.isDestroyed && activity.lifecycle.currentState.isAtLeast(
+                        androidx.lifecycle.Lifecycle.State.RESUMED,
+                    ) && if (liveExpected) live?.videoFrameAvailable == true else live == null && directPicture(decor))
                 }
                 return result.get()
             }
 
+            fun visibleFixturePicture(): Boolean {
+                val frame = automation.takeScreenshot() ?: return false
+                return try {
+                    // Sample the flat slate fixture away from controls, to reject a blank surface.
+                    val color = frame.getPixel(frame.width / 4, frame.height / 2)
+                    val red = android.graphics.Color.red(color)
+                    val green = android.graphics.Color.green(color)
+                    val blue = android.graphics.Color.blue(color)
+                    red in 32..68 && green in 48..84 && blue in 70..110
+                } finally { frame.recycle() }
+            }
+
             waitFor("The same normal SDR fixture uses the live path and draws a decoded frame") {
-                playing.get() && route().second
+                playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
             }
             val before = position.get()
             captureSyntheticScreenshot("player-saver-before")
             setSystemMode(true)
-            waitFor("Real Android Battery Saver selects the direct video surface") { !route().first }
+            waitFor("Real Battery Saver shows decoded video on a valid direct surface in the same resumed Activity") {
+                routeReady(liveExpected = false) && visibleFixturePicture()
+            }
             val afterDirect = position.get()
             waitFor("Playback advances on the direct surface, without reopening the film") {
                 playing.get() && position.get() > maxOf(before, afterDirect)
@@ -1279,7 +1306,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-saver-active")
             setSystemMode(false)
             waitFor("Leaving Battery Saver restores the live path on the same active title") {
-                playing.get() && route().second
+                playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
             }
             val afterRestore = position.get()
             waitFor("Playback advances after restoring the preferred material") {

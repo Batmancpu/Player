@@ -2,13 +2,13 @@ name: One-time Batch D Android Battery Saver verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-system-saver-once.yml']
+    paths: ['.github/workflows/check-batch-d-saver-theme-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c986a2e7b3fa2e97c6a5bf0f1951c3b9501c8410' && github.event.head_commit.message == 'Use the lightweight renderer during Android Battery Saver' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '29afe42bbb0339376ef144f3ecd69139d75e150f' && github.event.head_commit.message == 'Keep playback alive when Battery Saver changes the system theme' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the read-only portrait policy
+      - name: Queue exact Android Battery Saver continuity verification
         shell: bash
         run: |
           set -euo pipefail
