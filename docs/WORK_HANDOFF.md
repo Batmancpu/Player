@@ -1,3 +1,9 @@
+## 2026-12-13 — Persist private subtitle queue claims and cooldowns
+
+Exact [ordinary CI 49086517486](https://github.com/Batmancpu/Player/actions/runs/49086517486) passed at `fe41a9add6a2bf033d6b357dcd543e060ef16714`. Job 150993328248 ran the JVM suite, NextLib offline/plugin checks and Room v1–v7 schema verification. No emulator, signing or release was attempted for the pure queue rule checkpoint.
+
+Persist an opaque revision and exact-match binding, typed provider cooldowns and a single unique attempt identity in a bounded no-backup queue ledger. Queue records do not store title, provider URL/credential, media path, playback history or even an unmasked public identifier. Require fresh current local binding to restore work. Cancellation and correction invalidate stale results; process restart releases an interrupted claim with a conservative delay and keeps provider cooldowns. Android uses scoped AtomicFile writes, sync and readback; malformed committed bytes are not treated as an empty queue. Three standalone Kotlin/JUnit tests passed for bounded wire state, old-claim rejection, cancel and restart. Three new Android tests target real disk synchronization, recovery, incomplete first write and fail-closed corrupt state. Exact ordinary/focused CI pending. The store is a building block, not a background worker or live provider; the future process-wide transport lane must remain serial until cancelled network work closes. No media write, permissions, provider request, player change or APK.
+
 ## 2026-12-13 — Enforce serial subtitle queue eligibility and provider retry limits
 
 Exact [ordinary CI 49085995428](https://github.com/Batmancpu/Player/actions/runs/49085995428) passed at `5ca178569cca0c23f230ca9dfc8ce3c43a1b46e8` (JVM/offline/Room validation job 150991698355). No emulator, signing or release was run for the local ranking checkpoint.
