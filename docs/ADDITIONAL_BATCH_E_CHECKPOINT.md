@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Rank English subtitles for a verified public edition
+
+Exact [ordinary CI 49085507396](https://github.com/Batmancpu/Player/actions/runs/49085507396) passed at `a740287b7c86f673a2ab46b93e1c8a4417729775`. Job 150990151745 completed the JVM suite, release-checker regression fixtures, generated NextLib offline and plugin checks, and Room v1–v7 schema verification. Signing, publication and device jobs were not run at this source-only checkpoint.
+
+Add a pure local ranking policy. A search requires an already-verified public movie ID or a distinct series episode; a series alone, wrong episode, non-English candidate, path-like ID or incompatible known release/runtime is rejected. Exact release and close supported media runtime outrank popularity. Cap responses at 250 and return at most 12 fallback candidates, keyed by source and asset ID; this does not set a download budget. Three standalone JUnit cases passed against the existing public identity classes. No provider adapter is enabled; release agreement, runtime and rating provenance must be established in the future adapter, never inferred from caption length. This creates no network call, new permission, credential, storage, player change or APK. Next: exact ordinary CI, then durable queuing and revision-bound generated captions. The two final selections must be distinct by validated content, not only asset ID.
+
 ## 2026-12-13 — Close scoped manual correction and bound caption payloads
 
 Exact [ordinary CI 49084394237](https://github.com/Batmancpu/Player/actions/runs/49084394237) and [Android 15 run 49084749151](https://github.com/Batmancpu/Player/actions/runs/49084749151) passed at `7e68b841e1ea659e4aaeb57f06673dd05d8483cf`. Job 150987751567 ran one distinct, unskipped real read-only folder journey. Verified ZIP 16663803683 SHA-256 `2e3e584209865fb23df68e6871861ce26ed6124485721fcb86878c441ed0796d` and opened both captures. The compact chooser shows the 2024 restored and 1998 older editions with readable labels and years; the saved result shows the restored summary, lock and success message. The selected edition alone generated a details request, no preview wrote a match, and the resulting row has the chosen ID, release and manual lock. Only synthetic provider data was used. Together with reset, cache/reindex protection and local poster persistence receipts below, this closes scoped E03. E07 local multi-copy grouping, live provider and handset verification are not claimed.
@@ -111,7 +117,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: bounded format/archive validator passed six standalone JVM tests; exact CI, matching, private storage, queue, playback and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: bounded validation passed exact CI; conservative public identity and English ranking passed three standalone tests. Exact ranking CI, persistence, queue, playback and provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.
