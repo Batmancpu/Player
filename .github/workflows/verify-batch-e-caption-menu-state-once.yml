@@ -1,14 +1,14 @@
-name: One-time Batch E generated caption menu retest
+name: One-time Batch E caption menu state verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/recheck-batch-e-generated-menu-once.yml']
+    paths: ['.github/workflows/verify-batch-e-caption-menu-state-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6dbbfcd7019ff2f33559a7813a80ccbe5d37c45c' && github.event.head_commit.message == 'Correct the Compose host in generated caption verification' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3c75f3b46c28b439207b18e68bd8cbe1644eb60d' && github.event.head_commit.message == 'Verify accessible subtitle state and fix the empty hint' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

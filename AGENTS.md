@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Inspected actual Off-selected failure capture. Verify the accessible radio state and hide the conflicting empty hint when downloaded choices exist; exact Android rerun pending.
+
 - 2026-12-13: Fix the generated subtitle instrumentation fixture's Compose activity receiver; preserve all UI assertions and retry exact Android CI. No release.
 
 - 2026-12-13: Native Android verified local sidecar and generated cues and Off without unwarranted seek. Wire explicit generated subtitle choices in the existing menu; no provider or release.

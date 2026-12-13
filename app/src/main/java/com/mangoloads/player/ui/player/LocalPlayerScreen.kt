@@ -1080,6 +1080,7 @@ internal fun LocalPlayerScreen(
                                         availableTracks = player.currentTracks
                                     },
                                     inline = true,
+                                    hasAdditionalSubtitleChoices = attachedGenerated.isEmpty() && offeredGenerated.isNotEmpty(),
                                     subtitleActions = {
                                         if (attachedGenerated.isEmpty()) offeredGenerated.forEach { option ->
                                             DropdownMenuItem(text = { Text(option.displayName) }, enabled = !loadingGenerated,

@@ -75,6 +75,10 @@ class GeneratedCaptionMenuAndroidTest {
             val first = await(firstLabel) { text(it) == firstLabel }
             await(secondLabel) { text(it) == secondLabel }
             assertEquals("Opening the sheet reads options without attaching them", 1, requests.get())
+            assertTrue("Available downloads should not be followed by a no-tracks notice",
+                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(
+                    "No supported subtitle tracks detected in this video.",
+                ).orEmpty().none { it.isVisibleToUser })
             capture("e04-generated-menu-before-choice.png")
             activate(first)
             val started = SystemClock.uptimeMillis() + 4_000
@@ -83,14 +87,14 @@ class GeneratedCaptionMenuAndroidTest {
             activate(await("Subtitles off while verification is pending") { text(it) == "Subtitles off" })
             releaseFirstApply.complete(Unit)
             openSubtitles()
-            await("Off survives the stale generated result") { text(it) == "Subtitles off" && it.isSelected }
+            await("Off survives the stale generated result") { text(it) == "Subtitles off" && selected(it) }
             capture("e04-generated-menu-off-stale.png")
             activate(await("Generated English can be chosen anew") { text(it) == firstLabel })
             // The actual selection closes the menu and should not resume paused playback.
             await("Paused Play after attach") { text(it) == "Play" }
             openSubtitles()
             await("Active generated English") {
-                it.contentDescription?.toString()?.startsWith(firstLabel) == true && it.isSelected
+                it.contentDescription?.toString()?.startsWith(firstLabel) == true && selected(it)
             }
             assertEquals("Explicit apply rechecked the local binding; attached tracks need no extra lookup", 4, requests.get())
             val second = await("Selectable alternate") {
@@ -102,12 +106,12 @@ class GeneratedCaptionMenuAndroidTest {
             capture("e04-generated-menu-alternate-cue.png")
             openSubtitles()
             await("Active alternate") {
-                it.contentDescription?.toString()?.startsWith(secondLabel) == true && it.isSelected
+                it.contentDescription?.toString()?.startsWith(secondLabel) == true && selected(it)
             }
             capture("e04-generated-menu-alternate.png")
             activate(await("Subtitles off") { text(it) == "Subtitles off" })
             openSubtitles()
-            await("Subtitles off selected") { text(it) == "Subtitles off" && it.isSelected }
+            await("Subtitles off selected") { text(it) == "Subtitles off" && selected(it) }
             assertEquals(4, requests.get())
         } finally {
             releaseFirstApply.complete(Unit)
@@ -122,6 +126,12 @@ class GeneratedCaptionMenuAndroidTest {
         activate(await("Playback options") { it.contentDescription?.toString() == "Playback options" })
         activate(await("Subtitles") { it.text?.toString() == "Subtitles" })
     }
+
+    private fun selected(node: AccessibilityNodeInfo): Boolean =
+        node.isSelected || (node.isCheckable && node.isChecked) ||
+            node.stateDescription?.toString() == instrument.targetContext.getString(
+                com.mangoloads.player.R.string.nav_item_selected,
+            )
 
     private fun text(node: AccessibilityNodeInfo) =
         node.contentDescription?.toString()?.takeIf(String::isNotBlank) ?: node.text?.toString()
