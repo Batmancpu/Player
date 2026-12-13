@@ -16,3 +16,17 @@ internal fun captionViewportLayout(
     val remaining = ((original * viewportHeightPx - inset).coerceAtLeast(0f) / visibleHeight)
     return CaptionViewportLayout(inset, remaining)
 }
+
+/** Limit only the automatic lift for a typical two-line cue below the center transport. */
+internal fun limitCaptionLetterboxLift(
+    preferred: Float,
+    letterbox: Float,
+    viewportHeightPx: Int,
+    centerTransportBottomPx: Float,
+    textSizeFraction: Float,
+): Float {
+    if (viewportHeightPx <= 0 || letterbox <= 0f) return letterbox
+    // Two line heights plus font padding; fixed-size captions use the original viewport.
+    val automaticHeadroom = 1f - centerTransportBottomPx / viewportHeightPx - 3f * textSizeFraction - preferred
+    return letterbox.coerceAtMost(automaticHeadroom.coerceAtLeast(0f))
+}

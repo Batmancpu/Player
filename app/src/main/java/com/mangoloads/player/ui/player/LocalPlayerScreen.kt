@@ -120,6 +120,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 
 private const val BOTTOM_CHROME_EXIT_MS = 140
+private val CENTER_TRANSPORT_DIAMETER = 56.dp
 
 private data class GeneratedCaptionRollback(
     val positionMs: Long,
@@ -724,6 +725,12 @@ internal fun LocalPlayerScreen(
         if (!bottomChromeVisible && !reduceMotion) delay(BOTTOM_CHROME_EXIT_MS.toLong())
         retainingBottomChrome = bottomChromeVisible
     }
+    val captionCenterClearancePx = with(LocalDensity.current) {
+        val safe = WindowInsets.safeDrawing
+        // The play button is centered in the full player; the captions use its inset viewport.
+        (safe.getBottom(this) - safe.getTop(this)) / 2f +
+            (CENTER_TRANSPORT_DIAMETER / 2f + 8.dp).toPx()
+    }
     val captionChromeClearancePx = with(LocalDensity.current) {
         when {
             locked -> 62.dp.roundToPx()
@@ -824,7 +831,15 @@ internal fun LocalPlayerScreen(
                                     (width.toFloat() / height / (videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height))
                                         .coerceIn(0f, 1f)
                                 } else 1f
-                                val letterbox = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
+                                val fitLift = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
+                                val centerTransportVisible = bottomChromeVisible && !error &&
+                                    transportState.capabilities.customControls && transportState.capabilities.playPause
+                                val letterbox = if (centerTransportVisible && height > width) {
+                                    limitCaptionLetterboxLift(
+                                        captionBottomPadding, fitLift, captionViewportHeightPx,
+                                        captionViewportHeightPx / 2f + captionCenterClearancePx, captionTextSize,
+                                    )
+                                } else fitLift
                                 val viewport = captionViewportLayout(
                                     captionBottomPadding, letterbox, captionChromeClearancePx, captionViewportHeightPx,
                                 )
@@ -1501,7 +1516,7 @@ internal fun UniversalPlaybackPresentation(
                 IconButton(
                     onClick = { if (transport.toggle()) onInteraction() },
                     enabled = !ended || state.capabilities.seek,
-                    modifier = Modifier.size(56.dp).glassJelly()
+                    modifier = Modifier.size(CENTER_TRANSPORT_DIAMETER).glassJelly()
                         .videoControlGlass(controlPatches, CircleShape, tint = Color.White.copy(alpha = .24f), prominent = true)
                         .semantics { contentDescription = playLabel },
                 ) {

@@ -6,6 +6,8 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.media3.common.C
+import androidx.media3.ui.PlayerView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
@@ -253,6 +255,115 @@ class GeneratedCaptionMenuAndroidTest {
             SyntheticSafProvider.playbackFile = null
             SyntheticSafProvider.subtitleContents = null
             video.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 95_000)
+    fun rememberedAudioSelectsTheNativeLanguageAfterStreamReordering() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val original = File(app.cacheDir, "owned-audio-original-$nonce.mp4")
+        val reordered = File(app.cacheDir, "owned-audio-reordered-$nonce.mp4")
+        for ((asset, file) in listOf("synthetic-bilingual.mp4" to original, "synthetic-bilingual-reordered.mp4" to reordered)) {
+            instrument.context.assets.open(asset).use { input -> file.outputStream().use { input.copyTo(it) } }
+        }
+        // Inject one verified identity to isolate stream ordering from revision invalidation.
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-bilingual", nonce, original.length(), original.lastModified(),
+        ))
+        val store = PlayerUiSettingsStore(app)
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        fun mount(ticket: Long, video: File) {
+            SyntheticSafProvider.playbackFile = video
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(ticket) {
+                        PlayerTheme {
+                            LocalPlayerScreen(
+                                LocalPlaybackTarget("owned-bilingual", nonce, "content://com.mangoloads.player.synthetic/video",
+                                    "Owned bilingual fixture $ticket", playWhenReady = false, sessionId = ticket,
+                                    preferenceEdition = edition),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                isFullScreen = false, onToggleFullScreen = {},
+                            )
+                        }
+                    }
+                }
+            }
+            await("Bilingual fixture $ticket") { text(it) == "Owned bilingual fixture $ticket" }
+        }
+
+        val frenchCodes = setOf("fr", "fra", "fre")
+        val englishCodes = setOf("en", "eng")
+        val frenchLabels = frenchCodes.map {
+            java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.getDefault())
+        }.toSet()
+        fun frenchRow(mustBeSelected: Boolean = false) = await("French audio track") {
+            text(it)?.substringBefore(" · ")?.let(frenchLabels::contains) == true && (!mustBeSelected || selected(it))
+        }
+        fun assertOnlyFrenchAudioSelected() {
+            var selectedLanguages: List<String?> = emptyList()
+            val deadline = SystemClock.uptimeMillis() + 4_000L
+            do {
+                instrument.runOnMainSync {
+                    val captions = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    val player = generateSequence(captions) { it.parent as? android.view.View }
+                        .filterIsInstance<PlayerView>().firstOrNull()?.player
+                    val audio = player?.currentTracks?.groups.orEmpty().filter { it.type == C.TRACK_TYPE_AUDIO }
+                    val formats = audio.flatMap { group ->
+                        (0 until group.length).filter(group::isTrackSupported).map { group.getTrackFormat(it).language }
+                    }
+                    if (formats.size == 2 && formats.any { it?.let(frenchCodes::contains) == true } &&
+                        formats.any { it?.let(englishCodes::contains) == true }) {
+                        selectedLanguages = audio.flatMap { group ->
+                            (0 until group.length).filter(group::isTrackSelected).map { group.getTrackFormat(it).language }
+                        }
+                    }
+                }
+                if (selectedLanguages.size == 1 && selectedLanguages.single()?.let(frenchCodes::contains) == true) return
+                SystemClock.sleep(50)
+            } while (SystemClock.uptimeMillis() < deadline)
+            fail("Expected one supported French selection in Media3, got $selectedLanguages")
+        }
+
+        val audioLabel = app.getString(com.mangoloads.player.R.string.player_audio_tracks)
+        val save = app.getString(com.mangoloads.player.R.string.player_track_preference_save_file)
+        val reset = app.getString(com.mangoloads.player.R.string.player_track_preference_reset_file)
+        val updated = app.getString(com.mangoloads.player.R.string.player_track_preference_applies_next)
+        fun openAudio() {
+            activate(await("Playback options") { it.contentDescription?.toString() == "Playback options" })
+            activate(await(audioLabel) { text(it) == audioLabel })
+        }
+        try {
+            mount(1L, original)
+            openAudio()
+            activate(frenchRow())
+            assertOnlyFrenchAudioSelected()
+            openAudio()
+            frenchRow(mustBeSelected = true)
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertTrue(store.editionTrackPreference(edition, StoredTrackType.AUDIO) is VerifiedTrackPreference.Match)
+            assertNull(store.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+
+            mount(2L, reordered)
+            assertOnlyFrenchAudioSelected()
+            openAudio()
+            frenchRow(mustBeSelected = true)
+            capture("e05-audio-fingerprint-reordered.png")
+            activate(await(reset) { text(it) == reset })
+            await(updated) { text(it) == updated }
+            assertOnlyFrenchAudioSelected()
+            assertNull(store.editionTrackPreference(edition, StoredTrackType.AUDIO))
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            runBlocking { store.saveEditionTrackPreference(edition, StoredTrackType.AUDIO, null) }
+            SyntheticSafProvider.playbackFile = null
+            original.delete()
+            reordered.delete()
         }
     }
 
