@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Exact private unsigned optimized Batch E packaging passed; no APK transfer, signing or publication. Remove the spent guard. E04 provider/scheduling/default attachment still requires authorized scope; public D remains current.
+
 - 2026-12-13: Android verified configured touch/accessibility seek and both native limits. Start exact private optimized E verification; no APK upload, signing or publication. E04 production subtitling remains gated.
 
 - 2026-12-13: Exact native seek failed only after the test reset the player at the terminal endpoint. Retest both bounds in one user-driven journey without the raw native seek. No APK.
