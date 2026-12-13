@@ -4,6 +4,9 @@ import android.net.Uri
 
 internal fun isPortraitArtwork(width: Int, height: Int): Boolean = width > 0 && height > width
 
+internal fun isTitleLogoArtwork(width: Int, height: Int): Boolean =
+    width in 2..8192 && height in 1..4096 && width > height
+
 // Usable local portrait first, then approved remote poster, then other local candidates.
 internal fun heroPosterQuality(width: Int, height: Int): Int = when {
     !isPortraitArtwork(width, height) -> 0

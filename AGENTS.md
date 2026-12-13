@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Verified exact local episode art and playback in Android 15, opened the capture. Verify independent local mark and textless portrait next; no release.
+
 - 2026-12-13: Inspected the failed episode test capture: still on Home. Repair actual card navigation and rerun all existing episode assertions. No release.
 
 - 2026-12-13: Commons Android tests passed 4/4; record E01 provider boundaries. E02 starts with exact local episode fallback and owned Android render verification. No release.

@@ -17,7 +17,9 @@ class Batch7CatalogueContractTest(unittest.TestCase):
         p = (ROOT / "java/com/mangoloads/player/ui/cinema/CinemaPresentation.kt").read_text()
         self.assertIn("remember(title, logo)", p)
         self.assertIn("catalogueTitleMarkHeight(LocalDensity.current.fontScale)", p)
-        self.assertIn("onError = { loaded = false }", p)
+        self.assertIn("onError = { if (attempt == index) index++ }", p)
+        self.assertIn("if (!loaded) Text(title", p)
+        self.assertIn("isTitleLogoArtwork(decoded.width, decoded.height)", p)
 
     def test_grid_and_filter_empty_use_actual_results(self):
         c = (ROOT / "java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text()

@@ -1,14 +1,14 @@
-name: One-time Batch E episode row journey Android verification
+name: One-time Batch E local title mark Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-episode-still-journey-once.yml']
+    paths: ['.github/workflows/check-batch-e-local-title-mark-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2a5e2d5078fb6f8078eb9d0f014a98988ddc6f6a' && github.event.head_commit.message == 'Open the exact episode card in the Android artwork test' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '47320d3861581670a22aa3723631c5566800aaeb' && github.event.head_commit.message == 'Pair an exact local logo with textless portrait artwork' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue existing Android metadata tests
+      - name: Queue existing real read-only Android artwork tests
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest'

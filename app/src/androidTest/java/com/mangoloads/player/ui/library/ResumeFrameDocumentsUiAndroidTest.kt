@@ -258,7 +258,13 @@ class ResumeFrameDocumentsUiAndroidTest {
     }
 
     @Test(timeout = 85_000)
-    fun realReadOnlyPortraitRendersInHomeAndDetails() {
+    fun realReadOnlyPortraitRendersInHomeAndDetails() = assertReadOnlyHeroWithOptionalLogo(independentLogo = false)
+
+    @Test(timeout = 85_000)
+    fun realIndependentLocalLogoPairsWithExplicitTextlessPortrait() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = true)
+
+    private fun assertReadOnlyHeroWithOptionalLogo(independentLogo: Boolean) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
         val resolver = app.contentResolver
@@ -271,6 +277,9 @@ class ResumeFrameDocumentsUiAndroidTest {
         val tree = expectedTree.toString()
         val fileName = "Sunset Fixture 2024.mp4"
         val imageName = "Sunset Fixture 2024-poster.png"
+        val logoName = "Sunset Fixture 2024-clearlogo.png"
+        val textlessName = "Sunset Fixture 2024-poster-textless.png"
+        val capturePrefix = if (independentLogo) "e02-real-local-mark" else "d04-real-portrait"
         val originalFlags = automation.serviceInfo.flags
         val testPreferences = SharedPreferencesSnapshot(app.getSharedPreferences(
             com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
@@ -302,7 +311,36 @@ class ResumeFrameDocumentsUiAndroidTest {
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
             }
-            putFixture(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), imageName, "image/png") { out ->
+            val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            if (independentLogo) {
+                putFixture(images, imageName, "image/png") { out ->
+                    val plain = Bitmap.createBitmap(720, 1080, Bitmap.Config.ARGB_8888)
+                    try {
+                        plain.eraseColor(Color.rgb(18, 104, 89))
+                        check(plain.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    } finally {
+                        plain.recycle()
+                    }
+                }
+                putFixture(images, logoName, "image/png") { out ->
+                    val mark = Bitmap.createBitmap(640, 160, Bitmap.Config.ARGB_8888)
+                    try {
+                        Canvas(mark).apply {
+                            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(152, 241, 188) }
+                            drawRoundRect(14f, 20f, 626f, 140f, 26f, 26f, paint)
+                            paint.color = Color.rgb(17, 61, 50)
+                            paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            paint.textSize = 66f
+                            paint.textAlign = Paint.Align.CENTER
+                            drawText("SUNSET FIXTURE", 320f, 104f, paint)
+                        }
+                        check(mark.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    } finally {
+                        mark.recycle()
+                    }
+                }
+            }
+            putFixture(images, if (independentLogo) textlessName else imageName, "image/png") { out ->
                 val poster = Bitmap.createBitmap(720, 1080, Bitmap.Config.ARGB_8888)
                 try {
                     val canvas = Canvas(poster)
@@ -371,11 +409,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val scanned = SafLocalMediaSource(app, expectedTree).scan()
                 assertEquals("$rootId/$fileName", scanned.single { it.kind == LocalMediaKind.VIDEO }.documentId)
                 val discovered = LocalCatalogue.build(scanned)
-                val candidates = checkNotNull(LocalArtworkResolver.create(app, tree))
-                    .findHeroPosterCandidates(discovered.single(), preferTextless = false)
+                val art = checkNotNull(LocalArtworkResolver.create(app, tree))
+                val candidates = art.findHeroPosterCandidates(discovered.single(), preferTextless = false)
                 val poster = candidates.single { it.uri == DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$imageName") }
                 assertEquals(720, poster.width)
                 assertEquals(1080, poster.height)
+                if (independentLogo) {
+                    assertEquals(listOf(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$logoName")),
+                        art.findHeroLogos(discovered.single()))
+                    val tagged = art.findHeroPosterCandidates(discovered.single(), preferTextless = true).first()
+                    assertTrue(tagged.textless)
+                    assertEquals(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$textlessName"), tagged.uri)
+                    assertFalse(candidates.any { it.uri == tagged.uri })
+                }
                 discovered
             }
             instrument.runOnMainSync {
@@ -392,9 +438,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                     }
                 }
             }
-            val home = assertHeroShowsOwnedPortrait("Title details", "d04-real-portrait-home")
+            val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
             tap(home)
-            assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "d04-real-portrait-details")
+            assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
         } finally {
             try {
                 host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
@@ -413,7 +459,7 @@ class ResumeFrameDocumentsUiAndroidTest {
     }
 
     /** Sample both halves of the settled real hero, below status chrome and above the title. */
-    private fun assertHeroShowsOwnedPortrait(label: String, capture: String): AccessibilityNodeInfo {
+    private fun assertHeroShowsOwnedPortrait(label: String, capture: String, requireLogo: Boolean = false): AccessibilityNodeInfo {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
         val deadline = SystemClock.uptimeMillis() + 9_000L
@@ -429,8 +475,17 @@ class ResumeFrameDocumentsUiAndroidTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
                 ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
-            val node = root?.let { find(it) { entry -> entry.contentDescription?.toString() == label } }
-            val hasTitle = root?.let { find(it) { entry -> entry.text?.toString() == "Sunset Fixture" } } != null
+            val node = root?.let { find(it) { entry ->
+                val description = entry.contentDescription?.toString()
+                description == label || (requireLogo && label == "Title details" &&
+                    description?.startsWith("$label,") == true)
+            } }
+            val hasTitle = root?.let { find(it) { entry ->
+                if (requireLogo) entry.contentDescription?.toString()?.let { description ->
+                    description == "Sunset Fixture" ||
+                        (description.startsWith("Title details,") && description.endsWith("Sunset Fixture"))
+                } == true else entry.text?.toString() == "Sunset Fixture"
+            } } != null
             val hasPlay = root?.let { find(it) { entry -> entry.text?.toString() == "Play" && entry.isEnabled } } != null
             if (node != null && hasTitle && hasPlay) {
                 val bounds = Rect().also(node::getBoundsInScreen)
@@ -457,7 +512,26 @@ class ResumeFrameDocumentsUiAndroidTest {
                             val joinsPage = !home || canvasPixels.size == 6 && canvasPixels.all {
                                 it == Color.rgb(29, 29, 31)
                             }
-                            if (joinsPage && Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45) {
+                            // Confirm the independent foreground mark is actually drawn, not just exposed in semantics.
+                            // The owned textless pattern is orange/blue and contains no mint-green pixels.
+                            var logoPixels = 0
+                            if (requireLogo) {
+                                val top = (bounds.top + bounds.height() / 2).coerceAtLeast(0)
+                                val bottom = bounds.bottom.coerceAtMost(frame.height)
+                                val left = bounds.left.coerceAtLeast(0)
+                                val right = bounds.right.coerceAtMost(frame.width)
+                                for (yLogo in top until bottom step 4) for (xLogo in left until right step 4) {
+                                    val pixel = frame.getPixel(xLogo, yLogo)
+                                    if (Color.red(pixel) > 80 && Color.green(pixel) > 120 &&
+                                        Color.green(pixel) > Color.red(pixel) + 25 &&
+                                        Color.green(pixel) > Color.blue(pixel) + 16
+                                    ) logoPixels++
+                                }
+                                observed += ", logo samples=$logoPixels"
+                            }
+                            if (joinsPage && (!requireLogo || logoPixels >= 10) &&
+                                Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45
+                            ) {
                                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture.png")
                                 Log.i("CinemaUiTest", "$label read-only portrait $observed")
                                 return node

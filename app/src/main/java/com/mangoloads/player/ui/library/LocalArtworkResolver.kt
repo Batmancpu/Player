@@ -32,13 +32,14 @@ internal data class LocalArtworkCandidate(
     val modifiedAtEpochMs: Long? = null,
 )
 
-internal enum class LocalArtworkRole { POSTER, BACKDROP }
+internal enum class LocalArtworkRole { POSTER, BACKDROP, LOGO }
 
 /** Filename-only association. No media bytes, network lookup or fuzzy remote match. */
 internal object LocalArtworkMatcher {
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp")
     private val posterSuffixes = listOf("poster", "cover", "thumb", "thumbnail")
     private val backdropSuffixes = listOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
+    private val explicitLogoTag = Regex("""^(.+?)[ ._-]+(?:clear[ ._-]*logo|logo)$""", RegexOption.IGNORE_CASE)
     private val genericNames = setOf("poster", "cover", "folder", "movie", "series", "season")
     private val genericBackdropNames = setOf("backdrop", "background", "fanart", "banner", "wide", "landscape")
     private val nonNameCharacters = Regex("[^\\p{L}\\p{N}]")
@@ -82,17 +83,29 @@ internal object LocalArtworkMatcher {
         val roleSuffixes = when (role) {
             LocalArtworkRole.POSTER -> posterSuffixes
             LocalArtworkRole.BACKDROP -> backdropSuffixes
+            LocalArtworkRole.LOGO -> emptyList()
         }
         val roleGenericNames = when (role) {
             LocalArtworkRole.POSTER -> genericNames
             LocalArtworkRole.BACKDROP -> genericBackdropNames
+            LocalArtworkRole.LOGO -> emptySet()
         }
         return siblings.asSequence()
             .filter(::isImage)
             .mapNotNull { image ->
                 val imageStem = normalized(image.displayName)
                 val stripped = roleSuffixes.firstOrNull(imageStem::endsWith)?.let(imageStem::removeSuffix)
-                val score = if (role == LocalArtworkRole.BACKDROP) {
+                val score = if (role == LocalArtworkRole.LOGO) {
+                    // Require a distinct owner label and an exact title, never a generic image or episode name for a show.
+                    val stem = explicitLogoTag.matchEntire(image.displayName.substringBeforeLast('.', image.displayName))
+                        ?.groupValues?.get(1)?.let(::normalizedStem)
+                    when {
+                        stem == titleStem -> 500
+                        !title.isSeries && stem == videoStem -> 450
+                        title.isSeries && stem == normalizedStem(title.title) -> 400
+                        else -> return@mapNotNull null
+                    }
+                } else if (role == LocalArtworkRole.BACKDROP) {
                     when {
                         stripped == videoStem -> 500
                         stripped == titleStem -> 400
@@ -215,8 +228,18 @@ internal class LocalArtworkResolver private constructor(
         find(title, role, allowFrame = false)
 
     // Bounded header-only probes for visible heroes; check orientation again on decode.
-    suspend fun findHeroPosterCandidates(
-        title: LocalTitle, preferTextless: Boolean,
+    suspend fun findHeroPosterCandidates(title: LocalTitle, preferTextless: Boolean): List<LocalHeroPosterCandidate> =
+        findSizedHeroSidecars(title, LocalArtworkRole.POSTER, preferTextless)
+            .sortedWith(compareByDescending<LocalHeroPosterCandidate> { it.textless && isPortraitArtwork(it.width, it.height) }
+                .thenByDescending { heroPosterQuality(it.width, it.height) }
+                .thenByDescending { minOf(it.width, it.height) })
+
+    suspend fun findHeroLogos(title: LocalTitle): List<Uri> =
+        findSizedHeroSidecars(title, LocalArtworkRole.LOGO, preferTextless = false)
+            .filter { isTitleLogoArtwork(it.width, it.height) }.map { it.uri }
+
+    private suspend fun findSizedHeroSidecars(
+        title: LocalTitle, role: LocalArtworkRole, preferTextless: Boolean,
     ): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return@withContext emptyList()
@@ -238,7 +261,7 @@ internal class LocalArtworkResolver private constructor(
             } catch (_: Exception) {
                 continue
             }
-            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, preferTextlessHero = preferTextless)) {
+            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, role, preferTextlessHero = preferTextless)) {
                 currentCoroutineContext().ensureActive()
                 if (checked.size >= MAX_HERO_POSTER_PROBES) break
                 if (!checked.add(candidate.documentId)) continue
@@ -256,9 +279,7 @@ internal class LocalArtworkResolver private constructor(
                 }
             }
         }
-        found.sortedWith(compareByDescending<LocalHeroPosterCandidate> { it.textless && isPortraitArtwork(it.width, it.height) }
-            .thenByDescending { heroPosterQuality(it.width, it.height) }
-            .thenByDescending { minOf(it.width, it.height) })
+        found
     }
 
     private suspend fun find(

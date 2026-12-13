@@ -236,7 +236,9 @@ internal fun FeaturedPager(
         HorizontalPager(state = state, key = { titles[it].key }) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
-            val artwork = rememberHeroArtwork(tree, title, resolver)
+            val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+            var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
+            val artwork = rememberHeroArtwork(title, resolver, listing?.poster, logoReady)
             var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
@@ -250,7 +252,7 @@ internal fun FeaturedPager(
                         .graphicsLayer { translationY = pull() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    CinemaTitleMark(title.title, listing?.logo)
+                    CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
                     val media = resume[title.key] ?: title.files.firstOrNull()
@@ -291,16 +293,30 @@ internal fun FeaturedPager(
 }
 
 @Composable
-internal fun CinemaTitleMark(title: String, logo: String?) {
+internal fun CinemaTitleMark(title: String, candidates: List<Any>, onLoaded: (Boolean) -> Unit) {
+    var index by remember(title, candidates) { mutableIntStateOf(0) }
+    val logo = candidates.getOrNull(index)
     var loaded by remember(title, logo) { mutableStateOf(false) }
+    LaunchedEffect(title, candidates, loaded) { onLoaded(loaded) }
     val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
     Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
         if (!loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (!logo.isNullOrBlank()) AsyncImage(
-            logo, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
-            contentScale = ContentScale.Fit, onSuccess = { loaded = true }, onError = { loaded = false },
-        )
+        if (logo != null) {
+            val attempt = index
+            AsyncImage(
+                logo, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
+                alpha = if (loaded) 1f else 0f,
+                contentScale = ContentScale.Fit,
+                onSuccess = { state ->
+                    if (attempt == index) {
+                        val decoded = state.result.image
+                        if (isTitleLogoArtwork(decoded.width, decoded.height)) loaded = true else index++
+                    }
+                },
+                onError = { if (attempt == index) index++ },
+            )
+        }
     }
 }
 

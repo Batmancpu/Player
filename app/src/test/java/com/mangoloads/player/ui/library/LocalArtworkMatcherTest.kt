@@ -115,6 +115,30 @@ class LocalArtworkMatcherTest {
             LocalArtworkMatcher.ranked(title, video, candidates, preferTextlessHero = true).map { it.documentId })
     }
 
+    @Test fun independentLogoRequiresExactExplicitTitleNotGenericOrEpisodeLogo() {
+        val movie = movie("Example Film", 2020, "Example.Film.2020.mkv")
+        val clip = movie.files.single()
+        val candidates = listOf(image("Example.Film.2020-clearlogo.png"),
+            image("Example.Film.2020-logo.webp"), image("Example.Film.2018-logo.png"),
+            image("Example.Film.2020.png"), image("Example.Film.2020-poster.png"),
+            image("Example.Film.2020-logo.svg"), image("logo.png"))
+        assertEquals(listOf("art-Example.Film.2020-clearlogo", "art-Example.Film.2020-logo"),
+            LocalArtworkMatcher.ranked(movie, clip, candidates, LocalArtworkRole.LOGO).map { it.documentId })
+        val episode = video("North.Star.S02E01.mp4")
+        val show = LocalTitle("north", "North Star", null, true, listOf(episode))
+        assertEquals(listOf("art-North.Star-clear-logo"), LocalArtworkMatcher.ranked(show, episode,
+            listOf(image("North.Star-clear-logo.png"), image("North.Star.S02E01-logo.png"), image("logo.png")),
+            LocalArtworkRole.LOGO).map { it.documentId })
+    }
+
+    @Test fun logoGeometryRejectsPortraitUnknownAndExtremeDimensions() {
+        assertEquals(true, isTitleLogoArtwork(600, 240))
+        assertEquals(false, isTitleLogoArtwork(480, 720))
+        assertEquals(false, isTitleLogoArtwork(640, 640))
+        assertEquals(false, isTitleLogoArtwork(12_000, 2_000))
+        assertEquals(false, isTitleLogoArtwork(640, 0))
+    }
+
     @Test fun portraitHeroAcceptsTheatricalAndTallPostersButNotLandscapeOrUnknown() {
         assertEquals(2, heroPosterQuality(1000, 1500))
         assertEquals(2, heroPosterQuality(1080, 1920))

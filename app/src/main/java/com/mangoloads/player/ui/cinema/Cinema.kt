@@ -962,17 +962,32 @@ private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry): Imag
 
 /** Tall cinematic artwork is distinct from the landscape Continue Watching role. */
 @Composable
-internal fun rememberHeroArtwork(tree: String, title: LocalTitle, resolver: LocalArtworkResolver?): List<Any>? {
-    val listing = rememberStoreListing(tree, title)
-    val hasSeparateLogo = !listing?.logo.isNullOrBlank()
+internal fun rememberTitleLogoCandidates(title: LocalTitle, resolver: LocalArtworkResolver?, remoteLogo: String?): List<Any> {
+    val local by key(resolver, title.key, title.files) {
+        produceState<List<Uri>?>(null) { value = resolver?.findHeroLogos(title).orEmpty() }
+    }
+    return remember(local, remoteLogo) {
+        local?.let { sources ->
+            buildList<Any> {
+                addAll(sources)
+                remoteLogo?.takeIf(String::isNotBlank)?.let(::add)
+            }.distinct()
+        }.orEmpty()
+    }
+}
+
+@Composable
+internal fun rememberHeroArtwork(
+    title: LocalTitle, resolver: LocalArtworkResolver?, remotePoster: String?, hasSeparateLogo: Boolean,
+): List<Any>? {
     val local by key(resolver, title.key, title.files) {
         // Keep the last artwork visible while a newly loaded logo changes the candidate order.
         produceState<List<LocalHeroPosterCandidate>?>(null, hasSeparateLogo) {
             value = resolver?.findHeroPosterCandidates(title, preferTextless = hasSeparateLogo).orEmpty()
         }
     }
-    return remember(local, listing) {
-        local?.let { orderHeroPosters(it, listing?.poster, hasSeparateLogo) }
+    return remember(local, remotePoster, hasSeparateLogo) {
+        local?.let { orderHeroPosters(it, remotePoster, hasSeparateLogo) }
     }
 }
 
@@ -1155,7 +1170,7 @@ private fun TitlePage(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title-header") {
-            DetailHeader(tree, title, resolver, listing, listState, { origin, localArtwork ->
+            DetailHeader(title, resolver, listing, listState, { origin, localArtwork ->
                 onPlayFromControl(playFile, preview ?: localArtwork, origin)
             },
                 localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
@@ -1575,7 +1590,6 @@ private fun CreditImage(credit: TitleCredit) {
  */
 @Composable
 private fun DetailHeader(
-    tree: String,
     title: LocalTitle,
     resolver: LocalArtworkResolver?,
     listing: StoreListing?,
@@ -1593,7 +1607,9 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    val artwork = rememberHeroArtwork(tree, title, resolver)
+    val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+    var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
+    val artwork = rememberHeroArtwork(title, resolver, listing?.poster, logoReady)
     var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
@@ -1625,7 +1641,7 @@ private fun DetailHeader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CinemaTitleMark(title.title, listing?.logo)
+                CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
                 Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
             }
             Button(

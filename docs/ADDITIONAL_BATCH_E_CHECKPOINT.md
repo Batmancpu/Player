@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify the episode still and pair a local title logo with textless artwork
+
+Exact [ordinary CI 49075409569](https://github.com/Batmancpu/Player/actions/runs/49075409569) and [Android 15 run 49075760131](https://github.com/Batmancpu/Player/actions/runs/49075760131) passed at `47320d3861581670a22aa3723631c5566800aaeb`. One distinct test passed without skips (job 150959513116, digest-verified ZIP 16660531466 SHA-256 `e158cc0d53199d6259d2681fd22facec05a95d989580cfaaa321c21c31830fa9`). Opened the actual screenshot: Episode 2's red local still and readable title and Play label are fully visible within the rounded row. The test then opens the exact read-only document and verifies the same local frame feeds playback and the known episode identity reaches portable history. Scrolling near the top and bottom of the screenshot puts unrelated labels under floating buttons; noted for separate chrome review, not evidence of episode clipping or handset acceptance.
+
+Support an independent owner-labeled same-title logo in the selected read-only folder. Header-only role probes remain bounded and require proven same parent and tree; reject generic, mismatched, unsupported or wrong-shape marks. Prefer the local mark, then existing approved network mark, then accessible plain title. Only a separately decoded wide mark can enable an expressly labeled textless portrait for Home and Details. This doesn't add a provider, rewrite a match or change playback. Tests cover exact names and role geometry; the real Android fixture preserves no-logo rendering and exercises both a synthetic textless portrait and the separately drawn mark. Exact ordinary and Android verification pending; no APK.
+
 ## 2026-12-13 — Navigate the actual series card before sampling its episode row
 
 Exact [ordinary CI 49074189713](https://github.com/Batmancpu/Player/actions/runs/49074189713) passed at `2a5e2d5078fb6f8078eb9d0f014a98988ddc6f6a`. Exact [Android 15 run 49074593837](https://github.com/Batmancpu/Player/actions/runs/49074593837) failed its one focused test. Opened the screenshot in digest-verified ZIP 16660220012, SHA-256 `54fb44877d25ff81256c81658505464e38c07bc4fafc87c76017912dbb548134`, job 150955798178. The screenshot is still on Home with the fixture's hero, not the Details episode row. This test did not exercise the episode fallback; do not claim a failure or pass of actual episode rendering yet.
@@ -55,7 +61,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | Requirement | Continuation |
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
-| E02 Artwork roles | In progress: exact local episode fallback in CI. Verify textless portrait/independent logo, alternative artwork, dimensions, and each role. |
+| E02 Artwork roles | In progress: exact local episode fallback verified. Independent logo/textless portrait in CI; verify alternative artwork, dimensions, and distinct remote episode identity. |
 | E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
