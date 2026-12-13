@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android 49054713990 passed actual saver/render-route continuity and saved settings; active screenshot is black while before/restored show slate. Add post-checkpoint steady picture assertions and save those exact Android samples before accepting the visuals. No release.
+
 - 2026-12-13: Android 49053490022 showed Battery Saver enters night mode and recreates the Activity, releasing playback. Keep the Compose activity and matched debug host alive through uiMode; require actual direct/live surface pictures and the same resumed host during Android retry. No release.
 
 - 2026-12-12: Actual Home/profile Android 49038361941 passed; opened the avatar and dock states. D05 adds an opt-in black page canvas, preserving old appearance data and Light mode. Focused pixel/durability test plus runner-only optimized check pending. No D release.

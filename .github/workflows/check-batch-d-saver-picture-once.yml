@@ -2,13 +2,13 @@ name: One-time Batch D Android Battery Saver verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-saver-theme-once.yml']
+    paths: ['.github/workflows/check-batch-d-saver-picture-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '29afe42bbb0339376ef144f3ecd69139d75e150f' && github.event.head_commit.message == 'Keep playback alive when Battery Saver changes the system theme' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '726558cd8b83b75b725d40aecac1a5fe9c0e494d' && github.event.head_commit.message == 'Verify that the Battery Saver picture stays visible' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

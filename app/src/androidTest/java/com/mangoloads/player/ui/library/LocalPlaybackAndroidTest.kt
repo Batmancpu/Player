@@ -1277,16 +1277,42 @@ class LocalPlaybackAndroidTest {
                 return result.get()
             }
 
+            fun pictureColor(frame: Bitmap): Int = frame.getPixel(frame.width / 4, frame.height / 2)
+
+            fun isSlate(color: Int): Boolean {
+                val red = android.graphics.Color.red(color)
+                val green = android.graphics.Color.green(color)
+                val blue = android.graphics.Color.blue(color)
+                return red in 32..68 && green in 48..84 && blue in 70..110
+            }
+
             fun visibleFixturePicture(): Boolean {
                 val frame = automation.takeScreenshot() ?: return false
-                return try {
-                    // Sample the flat slate fixture away from controls, to reject a blank surface.
-                    val color = frame.getPixel(frame.width / 4, frame.height / 2)
-                    val red = android.graphics.Color.red(color)
-                    val green = android.graphics.Color.green(color)
-                    val blue = android.graphics.Color.blue(color)
-                    red in 32..68 && green in 48..84 && blue in 70..110
-                } finally { frame.recycle() }
+                return try { isSlate(pictureColor(frame)) } finally { frame.recycle() }
+            }
+
+            fun captureSteadyPicture(phase: String, liveExpected: Boolean) {
+                val folder = "/sdcard/Download/player-preview-screens"
+                shell("mkdir -p $folder")
+                repeat(3) { sample ->
+                    SystemClock.sleep(300)
+                    val frame = checkNotNull(automation.takeScreenshot()) { "Cannot sample $phase fixture picture" }
+                    try {
+                        // Save the very sample we assert; a later shell capture can show another frame.
+                        val pipes = automation.executeShellCommandRw("cat > $folder/player-saver-$phase-$sample.png")
+                        ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { out ->
+                            assertTrue(frame.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        }
+                        ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { it.readBytes() }
+                        val color = pictureColor(frame)
+                        val stillCorrectRoute = routeReady(liveExpected)
+                        android.util.Log.i("SaverFixture", "phase=$phase sample=$sample color=${color.toUInt().toString(16)} route=$stillCorrectRoute playing=${playing.get()} checkpoint=${position.get()}")
+                        assertTrue("The $phase fixture keeps showing its slate picture (sample $sample)", isSlate(color))
+                        assertTrue("The same route is ready and playing at $phase sample $sample", stillCorrectRoute && playing.get())
+                    } finally {
+                        frame.recycle()
+                    }
+                }
             }
 
             waitFor("The same normal SDR fixture uses the live path and draws a decoded frame") {
@@ -1303,7 +1329,7 @@ class LocalPlaybackAndroidTest {
                 playing.get() && position.get() > maxOf(before, afterDirect)
             }
             assertEquals("Battery Saver must not persist an appearance override", expectedSettings, preferences.all)
-            captureSyntheticScreenshot("player-saver-active")
+            captureSteadyPicture("active", liveExpected = false)
             setSystemMode(false)
             waitFor("Leaving Battery Saver restores the live path on the same active title") {
                 playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
@@ -1315,7 +1341,7 @@ class LocalPlaybackAndroidTest {
             assertEquals("Leaving Battery Saver keeps AMOLED and the saved appearance", savedAppearance.encode(),
                 store.appearance().encode())
             assertEquals(expectedSettings, preferences.all)
-            captureSyntheticScreenshot("player-saver-restored")
+            captureSteadyPicture("restored", liveExpected = true)
         } finally {
             try {
                 host?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }

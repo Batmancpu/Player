@@ -1,3 +1,9 @@
+## 2026-12-13 — Check that Battery Saver keeps showing the picture
+
+[Exact ordinary 49054297068](https://github.com/Batmancpu/Player/actions/runs/49054297068) and [Android 15 49054713990](https://github.com/Batmancpu/Player/actions/runs/49054713990), job 150892108301, passed at `726558c`. Digest-verified artifact 16651411009 XML confirms 1/1. The test and logs show one resumed Activity, live → reduced blur/direct → live, advancing checkpoints and unmodified saved settings. Opened all three 320×640 captures: the slate picture is visible before and after, but the later shell capture while saver is on is black. The earlier sampled picture met the slate test, so these results do not establish a stable direct picture or explain the difference.
+
+Strengthen the focused journey: after a verified advancing checkpoint, sample three actual device screenshots at separated times for each renderer, assert visible fixture colour and active playback, and save the exact sampled PNGs instead of relying on a later shell capture. Keep all prior route and settings assertions. Test-only checkpoint; no product or signing change. Do not declare saver visuals accepted until the new evidence is inspected.
+
 ## 2026-12-13 — Keep playback alive through the system theme change
 
 [Exact push 49053079550](https://github.com/Batmancpu/Player/actions/runs/49053079550) passed. [Android 15 49053490022](https://github.com/Batmancpu/Player/actions/runs/49053490022), job 150888048822, failed before observing playback advance on the direct surface. Digest-verified artifact 16650164187 shows that Battery Saver changed Android to night mode and recreated the host Activity, releasing its player and leaving the test's old window detached. The only capture, opened and inspected, shows the slate SDR fixture playing at 0:02 before the change. No direct or restored capture exists from that run.
