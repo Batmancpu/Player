@@ -47,6 +47,7 @@ internal data class LocalPlaybackTarget(
     val displayTitle: String = label,
     val sessionId: Long = 0L,
     val preferenceEdition: WatchEditionIdentity? = null,
+    val preferenceTitle: PlaybackTitleScope? = null,
 )
 internal data class LocalPlaybackSubtitle(
     val documentId: String,

@@ -234,5 +234,14 @@
     <string name="player_speed_save_edition">Save %1$s for this file</string>
     <string name="player_speed_reset_edition">Use app default for this file</string>
     <string name="player_speed_edition_saved">Speed updated for future plays of this file.</string>
+    <string name="player_speed_scope_movie">this movie</string>
+    <string name="player_speed_scope_series">this series</string>
+    <string name="player_speed_title_inherits">Using the app default for %1$s: %2$s</string>
+    <string name="player_speed_title_current">Default for %1$s: %2$s</string>
+    <string name="player_speed_save_title">Save %1$s for %2$s</string>
+    <string name="player_speed_reset_title">Use app default for %1$s</string>
+    <string name="player_speed_title_saved">Speed updated for this movie or series.</string>
+    <string name="player_speed_edition_inherits_title">This file uses the movie or series default.</string>
+    <string name="player_speed_reset_edition_title">Use movie or series default for this file</string>
 </resources>
 

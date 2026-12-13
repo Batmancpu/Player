@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Verified isolated per-file speed on Android. Add confirmed movie/series speed and keep the Speed pane clear of the header. Exact Android verification pending. No APK.
+
 - 2026-12-13: Android verified explicit speed saving, reset, and future video behavior. Add an isolated verified-file override that never supersedes a session choice. Exact Android test pending; no APK.
 
 - 2026-12-13: Native Android verified local English default and explicit caption choices. Leave unavailable live subtitle access open; start E05 with explicit speed defaults while ordinary changes remain session-only. No APK.

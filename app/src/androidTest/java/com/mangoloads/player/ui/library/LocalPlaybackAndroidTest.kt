@@ -686,7 +686,11 @@ class LocalPlaybackAndroidTest {
     @Test(timeout = 120_000)
     fun verifiedFileSpeedIsIsolatedAndCanInheritAgain() = verifySpeedDefaults(includeEdition = true)
 
-    private fun verifySpeedDefaults(includeEdition: Boolean) {
+    @Test(timeout = 120_000)
+    fun verifiedSeriesSpeedAppliesAcrossEpisodesUntilExplicitlyReset() =
+        verifySpeedDefaults(includeEdition = false, includeGroup = true)
+
+    private fun verifySpeedDefaults(includeEdition: Boolean, includeGroup: Boolean = false) {
         val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
         val prefs = context.getSharedPreferences(
             com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE,
@@ -705,6 +709,7 @@ class LocalPlaybackAndroidTest {
         val lateEdition = mutableStateOf<com.mangoloads.player.ui.player.WatchEditionIdentity?>(null)
         fun mount(
             id: Int, edition: com.mangoloads.player.ui.player.WatchEditionIdentity? = null, loadEditionLater: Boolean = false,
+            title: com.mangoloads.player.ui.player.PlaybackTitleScope? = null,
         ) = instrumentation.runOnMainSync {
             activity.setContent {
                 androidx.compose.runtime.key(id) {
@@ -714,6 +719,7 @@ class LocalPlaybackAndroidTest {
                                 "owned-speed", "fixture-$id", "content://com.mangoloads.player.synthetic/video",
                                 "Owned speed fixture $id", playWhenReady = false, sessionId = id.toLong(),
                                 preferenceEdition = if (loadEditionLater) lateEdition.value else edition,
+                                preferenceTitle = title,
                             ),
                             activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
                             isFullScreen = false, onToggleFullScreen = {},
@@ -835,6 +841,53 @@ class LocalPlaybackAndroidTest {
                 assertTrue(awaitText("✓  1.25×", true))
                 instrumentation.runOnMainSync { lateEdition.value = edition }
                 assertTrue("An untouched session may receive its verified file speed without restart", awaitText("✓  0.75×", true))
+            }
+            if (includeGroup) {
+                fun series(id: String, episode: Int): com.mangoloads.player.ui.player.PlaybackTitleScope = checkNotNull(
+                    com.mangoloads.player.ui.player.PlaybackTitleScope.fromVerifiedMatch("owned-speed", WatchPublicMatch(
+                        checkNotNull(WatchPublicIdentity.fromMatch(id, true, 1, episode)), WatchMatchEvidence.USER_CONFIRMED,
+                    )),
+                )
+                val episodeOne = series("tt1234567", 1)
+                val episodeTwo = series("tt1234567", 2)
+                val unrelated = series("tt7654321", 1)
+                val exactFile = checkNotNull(com.mangoloads.player.ui.player.WatchEditionIdentity.fromVerifiedDocument(
+                    "owned-speed", "owned-series-episode-two", 200, 100,
+                ))
+                val seriesLabel = context.getString(com.mangoloads.player.R.string.player_speed_scope_series)
+                assertTrue(runBlocking { store.saveDefaultPlaybackSpeed(1.25f) })
+                mount(10, title = episodeOne)
+                assertTrue(awaitText("Owned speed fixture 10", true))
+                openSpeed()
+                activate("1.5×")
+                openSpeed()
+                activate(context.getString(com.mangoloads.player.R.string.player_speed_save_title, "1.5×", seriesLabel))
+                assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_title_current, seriesLabel, "1.5×"), true))
+                assertEquals(1.5f, checkNotNull(store.titlePlaybackSpeed(episodeTwo)), 0f)
+                assertNull(store.titlePlaybackSpeed(unrelated))
+                captureSyntheticScreenshot("e05-speed-series-saved")
+
+                assertTrue(runBlocking { store.saveEditionPlaybackSpeed(exactFile, 1f) })
+                mount(11, edition = exactFile, title = episodeTwo)
+                assertTrue(awaitText("Owned speed fixture 11", true))
+                openSpeed()
+                assertTrue("The exact file overrides the series rate", awaitText("✓  1×", true))
+                activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_edition_title))
+                assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_edition_inherits_title), true))
+
+                mount(12, edition = exactFile, title = episodeTwo)
+                assertTrue(awaitText("Owned speed fixture 12", true))
+                openSpeed()
+                assertTrue("Another episode inherits the series rate before the app default", awaitText("✓  1.5×", true))
+                activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_title, seriesLabel))
+                assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_title_inherits, seriesLabel, "1.25×"), true))
+                assertTrue("Reset is prospective", awaitText("✓  1.5×", true))
+                captureSyntheticScreenshot("e05-speed-series-reset")
+
+                mount(13, title = episodeOne)
+                assertTrue(awaitText("Owned speed fixture 13", true))
+                openSpeed()
+                assertTrue(awaitText("✓  1.25×", true))
             }
         } finally {
             instrumentation.runOnMainSync { activity.setContent {}; activity.finish() }

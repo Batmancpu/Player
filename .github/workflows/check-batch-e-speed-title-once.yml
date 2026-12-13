@@ -1,14 +1,14 @@
-name: One-time Batch E verified file speed verification
+name: One-time Batch E title speed verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-speed-edition-once.yml']
+    paths: ['.github/workflows/check-batch-e-speed-title-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'faceb9fa36418ee1f414954443bf68e4d4241212' && github.event.head_commit.message == 'Save playback speed for a verified file' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6b69dc0f41d14aca64413e45beb8efbd86bcd737' && github.event.head_commit.message == 'Save playback speed for a verified movie or series' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify speed isolation for a verified file
+      - name: Verify movie and series speed precedence
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#verifiedFileSpeedIsIsolatedAndCanInheritAgain'
+            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#verifiedSeriesSpeedAppliesAcrossEpisodesUntilExplicitlyReset'

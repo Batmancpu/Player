@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.glass
 import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
+import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
@@ -79,20 +80,28 @@ internal class PlayerUiSettingsStore(context: Context) {
         editor.commit()
     }
 
-    fun editionPlaybackSpeed(edition: WatchEditionIdentity): Float? = try {
-        preferences.getFloat(editionSpeedKey(edition), Float.NaN).takeIf(PlaybackSpeedDefaults::isSupported)
+    fun editionPlaybackSpeed(edition: WatchEditionIdentity): Float? = readScopedSpeed(editionSpeedKey(edition))
+    fun titlePlaybackSpeed(title: PlaybackTitleScope): Float? = readScopedSpeed(TITLE_SPEED_PREFIX + title.key)
+
+    private fun readScopedSpeed(key: String): Float? = try {
+        preferences.getFloat(key, Float.NaN).takeIf(PlaybackSpeedDefaults::isSupported)
     } catch (_: ClassCastException) {
         null
     }
 
     /** A scoped 1× is a real override. Only an explicit reset inherits the broader setting. */
     suspend fun saveEditionPlaybackSpeed(edition: WatchEditionIdentity, speed: Float?): Boolean =
+        saveScopedSpeed(editionSpeedKey(edition), EDITION_SPEED_PREFIX, MAX_EDITION_SPEEDS, speed)
+
+    suspend fun saveTitlePlaybackSpeed(title: PlaybackTitleScope, speed: Float?): Boolean =
+        saveScopedSpeed(TITLE_SPEED_PREFIX + title.key, TITLE_SPEED_PREFIX, MAX_TITLE_SPEEDS, speed)
+
+    private suspend fun saveScopedSpeed(key: String, prefix: String, cap: Int, speed: Float?): Boolean =
         withContext(Dispatchers.IO) {
             if (speed != null && !PlaybackSpeedDefaults.isSupported(speed)) return@withContext false
-            editionSpeedWrites.withLock {
-                val key = editionSpeedKey(edition)
+            scopedSpeedWrites.withLock {
                 if (speed != null && !preferences.contains(key) &&
-                    preferences.all.keys.count { it.startsWith(EDITION_SPEED_PREFIX) } >= MAX_EDITION_SPEEDS
+                    preferences.all.keys.count { it.startsWith(prefix) } >= cap
                 ) return@withLock false
                 val editor = preferences.edit()
                 if (speed == null) editor.remove(key) else editor.putFloat(key, speed)
@@ -171,7 +180,9 @@ internal class PlayerUiSettingsStore(context: Context) {
         const val PLAYBACK_SPEED_DEFAULT_KEY = "playback_speed_default_v1"
         private const val EDITION_SPEED_PREFIX = "edition_speed_v1:"
         private const val MAX_EDITION_SPEEDS = 512
-        private val editionSpeedWrites = Mutex()
+        private const val TITLE_SPEED_PREFIX = "title_speed_v1:"
+        private const val MAX_TITLE_SPEEDS = 256
+        private val scopedSpeedWrites = Mutex()
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"
         const val CAPTION_BOTTOM_PADDING_KEY = "caption_bottom_padding"

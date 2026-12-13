@@ -43,6 +43,7 @@ import com.mangoloads.player.ui.player.generatedCaptionPlaybackOptions
 import com.mangoloads.player.ui.player.ResumePositions
 import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.PlaybackResumePoint
+import com.mangoloads.player.ui.player.PlaybackTitleScope
 import com.mangoloads.player.ui.player.LocalWatchSession
 import com.mangoloads.player.ui.player.WatchRendererSignal
 import com.mangoloads.player.ui.player.WatchArchiveCadence
@@ -406,7 +407,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 } else null
                 WatchCheckpointTarget(UUID.randomUUID(), edition, movie, episode)
             }
-            if (localWatch === watch) {
+            val latest = mutablePlayback.value.target
+            if (localWatch === watch && latest != null && ownsCaptionPlayback(target, latest)) {
+                val group = PlaybackTitleScope.fromVerifiedMatch(target.tree, binding.movie?.match ?: binding.episode)
+                if (group != null) mutablePlayback.value = LocalPlaybackState(target = latest.copy(preferenceTitle = group))
                 // Do not attach observed time from before the revision was verified.
                 watchArchive = binding to WatchArchiveCadence(verifiedAtPlayedMs)
             }
