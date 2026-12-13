@@ -1,14 +1,14 @@
-name: One-time Batch E preview identity Android verification
+name: One-time Batch E credits attribution Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-preview-scope-once.yml']
+    paths: ['.github/workflows/check-batch-e-credits-attribution-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9131076a1151175efaaa7f289584689e00c36529' && github.event.head_commit.message == 'Keep catalogue previews scoped and reject ambiguous matches' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a2543496f2da8c42fa5b0309feae9c3b1acb96cc' && github.event.head_commit.message == 'Link only confirmed TVmaze credit attribution' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.OfflineLibraryAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#castSheetPersonCanReverseToTheOwnedRoster'

@@ -1333,7 +1333,7 @@ private fun TitlePage(
                         }
                     }
                 }
-                if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted, style = MaterialTheme.typography.labelSmall)
+                if (listing?.tvMazeCredits == true) TvMazeCreditSource()
                 if (listing?.wikidataCredits == true) Text("Credits from Wikidata · Photo credits in Cast & Crew",
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
@@ -1469,7 +1469,7 @@ private fun TitlePage(
                                     CreditImage(selectedPerson)
                                     Text(selectedPerson.name, style = MaterialTheme.typography.headlineSmall)
                                     Text(selectedPerson.role.ifBlank { "Cast" }, color = Muted)
-                                    if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted)
+                                    if (listing?.tvMazeCredits == true) TvMazeCreditSource(enabled = selectedPerson == person)
                                     if (listing?.wikidataCredits == true) Text("Credits from Wikidata", color = Muted)
                                     if (selectedPerson.portraitCredit.isNotBlank()) {
                                         Text(selectedPerson.portraitCredit, color = Muted)
@@ -1510,6 +1510,18 @@ private fun DetailFact(label: String, value: String?) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Text(value, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun TvMazeCreditSource(enabled: Boolean = true) {
+    val context = LocalContext.current
+    TextButton(enabled = enabled, onClick = {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tvmaze.com/api")))
+        } catch (_: ActivityNotFoundException) {
+            // Attribution stays visible without a browser.
+        }
+    }) { Text("Credits and portraits by TVmaze", style = MaterialTheme.typography.labelSmall) }
 }
 
 @Composable

@@ -67,7 +67,7 @@ internal fun readListing(row: JSONObject): StoreListing {
         rating = row.optString("mpaa"),
         runtime = row.optString("runtime"),
         countries = row.optString("countries"),
-        tvMazeCredits = row.optString("creditsSource") !in setOf("wikidata", "local") &&
+        tvMazeCredits = row.optString("creditsSource") == "tvmaze" &&
             row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
         wikidataCredits = row.optString("creditsSource") == "wikidata" && (row.optJSONArray("credits")?.length() ?: 0) > 0,
         id = row.optString("id"),

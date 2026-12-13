@@ -2314,8 +2314,18 @@ class PreviewUiAndroidTest {
         val credits = org.json.JSONArray()
             .put(JSONObject().put("name", actor).put("role", role))
             .put(JSONObject().put("name", anotherActor).put("role", "The navigator"))
-        assertTrue(preferences.edit().putString(titles.single().key,
-            JSONObject().put("creditsSource", "local").put("credits", credits).toString()).commit())
+        for (unconfirmed in listOf(null, "local", "wikidata", "unknown")) {
+            val row = JSONObject().put("credits", credits)
+            if (unconfirmed != null) row.put("creditsSource", unconfirmed)
+            val before = row.toString()
+            val listing = readListing(row)
+            assertFalse("Only explicit TVmaze provenance may display the TVmaze link", listing.tvMazeCredits)
+            assertEquals(listOf(actor, anotherActor), listing.credits.map { it.name })
+            assertEquals(before, row.toString())
+        }
+        val fixture = JSONObject().put("creditsSource", "tvmaze").put("credits", credits)
+        assertTrue(readListing(fixture).tvMazeCredits)
+        assertTrue(preferences.edit().putString(titles.single().key, fixture.toString()).commit())
         val activity = launch()
         try {
             instrumentation.runOnMainSync {
@@ -2370,6 +2380,9 @@ class PreviewUiAndroidTest {
                 text("Back to Cast & Crew")
                 castCapture("cast-sheet-person-early", settleMs = 0)
                 text(role)
+                val creditLink = text("Credits and portraits by TVmaze")
+                assertTrue("Provider attribution is an enabled accessible action",
+                    generateSequence(creditLink) { it.parent }.any { it.isClickable && it.isEnabled })
                 castCapture("cast-sheet-person-settled")
                 click(text("Back to Cast & Crew"))
                 text(anotherActor)
