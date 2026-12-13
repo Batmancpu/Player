@@ -306,7 +306,6 @@
     <string name="player_ambiguous_local_episode">Episode %1$d · Unconfirmed local file</string>
     <string name="player_episode_with_confirmed_versions">Episode %1$d · %2$d confirmed versions</string>
     <string name="player_separate_episode_versions">Separate versions</string>
-    <string name="player_group_versions_short">Group</string>
     <string name="player_series_local_files_count">%1$d local files</string>
 </resources>
 

@@ -1615,46 +1615,48 @@ private fun TitlePage(
                 }
                 val image: Any? = if (useLocalFrame) localFrame else onlineImage
                 var episodeCoordinates by remember(local?.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
-                ListItem(
-                    headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = {
-                        Text(when {
-                            grouped -> stringResource(R.string.player_episode_with_confirmed_versions,
-                                episodeKey.second, record?.revisions?.size ?: 0)
-                            ambiguous -> stringResource(R.string.player_ambiguous_local_episode, episodeKey.second)
-                            local == null -> "Episode ${episodeKey.second} · Artwork and details only"
-                            else -> "Episode ${episodeKey.second} · Play"
-                        })
-                    },
-                    trailingContent = if (canManage) {
-                        {
-                            val details = stringResource(if (grouped) R.string.player_local_versions else R.string.player_confirm_episode_versions)
-                            TextButton(
-                                onClick = {
-                                    episodeVersionError = false
-                                    episodeVersionSlot = episodeKey
-                                },
-                                modifier = Modifier.semantics {
-                                    contentDescription = details
-                                    testTag = if (grouped) "cinema-episode-versions" else "cinema-group-episode-versions"
-                                    testTagsAsResourceId = true
-                                },
-                            ) { Text(stringResource(if (grouped) R.string.player_local_versions else R.string.player_group_versions_short), maxLines = 1) }
+                // Keep the management action below the row so compact widths and
+                // larger fonts can use the full text column for the exact filename.
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(Panel)) {
+                    ListItem(
+                        headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
+                        supportingContent = {
+                            Text(when {
+                                grouped -> stringResource(R.string.player_episode_with_confirmed_versions,
+                                    episodeKey.second, record?.revisions?.size ?: 0)
+                                ambiguous -> stringResource(R.string.player_ambiguous_local_episode, episodeKey.second)
+                                local == null -> "Episode ${episodeKey.second} · Artwork and details only"
+                                else -> "Episode ${episodeKey.second} · Play"
+                            })
+                        },
+                        leadingContent = {
+                            AsyncImage(
+                                image, null,
+                                Modifier.size(92.dp, 52.dp).onGloballyPositioned { episodeCoordinates = it }.clip(RoundedCornerShape(8.dp)).background(Ink),
+                                contentScale = ContentScale.Crop,
+                                onError = { if (!useLocalFrame) onlineImageFailed = true },
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics { testTag = "cinema-episode-row"; testTagsAsResourceId = true }
+                            .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin()) } },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                    if (canManage) {
+                        val details = stringResource(if (grouped) R.string.player_local_versions else R.string.player_confirm_episode_versions)
+                        TextButton(
+                            onClick = {
+                                episodeVersionError = false
+                                episodeVersionSlot = episodeKey
+                            },
+                            modifier = Modifier.align(Alignment.End).padding(end = 10.dp)
+                                .semantics { contentDescription = details },
+                        ) {
+                            Text(details)
                         }
-                    } else null,
-                    leadingContent = {
-                        AsyncImage(
-                            image, null,
-                            Modifier.size(92.dp, 52.dp).onGloballyPositioned { episodeCoordinates = it }.clip(RoundedCornerShape(8.dp)).background(Ink),
-                            contentScale = ContentScale.Crop,
-                            onError = { if (!useLocalFrame) onlineImageFailed = true },
-                        )
-                    },
-                    modifier = Modifier.padding(horizontal = 18.dp).clip(RoundedCornerShape(16.dp))
-                        .semantics { testTag = "cinema-episode-row"; testTagsAsResourceId = true }
-                        .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin()) } },
-                    colors = ListItemDefaults.colors(containerColor = Panel),
-                )
+                    }
+                }
             }
         }
         item(key = "trailers") {

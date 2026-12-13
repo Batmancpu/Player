@@ -1,14 +1,14 @@
-name: One-time Batch E compact episode versions verification
+name: One-time Batch E accessible episode versions verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-episode-version-scroll-once.yml']
+    paths: ['.github/workflows/check-batch-e-episode-version-a11y-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ecfd747d0daac01681e20b0a168d117c4f903f0c' && github.event.head_commit.message == 'Exercise episode version controls with bounded Details scrolling' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4cc8cb0e431d6e3e2f452ed6f3c2f2ab9ca652a3' && github.event.head_commit.message == 'Give episode filenames and accessible version actions room' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

@@ -729,11 +729,17 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             return waitNode(label, selector)
         }
-        fun episodeAction(id: String, spoken: String): (AccessibilityNodeInfo) -> Boolean = {
-            it.viewIdResourceName == id && it.contentDescription?.toString()?.contains(spoken) == true
+        fun episodeAction(spoken: String): (AccessibilityNodeInfo) -> Boolean = { node ->
+            // Verify the actionable TalkBack label, not Compose's optional raw resource-ID mapping.
+            node.contentDescription?.toString() == spoken &&
+                generateSequence(node) { it.parent }.take(3).any { candidate ->
+                    candidate.isEnabled && candidate.actionList.any {
+                        it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id
+                    }
+                }
         }
-        val groupAction = episodeAction("cinema-group-episode-versions", "Group episode versions")
-        val versionsAction = episodeAction("cinema-episode-versions", "Versions")
+        val groupAction = episodeAction("Group episode versions")
+        val versionsAction = episodeAction("Versions")
         fun picture(name: String) {
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/$name.png")
         }
