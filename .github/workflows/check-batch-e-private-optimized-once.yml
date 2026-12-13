@@ -1,14 +1,14 @@
-name: One-time Batch E track visibility verification
+name: One-time Batch E private optimized verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-track-visibility-once.yml']
+    paths: ['.github/workflows/check-batch-e-private-optimized-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4659e26e2dcf68071650abc0a61a3347e4afc8ba' && github.event.head_commit.message == 'Keep caption cues clear of track pickers' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ed59aa12fc791d53556a10ef747c8debc5335472' && github.event.head_commit.message == 'Verify a private optimized Batch E checkpoint' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify captions yield to track choices
+      - name: Verify the optimized unsigned checkpoint
         shell: bash
         run: |
           set -euo pipefail
@@ -47,5 +47,4 @@ jobs:
             exit 0
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
-            -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#rememberedSubtitleOffStaysWithTheVerifiedFileAndResetIsProspective'
+            -f publish_release=false -f run_device_tests=false
