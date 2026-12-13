@@ -2288,6 +2288,81 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 55_000)
+    fun castSheetPersonCanReverseToTheOwnedRoster() {
+        val tree = "synthetic-cast-motion:" + UUID.randomUUID()
+        val actor = "River Fixture"
+        val anotherActor = "North Fixture"
+        val role = "The guide"
+        val titles = LocalCatalogue.build(listOf(
+            DiscoveredLocalMedia("cast-fixture", "Sheet.Journey.2025.mp4", LocalMediaKind.VIDEO),
+        ))
+        val preferences = context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), 0)
+        val snapshot = SharedPreferencesSnapshot(preferences)
+        snapshot.clearForTest()
+        val credits = org.json.JSONArray()
+            .put(JSONObject().put("name", actor).put("role", role))
+            .put(JSONObject().put("name", anotherActor).put("role", "The navigator"))
+        assertTrue(preferences.edit().putString(titles.single().key,
+            JSONObject().put("creditsSource", "local").put("credits", credits).toString()).commit())
+        val activity = launch()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree, folderName = "Synthetic credits", titles = titles, onPlay = {},
+                        )
+                    }
+                }
+            }
+            click(text("Search"))
+            val input = awaitNode { it.isEditable }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Sheet Journey")
+            }))
+            text("Sheet Journey")
+            dismissKeyboard(activity)
+            click(text("Sheet Journey"))
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            revealByScrolling("Cast & Crew")
+            click(awaitNode { it.contentDescription?.toString() == "View all cast and crew" })
+            text(anotherActor)
+            captureSyntheticScreenshot("cast-sheet-roster")
+            // Record only this owned fixture with the existing emulator screenshot artifact.
+            val recording = runCatching {
+                automation.executeShellCommand(
+                    "screenrecord --time-limit 6 /sdcard/Download/player-preview-screens/cast-sheet-transition.mp4",
+                )
+            }.getOrNull()
+            try {
+                if (recording != null) SystemClock.sleep(300)
+                click(text(actor))
+                text("Back to Cast & Crew")
+                captureSyntheticScreenshot("cast-sheet-person-early", settleMs = 0)
+                text(role)
+                captureSyntheticScreenshot("cast-sheet-person-settled")
+                click(text("Back to Cast & Crew"))
+                text(anotherActor)
+                assertTrue("The person pane leaves the actual sheet accessibility tree on return", awaitCondition(3_000) {
+                    find { it.text?.toString() == "Back to Cast & Crew" } == null
+                })
+                captureSyntheticScreenshot("cast-sheet-returned")
+            } finally {
+                recording?.let { descriptor ->
+                    runCatching { ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() } }
+                        .onFailure { android.util.Log.i("CastFixture", "Recording could not be collected") }
+                }
+            }
+            click(text(actor))
+            click(text("Back to Cast & Crew"))
+            text(anotherActor)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            snapshot.restore()
+        }
+    }
+
     @Test(timeout = 35_000) fun searchedMovieOpensWithAnUnreadableOptionalCreditsCache() {
         val tree = "synthetic-credit-cache"
         val movie = DiscoveredLocalMedia("movie-fixture", "Bugonia.2025.2160p.DV.mkv", LocalMediaKind.VIDEO)

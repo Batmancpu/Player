@@ -13,6 +13,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -1426,54 +1428,74 @@ private fun TitlePage(
             containerColor = Ink,
             contentColor = Color.White,
         ) {
-            val selectedPerson = person
-            val personScroll = key(selectedPerson) { rememberLazyListState() }
+            val reduceCreditMotion = LocalReduceMotion.current
+            val travel = with(LocalDensity.current) { 10.dp.roundToPx() }
             val subtitleScroll = rememberLazyListState()
-            BackHandler(selectedPerson != null) { person = null }
+            BackHandler(person != null) { person = null }
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
                 CinemaSheetHeader(if (showCredits) "Cast & Crew" else "Subtitle tracks", closeDetails)
-                if (selectedPerson != null) {
-                    TextButton(onClick = { person = null }) { Text("Back to Cast & Crew") }
-                }
-                LazyColumn(
-                    Modifier.weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp),
-                    state = when {
-                        selectedPerson != null -> personScroll
-                        showCredits -> creditScroll
-                        else -> subtitleScroll
+                AnimatedContent(
+                    targetState = person,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    transitionSpec = {
+                        if (reduceCreditMotion) {
+                            (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                        } else {
+                            val direction = if (targetState != null) 1 else -1
+                            (fadeIn(tween(260, easing = FastOutSlowInEasing), initialAlpha = .76f) +
+                                slideInVertically(tween(340, easing = FastOutSlowInEasing)) { direction * travel })
+                                .togetherWith(fadeOut(tween(178)) +
+                                    slideOutVertically(tween(250, easing = FastOutSlowInEasing)) { -direction * travel / 2 })
+                        }
                     },
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (selectedPerson != null) item(key = "person") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CreditImage(selectedPerson)
-                            Text(selectedPerson.name, style = MaterialTheme.typography.headlineSmall)
-                            Text(selectedPerson.role.ifBlank { "Cast" }, color = Muted)
-                            if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted)
-                            if (listing?.wikidataCredits == true) Text("Credits from Wikidata", color = Muted)
-                            if (selectedPerson.portraitCredit.isNotBlank()) {
-                                Text(selectedPerson.portraitCredit, color = Muted)
-                                if (selectedPerson.portraitPage.isNotBlank()) TextButton(onClick = {
-                                    try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(selectedPerson.portraitPage)))
-                                    } catch (_: ActivityNotFoundException) {
-                                        // Attribution remains visible without a browser.
+                    label = "Cast person",
+                ) { selectedPerson ->
+                    val personScroll = rememberLazyListState()
+                    Column(Modifier.fillMaxWidth()) {
+                        if (selectedPerson != null) {
+                            TextButton(onClick = { person = null }, enabled = selectedPerson == person) { Text("Back to Cast & Crew") }
+                        }
+                        LazyColumn(
+                            Modifier.fillMaxWidth().weight(1f, fill = false).padding(top = 18.dp, bottom = 24.dp),
+                            state = when {
+                                selectedPerson != null -> personScroll
+                                showCredits -> creditScroll
+                                else -> subtitleScroll
+                            },
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (selectedPerson != null) item(key = "person") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CreditImage(selectedPerson)
+                                    Text(selectedPerson.name, style = MaterialTheme.typography.headlineSmall)
+                                    Text(selectedPerson.role.ifBlank { "Cast" }, color = Muted)
+                                    if (listing?.tvMazeCredits == true) Text("Credits and portraits by TVmaze", color = Muted)
+                                    if (listing?.wikidataCredits == true) Text("Credits from Wikidata", color = Muted)
+                                    if (selectedPerson.portraitCredit.isNotBlank()) {
+                                        Text(selectedPerson.portraitCredit, color = Muted)
+                                        if (selectedPerson.portraitPage.isNotBlank()) TextButton(enabled = selectedPerson == person, onClick = {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(selectedPerson.portraitPage)))
+                                            } catch (_: ActivityNotFoundException) {
+                                                // Attribution remains visible without a browser.
+                                            }
+                                        }) { Text("Photo credit") }
                                     }
-                                }) { Text("Photo credit") }
+                                }
+                            }
+                            else if (showCredits) items(listing?.credits.orEmpty()) { credit ->
+                                ListItem(
+                                    headlineContent = { Text(credit.name) },
+                                    supportingContent = { Text(credit.role.ifBlank { "Cast" }) },
+                                    leadingContent = { CreditImage(credit) },
+                                    modifier = Modifier.clickable(enabled = person == null, role = Role.Button) { person = credit },
+                                    colors = ListItemDefaults.colors(containerColor = Ink),
+                                )
+                            }
+                            else items(facts?.subtitles.orEmpty().size) { index ->
+                                DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
                             }
                         }
-                    }
-                    else if (showCredits) items(listing?.credits.orEmpty()) { credit ->
-                        ListItem(
-                            headlineContent = { Text(credit.name) },
-                            supportingContent = { Text(credit.role.ifBlank { "Cast" }) },
-                            leadingContent = { CreditImage(credit) },
-                            modifier = Modifier.clickable(role = Role.Button) { person = credit },
-                            colors = ListItemDefaults.colors(containerColor = Ink),
-                        )
-                    }
-                    else items(facts?.subtitles.orEmpty().size) { index ->
-                        DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
                     }
                 }
             }

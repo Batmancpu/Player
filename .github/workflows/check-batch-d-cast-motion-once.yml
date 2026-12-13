@@ -1,14 +1,14 @@
-name: One-time Batch D Android appearance verification
+name: One-time Batch D Android cast motion verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-appearance-semantics-once.yml']
+    paths: ['.github/workflows/check-batch-d-cast-motion-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'edac847302e0f0683cbf4e51962bff5c0dcd457e' && github.event.head_commit.message == 'Expose named appearance adjustments as single Android actions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3389046de3b6e8c9cdea73a178b3a7cec1b33f99' && github.event.head_commit.message == 'Settle cast details inside the existing sheet' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the existing scoped Android appearance check
+      - name: Queue the existing scoped Android cast journey
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#filteredAppearanceAdjustsAndResetsOnlyTheSelectedOptic'
+            -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#castSheetPersonCanReverseToTheOwnedRoster'

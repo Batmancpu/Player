@@ -1,3 +1,9 @@
+## 2026-12-13 — Settle actor details inside the existing cast sheet
+
+[Exact push 49059773589](https://github.com/Batmancpu/Player/actions/runs/49059773589) and [Android 15 49060133934](https://github.com/Batmancpu/Player/actions/runs/49060133934), job 150909821270, passed at `3389046`. Digest-verified artifact 16654190077 XML confirms 1/1. Inspected all three 320×640 captures: the preview stays visible above the filtered slider, the value moves from 1.32 to 0.36, and Reset restores the displayed 0.80 and disables itself. The test compares exact stored width against the recovered 0.7986395 value and preserves other optics and AMOLED. The screenshots show visible control states, not a timed drag recording or a new import/export test.
+
+D06 keeps one cast sheet, stable header and retained roster scroll when selecting or reversing actor details. The incoming panel appears immediately and travels only 10 dp with a short fade and natural deceleration. Reduced motion opts out of movement, fade and animated size. Outgoing action targets cannot activate a stale pane; existing attribution, media APIs and permissions are unchanged. Focused Android uses synthetic local cache entries, opens actual Details/Cast, selects and returns twice, and collects rendered states and a bounded optional six-second recording. Runtime and visual review remain pending. No Batch D release.
+
 ## 2026-12-13 — Expose one named Android action per Appearance control
 
 [Exact push 49058709220](https://github.com/Batmancpu/Player/actions/runs/49058709220) passed. [Android 15 49059090995](https://github.com/Batmancpu/Player/actions/runs/49059090995), job 150906364299, failed before adjusting the slider. The digest-verified XML in artifact 16653058048 shows the filtered preview is visible. Android exposed an unnamed SeekBar with value 1.32 and a separate Refraction width node at the same bounds. Reset's name was also exposed separately. No PNG was captured before the lookup failure.
