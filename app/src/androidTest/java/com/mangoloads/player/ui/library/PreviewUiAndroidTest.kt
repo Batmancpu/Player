@@ -2263,9 +2263,19 @@ class PreviewUiAndroidTest {
             click(text("Appearance and Liquid Glass"))
             android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
-            click(text("Balanced"))
-            text("Clarity · 1.00")
+            val appearanceStore = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
             click(text("Clear"))
+            assertTrue("Clear persists zero clarity", awaitCondition(5_000) {
+                appearanceStore.appearance().clarity == 0f
+            })
+            click(text("Balanced"))
+            assertTrue("Balanced persists one clarity", awaitCondition(5_000) {
+                appearanceStore.appearance().clarity == 1f
+            })
+            click(text("Clear"))
+            assertTrue("Changing the preset back to Clear persists", awaitCondition(5_000) {
+                appearanceStore.appearance().clarity == 0f
+            })
             click(text("Back to library settings"))
             click(text("Back to library"))
             click(text("Search"))

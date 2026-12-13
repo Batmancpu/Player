@@ -14,7 +14,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -1444,8 +1443,9 @@ private fun TitlePage(
                             val direction = if (targetState != null) 1 else -1
                             (fadeIn(tween(260, easing = FastOutSlowInEasing), initialAlpha = .76f) +
                                 slideInVertically(tween(340, easing = FastOutSlowInEasing)) { direction * travel })
-                                .togetherWith(fadeOut(tween(178)) +
-                                    slideOutVertically(tween(250, easing = FastOutSlowInEasing)) { -direction * travel / 2 })
+                                // Swap the outgoing body immediately so names and actions cannot
+                                // cross through one another, then settle the new body in place.
+                                .togetherWith(fadeOut(tween(0)))
                         }
                     },
                     label = "Cast person",

@@ -1202,10 +1202,15 @@ class LocalPlaybackAndroidTest {
             ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
                 .bufferedReader().use { it.readText() }
 
-        fun waitFor(label: String, condition: () -> Boolean) {
+        fun waitFor(label: String, consecutive: Int = 1, condition: () -> Boolean) {
             val end = SystemClock.uptimeMillis() + 9_000L
-            while (!condition() && SystemClock.uptimeMillis() < end) SystemClock.sleep(85)
-            assertTrue(label, condition())
+            var observed = 0
+            do {
+                observed = if (condition()) observed + 1 else 0
+                if (observed == consecutive) return
+                SystemClock.sleep(85)
+            } while (SystemClock.uptimeMillis() < end)
+            throw AssertionError("$label (playing=${playing.get()}, checkpoint=${position.get()})")
         }
 
         fun setSystemMode(on: Boolean) {
@@ -1379,7 +1384,7 @@ class LocalPlaybackAndroidTest {
             assertEquals("Battery Saver must not persist an appearance override", expectedSettings, preferences.all)
             captureSteadyPicture("active", liveExpected = false)
             setSystemMode(false)
-            waitFor("Leaving Battery Saver restores the live path on the same active title") {
+            waitFor("Leaving Battery Saver restores the live path on the same active title", consecutive = 3) {
                 playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
             }
             val afterRestore = position.get()

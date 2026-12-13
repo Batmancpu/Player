@@ -2,13 +2,13 @@ name: One-time Batch D integrated Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-d-integrated-once.yml']
+    paths: ['.github/workflows/check-batch-d-matrix-retry-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '290e9380e857a39fd1c95a9a07881e99356947ae' && github.event.head_commit.message == 'Verify Batch D on the integrated Android matrix' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bd7b288ea8b63e72a0f266775a3f1c5cbc7c1d3d' && github.event.head_commit.message == 'Resolve Batch D Android matrix regressions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
