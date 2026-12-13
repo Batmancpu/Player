@@ -1,14 +1,14 @@
-name: One-time Batch E compact Details preview Android verification
+name: One-time Batch E manual match Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-compact-preview-once.yml']
+    paths: ['.github/workflows/check-batch-e-manual-reset-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '992732da1676e118b3395b09d92b0b3f618e057b' && github.event.head_commit.message == 'Keep local preview Play above the dock' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '64237eb7018a7de459d9f4184a4e2dc0aa964a2d' && github.event.head_commit.message == 'Make manual match reset explicit and scoped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue the existing compact Details visual test
+      - name: Queue the real manual match confirmation test
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realReadOnlyPortraitRendersInHomeAndDetails'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realDetailsManualResetCancelsThenClearsOnlyTheSelectedMatch'

@@ -308,6 +308,36 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun manualResetRequiresTheExactRowAndKeptNonTargetMetadata() = runBlocking {
+        val tree = "synthetic-manual-reset:" + java.util.UUID.randomUUID()
+        val target = LocalTitle("file:reset-target", "Owned fixture", 2020, false, emptyList())
+        val other = LocalTitle("file:reset-peer", "Other fixture", 2020, false, emptyList())
+        val prefs = syntheticListingPreferences(tree)
+        val original = """{"manual":true,"id":"tt1234567","summary":"Original owned match"}"""
+        val newer = """{"manual":true,"id":"tt1234567","summary":"Different saved row, same ID"}"""
+        val auto = """{"manual":false,"id":"tt7654321","summary":"Never reset a generated row"}"""
+        val sidecar = """{"summary":"Keep local sidecar"}"""
+        try {
+            prefs.edit().putString(target.key, original).putString(other.key, auto)
+                .putString("local-sidecar:${target.key}", sidecar)
+                .putLong("attempt:${target.key}", 99L).putLong("attempt:${other.key}", 104L).commit()
+            val stale = ManualMatchResetTarget(tree, target.key, original)
+            assertTrue(readListing(org.json.JSONObject(original)).manualMatchLocked)
+            assertFalse(readListing(org.json.JSONObject(auto)).manualMatchLocked)
+            assertFalse(resetManualMatch(context, tree, target, stale)) // no active readable synthetic tree
+            prefs.edit().putString(target.key, newer).commit()
+            val before = prefs.all.toMap()
+            assertFalse(removeExactManualMatch(prefs, stale))
+            assertFalse(removeExactManualMatch(prefs, ManualMatchResetTarget(tree, other.key, auto)))
+            assertEquals(before, prefs.all)
+            assertTrue(removeExactManualMatch(prefs, ManualMatchResetTarget(tree, target.key, newer)))
+            assertEquals(before - setOf(target.key, "attempt:${target.key}"), prefs.all)
+            assertFalse(removeExactManualMatch(prefs, stale))
+        } finally {
+            clearSyntheticListingPreferences(tree)
+        }
+    }
+
     @Test fun cannotSaveArtworkForAnUnprovenEpisodeOrAmbiguousSlot() = runBlocking {
         val tree = "synthetic-episode-artwork:" + java.util.UUID.randomUUID()
         val title = LocalTitle("series:episode-art-fixture", "North Star", 2020, true, emptyList())

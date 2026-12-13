@@ -268,7 +268,13 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realMovieCardFallsBackToItsLocalPortraitWhenEarlierArtIsWrongOrUnreadable() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, posterAlternates = true)
 
-    private fun assertReadOnlyHeroWithOptionalLogo(independentLogo: Boolean, posterAlternates: Boolean = false) {
+    @Test(timeout = 100_000)
+    fun realDetailsManualResetCancelsThenClearsOnlyTheSelectedMatch() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, manualReset = true)
+
+    private fun assertReadOnlyHeroWithOptionalLogo(
+        independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
+    ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
         val resolver = app.contentResolver
@@ -285,7 +291,13 @@ class ResumeFrameDocumentsUiAndroidTest {
         val unreadableName = "Sunset Fixture 2024-cover.png"
         val logoName = "Sunset Fixture 2024-clearlogo.png"
         val textlessName = "Sunset Fixture 2024-poster-textless.png"
-        val capturePrefix = if (independentLogo) "e02-real-local-mark" else "d04-real-portrait"
+        val capturePrefix = when {
+            manualReset -> "e03-locked-title"
+            independentLogo -> "e02-real-local-mark"
+            else -> "d04-real-portrait"
+        }
+        val scopePreferences = "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree)
+        var selectedByTest = false
         val originalFlags = automation.serviceInfo.flags
         val testPreferences = SharedPreferencesSnapshot(app.getSharedPreferences(
             com.mangoloads.player.ui.glass.PlayerUiSettingsStore.PREFERENCES_NAME,
@@ -440,6 +452,25 @@ class ResumeFrameDocumentsUiAndroidTest {
                         DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
                     }, art.findSidecarArtworkChoices(discovered.single(), LocalArtworkRole.POSTER))
                 }
+                if (manualReset) {
+                    assertNull("The fixture must not replace another selected library", access.selected())
+                    access.saveSelected(tree, folder)
+                    selectedByTest = true
+                    val owned = discovered.single()
+                    val publicId = "tt1234567"
+                    saveListing(app, tree, owned, ListingMatch(publicId, owned.title, "2024", ""), requireCurrentSelection = true) { url ->
+                        assertTrue(url.endsWith("/meta/movie/$publicId.json"))
+                        JSONObject().put("meta", JSONObject().put("id", publicId).put("type", "movie").put("name", owned.title))
+                    }
+                    val prefs = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
+                    // Owned local cooldown leaves provider calls disabled for the actual Details journey.
+                    assertTrue(prefs.edit()
+                        .putLong("movie-credits:${owned.key}:$publicId", System.currentTimeMillis())
+                        .putLong("attempt:${owned.key}", 1234L)
+                        .putString("file:unrelated-fixture", """{"manual":true,"id":"tt7654321","summary":"Keep peer"}""")
+                        .putString("local-sidecar:${owned.key}", """{"summary":"Owned local sidecar"}""")
+                        .commit())
+                }
                 if (independentLogo) {
                     assertEquals(listOf(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$logoName")),
                         art.findHeroLogos(discovered.single()))
@@ -471,14 +502,21 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
                 tap(home)
                 assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
-                if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
+                if (manualReset) {
+                    assertActualManualReset(tree, app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE), titles.single())
+                    val retained = runBlocking { SafLocalMediaSource(app, expectedTree).scan() }
+                    assertEquals(titles.single().files.single().documentId, retained.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+                } else if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
             try {
                 host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
                 if (persisted) runBlocking {
-                    AndroidFolderAccessStore(app).release(tree, read = true, write = false)
+                    val access = AndroidFolderAccessStore(app)
+                    if (selectedByTest && access.selected() == tree) access.clearSelected()
+                    access.release(tree, read = true, write = false)
                 }
+                if (manualReset) app.deleteSharedPreferences(scopePreferences)
             } finally {
                 fixtures.asReversed().forEach { resolver.delete(it, null, null) }
                 check(folder.matches(Regex("brr-D04-[a-z0-9-]{12}")))
@@ -488,6 +526,57 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun assertActualManualReset(tree: String, prefs: android.content.SharedPreferences, title: LocalTitle) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && (node.text?.toString() == label || node.contentDescription?.toString() == label)) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, label) }?.let { return it }
+            return null
+        }
+        fun visible(label: String) = automation.rootInActiveWindow?.let { find(it, label) }
+        fun contextNode(label: String): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                visible(label)?.let { return it }
+                SystemClock.sleep(120L)
+            }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-failed.png")
+            error("Missing Details action: $label")
+        }
+        fun click(label: String) {
+            val node = contextNode(label)
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
+        }
+        fun openReset() {
+            click("More")
+            click("Reset manual match")
+            contextNode("Reset manual match?")
+        }
+        val raw = checkNotNull(prefs.getString(title.key, null))
+        val stale = runBlocking { checkNotNull(prepareManualMatchReset(instrument.targetContext, tree, title)) }
+        val newer = JSONObject(raw).put("summary", "A newer same-ID correction").toString()
+        assertTrue(prefs.edit().putString(title.key, newer).commit())
+        assertFalse("An already captured confirmation must not delete a newer row for the same ID",
+            runBlocking { resetManualMatch(instrument.targetContext, tree, title, stale) })
+        assertEquals(newer, prefs.getString(title.key, null))
+        val original = prefs.all.toMap()
+        openReset()
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-confirm.png")
+        click("Cancel")
+        val dismissDeadline = SystemClock.uptimeMillis() + 3_000L
+        while (visible("Reset manual match?") != null && SystemClock.uptimeMillis() < dismissDeadline) SystemClock.sleep(100L)
+        assertEquals("Cancel must not mutate any saved metadata", original, prefs.all)
+        openReset()
+        click("Confirm")
+        val saveDeadline = SystemClock.uptimeMillis() + 5_000L
+        while (prefs.contains(title.key) && SystemClock.uptimeMillis() < saveDeadline) SystemClock.sleep(100L)
+        assertEquals("Only the selected locked match and its retry marker must be removed",
+            original - setOf(title.key, "attempt:${title.key}"), prefs.all)
+        contextNode("Manual match reset.")
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-done.png")
     }
 
     private fun assertOwnedPreviewPlayAboveDock(

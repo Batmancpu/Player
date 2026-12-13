@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Android verified compact preview touch; opened the capture. E03 starts with confirmation-bound, exact-row manual reset. No release.
+
 - 2026-12-13: Five Android SAF cases passed, with actual alternate poster inspected. Correct the compact preview action separately and verify touch; no release.
 
 - 2026-12-13: Verified 27 exact Android library tests including thumbnail identity/retention. Verify ranked local alternatives and role resilience next; no release.

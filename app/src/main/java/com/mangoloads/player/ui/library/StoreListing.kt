@@ -42,6 +42,7 @@ internal data class StoreListing(
     val tvMazeCredits: Boolean,
     val wikidataCredits: Boolean,
     val id: String,
+    val manualMatchLocked: Boolean,
 )
 
 private val TrailerId = Regex("[A-Za-z0-9_-]{11}")
@@ -72,6 +73,7 @@ internal fun readListing(row: JSONObject): StoreListing {
             row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
         wikidataCredits = row.optString("creditsSource") == "wikidata" && (row.optJSONArray("credits")?.length() ?: 0) > 0,
         id = row.optString("id"),
+        manualMatchLocked = row.opt("manual") == true && ListingId.matches(row.optString("id")),
         credits = buildList {
             val rows = row.optJSONArray("credits")
             for (index in 0 until (rows?.length() ?: 0)) {
@@ -602,6 +604,47 @@ internal fun mergeCredits(existing: JSONArray?, incoming: JSONArray): JSONArray 
     return JSONArray(merged.values.toList())
 }
 
+/** The confirmation is valid only for the original folder, title and exact saved row. */
+internal class ManualMatchResetTarget internal constructor(
+    val tree: String,
+    val titleKey: String,
+    internal val savedRow: String,
+)
+
+internal suspend fun prepareManualMatchReset(
+    context: Context, tree: String, title: LocalTitle,
+): ManualMatchResetTarget? = withContext(Dispatchers.IO) {
+    if (!AndroidFolderAccessStore(context).isReadableSelection(tree)) return@withContext null
+    val raw = preferences(context, tree).getString(title.key, null) ?: return@withContext null
+    val row = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
+    if (row.opt("manual") != true || !ListingId.matches(row.optString("id"))) return@withContext null
+    ManualMatchResetTarget(tree, title.key, raw)
+}
+
+internal suspend fun resetManualMatch(
+    context: Context, tree: String, title: LocalTitle, expected: ManualMatchResetTarget,
+): Boolean = withContext(Dispatchers.IO) {
+    if (tree != expected.tree || title.key != expected.titleKey ||
+        !AndroidFolderAccessStore(context).isReadableSelection(tree)
+    ) return@withContext false
+    currentCoroutineContext().ensureActive()
+    removeExactManualMatch(preferences(context, tree), expected)
+}
+
+/** No generated cache sweep, media deletion, grants, watch history or sidecar change. */
+internal fun removeExactManualMatch(prefs: SharedPreferences, expected: ManualMatchResetTarget): Boolean = synchronized(prefs) {
+    val current = prefs.getString(expected.titleKey, null)
+    if (current != expected.savedRow) return@synchronized false
+    val row = runCatching { JSONObject(current) }.getOrNull() ?: return@synchronized false
+    if (row.opt("manual") != true || !ListingId.matches(row.optString("id"))) return@synchronized false
+    val saved = prefs.edit().remove(expected.titleKey)
+        .remove("attempt:${expected.titleKey}")
+        .remove(GENERATED_AGE_PREFIX + expected.titleKey)
+        .commit()
+    if (saved) synchronized(metadataBudgets) { metadataBudgets[prefs]?.remove(expected.titleKey) }
+    saved
+}
+
 internal suspend fun lookupListing(
     context: Context,
     tree: String,
@@ -702,7 +745,13 @@ internal suspend fun enrichCatalogue(
             // Only enrich credits in place; never replace it with an automatic match.
             if (title.isSeries && !old.has("credits")) {
                 old.optString("id").takeIf(ListingId::matches)?.let { enrichSeriesCredits(prefs, title.key, it, epoch) }
-                if (!withCurrentGeneratedCache(prefs, epoch) { prefs.edit().putLong(attemptKey, now).apply() }) return
+                if (!withCurrentGeneratedCache(prefs, epoch) {
+                    val live = prefs.getString(title.key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    // A completed explicit reset must not recreate the old title's retry marker.
+                    if (live?.optString("id") == old.optString("id") && live?.opt("manual") == old.opt("manual")) {
+                        prefs.edit().putLong(attemptKey, now).apply()
+                    }
+                }) return
                 kotlinx.coroutines.delay(300)
             }
             continue

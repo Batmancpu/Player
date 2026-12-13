@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Verify compact preview touch and start scoped manual match reset
+
+Exact [ordinary CI 49079957309](https://github.com/Batmancpu/Player/actions/runs/49079957309) and [Android 15 run 49080355369](https://github.com/Batmancpu/Player/actions/runs/49080355369) passed at `64237eb7018a7de459d9f4184a4e2dc0aa964a2d`. The SHA-256-verified ZIP 16661842978 (`f39b6063009aad26b9cd6c724b9b23c495e04eb6e86537af3726efe5ad3dcb93`; job 150973963825) contains the single unskipped real read-only Details test. Opened the new capture: secondary Play sits beside its Video preview heading clear above the dock; the primary Play remains visible. A real touch passed the exact local video and still to the playback transition. This closes E02's scoped artwork and compact preview verification, not physical-device or whole-screen motion acceptance.
+
+Start E03 with a visible locked-match state and explicit confirmation for resetting a manual match. Bind confirmation to the selected readable tree, exact title key and exact saved manual row; a stale confirmation cannot erase a newer row for the same public ID. Clear only this title's manual metadata and its retry/age keys, leaving local sidecar, companion titles, indexed media, playback positions, history, preferences and files untouched. No new provider or automatic lookup on reset. The real Android fixture checks stale rejection, Cancel preserving everything and confirmation clearing only the selected match with the original video still indexed in the selected tree. The synthetic storage test also checks denial of unselected/generated rows and precise peer preservation; not a substitute for the actual UI. Exact Kotlin and Android confirmation verification pending. Deliberate artwork choice and wider manual-match journeys remain E03 work.
+
 ## 2026-12-13 — Verify alternate posters and keep compact preview Play clear
 
 Exact [ordinary CI 49078790299](https://github.com/Batmancpu/Player/actions/runs/49078790299) and [Android 15 run 49079185045](https://github.com/Batmancpu/Player/actions/runs/49079185045) passed at `992732da1676e118b3395b09d92b0b3f618e057b`. Five unique unskipped tests passed (job 150970249276, digest-verified artifact 16661269270, SHA-256 `fd1c7c12045f8f29ebd6085ff5bafdce4867d7ac1aae6ac115e92718b99838d1`). Opened the actual Movies capture: the correct portrait fills the card with legible labels after wrong-shape and unreadable same-title options were rejected. Existing exact episode, read-only playback, and with/without-logo journeys stayed green. Actual compact Details capture again showed the floating dock over the secondary preview glyph while the main Play remained clear.
@@ -79,8 +85,8 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | Requirement | Continuation |
 |---|---|
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
-| E02 Artwork roles | Artwork paths and ordered local alternates passed; real compact Details preview/Dock interaction in final E02 verification. |
-| E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
+| E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
+| E03 Manual correction | In progress: exact-row reset and confirmation in CI. Preserve locks through refresh and verify explicit artwork/edition correction journeys. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 

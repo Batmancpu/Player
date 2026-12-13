@@ -1100,6 +1100,7 @@ private fun TitlePage(
     var feedback by remember(tree, title.key) { mutableStateOf("") }
     var showLookup by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     var confirmHide by rememberSaveable(tree, title.key) { mutableStateOf(false) }
+    var matchReset by remember(tree, title.key) { mutableStateOf<ManualMatchResetTarget?>(null) }
     fun request(action: suspend () -> Unit) {
         searching = true
         feedback = ""
@@ -1196,6 +1197,10 @@ private fun TitlePage(
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Find artwork and details", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Text("Search sends this title to Cinemeta. Your video files stay on this device.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                if (listing?.manualMatchLocked == true) {
+                    Text("Manual match locked. Library refreshes keep your choice.", color = Muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                }
                 CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop()) { 0f }
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
@@ -1456,10 +1461,37 @@ private fun TitlePage(
                     showLookup = !showLookup
                     if (showLookup) scope.launch { listState.animateScrollToItem(1) }
                 })
+                if (listing?.manualMatchLocked == true) {
+                    DropdownMenuItem(text = { Text("Reset manual match") }, enabled = !searching, onClick = {
+                        detailMenu = false
+                        scope.launch {
+                            val target = prepareManualMatchReset(context, tree, title)
+                            if (target != null) matchReset = target else {
+                                showLookup = true
+                                feedback = "The saved match or selected library changed."
+                                listState.animateScrollToItem(1)
+                            }
+                        }
+                    })
+                }
                 DropdownMenuItem(text = { Text("Hide from library") }, onClick = { detailMenu = false; confirmHide = true })
             }
         }
     }
+    }
+    matchReset?.let { expected ->
+        Confirmation("Reset manual match?",
+            "Remove the locked details and artwork for this title. Your video and watch history stay unchanged.",
+            onConfirm = {
+                scope.launch {
+                    val cleared = resetManualMatch(context, tree, title, expected)
+                    showLookup = true
+                    matches = emptyList()
+                    feedback = if (cleared) "Manual match reset." else "The saved match changed or could not be reset."
+                    listState.animateScrollToItem(1)
+                }
+            },
+            onCancel = { matchReset = null })
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings. Your video and subtitle files stay untouched.", onHide) { confirmHide = false }
     if (showSynopsis) {
