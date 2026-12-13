@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Store two validated generated captions for one edition
+
+Exact [ordinary CI 49088361459](https://github.com/Batmancpu/Player/actions/runs/49088361459) and [Android 15 run 49088848077](https://github.com/Batmancpu/Player/actions/runs/49088848077) passed at `39d963507ea4d4713b5b11e94f8f450af06707b8`. The verified ZIP 16665962138 SHA-256 `60edb3eacdc4d4c46f0d83017088ce404a6db012dae5df6ea00cedea550d1fa8` contains three distinct unskipped cases from job 151000773121: concurrent claim admission with cold recovery and persisted cancellation, incomplete first-write recovery, and corrupt committed bytes preserved with no mutation callback. These are Android disk tests, not a player or visual test.
+
+Store at most two ranked, content-distinct validated tracks for an exact opaque revision plus verified public binding. Revalidate immutable bytes before disk commit, use only opaque canonical names, bound the store by bytes and objects, and expose a ready marker only after all selected files verify. Match corrections and revised files cannot reuse the old binding. Existing non-exported FileProvider gains only a generated-captions directory, with no external grant, no new permission and no wider media data source. Android tests use existing ContentDataSource for owned fixtures, verify private provider, deduplication and digest refusal, and assert an invalid replacement leaves the previous ready selection. Captions are excluded by existing backup rules, and manual imports are untouched. Scoped capacity refusal is deliberate until active-pin-safe removal is wired. Exact ordinary and focused Android data tests pending. No live provider, queue worker, playback integration or APK.
+
 ## 2026-12-13 — Use the existing Android runner for subtitle ledger verification
 
 Exact [ordinary CI 49087361933](https://github.com/Batmancpu/Player/actions/runs/49087361933) passed at `200f1afcfa0fbab0081ea23d85b77a402612f108`; [focused Android 49087758403](https://github.com/Batmancpu/Player/actions/runs/49087758403), job 150997315591, failed at instrumentation compilation before the emulator started. The new test used an optional `androidx.test.ext.junit` annotation that this repository does not include. Use the existing AndroidJUnitRunner with ordinary JUnit tests, as the rest of this suite does; keep all three cases and assertions. No dependency, runtime, permission, provider, signing or release changes. A fresh one-shot guard targets only this exact fix and the same three Android disk cases after ordinary CI. The earlier failing run is not device evidence.
@@ -133,7 +139,7 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
 | E02 Artwork roles | Verified local and provider episode art, independent mark/textless portrait, ordered alternate roles and compact preview touch on Android 15. Physical acceptance pending. |
 | E03 Manual correction | Verified on Android 15: exact read-only edition choice, authorized reset, refresh protection and persistent scoped local poster choice. E07 grouping is separate; live provider and handset not verified. |
-| E04 Subtitle queue | In progress: validation, ranking and queue policy passed exact CI; opaque private ledger passed three standalone tests. Focused Android durability, generated storage/playback and authorized provider access remain open. |
+| E04 Subtitle queue | In progress: validation, ranking and rules pass exact CI; Android 15 verified the private ledger. Generated storage is in verification; worker, playback and authorized provider access remain open. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |
 
 The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.

@@ -1,14 +1,14 @@
-name: One-time Batch E subtitle ledger runner verification
+name: One-time Batch E generated caption storage verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/recheck-batch-e-subtitle-ledger-once.yml']
+    paths: ['.github/workflows/check-batch-e-generated-captions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '200f1afcfa0fbab0081ea23d85b77a402612f108' && github.event.head_commit.message == 'Use existing runner for Android subtitle ledger tests' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '39d963507ea4d4713b5b11e94f8f450af06707b8' && github.event.head_commit.message == 'Store two validated generated captions per edition' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify private Android subtitle ledger
+      - name: Verify private generated caption storage
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.player.SubtitleLedgerDiskAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.player.GeneratedCaptionMediaStoreAndroidTest'
