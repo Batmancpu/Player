@@ -1,0 +1,63 @@
+package com.mangoloads.player.ui.player
+
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+
+private fun StoredTrackType.nativeType(): Int = if (this == StoredTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Format.preferenceFingerprint(type: StoredTrackType): String =
+    semanticTrackFingerprint(type, language, sampleMimeType, label, roleFlags,
+        selectionFlags and C.SELECTION_FLAG_FORCED != 0, channelCount)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun currentVerifiedTrackPreference(player: Player, type: StoredTrackType): VerifiedTrackPreference? {
+    val native = type.nativeType()
+    val current = player.trackSelectionParameters
+    if (native in current.disabledTrackTypes) {
+        return VerifiedTrackPreference.Off.takeIf { type == StoredTrackType.SUBTITLES }
+    }
+    val overrides = current.overrides.values.filter { it.type == native }
+    if (overrides.isEmpty()) return VerifiedTrackPreference.Automatic
+    val choice = overrides.singleOrNull() ?: return null
+    val index = choice.trackIndices.singleOrNull() ?: return null
+    val group = player.currentTracks.groups.singleOrNull {
+        it.type == native && it.mediaTrackGroup == choice.mediaTrackGroup && index in 0 until it.length && it.isTrackSupported(index)
+    } ?: return null
+    val fingerprint = group.getTrackFormat(index).preferenceFingerprint(type)
+    return VerifiedTrackPreference.Match(fingerprint).takeIf {
+        findUniqueSupportedTrack(player.currentTracks, type, fingerprint) != null
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun findUniqueSupportedTrack(tracks: Tracks, type: StoredTrackType, fingerprint: String): Pair<Tracks.Group, Int>? {
+    var result: Pair<Tracks.Group, Int>? = null
+    for (group in tracks.groups) {
+        if (group.type != type.nativeType()) continue
+        for (index in 0 until group.length) {
+            if (!group.isTrackSupported(index) || group.getTrackFormat(index).preferenceFingerprint(type) != fingerprint) continue
+            if (result != null) return null
+            result = group to index
+        }
+    }
+    return result
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType, choice: VerifiedTrackPreference): Boolean {
+    if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return false
+    val native = type.nativeType()
+    return when (choice) {
+        VerifiedTrackPreference.Automatic -> applyPlayerTrackSelection(player, native, null, null)
+        VerifiedTrackPreference.Off -> type == StoredTrackType.SUBTITLES &&
+            applyPlayerTrackSelection(player, native, null, null, disabled = true)
+        is VerifiedTrackPreference.Match -> {
+            val (group, index) = findUniqueSupportedTrack(player.currentTracks, type, choice.fingerprint) ?: return false
+            applyPlayerTrackSelection(player, native, group, index)
+        }
+    }
+}

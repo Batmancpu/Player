@@ -4,6 +4,8 @@ import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.ui.player.PlaybackTitleScope
+import com.mangoloads.player.ui.player.StoredTrackType
+import com.mangoloads.player.ui.player.VerifiedTrackPreference
 import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
@@ -112,6 +114,28 @@ internal class PlayerUiSettingsStore(context: Context) {
     private fun editionSpeedKey(edition: WatchEditionIdentity) =
         EDITION_SPEED_PREFIX + edition.cacheBindingToken()
 
+    fun editionTrackPreference(edition: WatchEditionIdentity, type: StoredTrackType): VerifiedTrackPreference? =
+        try { VerifiedTrackPreference.read(preferences.getString(trackPreferenceKey(edition, type), null), type) }
+        catch (_: ClassCastException) { null }
+
+    suspend fun saveEditionTrackPreference(
+        edition: WatchEditionIdentity, type: StoredTrackType, choice: VerifiedTrackPreference?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (choice == VerifiedTrackPreference.Off && type != StoredTrackType.SUBTITLES) return@withContext false
+        scopedSpeedWrites.withLock {
+            val key = trackPreferenceKey(edition, type)
+            if (choice != null && !preferences.contains(key) &&
+                preferences.all.keys.count { it.startsWith(EDITION_TRACK_PREFIX) } >= MAX_EDITION_TRACKS
+            ) return@withLock false
+            val editor = preferences.edit()
+            if (choice == null) editor.remove(key) else editor.putString(key, choice.encode())
+            editor.commit()
+        }
+    }
+
+    private fun trackPreferenceKey(edition: WatchEditionIdentity, type: StoredTrackType): String =
+        "$EDITION_TRACK_PREFIX${type.name}:${edition.cacheBindingToken()}"
+
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
         .coerceIn(MIN_CAPTION_TEXT_SIZE, MAX_CAPTION_TEXT_SIZE)
 
@@ -182,6 +206,8 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val MAX_EDITION_SPEEDS = 512
         private const val TITLE_SPEED_PREFIX = "title_speed_v1:"
         private const val MAX_TITLE_SPEEDS = 256
+        private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
+        private const val MAX_EDITION_TRACKS = 1_024
         private val scopedSpeedWrites = Mutex()
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"

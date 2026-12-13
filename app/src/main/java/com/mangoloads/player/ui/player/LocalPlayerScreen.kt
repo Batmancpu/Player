@@ -250,6 +250,14 @@ internal fun LocalPlayerScreen(
     val verifiedTitle = target.preferenceTitle
     var titleSpeed by remember(verifiedTitle) { mutableStateOf(verifiedTitle?.let(uiSettings::titlePlaybackSpeed)) }
     var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var sessionAudioChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var sessionSubtitlesChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var restoredAudio by remember(edition) { mutableStateOf(false) }
+    var restoredSubtitles by remember(edition) { mutableStateOf(false) }
+    var savedAudio by remember(edition) { mutableStateOf(edition?.let { uiSettings.editionTrackPreference(it, StoredTrackType.AUDIO) }) }
+    var savedSubtitles by remember(edition) { mutableStateOf(edition?.let { uiSettings.editionTrackPreference(it, StoredTrackType.SUBTITLES) }) }
+    var trackPreferenceSaving by remember { mutableStateOf(false) }
+    var trackPreferenceNotice by remember(menu) { mutableStateOf<Int?>(null) }
     var speedDefaultSaving by remember { mutableStateOf(false) }
     var speedDefaultNotice by remember { mutableStateOf<Int?>(null) }
     val playbackEngine = remember(target.uri) {
@@ -279,6 +287,16 @@ internal fun LocalPlayerScreen(
             verifiedSpeed != player.playbackParameters.speed
         ) {
             player.setPlaybackParameters(PlaybackParameters(verifiedSpeed, player.playbackParameters.pitch))
+        }
+    }
+    LaunchedEffect(player, edition, availableTracks) {
+        if (edition != null) {
+            if (!restoredAudio && !sessionAudioChosen) savedAudio?.let {
+                restoredAudio = applyVerifiedTrackPreference(player, StoredTrackType.AUDIO, it)
+            }
+            if (!restoredSubtitles && !sessionSubtitlesChosen) savedSubtitles?.let {
+                restoredSubtitles = applyVerifiedTrackPreference(player, StoredTrackType.SUBTITLES, it)
+            }
         }
     }
     LaunchedEffect(player, generatedAttach) {
@@ -1250,7 +1268,9 @@ internal fun LocalPlayerScreen(
                                     trackType = if (page == PlayerMenuPage.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
                                     onDismiss = { generatedInteractionEpoch++; menu = null; chromeInteractionEpoch++ },
                                     onSelectionApplied = {
+                                        if (page == PlayerMenuPage.AUDIO) sessionAudioChosen = true
                                         if (page == PlayerMenuPage.SUBTITLES) {
+                                            sessionSubtitlesChosen = true
                                             generatedInteractionEpoch++
                                             pendingGeneratedId = null
                                             generatedAttach = generatedAttach?.copy(parameters = player.trackSelectionParameters)
@@ -1259,12 +1279,50 @@ internal fun LocalPlayerScreen(
                                     },
                                     inline = true,
                                     hasAdditionalSubtitleChoices = attachedGenerated.isEmpty() && offeredGenerated.isNotEmpty(),
+                                    trackPreferenceActions = {
+                                        if (edition != null) {
+                                            val type = if (page == PlayerMenuPage.AUDIO) StoredTrackType.AUDIO else StoredTrackType.SUBTITLES
+                                            val saved = if (type == StoredTrackType.AUDIO) savedAudio else savedSubtitles
+                                            fun saveTrackPreference(clear: Boolean) {
+                                                if (trackPreferenceSaving) return
+                                                val choice = if (clear) null else currentVerifiedTrackPreference(player, type)
+                                                if (!clear && choice == null) {
+                                                    trackPreferenceNotice = R.string.player_track_preference_ambiguous
+                                                    return
+                                                }
+                                                if (type == StoredTrackType.AUDIO) sessionAudioChosen = true else sessionSubtitlesChosen = true
+                                                trackPreferenceSaving = true
+                                                trackPreferenceNotice = null
+                                                scope.launch {
+                                                    try {
+                                                        val changed = uiSettings.saveEditionTrackPreference(edition, type, choice)
+                                                        if (changed) {
+                                                            if (type == StoredTrackType.AUDIO) savedAudio = choice else savedSubtitles = choice
+                                                        }
+                                                        trackPreferenceNotice = if (changed) R.string.player_track_preference_applies_next
+                                                        else R.string.player_track_preference_failed
+                                                    } finally {
+                                                        trackPreferenceSaving = false
+                                                    }
+                                                }
+                                            }
+                                            DropdownMenuItem(text = { Text(stringResource(R.string.player_track_preference_save_file)) },
+                                                enabled = !trackPreferenceSaving, onClick = { saveTrackPreference(false) })
+                                            if (saved != null) {
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.player_track_preference_reset_file)) },
+                                                    enabled = !trackPreferenceSaving, onClick = { saveTrackPreference(true) })
+                                            }
+                                            trackPreferenceNotice?.let { notice -> Text(stringResource(notice),
+                                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall) }
+                                        }
+                                    },
                                     subtitleActions = {
                                         if (attachedGenerated.isEmpty()) offeredGenerated.forEach { option ->
                                             DropdownMenuItem(text = { Text(option.displayName) }, enabled = !loadingGenerated,
                                                 onClick = {
                                                     val id = option.stableTrackId
                                                     if (id != null && !loadingGenerated) {
+                                                        sessionSubtitlesChosen = true
                                                         loadingGenerated = true
                                                         val request = ++generatedInteractionEpoch
                                                         val controlsRequest = chromeInteractionEpoch
@@ -1303,6 +1361,7 @@ internal fun LocalPlayerScreen(
                                                 importSubtitle.launch(arrayOf("*/*"))
                                             })
                                         if (importedSubtitle != null) DropdownMenuItem(text = { Text("Remove imported subtitle") }, onClick = {
+                                            sessionSubtitlesChosen = true
                                             generatedInteractionEpoch++
                                             pendingGeneratedId = null
                                             removePlayerSubtitle(context, target)

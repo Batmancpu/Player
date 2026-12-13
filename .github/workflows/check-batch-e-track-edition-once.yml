@@ -1,14 +1,14 @@
-name: One-time Batch E title speed verification
+name: One-time Batch E edition track verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-speed-title-once.yml']
+    paths: ['.github/workflows/check-batch-e-track-edition-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6b69dc0f41d14aca64413e45beb8efbd86bcd737' && github.event.head_commit.message == 'Save playback speed for a verified movie or series' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '89a3d034e0ab0abba8ea5f84fb66332beef04f18' && github.event.head_commit.message == 'Remember audio and subtitle choices for a verified file' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify movie and series speed precedence
+      - name: Verify edition audio and subtitle preferences
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#verifiedSeriesSpeedAppliesAcrossEpisodesUntilExplicitlyReset'
+            -f instrumentation_test='com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest#rememberedSubtitleOffStaysWithTheVerifiedFileAndResetIsProspective'

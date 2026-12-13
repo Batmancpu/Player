@@ -7,7 +7,11 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.StoredTrackType
+import com.mangoloads.player.ui.player.VerifiedTrackPreference
+import com.mangoloads.player.ui.player.LocalPlaybackSubtitle
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlayerScreen
 import com.mangoloads.player.ui.player.SubtitleDownloadValidation
@@ -134,6 +138,103 @@ class GeneratedCaptionMenuAndroidTest {
             instrument.runOnMainSync { activity.setContent {}; activity.finish() }
             SyntheticSafProvider.playbackFile = null
             cache.deleteRecursively()
+            video.delete()
+        }
+    }
+
+    @Test(timeout = 105_000)
+    fun rememberedSubtitleOffStaysWithTheVerifiedFileAndResetIsProspective() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val video = File(app.cacheDir, "owned-track-scope-$nonce.mp4")
+        instrument.context.assets.open("synthetic-video.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-track-scope", nonce, video.length(), video.lastModified(),
+        ))
+        val changed = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(
+            "owned-track-scope", nonce, video.length(), video.lastModified() + 1,
+        ))
+        val uiSettings = PlayerUiSettingsStore(app)
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+        SyntheticSafProvider.subtitleContents = "1\n00:00:00,000 --> 00:00:08,000\nOwned track preference cue\n".encodeToByteArray()
+        val desired = "Owned original caption"
+        val alternate = "Owned alternate caption"
+        val knownTracks = listOf(desired, alternate).mapIndexed { index, label ->
+            LocalPlaybackSubtitle("owned-preference-$index", "owned-parent", label, "application/x-subrip",
+                "content://com.mangoloads.player.synthetic/subtitle", language = "en")
+        }
+        fun mount(ticket: Long, selectedEdition: WatchEditionIdentity, reorder: Boolean) = instrument.runOnMainSync {
+            activity.setContent {
+                androidx.compose.runtime.key(ticket) {
+                    PlayerTheme {
+                        LocalPlayerScreen(
+                            LocalPlaybackTarget("owned-track-scope", nonce, "content://com.mangoloads.player.synthetic/video",
+                                "Owned scoped-caption fixture $ticket", playWhenReady = false, sessionId = ticket,
+                                sidecarSubtitles = if (reorder) knownTracks.reversed() else knownTracks,
+                                preferenceEdition = selectedEdition),
+                            activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                            isFullScreen = false, onToggleFullScreen = {},
+                        )
+                    }
+                }
+            }
+        }
+        val off = app.getString(com.mangoloads.player.R.string.player_subtitles_off)
+        val automatic = app.getString(com.mangoloads.player.R.string.player_tracks_automatic)
+        val save = app.getString(com.mangoloads.player.R.string.player_track_preference_save_file)
+        val reset = app.getString(com.mangoloads.player.R.string.player_track_preference_reset_file)
+        val updated = app.getString(com.mangoloads.player.R.string.player_track_preference_applies_next)
+        fun show(ticket: Long, selectedEdition: WatchEditionIdentity, reorder: Boolean = false) {
+            mount(ticket, selectedEdition, reorder)
+            await("Fresh video $ticket") { text(it) == "Owned scoped-caption fixture $ticket" }
+            openSubtitles()
+        }
+
+        try {
+            show(1L, edition)
+            activate(await(off) { text(it) == off })
+            openSubtitles()
+            await("Off is only for this session initially") { text(it) == off && selected(it) }
+            assertNull(uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            assertEquals(VerifiedTrackPreference.Off, uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+            assertNull(uiSettings.editionTrackPreference(edition, StoredTrackType.AUDIO))
+            capture("e05-track-off-saved.png")
+
+            show(2L, changed)
+            await("Replacement edition uses Automatic") { text(it) == automatic && selected(it) }
+            show(3L, edition)
+            await("Exact edition restores Off") { text(it) == off && selected(it) }
+            activate(await(reset) { text(it) == reset })
+            await(updated) { text(it) == updated }
+            assertNull(uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+            await("Clearing is prospective, so Off stays selected") { text(it) == off && selected(it) }
+            capture("e05-track-off-reset.png")
+            show(4L, edition)
+            await("Future session now inherits Automatic") { text(it) == automatic && selected(it) }
+            activate(await(desired) { text(it)?.startsWith(desired) == true })
+            openSubtitles()
+            await("Manually chosen track") { text(it)?.startsWith(desired) == true && selected(it) }
+            activate(await(save) { text(it) == save })
+            await(updated) { text(it) == updated }
+            val fingerprint = uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES)
+            assertTrue("Store a stable semantic choice, not the position in the menu", fingerprint is VerifiedTrackPreference.Match)
+            show(5L, edition, reorder = true)
+            await("The same track survives reordering") { text(it)?.startsWith(desired) == true && selected(it) }
+            assertFalse("The track now occupying the earlier list position wasn't selected",
+                selected(await(alternate) { text(it)?.startsWith(alternate) == true }))
+            capture("e05-track-reordered.png")
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            runBlocking { uiSettings.saveEditionTrackPreference(edition, StoredTrackType.SUBTITLES, null) }
+            SyntheticSafProvider.playbackFile = null
+            SyntheticSafProvider.subtitleContents = null
             video.delete()
         }
     }

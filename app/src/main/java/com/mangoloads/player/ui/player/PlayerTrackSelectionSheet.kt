@@ -60,6 +60,7 @@ internal fun PlayerTrackSelectionSheet(
     inline: Boolean = false,
     onSelectionApplied: () -> Unit = {},
     hasAdditionalSubtitleChoices: Boolean = false,
+    trackPreferenceActions: @Composable () -> Unit = {},
     subtitleActions: @Composable () -> Unit = {},
 ) {
     var trackParameters by remember(player) { mutableStateOf(player.trackSelectionParameters) }
@@ -143,6 +144,7 @@ internal fun PlayerTrackSelectionSheet(
                     },
                 )
             }
+            trackPreferenceActions()
             if (isSubtitle) subtitleActions()
             if (options.isEmpty() && (!isSubtitle || !hasAdditionalSubtitleChoices)) {
                 Text(if (isSubtitle) "No supported subtitle tracks detected in this video." else stringResource(R.string.player_tracks_unavailable),

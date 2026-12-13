@@ -243,5 +243,10 @@
     <string name="player_speed_title_saved">Speed updated for this movie or series.</string>
     <string name="player_speed_edition_inherits_title">This file uses the movie or series default.</string>
     <string name="player_speed_reset_edition_title">Use movie or series default for this file</string>
+    <string name="player_track_preference_save_file">Save selection for this file</string>
+    <string name="player_track_preference_reset_file">Clear saved selection for this file</string>
+    <string name="player_track_preference_applies_next">Updated for future plays of this file.</string>
+    <string name="player_track_preference_ambiguous">This track cannot be identified reliably.</string>
+    <string name="player_track_preference_failed">Could not save the track preference.</string>
 </resources>
 
