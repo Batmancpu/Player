@@ -229,5 +229,10 @@
     <string name="player_speed_reset_default">Reset default to 1×</string>
     <string name="player_speed_default_saved">Default updated for new videos.</string>
     <string name="player_speed_default_failed">Could not save the default speed.</string>
+    <string name="player_speed_edition_current">This file: %1$s</string>
+    <string name="player_speed_edition_inherits">This file uses the app default.</string>
+    <string name="player_speed_save_edition">Save %1$s for this file</string>
+    <string name="player_speed_reset_edition">Use app default for this file</string>
+    <string name="player_speed_edition_saved">Speed updated for future plays of this file.</string>
 </resources>
 

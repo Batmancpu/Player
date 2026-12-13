@@ -381,6 +381,11 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     )
                 }
             } ?: return@launch
+            val active = mutablePlayback.value.target
+            if (localWatch !== watch || active == null || !ownsCaptionPlayback(target, active)) return@launch
+            // This is the same read-only revision already verified for watch history. Do not
+            // issue another SAF lookup or delay preparing media for a stored preference.
+            mutablePlayback.value = LocalPlaybackState(target = active.copy(preferenceEdition = edition))
             // Verify the archive admission cutoff before optional metadata work. Existing
             // playing time after this verified local revision is not lost if matching is slow.
             val verifiedAtPlayedMs = watch.playedAt(SystemClock.elapsedRealtime())

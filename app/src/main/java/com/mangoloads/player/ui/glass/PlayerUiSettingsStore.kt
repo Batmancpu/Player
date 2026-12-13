@@ -3,12 +3,15 @@ package com.mangoloads.player.ui.glass
 import android.content.Context
 import com.mangoloads.player.data.CaptionPreferenceBounds
 import com.mangoloads.player.data.PlaybackSpeedDefaults
+import com.mangoloads.player.ui.player.WatchEditionIdentity
 import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.data.backup.PortableGeneralSettings
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Local visual preferences only; these are not metadata or media-library settings. */
 internal class PlayerUiSettingsStore(context: Context) {
@@ -76,6 +79,30 @@ internal class PlayerUiSettingsStore(context: Context) {
         editor.commit()
     }
 
+    fun editionPlaybackSpeed(edition: WatchEditionIdentity): Float? = try {
+        preferences.getFloat(editionSpeedKey(edition), Float.NaN).takeIf(PlaybackSpeedDefaults::isSupported)
+    } catch (_: ClassCastException) {
+        null
+    }
+
+    /** A scoped 1× is a real override. Only an explicit reset inherits the broader setting. */
+    suspend fun saveEditionPlaybackSpeed(edition: WatchEditionIdentity, speed: Float?): Boolean =
+        withContext(Dispatchers.IO) {
+            if (speed != null && !PlaybackSpeedDefaults.isSupported(speed)) return@withContext false
+            editionSpeedWrites.withLock {
+                val key = editionSpeedKey(edition)
+                if (speed != null && !preferences.contains(key) &&
+                    preferences.all.keys.count { it.startsWith(EDITION_SPEED_PREFIX) } >= MAX_EDITION_SPEEDS
+                ) return@withLock false
+                val editor = preferences.edit()
+                if (speed == null) editor.remove(key) else editor.putFloat(key, speed)
+                editor.commit()
+            }
+        }
+
+    private fun editionSpeedKey(edition: WatchEditionIdentity) =
+        EDITION_SPEED_PREFIX + edition.cacheBindingToken()
+
     fun captionTextSize(): Float = preferences.getFloat(CAPTION_TEXT_SIZE_KEY, DEFAULT_CAPTION_TEXT_SIZE)
         .coerceIn(MIN_CAPTION_TEXT_SIZE, MAX_CAPTION_TEXT_SIZE)
 
@@ -142,6 +169,9 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val PRESET_PREFIX = "appearance_preset:"
         const val PREFERENCES_NAME = "player_interface_settings"
         const val PLAYBACK_SPEED_DEFAULT_KEY = "playback_speed_default_v1"
+        private const val EDITION_SPEED_PREFIX = "edition_speed_v1:"
+        private const val MAX_EDITION_SPEEDS = 512
+        private val editionSpeedWrites = Mutex()
         const val GLASS_ENABLED_KEY = "glass_enabled"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"
         const val CAPTION_BOTTOM_PADDING_KEY = "caption_bottom_padding"

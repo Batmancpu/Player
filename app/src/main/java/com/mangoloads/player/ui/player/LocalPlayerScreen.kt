@@ -245,6 +245,9 @@ internal fun LocalPlayerScreen(
         if (menu == PlayerMenuPage.SUBTITLES && attachedGenerated.isEmpty()) offeredGenerated = generatedSource()
     }
     var defaultSpeed by remember { mutableFloatStateOf(uiSettings.defaultPlaybackSpeed()) }
+    val edition = target.preferenceEdition
+    var editionSpeed by remember(edition) { mutableStateOf(edition?.let(uiSettings::editionPlaybackSpeed)) }
+    var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var speedDefaultSaving by remember { mutableStateOf(false) }
     var speedDefaultNotice by remember { mutableStateOf<Int?>(null) }
     val playbackEngine = remember(target.uri) {
@@ -253,8 +256,9 @@ internal fun LocalPlayerScreen(
                 engine.player.apply {
                     setMediaItem(createLocalMediaItem(target.copy(sidecarSubtitles = target.sidecarSubtitles + listOfNotNull(importedSubtitle))))
                     seekTo(target.positionMs)
-                    if (defaultSpeed != PlaybackSpeedDefaults.FACTORY) {
-                        setPlaybackParameters(PlaybackParameters(defaultSpeed, playbackParameters.pitch))
+                    val initialSpeed = editionSpeed ?: defaultSpeed
+                    if (initialSpeed != PlaybackSpeedDefaults.FACTORY) {
+                        setPlaybackParameters(PlaybackParameters(initialSpeed, playbackParameters.pitch))
                     }
                     prepare()
                 }
@@ -265,6 +269,16 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    LaunchedEffect(player, edition) {
+        val verifiedSpeed = editionSpeed
+        // The existing watch-revision query completes asynchronously; never override a user's
+        // earlier session choice or temporary boost, and never reload the media for a rate.
+        if (edition != null && !userChoseSpeed && verifiedSpeed != null &&
+            verifiedSpeed != player.playbackParameters.speed
+        ) {
+            player.setPlaybackParameters(PlaybackParameters(verifiedSpeed, player.playbackParameters.pitch))
+        }
+    }
     LaunchedEffect(player, generatedAttach) {
         if (generatedAttach != null) {
             delay(4_000L)
@@ -835,6 +849,7 @@ internal fun LocalPlayerScreen(
                                 onDoubleTap = { jump(if (it.x < size.width / 2f) -10_000L else 10_000L) },
                                 onLongPress = {
                                     if (canBoost) {
+                                        userChoseSpeed = true
                                         boostRestore = player.playbackParameters
                                         player.setPlaybackParameters(PlaybackParameters(2f, player.playbackParameters.pitch))
                                         gestureLabel = "2×"
@@ -1127,6 +1142,42 @@ internal fun LocalPlayerScreen(
                                             enabled = !speedDefaultSaving,
                                             onClick = { saveSpeedDefault(PlaybackSpeedDefaults.FACTORY) })
                                     }
+                                    if (edition != null) {
+                                        val thisFile = edition
+                                        Text(
+                                            editionSpeed?.let { value ->
+                                                stringResource(R.string.player_speed_edition_current, formatPlayerSpeed(value))
+                                            } ?: stringResource(R.string.player_speed_edition_inherits),
+                                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            color = Color.White.copy(alpha = .82f), style = MaterialTheme.typography.bodySmall,
+                                        )
+                                        fun saveEditionSpeed(next: Float?) {
+                                            if (speedDefaultSaving) return
+                                            speedDefaultSaving = true
+                                            speedDefaultNotice = null
+                                            scope.launch {
+                                                try {
+                                                    val saved = uiSettings.saveEditionPlaybackSpeed(thisFile, next)
+                                                    if (saved) editionSpeed = next
+                                                    speedDefaultNotice = if (saved) R.string.player_speed_edition_saved
+                                                    else R.string.player_speed_default_failed
+                                                } finally {
+                                                    speedDefaultSaving = false
+                                                }
+                                            }
+                                        }
+                                        if (PlaybackSpeedDefaults.isSupported(currentSpeed) && currentSpeed != editionSpeed) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.player_speed_save_edition, formatPlayerSpeed(currentSpeed))) },
+                                                enabled = transportState.capabilities.speed && !speedDefaultSaving,
+                                                onClick = { saveEditionSpeed(currentSpeed) },
+                                            )
+                                        }
+                                        if (editionSpeed != null) {
+                                            DropdownMenuItem(text = { Text(stringResource(R.string.player_speed_reset_edition)) },
+                                                enabled = !speedDefaultSaving, onClick = { saveEditionSpeed(null) })
+                                        }
+                                    }
                                     speedDefaultNotice?.let { notice ->
                                         Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                             style = MaterialTheme.typography.bodySmall)
@@ -1145,6 +1196,7 @@ internal fun LocalPlayerScreen(
                                             },
                                             onClick = {
                                                 if (transport.setSpeed(speed)) {
+                                                    userChoseSpeed = true
                                                     menu = null
                                                     chromeInteractionEpoch++
                                                 }
