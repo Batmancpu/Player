@@ -1,14 +1,14 @@
-name: One-time Batch E Commons portrait attribution Android verification
+name: One-time Batch E episode artwork fallback Android verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-commons-credit-once.yml']
+    paths: ['.github/workflows/check-batch-e-episode-still-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3bf9cc9aa4d417ce4f0598f224bce5f4dc7a1d0c' && github.event.head_commit.message == 'Require complete Commons portrait attribution' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4e786207e6ba14865f1f81f30fe03c009d4dec44' && github.event.head_commit.message == 'Fall back to the exact local episode still' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f instrumentation_test='com.mangoloads.player.ui.library.PortraitCreditsAndroidTest'
+            -f instrumentation_test='com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback'

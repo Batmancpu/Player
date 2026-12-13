@@ -1145,6 +1145,7 @@ private fun TitlePage(
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
+            .semantics { testTag = "cinema-title-details"; testTagsAsResourceId = true }
             .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
             .background(pageInk)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
@@ -1277,28 +1278,36 @@ private fun TitlePage(
                 )
             }
             val keys = (localEpisodes.keys + onlineEpisodes.keys).filter { it.first == season }.distinct().sortedBy { it.second }
-            items(keys, key = { "episode:${it.first}:${it.second}" }) { key ->
-                val local = localEpisodes[key]
-                val online = onlineEpisodes[key]
-                val titleText = online?.name?.takeIf(String::isNotBlank) ?: "Episode ${key.second}"
-                val localFrame by produceState<Uri?>(null, local, resolver, online?.image) {
-                    if (local != null && online?.image.isNullOrBlank()) {
-                        value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+            items(keys, key = { "episode:${it.first}:${it.second}" }) { episodeKey ->
+                val local = localEpisodes[episodeKey]
+                val online = onlineEpisodes[episodeKey]
+                val titleText = online?.name?.takeIf(String::isNotBlank) ?: "Episode ${episodeKey.second}"
+                val onlineImage = online?.image?.takeIf(String::isNotBlank)
+                var onlineImageFailed by remember(tree, title.key, episodeKey, local, onlineImage) { mutableStateOf(false) }
+                val useLocalFrame = onlineImage == null || onlineImageFailed
+                // Restart with no bitmap when the row, tree, or file revision changes.
+                val localFrame by key(tree, title.key, episodeKey, local, resolver, useLocalFrame) {
+                    produceState<Uri?>(null) {
+                        if (useLocalFrame && local != null) {
+                            value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+                        }
                     }
                 }
-                val image: Any? = online?.image?.takeIf(String::isNotBlank) ?: localFrame
+                val image: Any? = if (useLocalFrame) localFrame else onlineImage
                 var episodeCoordinates by remember(local?.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
                 ListItem(
                     headlineContent = { Text(titleText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text("Episode ${key.second}" + if (local == null) " · Artwork and details only" else " · Play") },
+                    supportingContent = { Text("Episode ${episodeKey.second}" + if (local == null) " · Artwork and details only" else " · Play") },
                     leadingContent = {
                         AsyncImage(
                             image, null,
                             Modifier.size(92.dp, 52.dp).onGloballyPositioned { episodeCoordinates = it }.clip(RoundedCornerShape(8.dp)).background(Ink),
                             contentScale = ContentScale.Crop,
+                            onError = { if (!useLocalFrame) onlineImageFailed = true },
                         )
                     },
                     modifier = Modifier.padding(horizontal = 18.dp).clip(RoundedCornerShape(16.dp))
+                        .semantics { testTag = "cinema-episode-row"; testTagsAsResourceId = true }
                         .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin()) } },
                     colors = ListItemDefaults.colors(containerColor = Panel),
                 )

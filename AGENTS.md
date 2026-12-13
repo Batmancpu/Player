@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-13: Commons Android tests passed 4/4; record E01 provider boundaries. E02 starts with exact local episode fallback and owned Android render verification. No release.
+
 - 2026-12-13: Confirmed all 25 Android library tests, including legacy identity. Require complete Commons portrait attribution and verify with owned fixtures. No release.
 
 - 2026-12-13: TVmaze pacing passed GitHub JVM CI. Preserve old cached artwork without treating its URL as title identity; exact build and Android tests next. No release.

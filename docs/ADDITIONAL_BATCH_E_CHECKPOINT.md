@@ -2,6 +2,12 @@
 
 Batch D [v0.1.756](ADDITIONAL_BATCH_D_CLOSEOUT.md) is delivered. Batch E is in progress, not a release candidate. [Authoritative scope](ADDITIONAL_PROGRAMME_C_I_SPEC.md#e--content-enrichment-and-playback-management).
 
+## 2026-12-13 — Close E01 and start exact episode artwork fallback
+
+Exact [ordinary CI 49073279901](https://github.com/Batmancpu/Player/actions/runs/49073279901) and [Android 15 run 49073665673](https://github.com/Batmancpu/Player/actions/runs/49073665673) passed at `4e786207e6ba14865f1f81f30fe03c009d4dec44`; job 150952915393, digest-verified artifact 16659521206, SHA-256 `f4534e613c32a127cfec2ed3778800f4754db1f29e8104be4b2e42906048df4e`. Four distinct tests passed without skips including designated, incomplete and restricted Commons credit and the existing partial refresh/role cases. [Provider boundaries](UPSTREAM_AND_PRIVACY.md#active-metadata-provider-boundaries-additional-e01) record retained provider access, constraints, credits and fallback; no new provider, live lookups, signing or release.
+
+Start E02 with a concrete Details issue: a non-empty image that fails to load no longer blocks the matching local episode's still. Keep successful cached/network stills, use existing private read-only SAF thumbnail fallback for only the exact local episode, and reset the asynchronous state on tree, episode or revision changes. Playback still opens that local document and can use the resolved local frame for the transition. An owned synthetic Android journey makes Coil try a missing app-private image, checks the rendered red still and accessible row action from a genuinely selected folder, then verifies exact local playback and archived scope. Compile and Android screenshot review pending. E02's remaining artwork roles still need verification; no APK.
+
 ## 2026-12-13 — Require complete Commons portrait attribution
 
 Exact [ordinary CI 49071837052](https://github.com/Batmancpu/Player/actions/runs/49071837052) and [Android 15 run 49072199654](https://github.com/Batmancpu/Player/actions/runs/49072199654) passed at `3bf9cc9aa4d417ce4f0598f224bce5f4dc7a1d0c`. Verified 25 distinct library tests with no failures or skips from job 150948352377, ZIP 16659185195, SHA-256 `541c75e51eaed4efbe81a43374ff05607ee792ff9da5c7e0ffc93cf8a6420d97`. Legacy artwork alone makes no provider request or saved change; an explicit cache ID makes one verified refresh while keeping the earlier poster. No signing or publication.
@@ -42,8 +48,8 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 
 | Requirement | Continuation |
 |---|---|
-| E01 Stable provider identity | Detail, preview, ambiguity, legacy identity and TVmaze pacing verified. Commons attribution Android verification and provider-boundary closeout pending. |
-| E02 Artwork roles | Pending. Preserve local artwork preference and independently verify portrait, backdrop, logo and episode roles. |
+| E01 Stable provider identity | Verified scoped identity and ambiguity, legacy identity, attributed credit and pacing; see the provider boundaries for constraints and optional exclusions. |
+| E02 Artwork roles | In progress: exact local episode fallback in CI. Verify textless portrait/independent logo, alternative artwork, dimensions, and each role. |
 | E03 Manual correction | Pending full journeys. Preserve manual locks and exact identity through refresh; no migration in the current checkpoint. |
 | E04 Subtitle queue | Pending. No provider enabled here; legal credentials, limit and licensing constraints remain binding. |
 | E05–E08 Playback scopes, watched, editions, seek | Pending. Preserve existing history, settings, local-only playback and user data. |

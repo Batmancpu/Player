@@ -573,7 +573,7 @@ class ResumeFrameDocumentsUiAndroidTest {
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    @Test(timeout = 100_000)
+    @Test(timeout = 125_000)
     fun verifiedSelectedEpisodeKeepsCanonicalPublicIdentityAfterRealPlayback() = runBlocking {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -788,7 +788,30 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertEquals(indexedEdition.firstObservedDay, indexedEdition.lastObservedDay)
             ownedObservationFile = observationDir.listFiles().orEmpty().filter { it !in knownObservationFiles }
                 .single { it.name.matches(Regex("[a-f0-9]{64}\\.brx")) }
-            withContext(Dispatchers.Main) { model.play(selected) }
+            // A missing app-private image exercises a real Coil load error without a network request.
+            val testListings = app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE)
+            val saved = JSONObject(checkNotNull(testListings.getString(series.key, null)))
+            val missingImage = File(app.cacheDir, "$folder-missing-episode.png")
+            assertFalse(missingImage.exists())
+            saved.getJSONArray("episodes").getJSONObject(0).put("image", Uri.fromFile(missingImage).toString())
+            assertTrue(testListings.edit().putString(series.key, saved.toString()).commit())
+            val opened = AtomicReference<DiscoveredLocalMedia?>()
+            val launchArt = AtomicReference<Uri?>()
+            withContext(Dispatchers.Main) {
+                activity.setContent {
+                    PlayerTheme {
+                        CinemaLibrary(tree, folder, listOf(series), onPlay = model::play,
+                            onPlayFromControl = { media, artwork, _ ->
+                                launchArt.set(artwork)
+                                opened.set(media)
+                                model.play(media)
+                            })
+                    }
+                }
+            }
+            assertEpisodeFallbackAndOpen()
+            assertEquals("Episode row must open its own exact document", selected, opened.get())
+            assertNotNull("Playback transition must take the same local frame", launchArt.get())
             val ready = withTimeout(8_000L) { model.playback.first { it.target != null || it.failed } }
             val target = checkNotNull(ready.target) { "Production episode target did not open" }
             assertEquals(docId, target.documentId)
@@ -849,6 +872,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     }
                     ownedObservationFile?.delete()
                     app.deleteSharedPreferences(scopePreferences)
+                    LocalVideoArtworkCache.clearForTree(app, tree)
                     if (createdIndex) OfflineLibraryIndex.forgetTree(app, expectedTree)
                     if (persisted) AndroidFolderAccessStore(app).release(tree, read = true, write = false)
                 } finally {
@@ -858,6 +882,74 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
             }
         }
+    }
+
+    private fun assertEpisodeFallbackAndOpen() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val app = instrument.targetContext
+        fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && matches(node)) return node
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { find(it, matches) }?.let { return it }
+            }
+            return null
+        }
+        val deadline = SystemClock.uptimeMillis() + 24_000L
+        var details = false
+        var scrolledAt = 0L
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+            if (root?.packageName?.toString() == app.packageName) {
+                if (!details) {
+                    find(root) { it.isClickable && it.contentDescription?.toString() == "Title details" }?.let {
+                        tap(it)
+                        details = true
+                    }
+                } else {
+                    val detailList = find(root) { it.viewIdResourceName?.endsWith("cinema-title-details") == true }
+                    val row = find(root) { it.viewIdResourceName?.endsWith("cinema-episode-row") == true && it.isClickable }
+                    if (row != null) {
+                        val bounds = Rect().also(row::getBoundsInScreen)
+                        val screen = Rect().also(root::getBoundsInScreen)
+                        if (bounds.height() >= 48 * app.resources.displayMetrics.density &&
+                            bounds.top > screen.top + screen.height() / 12 && bounds.bottom < screen.bottom - screen.height() / 9
+                        ) {
+                            val screenshot = checkNotNull(automation.takeScreenshot())
+                            try {
+                                val x = bounds.left + (62 * app.resources.displayMetrics.density).toInt()
+                                val y = bounds.centerY()
+                                val pixel = screenshot.getPixel(x, y)
+                                if (Color.red(pixel) >= 120 && Color.red(pixel) > Color.blue(pixel) + 65 &&
+                                    Color.red(pixel) > Color.green(pixel) + 65
+                                ) {
+                                    shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+                                    shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-episode-fallback.png")
+                                    val clicked = row.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                                    assertTrue("Episode row must expose Play through accessibility", clicked)
+                                    automation.waitForIdle(200, 3_000)
+                                    return
+                                }
+                            } finally {
+                                screenshot.recycle()
+                            }
+                        } else if (SystemClock.uptimeMillis() - scrolledAt > 850L) {
+                            val backwards = bounds.top <= screen.top + screen.height() / 12
+                            val action = if (backwards) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                            detailList?.performAction(action)
+                            scrolledAt = SystemClock.uptimeMillis()
+                        }
+                    } else if (SystemClock.uptimeMillis() - scrolledAt > 850L) {
+                        detailList?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        scrolledAt = SystemClock.uptimeMillis()
+                    }
+                }
+            }
+            SystemClock.sleep(180L)
+        }
+        shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-episode-fallback-failure.png")
+        error("Details never rendered the red frame of the local synthetic episode after artwork failed")
     }
 
     private fun awaitPickerNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
