@@ -1,3 +1,7 @@
+## 2026-12-14 — Bind local opening plans to verified episodes and cache only timings
+
+Android proved real owned AAC marks. Reuse existing offline revision-bound association; cache exact intervals under opaque keys and clear them on folder forget. No automatic scan, provider or APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Keep AAC priming separate from end-of-stream
 
 Android reported a decoder format and immediate EOF without marks. Preserve bounded priming and the original media grid while keeping the actual decode and validity assertions. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

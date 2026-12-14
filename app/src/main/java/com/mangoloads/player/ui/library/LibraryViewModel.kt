@@ -734,6 +734,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 clearGeneratedTitleListings(getApplication(), tree)
                 check(PreferredLocalEditionStore(getApplication(), tree).clear()) { "Unable to clear selected local version preferences" }
                 check(LocalEpisodeEditionStore(getApplication(), tree).clear()) { "Unable to clear local episode version associations" }
+                check(LocalOpeningIntervalStore(getApplication(), tree).clear()) { "Unable to clear local opening intervals" }
                 LocalVideoArtworkCache.clearForTree(getApplication(), tree)
                 access.forget()
                 ResumeShelfFrames.clearTree(getApplication(), tree)
