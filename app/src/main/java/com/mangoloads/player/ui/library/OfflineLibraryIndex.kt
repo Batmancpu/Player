@@ -109,6 +109,7 @@ internal interface IndexedMediaDao {
             SELECT 1 FROM indexed_media AS media
             WHERE media.treeUri = hidden_media.treeUri AND media.documentId = hidden_media.documentId
               AND media.mediaKind != 'VIDEO'
+              AND media.mediaKind != 'TRAILER'
         )
     """)
     suspend fun removeReclassifiedHiddenVideos(tree: String)

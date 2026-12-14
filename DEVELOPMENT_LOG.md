@@ -1,3 +1,7 @@
+## 2026-12-14 — F02 local-clips read-only source admission
+
+[Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md) defines the exact opted-in local sidecar contract and tests. Verify this source before adding explicit isolated playback; no provider or release.
+
 ## 2026-12-14 — Start Batch F with an explicit trailer boundary
 
 See the [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md). A catalogue-linked YouTube hint is an external destination, never proven official, embeddable or suitable for live optics. Unknown local titles send nothing. Source policy tests added; native and exact CI pending.

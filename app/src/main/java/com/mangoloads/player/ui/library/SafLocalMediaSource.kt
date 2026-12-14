@@ -44,6 +44,36 @@ internal class SafLocalMediaSource(
         result
     }
 
+    /** Current same-parent revalidation for an explicitly paired trailer. No media is opened here. */
+    suspend fun resolveTrailer(
+        movie: DiscoveredLocalMedia,
+        selected: DiscoveredLocalMedia,
+    ): Uri? = withContext(Dispatchers.IO) {
+        requirePersistedRead()
+        val parent = movie.parentDocumentId.takeIf(String::isNotBlank) ?: return@withContext null
+        if (movie.kind != LocalMediaKind.VIDEO || selected.kind != LocalMediaKind.TRAILER ||
+            movie.documentId.isBlank() || selected.documentId.isBlank() || movie.documentId == selected.documentId
+        ) return@withContext null
+        if (selected.parentDocumentId != parent || !isWithinSelectedTree(rootId, parent) ||
+            !isWithinSelectedTree(rootId, movie.documentId) || !isWithinSelectedTree(rootId, selected.documentId)
+        ) return@withContext null
+        val listing = queryImmediateChildren(parent)
+        if (listing.isLoading || listing.hasError ||
+            listing.entries.count { it.displayName.equals(selected.displayName, ignoreCase = true) } != 1
+        ) return@withContext null
+        val records = listing.entries.asSequence().filterNot { it.isDirectory || it.displayName.startsWith('.') }.mapNotNull { entry ->
+            val kind = classifyMedia(entry) ?: return@mapNotNull null
+            DiscoveredLocalMedia(
+                entry.documentId, entry.displayName, kind, parent,
+                entry.sizeBytes?.takeIf { it >= 0L }, entry.modifiedAtEpochMs?.takeIf { it > 0L },
+            )
+        }.toList()
+        // Refuse a replaced revision, new ambiguity, or copied/moved document.
+        if (LocalTrailerSidecar.select(movie, records) != selected) return@withContext null
+        requirePersistedRead()
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, selected.documentId)
+    }
+
     private fun requirePersistedRead() {
         if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
             throw SecurityException("Local folder read access was revoked")

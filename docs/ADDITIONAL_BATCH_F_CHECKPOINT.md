@@ -1,3 +1,9 @@
+## 2026-12-14 — F02a add a bounded owned trailer source
+
+Recognize an explicit `<exact edition stem>.brr-trailer.mp4` sibling in the already selected, read-only local folder. This reserved suffix is not a film catalogue entry and does not create a title, playback preference, or history row. Normal films with “Trailer” in the name are unchanged. A single current movie and a single bounded MP4 must be in the same observed parent, with an exact stem and known trailer size and modification time. Refuse duplicates, ambiguous edition stems, moved or replaced files, invalid MIME types, provider partial listings and missing grants. Raw IDs remain local. Reuse the actual SAF child/parent checks and immediate directory revalidation rather than trusting a path or issuing network probes.
+
+This slice prepares admission only; no new playback route, autoplay, provider or APK. The next slice will connect the validated clip to the separate playback controller and test actual Media3 rendering, teardown, and isolated history/resume. Confirmed online provider permission is still separate; a YouTube hint cannot enter the native trailer lane.
+
 # Additional Batch F — cinematic trailers checkpoint
 
 ## 2026-12-14 — F01 separate catalogue hints from trailer authorization
@@ -8,4 +14,4 @@ Cinemeta's current trailer hint contains a YouTube video ID, not uploader proof,
 
 **Policy evidence:** [YouTube developer policies](https://developers.google.com/youtube/terms/developer-policies) distinguish platform playback from obtaining or altering its audio/video. [Required minimum functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) requires the supported player and client identification for embeds. [Official video resource](https://developers.google.com/youtube/v3/docs/videos) exposes channel and embeddability separately; neither is a grant to download, sample or redraw a video. Use the poster when no independently authorized direct source exists. Do not turn catalogue hints or YouTube pixels into autoplay sources.
 
-**Verification:** scoped platform-independent tests cover policy links, unknown titles and unsafe hints. Native app behavior and ordinary GitHub CI must still be verified on the exact commit. No APK or live provider connection for this internal slice. Next: implement and test a separately authorized source contract and a bounded app-owned playback session using owned synthetic media before enabling any supported network source.
+**Verification:** scoped platform-independent tests cover policy links, unknown titles and unsafe hints. Exact [ordinary CI 49284452627](https://github.com/Batmancpu/Player/actions/runs/49284452627) on `9b696dd` passed. No external app was launched for this policy check. No APK or live provider connection for this internal slice. Next: implement and test a separately authorized source contract and a bounded app-owned playback session using owned synthetic media before enabling any supported network source.

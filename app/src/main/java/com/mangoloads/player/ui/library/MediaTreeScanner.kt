@@ -34,7 +34,7 @@ internal data class ScanLimits(
     init { require(entries > 0 && directories > 0 && depth > 0 && childrenPerDirectory > 0) }
 }
 
-internal enum class LocalMediaKind { VIDEO, SUBTITLE }
+internal enum class LocalMediaKind { VIDEO, SUBTITLE, TRAILER }
 
 internal data class DiscoveredLocalMedia(
     val documentId: String,
@@ -118,10 +118,12 @@ private val VIDEO_MIME_TYPES = setOf(
     "video/mp4", "video/x-matroska", "video/webm", "video/quicktime",
     "video/mpeg", "video/mp2t", "video/3gpp", "video/3gpp2",
 )
-private fun classifyMedia(entry: TreeEntry): LocalMediaKind? {
+internal fun classifyMedia(entry: TreeEntry): LocalMediaKind? {
     val extension = LocalMediaFileTypes.extensionOf(entry.displayName)
     val mimeType = entry.mimeType?.lowercase()
     return when {
+        LocalTrailerSidecar.isReservedName(entry.displayName) ->
+            LocalMediaKind.TRAILER.takeIf { mimeType == "video/mp4" }
         extension in LocalMediaFileTypes.subtitleExtensions -> LocalMediaKind.SUBTITLE
         extension in LocalMediaFileTypes.videoExtensions ||
             mimeType in VIDEO_MIME_TYPES ||
