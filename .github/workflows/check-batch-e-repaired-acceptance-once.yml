@@ -1,23 +1,23 @@
-name: One-time Batch E unsigned acceptance
+name: One-time Batch E repaired acceptance
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-unsigned-acceptance-once.yml']
+    paths: ['.github/workflows/check-batch-e-repaired-acceptance-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f0ef25a71394e50d8cbbd15babd0f4afa59f7091' && github.event.head_commit.message == 'Verify Batch E without publishing an APK' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9d8a81c40ec589738406b0c4d5f60ff10b8089e8' && github.event.head_commit.message == 'Keep outgoing Cinema details separate from browse during transitions' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 58
+    timeout-minutes: 75
     permissions:
       actions: write
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Queue runner-only optimized packaging, then Android and offline regression
+      - name: Verify watched navigation, runner-only packaging, then Android and offline regression
         shell: bash
         run: |
           set -euo pipefail
@@ -46,6 +46,35 @@ jobs:
             echo "Exact-commit dispatch already exists; do not dispatch again."
             exit 1
           fi
+          assert_head
+          focus_output="$(gh workflow run ci.yml --repo "$repo" --ref main \
+            -f publish_release=false -f run_device_tests=true \
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionWatchedMarksReorderAndRemovingContinueWatchingKeepsResume')"
+          printf '%s\n' "$focus_output"
+          focus_url="$(printf '%s\n' "$focus_output" | grep -E '^https://github\.com/Batmancpu/Player/actions/runs/[0-9]+$')"
+          focus_id="${focus_url##*/}"
+          [[ "$focus_id" =~ ^[0-9]+$ ]]
+          sleep 300
+          focus=pending
+          for attempt in $(seq 1 28); do
+            assert_head
+            focus_response="$(gh api "repos/${repo}/actions/runs/${focus_id}")"
+            jq -e --arg sha "$GITHUB_SHA" '
+              .head_sha == $sha and .head_branch == "main" and .event == "workflow_dispatch" and .name == "Android CI"
+            ' <<< "$focus_response" >/dev/null
+            if [[ "$(jq -r .status <<< "$focus_response")" == "completed" ]]; then
+              focus="$(jq -r .conclusion <<< "$focus_response")"
+              break
+            fi
+            sleep 45
+          done
+          [[ "$focus" == "success" ]] || { echo "Exact watched navigation CI result: $focus"; exit 1; }
+          focus_jobs="$(gh api "repos/${repo}/actions/runs/${focus_id}/jobs?per_page=100")"
+          jq -e '
+            ([.jobs[] | select(.name == "Android 15 persistence and SAF integration (shard 0)" and .conclusion == "success")] | length == 1) and
+            ([.jobs[] | select(.name == "Sign verified release APK" or .name == "Publish final signed APK") |
+              select(.conclusion == "skipped")] | length == 2)
+          ' <<< "$focus_jobs" >/dev/null
           assert_head
           output="$(gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=false)"

@@ -15,6 +15,17 @@ class CinemaPosterTransitionTest {
     private val ab = PosterLink("related:A:B", a, b)
     private val ba = PosterLink("related:B:A", b, a)
 
+    @Test fun sceneKeysSeparateOverlappingDetailsFromBrowseAndKeepTheSameTabState() {
+        val details = movies.copy(title = "A")
+        assertEquals("MOVIES", movies.sceneKey)
+        assertEquals("title:A", details.sceneKey)
+        assertFalse(movies.sceneKey == details.sceneKey)
+        assertEquals(details.sceneKey, details.copy(tab = CinemaTab.SEARCH).sceneKey)
+        assertEquals("files", details.copy(files = true, settings = true).sceneKey)
+        assertEquals("settings", details.copy(settings = true).sceneKey)
+        assertEquals("settings:appearance", details.copy(settings = true, appearance = true).sceneKey)
+    }
+
     @Test fun repeatedTitleVisitsUnwindToTheirOwnSourceOccurrence() {
         val stack = PosterLinkStack().push(root).push(ab).push(ba)
         val (s2, l3) = stack.pop(a, b)

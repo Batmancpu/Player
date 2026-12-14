@@ -427,16 +427,6 @@ internal fun CinemaLibrary(
     val selectedMovies = remember(tree, groupsByPoster, chosenEditions) {
         groupsByPoster.mapValues { (_, group) -> selectedEdition(tree, group, chosenEditions[group.identity]) }
     }
-    val titleForActions = title?.let { routeTitle ->
-        selectedMovies[routeTitle.key]?.let { selected ->
-            titles.firstOrNull { it.key == "file:${selected.documentId}" }
-        } ?: routeTitle
-    }
-    val relatedTitles = remember(titles, movieEditionGroups, title, titleForActions) {
-        if (title == null) emptyList() else collapseConfirmedMovieCopies(titles, movieEditionGroups).filter {
-            it.key != title.key && it.key != titleForActions?.key
-        }
-    }
     val visibleWatchedKeys = remember(watchedKeys, groupsByPoster) {
         watchedKeys.toMutableSet().apply {
             for ((key, group) in groupsByPoster) {
@@ -605,7 +595,7 @@ internal fun CinemaLibrary(
                         detailFallback -> fadeIn(tween(160)) togetherWith fadeOut(tween(160))
                         else -> EnterTransition.None togetherWith ExitTransition.None
                     }
-                }, label = "Cinema route") { displayedRoute ->
+                }, contentKey = { it.sceneKey }, label = "Cinema route") { displayedRoute ->
                     val visibility = this
                     val current = displayedRoute == route
                     val displayTitle = titles.firstOrNull { it.key == displayedRoute.title }
@@ -614,6 +604,18 @@ internal fun CinemaLibrary(
                     val showingFiles = displayedRoute.files
                     val showingAppearance = displayedRoute.appearance
                     val title = displayTitle
+                    // AnimatedContent can keep a previous Details page composed while the active
+                    // route has already returned to browse. Resolve actions from this scene.
+                    val titleForActions = title?.let { routeTitle ->
+                        selectedMovies[routeTitle.key]?.let { selected ->
+                            titles.firstOrNull { it.key == "file:${selected.documentId}" }
+                        } ?: routeTitle
+                    }
+                    val relatedTitles = remember(titles, movieEditionGroups, title, titleForActions) {
+                        if (title == null) emptyList() else collapseConfirmedMovieCopies(titles, movieEditionGroups).filter {
+                            it.key != title.key && it.key != titleForActions?.key
+                        }
+                    }
                     val browseScroll = when (tab) {
                         CinemaTab.HOME -> homeScroll
                         CinemaTab.MOVIES -> movieScroll
@@ -639,7 +641,7 @@ internal fun CinemaLibrary(
                                 .background(pageInk),
                         ) {
                             when {
-                                showingFiles -> screenStates.SaveableStateProvider("files") { CinemaFileManager(tree, titles, loading, onTitle = {
+                                showingFiles -> screenStates.SaveableStateProvider(displayedRoute.sceneKey) { CinemaFileManager(tree, titles, loading, onTitle = {
                                     openTitle(it, "files")
                                     showFiles = false
                                     returnToFiles = true
@@ -655,26 +657,30 @@ internal fun CinemaLibrary(
                                     settings = false
                                     showFiles = true
                                 }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree, tree.takeIf { manageGeneratedCache })
-                                title != null && titleForActions != null -> screenStates.SaveableStateProvider("title:${title.key}") {
-                                    TitlePage(tree, titleForActions, resolver, onPlayWithArtwork, {
-                                        onHide(titleForActions)
-                                        selection = null
-                                        history = arrayListOf()
-                                        posterLinks = PosterLinkStack()
-                                        activePosterLink = null
-                                        returnToFiles = false
-                                    }, returnFromTitle, relatedTitles, catalogueGenres, indexedMedia, resume,
-                                        dockScroll, catalogueDirection, current, backdrop, { related ->
-                                            history = ArrayList(history + title.key)
-                                            openTitle(related, "related:${title.key}")
-                                        }, onPlayFromControl, catalogueFetch, watchProgress[titleForActions.key],
-                                        onMarkTitleWatched = onMarkTitleWatched,
-                                        movieEditions = groupsByPoster[title.key], preferredCopy = selectedMovies[title.key],
-                                        onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
-                                        episodeVersionsReady = episodeVersionsReady,
-                                    )
+                                displayedRoute.title != null -> {
+                                    // If a title disappears during exit, leave that scene empty
+                                    // rather than mounting the incoming browse provider a second time.
+                                    if (title != null && titleForActions != null) screenStates.SaveableStateProvider(displayedRoute.sceneKey) {
+                                        TitlePage(tree, titleForActions, resolver, onPlayWithArtwork, {
+                                            onHide(titleForActions)
+                                            selection = null
+                                            history = arrayListOf()
+                                            posterLinks = PosterLinkStack()
+                                            activePosterLink = null
+                                            returnToFiles = false
+                                        }, returnFromTitle, relatedTitles, catalogueGenres, indexedMedia, resume,
+                                            dockScroll, catalogueDirection, current, backdrop, { related ->
+                                                history = ArrayList(history + title.key)
+                                                openTitle(related, "related:${title.key}")
+                                            }, onPlayFromControl, catalogueFetch, watchProgress[titleForActions.key],
+                                            onMarkTitleWatched = onMarkTitleWatched,
+                                            movieEditions = groupsByPoster[title.key], preferredCopy = selectedMovies[title.key],
+                                            onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
+                                            episodeVersionsReady = episodeVersionsReady,
+                                        )
+                                    }
                                 }
-                                else -> screenStates.SaveableStateProvider(tab.name) {
+                                else -> screenStates.SaveableStateProvider(displayedRoute.sceneKey) {
                                     val results = remember(titles, tab, localMatches, visibleWatchedKeys, movieEditionGroups) {
                                         val raw = when (tab) {
                                             CinemaTab.HOME -> titles

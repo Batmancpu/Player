@@ -8,7 +8,16 @@ internal data class CinemaRoute(
     val files: Boolean,
     val settings: Boolean,
     val appearance: Boolean,
-)
+) {
+    /** Keep one saveable provider for each visual scene, including during route overlap. */
+    val sceneKey: String get() = when {
+        files -> "files"
+        settings && appearance -> "settings:appearance"
+        settings -> "settings"
+        title != null -> "title:$title"
+        else -> tab.name
+    }
+}
 
 /** The exact source occurrence and destination route, not just a title ID. */
 internal data class PosterLink(val key: String, val source: CinemaRoute, val destination: CinemaRoute) {
