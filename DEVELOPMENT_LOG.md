@@ -1,3 +1,9 @@
+## 2026-12-14 — Verify the published Batch F APK
+
+[Batch F v0.1.968](https://github.com/Batmancpu/Player/releases/tag/v0.1.968) is public and marked Latest. [Production CI 49343358805](https://github.com/Batmancpu/Player/actions/runs/49343358805) passed optimized verification (job 151845460325), signing (151850195189) and publication (151850596965) at 2026-12-14T17:14:27Z. The public tag resolves to `4a8c07b8a03f8900fcd07bb764e8bb15804cc3bd`; the public [ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.968/brrPlayer-release-968.apk) is listed with SHA-256 `e4f07eef9b764c80de24efa782798ddb998662119105eede3158c896a31e7bf3` and a 20.9 MB displayed size. Public asset digest, release notes and the signing runner's actual signed-file digest agree. CI verified package `com.mangoloads.player`, versionCode 968, ARM64, 16 KiB alignment, and one permanent v3 signer with certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Public asset bytes were not independently downloaded/decompiled in this readback; no handset-install or visual claim.
+
+Continue Batch G. No new APK from this documentation checkpoint.
+
 ## 2026-12-14 — Request one verified Batch F production APK
 
 The exact private optimized build, full Android and isolated offline playback passed. This commit requests the existing production signing workflow and removes the spent temporary guard; no app code changes. See [F closeout](docs/ADDITIONAL_BATCH_F_CLOSEOUT.md).

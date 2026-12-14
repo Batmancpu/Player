@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: Batch F v0.1.968 is public. Exact signed production metadata and actual runner APK digest match the public tag/asset. Continue G using the current handoff; no unattended unsafe guesses or private media egress.
+
 - 2026-12-14: F exact private and full Android/offline gates passed. Production signing requested once; verify public source/tag/package/checksum/permanent certificate before G. See [F closeout](docs/ADDITIONAL_BATCH_F_CLOSEOUT.md).
 
 - 2026-12-14: Focused existing movie Battery Saver live/direct/live verification passed with actual frames. Investigate only if exact full suite fails again; no signing before all exact gates pass.

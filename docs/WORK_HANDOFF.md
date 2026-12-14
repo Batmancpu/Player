@@ -1,3 +1,9 @@
+## 2026-12-14 — Begin Batch G after verified Batch F
+
+[Batch F v0.1.968](https://github.com/Batmancpu/Player/releases/tag/v0.1.968) is public and marked Latest. [Production CI 49343358805](https://github.com/Batmancpu/Player/actions/runs/49343358805) passed optimized verification (job 151845460325), signing (151850195189) and publication (151850596965) at 2026-12-14T17:14:27Z. The public tag resolves to `4a8c07b8a03f8900fcd07bb764e8bb15804cc3bd`; the public [ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.968/brrPlayer-release-968.apk) is listed with SHA-256 `e4f07eef9b764c80de24efa782798ddb998662119105eede3158c896a31e7bf3` and a 20.9 MB displayed size. Public asset digest, release notes and the signing runner's actual signed-file digest agree. CI verified package `com.mangoloads.player`, versionCode 968, ARM64, 16 KiB alignment, and one permanent v3 signer with certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Public asset bytes were not independently downloaded/decompiled in this readback; no handset-install or visual claim.
+
+Use the [F closeout](ADDITIONAL_BATCH_F_CLOSEOUT.md) for all 200 Android test counts, separate offline playback, optimized launch and scope. Start [Batch G episode intelligence](ADDITIONAL_PROGRAMME_C_I_SPEC.md#g--episode-intelligence) with exact-episode/edition bounds and default-safe evidence, using only approved provider fields and credited read-only sources. Do not send private filenames/media, guess segments, change movie playback quality or bypass the existing privacy policy.
+
 ## 2026-12-14 — Begin Batch F after verified Batch E
 
 The latest signed public build is [Batch E v0.1.928](https://github.com/Batmancpu/Player/releases/tag/v0.1.928). Continue [F01–F05](ADDITIONAL_BATCH_F_CHECKPOINT.md); no unverified direct-source autoplay or provider network probing.
