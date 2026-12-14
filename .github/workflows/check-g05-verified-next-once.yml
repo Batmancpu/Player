@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '621c5417e82e3f8ae6f2ef518f2cfa85137342c6' && github.event.head_commit.message == 'Record owned playback events when the next-episode action is absent' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'eb0acf9d9440f8faddaa2e9a4006652ae8cebca8' && github.event.head_commit.message == 'Recognize bounded decoder tail padding at natural episode end' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

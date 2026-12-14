@@ -29,8 +29,12 @@ internal class NaturalEpisodeEndGate {
         positionMs: Long, durationMs: Long, elapsedMs: Long, speed: Float,
         playing: Boolean, naturalEnd: Boolean, foreground: Boolean, interrupted: Boolean,
     ): Boolean {
-        if (interrupted || !foreground || durationMs < 60_000L ||
-            positionMs !in 0..durationMs || !speed.isFinite() || speed !in .25f..4f
+        // Media3 can report a small decoder/audio tail past the container's declared
+        // duration at STATE_ENDED. Normalize only that confirmed natural terminal sample.
+        val boundedTerminalPadding = naturalEnd && positionMs > durationMs && durationMs >= 60_000L &&
+            positionMs - durationMs <= 100L
+        if (interrupted || !foreground || durationMs < 60_000L || positionMs < 0L ||
+            (positionMs > durationMs && !boundedTerminalPadding) || !speed.isFinite() || speed !in .25f..4f
         ) {
             reset()
             return false
@@ -38,13 +42,14 @@ internal class NaturalEpisodeEndGate {
         if (naturalEnd) {
             val anchor = start
             reset()
-            if (anchor == null || anchor.speed != speed || elapsedMs < anchor.elapsed || positionMs < anchor.position)
+            val atEnd = minOf(positionMs, durationMs)
+            if (anchor == null || anchor.speed != speed || elapsedMs < anchor.elapsed || atEnd < anchor.position)
                 return false
             val elapsed = elapsedMs - anchor.elapsed
-            val advanced = positionMs - anchor.position
+            val advanced = atEnd - anchor.position
             return elapsed >= 2_500L && advanced >= 2_000L &&
                 advanced <= elapsed.toDouble() * speed + 750.0 &&
-                positionMs in (durationMs - 750L)..durationMs
+                atEnd in (durationMs - 750L)..durationMs
         }
         if (!playing) reset()
         else if (start?.let { it.speed != speed || it.elapsed > elapsedMs || it.position > positionMs } != false)
