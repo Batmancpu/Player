@@ -319,11 +319,17 @@ class ResumeFrameDocumentsUiAndroidTest {
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true,
             ownedTrailerHeroClip = true, ownedTrailerHeroHome = true)
 
+    @Test(timeout = 105_000)
+    fun ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true,
+            ownedTrailerHeroClip = true, ownedTrailerHeroRunout = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
         ownedTrailerHeroClip: Boolean = false, ownedTrailerHeroHome: Boolean = false,
+        ownedTrailerHeroRunout: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -692,7 +698,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     val target = checkNotNull(trailerMovieTarget)
                     when {
                         ownedTrailerHeroHome -> Unit // already exercised the real Home → Details handoff above
-                        ownedTrailerHeroClip -> assertOwnedHeroJourney(previewPlayed)
+                        ownedTrailerHeroClip -> assertOwnedHeroJourney(previewPlayed, checkRunout = ownedTrailerHeroRunout)
                         else -> assertOwnedTrailerJourney(previewPlayed)
                     }
                     val clip = trailerFixtureIndex.single { it.kind == LocalMediaKind.TRAILER }
@@ -730,10 +736,15 @@ class ResumeFrameDocumentsUiAndroidTest {
 
     private fun assertOwnedHeroJourney(
         movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>, homeOnly: Boolean = false,
+        checkRunout: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
-        val capture = if (homeOnly) "f03-home" else "f03-detail"
+        val capture = when {
+            checkRunout -> "f04-detail"
+            homeOnly -> "f03-home"
+            else -> "f03-detail"
+        }
         fun visible(tag: String): AccessibilityNodeInfo? {
             fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
                 if (node.isVisibleToUser && node.viewIdResourceName == tag) return node
@@ -747,14 +758,27 @@ class ResumeFrameDocumentsUiAndroidTest {
             while (SystemClock.uptimeMillis() < deadline) {
                 val found = automation.takeScreenshot()?.let { image ->
                     try {
-                        val y = image.height * 17 / 100
-                        listOf(image.width / 4, image.width * 3 / 4).all { x ->
+                        val sharpY = image.height * 17 / 100
+                        fun sourceColor(x: Int, y: Int, threshold: Int, gap: Int): Boolean {
                             val px = image.getPixel(x, y)
                             val red = Color.red(px)
                             val green = Color.green(px)
                             val blue = Color.blue(px)
-                            if (redFrame) red > 140 && red > green + 100 && red > blue + 100
-                            else blue > 140 && blue > green + 100 && blue > red + 100
+                            return if (redFrame) red > threshold && red > green + gap && red > blue + gap
+                            else blue > threshold && blue > green + gap && blue > red + gap
+                        }
+                        val sharp = listOf(image.width / 4, image.width * 3 / 4).all { x ->
+                            sourceColor(x, sharpY, 140, 100)
+                        }
+                        if (!checkRunout) sharp else {
+                            // The source is an aspect-fit full-width 16:9 clip. Sample well
+                            // below it, but above the foreground title and action.
+                            val belowSourceY = image.width * 9 / 16 + image.height / 15
+                            val below = belowSourceY in (sharpY + 1) until image.height &&
+                                listOf(image.width / 4, image.width * 3 / 4).all { x ->
+                                    sourceColor(x, belowSourceY, 94, 66)
+                                }
+                            sharp && below
                         }
                     } finally { image.recycle() }
                 } ?: false

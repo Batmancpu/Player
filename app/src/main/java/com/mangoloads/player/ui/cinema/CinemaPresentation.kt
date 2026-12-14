@@ -279,9 +279,12 @@ internal fun FeaturedPager(
             }
             Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
-                    Box(Modifier.matchParentSize().cinemaArtworkRunout(!LocalPlayerAppearance.current.reduceBlur)) {
+                    val allowRunout = !LocalPlayerAppearance.current.reduceBlur
+                    Box(Modifier.matchParentSize().cinemaArtworkRunout(allowRunout)) {
                         CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
-                        if (ambient) heroTrailer?.let { OwnedTrailerHero(it, Modifier.matchParentSize()) }
+                    }
+                    if (ambient) heroTrailer?.let {
+                        OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
                     }
                 }
                 Column(

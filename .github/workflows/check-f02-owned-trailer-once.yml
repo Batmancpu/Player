@@ -1,4 +1,4 @@
-name: One-time F03 owned Home hero verification
+name: One-time F04 owned hero runout verification
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ae12866be2adcdcc9306328da0000dfb17ce482e' && github.event.head_commit.message == 'Tap the visible playing Home artwork in the native journey' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '94ee09bdef620eeae5865b03c4a8e552ca2e785a' && github.event.head_commit.message == 'Extend owned hero video into a continuous optical runout' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only the real owned Home motion and Details handoff after ordinary exact CI
+      - name: Dispatch only the real source-only runout journey after ordinary exact CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource'

@@ -70,7 +70,7 @@ internal fun rememberTrailerHeroForeground(): Boolean {
 /** Purely decorative. The poster stays underneath until the centered clip actually plays. */
 @Composable
 @OptIn(UnstableApi::class)
-internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier) {
+internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLiveRunout: Boolean = false) {
     val context = LocalContext.current.applicationContext
     val player = remember(uri, context) {
         val selector = DefaultTrackSelector(context)
@@ -143,14 +143,16 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier) {
     val visibleTag = if (BuildConfig.DEBUG && playingMiddle && !failed) {
         Modifier.testTag("owned-trailer-hero-visible").semantics { testTagsAsResourceId = true }
     } else Modifier
-    BoxWithConstraints(modifier.then(visibleTag)) {
-        val measuredRatio = if (size.height > 0) (size.width * size.pixelWidthHeightRatio) / size.height else 0f
-        val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
+    val measuredRatio = if (size.height > 0) (size.width * size.pixelWidthHeightRatio) / size.height else 0f
+    val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
+    BoxWithConstraints(modifier.then(visibleTag)
+        .graphicsLayer { alpha = revealAlpha }
+        .ownedTrailerRunout(allowLiveRunout && rendered && !failed, ratio)
+    ) {
         val width = minOf(maxWidth, maxHeight * ratio)
         key(player) {
             AndroidView(
-                modifier = Modifier.align(Alignment.TopCenter).size(width, width / ratio)
-                    .graphicsLayer { alpha = revealAlpha },
+                modifier = Modifier.align(Alignment.TopCenter).size(width, width / ratio),
                 factory = { TextureView(it).apply { isOpaque = false; player.setVideoTextureView(this) } },
             )
         }

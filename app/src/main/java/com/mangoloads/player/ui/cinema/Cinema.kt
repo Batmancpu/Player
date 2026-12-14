@@ -2212,13 +2212,17 @@ private fun DetailHeader(
         CinemaHeroBackground(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:$navigationAnchorKey")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
-                .cinemaArtworkRunout(!appearance.reduceBlur).graphicsLayer {
+                .graphicsLayer {
                 if (!reduceMotion && state.firstVisibleItemIndex == 0) {
                     translationY = (state.firstVisibleItemScrollOffset * .20f).coerceAtMost(size.height * .16f)
                 }
             }) {
-                CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
-                ambientTrailer?.let { OwnedTrailerHero(it, Modifier.matchParentSize()) }
+                Box(Modifier.matchParentSize().cinemaArtworkRunout(!appearance.reduceBlur)) {
+                    CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                }
+                ambientTrailer?.let {
+                    OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = !appearance.reduceBlur)
+                }
             }
         }
         Column(
