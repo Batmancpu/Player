@@ -378,7 +378,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (ownedTrailerClip) {
                 val sidecarName = fileName.substringBeforeLast('.') + ".brr-trailer.mp4"
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), sidecarName, "video/mp4") { out ->
-                    instrument.context.assets.open("synthetic-video.mp4").use { it.copyTo(out) }
+                    instrument.context.assets.open("synthetic-glass-colors.mp4").use { it.copyTo(out) }
                 }
             }
             if (multipleEditions || episodeEditionSubset) {
@@ -719,51 +719,35 @@ class ResumeFrameDocumentsUiAndroidTest {
             awaitStableTouchNode("separate trailer presentation") {
                 find { it.text?.toString() == "Trailer" }
             }
-            val deadline = SystemClock.uptimeMillis() + 8_000L
-            var trailerFrame = false
-            while (!trailerFrame && SystemClock.uptimeMillis() < deadline) {
-                automation.takeScreenshot()?.let { bitmap ->
-                    try {
-                        // The owned generator encodes slate-blue 0x31415a, not saturated
-                        // blue. Permit decoder color/range conversion, while requiring
-                        // the correct chroma at four video samples and black letterboxing.
-                        fun isFixtureSlate(pixel: Int): Boolean {
-                            val red = Color.red(pixel)
-                            val green = Color.green(pixel)
-                            val blue = Color.blue(pixel)
-                            return red in 35..84 && green in 50..104 && blue in 75..132 &&
-                                green - red in 9..26 && blue - green in 14..36
-                        }
-                        val windowHasFrame = listOf(bitmap.width / 4, bitmap.width * 3 / 4).all { x ->
-                            isFixtureSlate(bitmap.getPixel(x, bitmap.height * 7 / 16)) &&
-                                isFixtureSlate(bitmap.getPixel(x, bitmap.height * 9 / 16))
-                        }
-                        val bar = bitmap.getPixel(bitmap.width / 4, bitmap.height / 4)
-                        trailerFrame = windowHasFrame && Color.red(bar) < 12 &&
-                            Color.green(bar) < 12 && Color.blue(bar) < 12
-                    } finally { bitmap.recycle() }
+            fun awaitOwnedVideoColor(redFrame: Boolean) {
+                val deadline = SystemClock.uptimeMillis() + 12_000L
+                while (SystemClock.uptimeMillis() < deadline) {
+                    val decoded = automation.takeScreenshot()?.let { bitmap ->
+                        try {
+                            // Compare actual pixels away from the play/pause overlay. The owned
+                            // 14-second H.264 clip has one red-to-blue transition, at 10 seconds.
+                            val windowMatches = listOf(bitmap.width / 4, bitmap.width * 3 / 4).all { x ->
+                                listOf(bitmap.height * 7 / 16, bitmap.height * 9 / 16).all { y ->
+                                    val pixel = bitmap.getPixel(x, y)
+                                    val red = Color.red(pixel)
+                                    val green = Color.green(pixel)
+                                    val blue = Color.blue(pixel)
+                                    if (redFrame) red > 140 && red > green + 100 && red > blue + 100
+                                    else blue > 140 && blue > green + 100 && blue > red + 100
+                                }
+                            }
+                            val bar = bitmap.getPixel(bitmap.width / 4, bitmap.height / 4)
+                            windowMatches && Color.red(bar) < 12 && Color.green(bar) < 12 && Color.blue(bar) < 12
+                        } finally { bitmap.recycle() }
+                    } ?: false
+                    if (decoded) return
+                    SystemClock.sleep(100L)
                 }
-                if (!trailerFrame) SystemClock.sleep(100L)
+                error("The separate trailer did not display the owned ${if (redFrame) "red" else "blue"} H.264 frame")
             }
-            assertTrue("The separate trailer displays the actual slate H.264 frame", trailerFrame)
-            // Visible time labels share a transport hierarchy. Read the actual exposed seek
-            // value, not the standalone Text node or a constant screenshot of one position.
-            val seekLabel = instrument.targetContext.getString(com.mangoloads.player.R.string.player_position)
-            val advanceDeadline = SystemClock.uptimeMillis() + 8_000L
-            var initialPosition: Float? = null
-            var observedAdvance = false
-            while (!observedAdvance && SystemClock.uptimeMillis() < advanceDeadline) {
-                val position = find { it.contentDescription?.toString() == seekLabel && it.rangeInfo != null }
-                    ?.rangeInfo?.let { range ->
-                        range.current.takeIf { range.max in 29_900f..30_100f && it >= 0f && it < range.max }
-                    }
-                if (position != null) {
-                    val initial = initialPosition ?: position.also { initialPosition = it }
-                    observedAdvance = position - initial >= 600f
-                }
-                if (!observedAdvance) SystemClock.sleep(150L)
-            }
-            assertTrue("The real accessible trailer timeline advances without a seek", observedAdvance)
+            awaitOwnedVideoColor(redFrame = true)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer-red.png")
+            awaitOwnedVideoColor(redFrame = false)
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer.png")
             assertNull("Opening a trailer must not start movie playback", movieStarts.get())
             assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))

@@ -1,3 +1,7 @@
+## 2026-12-14 — Verify trailer playback progression in decoded frames
+
+The actual trailer played; the transport accessibility assertion did not observe its range. Test two real H.264 color frames in temporal order without seeking, then return and verify movie resume. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Measure real trailer playback progress from Android seek semantics
 
 The pinned More action rendered the actual slate trailer. Observe two real timeline values, not a standalone Text touch target; retain all original return and resume assertions. Exact retry pending. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
