@@ -306,10 +306,14 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, episodeEditionSubset = true)
 
+    @Test(timeout = 100_000)
+    fun ownedLocalTrailerRendersAndReturnsWithoutChangingMovieResume() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
-        multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false,
+        multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -347,6 +351,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         val fixtures = mutableListOf<Uri>()
         var persisted = false
         var host: PreviewTestActivity? = null
+        var trailerMovieTarget: LocalPlaybackTarget? = null
 
         fun putFixture(collection: Uri, name: String, mime: String, write: (java.io.OutputStream) -> Unit) {
             val item = checkNotNull(resolver.insert(collection, ContentValues().apply {
@@ -369,6 +374,12 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
+            }
+            if (ownedTrailerClip) {
+                val sidecarName = fileName.substringBeforeLast('.') + ".brr-trailer.mp4"
+                putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), sidecarName, "video/mp4") { out ->
+                    instrument.context.assets.open("synthetic-video.mp4").use { it.copyTo(out) }
+                }
             }
             if (multipleEditions || episodeEditionSubset) {
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), otherVersion, "video/mp4") { out ->
@@ -514,6 +525,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 return
             }
             val previewPlayed = AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>()
+            var trailerFixtureIndex: List<DiscoveredLocalMedia> = emptyList()
             val titles = runBlocking {
                 val access = AndroidFolderAccessStore(app)
                 access.takeRead(tree)
@@ -523,6 +535,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                 assertFalse(grant.write)
                 val scanned = SafLocalMediaSource(app, expectedTree).scan()
                 assertEquals("$rootId/$fileName", scanned.single { it.kind == LocalMediaKind.VIDEO }.documentId)
+                if (ownedTrailerClip) {
+                    trailerFixtureIndex = scanned
+                    val movie = scanned.single { it.kind == LocalMediaKind.VIDEO }
+                    val clip = checkNotNull(LocalTrailerSidecar.select(movie, scanned))
+                    assertEquals(LocalMediaKind.TRAILER, clip.kind)
+                    val source = SafLocalMediaSource(app, expectedTree)
+                    assertEquals(DocumentsContract.buildDocumentUriUsingTree(expectedTree, clip.documentId), source.resolveTrailer(movie, clip))
+                    assertNull("A stale trailer observation must not open",
+                        source.resolveTrailer(movie, clip.copy(modifiedAtEpochMs = checkNotNull(clip.modifiedAtEpochMs) + 1L)))
+                    val target = LocalPlaybackTarget(tree, movie.documentId,
+                        DocumentsContract.buildDocumentUriUsingTree(expectedTree, movie.documentId).toString(), "Owned feature")
+                    trailerMovieTarget = target
+                    ResumePositions.save(app, target, 2_725L, 4_000L)
+                }
                 val discovered = LocalCatalogue.build(scanned)
                 val art = checkNotNull(LocalArtworkResolver.create(app, tree))
                 val candidates = art.findHeroPosterCandidates(discovered.single(), preferTextless = false)
@@ -608,6 +634,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     PlayerTheme {
                         CinemaLibrary(tree, "Synthetic portrait fixture", titles, onPlay = {},
                             onPlayFromControl = { media, artwork, _ -> previewPlayed.set(media to artwork) },
+                            indexedMedia = trailerFixtureIndex,
                             catalogueFetch = if (manualChoice) fetchEdition else ProductionFetch)
                     }
                 }
@@ -628,11 +655,22 @@ class ResumeFrameDocumentsUiAndroidTest {
                     assertActualEditionSelection(app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE),
                         titles.single(), queries)
                     if (verifyCaptionScope) assertActualCaptionScope(app, tree, expectedTree, titles.single(), scopePreferences)
+                } else if (ownedTrailerClip) {
+                    val target = checkNotNull(trailerMovieTarget)
+                    assertOwnedTrailerJourney(previewPlayed)
+                    val clip = trailerFixtureIndex.single { it.kind == LocalMediaKind.TRAILER }
+                    runBlocking {
+                        assertEquals(2_725L, ResumePositions.load(app, tree, target.documentId))
+                        assertEquals(0L, ResumePositions.load(app, tree, clip.documentId))
+                    }
+                    val rescanned = runBlocking { SafLocalMediaSource(app, expectedTree).scan() }
+                    assertEquals(trailerFixtureIndex.associateBy { it.documentId }, rescanned.associateBy { it.documentId })
                 } else if (!independentLogo) assertOwnedPreviewPlayAboveDock(previewPlayed, titles.single().files.single())
             }
         } finally {
             try {
                 host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
+                trailerMovieTarget?.let { target -> runBlocking { ResumePositions.save(app, target, 0L) } }
                 if (persisted) runBlocking {
                     val access = AndroidFolderAccessStore(app)
                     if (selectedByTest && access.selected() == tree) access.clearSelected()
@@ -650,6 +688,56 @@ class ResumeFrameDocumentsUiAndroidTest {
                 testPreferences.restore()
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
+        }
+    }
+
+    private fun assertOwnedTrailerJourney(movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && predicate(node)) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let(::scan)?.let { return it }
+                return null
+            }
+            return automation.rootInActiveWindow?.let(::scan)
+        }
+        try {
+            for (attempt in 0 until 13) {
+                if (find { it.text?.toString() == "Watch local trailer" } != null) break
+                val details = awaitPickerNode("Details list before finding the owned trailer") {
+                    it.viewIdResourceName == "cinema-title-details"
+                }
+                val bounds = Rect().also(details::getBoundsInScreen)
+                val y = bounds.centerY()
+                val delta = bounds.height() / 8
+                shellOutput("input swipe ${bounds.centerX()} ${y + delta} ${bounds.centerX()} ${y - delta} 430")
+                SystemClock.sleep(120L)
+            }
+            val launch = awaitStableTouchNode("Watch local trailer") {
+                find { it.text?.toString() == "Watch local trailer" && it.isEnabled }
+            }
+            tap(launch)
+            awaitPickerNode("separate trailer presentation") { it.text?.toString() == "Trailer" }
+            val deadline = SystemClock.uptimeMillis() + 8_000L
+            var blueFrame = false
+            while (!blueFrame && SystemClock.uptimeMillis() < deadline) {
+                automation.takeScreenshot()?.let { bitmap ->
+                    try {
+                        val sample = bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+                        blueFrame = Color.blue(sample) > Color.red(sample) + 45 && Color.blue(sample) > Color.green(sample) + 45
+                    } finally { bitmap.recycle() }
+                }
+                if (!blueFrame) SystemClock.sleep(100L)
+            }
+            assertTrue("The separate trailer displays its decoded blue H.264 frame", blueFrame)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer.png")
+            assertNull("Opening a trailer must not start movie playback", movieStarts.get())
+            assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            awaitPickerNode("same Details after closing the trailer") { it.viewIdResourceName == "cinema-title-details" }
+            assertNull("Closing a trailer must not start movie playback", movieStarts.get())
+        } catch (failure: Throwable) {
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer-failed.png") }
+            throw failure
         }
     }
 

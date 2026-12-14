@@ -1,3 +1,7 @@
+## 2026-12-14 — F02 isolated foreground trailer player
+
+See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md). Added a read-only owned trailer action, limited distinct shared-controls player, focused actual playback/return/resume fixture and temporary no-publish selector. Static scope passed; exact runtime pending. No external streaming or release.
+
 ## 2026-12-14 — F02 local-clips read-only source admission
 
 [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md) defines the exact opted-in local sidecar contract and tests. Verify this source before adding explicit isolated playback; no provider or release.

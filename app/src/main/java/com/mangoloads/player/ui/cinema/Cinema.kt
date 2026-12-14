@@ -114,6 +114,10 @@ import com.mangoloads.player.ui.glass.backdrop.backdrops.*
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.*
+import com.mangoloads.player.ui.library.LocalTrailerSidecar
+import com.mangoloads.player.ui.library.SafLocalMediaSource
+import com.mangoloads.player.ui.player.LocalTrailerDialog
+import kotlinx.coroutines.CancellationException
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
@@ -1408,6 +1412,33 @@ private fun TitlePage(
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
     val trailer = externalCatalogueTrailer(listing?.id, listing?.trailerId)
     var trailerError by remember(title.key, trailer) { mutableStateOf(false) }
+    val ownedTrailer by key(tree, playFile, indexedMedia) {
+        produceState<DiscoveredLocalMedia?>(null) {
+            value = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(playFile, indexedMedia) }
+        }
+    }
+    var pendingTrailer by remember(tree, playFile, ownedTrailer) { mutableStateOf(false) }
+    var localTrailerUri by remember(tree, playFile, ownedTrailer) { mutableStateOf<Uri?>(null) }
+    var localTrailerError by remember(tree, playFile, ownedTrailer) { mutableStateOf(false) }
+    LaunchedEffect(tree, playFile, ownedTrailer, active, pendingTrailer) {
+        if (!active) {
+            pendingTrailer = false
+            localTrailerUri = null
+            return@LaunchedEffect
+        }
+        val source = ownedTrailer?.takeIf { pendingTrailer } ?: return@LaunchedEffect
+        val resolved = try {
+            SafLocalMediaSource(context.applicationContext, Uri.parse(tree)).resolveTrailer(playFile, source)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        localTrailerUri = resolved
+        localTrailerError = resolved == null
+        pendingTrailer = false
+    }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val pageInk = cinemaCanvasColor(LocalPlayerAppearance.current.amoledBackgrounds)
@@ -1655,7 +1686,23 @@ private fun TitlePage(
         }
         item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("External trailer", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                if (ownedTrailer != null) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
+                        .clickable(enabled = active && !pendingTrailer, role = Role.Button) {
+                            localTrailerError = false
+                            pendingTrailer = true
+                        }.heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (pendingTrailer) "Opening trailer…" else "Watch local trailer",
+                                style = MaterialTheme.typography.titleMedium)
+                            Text("Plays this copy without changing your movie position.",
+                                color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Muted)
+                    }
+                    if (localTrailerError) Text("This local trailer is no longer available.", color = Muted)
+                }
                 if (trailer != null) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
                         .clickable(role = Role.Button) {
@@ -1673,7 +1720,7 @@ private fun TitlePage(
                         PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted)
                     }
                     if (trailerError) Text("No app can open YouTube.", color = Muted)
-                } else Text("No public trailer is linked to this title.", color = Muted)
+                } else if (ownedTrailer == null) Text("No public trailer is linked to this title.", color = Muted)
             }
         }
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
@@ -1802,6 +1849,9 @@ private fun TitlePage(
             }
         }
     }
+    }
+    if (active) localTrailerUri?.let { uri ->
+        LocalTrailerDialog(uri, reduceMotion = LocalReduceMotion.current) { localTrailerUri = null }
     }
     if (showPosterChoices && resolver != null) {
         LocalPosterChoiceSheet(tree, title, resolver) { showPosterChoices = false }
