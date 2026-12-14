@@ -141,8 +141,10 @@ internal fun PlayerTrackSelectionSheet(
                         val applied = applyPlayerTrackSelection(player, trackType, option.group, option.trackIndex)
                         trackParameters = player.trackSelectionParameters
                         isTrackTypeDisabled = trackType in player.trackSelectionParameters.disabledTrackTypes
-                        onSelectionApplied()
-                        if (applied) onDismiss()
+                        if (applied) {
+                            onSelectionApplied()
+                            onDismiss()
+                        }
                     },
                 )
             }

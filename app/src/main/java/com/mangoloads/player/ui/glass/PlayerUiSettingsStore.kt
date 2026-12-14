@@ -18,6 +18,11 @@ import com.mangoloads.player.data.backup.PortableCaptions
 import com.mangoloads.player.data.backup.PortableCaptionStyle
 import com.mangoloads.player.data.backup.PortableGeneralSettings
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -157,6 +162,23 @@ internal class PlayerUiSettingsStore(context: Context) {
             editor.commit()
         }
     }
+
+    /** Explicit choices survive closing the player. Capture only typed and opaque values. */
+    fun queueEditionTrackPreference(
+        edition: WatchEditionIdentity, type: StoredTrackType, choice: VerifiedTrackPreference?,
+    ): Deferred<Boolean> = editionChoiceWriter.async(start = CoroutineStart.UNDISPATCHED) {
+        editionChoiceWrites.withLock { saveEditionTrackPreference(edition, type, choice) }
+    }
+
+    fun queueEditionCaptionDelay(edition: WatchEditionIdentity, delayMs: Int): Deferred<Boolean> =
+        editionChoiceWriter.async(start = CoroutineStart.UNDISPATCHED) {
+            editionChoiceWrites.withLock {
+                saveEditionCaptionAppearance(edition, ScopedCaptionAppearance(delayMs = delayMs))
+            }
+        }
+
+    /** A freshly opened edition should not race the preceding tap or drag's accepted write. */
+    suspend fun settleExplicitEditionPreferences() { editionChoiceWrites.withLock { } }
 
     private fun trackPreferenceKey(edition: WatchEditionIdentity, type: StoredTrackType): String =
         "$EDITION_TRACK_PREFIX${type.name}:${edition.cacheBindingToken()}"
@@ -415,6 +437,8 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val EDITION_TRACK_PREFIX = "edition_track_v1:"
         private const val MAX_EDITION_TRACKS = 1_024
         private val scopedPreferenceWrites = Mutex()
+        private val editionChoiceWrites = Mutex()
+        private val editionChoiceWriter = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         const val GLASS_ENABLED_KEY = "glass_enabled"
         private const val CAPTION_STYLE_KEY = "caption_style"
         const val CAPTION_TEXT_SIZE_KEY = "caption_text_size"

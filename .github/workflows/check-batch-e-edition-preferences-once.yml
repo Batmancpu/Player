@@ -1,14 +1,14 @@
-name: One-time Batch E ready-caption fast-path retest
+name: One-time Batch E verified edition preference regression
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-ready-caption-fast-path-once.yml']
+    paths: ['.github/workflows/check-batch-e-edition-preferences-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '788ec0cfd215739b37a691e4ff735e2a8de21a3b' && github.event.head_commit.message == 'Verify the ready caption cache once on the playback startup path' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'be2aae269b0238fae992dc2fa584dc96324164ab' && github.event.head_commit.message == 'Remember explicit tracks and caption timing for each verified edition' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify ready, stale and late private captions through the real read-only folder
+      - name: Verify cached, manual, reordered and missing native tracks and scoped caption timing
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realCaptionScopeRequiresCurrentReadOnlyEditionAndRechecksCorrection'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.GeneratedCaptionMenuAndroidTest'

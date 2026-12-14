@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.player.LocalPlaybackState
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
@@ -291,6 +292,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 // Closing a player checkpoints before launching a new selection. Wait
                 // for already queued local writes before resolving its Resume position.
                 checkpointWrites.withLock { }
+                val oldPreferencesSettled = withTimeoutOrNull(100L) {
+                    PlayerUiSettingsStore(getApplication()).settleExplicitEditionPreferences()
+                    true
+                } == true
                 val selection = resolveLocalPlaybackSelection(documentId, libraryMedia)
                 if (selection == null) {
                     if (ticket == playbackGeneration) mutablePlayback.value = LocalPlaybackState()
@@ -329,7 +334,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     lookup.cancel()
                 }
                 val chosen = if (ready == null) target else target.copy(
-                    preferenceEdition = ready.edition,
+                    preferenceEdition = ready.edition.takeIf { oldPreferencesSettled },
                     startupGeneratedCaptions = ready.options,
                 )
                 if (ticket == playbackGeneration && folder.value.folder?.tree == selected.tree) {
@@ -511,6 +516,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     )
                 }
             } ?: return@launch
+            PlayerUiSettingsStore(getApplication()).settleExplicitEditionPreferences()
             val active = mutablePlayback.value.target
             if (localWatch !== watch || active == null || !ownsCaptionPlayback(target, active)) return@launch
             // This is the same read-only revision already verified for watch history. Do not

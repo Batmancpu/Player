@@ -199,7 +199,6 @@ class GeneratedCaptionMenuAndroidTest {
         }
         val off = app.getString(com.mangoloads.player.R.string.player_subtitles_off)
         val automatic = app.getString(com.mangoloads.player.R.string.player_tracks_automatic)
-        val save = app.getString(com.mangoloads.player.R.string.player_track_preference_save_file)
         val reset = app.getString(com.mangoloads.player.R.string.player_track_preference_reset_file)
         val updated = app.getString(com.mangoloads.player.R.string.player_track_preference_applies_next)
         fun show(ticket: Long, selectedEdition: WatchEditionIdentity, reorder: Boolean = false) {
@@ -212,11 +211,10 @@ class GeneratedCaptionMenuAndroidTest {
             show(1L, edition)
             activate(await(off) { text(it) == off })
             openSubtitles()
-            await("Off is only for this session initially") { text(it) == off && selected(it) }
-            assertNull(uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
-            activate(await(save) { text(it) == save })
-            await(updated) { text(it) == updated }
-            assertEquals(VerifiedTrackPreference.Off, uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+            await("Off is selected immediately") { text(it) == off && selected(it) }
+            runBlocking { uiSettings.settleExplicitEditionPreferences() }
+            assertEquals("Explicit Off is durable without a second tap", VerifiedTrackPreference.Off,
+                PlayerUiSettingsStore(app).editionTrackPreference(edition, StoredTrackType.SUBTITLES))
             assertNull(uiSettings.editionTrackPreference(edition, StoredTrackType.AUDIO))
             capture("e05-track-off-saved.png")
 
@@ -234,9 +232,8 @@ class GeneratedCaptionMenuAndroidTest {
             activate(await(desired) { text(it)?.startsWith(desired) == true })
             openSubtitles()
             await("Manually chosen track") { text(it)?.startsWith(desired) == true && selected(it) }
-            activate(await(save) { text(it) == save })
-            await(updated) { text(it) == updated }
-            val fingerprint = uiSettings.editionTrackPreference(edition, StoredTrackType.SUBTITLES)
+            runBlocking { uiSettings.settleExplicitEditionPreferences() }
+            val fingerprint = PlayerUiSettingsStore(app).editionTrackPreference(edition, StoredTrackType.SUBTITLES)
             assertTrue("Store a stable semantic choice, not the position in the menu", fingerprint is VerifiedTrackPreference.Match)
             show(5L, edition, reorder = true)
             await("The same track survives reordering") { text(it)?.startsWith(desired) == true && selected(it) }
@@ -265,6 +262,143 @@ class GeneratedCaptionMenuAndroidTest {
             runBlocking { uiSettings.saveEditionTrackPreference(edition, StoredTrackType.SUBTITLES, null) }
             SyntheticSafProvider.playbackFile = null
             SyntheticSafProvider.subtitleContents = null
+            video.delete()
+        }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test(timeout = 95_000)
+    fun identicalDownloadedLabelsRestoreTheExactOfflineCueAfterReordering() {
+        val app = instrument.targetContext
+        val nonce = UUID.randomUUID().toString()
+        val video = File(app.cacheDir, "owned-caption-choice-$nonce.mp4")
+        instrument.context.assets.open("synthetic-video.mp4").use { input ->
+            video.outputStream().use { output -> input.copyTo(output) }
+        }
+        val tree = "owned-caption-preference-$nonce"
+        val edition = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, nonce, video.length(), video.lastModified()))
+        val sibling = checkNotNull(WatchEditionIdentity.fromVerifiedDocument(tree, nonce, video.length(), video.lastModified() + 1L))
+        val identity = checkNotNull(WatchPublicIdentity.fromMatch("tt1234567", false))
+        val cacheKey = SubtitleQueueKey(edition, identity)
+        val store = PlayerUiSettingsStore(app)
+        val cacheRoot = File(app.filesDir, "generated-subtitles-v1/${SubtitleLedgerToken.derive(cacheKey).binding}")
+        assertFalse(cacheRoot.exists())
+        val label = "Owned English alternative"
+        val ownedCues = listOf("Owned dialogue A", "Owned dialogue B")
+        val captions = ownedCues.mapIndexed { index, cue ->
+            val start = if (index == 0) "00:00:00,100" else "00:00:00,900"
+            checkNotNull(SubtitleDownloadValidation.read("owned-$index.srt",
+                "1\n$start --> 00:00:03,800\n$cue\n".byteInputStream())).single()
+        }
+        val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        SyntheticSafProvider.reset()
+        SyntheticSafProvider.playbackFile = video
+
+        fun livePlayer(): ExoPlayer? {
+            val view = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+            return generateSequence(view) { it.parent as? android.view.View }
+                .filterIsInstance<PlayerView>().firstOrNull()?.player as? ExoPlayer
+        }
+        fun observe(why: String, check: (ExoPlayer) -> Boolean) {
+            val end = SystemClock.uptimeMillis() + 8_000L
+            while (SystemClock.uptimeMillis() < end) {
+                var passed = false
+                instrument.runOnMainSync { passed = livePlayer()?.let(check) == true }
+                if (passed) return
+                SystemClock.sleep(60)
+            }
+            fail(why)
+        }
+        fun selectedId(player: ExoPlayer): String? = player.currentTracks.groups
+            .filter { it.type == C.TRACK_TYPE_TEXT }
+            .flatMap { group -> (0 until group.length).filter(group::isTrackSelected).map { group.getTrackFormat(it).id } }
+            .singleOrNull()
+        fun mount(id: Long, revision: WatchEditionIdentity, options: List<LocalPlaybackSubtitle>) {
+            instrument.runOnMainSync {
+                activity.setContent {
+                    androidx.compose.runtime.key(id) {
+                        PlayerTheme {
+                            LocalPlayerScreen(LocalPlaybackTarget(tree, nonce, "content://com.mangoloads.player.synthetic/video",
+                                "Owned caption preference $id", positionMs = 1_000L, playWhenReady = false,
+                                sessionId = id, preferenceEdition = revision, startupGeneratedCaptions = options),
+                                activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {}, isFullScreen = false,
+                                onToggleFullScreen = {}, loadGeneratedCaptions = { error("Ready offline tracks cannot make a late lookup") })
+                        }
+                    }
+                }
+            }
+            await("Playback header $id") { text(it) == "Owned caption preference $id" }
+            observe("Player $id prepares on the same owned source") { it.playbackState == androidx.media3.common.Player.STATE_READY }
+        }
+        try {
+            val tracks = runBlocking { GeneratedCaptionMediaStore.save(app, cacheKey, captions) { true } }
+            val options = generatedCaptionPlaybackOptions(app.packageName, cacheKey, label, label, tracks)
+            assertEquals(2, options.size)
+            val a = checkNotNull(options[0].stableTrackId)
+            val b = checkNotNull(options[1].stableTrackId)
+            mount(1L, edition, options)
+            var nativeOptionIndex = -1
+            observe("Both cache IDs are present in the native text group order") { player ->
+                val nativeIds = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
+                    .flatMap { group -> (0 until group.length).filter(group::isTrackSupported).map { group.getTrackFormat(it).id } }
+                nativeOptionIndex = nativeIds.indexOfFirst { it?.endsWith(b) == true }
+                nativeIds.size == 2 && nativeOptionIndex >= 0 && nativeIds.any { it?.endsWith(a) == true }
+            }
+            openSubtitles()
+            val deadline = SystemClock.uptimeMillis() + 6_000L
+            var choices = emptyList<AccessibilityNodeInfo>()
+            while (choices.size < 2 && SystemClock.uptimeMillis() < deadline) {
+                choices = buildList {
+                    fun collect(node: AccessibilityNodeInfo?) {
+                        node ?: return
+                        if (node.isVisibleToUser && node.isClickable && text(node)?.startsWith(label) == true) add(node)
+                        for (index in 0 until node.childCount) collect(node.getChild(index))
+                    }
+                    collect(automation.rootInActiveWindow)
+                }
+                if (choices.size < 2) SystemClock.sleep(60L)
+            }
+            assertEquals("Both identical labels are real, actionable choices", 2, choices.size)
+            activate(choices[nativeOptionIndex])
+            observe("Option B applies its exact native ID") { selectedId(it)?.endsWith(b) == true }
+            runBlocking { store.settleExplicitEditionPreferences() }
+            val saved = PlayerUiSettingsStore(app).editionTrackPreference(edition, StoredTrackType.SUBTITLES)
+            assertTrue(saved is VerifiedTrackPreference.Match)
+            mount(2L, edition, options.reversed())
+            observe("Reversal must not change the saved content") { selectedId(it)?.endsWith(b) == true }
+            instrument.runOnMainSync { checkNotNull(livePlayer()).play() }
+            observe("Only B's authored text is actually rendered offline") {
+                it.currentCues.cues.any { cue -> cue.text?.toString() == ownedCues[1] }.also { selected ->
+                    if (selected) it.pause()
+                }
+            }
+            capture("e05-caption-digest-reordered.png")
+            mount(3L, edition, listOf(options[0]))
+            observe("An unavailable choice falls back to A without altering identity") { selectedId(it)?.endsWith(a) == true }
+            assertEquals(saved, store.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+            mount(4L, sibling, emptyList())
+            assertNull(store.editionTrackPreference(sibling, StoredTrackType.SUBTITLES))
+            mount(5L, edition, options)
+            observe("When B is available again, the remembered track returns") { selectedId(it)?.endsWith(b) == true }
+            openSubtitles()
+            activate(await("Subtitles off") { text(it) == "Subtitles off" })
+            observe("Explicit Off applied before leaving the player") {
+                C.TRACK_TYPE_TEXT in it.trackSelectionParameters.disabledTrackTypes
+            }
+            // No extra Save action or UI-coroutine wait before the player is disposed.
+            instrument.runOnMainSync { activity.setContent {} }
+            runBlocking { store.settleExplicitEditionPreferences() }
+            mount(6L, edition, options.reversed())
+            observe("Remembered Off prevents either cached caption on reopen") {
+                C.TRACK_TYPE_TEXT in it.trackSelectionParameters.disabledTrackTypes && it.currentCues.cues.isEmpty()
+            }
+            assertEquals(VerifiedTrackPreference.Off, store.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
+        } finally {
+            instrument.runOnMainSync { activity.setContent {}; activity.finish() }
+            runBlocking { store.queueEditionTrackPreference(edition, StoredTrackType.SUBTITLES, null).await() }
+            SyntheticSafProvider.reset()
+            cacheRoot.deleteRecursively()
             video.delete()
         }
     }
@@ -341,7 +475,6 @@ class GeneratedCaptionMenuAndroidTest {
         }
 
         val audioLabel = app.getString(com.mangoloads.player.R.string.player_audio_tracks)
-        val save = app.getString(com.mangoloads.player.R.string.player_track_preference_save_file)
         val reset = app.getString(com.mangoloads.player.R.string.player_track_preference_reset_file)
         val updated = app.getString(com.mangoloads.player.R.string.player_track_preference_applies_next)
         fun openAudio() {
@@ -355,9 +488,9 @@ class GeneratedCaptionMenuAndroidTest {
             assertOnlyFrenchAudioSelected()
             openAudio()
             frenchRow(mustBeSelected = true)
-            activate(await(save) { text(it) == save })
-            await(updated) { text(it) == updated }
-            assertTrue(store.editionTrackPreference(edition, StoredTrackType.AUDIO) is VerifiedTrackPreference.Match)
+            runBlocking { store.settleExplicitEditionPreferences() }
+            assertTrue("The manual audio choice persists without a second tap",
+                PlayerUiSettingsStore(app).editionTrackPreference(edition, StoredTrackType.AUDIO) is VerifiedTrackPreference.Match)
             assertNull(store.editionTrackPreference(edition, StoredTrackType.SUBTITLES))
 
             mount(2L, reordered)
@@ -704,7 +837,6 @@ class GeneratedCaptionMenuAndroidTest {
         val defaults = app.getString(com.mangoloads.player.R.string.player_caption_defaults)
         val delay = app.getString(com.mangoloads.player.R.string.player_caption_delay)
         val fileScope = app.getString(com.mangoloads.player.R.string.player_framing_scope_file)
-        val save = app.getString(com.mangoloads.player.R.string.player_caption_defaults_save, fileScope)
         val clear = app.getString(com.mangoloads.player.R.string.player_caption_defaults_clear, fileScope)
         val updated = app.getString(com.mangoloads.player.R.string.player_framing_saved)
         fun openAppearance() {
@@ -722,12 +854,9 @@ class GeneratedCaptionMenuAndroidTest {
             assertTrue(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
                 Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 1.2f) }))
             assertRendererDelay(1200L)
-            assertEquals(ScopedCaptionAppearance(), settings.editionCaptionAppearance(file))
-            assertEquals(global, settings.portableCaptionSnapshot())
-            openDefaults()
-            activate(await(save) { text(it) == save })
-            await(updated) { text(it) == updated }
-            assertEquals(ScopedCaptionAppearance(delayMs = 1200), settings.editionCaptionAppearance(file))
+            runBlocking { settings.settleExplicitEditionPreferences() }
+            assertEquals("Completing a delay gesture saves just this file without another action",
+                ScopedCaptionAppearance(delayMs = 1200), PlayerUiSettingsStore(app).editionCaptionAppearance(file))
             assertEquals(group, settings.titleCaptionAppearance(title))
             assertEquals(global, settings.portableCaptionSnapshot())
             capture("e05-caption-defaults-file-saved.png")

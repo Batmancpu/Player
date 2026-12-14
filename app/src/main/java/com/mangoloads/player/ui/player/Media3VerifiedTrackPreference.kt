@@ -12,15 +12,23 @@ import androidx.media3.common.util.Util
 private fun StoredTrackType.nativeType(): Int = if (this == StoredTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun Format.preferenceFingerprint(type: StoredTrackType): String =
-    semanticTrackFingerprint(type, language, sampleMimeType, label, roleFlags,
+private fun Format.preferenceFingerprint(type: StoredTrackType, approvedGeneratedIds: Set<String>): String {
+    if (type == StoredTrackType.SUBTITLES) {
+        generatedCaptionContentDigest(id)?.takeIf { "brr-caption-$it" in approvedGeneratedIds }?.let { digest ->
+            // A retained provider caption uses its stable content, not a mutable order or label.
+            return semanticTrackFingerprint(type, "en", "brr-caption-digest-v1", digest, 0, false, 0)
+        }
+    }
+    return semanticTrackFingerprint(type, language, sampleMimeType, label, roleFlags,
         selectionFlags and C.SELECTION_FLAG_FORCED != 0, channelCount)
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun currentVerifiedTrackPreference(
     player: Player,
     type: StoredTrackType,
     automaticOverride: TrackSelectionOverride? = null,
+    approvedGeneratedIds: Set<String> = emptySet(),
 ): VerifiedTrackPreference? {
     val native = type.nativeType()
     val current = player.trackSelectionParameters
@@ -34,19 +42,21 @@ internal fun currentVerifiedTrackPreference(
     val group = player.currentTracks.groups.singleOrNull {
         it.type == native && it.mediaTrackGroup == choice.mediaTrackGroup && index in 0 until it.length && it.isTrackSupported(index)
     } ?: return null
-    val fingerprint = group.getTrackFormat(index).preferenceFingerprint(type)
+    val fingerprint = group.getTrackFormat(index).preferenceFingerprint(type, approvedGeneratedIds)
     return VerifiedTrackPreference.Match(fingerprint).takeIf {
-        findUniqueSupportedTrack(player.currentTracks, type, fingerprint) != null
+        findUniqueSupportedTrack(player.currentTracks, type, fingerprint, approvedGeneratedIds) != null
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun findUniqueSupportedTrack(tracks: Tracks, type: StoredTrackType, fingerprint: String): Pair<Tracks.Group, Int>? {
+private fun findUniqueSupportedTrack(
+    tracks: Tracks, type: StoredTrackType, fingerprint: String, approvedGeneratedIds: Set<String>,
+): Pair<Tracks.Group, Int>? {
     var result: Pair<Tracks.Group, Int>? = null
     for (group in tracks.groups) {
         if (group.type != type.nativeType()) continue
         for (index in 0 until group.length) {
-            if (!group.isTrackSupported(index) || group.getTrackFormat(index).preferenceFingerprint(type) != fingerprint) continue
+            if (!group.isTrackSupported(index) || group.getTrackFormat(index).preferenceFingerprint(type, approvedGeneratedIds) != fingerprint) continue
             if (result != null) return null
             result = group to index
         }
@@ -55,7 +65,9 @@ private fun findUniqueSupportedTrack(tracks: Tracks, type: StoredTrackType, fing
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType, choice: VerifiedTrackPreference): Boolean {
+internal fun applyVerifiedTrackPreference(
+    player: Player, type: StoredTrackType, choice: VerifiedTrackPreference, approvedGeneratedIds: Set<String> = emptySet(),
+): Boolean {
     if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return false
     val native = type.nativeType()
     return when (choice) {
@@ -63,7 +75,7 @@ internal fun applyVerifiedTrackPreference(player: Player, type: StoredTrackType,
         VerifiedTrackPreference.Off -> type == StoredTrackType.SUBTITLES &&
             applyPlayerTrackSelection(player, native, null, null, disabled = true)
         is VerifiedTrackPreference.Match -> {
-            val (group, index) = findUniqueSupportedTrack(player.currentTracks, type, choice.fingerprint) ?: return false
+            val (group, index) = findUniqueSupportedTrack(player.currentTracks, type, choice.fingerprint, approvedGeneratedIds) ?: return false
             applyPlayerTrackSelection(player, native, group, index)
         }
     }
