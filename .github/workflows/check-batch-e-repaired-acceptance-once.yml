@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4d0d15c193e641687dbf49b032fe281fa53ca74b' && github.event.head_commit.message == 'Verify automatic poster reset from a settled sheet' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '12052de4adf7876b26c33615fab7094f60f4447e' && github.event.head_commit.message == 'Exercise edition choices across Android window changes' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify poster reset, runner-only packaging, then Android and offline regression
+      - name: Verify catalogue journeys, runner-only packaging, then Android and offline regression
         shell: bash
         run: |
           set -euo pipefail
@@ -49,7 +49,7 @@ jobs:
           assert_head
           focus_output="$(gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realPosterChoiceSurvivesLibraryRebuildAndCanReturnToAutomatic')"
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest')"
           printf '%s\n' "$focus_output"
           focus_url="$(printf '%s\n' "$focus_output" | grep -E '^https://github\.com/Batmancpu/Player/actions/runs/[0-9]+$')"
           focus_id="${focus_url##*/}"
@@ -68,7 +68,7 @@ jobs:
             fi
             sleep 45
           done
-          [[ "$focus" == "success" ]] || { echo "Exact poster reset CI result: $focus"; exit 1; }
+          [[ "$focus" == "success" ]] || { echo "Exact catalogue journey CI result: $focus"; exit 1; }
           focus_jobs="$(gh api "repos/${repo}/actions/runs/${focus_id}/jobs?per_page=100")"
           jq -e '
             ([.jobs[] | select(.name == "Android 15 persistence and SAF integration (shard 0)" and .conclusion == "success")] | length == 1) and

@@ -1,3 +1,9 @@
+## 2026-12-14 — Synchronize edition journeys with real window transitions
+
+Focused Android poster reset 49253538706 at `12052de` passed; exact archive 16734719773 and its opened green/purple and orange/blue Details frames confirm persistence and reset. Integrated CI 49256419964 passed shards 1–3 and isolated airplane-mode playback. Shard 0 failed two edition cases; verified archive 16736863521 (SHA-256 `21f7b04642e742ac6d3098e8ff7daaf6a3ff61b4fe7629ae381ec8c50d11901b`). In the episode journey the fixture required a non-null root during dismissal after Separate versions; the failure frame already shows the restored Details list and separate episode files. In the movie journey the early accessibility action did not establish Details; the failure frame shows the intact Movies catalogue and its sole poster. Both app journeys previously passed on the unchanged product code.
+
+Wait for the actual Details list after ungrouping, using that node's touch bounds instead of assuming an active root during modal dismissal. On Movies wait for the intended catalogue and one stable, visible poster, tap physically and verify Details before scrolling. No test exemptions, reduced scope, product change or release yet.
+
 ## 2026-12-14 — Verify the automatic poster reset against the active sheet
 
 Focused Android CI 49247497538 at `4d0d15c` passed 11 cases, including both edition journeys, with opened verification screenshots. Integrated CI 49250423836 passed its exact airplane-mode playback case but shard 2 failed 1/63 cases. Its verified archive 16734850901 (SHA-256 `1f882e054279cdb135edda5b361c928f1b366a563122c83f6c9c61d86c4c6ab3`) showed that the selected green/purple poster rendered after rebuild. After the fixture's early accessibility click, the chooser was still visibly open with Poster 2 selected and the automatic-poster footer present. This does not prove the reset had run.

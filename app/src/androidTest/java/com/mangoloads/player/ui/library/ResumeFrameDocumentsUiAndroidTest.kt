@@ -705,10 +705,12 @@ class ResumeFrameDocumentsUiAndroidTest {
         }
         fun show(label: String, forward: Boolean = true, selector: (AccessibilityNodeInfo) -> Boolean = named(label)): AccessibilityNodeInfo {
             fun scroll(down: Boolean) {
-                val root = checkNotNull(automation.rootInActiveWindow)
-                val viewport = android.graphics.Rect().also(root::getBoundsInScreen)
-                val pane = waitNode("Details list") { it.viewIdResourceName == "cinema-title-details" }
-                assertTrue("The episode list intersects the app viewport", viewport.intersect(android.graphics.Rect().also(pane::getBoundsInScreen)))
+                // The separate-versions dialog can briefly leave no active window.
+                // The visible Details node itself identifies the valid touch viewport.
+                val pane = waitNode("Details list with touch bounds") {
+                    it.viewIdResourceName == "cinema-title-details" && !Rect().also(it::getBoundsInScreen).isEmpty
+                }
+                val viewport = Rect().also(pane::getBoundsInScreen)
                 val x = viewport.centerX()
                 val mid = viewport.centerY()
                 val delta = maxOf(28, viewport.height() / 14)
@@ -824,7 +826,13 @@ class ResumeFrameDocumentsUiAndroidTest {
             val changed = checkNotNull(EpisodeEditionCandidates.forSlot(t, title.key, 1, 1, listOf(wrongRevision, chosen, unknown)))
             assertTrue("A replaced member invalidates the saved view", store.load(listOf(changed)).isEmpty())
             activate(show("Versions", selector = versionsAction))
-            activate(waitNode("Separate versions", named("Separate versions")))
+            tap(awaitStableTouchNode("enabled Separate versions command") {
+                all { node ->
+                    named("Separate versions")(node) && generateSequence(node) { it.parent }.take(4)
+                        .any { it.isEnabled && it.isClickable }
+                }.firstOrNull()
+            })
+            waitNode("Details restored after separating versions") { it.viewIdResourceName == "cinema-title-details" }
             show("Episode 1 · Unconfirmed local file")
             assertTrue(store.load(listOf(slot)).isEmpty())
             assertEquals(indexed.filter { it.kind == LocalMediaKind.VIDEO }.map { it.documentId }.toSet(),
@@ -911,12 +919,17 @@ class ResumeFrameDocumentsUiAndroidTest {
             val moviePoster: (AccessibilityNodeInfo) -> Boolean = {
                 it.contentDescription?.toString() == "Sunset Fixture, 2024, Movie"
             }
-            click(find("Movies dock tab") { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable })
-            val poster = find("one confirmed movie poster") { candidate ->
-                moviePoster(candidate) && all(moviePoster).size == 1
+            tap(awaitStableTouchNode("Movies dock tab") {
+                all { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable && it.isEnabled }.firstOrNull()
+            })
+            find("Movies catalogue after dock navigation") { it.viewIdResourceName == "cinema-catalogue-MOVIES" }
+            val poster = awaitStableTouchNode("one confirmed movie poster inside Movies") {
+                all(moviePoster).singleOrNull()
+                    ?.takeIf { all { it.viewIdResourceName == "cinema-catalogue-MOVIES" }.isNotEmpty() }
             }
             assertEquals("Two confirmed copies should show one catalogue poster", 1, all(moviePoster).size)
-            click(poster)
+            tap(poster)
+            find("Details after tapping the confirmed poster") { it.viewIdResourceName == "cinema-title-details" }
             val isVersions: (AccessibilityNodeInfo) -> Boolean = { it.text?.toString() == "Versions" }
             // A full accessibility page jump can skip the short Versions row on a
             // compact display. Use short real drags, including after rebuilding the UI.
@@ -2041,6 +2054,30 @@ class ResumeFrameDocumentsUiAndroidTest {
             SystemClock.sleep(100L)
         }
         error("DocumentsUI did not show $label")
+    }
+
+    private fun awaitStableTouchNode(
+        label: String, find: () -> AccessibilityNodeInfo?,
+    ): AccessibilityNodeInfo {
+        val deadline = SystemClock.uptimeMillis() + 8_000L
+        var previousBounds: Rect? = null
+        var previousWindow = -1
+        var stableSamples = 0
+        while (SystemClock.uptimeMillis() < deadline) {
+            val node = find()
+            val bounds = node?.let { Rect().also(it::getBoundsInScreen) }
+            if (node != null && bounds != null && !bounds.isEmpty) {
+                stableSamples = if (bounds == previousBounds && node.windowId == previousWindow) stableSamples + 1 else 1
+                if (stableSamples >= 3) return node
+                previousBounds = bounds
+                previousWindow = node.windowId
+            } else {
+                previousBounds = null
+                stableSamples = 0
+            }
+            SystemClock.sleep(100L)
+        }
+        error("No stable active-window touch bounds for $label")
     }
 
     private fun tap(node: AccessibilityNodeInfo) {
