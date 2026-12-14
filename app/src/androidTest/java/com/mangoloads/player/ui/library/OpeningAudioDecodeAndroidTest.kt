@@ -6,6 +6,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +36,57 @@ class OpeningAudioDecodeAndroidTest {
             assertNull(withOwnedExtractor(clip) { decodeOpeningMarks(it, 35_000L) { true } })
             assertNull(withOwnedExtractor(clip) { decodeOpeningMarks(it, 30_000L) { false } })
         } finally { clip.delete() }
+    }
+
+    @Test(timeout = 150_000)
+    fun threeOwnedEpisodesFindAndRestoreOnlyTheirRealOpening() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
+        val privateTree = "owned-opening-test-" + java.util.UUID.randomUUID()
+        val cache = LocalOpeningIntervalStore(context, privateTree)
+        val files = mutableListOf<File>()
+        fun temp() = File.createTempFile("owned-episode-", ".mp4", context.cacheDir).also(files::add)
+        try {
+            val video = temp()
+            instrument.context.assets.open("synthetic-video.mp4").use { source -> video.outputStream().use(source::copyTo) }
+            val results = runBlocking { withContext(Dispatchers.IO) {
+                (1..3).map { episode ->
+                    val clip = temp()
+                    OwnedOpeningEpisodeFixture.write(video, clip, episode)
+                    var detail = "no extraction reason"
+                    val marks = withOwnedExtractor(clip) { extractor ->
+                        decodeOpeningMarks(extractor, OwnedOpeningEpisodeFixture.DurationMs, diagnostic = { detail = it }) { true }
+                    }
+                    val key = LocalEpisodeFingerprintKey("a".repeat(64), 2, episode, episode.toString().repeat(64),
+                        OwnedOpeningEpisodeFixture.DurationMs)
+                    EpisodeOpeningPrint(key, checkNotNull(marks) { "Owned episode $episode returned no marks: $detail" })
+                }
+            } }
+            val target = results.first()
+            val found = checkNotNull(detectRecurringEpisodeIntro(target, results.drop(1))) {
+                "The three native decoded synthetic episodes did not identify their shared opening"
+            }
+            assertTrue("Opening start drifted: ${found.startMs}",
+                found.startMs in OwnedOpeningEpisodeFixture.StartMs - 500L..OwnedOpeningEpisodeFixture.StartMs + 500L)
+            assertTrue("Opening end drifted: ${found.endMs}",
+                found.endMs in OwnedOpeningEpisodeFixture.EndMs - 500L..OwnedOpeningEpisodeFixture.EndMs + 500L)
+            assertNull("No action before the actual window", found.targetFor(target.key, 0))
+            assertNull("Same series but replaced source cannot use the result",
+                found.targetFor(target.key.copy(editionRevision = "f".repeat(64)), 10_000L))
+            runBlocking {
+                assertTrue("Qualified timing saves locally", cache.save(found))
+                assertEquals(found, LocalOpeningIntervalStore(context, privateTree).load(target.key))
+                assertNull(LocalOpeningIntervalStore(context, privateTree)
+                    .load(target.key.copy(editionRevision = "f".repeat(64))))
+                assertTrue("The selected library's timing cache clears", cache.clear())
+                assertNull(cache.load(target.key))
+                assertTrue("A cancelled route leaves no late cache entry", !cache.save(found, permitted = { false }))
+                assertNull(cache.load(target.key))
+            }
+        } finally {
+            runBlocking { cache.clear() }
+            files.asReversed().forEach(File::delete)
+        }
     }
 
     private fun <T> withOwnedExtractor(clip: File, action: (MediaExtractor) -> T): T {

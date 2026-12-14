@@ -1,3 +1,7 @@
+## 2026-12-14 — Test a recurring opening with three real synthesized episodes
+
+The idle route integration compiled. Verify decoder and matcher with real Android-generated test files and exact timing cache reopen/cancellation. No product code change or APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Keep recurring-opening analysis in settled idle Details
 
 Bind the local decoder to one short visible series Details job, recheck selection/power/playback and save only the qualified interval. No release or persistent background service. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

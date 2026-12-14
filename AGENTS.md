@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: G02 foreground analysis passed ordinary CI. Run one focused native three-owned-episode AAC/decode/match and cache isolation test before adding Skip UI.
+
 - 2026-12-14: G02 exact episode plan/cache passed ordinary CI. Start only short idle foreground series Details analysis with playback/Saver/thermal and permission cancellation; verify real integration before exposing Skip. No release.
 
 - 2026-12-14: G02 native owned AAC passed. Added exact cached-provenance episode plans and private, bounded timing-only cache plus forget cleanup; scheduling/UI remain off. No release.
