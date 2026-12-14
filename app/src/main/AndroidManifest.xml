@@ -3,8 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Explicit user volume gesture, scoped to STREAM_MUSIC; no microphone access. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Foreground local playback needs neither connectivity observation nor wake locks. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- Optional subtitle-job connectivity check; local playback does not use network state. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
     <application
         android:allowBackup="false"

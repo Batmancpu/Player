@@ -1,14 +1,14 @@
-name: One-time Batch E SubDL exact worker integration
+name: One-time Batch E SubDL private opt-in verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subdl-worker-once.yml']
+    paths: ['.github/workflows/check-batch-e-subdl-consent-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '495f43611becdb7bb5d1d557c3d7e94077594b93' && github.event.head_commit.message == 'Connect English subtitle transfers to the durable exact worker' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '10b77a20851ad4ee84e78fb5d6c8eed3c2b7b1f4' && github.event.head_commit.message == 'Add private opt-in settings and the subtitle network gate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify provider lease, private cache and owned HTTPS stub
+      - name: Verify consent generations, masked settings and offline preview
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntimeTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubDlConsentAndroidTest'

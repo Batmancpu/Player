@@ -316,5 +316,21 @@
     <string name="player_seek_feedback">%1$s%2$d s</string>
     <string name="player_seek_choice_not_saved">Couldn’t save the seek interval. Try again.</string>
     <string name="player_back_to_double_tap_seek">Back to double-tap seek</string>
+    <string name="subdl_section">English subtitles · Preview</string>
+    <string name="subdl_preview_description">Optional SubDL setup. Your personal key stays on this device. Automatic downloads are not active in this preview build. Local subtitles still work offline.</string>
+    <string name="subdl_status_off">Key saved · Downloads off</string>
+    <string name="subdl_status_ready">Opt-in saved · Preview setup</string>
+    <string name="subdl_status_missing">Downloads off · No key saved</string>
+    <string name="subdl_status_rejected">Downloads paused · Replace the rejected key</string>
+    <string name="subdl_status_unavailable">Subtitle settings unavailable</string>
+    <string name="subdl_status_loading">Checking subtitle settings…</string>
+    <string name="subdl_enable">Allow English subtitle downloads</string>
+    <string name="subdl_add">Add personal API key</string>
+    <string name="subdl_replace">Replace API key</string>
+    <string name="subdl_remove">Remove key from this device</string>
+    <string name="subdl_save_error">Could not update subtitle settings</string>
+    <string name="subdl_key_title">Personal SubDL API key</string>
+    <string name="subdl_cancel">Cancel</string>
+    <string name="subdl_save">Save key</string>
 </resources>
 

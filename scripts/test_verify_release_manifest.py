@@ -51,7 +51,10 @@ class ReleaseManifestTest(unittest.TestCase):
 
     def test_rejects_network_and_broad_permissions(self):
         self.assertNotEqual(0, self.check_apk("false", permission="android.permission.READ_EXTERNAL_STORAGE").returncode)
-        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.ACCESS_NETWORK_STATE").returncode)
+        self.assertEqual(0, self.check_apk("false", permission="android.permission.ACCESS_NETWORK_STATE").returncode)
+        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.ACCESS_WIFI_STATE").returncode)
+        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.WAKE_LOCK").returncode)
+        self.assertNotEqual(0, self.check_apk("false", permission="android.permission.RECEIVE_BOOT_COMPLETED").returncode)
         self.assertNotEqual(0, self.check_apk("false", provider=True).returncode)
         self.assertNotEqual(0, self.check_apk("false", version=4).returncode)
         self.assertEqual(0, self.check_apk("false", permission="com.mangoloads.player.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION").returncode)

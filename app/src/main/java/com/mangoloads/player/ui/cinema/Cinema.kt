@@ -2245,6 +2245,7 @@ private fun LibrarySettings(
         if (generatedCacheTree != null) {
             item(key = "generated-cache") { GeneratedCacheSettings(generatedCacheTree) }
         }
+        item(key = "subdl-subtitles") { SubDlSettings() }
         item(key = "portable-backup") { PortableBackupSettingsRow(backupActions) }
         if (onCopyDiagnostics != null) {
             item(key = "diagnostics") {
