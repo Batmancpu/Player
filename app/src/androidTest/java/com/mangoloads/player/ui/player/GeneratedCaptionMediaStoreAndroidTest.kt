@@ -94,4 +94,40 @@ class GeneratedCaptionMediaStoreAndroidTest {
         }
     }
 
+
+    @Test fun toppingUpKeepsTheOriginalChoiceAndDoesNotPublishAfterScopeLoss() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = SubtitleQueueKey(WatchEditionIdentity.fromVerifiedDocument(
+            "test-owned-tree", "test-owned-top-up-${UUID.randomUUID()}", 111, 211)!!,
+            WatchPublicIdentity.fromMatch("tt1234567", false)!!)
+        val folder = File(app.filesDir, "generated-subtitles-v1/${SubtitleLedgerToken.derive(key).binding}")
+        try {
+            fun caption(text: String) = checkNotNull(SubtitleDownloadValidation.read("owned.srt",
+                "1\n00:00:00,250 --> 00:00:01,100\nOwned $text caption.\n".byteInputStream())).single()
+            val first = caption("first")
+            val second = caption("alternate")
+            val third = caption("third")
+            val saved = GeneratedCaptionMediaStore.save(app, key, listOf(first)) { true }.single()
+            val original = File(folder, "${first.digest}.srt")
+            val originalBytes = original.readBytes()
+            val originalModified = original.lastModified()
+            var checks = 0
+            assertTrue(GeneratedCaptionMediaStore.save(app, key, listOf(second), retainReady = true) {
+                ++checks == 1
+            }.isEmpty())
+            assertEquals(listOf(saved), GeneratedCaptionMediaStore.tracks(app, key))
+
+            val topped = GeneratedCaptionMediaStore.save(app, key, listOf(first, second, third), retainReady = true) { true }
+            assertEquals(saved, topped.first())
+            assertEquals(listOf(first.digest, second.digest), topped.map(GeneratedCaptionTrack::contentDigest))
+            assertArrayEquals(originalBytes, original.readBytes())
+            assertEquals(originalModified, original.lastModified())
+            assertEquals(topped, GeneratedCaptionMediaStore.save(app, key, listOf(third), retainReady = true) { true })
+            assertFalse(File(folder, "${third.digest}.srt").exists())
+            assertEquals(topped, GeneratedCaptionMediaStore.tracks(app, key))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
 }

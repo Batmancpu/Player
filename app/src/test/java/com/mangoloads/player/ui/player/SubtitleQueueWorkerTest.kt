@@ -94,4 +94,16 @@ class SubtitleQueueWorkerTest {
         assertEquals(SubtitleQueueRunResult.NOT_READY, worker.run(key, { false }, { error("Provider called") }) { _, _ -> false })
     }
 
+
+    @Test fun aSatisfiedClaimCompletesWithoutPublishingOverTheExistingCaptions() = runBlocking {
+        val disk = OwnedDisk(SubtitleDurableLedger().enqueue(key, 100))
+        val worker = SubtitleQueueWorker(disk) { 100 }
+        val result = worker.run(key, { true }, { SubtitleAcquisitionResult.AlreadySatisfied }) { _, _ ->
+            error("A filled cache must not be republished")
+        }
+        assertEquals(SubtitleQueueRunResult.READY, result)
+        assertNull(disk.snapshot().lease)
+        assertTrue(disk.snapshot().rows.isEmpty())
+    }
+
 }

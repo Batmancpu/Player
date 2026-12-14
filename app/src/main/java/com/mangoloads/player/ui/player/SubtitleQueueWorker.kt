@@ -67,6 +67,13 @@ internal class SubtitleQueueWorker(
                     }
                     SubtitleQueueRunResult.DEFERRED
                 }
+                SubtitleAcquisitionResult.AlreadySatisfied -> {
+                    settled = disk.transact(now().coerceAtLeast(0L)) { state ->
+                        val commit = state.settle(claim, null)
+                        (commit ?: state) to (commit != null)
+                    }
+                    return if (settled) SubtitleQueueRunResult.READY else SubtitleQueueRunResult.STALE_SCOPE
+                }
                 SubtitleAcquisitionResult.NoCompatibleResults -> SubtitleQueueRunResult.NO_MATCH
                 SubtitleAcquisitionResult.Deferred -> SubtitleQueueRunResult.DEFERRED
                 SubtitleAcquisitionResult.AuthorizationNeeded -> SubtitleQueueRunResult.NEEDS_AUTHORIZATION

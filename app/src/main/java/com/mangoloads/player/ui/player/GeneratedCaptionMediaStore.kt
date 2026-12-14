@@ -39,29 +39,35 @@ internal object GeneratedCaptionMediaStore {
         context: Context,
         key: SubtitleQueueKey,
         ranked: List<ValidatedSubtitleDownload>,
+        retainReady: Boolean = false,
         mayPublish: suspend () -> Boolean,
     ): List<GeneratedCaptionTrack> = withContext(Dispatchers.IO) {
         lock.withLock {
             if (!mayPublish() || ranked.size !in 1..12) return@withLock emptyList()
+            val root = generatedRoot(context)
+            val token = SubtitleLedgerToken.derive(key)
+            val selected = File(root, token.binding)
+            if (selected.exists()) checkDirectory(selected, create = false)
+            val retained = if (retainReady && selected.exists()) readDirectory(context, selected) else emptyList()
+            if (retained.size == 2) return@withLock retained.takeIf { mayPublish() }.orEmpty()
+            val known = retained.map(GeneratedCaptionTrack::contentDigest).toSet()
             val chosen = LinkedHashMap<String, Pair<String, ByteArray>>()
             for (item in ranked) {
                 if (item.utf8.size !in 1..MAX_CAPTION_BYTES) continue
                 val stable = item.utf8.copyOf()
                 val actual = hash(stable)
-                if (actual != item.digest || chosen.containsKey(actual)) continue
+                if (actual != item.digest || actual in known || chosen.containsKey(actual)) continue
                 val format = item.format.name.lowercase(java.util.Locale.ROOT)
                 val name = "$actual.$format"
                 // Revalidate the immutable bytes, not the provider's display name or suffix alone.
                 val proof = SubtitleDownloadValidation.read(name, stable.inputStream())?.singleOrNull() ?: continue
                 if (proof.digest != actual || proof.format != item.format) continue
                 chosen[actual] = name to stable
-                if (chosen.size == 2) break
+                if (retained.size + chosen.size == 2) break
             }
-            if (chosen.isEmpty()) return@withLock emptyList()
-            val root = generatedRoot(context)
-            val token = SubtitleLedgerToken.derive(key)
-            val selected = File(root, token.binding)
-            val names = chosen.values.map { it.first }
+            if (chosen.isEmpty()) return@withLock retained.takeIf { mayPublish() }.orEmpty()
+            val names = retained.map { "${it.contentDigest}.${it.format.name.lowercase(java.util.Locale.ROOT)}" } +
+                chosen.values.map { it.first }
             val marker = names.joinToString("\n", postfix = "\n").encodeToByteArray()
             val budget = budget(root)
             if (!selected.exists() && budget.folders >= MAX_FOLDERS) throw IOException("Generated caption store is full")

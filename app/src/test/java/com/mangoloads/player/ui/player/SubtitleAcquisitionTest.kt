@@ -100,4 +100,35 @@ class SubtitleAcquisitionTest {
         assertEquals(SubtitleAcquisitionResult.NoCompatibleResults, malformed)
     }
 
+
+    @Test fun fillsOnlyRemainingEnglishSlotsWithoutReplacingKnownBytes() = runBlocking {
+        fun digest(text: String): String = payload(text).stream.use {
+            SubtitleDownloadValidation.readTransfer("synthetic.srt", it)!!.single().digest
+        }
+        val local = digest("Known local")
+        val cached = digest("Known download")
+        assertEquals(2, EnglishCaptionDemand.forEdition(false, emptyList()).newSlots)
+        assertEquals(1, EnglishCaptionDemand.forEdition(true, emptyList()).newSlots)
+        assertEquals(0, EnglishCaptionDemand.forEdition(true, listOf(cached)).newSlots)
+        assertEquals(1, EnglishCaptionDemand.forEdition(true, listOf(local), listOf(local)).newSlots)
+        val demand = EnglishCaptionDemand.forEdition(false, listOf(cached), listOf(local))
+        val requests = mutableListOf<String>()
+        val got = SubtitleAcquisition.collect(search, null, listOf(asset("1"), asset("2"), asset("3"), asset("4")),
+            true, { true }, { SubtitleTransferGate.READY }, { request ->
+                requests += request.assetId
+                payload(when (request.assetId) { "1" -> "Known download"; "2" -> "Known local"; else -> "Better alternative" })
+            }, demand) { _, _ -> error("Unexpected rate change") }
+        assertEquals(listOf(digest("Better alternative")), (got as SubtitleAcquisitionResult.Ready).tracks.map { it.digest })
+        assertEquals(listOf("1", "2", "3"), requests)
+    }
+
+    @Test fun sufficientCachedEnglishNeverChecksProviderAndRetainsExactScopeGate() = runBlocking {
+        val demand = EnglishCaptionDemand.forEdition(true, listOf("b".repeat(64)))
+        suspend fun collect(current: Boolean) = SubtitleAcquisition.collect(search, null, listOf(asset("1")), true,
+            { current }, { error("Satisfied work must not enter a provider gate") },
+            { error("Satisfied work must not use the network") }, demand) { _, _ -> error("Unexpected rate change") }
+        assertEquals(SubtitleAcquisitionResult.AlreadySatisfied, collect(true))
+        assertEquals(SubtitleAcquisitionResult.StaleScope, collect(false))
+    }
+
 }

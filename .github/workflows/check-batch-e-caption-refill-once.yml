@@ -1,14 +1,14 @@
-name: One-time Batch E SubDL bounded adapter verification
+name: One-time Batch E English caption refill verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subdl-wire-once.yml']
+    paths: ['.github/workflows/check-batch-e-caption-refill-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cca503a971b72759c2c70d43bc291731ee799967' && github.event.head_commit.message == 'Bound SubDL English search and subtitle downloads' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e26f2f13ab5ea829a259e4c7af438460275f52b0' && github.event.head_commit.message == 'Fill only missing English subtitle slots and preserve cached choices' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify the exact English subtitle adapter with owned synthetic inputs
+      - name: Verify retained caption choices and exact refill
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubDlProviderAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.player.GeneratedCaptionMediaStoreAndroidTest'

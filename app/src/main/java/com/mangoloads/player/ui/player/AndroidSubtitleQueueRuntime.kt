@@ -34,6 +34,7 @@ internal class AndroidSubtitleQueueRuntime(
         key: SubtitleQueueKey,
         currentScope: suspend () -> SubtitleQueueKey?,
         authorizedAndOnline: suspend () -> Boolean,
+        retainExisting: Boolean = false,
         collect: suspend (EnglishSubtitleSearch) -> SubtitleAcquisitionResult,
     ): SubtitleQueueRunResult {
         val search = EnglishSubtitleSearch.forExactMatch(key.identity) ?: return SubtitleQueueRunResult.NOT_READY
@@ -42,7 +43,7 @@ internal class AndroidSubtitleQueueRuntime(
         }, {
             collect(search)
         }) { captions, stillEligible ->
-            GeneratedCaptionMediaStore.save(application, key, captions, mayPublish = stillEligible).isNotEmpty()
+            GeneratedCaptionMediaStore.save(application, key, captions, retainReady = retainExisting, mayPublish = stillEligible).isNotEmpty()
         }
     }
 

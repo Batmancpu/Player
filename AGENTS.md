@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Android verified scoped English search/archive fixtures. Add exact-edition English demand and retained-cache refill. No live provider, permission or APK.
+
 - 2026-12-14: Android verified private SubDL credential persistence, tamper handling and removal. Add fixed-host bounded English search/archive adapter and owned fixtures; no live runtime/provider permission or APK.
 
 - 2026-12-14: Latest owner playback/subtitle amendment in the C–I spec authorizes opt-in SubDL and connectivity checks, and a verified local fallback if live access is unavailable. Add isolated Android Keystore credentials; no provider/network enabled and no APK.
