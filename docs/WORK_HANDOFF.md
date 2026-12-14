@@ -1,3 +1,7 @@
+## 2026-12-14 — Batch G exact acceptance; production requested
+
+[Batch G closeout](ADDITIONAL_BATCH_G_CLOSEOUT.md) records the complete Android/offline and private optimized acceptance on `54ce230fef72c77f48c18c83f55545463c3fe63c` and the safe limits on unverified early credits/providers. Production signing is requested once. Verify actual public ARM64 asset, exact tag, package/version and permanent certificate before native H01. Preserve this history.
+
 ## 2026-12-14 — G01 exact edition qualification
 
 The [G checkpoint](ADDITIONAL_BATCH_G_CHECKPOINT.md) records the first local qualification policy, official provider constraints and its tests. No network call or new permissions; continue from native/local evidence and do not publish intermediate APKs.
