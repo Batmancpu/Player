@@ -1,3 +1,9 @@
+## 2026-12-14 — Verify the physical Subtitles off action on a settled modal
+
+Focused catalogue CI 49262356509 at `0e71277` passed 11 unskipped cases, including the fresh movie rebuild, episode grouping and poster reset. Integrated CI 49265082678 verified isolated airplane-mode H.264 playback (archive 16740955280) but shard 2 failed at the accessible selected-state check immediately after tapping Subtitles off in `contentOnlyEngineRendersOwnedH264Fixture`. Verified archive 16741012238 (SHA-256 `42baac3d690b5a7393ae99934404c397cf0ebd75e7806753e7f1bdf6c1687d5b`). The available screenshot before the attempted tap shows the real subtitle sheet and selected Synthetic.en.srt. The test had already passed first-frame, sampled video pixels and actual cue delay checks. The archive did not capture the app immediately after the failed input, so it cannot establish the exact touch outcome.
+
+Wait for enabled, visible stable bounds, inject a real down/up without launching a separate shell process, verify the same Off radio and Media3 disabled text tracks, and retain an actual failure capture if the row does not select. No app or verification gate is changed. Recheck exact focused and full CI before publication.
+
 ## 2026-12-14 — Make the movie edition rebuild observable
 
 Catalogue focus CI 49259575203 at `2a6752b` finished 11 cases with one failure. Shard 0 artifact 16738236425 independently verified as SHA-256 `eecb11065e058152b315eb61c4f537c5dc14d441796b8b1d34abb7cdd458a025`. The episode ungrouping case passed. The movie case passed the first picker and save, but the screenshot captured on the supposed second launch still showed the existing Details page and new selected edition. The fixture's consecutive empty and populated setContent calls did not guarantee a separate rebuilt composition.

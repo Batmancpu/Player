@@ -299,14 +299,46 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("Custom subtitle picker opens", awaitText("Subtitles", true))
             captureSyntheticScreenshot("player-subtitle-picker")
-            val offOption = awaitNode { it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_subtitles_off) }
-            assertTrue("Subtitles-off row is accessible", offOption.isClickable)
-            val bounds = android.graphics.Rect().also(offOption::getBoundsInScreen)
+            val offLabel = context.getString(com.mangoloads.player.R.string.player_subtitles_off)
+            var previousBounds: android.graphics.Rect? = null
+            var previousWindow = -1
+            var stableSamples = 0
+            fun stableOffBounds() = awaitNode { node ->
+                if (!node.isVisibleToUser || !node.isEnabled || !node.isClickable ||
+                    node.contentDescription?.toString() != offLabel) return@awaitNode false
+                val currentBounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                if (currentBounds.isEmpty) {
+                    stableSamples = 0
+                    previousBounds = null
+                    return@awaitNode false
+                }
+                stableSamples = if (currentBounds == previousBounds && node.windowId == previousWindow) {
+                    stableSamples + 1
+                } else 1
+                previousBounds = currentBounds
+                previousWindow = node.windowId
+                stableSamples >= 3
+            }.let { android.graphics.Rect().also(it::getBoundsInScreen) }
+            // Do not tap a footer position measured while the modal is still moving.
+            val bounds = stableOffBounds()
             assertFalse("Subtitles-off row has visible bounds", bounds.isEmpty)
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}"),
-            ).use { it.readBytes() }
-            val offSelected = awaitSelectedRow(context.getString(com.mangoloads.player.R.string.player_subtitles_off))
+            val down = SystemClock.uptimeMillis()
+            for (action in intArrayOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val event = android.view.MotionEvent.obtain(
+                    down, SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0,
+                ).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+                try {
+                    assertTrue("Physical subtitle tap was injected", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            val offSelected = try {
+                awaitSelectedRow(offLabel)
+            } catch (failure: IllegalStateException) {
+                captureSyntheticScreenshot("player-subtitles-off-not-selected", settleMs = 0)
+                throw failure
+            }
             val textTracksDisabled = AtomicReference(false)
             instrumentation.runOnMainSync {
                 textTracksDisabled.set(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes)
