@@ -15,7 +15,7 @@ internal class WatchMedia3Sampler {
     fun sample(
         player: Player, foreground: Boolean, forcePaused: Boolean = false, naturalEnd: Boolean = false,
     ): WatchRendererSignal.Position = WatchRendererSignal.Position(
-        renderer, player.currentPosition, player.duration,
+        renderer, archivePositionInTimeline(player.currentPosition, player.duration), player.duration,
         player.isPlaying && foreground && !forcePaused,
         player.playbackParameters.speed, continuity, naturalEnd && foreground,
     )
@@ -34,3 +34,7 @@ internal class WatchMedia3Sampler {
         )
     }
 }
+
+/** A small output clock tail is not extra watched content and must not discard valid continuity. */
+internal fun archivePositionInTimeline(positionMs: Long, durationMs: Long): Long =
+    if (durationMs > 0L && positionMs > durationMs && positionMs - durationMs <= 100L) durationMs else positionMs

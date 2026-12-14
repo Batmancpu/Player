@@ -1564,10 +1564,26 @@ class ResumeFrameDocumentsUiAndroidTest {
             android.content.Context.MODE_PRIVATE)
         assertTrue("The explicit override is on disk before clearing it", prefs.contains(title.key))
         openChoices()
-        fun automaticAction() = await("enabled automatic poster action") { node ->
-            node.text?.toString() == "Use automatic poster" && generateSequence(node) { it.parent }.take(4).any {
-                it.isEnabled && it.isClickable
+        fun isAutomaticAction(node: AccessibilityNodeInfo): Boolean =
+            (node.text?.toString() == "Use automatic poster" || node.contentDescription?.toString() == "Use automatic poster") &&
+                generateSequence(node) { it.parent }.take(4).any { it.isEnabled && it.isClickable }
+        // CinemaActionSheet places footer actions in a LazyColumn. A taller expanded
+        // sheet may render them immediately; a smaller viewport requires real scrolling.
+        fun automaticAction(): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 6_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                val root = automation.rootInActiveWindow
+                if (root?.packageName?.toString() == app.packageName) {
+                    find(root, ::isAutomaticAction)?.let { return it }
+                    if (find(root) { it.text?.toString() == "Choose local poster" } != null) {
+                        find(root) { it.isEnabled && it.isScrollable &&
+                            it.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+                        }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    }
+                }
+                SystemClock.sleep(180L)
             }
+            return await("enabled automatic poster action", ::isAutomaticAction)
         }
         var previous = Rect()
         var stableReads = 0

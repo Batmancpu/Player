@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3d192290bef5ff26c14c6506ff8fc51eb342a9ce' && github.event.head_commit.message == 'Wait for the actual embedded chapter menu to settle in Android' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3a5af2bdfca34e5dc54c8746444eb489b5ce09c3' && github.event.head_commit.message == 'Preserve watched coverage at decoder tail and scroll the poster footer' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:
