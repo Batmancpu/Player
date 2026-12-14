@@ -1,3 +1,7 @@
+## 2026-12-14 — Verify the owned audio reader on Android
+
+[Ordinary CI 49348671834](https://github.com/Batmancpu/Player/actions/runs/49348671834) passed on `38d33faab14782bf78f27c2d384afc7d0128b9eb`. Run the existing Android 15 CI on the single owned AAC fixture to check hardware-independent timestamp and real PCM behavior with no signing, publication, autoplay, analysis scheduling or production source change. The short-lived exact guard dispatches only this case after ordinary CI at the pinned SHA; remove it after verification. Further scheduling/cache work stays off main until the reader is proven.
+
 ## 2026-12-14 — G02 bounded native audio path
 
 [Ordinary CI 49346880612](https://github.com/Batmancpu/Player/actions/runs/49346880612) passed on `ab9f0cf500f59bec8b641a81435ff24c81a14987` with the recurring-opening matcher. Add a read-only analysis path using [MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor) and [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec). Require the exact current indexed local video’s size, modification time, parent/root membership, readable persisted selection and bound private revision before and after opening. Refuse multiple audio tracks, unknown or mismatched video duration, unsupported PCM, revoked selection, and work while the caller’s idle permit is withdrawn or Android Battery Saver is on. One decoder at a time, at most three minutes of media and a bounded decoding time; no decoder output runs through playback or changes the movie’s audio.

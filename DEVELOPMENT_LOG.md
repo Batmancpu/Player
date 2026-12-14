@@ -1,3 +1,7 @@
+## 2026-12-14 — Run the real owned audio decoder fixture
+
+Ordinary CI passed. Focus the existing Android runner on one owned synthetic AAC source and negative duration/idle conditions. No APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Decode bounded local audio evidence without touching playback
 
 Add exact read-only local revision validation and local half-second spectral marks. No automatic decoder job or UI yet. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

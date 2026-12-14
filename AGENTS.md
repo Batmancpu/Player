@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: G02 bounded read-only audio reader passed ordinary CI. Verify the owned native AAC decoder path using one exact nonpublishing test before enabling scheduling.
+
 - 2026-12-14: G02 matching passed ordinary CI. Added bounded local SAF/PCM marks reader behind an idle permit; no automatic scheduling yet. Verify the real AAC fixture before using it. No release.
 
 - 2026-12-14: G01 exact ordinary passed. G02 pure recurring-opening matcher requires a confirmed local season and three distinct episodes, bounded audio evidence and unique boundaries; next connect safe read-only PCM under power constraints. No release.
