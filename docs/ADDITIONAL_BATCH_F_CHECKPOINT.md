@@ -1,3 +1,9 @@
+## 2026-12-14 — Focus the trailer fixture on the app after DocumentsUI
+
+Ordinary [CI 49287938461](https://github.com/Batmancpu/Player/actions/runs/49287938461) on `f94a240` passed. Android [CI 49288784093](https://github.com/Batmancpu/Player/actions/runs/49288784093), job 151650985589, reached the fixture's real Details screen, but its next helper still limited the accessibility tree to the Android DocumentsUI package. Opened the failed screen from verified artifact 16752001792 (SHA-256 `5a8146d08db7082aa81fffeb3dc2455c719942e11451b51b0d445ab1b446fbda`): the selected movie's artwork and Play were on screen in the app, not in the system picker. The failing fixture had already opened the real folder, confirmed the scoped companion, and rejected its stale revision. It had not attempted trailer playback.
+
+Use the owning app's active window for Details, trailer and return. Leave DocumentsUI verification on the original scoped grant. No product, signing or assertion changes. Fresh exact Android frame and state-isolation proof are still pending.
+
 ## 2026-12-14 — F02b explicit playback without using a movie session
 
 The exact F02a admission code passed [ordinary CI 49285538919](https://github.com/Batmancpu/Player/actions/runs/49285538919). Details now offers **Watch local trailer** only for the bounded companion of the active edition in the selected tree. On the explicit tap it rechecks the actual SAF scope off the main thread. Changing the route, tree, or companion cancels stale results. The foreground dialog uses a separate Media3 session and the shared playback presentation, a content-only progressive source, system audio focus, and release on dismissal or loss of foreground. It cannot open URLs, upload/cache media, create a movie playback session or write movie resume, archive, or preferences. Unavailable, revoked or unsafe sources keep the existing trailer/poster fallback.

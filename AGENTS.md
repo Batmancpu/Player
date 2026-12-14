@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: F02 ordinary CI passed; repair the owned trailer fixture to inspect the app after DocumentsUI. Keep exact frame and movie-resume assertions.
+
 - 2026-12-14: F02 explicit owned trailer opens a separate SAF-only Media3 lane with shared controls, preserving movie resume/history. Exact Android proof pending; then begin F03 poster-first playback.
 
 - 2026-12-14: F02 adds exact, bounded read-only local trailer sidecar admission. Keep standard movies, permissions and playback state unchanged. Next: separate player route and Android proof.

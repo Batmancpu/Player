@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f1597161e98a4f27bd89f9dea005a48b7a675c94' && github.event.head_commit.message == 'Play verified local trailers in an isolated foreground player' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f94a2402a2ed44a7a44fff0a8d76d94624f4fc78' && github.event.head_commit.message == 'Verify trailer playback in the app window after folder selection' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

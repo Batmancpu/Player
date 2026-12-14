@@ -1,3 +1,7 @@
+## 2026-12-14 — Correct the F02 trailer fixture window
+
+First focused run took and validated read-only access, then looked in the system file-picker package despite Details being rendered. Use the app window after grant; runtime proof still pending. See the exact artifact in [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — F02 isolated foreground trailer player
 
 See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md). Added a read-only owned trailer action, limited distinct shared-controls player, focused actual playback/return/resume fixture and temporary no-publish selector. Static scope passed; exact runtime pending. No external streaming or release.

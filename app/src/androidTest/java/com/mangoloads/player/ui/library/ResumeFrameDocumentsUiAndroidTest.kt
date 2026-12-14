@@ -692,20 +692,22 @@ class ResumeFrameDocumentsUiAndroidTest {
     }
 
     private fun assertOwnedTrailerJourney(movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>) {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val ownerPackage = instrument.targetContext.packageName
         fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
             fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
                 if (node.isVisibleToUser && predicate(node)) return node
                 for (i in 0 until node.childCount) node.getChild(i)?.let(::scan)?.let { return it }
                 return null
             }
-            return automation.rootInActiveWindow?.let(::scan)
+            return automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == ownerPackage }?.let(::scan)
         }
         try {
             for (attempt in 0 until 13) {
                 if (find { it.text?.toString() == "Watch local trailer" } != null) break
-                val details = awaitPickerNode("Details list before finding the owned trailer") {
-                    it.viewIdResourceName == "cinema-title-details"
+                val details = awaitStableTouchNode("player Details list before finding the owned trailer") {
+                    find { it.viewIdResourceName == "cinema-title-details" }
                 }
                 val bounds = Rect().also(details::getBoundsInScreen)
                 val y = bounds.centerY()
@@ -717,7 +719,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                 find { it.text?.toString() == "Watch local trailer" && it.isEnabled }
             }
             tap(launch)
-            awaitPickerNode("separate trailer presentation") { it.text?.toString() == "Trailer" }
+            awaitStableTouchNode("separate trailer presentation") {
+                find { it.text?.toString() == "Trailer" }
+            }
             val deadline = SystemClock.uptimeMillis() + 8_000L
             var blueFrame = false
             while (!blueFrame && SystemClock.uptimeMillis() < deadline) {
@@ -733,7 +737,9 @@ class ResumeFrameDocumentsUiAndroidTest {
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer.png")
             assertNull("Opening a trailer must not start movie playback", movieStarts.get())
             assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-            awaitPickerNode("same Details after closing the trailer") { it.viewIdResourceName == "cinema-title-details" }
+            awaitStableTouchNode("same Details after closing the trailer") {
+                find { it.viewIdResourceName == "cinema-title-details" }
+            }
             assertNull("Closing a trailer must not start movie playback", movieStarts.get())
         } catch (failure: Throwable) {
             runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer-failed.png") }
