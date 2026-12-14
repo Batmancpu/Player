@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6be6dddb2bace22b8df7b70566f70faaaf72eb0b' && github.event.head_commit.message == 'Capture the real player state if the opening action is absent' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '621e60d13dd7bff9c17ef289964230f23c48a3df' && github.event.head_commit.message == 'Give the actual Skip Intro button its accessible name' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

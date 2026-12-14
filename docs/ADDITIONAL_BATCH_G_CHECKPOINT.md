@@ -1,3 +1,7 @@
+## 2026-12-14 — Name the actionable Skip Intro control
+
+[Android diagnostic 49374355836](https://github.com/Batmancpu/Player/actions/runs/49374355836) on `621e60d13dd7bff9c17ef289964230f23c48a3df` showed the correct 72,000 ms runtime, an 8,000 ms paused playhead, and visible Skip Intro text, but the exposed labeled node was a non-clickable TextView. Put the localized accessible name on the actual button and make its duplicate visual text decorative in accessibility. The Android test now requires the button's name and action on the same node before exercising both denied and confirmed taps and geometry; no bounds, identity, or seek change. Verify portrait/landscape before proceeding. No release.
+
 ## 2026-12-14 — Diagnose the exact Android opening-control state
 
 Exact ordinary [49370914471](https://github.com/Batmancpu/Player/actions/runs/49370914471) passed on `6be6dddb2bace22b8df7b70566f70faaaf72eb0b`. Focused [49371801661](https://github.com/Batmancpu/Player/actions/runs/49371801661) ran one test and did not find the expected control. The reported `runtime=-1` was formatted before the test waited, not the final player runtime. Preserve all production gates and assertions; capture the final callback/runtime, seek slider position, owned accessibility tree and a screenshot on failure, to distinguish file/engine state from action eligibility or semantics. No APK.

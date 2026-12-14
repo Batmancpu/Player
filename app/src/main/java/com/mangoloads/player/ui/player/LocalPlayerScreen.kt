@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1284,6 +1285,7 @@ internal fun LocalPlayerScreen(
                         )
                     }
                 }
+                val openingLabel = stringResource(R.string.player_skip_intro)
                 val openingBottom = with(LocalDensity.current) {
                     if (bottomChromeVisible || retainingBottomChrome) {
                         (bottomChromeHeightPx.takeIf { it > 0 } ?: 60.dp.roundToPx()).toDp() + 8.dp
@@ -1318,10 +1320,11 @@ internal fun LocalPlayerScreen(
                                         }
                                     } finally { checkingOpening = false }
                                 }
-                            }.padding(horizontal = 17.dp, vertical = 11.dp),
+                            }.semantics { contentDescription = openingLabel }.padding(horizontal = 17.dp, vertical = 11.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.player_skip_intro), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Text(openingLabel, Modifier.clearAndSetSemantics {}, color = Color.White,
+                            style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 gestureLabel?.takeUnless { locked || showSideReading }?.let { label ->

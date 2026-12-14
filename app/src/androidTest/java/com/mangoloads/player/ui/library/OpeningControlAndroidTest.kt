@@ -84,7 +84,7 @@ class OpeningControlAndroidTest {
                 }
             }
             val label = app.getString(R.string.player_skip_intro)
-            fun pill() = node { it.isEnabled && it.isClickable && it.text?.toString() == label }
+            fun pill() = node { it.isEnabled && it.isClickable && it.contentDescription?.toString() == label }
             if (!waitFor { pill() != null }) {
                 capture("g03-opening-$suffix-missing")
                 fail("Opening pill absent ($suffix): runtime=${lastRuntime.get()}, reads=${freshReads.get()}, " +
