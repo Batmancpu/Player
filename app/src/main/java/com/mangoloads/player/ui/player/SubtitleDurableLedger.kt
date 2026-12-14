@@ -49,6 +49,7 @@ internal data class SubtitleDurableLedger(
     val rows: List<SubtitleLedgerRow> = emptyList(),
     val rates: List<SubtitleProviderRate> = emptyList(),
     val lease: SubtitleLedgerLease? = null,
+    val subDlQuota: SubDlRequestQuota = SubDlRequestQuota(),
 ) {
     init {
         require(rows.size <= MAX_ROWS && rows.distinctBy { it.token.revision }.size == rows.size)
@@ -74,6 +75,28 @@ internal data class SubtitleDurableLedger(
             current.delay?.isDue(nowMs) == false
         ) return null
         return copy(lease = SubtitleLedgerLease(token, id))
+    }
+
+    /** Commit this reservation under the active lease before opening a provider connection. */
+    fun reserveSubDl(
+        claim: SubtitleLedgerLease, operation: SubtitleOperation, nowMs: Long,
+    ): Pair<SubtitleDurableLedger, SubDlReservation> {
+        if (lease != claim) return this to SubDlReservation.StaleLease
+        if (nowMs < 0L) return this to SubDlReservation.ClockUntrusted
+        val cooldown = rates.firstOrNull { it.source == SubtitleSource.SUB_DL && it.operation == operation }?.allowedAfter
+        if (cooldown != null && !cooldown.isDue(nowMs)) return this to SubDlReservation.Wait(cooldown)
+        val decision = subDlQuota.reserve(operation, nowMs)
+        val next = if (decision is SubDlReservation.Reserved) copy(subDlQuota = decision.quota) else this
+        return next to decision
+    }
+
+    /** A real provider delay is account-wide; it outlives any individual edition lease or key change. */
+    fun recordSubDlCooldown(operation: SubtitleOperation, received: SubtitleQueueDelay): SubtitleDurableLedger {
+        val prior = rates.firstOrNull { it.source == SubtitleSource.SUB_DL && it.operation == operation }
+        val effective = effectiveSubtitleProviderDelay(prior?.allowedAfter, received)
+        if (prior?.allowedAfter == effective) return this
+        return copy(rates = rates.filterNot { it.source == SubtitleSource.SUB_DL && it.operation == operation } +
+            SubtitleProviderRate(SubtitleSource.SUB_DL, operation, effective))
     }
 
     fun cancel(key: SubtitleQueueKey): SubtitleDurableLedger {
@@ -109,13 +132,14 @@ internal data class SubtitleDurableLedger(
 
 /** Bounded versioned local state. Caller supplies all-or-nothing, non-exported file I/O. */
 internal object SubtitleDurableLedgerCodec {
-    private const val MAGIC = 0x42535131 // BSQ1
+    private const val MAGIC_V1 = 0x42535131 // BSQ1
+    private const val MAGIC_V2 = 0x42535132 // BSQ2
     const val MAX_BYTES = 24 * 1024
 
     fun encode(snapshot: SubtitleDurableLedger): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeInt(MAGIC)
+            out.writeInt(MAGIC_V2)
             out.writeShort(snapshot.rows.size)
             snapshot.rows.forEach { row ->
                 out.token(row.token)
@@ -137,6 +161,8 @@ internal object SubtitleDurableLedgerCodec {
                 out.writeLong(it.id.mostSignificantBits)
                 out.writeLong(it.id.leastSignificantBits)
             }
+            out.history(snapshot.subDlQuota.searches)
+            out.history(snapshot.subDlQuota.downloads)
         }
         return bytes.toByteArray().also { check(it.size <= MAX_BYTES) }
     }
@@ -145,7 +171,8 @@ internal object SubtitleDurableLedgerCodec {
         if (bytes.size !in 8..MAX_BYTES) throw IOException("Invalid subtitle queue size")
         try {
             return DataInputStream(ByteArrayInputStream(bytes)).use { input ->
-                if (input.readInt() != MAGIC) throw IOException("Unsupported subtitle queue")
+                val version = input.readInt()
+                if (version != MAGIC_V1 && version != MAGIC_V2) throw IOException("Unsupported subtitle queue")
                 val count = input.readUnsignedShort()
                 if (count > SubtitleDurableLedger.MAX_ROWS) throw IOException("Too many caption queue rows")
                 val rows = List(count) {
@@ -171,12 +198,26 @@ internal object SubtitleDurableLedgerCodec {
                     SubtitleProviderRate(source, operation, input.delay())
                 }
                 val lease = if (input.flag()) SubtitleLedgerLease(input.token(), UUID(input.readLong(), input.readLong())) else null
+                val quota = if (version == MAGIC_V2) {
+                    SubDlRequestQuota(input.history(SubDlRequestQuota.SEARCH_CAP), input.history(SubDlRequestQuota.DOWNLOAD_CAP))
+                } else SubDlRequestQuota()
                 if (input.read() != -1) throw IOException("Unexpected caption queue data")
-                SubtitleDurableLedger(rows, rates, lease)
+                SubtitleDurableLedger(rows, rates, lease, quota)
             }
         } catch (e: IllegalArgumentException) {
             throw IOException("Invalid subtitle queue state", e)
         }
+    }
+
+    private fun DataOutputStream.history(stamps: List<Long>) {
+        writeShort(stamps.size)
+        stamps.forEach(::writeLong)
+    }
+
+    private fun DataInputStream.history(maximum: Int): List<Long> {
+        val count = readUnsignedShort()
+        if (count > maximum) throw IOException("Too many subtitle quota reservations")
+        return List(count) { readLong() }
     }
 
     private fun DataOutputStream.token(value: SubtitleLedgerToken) {

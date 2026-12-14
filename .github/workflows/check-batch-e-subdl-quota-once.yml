@@ -1,14 +1,14 @@
-name: One-time Batch E English caption refill verification
+name: One-time Batch E SubDL quota persistence verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-caption-refill-once.yml']
+    paths: ['.github/workflows/check-batch-e-subdl-quota-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e26f2f13ab5ea829a259e4c7af438460275f52b0' && github.event.head_commit.message == 'Fill only missing English subtitle slots and preserve cached choices' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '12d953a8e77f621bf8bee034bf75f9d631b831ae' && github.event.head_commit.message == 'Persist SubDL request reservations and provider cooldowns' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify retained caption choices and exact refill
+      - name: Verify durable provider budget and leases
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.GeneratedCaptionMediaStoreAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubtitleLedgerDiskAndroidTest'

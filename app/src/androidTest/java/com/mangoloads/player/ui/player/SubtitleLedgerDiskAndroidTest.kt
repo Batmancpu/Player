@@ -80,4 +80,41 @@ class SubtitleLedgerDiskAndroidTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun providerReservationAndServerDelaySurviveProcessReopenAndLeaseRecovery() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(app.cacheDir, "caption-quota-test-${UUID.randomUUID()}")
+        assertTrue(dir.mkdir())
+        try {
+            val key = SubtitleQueueKey(WatchEditionIdentity.fromDigest(ByteArray(32) { 9 }),
+                WatchPublicIdentity.fromMatch("tt0000001", false)!!)
+            val disk = SubtitleLedgerDisk(dir)
+            val claim = disk.transact(100) { value ->
+                val queued = value.enqueue(key, 100)
+                val next = queued.claim(queued.rows.single().restoreFor(key)!!, 100, UUID(0, 1))!!
+                next to next.lease!!
+            }
+            assertTrue(disk.transact(110) { it.reserveSubDl(claim, SubtitleOperation.DOWNLOAD, 110) }
+                is SubDlReservation.Reserved)
+            // This response may arrive after the media lease ends, but its account delay stays in force.
+            val server = SubtitleQueueDelay(120, 120_000)
+            disk.transact(120) { it.recordSubDlCooldown(SubtitleOperation.DOWNLOAD, server) to Unit }
+            val reopened = SubtitleLedgerDisk(dir)
+            val recovered = reopened.transact(130) { it to it }
+            assertNull(recovered.lease)
+            assertEquals(listOf(110L), recovered.subDlQuota.downloads)
+            assertEquals(server, recovered.rates.single().allowedAfter)
+            assertEquals(SubDlReservation.StaleLease,
+                reopened.transact(30_130) { it.reserveSubDl(claim, SubtitleOperation.DOWNLOAD, 30_130) })
+            val replacement = reopened.transact(30_130) { value ->
+                val next = value.claim(value.rows.single().restoreFor(key)!!, 30_130, UUID(0, 2))!!
+                next to next.lease!!
+            }
+            assertEquals(SubDlReservation.Wait(server),
+                reopened.transact(30_131) { it.reserveSubDl(replacement, SubtitleOperation.DOWNLOAD, 30_131) })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }

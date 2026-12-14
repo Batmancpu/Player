@@ -60,4 +60,39 @@ class SubtitleDurableLedgerTest {
         assertEquals(cancelled, cancelled.enqueue(key, 200))
         assertNotNull(cancelled.enqueue(key, 200, explicitRetry = true).rows.single().restoreFor(key))
     }
+
+    @Test fun migratesV1WithOutstandingLeaseAndCooldownWithoutResettingQueue() {
+        val cooldown = SubtitleProviderRate(SubtitleSource.SUB_DL, SubtitleOperation.SEARCH, SubtitleQueueDelay(100, 500_000))
+        val original = SubtitleDurableLedger(rates = listOf(cooldown)).enqueue(key, 100)
+        val claimed = original.claim(original.rows.single().restoreFor(key)!!, 100, first)!!
+        val v2 = SubtitleDurableLedgerCodec.encode(claimed)
+        // BSQ1 ended immediately after the lease; BSQ2 appends two empty 16-bit history counts.
+        val legacy = v2.copyOf(v2.size - 4).apply { this[3] = '1'.code.toByte() }
+        val migrated = SubtitleDurableLedgerCodec.decode(legacy)
+        assertEquals(claimed, migrated)
+        assertEquals(cooldown.allowedAfter,
+            (migrated.reserveSubDl(claimed.lease!!, SubtitleOperation.SEARCH, 200).second as SubDlReservation.Wait).delay)
+        assertEquals(migrated, SubtitleDurableLedgerCodec.decode(SubtitleDurableLedgerCodec.encode(migrated)))
+    }
+
+    @Test fun onlyCurrentLeaseCanReserveAndServerCooldownNeverShrinks() {
+        val queued = SubtitleDurableLedger().enqueue(key, 100)
+        val claimed = queued.claim(queued.rows.single().restoreFor(key)!!, 100, first)!!
+        val lease = claimed.lease!!
+        val notOwner = SubtitleLedgerLease(lease.token, second)
+        assertEquals(claimed to SubDlReservation.StaleLease, claimed.reserveSubDl(notOwner, SubtitleOperation.DOWNLOAD, 101))
+        val (reserved, permit) = claimed.reserveSubDl(lease, SubtitleOperation.DOWNLOAD, 101)
+        assertTrue(permit is SubDlReservation.Reserved)
+        val fromDisk = SubtitleDurableLedgerCodec.decode(SubtitleDurableLedgerCodec.encode(reserved))
+        assertEquals(listOf(101L), fromDisk.subDlQuota.downloads)
+        assertTrue(fromDisk.reserveSubDl(lease, SubtitleOperation.DOWNLOAD, 102).second is SubDlReservation.Wait)
+        val server = SubtitleQueueDelay(110, 120_000)
+        val delayed = fromDisk.recordSubDlCooldown(SubtitleOperation.DOWNLOAD, server)
+        assertEquals(delayed, delayed.recordSubDlCooldown(SubtitleOperation.DOWNLOAD, SubtitleQueueDelay(120, 5_000)))
+        assertEquals(SubDlReservation.Wait(server), delayed.reserveSubDl(lease, SubtitleOperation.DOWNLOAD, 110_000).second)
+        val revoked = delayed.cancel(key)
+        assertEquals(revoked to SubDlReservation.StaleLease, revoked.reserveSubDl(lease, SubtitleOperation.DOWNLOAD, 121_000))
+        assertEquals(listOf(101L), revoked.subDlQuota.downloads)
+    }
+
 }
