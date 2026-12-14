@@ -1,3 +1,9 @@
+## 2026-12-14 — Focused manual-match regression retry passed; repeat exact full verification
+
+Exact [ordinary CI 49325636529](https://github.com/Batmancpu/Player/actions/runs/49325636529) and [focused Android 15 49326809987](https://github.com/Batmancpu/Player/actions/runs/49326809987) passed on `9610964504792051b4942ed1e2c9234ee33619a6` (job 151785566898). One native test demonstrated a stale same-ID reset cannot delete a newer row, Cancel returned without a mutation, and stable physical Confirm displayed successful reset and removed the selected lock and retry marker only. Peer and local sidecar metadata remained intact. GitHub upload log/catalog agree on artifact 16776226391 SHA-256 `80b21bd84e67e9e95a44c82487d4d3690ed034beb6904063aba19129af90efd3` without independent ZIP/visual inspection.
+
+Keep publication held until current exact private optimized/no-sign checks and all Android/offline shards pass on the same SHA. This commit only updates the already temporary guard and acceptance records; production logic, save paths, and visual code remain unchanged.
+
 ## 2026-12-14 — Hold Batch F release on the full-suite manual-match regression
 
 Exact acceptance source `7653c9d326e216baa055a7a8ab188a1a40fe6a89` passed ordinary CI 49320281976, private optimized ARM64 CI 49321135155 (job 151765064930, 21,888,105 bytes, unsigned, no APK upload) and the isolated offline job 151771327160. Full native run 49322828012 is not an acceptance pass: shard 1, job 151771327313, ran 57 tests and failed `realDetailsManualResetCancelsThenClearsOnlyTheSelectedMatch`. The final diagnostic still contained the newer selected lock and its retry entry, with peers unchanged. The runner and catalog report shard artifact 16772448833 SHA-256 `a89c8c70fd64251092dce3e0a97f378d1658a39b75bccf6f6891d26124af979f`; we did not independently open its archive.

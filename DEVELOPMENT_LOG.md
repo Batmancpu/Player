@@ -1,3 +1,7 @@
+## 2026-12-14 — Retest Batch F privately after the manual-match test retry
+
+Focused Android proved the real metadata reset and strict unchanged peer state. Repeat the exact private optimized build and full Android/offline suite before any signing. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Hold Batch F after a full-suite manual-match reset failure
 
 Private optimized and offline checks passed. Shake out the full-suite reset interaction and verify the app's actual confirmation result with the existing unchanged data assertions. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

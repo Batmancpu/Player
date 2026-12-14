@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: Focused manual-match reset regression passed using the real confirmation and unchanged peer checks. Repeat exact optimized unsigned and full Android/offline gates before Batch F publication.
+
 - 2026-12-14: Batch F full acceptance blocked by the existing manual metadata-reset Android regression. Confirm stable native interaction and actual save feedback; preserve strict same-ID and peer protections; no release.\n\n- 2026-12-14: F05 actual Android Battery Saver restored the poster, then motion, without rewriting settings. Run exact private optimized and full Android/offline before one signed Batch F release.
 
 - 2026-12-14: F04 exact native upper/lower decoded-color and offscreen stop passed. Run F05 real Battery Saver poster/motion-preference check before full and unsigned optimized gates. No APK.
