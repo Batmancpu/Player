@@ -1,3 +1,7 @@
+## 2026-12-14 — Decode bounded local audio evidence without touching playback
+
+Add exact read-only local revision validation and local half-second spectral marks. No automatic decoder job or UI yet. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — G02 qualify a recurring local opening only with independent episodes
 
 Build the bounded, offline matcher with synthetic decisions for aligned evidence, ambiguity, silence and edition revision. No decoder job or Skip button enabled. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

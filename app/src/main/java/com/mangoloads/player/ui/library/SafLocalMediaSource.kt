@@ -74,6 +74,27 @@ internal class SafLocalMediaSource(
         DocumentsContract.buildDocumentUriUsingTree(treeUri, selected.documentId)
     }
 
+    /** Resolves the exact indexed video revision; no query or byte access outside the selected SAF tree. */
+    suspend fun resolveOpeningEpisode(file: DiscoveredLocalMedia): Uri? = withContext(Dispatchers.IO) {
+        requirePersistedRead()
+        val parent = file.parentDocumentId.takeIf(String::isNotBlank) ?: return@withContext null
+        val knownSize = file.sizeBytes?.takeIf { it > 0 } ?: return@withContext null
+        val knownModified = file.modifiedAtEpochMs?.takeIf { it > 0 } ?: return@withContext null
+        if (file.kind != LocalMediaKind.VIDEO || file.displayName.startsWith('.') ||
+            file.documentId.isBlank() || !isWithinSelectedTree(rootId, parent) ||
+            !isWithinSelectedTree(rootId, file.documentId)
+        ) return@withContext null
+        val listing = queryImmediateChildren(parent)
+        if (listing.isLoading || listing.hasError) return@withContext null
+        val current = listing.entries.singleOrNull { it.documentId == file.documentId } ?: return@withContext null
+        if (current.isDirectory || classifyMedia(current) != LocalMediaKind.VIDEO ||
+            current.displayName != file.displayName || current.sizeBytes != knownSize ||
+            current.modifiedAtEpochMs != knownModified
+        ) return@withContext null
+        requirePersistedRead()
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, file.documentId)
+    }
+
     private fun requirePersistedRead() {
         if (resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) {
             throw SecurityException("Local folder read access was revoked")
