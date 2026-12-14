@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Android verified the real English main/explicit commentary/Automatic journey and reviewed its frame. Prefer supported full English dialogue while respecting explicit Off and Android captioning. No APK.
+
 - 2026-12-14: Android verified constrained subtitle JobScheduler registration without a provider call. Prefer complete English native audio, preserve manual choice and the media item. New audio workflow pending; no APK.
 
 - 2026-12-14: Correct the Android job test's unavailable framework constant to the exact declared binding-permission string; manifest and all checks stay intact. No APK.

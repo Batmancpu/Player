@@ -1,14 +1,14 @@
-name: One-time Batch E automatic native audio verification
+name: One-time Batch E full-dialogue caption verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-native-audio-once.yml']
+    paths: ['.github/workflows/check-batch-e-full-captions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2f6ff7c646fe92a18aef84e1e6516a3c7545f70b' && github.event.head_commit.message == 'Prefer complete English audio without replacing native media' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8519a97ba265fca860b893b71bbbba9f29e18396' && github.event.head_commit.message == 'Prefer full English dialogue without replacing native media' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify English main audio and manual switching on owned local media
+      - name: Verify full English captions and explicit Off on owned local media
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.AutomaticAudioAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.AutomaticCaptionAndroidTest'

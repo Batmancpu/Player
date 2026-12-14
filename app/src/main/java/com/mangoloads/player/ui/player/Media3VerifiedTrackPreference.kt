@@ -160,3 +160,50 @@ internal fun applySafeAutomaticAudio(
     }
     return next
 }
+
+/** Add a corrective text selection only when the current automatic track is observably worse. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun applySafeAutomaticCaptions(
+    player: Player,
+    desired: PreferredTrackLanguage?,
+    systemCaptionsEnabled: Boolean,
+    priorAutomatic: TrackSelectionOverride?,
+): TrackSelectionOverride? {
+    if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return priorAutomatic
+    val before = player.trackSelectionParameters
+    if (C.TRACK_TYPE_TEXT in before.disabledTrackTypes) return null
+    val existing = before.overrides.values.filter { it.type == C.TRACK_TYPE_TEXT }
+    if (existing.any { it != priorAutomatic }) return null
+    // An explicit in-app language can still be ranked, but do not replace a system-managed
+    // caption selection without it (including an Android accessibility language or role).
+    if (systemCaptionsEnabled && desired == null) {
+        if (priorAutomatic != null && existing.singleOrNull() == priorAutomatic) {
+            player.trackSelectionParameters = before.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+        }
+        return null
+    }
+    val entries = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { group ->
+        (0 until group.length).filter(group::isTrackSupported).map { index -> group to index }
+    }
+    if (entries.isEmpty()) return priorAutomatic
+    val roles = C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND
+    val best = bestAutomaticCaption(entries.mapIndexed { position, (group, index) ->
+        val format = group.getTrackFormat(index)
+        AutomaticCaptionCandidate(position, format.language?.let(Util::normalizeLanguageCode), format.label,
+            supported = true, selected = group.isTrackSelected(index),
+            forced = format.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+            accessibility = format.roleFlags and roles != 0,
+            generated = generatedCaptionContentDigest(format.id) != null)
+    }, desired?.tag, preferAccessibility = systemCaptionsEnabled)
+    val next = best?.let {
+        val (group, index) = entries[it]
+        if (group.isTrackSelected(index)) existing.singleOrNull()
+        else TrackSelectionOverride(group.mediaTrackGroup, listOf(index))
+    }
+    if (existing.singleOrNull() != next) {
+        player.trackSelectionParameters = before.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).apply {
+            if (next != null) addOverride(next)
+        }.build()
+    }
+    return next
+}
