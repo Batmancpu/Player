@@ -959,7 +959,7 @@ internal fun LocalPlayerScreen(
     }
     val openingRuntime = transportState.durationMs
     val openingLoader by rememberUpdatedState(loadCachedOpening)
-    var openingInterval by remember(transport, openingRuntime) { mutableStateOf<RecurringEpisodeIntro?>(null) }
+    var openingInterval by remember(transport, openingRuntime, target.preferenceEdition) { mutableStateOf<RecurringEpisodeIntro?>(null) }
     var openingForeground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { source, _ ->
@@ -968,7 +968,7 @@ internal fun LocalPlayerScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(transport, openingRuntime, openingForeground) {
+    LaunchedEffect(transport, openingRuntime, openingForeground, target.preferenceEdition) {
         openingInterval = if (openingRuntime != null && openingForeground) openingLoader(openingRuntime, false) else null
     }
     val openingAllowed = openingForeground && firstFrame && entryComplete && !locked && !playerMenuExpanded &&

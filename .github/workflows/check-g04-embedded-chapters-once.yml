@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '562e43b0e83c7109c3cafc6ee9df9da989b3d9f8' && github.event.head_commit.message == 'Navigate real embedded chapters using current Media3 metadata' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '46e431d1044f19014295ac8776b8a199fbb63eac' && github.event.head_commit.message == 'Preserve owned MP4 offsets and refresh late edition bindings' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

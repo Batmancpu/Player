@@ -9,6 +9,8 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
+import com.mangoloads.player.ui.player.WatchEditionIdentity
 import androidx.core.view.WindowCompat
 import androidx.media3.ui.SubtitleView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,11 +67,14 @@ class OpeningControlAndroidTest {
                 uri = Uri.fromFile(video).toString(), label = "Owned test episode", positionMs = 8_000L,
                 playWhenReady = false, sidecarSubtitles = listOf(LocalPlaybackSubtitle("test-caption", "test",
                     "Owned test caption", "text/vtt", Uri.fromFile(subtitle).toString(), "skip-en", "en")))
+            val openingTarget = mutableStateOf(clip)
+            val syntheticEdition = WatchEditionIdentity.fromDigest(ByteArray(32) { 0x33 })
             instrument.runOnMainSync {
                 WindowCompat.setDecorFitsSystemWindows(activity.window, false)
                 activity.setContent {
                     PlayerTheme {
-                        LocalPlayerScreen(target = clip, lifecycle = activity.lifecycle, onCheckpoint = { _, _, _ -> },
+                        val currentTarget = openingTarget.value
+                        LocalPlayerScreen(target = currentTarget, lifecycle = activity.lifecycle, onCheckpoint = { _, _, _ -> },
                             onClose = { activity.finish() }, isFullScreen = true, onToggleFullScreen = {},
                             loadCachedOpening = { duration, confirm ->
                                 lastRuntime.set(duration)
@@ -78,7 +83,7 @@ class OpeningControlAndroidTest {
                                     if (taps.incrementAndGet() == 1) null else interval.takeIf { duration == it.key.durationMs }
                                 } else {
                                     freshReads.incrementAndGet()
-                                    interval.takeIf { duration == it.key.durationMs }
+                                    interval.takeIf { currentTarget.preferenceEdition == syntheticEdition && duration == it.key.durationMs }
                                 }
                             })
                     }
@@ -99,12 +104,15 @@ class OpeningControlAndroidTest {
                 }
                 null
             }
+            assertTrue("The renderer must be ready before edition binding", waitFor { freshReads.get() >= 1 })
+            assertNull("No opening before the edition is bound", labeledPill())
+            instrument.runOnMainSync { openingTarget.value = clip.copy(preferenceEdition = syntheticEdition) }
             if (!waitFor { labeledPill() != null }) {
                 capture("g03-opening-$suffix-missing")
                 fail("Opening pill absent ($suffix): runtime=${lastRuntime.get()}, reads=${freshReads.get()}, " +
                     "position=${positionMs()}, window=${syntheticWindowSummary()}")
             }
-            assertTrue(freshReads.get() >= 1)
+            assertTrue("Edition binding refreshes the ready cache", freshReads.get() >= 2)
             assertEquals("Displaying the pill must never initiate a seek", 0, taps.get())
             assertTrue("Paused position stays at the requested 8 seconds", waitFor { positionMs() in 7_900f..8_100f })
             val bounds = Rect().also { checkNotNull(labeledPill()).getBoundsInScreen(it) }

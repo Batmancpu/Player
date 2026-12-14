@@ -1,3 +1,9 @@
+## 2026-12-14 — Keep authored sample offsets and late edition readiness correct
+
+G04's exact [ordinary 49386518506](https://github.com/Batmancpu/Player/actions/runs/49386518506) passed. Android [49387561862](https://github.com/Batmancpu/Player/actions/runs/49387561862) failed while constructing the owned native fixture, before playback: it assumed Android put the movie box at EOF. Mark old `moov` as equal-size `free` and append the expanded owned chapter box; no sample offsets move. Real player and authored chapter assertions are unchanged.
+
+Separately, indexing can bind a verified edition after Media3 first reports ready. Key the private opening lookup and its displayed interval on the verified edition as well as transport/runtime/foreground, to prevent a permanently missed cached result or display tied to a superseded revision. The same G03 Android journey now simulates readiness before edition binding in both orientations and requires the lookup to refresh; no decoder starts and no new permission. That altered test is still pending. No APK.
+
 ## 2026-12-14 — G03 Android accepted; G04 embedded chapter navigation
 
 Exact [ordinary 49384102231](https://github.com/Batmancpu/Player/actions/runs/49384102231) and [Android 15 focused 49384971336](https://github.com/Batmancpu/Player/actions/runs/49384971336) passed on `562e43b0e83c7109c3cafc6ee9df9da989b3d9f8`. The selected real player journey completed portrait and landscape with a paused 8 s start, no implicit seek, actual touch denied with a stale binding, accessible action to verified 22 s, no pill at/after the cutoff, and actual caption viewport/pill/timeline geometry. This journey injects only the ready scope/result and does not prove SAF discovery. Artifact 16806032300 digest `sha256:01e87e1f3c2b6a1bf55cc3644dfe7ea74c668a55eb18396fe3f6e029367f8d82` from Actions catalog; screenshots generated, not independently visually inspected or handset verified. Remove the spent G03 dispatch guard.
