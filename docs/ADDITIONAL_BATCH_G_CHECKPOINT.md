@@ -1,3 +1,7 @@
+## 2026-12-14 — Separate native hit-testing from accessibility
+
+[Focused Android 49379785579](https://github.com/Batmancpu/Player/actions/runs/49379785579) on `a313e7cad143adc7ffa2734b9446207c952b3e60` found the visible opening label and correct playhead, but the diagnostic did not show a click on the same node. No guessing in production. Verify the bounded labeled control rectangle with an actual touchscreen event and record the visible node/parent bounds, enabled state and action IDs. Independently require a scoped accessibility click on that control (or immediately associated, same-sized ancestor), not on the whole video window. Keep all no-implicit-seek, denied, verified, caption clearance and orientation gates. Do not publish.
+
 ## 2026-12-14 — Use the standard playback button underneath the Glass pill
 
 [Focused Android 49377017484](https://github.com/Batmancpu/Player/actions/runs/49377017484) on `cebff85500706d3fc5820ab4ca61ee125b50d7d2` confirmed the label appeared and timing was still correct, but the composed custom Box still exposed the label on a non-clickable View. Use Material3 TextButton for the actual hit region and accessibility semantics, with Glass on the enclosing non-interactive drawing layer. Keep the existing eligibility/revalidation/seek logic and unchanged Android test of actual actionable name, refused and valid taps, and both layout orientations. No changes to transport or release state.

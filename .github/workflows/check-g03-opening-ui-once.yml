@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cebff85500706d3fc5820ab4ca61ee125b50d7d2' && github.event.head_commit.message == 'Use the native Compose button for the opening action' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a313e7cad143adc7ffa2734b9446207c952b3e60' && github.event.head_commit.message == 'Separate opening hit-target and accessibility evidence' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

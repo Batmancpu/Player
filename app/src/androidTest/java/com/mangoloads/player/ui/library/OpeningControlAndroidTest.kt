@@ -84,8 +84,21 @@ class OpeningControlAndroidTest {
                 }
             }
             val label = app.getString(R.string.player_skip_intro)
-            fun pill() = node { it.isEnabled && it.isClickable && it.contentDescription?.toString() == label }
-            if (!waitFor { pill() != null }) {
+            fun labeledPill() = node { it.contentDescription?.toString() == label || it.text?.toString() == label }
+            fun accessibleAction() = labeledPill()?.let { labelNode ->
+                val labelBounds = Rect().also(labelNode::getBoundsInScreen)
+                var candidate: AccessibilityNodeInfo? = labelNode
+                repeat(3) {
+                    val current = candidate ?: return@let null
+                    val bounds = Rect().also(current::getBoundsInScreen)
+                    if (bounds.width() <= labelBounds.width() + 48 && bounds.height() <= labelBounds.height() + 48 &&
+                        current.isEnabled && current.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                    ) return@let current
+                    candidate = current.parent
+                }
+                null
+            }
+            if (!waitFor { labeledPill() != null }) {
                 capture("g03-opening-$suffix-missing")
                 fail("Opening pill absent ($suffix): runtime=${lastRuntime.get()}, reads=${freshReads.get()}, " +
                     "position=${positionMs()}, window=${syntheticWindowSummary()}")
@@ -93,7 +106,7 @@ class OpeningControlAndroidTest {
             assertTrue(freshReads.get() >= 1)
             assertEquals("Displaying the pill must never initiate a seek", 0, taps.get())
             assertTrue("Paused position stays at the requested 8 seconds", waitFor { positionMs() in 7_900f..8_100f })
-            val bounds = Rect().also { checkNotNull(pill()).getBoundsInScreen(it) }
+            val bounds = Rect().also { checkNotNull(labeledPill()).getBoundsInScreen(it) }
             val timeline = Rect().also { checkNotNull(timeline()).getBoundsInScreen(it) }
             assertTrue("Pill must sit above the actual timeline in $suffix", bounds.bottom <= timeline.top)
             val captionBottom = IntArray(1)
@@ -108,14 +121,50 @@ class OpeningControlAndroidTest {
                 captionBottom[0] <= bounds.top
             })
             capture("g03-opening-$suffix-before")
-            assertTrue(checkNotNull(pill()).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            assertTrue("Independent tap check runs before seeking", waitFor { taps.get() == 1 && pill() != null })
+            val semanticBefore = accessibleAction() != null
+            val beforeNodeChain = openingNodeChain(labeledPill())
+            tapOpeningAt(bounds)
+            assertTrue("A physical tap must invoke independent validation. UI: $beforeNodeChain",
+                waitFor { taps.get() == 1 && labeledPill() != null })
             assertTrue("A rejected edition check must not move the playhead", positionMs() in 7_900f..8_100f)
-            assertTrue(checkNotNull(pill()).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val action = accessibleAction()
+            val performed = action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            if (!performed) {
+                // Still collect real-tap evidence, but never pass ambiguous accessibility.
+                tapOpeningAt(Rect().also { checkNotNull(labeledPill()).getBoundsInScreen(it) })
+            }
             assertTrue("Explicit verified tap seeks to the exact end", waitFor { taps.get() == 2 && positionMs() in 21_950f..22_050f })
-            assertTrue("No second Skip Intro at or beyond the cutoff", waitFor { pill() == null })
+            assertTrue("No second Skip Intro at or beyond the cutoff", waitFor { labeledPill() == null })
+            assertTrue("Opening must also expose a labeled accessible action. UI: $beforeNodeChain",
+                semanticBefore && performed)
             capture("g03-opening-$suffix-after")
         } finally { instrument.runOnMainSync { activity.finish() } }
+    }
+
+    private fun tapOpeningAt(bounds: Rect) {
+        assertFalse("Opening control requires a real touch area", bounds.isEmpty)
+        val whenDown = SystemClock.uptimeMillis()
+        for (action in intArrayOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            val motion = android.view.MotionEvent.obtain(whenDown, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            try {
+                motion.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue("Inject owned player touch", automation.injectInputEvent(motion, true))
+            } finally { motion.recycle() }
+        }
+    }
+
+    private fun openingNodeChain(node: AccessibilityNodeInfo?): String {
+        var ancestor = node
+        return buildList {
+            repeat(4) {
+                val current = ancestor ?: return@repeat
+                val bounds = Rect().also(current::getBoundsInScreen)
+                add("${current.className} enabled=${current.isEnabled} clickable=${current.isClickable} " +
+                    "bounds=$bounds actions=${current.actionList.map { it.id }} children=${current.childCount}")
+                ancestor = current.parent
+            }
+        }.joinToString(" | ")
     }
 
     private fun timeline() = node {
