@@ -1,3 +1,7 @@
+## 2026-12-14 — Verify Batch F privately before production
+
+The exact Android Battery Saver test passed. Run the private optimized APK check and the entire Android/offline suite in order on one exact commit; neither publishes. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — F05 real Android Battery Saver coverage
 
 The focused F04 runner verified that the lower extension follows actual changing source pixels. Now verify real Saver restores the poster and permits motion on resume without changing saved appearance, with no release yet. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
