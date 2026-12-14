@@ -1,3 +1,9 @@
+## 2026-12-14 — Make the movie edition rebuild observable
+
+Catalogue focus CI 49259575203 at `2a6752b` finished 11 cases with one failure. Shard 0 artifact 16738236425 independently verified as SHA-256 `eecb11065e058152b315eb61c4f537c5dc14d441796b8b1d34abb7cdd458a025`. The episode ungrouping case passed. The movie case passed the first picker and save, but the screenshot captured on the supposed second launch still showed the existing Details page and new selected edition. The fixture's consecutive empty and populated setContent calls did not guarantee a separate rebuilt composition.
+
+Use a distinct Compose subtree key for each generation and assert Home is actually visible after each mount before opening Movies. Keep the earlier stable poster touch, edition radio, persistence, read-only media and exact resume checks. No product or release change. Fresh focused and integrated verification remain required.
+
 ## 2026-12-14 — Synchronize edition journeys with real window transitions
 
 Focused Android poster reset 49253538706 at `12052de` passed; exact archive 16734719773 and its opened green/purple and orange/blue Details frames confirm persistence and reset. Integrated CI 49256419964 passed shards 1–3 and isolated airplane-mode playback. Shard 0 failed two edition cases; verified archive 16736863521 (SHA-256 `21f7b04642e742ac6d3098e8ff7daaf6a3ff61b4fe7629ae381ec8c50d11901b`). In the episode journey the fixture required a non-null root during dismissal after Separate versions; the failure frame already shows the restored Details list and separate episode files. In the movie journey the early accessibility action did not establish Details; the failure frame shows the intact Movies catalogue and its sole poster. Both app journeys previously passed on the unchanged product code.

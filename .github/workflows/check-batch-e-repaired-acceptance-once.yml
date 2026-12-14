@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '12052de4adf7876b26c33615fab7094f60f4447e' && github.event.head_commit.message == 'Exercise edition choices across Android window changes' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2a6752bafbdac89fcf7cb39a13b47c1a383e5b4a' && github.event.head_commit.message == 'Verify remembered movie edition after a real UI rebuild' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:

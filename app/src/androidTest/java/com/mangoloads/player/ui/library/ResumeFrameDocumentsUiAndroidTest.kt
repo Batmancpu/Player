@@ -884,10 +884,16 @@ class ResumeFrameDocumentsUiAndroidTest {
             FolderUiState(folder = LocalFolder(treeText, "Owned movie copies"), busy = false),
             LibrarySessionState(tree = treeText, media = indexed, hasCompletedScan = true, committedScanRevision = 1L),
             restorePersistedFolder = false, enableCatalogueEnrichment = false)
-        fun composeCinema() {
+        fun composeCinema(generation: Int) {
             instrument.runOnMainSync {
                 androidx.core.view.WindowCompat.setDecorFitsSystemWindows(host.window, false)
-                host.setContent { PlayerTheme { Cinema(model) } }
+                // Two consecutive setContent calls can coalesce into one frame. A new
+                // keyed subtree disposes the previous navigation state deterministically.
+                host.setContent {
+                    androidx.compose.runtime.key(generation) {
+                        PlayerTheme { Cinema(model) }
+                    }
+                }
             }
         }
         val automation = instrument.uiAutomation
@@ -919,9 +925,8 @@ class ResumeFrameDocumentsUiAndroidTest {
             val moviePoster: (AccessibilityNodeInfo) -> Boolean = {
                 it.contentDescription?.toString() == "Sunset Fixture, 2024, Movie"
             }
-            tap(awaitStableTouchNode("Movies dock tab") {
-                all { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable && it.isEnabled }.firstOrNull()
-            })
+            find("fresh Home catalogue before using the Movies tab") { it.viewIdResourceName == "cinema-catalogue-HOME" }
+            click(find("Movies dock tab") { it.viewIdResourceName == "player-dock-tab-1" && it.isClickable })
             find("Movies catalogue after dock navigation") { it.viewIdResourceName == "cinema-catalogue-MOVIES" }
             val poster = awaitStableTouchNode("one confirmed movie poster inside Movies") {
                 all(moviePoster).singleOrNull()
@@ -950,7 +955,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             click(find("Versions", isVersions))
         }
         try {
-            composeCinema()
+            composeCinema(generation = 0)
             openVersions()
             find("two measured 320 × 180 video rasters") { candidate ->
                 candidate.contentDescription?.toString()?.endsWith("320 × 180") == true &&
@@ -969,8 +974,8 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             val saved = runBlocking { store.load(listOf(group)) }.getValue(group.identity)
             assertEquals(wanted, selectedEdition(treeText, group, saved))
-            instrument.runOnMainSync { host.setContent {} }
-            composeCinema()
+            find("Details restored after choosing the movie edition") { it.viewIdResourceName == "cinema-title-details" }
+            composeCinema(generation = 1)
             openVersions()
             val selected = app.getString(com.mangoloads.player.R.string.nav_item_selected)
             find("saved copy selected after rebuilding the UI") {
