@@ -1,0 +1,11 @@
+# Additional Batch G — episode intelligence checkpoint
+
+## 2026-12-14 — G01 exact-source qualification
+
+[Batch F v0.1.968](https://github.com/Batmancpu/Player/releases/tag/v0.1.968) was released and verified before beginning G. Follow the [approved G sequence](ADDITIONAL_PROGRAMME_C_I_SPEC.md#g--episode-intelligence).
+
+The [IntroDB segment endpoint](https://api.introdb.app/reference/get-segments/) supplies public IMDb/season/episode matches but does not accept duration/cut on lookup, so it cannot independently qualify an action. Its [open data terms](https://api.introdb.app/open-data/) require attribution and ODbL share-alike for a redistributed derivative database. The [SkipDB API](https://skipdb.tv/docs) reports duration-match quality and distinction between exact, shifted and agnostic intervals; duration match alone still does not identify a local cut, establish the absence of post-credits, or authorize a seek. [SkipDB’s data terms](https://skipdb.tv/license) distinguish a read-only display from data used to seed/augment a private database. Do not merge provider data into the local evidence store, redisplay private query details, republish the data, or use credentials/submissions for this slice.
+
+Add a local qualification contract and tests first. A provider response cannot contain the edition revision token. Independent interval proof must match the confirmed episode, exact private edition revision, real runtime, provider and interval. Shifted, low-confidence, wrong-season and invalid intervals are rejected. End credits require an explicit verified post-credits bound; no seek to the end or autoplay follows from this policy. Actions only propose a user-tapped, current-interval target. Do not share a local identifier, URI, filename, history or media bytes. This is a standalone pure policy foundation, not a deployed network client, cache, provider live verification, embedded chapter parser or visible skip control. Exact JVM/ordinary CI is pending.
+
+Next: connect only independently verified, exact scoped observations from a credited read-only provider or native local provenance. Keep online optional until exact edition evidence exists; prioritize verified embedded chapters/local data and actual deterministic tests rather than treating same duration as enough. No signing or publication for this internal change.
