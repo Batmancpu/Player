@@ -20,10 +20,13 @@ class OpeningAudioDecodeAndroidTest {
             instrument.context.assets.open("synthetic-video.mp4").use { source ->
                 clip.outputStream().use(source::copyTo)
             }
+            var diagnostic = "no reason"
             val found = runBlocking { withContext(Dispatchers.IO) {
-                withOwnedExtractor(clip) { extractor -> decodeOpeningMarks(extractor, 30_000L) { true } }
+                withOwnedExtractor(clip) { extractor ->
+                    decodeOpeningMarks(extractor, 30_000L, diagnostic = { diagnostic = it }) { true }
+                }
             } }
-            assertNotNull("Own-fixture AAC must decode to real local spectral marks", found)
+            assertNotNull("Own-fixture AAC must decode to real local spectral marks: $diagnostic", found)
             val marks = checkNotNull(found)
             assertTrue("The grid has at most 60 half-second marks for a 30-second source", marks.size in 26..60)
             assertTrue("The expected tone yields at least 24 usable local marks", marks.count { it != null } >= 24)

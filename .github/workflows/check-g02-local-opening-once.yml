@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '38d33faab14782bf78f27c2d384afc7d0128b9eb' && github.event.head_commit.message == 'Verify local opening audio on the hosted Android device' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8d1be01651c85a531f11c480e22961e7d6945735' && github.event.head_commit.message == 'Report why the owned local AAC fixture was rejected' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

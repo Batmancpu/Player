@@ -1,3 +1,7 @@
+## 2026-12-14 — Diagnose the owned Audio Analysis Android fixture
+
+The synthetic AAC fixture returned no marks. Keep the production path inactive and all decode limits unchanged; surface only the exact synthetic rejection reason to the test. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Run the real owned audio decoder fixture
 
 Ordinary CI passed. Focus the existing Android runner on one owned synthetic AAC source and negative duration/idle conditions. No APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

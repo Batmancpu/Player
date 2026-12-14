@@ -47,7 +47,7 @@ internal suspend fun readVerifiedEpisodeOpening(
         val extractor = MediaExtractor()
         val marks = try {
             extractor.setDataSource(context, uri, null)
-            decodeOpeningMarks(extractor, key.durationMs, ::allowed)
+            decodeOpeningMarks(extractor, key.durationMs, allowed = ::allowed)
         } finally { extractor.release() }
         if (marks == null || !allowed() || !access.isReadableSelection(tree) ||
             source.resolveOpeningEpisode(file) != uri
@@ -64,23 +64,29 @@ internal suspend fun readVerifiedEpisodeOpening(
 internal fun decodeOpeningMarks(
     extractor: MediaExtractor,
     durationMs: Long,
+    diagnostic: ((String) -> Unit)? = null,
     allowed: () -> Boolean,
 ): List<Long?>? {
-    if (!allowed() || durationMs !in 15_000L..(8L * 60 * 60 * 1000) ||
-        extractor.trackCount !in 2..32
-    ) return null
+    fun reject(reason: String): List<Long?>? {
+        diagnostic?.invoke(reason)
+        return null
+    }
+    if (!allowed()) return reject("permit withdrawn")
+    if (durationMs !in 15_000L..(8L * 60 * 60 * 1000) || extractor.trackCount !in 2..32)
+        return reject("out-of-bounds duration or track count: durationMs=$durationMs tracks=${extractor.trackCount}")
     val tracks = (0 until extractor.trackCount).map { it to extractor.getTrackFormat(it) }
     val videos = tracks.filter { (_, format) -> format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
-    val video = videos.singleOrNull()?.second ?: return null
-    if (!video.containsKey(MediaFormat.KEY_DURATION)) return null
+    val video = videos.singleOrNull()?.second ?: return reject("video tracks=${videos.size}")
+    if (!video.containsKey(MediaFormat.KEY_DURATION)) return reject("no video duration")
     val runtimeMs = video.getLong(MediaFormat.KEY_DURATION) / 1_000L
     // Independent duration check is a consistency check, never how the edition is proven.
-    if (runtimeMs <= 0 || abs(runtimeMs - durationMs) > 500) return null
+    if (runtimeMs <= 0 || abs(runtimeMs - durationMs) > 500)
+        return reject("video duration mismatch: actual=$runtimeMs expected=$durationMs")
     val (track, inputFormat) = tracks.singleOrNull { (_, format) ->
         format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-    } ?: return null
-    val mime = inputFormat.getString(MediaFormat.KEY_MIME) ?: return null
-    if (mime == "audio/raw" || !allowed()) return null
+    } ?: return reject("no unique audio track")
+    val mime = inputFormat.getString(MediaFormat.KEY_MIME) ?: return reject("no audio format")
+    if (mime == "audio/raw" || !allowed()) return reject("raw input or permit withdrawn")
     extractor.selectTrack(track)
     val codec = MediaCodec.createDecoderByType(mime)
     try {
@@ -96,19 +102,19 @@ internal fun decodeOpeningMarks(
         var phase = 0
         var marks: OpeningAudioMarks? = null
         while (!outputDone && SystemClock.elapsedRealtime() < deadline) {
-            if (!allowed()) return null
+            if (!allowed()) return reject("permit withdrawn during decode")
             if (!inputDone) {
                 val index = codec.dequeueInputBuffer(4_000L)
                 if (index >= 0) {
                     val pts = extractor.sampleTime
-                    val input = codec.getInputBuffer(index) ?: return null
+                    val input = codec.getInputBuffer(index) ?: return reject("no input buffer")
                     input.clear()
                     val count = if (pts >= 0 && pts < stopAtUs) extractor.readSampleData(input, 0) else -1
                     if (count < 0) {
                         codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         inputDone = true
                     } else {
-                        if (count > input.capacity()) return null
+                        if (count > input.capacity()) return reject("input size does not fit")
                         codec.queueInputBuffer(index, 0, count, pts, 0)
                         extractor.advance()
                     }
@@ -125,7 +131,7 @@ internal fun decodeOpeningMarks(
                 if (changedRate !in 8_000..96_000 || changedChannels !in 1..8 ||
                     encoding != AudioFormat.ENCODING_PCM_16BIT ||
                     (rate > 0 && (changedRate != rate || changedChannels != channels))
-                ) return null
+                ) return reject("unsupported PCM output: rate=$changedRate channels=$changedChannels encoding=$encoding")
                 rate = changedRate
                 channels = changedChannels
                 if (marks == null) marks = OpeningAudioMarks(rate)
@@ -133,12 +139,12 @@ internal fun decodeOpeningMarks(
                 try {
                     outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     if (info.size == 0 || info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) continue
-                    val builder = marks ?: return null
-                    val pcm = codec.getOutputBuffer(index)?.order(ByteOrder.nativeOrder()) ?: return null
+                    val builder = marks ?: return reject("output arrived before format")
+                    val pcm = codec.getOutputBuffer(index)?.order(ByteOrder.nativeOrder()) ?: return reject("no output bytes")
                     val unit = channels * Short.SIZE_BYTES
                     if (info.offset < 0 || info.size < 0 || info.size > 512 * 1024 ||
                         info.offset.toLong() + info.size > pcm.limit() || info.size % unit != 0
-                    ) return null
+                    ) return reject("invalid PCM buffer span: offset=${info.offset} size=${info.size} limit=${pcm.limit()} unit=$unit")
                     val frameCount = info.size / unit
                     var frame = (builder.stride - phase) % builder.stride
                     while (frame < frameCount) {
@@ -154,7 +160,11 @@ internal fun decodeOpeningMarks(
                 } finally { codec.releaseOutputBuffer(index, false) }
             }
         }
-        if (!allowed()) return null
-        return marks?.finish()?.takeIf { result -> result.size >= 26 && result.count { it != null } >= 24 }
+        if (!allowed()) return reject("permit withdrawn after decode")
+        val result = marks?.finish() ?: return reject("no PCM output; inputDone=$inputDone outputDone=$outputDone")
+        val good = result.count { it != null }
+        if (result.size < 26 || good < 24)
+            return reject("insufficient marks: bins=${result.size} good=$good inputDone=$inputDone outputDone=$outputDone")
+        return result
     } finally { codec.release() }
 }

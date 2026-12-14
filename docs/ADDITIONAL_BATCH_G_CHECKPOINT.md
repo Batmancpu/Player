@@ -1,3 +1,9 @@
+## 2026-12-14 — Diagnose the exact owned AAC runtime rejection
+
+[Ordinary CI 49349652371](https://github.com/Batmancpu/Player/actions/runs/49349652371) passed on `8d1be01651c85a531f11c480e22961e7d6945735`. [Focused Android 15 49350750766](https://github.com/Batmancpu/Player/actions/runs/49350750766), job 151871637576, got no qualified marks from the owned AAC clip. The original public test message did not say which early exit occurred. Artifact 16789752057 digest `f153f9011ecf3e448af9adebeeaa2ecfc56ff16d1e535cb5ccb16675323dce6b` is reported in CI/catalog; no independent archive read.
+
+Provide an explicit numeric/reason callback only to the owned test invocation to localize whether Android rejected runtime, track suitability, PCM layout or signal count. Production gives no diagnostic sink and logs no source data. Keep exactly the same decode validity and budgets; no cache or scheduling pushed until native evidence. No APK.
+
 ## 2026-12-14 — Verify the owned audio reader on Android
 
 [Ordinary CI 49348671834](https://github.com/Batmancpu/Player/actions/runs/49348671834) passed on `38d33faab14782bf78f27c2d384afc7d0128b9eb`. Run the existing Android 15 CI on the single owned AAC fixture to check hardware-independent timestamp and real PCM behavior with no signing, publication, autoplay, analysis scheduling or production source change. The short-lived exact guard dispatches only this case after ordinary CI at the pinned SHA; remove it after verification. Further scheduling/cache work stays off main until the reader is proven.
