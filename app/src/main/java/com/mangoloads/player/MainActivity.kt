@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
                         onCheckpoint = { position, play, duration -> libraryModel.checkpoint(target, position, play, duration) },
                         onWatchRendererSignal = { libraryModel.observeLocalWatch(target.sessionId, it) },
                         loadGeneratedCaptions = { libraryModel.generatedCaptionOptions(target) },
+                        loadCachedOpening = { duration, verify -> libraryModel.cachedPlayerOpening(target, duration, verify) },
                         onClose = closePlayback,
                         onPlayAdjacentEpisode = { documentId ->
                             playbackArtwork = null

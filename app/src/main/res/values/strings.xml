@@ -332,5 +332,6 @@
     <string name="subdl_key_title">Personal SubDL API key</string>
     <string name="subdl_cancel">Cancel</string>
     <string name="subdl_save">Save key</string>
+    <string name="player_skip_intro">Skip Intro</string>
 </resources>
 

@@ -104,6 +104,7 @@ import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
 import com.mangoloads.player.ui.glass.GlassAdjustment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.mangoloads.player.ui.library.RecurringEpisodeIntro
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -150,6 +151,7 @@ internal fun LocalPlayerScreen(
     scanDiagnostics: ScanDiagnostics? = null,
     onWatchRendererSignal: (WatchRendererSignal) -> Unit = {},
     loadGeneratedCaptions: suspend () -> List<LocalPlaybackSubtitle> = { emptyList() },
+    loadCachedOpening: suspend (Long, Boolean) -> RecurringEpisodeIntro? = { _, _ -> null },
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -953,6 +955,46 @@ internal fun LocalPlayerScreen(
         if (!bottomChromeVisible && !reduceMotion) delay(BOTTOM_CHROME_EXIT_MS.toLong())
         retainingBottomChrome = bottomChromeVisible
     }
+    val openingRuntime = transportState.durationMs
+    val openingLoader by rememberUpdatedState(loadCachedOpening)
+    var openingInterval by remember(transport, openingRuntime) { mutableStateOf<RecurringEpisodeIntro?>(null) }
+    var openingForeground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { source, _ ->
+            openingForeground = source.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(transport, openingRuntime, openingForeground) {
+        openingInterval = if (openingRuntime != null && openingForeground) openingLoader(openingRuntime, false) else null
+    }
+    val openingAllowed = openingForeground && firstFrame && entryComplete && !locked && !playerMenuExpanded &&
+        !showSideReading && !isScrubbing && !error && playbackState == Player.STATE_READY &&
+        transportState.capabilities.seek && transportState.capabilities.customControls && configuration.screenHeightDp >= 240
+    val currentOpeningAllowed by rememberUpdatedState(openingAllowed)
+    val currentOpeningInterval by rememberUpdatedState(openingInterval)
+    var insideOpening by remember(transport, openingInterval) { mutableStateOf(false) }
+    LaunchedEffect(transport, openingInterval, openingAllowed) {
+        val interval = openingInterval
+        if (interval != null && openingAllowed) {
+            while (true) {
+                val fresh = transport.snapshot() ?: break
+                insideOpening = fresh.capabilities.seek && fresh.durationMs == interval.key.durationMs &&
+                    interval.targetFor(interval.key, fresh.positionMs) != null
+                delay(if (fresh.positionMs in (interval.startMs - 1_000L)..(interval.endMs + 1_000L)) 250 else 1_000)
+            }
+        }
+        insideOpening = false
+    }
+    val openingVisible = openingAllowed && insideOpening
+    var openingHeight by remember(transport) { mutableIntStateOf(0) }
+    var openingExitClearance by remember(transport) { mutableStateOf(false) }
+    var checkingOpening by remember(transport) { mutableStateOf(false) }
+    LaunchedEffect(openingVisible, reduceMotion) {
+        if (!openingVisible && !reduceMotion) delay(130)
+        openingExitClearance = openingVisible
+    }
     val captionCenterClearancePx = with(LocalDensity.current) {
         val safe = WindowInsets.safeDrawing
         // The play button is centered in the full player; the captions use its inset viewport.
@@ -965,7 +1007,9 @@ internal fun LocalPlayerScreen(
             bottomChromeVisible || (retainingBottomChrome && !reduceMotion) ->
                 bottomChromeHeightPx.takeIf { it > 0 } ?: 60.dp.roundToPx()
             else -> 0
-        }.let { if (it == 0) 0 else it + 8.dp.roundToPx() }
+        }.let { if (it == 0) 0 else it + 8.dp.roundToPx() } +
+            (if (openingVisible || openingExitClearance) (openingHeight.takeIf { it > 0 } ?: 48.dp.roundToPx()) +
+                16.dp.roundToPx() else 0)
     }
     CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides Color.White,
@@ -999,7 +1043,7 @@ internal fun LocalPlayerScreen(
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
                             surface.updateVideo(
-                                videoSize, resizeMode, (playerChromeVisible || locked || showSideReading) && !error,
+                                videoSize, resizeMode, (playerChromeVisible || locked || showSideReading || openingVisible) && !error,
                                 blur = (4f + 10f * appearance.blurScale) * appearance[GlassAdjustment.BLUR] *
                                     context.resources.displayMetrics.density,
                                 saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],
@@ -1238,6 +1282,46 @@ internal fun LocalPlayerScreen(
                             },
                             material = { videoControlGlass(controlPatches, RoundedCornerShape(50)) },
                         )
+                    }
+                }
+                val openingBottom = with(LocalDensity.current) {
+                    if (bottomChromeVisible || retainingBottomChrome) {
+                        (bottomChromeHeightPx.takeIf { it > 0 } ?: 60.dp.roundToPx()).toDp() + 8.dp
+                    } else 14.dp
+                }
+                AnimatedVisibility(
+                    visible = openingVisible,
+                    modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(end = 14.dp, bottom = openingBottom),
+                    enter = fadeIn(tween(if (reduceMotion) 0 else 150)),
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 130)),
+                ) {
+                    Box(
+                        Modifier.onSizeChanged { openingHeight = it.height }.heightIn(min = 48.dp).glassJelly()
+                            .videoControlGlass(controlPatches, RoundedCornerShape(50))
+                            .clickable(enabled = openingVisible && !checkingOpening, role = androidx.compose.ui.semantics.Role.Button) {
+                                val offered = openingInterval ?: return@clickable
+                                checkingOpening = true
+                                scope.launch {
+                                    try {
+                                        val verified = openingLoader(offered.key.durationMs, true)
+                                        val fresh = transport.snapshot()
+                                        if (verified == offered && currentOpeningInterval == offered && currentOpeningAllowed &&
+                                            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                                            fresh != null && fresh.capabilities.seek && fresh.durationMs == offered.key.durationMs
+                                        ) {
+                                            val seek = offered.targetFor(offered.key, fresh.positionMs)
+                                            if (seek != null && transport.seekTo(seek)) {
+                                                insideOpening = false
+                                                chromeInteractionEpoch++
+                                            }
+                                        }
+                                    } finally { checkingOpening = false }
+                                }
+                            }.padding(horizontal = 17.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.player_skip_intro), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 gestureLabel?.takeUnless { locked || showSideReading }?.let { label ->

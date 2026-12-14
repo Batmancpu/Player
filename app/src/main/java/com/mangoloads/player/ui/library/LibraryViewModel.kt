@@ -416,6 +416,40 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
     }
 
+    /** A read-only view of the already-qualified opening. Never probes media or starts detection. */
+    suspend fun cachedPlayerOpening(
+        target: LocalPlaybackTarget, durationMs: Long, verifyAtTap: Boolean = false,
+    ): RecurringEpisodeIntro? {
+        if (!ownsCaptionPlayback(target) || durationMs <= 0) return null
+        val expectedEdition = target.preferenceEdition ?: return null
+        val library = session.state.value
+        val index = catalogue.value
+        fun current() = ownsCaptionPlayback(target) && library === session.state.value && index === catalogue.value
+        return try {
+            val media = withContext(Dispatchers.Default) {
+                library.media.singleOrNull { it.documentId == target.documentId && it.kind == LocalMediaKind.VIDEO }
+            } ?: return null
+            val app = getApplication<Application>()
+            val bound = if (verifyAtTap) currentCaptionBinding(target)?.key else
+                VerifiedCaptionScope.indexedCandidate(app, target.tree, media, index, library)
+            if (bound == null || bound.edition != expectedEdition || !current()) return null
+            val id = bound.identity
+            val season = id.season ?: return null
+            val episode = id.episode ?: return null
+            if (!id.isSeries) return null
+            val key = LocalEpisodeFingerprintKey(
+                localOpeningSeriesBinding(target.tree, id.groupKey, season),
+                season, episode, expectedEdition.cacheBindingToken(), durationMs,
+            )
+            if (!key.valid) return null
+            LocalOpeningIntervalStore(app, target.tree).load(key).takeIf { current() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Re-reads ready exact local options for an explicit selection; never fetches from the provider. */
     suspend fun generatedCaptionOptions(target: LocalPlaybackTarget): List<LocalPlaybackSubtitle> {
         val expected = currentCaptionBinding(target) ?: return emptyList()

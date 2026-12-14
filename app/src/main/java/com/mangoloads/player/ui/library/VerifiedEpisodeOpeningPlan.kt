@@ -50,9 +50,7 @@ internal suspend fun verifiedEpisodeOpeningPlan(
         if (!id.isSeries || season == 0) return null
         val runtime = readLocalTrackFacts(context, tree, media, emptyList()).videoDurationMs ?: return null
         if (!stillCurrent()) return null
-        val series = MessageDigest.getInstance("SHA-256").digest(
-            "local-opening-series-v1\u0000$tree\u0000${id.groupKey}\u0000$season".toByteArray(Charsets.UTF_8)
-        ).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val series = localOpeningSeriesBinding(tree, id.groupKey, season)
         val key = LocalEpisodeFingerprintKey(series, season, episode, verified.edition.cacheBindingToken(), runtime)
         return if (key.valid) id to ScopedOpeningEpisode(media, key) else null
     }
@@ -75,3 +73,8 @@ internal suspend fun verifiedEpisodeOpeningPlan(
     if (!stillCurrent() || peers.size != 2) return@withContext null
     VerifiedEpisodeOpeningPlan(selected, peers)
 }
+
+internal fun localOpeningSeriesBinding(tree: String, groupKey: String, season: Int): String =
+    MessageDigest.getInstance("SHA-256").digest(
+        "local-opening-series-v1\u0000$tree\u0000$groupKey\u0000$season".toByteArray(Charsets.UTF_8)
+    ).joinToString("") { "%02x".format(it.toInt() and 255) }
