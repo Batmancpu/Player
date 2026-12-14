@@ -1,3 +1,9 @@
+## 2026-12-14 — Verify the automatic poster reset against the active sheet
+
+Focused Android CI 49247497538 at `4d0d15c` passed 11 cases, including both edition journeys, with opened verification screenshots. Integrated CI 49250423836 passed its exact airplane-mode playback case but shard 2 failed 1/63 cases. Its verified archive 16734850901 (SHA-256 `1f882e054279cdb135edda5b361c928f1b366a563122c83f6c9c61d86c4c6ab3`) showed that the selected green/purple poster rendered after rebuild. After the fixture's early accessibility click, the chooser was still visibly open with Poster 2 selected and the automatic-poster footer present. This does not prove the reset had run.
+
+Test a real touch on the enabled footer after its bounds settle, then require dismissal back to Details, stored override removal and the original orange/blue poster pixels. Keep all prior poster and edition assertions; no product, permissions or signing changes. Recheck the focused and full gates before requesting any release.
+
 ## 2026-12-14 — Refine edition journey interactions before release
 
 Integrated Android CI 49244523915 at `4c9f6af` passed the previously failing Movies return and exact merged-manifest assertions, and its independently checked isolated airplane-mode playback case passed. Shard 0 completed 75 cases with two failures in the episode and movie edition journeys (artifact 16731171946, SHA-256 `ccdad9c54cf3f64c488ca5332d5d7c1a9c281ef2749c11a459e1dac49f1a83b8`). Opened captures showed the episode selection picture taken before the modal appeared, and the eventual modal still at zero checked selections. The movie control worked initially; after rebuilding the screen, the full accessibility page scroll jumped below its short Versions row. The same archive’s settled caption picture showed “Owned dialogue B” rendered above the controls without overlap.

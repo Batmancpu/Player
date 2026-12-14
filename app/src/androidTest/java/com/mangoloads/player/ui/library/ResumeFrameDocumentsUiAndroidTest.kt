@@ -1254,12 +1254,31 @@ class ResumeFrameDocumentsUiAndroidTest {
         val home = assertHeroShowsOwnedPortrait("Title details", "e03-local-poster-rebuilt-home", alternateColors = true)
         tap(home)
         assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-rebuilt-details", alternateColors = true)
-        openChoices()
-        click("Use automatic poster")
-        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-automatic")
         val prefs = app.getSharedPreferences("manual_posters_" + LocalVideoArtworkCache.treeCachePrefix(tree),
             android.content.Context.MODE_PRIVATE)
+        assertTrue("The explicit override is on disk before clearing it", prefs.contains(title.key))
+        openChoices()
+        fun automaticAction() = await("enabled automatic poster action") { node ->
+            node.text?.toString() == "Use automatic poster" && generateSequence(node) { it.parent }.take(4).any {
+                it.isEnabled && it.isClickable
+            }
+        }
+        var previous = Rect()
+        var stableReads = 0
+        val settleDeadline = SystemClock.uptimeMillis() + 5_000L
+        while (stableReads < 3 && SystemClock.uptimeMillis() < settleDeadline) {
+            val bounds = Rect().also(automaticAction()::getBoundsInScreen)
+            stableReads = if (!bounds.isEmpty && bounds == previous) stableReads + 1 else 0
+            previous = bounds
+            if (stableReads < 3) SystemClock.sleep(100L)
+        }
+        assertEquals("The sheet must settle before touching its footer", 3, stableReads)
+        tap(automaticAction())
+        await("Details restored after clearing the poster override") {
+            it.contentDescription?.toString() == "Title artwork for Sunset Fixture"
+        }
         assertFalse("Automatic poster action clears only the stored override", prefs.contains(title.key))
+        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-automatic")
     }
 
     private fun assertActualManualReset(tree: String, prefs: android.content.SharedPreferences, title: LocalTitle) {
