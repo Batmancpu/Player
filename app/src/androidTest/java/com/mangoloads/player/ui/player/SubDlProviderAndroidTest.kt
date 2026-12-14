@@ -109,7 +109,7 @@ class SubDlProviderAndroidTest {
     private fun envelope(id: WatchPublicIdentity, rows: String): String =
         """{"status":true,"results":[{"imdb_id":"${id.imdbId}","type":"${if (id.isSeries) "tv" else "movie"}"}],"subtitles":[$rows]}"""
 
-    private class FakeConnection(uri: URI, private val code: Int, private val body: ByteArray, private val retry: String? = null) :
+    internal class FakeConnection(uri: URI, private val code: Int, private val body: ByteArray, private val retry: String? = null) :
         HttpsURLConnection(uri.toURL()) {
         var closed = false
         var inputClosed = false

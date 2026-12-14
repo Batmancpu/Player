@@ -27,7 +27,7 @@ internal class SubtitleQueueWorker(
     suspend fun run(
         key: SubtitleQueueKey,
         canRun: suspend () -> Boolean,
-        acquire: suspend () -> SubtitleAcquisitionResult,
+        acquire: suspend (SubtitleProviderLease) -> SubtitleAcquisitionResult,
         publish: suspend (List<ValidatedSubtitleDownload>, suspend () -> Boolean) -> Boolean,
     ): SubtitleQueueRunResult {
         if (!lane.tryLock()) return SubtitleQueueRunResult.BUSY
@@ -50,7 +50,11 @@ internal class SubtitleQueueWorker(
             }
 
             if (!isEligible()) return SubtitleQueueRunResult.STALE_SCOPE
-            val outcome = try { acquire() } catch (_: IOException) { SubtitleAcquisitionResult.Deferred }
+            val outcome = try {
+                acquire(SubtitleProviderLease(disk, claim, now, ::isEligible))
+            } catch (_: IOException) {
+                SubtitleAcquisitionResult.Deferred
+            }
             if (!isEligible()) return SubtitleQueueRunResult.STALE_SCOPE
             val result = when (outcome) {
                 is SubtitleAcquisitionResult.Ready -> {

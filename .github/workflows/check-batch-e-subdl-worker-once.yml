@@ -1,14 +1,14 @@
-name: One-time Batch E SubDL quota persistence verification
+name: One-time Batch E SubDL exact worker integration
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subdl-quota-once.yml']
+    paths: ['.github/workflows/check-batch-e-subdl-worker-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '12d953a8e77f621bf8bee034bf75f9d631b831ae' && github.event.head_commit.message == 'Persist SubDL request reservations and provider cooldowns' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '495f43611becdb7bb5d1d557c3d7e94077594b93' && github.event.head_commit.message == 'Connect English subtitle transfers to the durable exact worker' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify durable provider budget and leases
+      - name: Verify provider lease, private cache and owned HTTPS stub
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubtitleLedgerDiskAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntimeTest'

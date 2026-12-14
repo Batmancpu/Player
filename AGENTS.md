@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Android verified durable quota and exact lease recovery. Connect the English adapter to owned-claim acquisition; no runtime opt-in, live provider, permission or APK.
+
 - 2026-12-14: Android verified retained English caption refill, exact edition isolation and stale-marker behavior. Add durable SubDL quota and cooldown migration; no permission, live request or APK.
 
 - 2026-12-14: Android verified scoped English search/archive fixtures. Add exact-edition English demand and retained-cache refill. No live provider, permission or APK.

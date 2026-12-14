@@ -2,8 +2,11 @@ package com.mangoloads.player.ui.player
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.library.WatchPublicIdentity
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -61,7 +64,9 @@ class AndroidSubtitleQueueRuntimeTest {
             root.deleteRecursively()
             generated.deleteRecursively()
         }
-    }    @Test fun finalScopeGuardRefusesNewReadyMarkerAndPreservesPreviousTrack() = runBlocking {
+    }
+
+    @Test fun finalScopeGuardRefusesNewReadyMarkerAndPreservesPreviousTrack() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val nonce = UUID.randomUUID().toString()
         val key = SubtitleQueueKey(WatchEditionIdentity.fromVerifiedDocument("owned-marker-tree", nonce, 100, 200)!!,
@@ -79,6 +84,62 @@ class AndroidSubtitleQueueRuntimeTest {
             assertTrue(rejected.isEmpty())
             assertEquals(previous, GeneratedCaptionMediaStore.tracks(app, key))
         } finally {
+            generated.deleteRecursively()
+        }
+    }
+
+
+    @Test fun optInFixtureReservesBeforeTransportAndNeverFetchesAFullExactEdition() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val nonce = UUID.randomUUID().toString()
+        val key = SubtitleQueueKey(WatchEditionIdentity.fromVerifiedDocument("owned-subdl-tree", nonce, 100, 200)!!,
+            WatchPublicIdentity.fromMatch("tt0000001", false)!!)
+        val root = File(app.cacheDir, "owned-subdl-runtime-$nonce")
+        assertTrue(root.mkdir())
+        val generated = File(app.filesDir, "generated-subtitles-v1/${SubtitleLedgerToken.derive(key).binding}")
+        try {
+            val file = SubtitleLedgerDisk(root)
+            val disk = object : SubtitleQueueStateAccess {
+                override suspend fun <T> transact(nowMs: Long, change: (SubtitleDurableLedger) -> Pair<SubtitleDurableLedger, T>): T =
+                    file.transact(nowMs, change)
+            }
+            val runtime = AndroidSubtitleQueueRuntime(app, disk) { 100 }
+            val keyFixture = checkNotNull(SubDlKey.parse("owned-android-test-token"))
+            val response = """{"status":true,"results":[{"imdb_id":"tt0000001","type":"movie"}],"subtitles":[{"n_id":"owned","language":"en"}]}"""
+            val fixture = ByteArrayOutputStream().also { bytes ->
+                ZipOutputStream(bytes).use {
+                    it.putNextEntry(ZipEntry("owned.srt"))
+                    it.write("1\n00:00:00,000 --> 00:00:01,000\nOwned SubDL fixture.\n".encodeToByteArray())
+                    it.closeEntry()
+                }
+            }.toByteArray()
+            val calls = ArrayList<String>()
+            val provider = SubDlProvider { uri ->
+                calls += uri.path
+                val state = runBlocking { file.transact(100) { it to it } }
+                val isSearch = uri.path.endsWith("/search")
+                assertEquals(listOf(100L), if (isSearch) state.subDlQuota.searches else state.subDlQuota.downloads)
+                SubDlProviderAndroidTest.FakeConnection(uri, 200, if (isSearch) response.encodeToByteArray() else fixture)
+            }
+            suspend fun run(allowed: Boolean) = runtime.processSubDl(
+                key, { key }, { allowed }, keyFixture, provider,
+                runtimeMs = null, frameRate = null, hasUsableLocalEnglish = true, knownLocalDigests = emptyList(),
+                markCredentialsRejected = { error("Owned stub must not reject its synthetic key") },
+            )
+            assertTrue(runtime.enqueueVerified(key, { true }, { key }))
+            assertEquals(SubtitleQueueRunResult.NOT_READY, run(false))
+            assertTrue(calls.isEmpty())
+            assertEquals(SubDlRequestQuota(), file.transact(100) { it to it }.subDlQuota)
+            assertEquals(SubtitleQueueRunResult.READY, run(true))
+            assertEquals(listOf("/api/v2/subtitles/search", "/api/v2/subtitles/owned/download"), calls)
+            val first = GeneratedCaptionMediaStore.tracks(app, key)
+            assertEquals(1, first.size)
+            assertTrue(runtime.enqueueVerified(key, { true }, { key }))
+            assertEquals(SubtitleQueueRunResult.READY, run(true))
+            assertEquals(first, GeneratedCaptionMediaStore.tracks(app, key))
+            assertEquals(2, calls.size)
+        } finally {
+            root.deleteRecursively()
             generated.deleteRecursively()
         }
     }

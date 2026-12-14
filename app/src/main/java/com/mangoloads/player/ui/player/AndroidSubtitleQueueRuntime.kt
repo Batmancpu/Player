@@ -47,6 +47,34 @@ internal class AndroidSubtitleQueueRuntime(
         }
     }
 
+    /** Call only after explicit consent and with a current vault/key generation and approved network. */
+    suspend fun processSubDl(
+        key: SubtitleQueueKey,
+        currentScope: suspend () -> SubtitleQueueKey?,
+        authorizedAndOnline: suspend () -> Boolean,
+        credential: SubDlKey,
+        provider: SubDlProvider,
+        runtimeMs: Long?,
+        frameRate: Double?,
+        hasUsableLocalEnglish: Boolean,
+        knownLocalDigests: List<String>,
+        markCredentialsRejected: suspend () -> Unit,
+    ): SubtitleQueueRunResult {
+        val search = EnglishSubtitleSearch.forExactMatch(key.identity) ?: return SubtitleQueueRunResult.NOT_READY
+        return worker.run(key, { authorizedAndOnline() && currentScope() == key }, { access ->
+            val existing = GeneratedCaptionMediaStore.tracks(application, key)
+            val demand = EnglishCaptionDemand.forEdition(hasUsableLocalEnglish, existing.map { it.contentDigest }, knownLocalDigests)
+            acquireSubDlCaptions(
+                search, runtimeMs, demand, access,
+                lookup = { provider.search(search, credential, frameRate) },
+                download = { provider.download(it, credential) },
+                markCredentialsRejected = markCredentialsRejected,
+            )
+        }) { captions, stillEligible ->
+            GeneratedCaptionMediaStore.save(application, key, captions, retainReady = true, mayPublish = stillEligible).isNotEmpty()
+        }
+    }
+
     suspend fun cancel(key: SubtitleQueueKey) = worker.cancel(key)
 }
 
