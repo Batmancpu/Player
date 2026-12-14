@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3d91a34c9ea62089639ecd458276b0131d3e96e0' && github.event.head_commit.message == 'Run private optimized and full Android acceptance for batch G' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3d192290bef5ff26c14c6506ff8fc51eb342a9ce' && github.event.head_commit.message == 'Wait for the actual embedded chapter menu to settle in Android' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:

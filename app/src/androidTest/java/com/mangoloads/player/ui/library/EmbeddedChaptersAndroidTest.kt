@@ -59,7 +59,13 @@ class EmbeddedChaptersAndroidTest {
                 return
             }
             assertTrue("Actual embedded metadata creates a Chapters entry", waitFor { click(chapters) })
-            assertNotNull("The real first chapter is listed", labeled("Owned opening"))
+            // Accessibility clicks dispatch asynchronously; the menu heading and rows
+            // must be observed in the new composition, not in the departing More page.
+            assertTrue("The actual Chapters submenu must open", waitFor { labeled(chapters) != null &&
+                find { it.text?.toString() == chapters && !it.isClickable } != null })
+            if (!waitFor { labeled("Owned opening") != null }) {
+                fail("The authored first chapter is absent from the settled menu: " + labelsInOwnedWindow())
+            }
             assertTrue("Tap the embedded 11 s chapter", waitFor { click("Owned second chapter") })
             assertTrue("The real transport seeks to the embedded absolute position", waitFor { position() in 10_950f..11_050f })
         } finally { instrument.runOnMainSync { activity.finish() } }
@@ -94,6 +100,23 @@ class EmbeddedChaptersAndroidTest {
             for (i in 0 until next.childCount) next.getChild(i)?.let(nodes::add)
         }
         return null
+    }
+
+    private fun labelsInOwnedWindow(): String {
+        val root = instrument.uiAutomation.rootInActiveWindow ?: return "no window"
+        if (root.packageName?.toString() != app.packageName) return "different window"
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(root)
+        val labels = mutableListOf<String>()
+        repeat(80) {
+            val node = stack.removeFirstOrNull() ?: return labels.joinToString(" | ")
+            if (node.isVisibleToUser) {
+                val text = (node.text ?: node.contentDescription)?.toString()?.take(80)
+                if (!text.isNullOrBlank()) labels += text
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(stack::add)
+        }
+        return labels.joinToString(" | ")
     }
 
     private fun waitFor(met: () -> Boolean): Boolean {
