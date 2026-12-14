@@ -1,3 +1,7 @@
+## 2026-12-14 — Hold Batch F after a full-suite manual-match reset failure
+
+Private optimized and offline checks passed. Shake out the full-suite reset interaction and verify the app's actual confirmation result with the existing unchanged data assertions. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Verify Batch F privately before production
 
 The exact Android Battery Saver test passed. Run the private optimized APK check and the entire Android/offline suite in order on one exact commit; neither publishes. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

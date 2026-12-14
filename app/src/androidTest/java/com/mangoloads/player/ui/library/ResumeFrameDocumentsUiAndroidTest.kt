@@ -1590,29 +1590,41 @@ class ResumeFrameDocumentsUiAndroidTest {
     private fun assertActualManualReset(tree: String, prefs: android.content.SharedPreferences, title: LocalTitle) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
+        val owner = instrument.targetContext.packageName
+        fun appRoot(): AccessibilityNodeInfo? =
+            automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == owner }
         fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
             if (node.isVisibleToUser && (node.text?.toString() == label || node.contentDescription?.toString() == label)) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, label) }?.let { return it }
             return null
         }
-        fun visible(label: String) = automation.rootInActiveWindow?.let { find(it, label) }
-        fun contextNode(label: String): AccessibilityNodeInfo {
-            val deadline = SystemClock.uptimeMillis() + 5_000L
-            while (SystemClock.uptimeMillis() < deadline) {
-                visible(label)?.let { return it }
-                SystemClock.sleep(120L)
-            }
-            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-failed.png")
-            error("Missing Details action: $label")
-        }
+        fun visible(label: String) = appRoot()?.let { find(it, label) }
+        fun stableLabel(label: String) = awaitStableTouchNode(label) { visible(label) }
         fun click(label: String) {
-            val node = contextNode(label)
-            if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
+            val button = awaitStableTouchNode("enabled reset action: $label") {
+                visible(label)?.let { node -> generateSequence(node) { it.parent }.take(4)
+                    .firstOrNull { it.isEnabled && it.isClickable &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK } } }
+            }
+            tap(button)
         }
         fun openReset() {
             click("More")
             click("Reset manual match")
-            contextNode("Reset manual match?")
+            stableLabel("Reset manual match?")
+        }
+        fun expectCancelledSheetClosed() {
+            val deadline = SystemClock.uptimeMillis() + 8_000L
+            var stableFrames = 0
+            while (SystemClock.uptimeMillis() < deadline) {
+                val root = appRoot()
+                val returned = root != null && find(root, "Reset manual match?") == null &&
+                    find(root, "More") != null
+                stableFrames = if (returned) stableFrames + 1 else 0
+                if (stableFrames == 3) return
+                SystemClock.sleep(120L)
+            }
+            error("The cancelled manual-match sheet did not return to Details")
         }
         val raw = checkNotNull(prefs.getString(title.key, null))
         val stale = runBlocking { checkNotNull(prepareManualMatchReset(instrument.targetContext, tree, title)) }
@@ -1622,20 +1634,30 @@ class ResumeFrameDocumentsUiAndroidTest {
             runBlocking { resetManualMatch(instrument.targetContext, tree, title, stale) })
         assertEquals(newer, prefs.getString(title.key, null))
         val original = prefs.all.toMap()
-        openReset()
-        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-confirm.png")
-        click("Cancel")
-        val dismissDeadline = SystemClock.uptimeMillis() + 3_000L
-        while (visible("Reset manual match?") != null && SystemClock.uptimeMillis() < dismissDeadline) SystemClock.sleep(100L)
-        assertEquals("Cancel must not mutate any saved metadata", original, prefs.all)
-        openReset()
-        click("Confirm")
-        val saveDeadline = SystemClock.uptimeMillis() + 5_000L
-        while (prefs.contains(title.key) && SystemClock.uptimeMillis() < saveDeadline) SystemClock.sleep(100L)
-        assertEquals("Only the selected locked match and its retry marker must be removed",
-            original - setOf(title.key, "attempt:${title.key}"), prefs.all)
-        contextNode("Manual match reset.")
-        shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-done.png")
+        try {
+            openReset()
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-confirm.png")
+            click("Cancel")
+            expectCancelledSheetClosed()
+            assertEquals("Cancel must not mutate any saved metadata", original, prefs.all)
+            openReset()
+            click("Confirm")
+            val deadline = SystemClock.uptimeMillis() + 8_000L
+            var reportedSuccess = false
+            while (!reportedSuccess && SystemClock.uptimeMillis() < deadline) {
+                assertNull("The visible reset action reported a stale match or a storage failure",
+                    visible("The saved match changed or could not be reset."))
+                reportedSuccess = visible("Manual match reset.") != null
+                if (!reportedSuccess) SystemClock.sleep(120L)
+            }
+            assertTrue("The stable Confirm touch must deliver the app's successful reset feedback", reportedSuccess)
+            assertEquals("Only the selected locked match and its retry marker must be removed",
+                original - setOf(title.key, "attempt:${title.key}"), prefs.all)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-done.png")
+        } catch (failure: Throwable) {
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-manual-reset-failed.png") }
+            throw failure
+        }
     }
 
     private fun assertOwnedPreviewPlayAboveDock(
