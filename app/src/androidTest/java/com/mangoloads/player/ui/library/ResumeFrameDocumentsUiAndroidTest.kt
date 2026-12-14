@@ -759,12 +759,39 @@ class ResumeFrameDocumentsUiAndroidTest {
             show(title.files.first().displayName)
             picture("e07-confirm-episode-controls")
             activate(show("Group episode versions", selector = groupAction))
-            val unchecked = waitNode("initially unchecked original", named(firstName))
-            assertFalse(generateSequence(unchecked) { it.parent }.take(4).any { it.isCheckable && it.isChecked })
-            activate(unchecked)
-            activate(waitNode("second original", named(chosenName)))
+            fun checkbox(label: String, checked: Boolean): AccessibilityNodeInfo =
+                waitNode("$label checkbox checked=$checked") { node ->
+                    named(label)(node) && generateSequence(node) { it.parent }.take(4).any {
+                        it.isCheckable && it.isEnabled && it.isChecked == checked
+                    }
+                }
+            // The Android modal is mounted before its touch/accessibility bounds settle.
+            // Gate on the active dialog and observe each selection before submitting.
+            waitNode("active confirmation sheet", named("Close sheet"))
+            var previous = Rect()
+            var stableReads = 0
+            val settleDeadline = SystemClock.uptimeMillis() + 4_000
+            while (stableReads < 3 && SystemClock.uptimeMillis() < settleDeadline) {
+                val bounds = Rect().also(checkbox(firstName, checked = false)::getBoundsInScreen)
+                stableReads = if (!bounds.isEmpty && bounds == previous) stableReads + 1 else 0
+                previous = bounds
+                if (stableReads < 3) SystemClock.sleep(100)
+            }
+            assertEquals("The modal choices settle before the first touch", 3, stableReads)
+            tap(checkbox(firstName, checked = false))
+            checkbox(firstName, checked = true)
+            tap(checkbox(chosenName, checked = false))
+            checkbox(chosenName, checked = true)
+            checkbox(unknownName, checked = false)
+            val submit = waitNode("enabled confirmation button") { node ->
+                named("Group selected files")(node) && generateSequence(node) { it.parent }.take(4)
+                    .any { it.isEnabled && it.isClickable }
+            }
             picture("e07-confirm-episode-subset")
-            activate(waitNode("Group selected files", named("Group selected files")))
+            tap(submit)
+            waitNode("Details restored after confirming exact versions") {
+                it.viewIdResourceName == "cinema-title-details"
+            }
             val proofLabel = app.getString(com.mangoloads.player.R.string.player_episode_with_confirmed_versions, 1, 2)
             show(proofLabel)
             show(unknownName)
@@ -890,13 +917,24 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             assertEquals("Two confirmed copies should show one catalogue poster", 1, all(moviePoster).size)
             click(poster)
-            val deadline = SystemClock.uptimeMillis() + 8_000L
-            while (all { it.text?.toString() == "Versions" }.isEmpty() && SystemClock.uptimeMillis() < deadline) {
-                val view = all { it.viewIdResourceName == "cinema-title-details" }.firstOrNull()
-                view?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                SystemClock.sleep(350)
+            val isVersions: (AccessibilityNodeInfo) -> Boolean = { it.text?.toString() == "Versions" }
+            // A full accessibility page jump can skip the short Versions row on a
+            // compact display. Use short real drags, including after rebuilding the UI.
+            for (forward in listOf(true, false)) {
+                repeat(12) {
+                    all(isVersions).firstOrNull()?.let { version -> click(version); return }
+                    val list = find("Details list") { it.viewIdResourceName == "cinema-title-details" }
+                    val rect = Rect().also(list::getBoundsInScreen)
+                    assertFalse("The Details viewport has touch bounds", rect.isEmpty)
+                    val direction = if (forward) 1 else -1
+                    val mid = rect.centerY()
+                    val distance = maxOf(26, rect.height() / 16)
+                    val x = rect.centerX()
+                    shellOutput("input swipe $x ${mid + direction * distance} $x ${mid - direction * distance} 440")
+                    SystemClock.sleep(120)
+                }
             }
-            click(text("Versions"))
+            click(find("Versions", isVersions))
         }
         try {
             composeCinema()
