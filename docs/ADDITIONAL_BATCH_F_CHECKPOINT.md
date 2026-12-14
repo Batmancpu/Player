@@ -1,3 +1,9 @@
+## 2026-12-14 — Reach the F04 Details fixture through the proven Home touch
+
+[Ordinary CI 49312328321](https://github.com/Batmancpu/Player/actions/runs/49312328321) passed on `5360012466daf0e6f33db27f72ac89a4e74ca136`. [Android 15 49313455021](https://github.com/Batmancpu/Player/actions/runs/49313455021), job 151737590013, did not reach Details: this fixture still used the separate clickable artwork label that previously failed the Home test. It has not yet exercised the new lower optical extension. The runner and catalog report artifact 16765452801 digest `339893ca1ab2b1f783e2465ccc062789c0ce3dd8e62083add611f2cd06ae447d`, without independent visual or archive review.
+
+Reuse the already proven Android Home artwork touch by its live bounds for both the Home and Details fixtures. Keep the actual top and below-source red/blue assertions, native offscreen stop and resume isolation. This is a test-only repair; no production source or release change.
+
 ## 2026-12-14 — F03 Home runtime proof and F04 source-only live extension
 
 Exact [ordinary CI 49309415731](https://github.com/Batmancpu/Player/actions/runs/49309415731) and [focused Android 15 49310415193](https://github.com/Batmancpu/Player/actions/runs/49310415193) passed at `94ee09bdef620eeae5865b03c4a8e552ca2e785a` (job 151726748826). The single exact Home test verified changing red and blue decoded hero pixels, real title-background tap into Details instead of Play, and unchanged original and trailer progress. CI upload and artifact catalog agree for 16765535215 SHA-256 `53f251a9a4b9805bb1ebe5ffe76f9796d39fe6f93fdf7b3e77fb05dd0eac934f`. No independent visual review or byte-level verification of this archive; the supported live evidence is the assertions on actual decoder pixels.

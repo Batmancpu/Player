@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '94ee09bdef620eeae5865b03c4a8e552ca2e785a' && github.event.head_commit.message == 'Extend owned hero video into a continuous optical runout' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5360012466daf0e6f33db27f72ac89a4e74ca136' && github.event.head_commit.message == 'Use the proven Home artwork touch before testing live runout' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

@@ -666,20 +666,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (ownedTrailerHeroHome) {
                     assertOwnedHeroJourney(previewPlayed, homeOnly = true)
                 } else {
-                    val home = if (ownedTrailerHeroClip) {
-                        val owner = instrument.targetContext.packageName
-                        awaitStableTouchNode("Open the Details route for the owned hero") {
-                            fun open(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                                if (node.isVisibleToUser && node.isClickable &&
-                                    node.contentDescription?.toString() == "Title details"
-                                ) return node
-                                for (i in 0 until node.childCount) node.getChild(i)?.let(::open)?.let { return it }
-                                return null
-                            }
-                            automation.rootInActiveWindow?.takeIf { it.packageName == owner }?.let(::open)
-                        }
-                    } else assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
-                    tap(home)
+                    if (ownedTrailerHeroClip) tapVisibleOwnedHomeArtwork()
+                    else tap(assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo))
                     if (!ownedTrailerHeroClip) {
                         assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
                     }
@@ -732,6 +720,23 @@ class ResumeFrameDocumentsUiAndroidTest {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
         }
+    }
+
+    private fun tapVisibleOwnedHomeArtwork() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        val owner = instrument.targetContext.packageName
+        fun playingArtwork(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && node.viewIdResourceName == "owned-trailer-hero-visible") return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::playingArtwork)?.let { return it }
+            return null
+        }
+        val artwork = awaitStableTouchNode("playing Home artwork before touching Details") {
+            automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == owner }?.let(::playingArtwork)
+        }
+        val bounds = Rect().also(artwork::getBoundsInScreen)
+        // Stay inside the moving image, away from its title and distinct Play button.
+        shellOutput("input tap ${bounds.left + bounds.width() / 4} ${bounds.top + bounds.height() / 5}")
     }
 
     private fun assertOwnedHeroJourney(
@@ -794,14 +799,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             awaitFrame(redFrame = false)
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-owned-hero-blue.png")
             if (homeOnly) {
-                // The optically layered Home card can expose a merged description
-                // rather than a standalone button. Tap well within the actual playing
-                // hero bounds, above the artwork's title and separate Play control.
-                val home = awaitStableTouchNode("playing Home artwork before tapping Details") {
-                    visible("owned-trailer-hero-visible")
-                }
-                val bounds = Rect().also(home::getBoundsInScreen)
-                shellOutput("input tap ${bounds.left + bounds.width() / 4} ${bounds.top + bounds.height() / 5}")
+                tapVisibleOwnedHomeArtwork()
                 awaitStableTouchNode("Details after tapping the Home video background") { visible("cinema-title-details") }
                 assertNull("Home title artwork opens Details, not the feature movie", movieStarts.get())
                 return

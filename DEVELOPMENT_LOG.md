@@ -1,3 +1,7 @@
+## 2026-12-14 — Reuse verified Home touch for F04 Android proof
+
+F04 compiled, but the fixture stopped on a known Home accessibility selector before reaching Details. Reuse the actual playing artwork touch while preserving all lower-runout assertions. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — F04 live runout uses only the owned trailer frame
 
 Exact Android Home motion and Details handoff passed. Extend the existing fitted texture into the lower optical backdrop without sampling poster or foreground UI, then verify decoded upper and lower samples. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
