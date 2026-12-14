@@ -45,6 +45,7 @@ class OpeningAudioDecodeAndroidTest {
         val privateTree = "owned-opening-test-" + java.util.UUID.randomUUID()
         val cache = LocalOpeningIntervalStore(context, privateTree)
         val files = mutableListOf<File>()
+        val decodeDetails = mutableListOf<String>()
         fun temp() = File.createTempFile("owned-episode-", ".mp4", context.cacheDir).also(files::add)
         try {
             val video = temp()
@@ -57,6 +58,7 @@ class OpeningAudioDecodeAndroidTest {
                     val marks = withOwnedExtractor(clip) { extractor ->
                         decodeOpeningMarks(extractor, OwnedOpeningEpisodeFixture.DurationMs, diagnostic = { detail = it }) { true }
                     }
+                    decodeDetails.add(detail)
                     val key = LocalEpisodeFingerprintKey("a".repeat(64), 2, episode, episode.toString().repeat(64),
                         OwnedOpeningEpisodeFixture.DurationMs)
                     EpisodeOpeningPrint(key, checkNotNull(marks) { "Owned episode $episode returned no marks: $detail" })
@@ -64,7 +66,18 @@ class OpeningAudioDecodeAndroidTest {
             } }
             val target = results.first()
             val found = checkNotNull(detectRecurringEpisodeIntro(target, results.drop(1))) {
-                "The three native decoded synthetic episodes did not identify their shared opening"
+                val firstBin = (OwnedOpeningEpisodeFixture.StartMs / 500).toInt()
+                val lastBin = (OwnedOpeningEpisodeFixture.EndMs / 500).toInt()
+                val contrast = results.drop(1).joinToString("; ") { peer ->
+                    val aligned = (firstBin - 3..lastBin + 3).map { bin ->
+                        val a = target.audioMarks.getOrNull(bin)
+                        val b = peer.audioMarks.getOrNull(bin)
+                        if (a == null || b == null) "-" else java.lang.Long.bitCount(a xor b).toString()
+                    }
+                    "peer ${peer.key.episode}: dist@bin${firstBin - 3}=$aligned"
+                }
+                val variants = target.audioMarks.drop(firstBin).take(lastBin - firstBin).distinct().size
+                "Shared opening not found: decode=$decodeDetails; variety=$variants; $contrast"
             }
             assertTrue("Opening start drifted: ${found.startMs}",
                 found.startMs in OwnedOpeningEpisodeFixture.StartMs - 500L..OwnedOpeningEpisodeFixture.StartMs + 500L)

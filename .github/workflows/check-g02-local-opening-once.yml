@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '28f2a40eb5f329f48d7427520c7c274fc85b8117' && github.event.head_commit.message == 'Verify recurring openings across three owned native episodes' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a9f70e6a77f008bae1ad7bd12725e6212d9417cb' && github.event.head_commit.message == 'Measure the native opening fixture at its exact boundaries' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
