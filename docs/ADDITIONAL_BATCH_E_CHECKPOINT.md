@@ -1,3 +1,7 @@
+## 2026-12-14 — Request the single Batch E release after exact acceptance
+
+Private optimized [CI 49277528558](https://github.com/Batmancpu/Player/actions/runs/49277528558) and full Android/offline [CI 49279034244](https://github.com/Batmancpu/Player/actions/runs/49279034244) passed at `59ffec9bddd00e32c4a1d6f0916bb45a3e7de5c8`; see the [Batch E closeout](ADDITIONAL_BATCH_E_CLOSEOUT.md) for exact verified receipts, opened caption capture and limits. Request the one authorized signed production APK using the existing permanent signer workflow. This commit changes only documentation and removes the spent unsigned acceptance dispatcher. No release is claimed until the exact GitHub tag and public APK are read back.
+
 ## 2026-12-14 — Separate cache clearing and episode-unlink outcomes from input timing
 
 Integrated CI 49271284154 at `d3ba1c5` passed three shards and airplane-mode playback. Shard 0 attempt 1 failed only the generated artwork button's disabled state after its action; attempt 2 reran that shard on the same source and passed the cache case but failed after Separate versions. The verified rerun archive 16743984651 (SHA-256 `dbb5cea31adfd5e2ec0a1bccd8fbebf818e63ef15975f3dc992c7416bb28db57`) showed the actual two-edition sheet still open with the Separate versions footer and the saved episode selected. The earlier integrated failure at modal dismissal had shown separate files already restored; these are distinguishable outcomes. No evidence of a release or media write.

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Exact Batch E unsigned and full Android/offline acceptance verified; request the single production release. Public APK readback still pending.
+
 - 2026-12-14: Full E gate exposed duplicate Compose scene ownership on watched navigation and one stale manifest-test expectation. Repair scene isolation and restate only the approved permission in the test. Retest before any APK.
 
 - 2026-12-14: Eight Android edition-preference tests passed. Strengthen the settled caption capture and run unsigned optimized packaging and full Android/offline acceptance in order. No production source or APK change.
