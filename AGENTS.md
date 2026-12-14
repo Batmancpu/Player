@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: G01 exact ordinary passed. G02 pure recurring-opening matcher requires a confirmed local season and three distinct episodes, bounded audio evidence and unique boundaries; next connect safe read-only PCM under power constraints. No release.
+
 - 2026-12-14: G01 foundation qualifies only independently verified exact edition intervals; reject shifted/weak results, preserve post-credits, no provider calls or Skip button yet. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
 
 - 2026-12-14: Batch F v0.1.968 is public. Exact signed production metadata and actual runner APK digest match the public tag/asset. Continue G using the current handoff; no unattended unsafe guesses or private media egress.

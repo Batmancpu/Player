@@ -1,3 +1,9 @@
+## 2026-12-14 — G02 bounded recurring opening matcher
+
+G01 passed [ordinary CI 49345724449](https://github.com/Batmancpu/Player/actions/runs/49345724449) on `25a9fab95239580f2df76f71ec9f86045b0645fd`. Keep the provider and local tracks separate. Add a pure local intro matcher requiring one confirmed local series and season, a target plus at least two distinct peer episodes, opaque edition revisions and real duration, close spectral-mark matches at frame offsets, separately observed start/end boundaries and agreement. Reject duplicates, silence/low variety, repeated ambiguous matches and clips missing an observed boundary. The resulting time is only eligible as a user-tapped action during the exact episode/edition interval. No local movie pattern or automatic credits.
+
+Tests use deterministic synthetic fingerprints and no network or private data. No PCM decode, cache, device work scheduling or UI is connected by this slice; those require separate targeted evidence. Next: build a read-only, power- and playback-gated audio acquisition path on existing SAF boundaries using [Android MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor) and [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec). Keep any expected source-derived scores local, avoid unsupported formats and do not claim post-credits from audio alone. Exact ordinary CI pending; no APK.
+
 # Additional Batch G — episode intelligence checkpoint
 
 ## 2026-12-14 — G01 exact-source qualification

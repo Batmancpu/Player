@@ -1,3 +1,7 @@
+## 2026-12-14 — G02 qualify a recurring local opening only with independent episodes
+
+Build the bounded, offline matcher with synthetic decisions for aligned evidence, ambiguity, silence and edition revision. No decoder job or Skip button enabled. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — G01 require independently verified episode and edition intervals
 
 Add typed qualification and strict fake-data coverage ahead of playback controls. Provider match/offset or duration alone cannot authorize a seek, and credits cannot consume unknown post-credits scenes. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md). No network or APK.
