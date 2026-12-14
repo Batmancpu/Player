@@ -333,5 +333,7 @@
     <string name="subdl_cancel">Cancel</string>
     <string name="subdl_save">Save key</string>
     <string name="player_skip_intro">Skip Intro</string>
+    <string name="player_embedded_chapters">Chapters</string>
+    <string name="player_embedded_chapter_number">Chapter %1$d</string>
 </resources>
 

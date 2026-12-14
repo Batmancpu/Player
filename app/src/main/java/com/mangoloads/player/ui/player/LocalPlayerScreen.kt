@@ -916,7 +916,8 @@ internal fun LocalPlayerScreen(
             PlayerMenuPage.SUBTITLE_LANGUAGE -> PlayerMenuPage.SUBTITLES
             PlayerMenuPage.FRAMING_DEFAULTS, PlayerMenuPage.DECODER_RECOVERY -> PlayerMenuPage.VIDEO
             PlayerMenuPage.SEEK_BACK, PlayerMenuPage.SEEK_FORWARD -> PlayerMenuPage.SEEK
-            PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO, PlayerMenuPage.SEEK -> PlayerMenuPage.MORE
+            PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO, PlayerMenuPage.SEEK,
+            PlayerMenuPage.CHAPTERS -> PlayerMenuPage.MORE
             else -> null
         }
         chromeInteractionEpoch++
@@ -1375,6 +1376,10 @@ internal fun LocalPlayerScreen(
             },
             menuContent = {
                 menu?.let { page ->
+                    val chapters = remember(page, player, availableTracks, transportState.durationMs, transportState.capabilities.seek) {
+                        if ((page == PlayerMenuPage.MORE || page == PlayerMenuPage.CHAPTERS) && transportState.capabilities.seek)
+                            currentEmbeddedChapters(player) else emptyList()
+                    }
                     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         val menuTop = if (page == PlayerMenuPage.SPEED) 60.dp else 54.dp
                         val menuBottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp
@@ -1402,6 +1407,7 @@ internal fun LocalPlayerScreen(
                                 }
                                 Text(when (page) {
                                     PlayerMenuPage.MORE -> "Playback options"
+                                    PlayerMenuPage.CHAPTERS -> stringResource(R.string.player_embedded_chapters)
                                     PlayerMenuPage.SPEED -> "Speed"
                                     PlayerMenuPage.SEEK -> seekGestureLabel
                                     PlayerMenuPage.SEEK_BACK -> stringResource(R.string.player_double_tap_back)
@@ -1423,6 +1429,10 @@ internal fun LocalPlayerScreen(
                                     if (hasAudioTracks && transportState.capabilities.trackSelection) DropdownMenuItem(text = { Text(audioTitle) }, onClick = { menu = PlayerMenuPage.AUDIO })
                                     DropdownMenuItem(text = { Text(subtitleTitle) }, onClick = { menu = PlayerMenuPage.SUBTITLES })
                                     DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
+                                    if (chapters.isNotEmpty()) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_embedded_chapters)) },
+                                        onClick = { menu = PlayerMenuPage.CHAPTERS },
+                                    )
                                     DropdownMenuItem(text = { Text(seekGestureLabel) }, onClick = {
                                         seekChoiceFailed = false
                                         menu = PlayerMenuPage.SEEK
@@ -1589,6 +1599,26 @@ internal fun LocalPlayerScreen(
                                     framingNotice?.let { notice ->
                                         Text(stringResource(notice), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                             style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                PlayerMenuPage.CHAPTERS -> {
+                                    chapters.forEachIndexed { index, chapter ->
+                                        val label = chapter.title ?: stringResource(R.string.player_embedded_chapter_number, index + 1)
+                                        DropdownMenuItem(
+                                            text = { Text(label, maxLines = 2) },
+                                            trailingIcon = { Text(formatPlaybackTime(chapter.positionMs), style = MaterialTheme.typography.labelSmall) },
+                                            onClick = {
+                                                val stillThere = currentEmbeddedChapters(player).any { it == chapter }
+                                                val current = transport.snapshot()
+                                                if (stillThere && current?.capabilities?.seek == true &&
+                                                    current.durationMs?.let { chapter.positionMs in 0 until it } == true &&
+                                                    transport.seekTo(chapter.positionMs)
+                                                ) {
+                                                    menu = null
+                                                    chromeInteractionEpoch++
+                                                }
+                                            },
+                                        )
                                     }
                                 }
                                 PlayerMenuPage.SEEK -> {
@@ -2386,7 +2416,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED, SEEK, SEEK_BACK, SEEK_FORWARD }
+private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED, SEEK, SEEK_BACK, SEEK_FORWARD, CHAPTERS }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())

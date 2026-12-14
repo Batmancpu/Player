@@ -1,14 +1,14 @@
-name: One-time G03 opening control verification
+name: One-time G04 embedded chapter verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-g03-opening-ui-once.yml']
+    paths: ['.github/workflows/check-g04-embedded-chapters-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '39e96c37665985a8cb9315ea3e34b9c2431822a8' && github.event.head_commit.message == 'Request landscape on the test player activity itself' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '562e43b0e83c7109c3cafc6ee9df9da989b3d9f8' && github.event.head_commit.message == 'Navigate real embedded chapters using current Media3 metadata' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only the real opening-control journey after ordinary exact CI
+      - name: Dispatch only the real embedded-chapter journey after ordinary exact CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.OpeningControlAndroidTest#realPlayerOnlySeeksOnValidatedSkipTapInBothOrientations'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.EmbeddedChaptersAndroidTest#localPlayerNavigatesOnlyRealEmbeddedChapters'
