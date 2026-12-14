@@ -1,3 +1,7 @@
+## 2026-12-14 — Distinguish actual EOF from next-action presentation
+
+[Exact ordinary 49396006714](https://github.com/Batmancpu/Player/actions/runs/49396006714) passed. [Android 49396876035](https://github.com/Batmancpu/Player/actions/runs/49396876035) reached the player but did not find the contextual Next Episode option. Add an optional callback used only by the owned native test to record actual state transitions, discontinuity reasons, foreground/resume, position/runtime and natural-end/lookup decisions at failure. The production caller leaves it unset, so no logging, history or media data are emitted and behavior/thresholds remain unchanged. Verify the actual cause before changing the policy. No release.
+
 ## 2026-12-14 — G05 opt-in autoplay with visible cancellation
 
 [Ordinary CI 49394875756](https://github.com/Batmancpu/Player/actions/runs/49394875756) passed on `736726d6a54aa0adff60fb897d120dbceeacef51`, including verified episode adjacency and actual natural-tail policies. Add an explicit default-off playback option, stored locally and applied only to eligible foreground natural endings with a freshly verified next edition. Show a six-second cancellable countdown only after EOS. Interruption, focus loss, menu/lifecycle changes, failed revalidation or leaving the current route disarm it, and it cannot silently rearm in the same session. Preserve the ordinary manual next action with or without opt-in. Do not alter movie playback, finish credits early, start for skipped gaps/remakes, or send data off device.

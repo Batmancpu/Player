@@ -45,6 +45,7 @@ class VerifiedNextEpisodeAndroidTest {
 
     private fun exercise(episode: File, autoplay: Boolean, cancelCountdown: Boolean = true) {
         val result = AtomicReference<String?>(null)
+        val events = java.util.concurrent.ConcurrentLinkedQueue<String>()
         val activity = instrument.startActivitySync(Intent(context, PreviewTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         val label = context.getString(R.string.player_next_episode)
@@ -61,6 +62,7 @@ class VerifiedNextEpisodeAndroidTest {
                             lifecycle = activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = activity::finish,
                             onPlayAdjacentEpisode = result::set, isFullScreen = true, onToggleFullScreen = {},
                             loadVerifiedNextEpisode = { "verified-next-edition" },
+                            nextEpisodeFixtureDiagnostic = { if (events.size < 60) events.add(it) },
                         )
                     }
                 }
@@ -70,7 +72,9 @@ class VerifiedNextEpisodeAndroidTest {
             })
             assertNull("No advance on initial composition", result.get())
             assertNull("Do not expose the contextual action before actual EOF", node(label))
-            assertTrue("Verified natural end shows next action", waitFor(15_000L) { node(label) != null })
+            if (!waitFor(15_000L) { node(label) != null }) fail(
+                "Verified natural end did not offer next (autoplay=$autoplay): " + events.joinToString(" | "),
+            )
             assertNull("No immediate transition at EOF", result.get())
             if (autoplay) {
                 assertTrue("Opted-in countdown provides an accessible cancel action", waitFor { action(cancel) != null })

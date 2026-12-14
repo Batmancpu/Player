@@ -154,6 +154,7 @@ internal fun LocalPlayerScreen(
     loadGeneratedCaptions: suspend () -> List<LocalPlaybackSubtitle> = { emptyList() },
     loadCachedOpening: suspend (Long, Boolean) -> RecurringEpisodeIntro? = { _, _ -> null },
     loadVerifiedNextEpisode: suspend () -> String? = { null },
+    nextEpisodeFixtureDiagnostic: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -664,6 +665,7 @@ internal fun LocalPlayerScreen(
                 oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
             ) {
                 watchSampler.onPositionDiscontinuity()
+                nextEpisodeFixtureDiagnostic?.invoke("discontinuity=$reason from=${oldPosition.positionMs} to=${newPosition.positionMs}")
                 naturalEndGate.reset()
                 naturalEpisodeEnd = false
             }
@@ -683,6 +685,11 @@ internal fun LocalPlayerScreen(
                         player.playbackParameters.speed, player.isPlaying,
                         stateChanged && player.playbackState == Player.STATE_ENDED && player.playWhenReady,
                         foreground, interrupted,
+                    )
+                    nextEpisodeFixtureDiagnostic?.invoke(
+                        "state=${player.playbackState} stateEvent=$stateChanged playing=${player.isPlaying} " +
+                            "intent=${player.playWhenReady} foreground=$foreground interrupted=$interrupted " +
+                            "position=${player.currentPosition} duration=${player.duration} accepted=$accepted",
                     )
                     if (accepted) naturalEpisodeEnd = true
                 }
@@ -1032,6 +1039,7 @@ internal fun LocalPlayerScreen(
     val latestNextAtEndAllowed by rememberUpdatedState(nextAtEndAllowed)
     LaunchedEffect(transport, target.preferenceEdition, nextAtEndAllowed) {
         nextAtEnd = if (nextAtEndAllowed) nextEpisodeLoader() else null
+        nextEpisodeFixtureDiagnostic?.invoke("offerPolicy=$nextAtEndAllowed resolved=${nextAtEnd != null} end=$naturalEpisodeEnd")
     }
     val latestAutoplay by rememberUpdatedState(autoplay)
     fun advanceVerifiedNext(documentId: String, automatically: Boolean) {
