@@ -335,5 +335,8 @@
     <string name="player_skip_intro">Skip Intro</string>
     <string name="player_embedded_chapters">Chapters</string>
     <string name="player_embedded_chapter_number">Chapter %1$d</string>
+    <string name="player_autoplay_verified_next">Autoplay next episode</string>
+    <string name="player_cancel_episode_countdown">Cancel</string>
+    <string name="player_next_episode_in_seconds">Next episode in %1$d</string>
 </resources>
 

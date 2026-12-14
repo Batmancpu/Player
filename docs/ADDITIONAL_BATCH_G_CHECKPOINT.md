@@ -1,3 +1,9 @@
+## 2026-12-14 — G05 opt-in autoplay with visible cancellation
+
+[Ordinary CI 49394875756](https://github.com/Batmancpu/Player/actions/runs/49394875756) passed on `736726d6a54aa0adff60fb897d120dbceeacef51`, including verified episode adjacency and actual natural-tail policies. Add an explicit default-off playback option, stored locally and applied only to eligible foreground natural endings with a freshly verified next edition. Show a six-second cancellable countdown only after EOS. Interruption, focus loss, menu/lifecycle changes, failed revalidation or leaving the current route disarm it, and it cannot silently rearm in the same session. Preserve the ordinary manual next action with or without opt-in. Do not alter movie playback, finish credits early, start for skipped gaps/remakes, or send data off device.
+
+The Android journey uses real owned 72 s playback and proves no action before natural EOF, no automatic transition when disabled, real cancellation with a manual fallback, and the verified handoff only after an uninterrupted explicit opt-in. Its exact next-edition callback is fixture-owned, not a claim of a real provider/SAF discovery. Exact ordinary and focused results pending; no release before full G acceptance and private optimized, Android/offline and signing checks.
+
 ## 2026-12-14 — Embedded chapter verification and G05 verified end action
 
 G04 [ordinary 49391464221](https://github.com/Batmancpu/Player/actions/runs/49391464221) and [focused Android 15 run 49392428914](https://github.com/Batmancpu/Player/actions/runs/49392428914) passed on `3fd8a4a1ce7d27a55a540db423e2624a21785d7d`. One selected real player journey showed no Chapters entry for the chapterless copy and navigated to the authored 11 s second chapter in the owned MP4. Artifact 16809933210 catalog digest `sha256:aae7efc8817bbf1719c48b2ca911013c8ef4383ae60219e9633d875743e1b7a8`, no independent archive inspection or direct handset claim. Remove the spent G04 workflow.

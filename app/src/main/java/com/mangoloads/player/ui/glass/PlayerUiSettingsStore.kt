@@ -97,6 +97,19 @@ internal class PlayerUiSettingsStore(context: Context) {
             edit.commit()
         }
 
+    fun autoplayVerifiedEpisodes(): Boolean = try {
+        preferences.getBoolean(AUTOPLAY_VERIFIED_EPISODES_KEY, false)
+    } catch (_: ClassCastException) {
+        false
+    }
+
+    suspend fun saveAutoplayVerifiedEpisodes(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val edit = preferences.edit()
+        if (enabled) edit.putBoolean(AUTOPLAY_VERIFIED_EPISODES_KEY, true)
+        else edit.remove(AUTOPLAY_VERIFIED_EPISODES_KEY)
+        edit.commit()
+    }
+
     fun defaultPlaybackSpeed(): Float = try {
         PlaybackSpeedDefaults.read(preferences.getFloat(PLAYBACK_SPEED_DEFAULT_KEY, PlaybackSpeedDefaults.FACTORY))
     } catch (_: ClassCastException) {
@@ -418,6 +431,7 @@ internal class PlayerUiSettingsStore(context: Context) {
         private const val PRESET_PREFIX = "appearance_preset:"
         const val PREFERENCES_NAME = "player_interface_settings"
         const val PLAYBACK_SPEED_DEFAULT_KEY = "playback_speed_default_v1"
+        private const val AUTOPLAY_VERIFIED_EPISODES_KEY = "autoplay_verified_episodes_v1"
         private const val EDITION_SPEED_PREFIX = "edition_speed_v1:"
         private const val MAX_EDITION_SETTING_ENTRIES = 512
         private const val TITLE_SPEED_PREFIX = "title_speed_v1:"

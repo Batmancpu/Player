@@ -1022,11 +1022,55 @@ internal fun LocalPlayerScreen(
     val nextEpisodeLoader by rememberUpdatedState(loadVerifiedNextEpisode)
     var nextAtEnd by remember(transport, target.preferenceEdition, naturalEpisodeEnd) { mutableStateOf<String?>(null) }
     var verifyingNext by remember(transport) { mutableStateOf(false) }
+    var autoplay by remember(uiSettings) { mutableStateOf(uiSettings.autoplayVerifiedEpisodes()) }
+    var saveAutoplayInProgress by remember(uiSettings) { mutableStateOf(false) }
+    var autoplayCancelled by remember(transport) { mutableStateOf(false) }
+    var autoplayStartedForSession by remember(transport) { mutableStateOf(false) }
+    var nextCountdown by remember(transport) { mutableIntStateOf(0) }
     val nextAtEndAllowed = naturalEpisodeEnd && openingForeground && !locked && !playerMenuExpanded &&
         !isScrubbing && !showSideReading && !error && playbackState == Player.STATE_ENDED && !leavingPlayer
     val latestNextAtEndAllowed by rememberUpdatedState(nextAtEndAllowed)
     LaunchedEffect(transport, target.preferenceEdition, nextAtEndAllowed) {
         nextAtEnd = if (nextAtEndAllowed) nextEpisodeLoader() else null
+    }
+    val latestAutoplay by rememberUpdatedState(autoplay)
+    fun advanceVerifiedNext(documentId: String, automatically: Boolean) {
+        if (verifyingNext || leavingPlayer) return
+        verifyingNext = true
+        if (!automatically) autoplayCancelled = true
+        scope.launch {
+            try {
+                val fresh = nextEpisodeLoader()
+                if (fresh == documentId && latestNextAtEndAllowed &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    player.playbackState == Player.STATE_ENDED &&
+                    (!automatically || (latestAutoplay && !autoplayCancelled && hostActivity?.hasWindowFocus() == true))
+                ) leavePlayer { onPlayAdjacentEpisode(documentId) }
+            } finally { verifyingNext = false }
+        }
+    }
+    LaunchedEffect(transport, nextAtEnd, nextAtEndAllowed, autoplay, autoplayCancelled) {
+        val documentId = nextAtEnd
+        if (documentId == null || !nextAtEndAllowed || !autoplay || autoplayCancelled || autoplayStartedForSession)
+            return@LaunchedEffect
+        autoplayStartedForSession = true
+        val deadline = android.os.SystemClock.elapsedRealtime() + 6_000L
+        try {
+            while (true) {
+                if (!latestNextAtEndAllowed || !latestAutoplay || autoplayCancelled ||
+                    hostActivity?.hasWindowFocus() != true || player.playbackState != Player.STATE_ENDED
+                ) return@LaunchedEffect
+                val left = deadline - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0L) break
+                nextCountdown = ((left + 999L) / 1_000L).toInt()
+                delay(minOf(left, 150L))
+            }
+            advanceVerifiedNext(documentId, automatically = true)
+        } finally {
+            // A countdown interrupted by menu/background/focus/another command may not rearm.
+            nextCountdown = 0
+            if (!verifyingNext) autoplayCancelled = true
+        }
     }
     val captionCenterClearancePx = with(LocalDensity.current) {
         val safe = WindowInsets.safeDrawing
@@ -1368,28 +1412,28 @@ internal fun LocalPlayerScreen(
                 }
                 val nextDocument = nextAtEnd
                 if (nextAtEndAllowed && nextDocument != null) {
-                    Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                    Row(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(end = 14.dp, bottom = openingBottom)
-                        .videoControlGlass(controlPatches, RoundedCornerShape(50))) {
+                        .videoControlGlass(controlPatches, RoundedCornerShape(50)),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (nextCountdown > 0) {
+                            TextButton(onClick = { autoplayCancelled = true }) {
+                                Text(stringResource(R.string.player_cancel_episode_countdown))
+                            }
+                        }
                         val nextLabel = stringResource(R.string.player_next_episode)
+                        val visibleLabel = if (nextCountdown > 0)
+                            stringResource(R.string.player_next_episode_in_seconds, nextCountdown) else nextLabel
                         TextButton(
                             enabled = !verifyingNext,
-                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = nextLabel },
-                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                            onClick = {
-                                verifyingNext = true
-                                scope.launch {
-                                    try {
-                                        val fresh = nextEpisodeLoader()
-                                        if (fresh == nextDocument && latestNextAtEndAllowed &&
-                                            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-                                            player.playbackState == Player.STATE_ENDED
-                                        ) leavePlayer { onPlayAdjacentEpisode(nextDocument) }
-                                    } finally { verifyingNext = false }
-                                }
+                            modifier = Modifier.heightIn(min = 48.dp).semantics {
+                                contentDescription = nextLabel
+                                if (nextCountdown > 0) stateDescription = visibleLabel
                             },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                            onClick = { advanceVerifiedNext(nextDocument, automatically = false) },
                         ) {
-                            Text(nextLabel, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                            Text(visibleLabel, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -1499,6 +1543,20 @@ internal fun LocalPlayerScreen(
                                         DropdownMenuItem(text = { Text(stringResource(R.string.player_previous_episode)) },
                                             onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
                                     }
+                                    if (target.nextEpisodeDocumentId != null || target.previousEpisodeDocumentId != null) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_autoplay_verified_next)) },
+                                        enabled = !saveAutoplayInProgress,
+                                        trailingIcon = { Switch(checked = autoplay, onCheckedChange = null, enabled = !saveAutoplayInProgress) },
+                                        onClick = {
+                                            val choice = !autoplay
+                                            saveAutoplayInProgress = true
+                                            scope.launch {
+                                                try {
+                                                    if (uiSettings.saveAutoplayVerifiedEpisodes(choice)) autoplay = choice
+                                                } finally { saveAutoplayInProgress = false }
+                                            }
+                                        },
+                                    )
                                     target.nextEpisodeDocumentId?.let { doc ->
                                         DropdownMenuItem(text = { Text(stringResource(R.string.player_next_episode)) },
                                             onClick = { menu = null; leavePlayer { onPlayAdjacentEpisode(doc) } })
