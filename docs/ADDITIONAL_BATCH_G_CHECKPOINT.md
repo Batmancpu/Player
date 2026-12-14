@@ -1,3 +1,9 @@
+## 2026-12-14 — Preserve the opening cutoff through a native audio transition
+
+[Android 15 diagnosis 49365582383](https://github.com/Batmancpu/Player/actions/runs/49365582383) on `c822b57bb6efbb85bae4fa7633e049d0ffd65ba8` measured 144/144 usable bins, 1,125 AAC packets per episode and 32 distinct opening marks. Both peer comparisons had a fully matched opening, then a 12-bit codec transition followed immediately by 16-bit contrast. The matcher treated that first non-match as insufficient end evidence and discarded the otherwise fully corroborated opening.
+
+Allow one measured intermediate bin at the end only if the immediately adjacent bin is strongly contrasting in each comparison. Never extend the actionable interval into either bin. Keep the original match/contrast thresholds, required start contrast, measured data, independently verified peers and bounds. Reject two gray bins, missing evidence and a return to matching instead of contrast. Existing native synthetic test still asserts real boundaries and unchanged private cache/revision behavior. No player action or release enabled here; rerun ordinary and exact focused Android before G03.
+
 ## 2026-12-14 — Android three-episode boundary diagnosis
 
 Ordinary CI [49361686513](https://github.com/Batmancpu/Player/actions/runs/49361686513) passed on `a9f70e6a77f008bae1ad7bd12725e6212d9417cb`. Focused Android 15 run [49362563064](https://github.com/Batmancpu/Player/actions/runs/49362563064) decoded all three generated AAC episodes but did not qualify an opening. Add synthetic-only failure evidence for the actual aligned distances, per-decoder timestamp/grid counts and within-opening variety. Keep all production distance, boundary, ambiguity, and edition checks unchanged. No Skip prompt, signing or release. Next: use the exact report to separate the fixture from recognition, then rerun the same Android journey before connecting playback.

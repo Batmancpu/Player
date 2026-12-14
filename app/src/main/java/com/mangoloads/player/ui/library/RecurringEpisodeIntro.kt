@@ -81,7 +81,12 @@ private fun uniqueMatchingRun(targetMarks: List<Long?>, peerMarks: List<Long?>):
                 if (length == 0) start = i
                 length++
             } else {
-                if (length in MinRun..MaxRun && start > low && distance != null && distance >= BoundaryBits) {
+                // One measured AAC transition can straddle the cut. A second independently
+                // contrasting bin may corroborate the boundary, but neither bin is skippable.
+                val endContrasts = distance != null && (distance >= BoundaryBits ||
+                    (distance > MatchBits && i + 1 < high &&
+                        (audioDistance(targetMarks[i + 1], peerMarks[i + 1 + offset]) ?: -1) >= BoundaryBits))
+                if (length in MinRun..MaxRun && start > low && endContrasts) {
                     val before = audioDistance(targetMarks[start - 1], peerMarks[start - 1 + offset])
                     if (before != null && before >= BoundaryBits &&
                         targetMarks.subList(start, i).distinct().size >= 10

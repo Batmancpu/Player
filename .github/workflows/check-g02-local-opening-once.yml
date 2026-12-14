@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a9f70e6a77f008bae1ad7bd12725e6212d9417cb' && github.event.head_commit.message == 'Measure the native opening fixture at its exact boundaries' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c822b57bb6efbb85bae4fa7633e049d0ffd65ba8' && github.event.head_commit.message == 'Require contrasting audio beyond one codec transition bin' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

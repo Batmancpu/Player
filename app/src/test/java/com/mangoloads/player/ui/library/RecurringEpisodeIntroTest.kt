@@ -40,6 +40,27 @@ class RecurringEpisodeIntroTest {
         assertNull(detectRecurringEpisodeIntro(episode, listOf(first, second.copy(audioMarks = List(180) { 0L }))))
     }
 
+    @Test fun aMeasuredCodecTransitionNeedsImmediateContrastAndIsNeverSkipped() {
+        val target = fixture(4, 40)
+        fun peer(episode: Int, at: Int, nextMask: Long?): EpisodeOpeningPrint {
+            val original = fixture(episode, at)
+            val marks = original.audioMarks.toMutableList()
+            val end = at + scene.size
+            marks[end] = checkNotNull(target.audioMarks[72]) xor 0xfffL // Measured 12-bit transition.
+            marks[end + 1] = nextMask?.let { checkNotNull(target.audioMarks[73]) xor it }
+            return original.copy(audioMarks = marks)
+        }
+
+        val first = peer(1, 18, 0xffffL)
+        val second = peer(2, 62, 0xffffL)
+        val segment = checkNotNull(detectRecurringEpisodeIntro(target, listOf(first, second)))
+        assertEquals(36_000L, segment.endMs)
+        assertNull(segment.targetFor(target.key, 36_000L)) // Never seek from the transition itself.
+        assertNull(detectRecurringEpisodeIntro(target, listOf(first, peer(2, 62, 0xfffL))))
+        assertNull(detectRecurringEpisodeIntro(target, listOf(first, peer(2, 62, null))))
+        assertNull(detectRecurringEpisodeIntro(target, listOf(first, peer(2, 62, 0L))))
+    }
+
     @Test fun commonAudioWithoutTwoObservedBoundariesOrWithARepeatedAlternativeIsRejected() {
         assertNull(detectRecurringEpisodeIntro(fixture(4, 0), listOf(fixture(1, 18), fixture(2, 62))))
         assertNull(detectRecurringEpisodeIntro(fixture(4, 40, 102), listOf(fixture(1, 18), fixture(2, 62))))
