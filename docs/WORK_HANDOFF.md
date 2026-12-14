@@ -1,3 +1,7 @@
+## 2026-12-14 — Batch G public; Batch H underway
+
+[Batch G v0.1.1025](ADDITIONAL_BATCH_G_CLOSEOUT.md) is public with the permanent signer and matching APK digest. [Batch H checkpoint](ADDITIONAL_BATCH_H_CHECKPOINT.md) starts with actual initialized audio-sink evidence and a synthetic Android playback test; no change to source quality or audio routing.
+
 ## 2026-12-14 — Batch G exact acceptance; production requested
 
 [Batch G closeout](ADDITIONAL_BATCH_G_CLOSEOUT.md) records the complete Android/offline and private optimized acceptance on `54ce230fef72c77f48c18c83f55545463c3fe63c` and the safe limits on unverified early credits/providers. Production signing is requested once. Verify actual public ARM64 asset, exact tag, package/version and permanent certificate before native H01. Preserve this history.

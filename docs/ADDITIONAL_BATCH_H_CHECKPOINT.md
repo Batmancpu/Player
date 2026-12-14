@@ -1,0 +1,9 @@
+# Batch H — playback quality and efficiency
+
+## H01 baseline: measure actual initialized output without changing it
+
+The app's pinned NextLib renderer factory shares the Media3 sink with the platform and FFmpeg renderers. The pinned [Media3 AnalyticsListener](https://raw.githubusercontent.com/androidx/media/1.11.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/analytics/AnalyticsListener.java) reports actual sink initialization. Capture only output encoding, sample rate, channel mask, tunneling and offload in the local engine's memory; no names, routes, IDs, file metadata, logs, storage or uploads. Snapshot is historical and cleared on engine release. Media3's release callback is asynchronous and reports a format, not a unique track; an equal-format old release must not erase evidence of a newer initialization.
+
+Playback negotiation, routing, decoder choice, focus, safe volume, picture/audio processing and subtitle timing are unchanged. A configured sink is not proof of digital passthrough, Dolby/DTS certification, effective hardware mixing or physical speaker output. The Android test creates a four-second owned synthetic stereo PCM WAV and asserts actual playback advances with the observed 48 kHz, 16-bit stereo sink, then verifies the observation is erased on engine release. Ordinary and focused Android evidence pending.
+
+Next: run the exact focused Android test; then verify A/V phase and track-change continuity with owned fixtures before enabling any signed delay. Do not fake an offset through an analytics clock, stream timestamp remap or slider-only UI. Keep explicit unsupported paths at original quality. H02–H08 follow the programme spec and preserve exact release and visual gates.

@@ -194,11 +194,20 @@ internal fun usesFfmpegContainerExtractor(mimeType: String?): Boolean =
 internal class LocalPlaybackEngine(
     val player: ExoPlayer,
     internal val decoderManager: DecoderManager,
+    private val audioOutputEvidence: LocalAudioOutputEvidence,
 ) {
+    /** The last observed sink initialization for this engine, not a live route or capability claim. */
+    fun lastObservedAudioOutput(): LocalAudioOutput? {
+        check(Looper.myLooper() == player.applicationLooper)
+        return audioOutputEvidence.lastInitialized
+    }
+
     fun release() {
         check(Looper.myLooper() == player.applicationLooper) {
             "Release the local playback engine on the player's application thread"
         }
+        player.removeAnalyticsListener(audioOutputEvidence)
+        audioOutputEvidence.clear()
         decoderManager.detach()
         player.release()
     }
@@ -311,7 +320,9 @@ internal fun createLocalPlaybackEngine(
             }
             .build()
         player.subtitleDelayMilliseconds = SubtitleDelayPolicy.normalizeDelayMs(initialSubtitleDelayMs).toLong()
-        LocalPlaybackEngine(player, decoderManager)
+        val audioOutputEvidence = LocalAudioOutputEvidence()
+        player.addAnalyticsListener(audioOutputEvidence)
+        LocalPlaybackEngine(player, decoderManager, audioOutputEvidence)
     } catch (failure: Throwable) {
         decoderManager.detach()
         player.release()

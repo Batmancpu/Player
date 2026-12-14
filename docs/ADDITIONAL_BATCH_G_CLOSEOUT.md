@@ -1,6 +1,12 @@
 # Batch G — episode intelligence and release verification
 
-## Production request
+## Public production release verified (2026-12-14 23:52 UTC)
+
+- [brrPlayer v0.1.1025](https://github.com/Batmancpu/Player/releases/tag/v0.1.1025), versionCode 1025, package `com.mangoloads.player`, exact tag commit `a0c0a8000657a8e3c8106a816199859257fdca3b`.
+- [Signed ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.1025/brrPlayer-release-1025.apk), 21,977,528 bytes. Signing runner and public asset agree on SHA-256 `2ef74eb2733b0729607e0ddfee7bc6d30ecd755e54577ecce144d4111a89fa6c`; signing verifies v3, one permanent certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`, and 16 KiB alignment.
+- [Production CI 49422508763](https://github.com/Batmancpu/Player/actions/runs/49422508763): verify 152126818205, sign 152130123668, publish 152130308303 all passed. The Android emulator evidence below is from the exact app source before the docs-only production request, not from the signing run. The public listing and checksum were read back, not independently downloaded and re-signed.
+
+## Production request (historical)
 
 Exact acceptance source: `54ce230fef72c77f48c18c83f55545463c3fe63c`. This release-request commit changes only documentation and removes the spent one-shot verifier. No source/test/configuration changes are included. The existing Android CI builds and verifies the optimized package, signs it once using the established permanent certificate, and publishes one ARM64 Obtainium APK. Do not mark public availability, tag, version/signature or checksum verified until independently reading the actual GitHub release and signing output.
 
