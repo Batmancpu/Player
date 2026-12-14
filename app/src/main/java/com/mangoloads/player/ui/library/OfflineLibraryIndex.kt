@@ -62,6 +62,18 @@ internal interface IndexedMediaDao {
     suspend fun visibleForTree(tree: String): List<IndexedMedia>
 
     @Query("""
+        SELECT EXISTS (
+            SELECT 1 FROM indexed_media AS media
+            WHERE media.treeUri = :tree AND media.documentId = :id AND media.mediaKind = 'VIDEO'
+              AND NOT EXISTS (
+                  SELECT 1 FROM hidden_media AS hidden
+                  WHERE hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
+              )
+        )
+    """)
+    suspend fun isVisibleVideo(tree: String, id: String): Boolean
+
+    @Query("""
         SELECT media.* FROM indexed_media AS media
         INNER JOIN hidden_media AS hidden
           ON hidden.treeUri = media.treeUri AND hidden.documentId = media.documentId
@@ -199,6 +211,11 @@ internal object OfflineLibraryIndex {
     suspend fun load(context: Context, treeUri: Uri): List<DiscoveredLocalMedia> =
         withContext(Dispatchers.IO) {
             toDiscovered(PlayerLibraryDatabase.get(context).mediaDao().visibleForTree(treeUri.toString()))
+        }
+
+    suspend fun isVisibleVideo(context: Context, treeUri: Uri, documentId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            PlayerLibraryDatabase.get(context).mediaDao().isVisibleVideo(treeUri.toString(), documentId)
         }
 
     suspend fun loadHidden(context: Context, treeUri: Uri): List<DiscoveredLocalMedia> =

@@ -35,6 +35,9 @@ import com.mangoloads.player.ui.player.LocalPlaybackState
 import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlaybackAccess
 import com.mangoloads.player.ui.player.GeneratedCaptionMediaStore
+import com.mangoloads.player.ui.player.SubDlCaptionJobs
+import com.mangoloads.player.ui.player.SubDlConsent
+import com.mangoloads.player.ui.player.SubtitleQueueKey
 import com.mangoloads.player.ui.player.AndroidSubtitleQueueRuntime
 import com.mangoloads.player.ui.player.EnglishSubtitleSearch
 import com.mangoloads.player.ui.player.SubtitleAcquisitionResult
@@ -125,6 +128,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private val captionForeground = MutableStateFlow<Long?>(null)
     private var captionForegroundGeneration = 0L
     private val subtitleRuntime by lazy { subtitleQueue ?: AndroidSubtitleQueueRuntime(getApplication<Application>()) }
+    private val subtitlePlaybackOwner = Any()
     private var localWatch: LocalWatchSession? = null
     private var watchRevisionJob: Job? = null
     private var watchArchive: Pair<WatchCheckpointTarget, WatchArchiveCadence>? = null
@@ -482,6 +486,34 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 if (group != null) mutablePlayback.value = LocalPlaybackState(target = latest.copy(preferenceTitle = group))
                 // Do not attach observed time from before the revision was verified.
                 watchArchive = binding to WatchArchiveCadence(verifiedAtPlayedMs)
+                // Queue separately from playback setup. Network work needs verified local identity.
+                if (restorePersistedFolder) {
+                    val match = binding.movie?.match ?: binding.episode
+                    val search = match?.identity?.let { EnglishSubtitleSearch.forExactMatch(it) }
+                    if (search != null) queueSubtitleForPlayback(target, SubtitleQueueKey(edition, search.identity))
+                }
+            }
+        }
+    }
+
+    private fun queueSubtitleForPlayback(target: LocalPlaybackTarget, key: SubtitleQueueKey) {
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val consent = SubDlConsent(app)
+                val permission = consent.authorized() ?: return@launch
+                if (subtitleRuntime.enqueueVerified(
+                        key, { ownsCaptionPlayback(target) && consent.isCurrent(permission.generation) },
+                        { currentCaptionBinding(target)?.key },
+                    )
+                ) {
+                    SubDlCaptionJobs.prefer(key)
+                    SubDlCaptionJobs.request(app)
+                }
+            } catch (_: java.io.IOException) {
+                // Subtitle queue failure must not interrupt offline playback.
+            } catch (_: SecurityException) {
+                // Selected document access may have been revoked.
             }
         }
     }
@@ -493,6 +525,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
         val before = watch.isPlaying
         val completedBefore = watch.completionObserved
         watch.observe(signal, now)
+        if (restorePersistedFolder && before != watch.isPlaying) {
+            SubDlCaptionJobs.playback(subtitlePlaybackOwner, watch.isPlaying)
+        }
         if (!before && watch.isPlaying) {
             mutablePlayback.value.target?.takeIf { it.sessionId == ticket }?.let { target ->
                 target.preferenceEdition?.let { edition -> noteContinueWatchingPlayback(target, edition) }
@@ -514,6 +549,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     }
 
     private fun finishLocalWatch() {
+        if (restorePersistedFolder) SubDlCaptionJobs.playback(subtitlePlaybackOwner, false)
         watchRevisionJob?.cancel()
         watchRevisionJob = null
         localWatch?.let { watch ->
@@ -538,7 +574,18 @@ internal class LibraryViewModel @JvmOverloads constructor(
     }
 
     init {
-        if (restorePersistedFolder) restoreFolder()
+        if (restorePersistedFolder) {
+            restoreFolder()
+            viewModelScope.launch {
+                try {
+                    SubDlCaptionJobs.resumeIfQueued(getApplication<Application>())
+                } catch (_: java.io.IOException) {
+                    // Optional state never blocks local library restore.
+                } catch (_: SecurityException) {
+                    // No background work without the approved component and state.
+                }
+            }
+        }
         viewModelScope.launch {
             combine(catalogue, session.state) { snapshot, state ->
                 snapshot.enrichmentRevision(state)?.let { snapshot to it }
@@ -546,7 +593,43 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 val snapshot = request?.first ?: return@collectLatest
                 val tree = snapshot.tree ?: return@collectLatest
                 if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles)
+                if (restorePersistedFolder) queueCurrentSubtitleCatalogue(snapshot, tree)
             }
+        }
+    }
+
+    /** Bounded, optional discovery for currently indexed exact matches; never a filename web search. */
+    private suspend fun queueCurrentSubtitleCatalogue(snapshot: CatalogueSnapshot, tree: String) {
+        if (playback.value.target != null || catalogue.value !== snapshot) return
+        try {
+            val app = getApplication<Application>()
+            val consent = SubDlConsent(app)
+            val permission = consent.authorized() ?: return
+            suspend fun current(): Boolean = playback.value.target == null && catalogue.value === snapshot &&
+                snapshot.enrichmentRevision(session.state.value) != null && consent.isCurrent(permission.generation)
+            val sample = withContext(Dispatchers.Default) {
+                snapshot.sourceMedia.asSequence().filter { it.kind == LocalMediaKind.VIDEO && it.modifiedAtEpochMs != null }
+                    .sortedByDescending { it.modifiedAtEpochMs }.take(12).toList()
+            }
+            var queued = false
+            withTimeoutOrNull(3_000L) {
+                var admitted = 0
+                for (media in sample) {
+                    if (admitted == 4 || !current()) break
+                    suspend fun binding(): SubtitleQueueKey? =
+                        VerifiedCaptionScope.resolve(app, tree, media) { catalogue.value to session.state.value }?.key
+                    val key = binding() ?: continue
+                    if (subtitleRuntime.enqueueVerified(key, ::current, ::binding)) {
+                        queued = true
+                        admitted++
+                    }
+                }
+            }
+            if (queued && consent.isCurrent(permission.generation)) SubDlCaptionJobs.request(app)
+        } catch (_: java.io.IOException) {
+            // No change to catalogue availability or local playback.
+        } catch (_: SecurityException) {
+            // No optional work after a revoked grant.
         }
     }
 

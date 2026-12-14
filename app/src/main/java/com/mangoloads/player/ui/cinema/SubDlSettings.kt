@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.mangoloads.player.R
+import com.mangoloads.player.ui.player.SubDlCaptionJobs
 import com.mangoloads.player.ui.player.SubDlConfiguration
 import com.mangoloads.player.ui.player.SubDlConsent
 import com.mangoloads.player.ui.player.SubDlKey
@@ -35,11 +36,13 @@ import kotlinx.coroutines.launch
 internal fun SubDlSettings() {
     val context = LocalContext.current
     val consent = remember(context) { SubDlConsent(context) }
-    SubDlSettings(consent)
+    SubDlSettings(consent) { enabled ->
+        if (enabled) SubDlCaptionJobs.resumeIfQueued(context) else SubDlCaptionJobs.cancel(context)
+    }
 }
 
 @Composable
-internal fun SubDlSettings(consent: SubDlConsent) {
+internal fun SubDlSettings(consent: SubDlConsent, onChange: suspend (Boolean) -> Unit = {}) {
     var state by remember(consent) { mutableStateOf<SubDlConfiguration?>(null) }
     var editing by remember(consent) { mutableStateOf(false) }
     var busy by remember(consent) { mutableStateOf(false) }
@@ -82,7 +85,10 @@ internal fun SubDlSettings(consent: SubDlConsent) {
         if (state == SubDlConfiguration.OFF || state == SubDlConfiguration.READY) {
             HorizontalDivider(Modifier.padding(start = 16.dp))
             CinemaSettingsSwitch(stringResource(R.string.subdl_enable), state == SubDlConfiguration.READY) { chosen ->
-                change { if (!consent.enable(chosen)) throw IOException("Subtitle opt-in unavailable") }
+                change {
+                    if (!consent.enable(chosen)) throw IOException("Subtitle opt-in unavailable")
+                    onChange(chosen)
+                }
             }
         }
         if (state != null) {
@@ -95,7 +101,7 @@ internal fun SubDlSettings(consent: SubDlConsent) {
             state == SubDlConfiguration.KEY_REJECTED || state == SubDlConfiguration.UNAVAILABLE
         ) {
             HorizontalDivider(Modifier.padding(start = 16.dp))
-            CinemaSettingsAction(stringResource(R.string.subdl_remove)) { change { consent.clearKey() } }
+            CinemaSettingsAction(stringResource(R.string.subdl_remove)) { change { consent.clearKey(); onChange(false) } }
         }
         if (operationError) {
             Text(stringResource(R.string.subdl_save_error), Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -126,7 +132,7 @@ internal fun SubDlSettings(consent: SubDlConsent) {
                 TextButton(enabled = parsed != null && !busy, onClick = {
                     val key = parsed ?: return@TextButton
                     close()
-                    change { consent.replaceKey(key) }
+                    change { consent.replaceKey(key); onChange(false) }
                 }) { Text(stringResource(R.string.subdl_save)) }
             },
         )

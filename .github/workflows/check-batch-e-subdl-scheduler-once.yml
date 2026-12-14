@@ -1,14 +1,14 @@
-name: One-time Batch E SubDL private opt-in verification
+name: One-time Batch E SubDL constrained scheduler verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subdl-consent-once.yml']
+    paths: ['.github/workflows/check-batch-e-subdl-scheduler-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '10b77a20851ad4ee84e78fb5d6c8eed3c2b7b1f4' && github.event.head_commit.message == 'Add private opt-in settings and the subtitle network gate' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8a8a7aef7a673b91b18c38b28f6eff5f29fb1f65' && github.event.head_commit.message == 'Schedule opt-in subtitles only for verified local editions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify consent generations, masked settings and offline preview
+      - name: Verify nonexported Android scheduling without a provider call
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubDlConsentAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubDlCaptionJobAndroidTest'

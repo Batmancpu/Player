@@ -317,9 +317,9 @@
     <string name="player_seek_choice_not_saved">Couldn’t save the seek interval. Try again.</string>
     <string name="player_back_to_double_tap_seek">Back to double-tap seek</string>
     <string name="subdl_section">English subtitles · Preview</string>
-    <string name="subdl_preview_description">Optional SubDL setup. Your personal key stays on this device. Automatic downloads are not active in this preview build. Local subtitles still work offline.</string>
+    <string name="subdl_preview_description">Optional SubDL preview. When enabled, it looks for English subtitles for verified titles over a suitable connection. Your key is stored on this device. Live provider compatibility is not yet verified.</string>
     <string name="subdl_status_off">Key saved · Downloads off</string>
-    <string name="subdl_status_ready">Opt-in saved · Preview setup</string>
+    <string name="subdl_status_ready">English downloads on · Preview</string>
     <string name="subdl_status_missing">Downloads off · No key saved</string>
     <string name="subdl_status_rejected">Downloads paused · Replace the rejected key</string>
     <string name="subdl_status_unavailable">Subtitle settings unavailable</string>
