@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.PlaybackException
@@ -48,6 +51,20 @@ internal fun trailerHeroViewportReady(size: Int, offset: Int, viewportStart: Int
     if (size <= 0 || span <= 0L) return false
     val visible = (minOf(offset.toLong() + size, viewportEnd.toLong()) - maxOf(offset, viewportStart)).coerceAtLeast(0L)
     return visible * 4L >= minOf(size.toLong(), span) * 3L
+}
+
+@Composable
+internal fun rememberTrailerHeroForeground(): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return foreground
 }
 
 /** Purely decorative. The poster stays underneath until the centered clip actually plays. */

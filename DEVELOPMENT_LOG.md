@@ -1,3 +1,7 @@
+## 2026-12-14 — F03 bounded motion in the settled Home card
+
+Details motion passed the exact Android frame and offscreen-stop assertions. Reuse the same local-only decoder for the single settled visible Home card, and verify the real Details handoff before F04. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — F03 Details poster-first owned motion
 
 Exact Android proved the explicit local trailer progressed through actual frames and returned without modifying movie resume. Add one muted Details hero; verify real motion, prioritization of explicit playback and offscreen teardown before adding Home. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

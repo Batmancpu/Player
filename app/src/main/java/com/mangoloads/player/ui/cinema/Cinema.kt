@@ -119,6 +119,7 @@ import com.mangoloads.player.ui.library.SafLocalMediaSource
 import com.mangoloads.player.ui.player.LocalTrailerDialog
 import com.mangoloads.player.ui.player.OwnedTrailerHero
 import com.mangoloads.player.ui.player.trailerHeroViewportReady
+import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import kotlinx.coroutines.CancellationException
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
@@ -815,11 +816,20 @@ internal fun CinemaLibrary(
                                         }
                                         if (tab == CinemaTab.HOME) {
                                             if (results.isNotEmpty()) item(key = "home-featured") {
+                                                val heroInView by remember(browseScroll) {
+                                                    derivedStateOf {
+                                                        val layout = browseScroll.layoutInfo
+                                                        val hero = layout.visibleItemsInfo.firstOrNull { it.key == "home-featured" }
+                                                        !browseScroll.isScrollInProgress && hero != null &&
+                                                            trailerHeroViewportReady(hero.size, hero.offset, layout.viewportStartOffset, layout.viewportEndOffset)
+                                                    }
+                                                }
                                                 FeaturedPager(tree, results.take(6), resolver, profile,
                                                     pull = { overscroll?.pullDownPx ?: 0f },
                                                     onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
                                                     resume = featuredResume, onPlay = onPlay, onPlayFromControl = onPlayFromControl, showHeader = false,
-                                                    selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume)
+                                                    selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume,
+                                                    allowAmbientTrailer = current && !saver && heroInView, indexedMedia = indexedMedia)
                                             }
                                             if (recent.isNotEmpty()) item(key = "home-continue-watching") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1449,15 +1459,7 @@ private fun TitlePage(
         localTrailerError = resolved == null
         pendingTrailer = false
     }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, _ ->
-            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
+    val foreground = rememberTrailerHeroForeground()
     val heroInView by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo

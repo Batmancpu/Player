@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.cinema
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import android.content.Context
 import android.graphics.ImageDecoder
+import android.net.Uri
 import android.util.AtomicFile
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -35,6 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
+import com.mangoloads.player.ui.player.OwnedTrailerHero
+import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -49,7 +52,9 @@ import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.library.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
@@ -228,9 +233,15 @@ internal fun FeaturedPager(
     showHeader: Boolean = true,
     selectedLocalCopies: Map<String, DiscoveredLocalMedia> = emptyMap(),
     rawPositions: Map<String, PlaybackResumePoint> = emptyMap(),
+    allowAmbientTrailer: Boolean = false,
+    indexedMedia: List<DiscoveredLocalMedia> = emptyList(),
 ) {
     if (titles.isEmpty()) return
     val state = rememberPagerState { titles.size }
+    val context = LocalContext.current.applicationContext
+    val foreground = rememberTrailerHeroForeground()
+    val ambientAllowed = allowAmbientTrailer && foreground &&
+        LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current
     val height = rememberCatalogueLayout().heroHeightDp.dp
     val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     // Clip the effect outside the reserved pull height, not the pulled artwork inside it.
@@ -244,10 +255,33 @@ internal fun FeaturedPager(
             val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)
             var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
-            Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { onOpen(title) }.semantics { contentDescription = "Title details" }) {
+            val preferred = selectedLocalCopies[title.key]
+            val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
+            var opening by remember(tree, title.key, media, foreground) { mutableStateOf(false) }
+            val settled = !state.isScrollInProgress && state.settledPage == page && state.currentPage == page
+            val ambient = ambientAllowed && settled && !opening && media != null
+            val heroTrailer by key(tree, media, indexedMedia, ambient) {
+                produceState<Uri?>(null) {
+                    val movie = media?.takeIf { ambient } ?: return@produceState
+                    delay(700L)
+                    val selected = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(movie, indexedMedia) }
+                        ?: return@produceState
+                    value = try {
+                        SafLocalMediaSource(context, Uri.parse(tree)).resolveTrailer(movie, selected)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) { null }
+                }
+            }
+            fun openDetails() {
+                opening = true
+                onOpen(title)
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
                     Box(Modifier.matchParentSize().cinemaArtworkRunout(!LocalPlayerAppearance.current.reduceBlur)) {
                         CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                        if (ambient) heroTrailer?.let { OwnedTrailerHero(it, Modifier.matchParentSize()) }
                     }
                 }
                 Column(
@@ -258,13 +292,14 @@ internal fun FeaturedPager(
                     CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
-                    val preferred = selectedLocalCopies[title.key]
-                    val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
                         else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L
                     Button(
                         enabled = media != null,
-                        onClick = { media?.let { onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin()) } },
+                        onClick = { media?.let {
+                            opening = true
+                            onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin())
+                        } },
                         modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it }
                             .glassJelly(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF1D1D1F)),

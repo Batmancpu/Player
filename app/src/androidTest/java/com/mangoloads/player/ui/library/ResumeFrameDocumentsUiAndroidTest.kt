@@ -314,11 +314,16 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun ownedHeroPresentsRealMotionThenStopsBeforeTrailerRow() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true, ownedTrailerHeroClip = true)
 
+    @Test(timeout = 105_000)
+    fun ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true,
+            ownedTrailerHeroClip = true, ownedTrailerHeroHome = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
-        ownedTrailerHeroClip: Boolean = false,
+        ownedTrailerHeroClip: Boolean = false, ownedTrailerHeroHome: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -652,9 +657,27 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (posterAlternates) {
                 assertOwnedAlternateMoviePoster()
             } else {
-                val home = assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
-                tap(home)
-                assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+                if (ownedTrailerHeroHome) {
+                    assertOwnedHeroJourney(previewPlayed, homeOnly = true)
+                } else {
+                    val home = if (ownedTrailerHeroClip) {
+                        val owner = instrument.targetContext.packageName
+                        awaitStableTouchNode("Open the Details route for the owned hero") {
+                            fun open(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                                if (node.isVisibleToUser && node.isClickable &&
+                                    node.contentDescription?.toString() == "Title details"
+                                ) return node
+                                for (i in 0 until node.childCount) node.getChild(i)?.let(::open)?.let { return it }
+                                return null
+                            }
+                            automation.rootInActiveWindow?.takeIf { it.packageName == owner }?.let(::open)
+                        }
+                    } else assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo)
+                    tap(home)
+                    if (!ownedTrailerHeroClip) {
+                        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+                    }
+                }
                 if (manualReset) {
                     assertActualManualReset(tree, app.getSharedPreferences(scopePreferences, android.content.Context.MODE_PRIVATE), titles.single())
                     val retained = runBlocking { SafLocalMediaSource(app, expectedTree).scan() }
@@ -667,8 +690,11 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (verifyCaptionScope) assertActualCaptionScope(app, tree, expectedTree, titles.single(), scopePreferences)
                 } else if (ownedTrailerClip) {
                     val target = checkNotNull(trailerMovieTarget)
-                    if (ownedTrailerHeroClip) assertOwnedHeroJourney(previewPlayed)
-                    else assertOwnedTrailerJourney(previewPlayed)
+                    when {
+                        ownedTrailerHeroHome -> Unit // already exercised the real Home → Details handoff above
+                        ownedTrailerHeroClip -> assertOwnedHeroJourney(previewPlayed)
+                        else -> assertOwnedTrailerJourney(previewPlayed)
+                    }
                     val clip = trailerFixtureIndex.single { it.kind == LocalMediaKind.TRAILER }
                     runBlocking {
                         assertEquals(2_725L, ResumePositions.load(app, tree, target.documentId))
@@ -702,12 +728,15 @@ class ResumeFrameDocumentsUiAndroidTest {
         }
     }
 
-    private fun assertOwnedHeroJourney(movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>) {
+    private fun assertOwnedHeroJourney(
+        movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>, homeOnly: Boolean = false,
+    ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
-        fun visible(tag: String): AccessibilityNodeInfo? {
+        val capture = if (homeOnly) "f03-home" else "f03-detail"
+        fun visible(tag: String, titleTarget: Boolean = false): AccessibilityNodeInfo? {
             fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                if (node.isVisibleToUser && node.viewIdResourceName == tag) return node
+                if (node.isVisibleToUser && (if (titleTarget) node.isClickable && node.contentDescription?.toString() == tag else node.viewIdResourceName == tag)) return node
                 for (i in 0 until node.childCount) node.getChild(i)?.let(::scan)?.let { return it }
                 return null
             }
@@ -732,14 +761,21 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (found) return
                 SystemClock.sleep(100L)
             }
-            error("The settled Details hero did not render the ${if (redFrame) "red" else "blue"} owned frame")
+            error("The settled owned trailer hero did not render the ${if (redFrame) "red" else "blue"} owned frame")
         }
         try {
             awaitStableTouchNode("visible owned trailer hero") { visible("owned-trailer-hero-visible") }
             awaitFrame(redFrame = true)
-            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-owned-hero-red.png")
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-owned-hero-red.png")
             awaitFrame(redFrame = false)
-            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-owned-hero-blue.png")
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-owned-hero-blue.png")
+            if (homeOnly) {
+                val home = awaitStableTouchNode("Home title details, not Play") { visible("Title details", titleTarget = true) }
+                tap(home)
+                awaitStableTouchNode("Details after tapping the Home video background") { visible("cinema-title-details") }
+                assertNull("Home title artwork opens Details, not the feature movie", movieStarts.get())
+                return
+            }
             val list = awaitStableTouchNode("Details before scrolling away") { visible("cinema-title-details") }
             val bounds = Rect().also(list::getBoundsInScreen)
             val x = bounds.centerX()
@@ -750,7 +786,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertNull("Hero playback never starts the feature film", movieStarts.get())
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-offscreen-stopped.png")
         } catch (failure: Throwable) {
-            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-hero-failed.png") }
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-hero-failed.png") }
             throw failure
         }
     }
