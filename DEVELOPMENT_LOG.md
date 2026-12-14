@@ -1,3 +1,7 @@
+## 2026-12-14 — Request one verified Batch F production APK
+
+The exact private optimized build, full Android and isolated offline playback passed. This commit requests the existing production signing workflow and removes the spent temporary guard; no app code changes. See [F closeout](docs/ADDITIONAL_BATCH_F_CLOSEOUT.md).
+
 ## 2026-12-14 — Reverify F after focused movie baseline pass
 
 Android 15 proved the actual live → direct → live movie path and decoded frames under real Battery Saver. Repeat the unsigned and full exact gates; the earlier intermittent failure was not reproduced alone. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

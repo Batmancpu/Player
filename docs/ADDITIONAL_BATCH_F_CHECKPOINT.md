@@ -1,3 +1,7 @@
+## 2026-12-14 — Batch F acceptance complete; production publication requested
+
+Exact private optimized and complete native Android/offline gates are recorded in [the F closeout](ADDITIONAL_BATCH_F_CLOSEOUT.md). This request does not claim a live release. The spent verification guard is removed. Verify the actual production artifact once published before proceeding to G.
+
 ## 2026-12-14 — Exact focused movie playback baseline passed; repeat full gates
 
 Exact [ordinary CI 49334315010](https://github.com/Batmancpu/Player/actions/runs/49334315010) and [focused Android 15 49335353255](https://github.com/Batmancpu/Player/actions/runs/49335353255) passed on `d2cb79c08dccb2b7c037b24e663b2807cbe6b776` (job 151816270163). The exact existing test `actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride` required the normal SDR live route and decoded picture, then a visible direct picture with advancing playback during Android Saver, then real picture and return to the live route; saved appearance was unchanged. Artifact 16779898804 SHA-256 `1e27ba89cd6a6f5b6ab3b1f4e8f047287633eac2829d6868dc4c6136ce7da1d4` is corroborated by GitHub upload log/catalog only. The previous intermittent integrated failure was not reproduced in isolation; do not claim a renderer bug was fixed.
