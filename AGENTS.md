@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
+
 - 2026-12-14: F03 Details actual motion and offscreen stop passed Android. F03 Home uses only the settled visible exact-edition card; verify native motion/Details handoff before F04. No release.
 
 - 2026-12-14: F02 exact Android trailer progression and return/resume isolation passed. F03 adds bounded poster-first muted Details playback; verify native motion and offscreen teardown before Home. No release.

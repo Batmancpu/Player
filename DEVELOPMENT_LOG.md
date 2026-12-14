@@ -1,3 +1,7 @@
+## 2026-12-14 — Use real Home artwork bounds in the live motion journey
+
+The Home fixture decoded red then blue but could not find a separate clickable artwork label. Tap inside the live artwork away from Play; retain real Details and resume assertions. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — F03 bounded motion in the settled Home card
 
 Details motion passed the exact Android frame and offscreen-stop assertions. Reuse the same local-only decoder for the single settled visible Home card, and verify the real Details handoff before F04. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

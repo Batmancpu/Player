@@ -1,3 +1,9 @@
+## 2026-12-14 — Exercise physical Home artwork interaction after decoded motion
+
+[Ordinary CI 49306181262](https://github.com/Batmancpu/Player/actions/runs/49306181262) passed on `ae12866be2adcdcc9306328da0000dfb17ce482e`. [Android 15 49307283558](https://github.com/Batmancpu/Player/actions/runs/49307283558), job 151715732439, passed both native decoded color checks on the settled Home clip. It stopped at the next fixture step, which demanded a separate clickable accessibility node with the exact Home artwork label. This did not yet verify navigation or saved state. The runner and GitHub metadata agree on artifact 16762182813 SHA-256 `74f72e5d991e40979a2eba3a15202ff0a09f541231e22da46f156469e2e8ea22`; no independent archive or visual review.
+
+Tap the already proven visible moving hero via its real bounds, above the separate Play control, rather than requiring that the artwork and surrounding accessibility semantics present as a standalone labeled button. Preserve the native color assertions, wait for actual Details, require no feature launch, and verify original movie and trailer state. This is a fixture-only change; no signing, app, or release changes. Reverify exact Home before launching F04.
+
 ## 2026-12-14 — F03 Details motion proof and settled Home motion
 
 Exact [ordinary CI 49303712431](https://github.com/Batmancpu/Player/actions/runs/49303712431) and [Android 15 49304564185](https://github.com/Batmancpu/Player/actions/runs/49304564185) passed at `c6aa8d4647914ec3dc67256cc2bcbd8dfee90737` (job 151706327956). The single exact Details journey verified native red and blue decoded hero pixels, release after real vertical scrolling, and no movie launch or resume change. The CI artifact reports ID 16762481745 and SHA-256 `406bc080e9cf3aae5e717ae87aebe3cc2948c6794c32f6c089f9093df26a2599`; matching GitHub metadata and upload logs, not independent ZIP or screenshot inspection. Visual review remains separately pending within supported access.

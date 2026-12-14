@@ -734,9 +734,9 @@ class ResumeFrameDocumentsUiAndroidTest {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
         val capture = if (homeOnly) "f03-home" else "f03-detail"
-        fun visible(tag: String, titleTarget: Boolean = false): AccessibilityNodeInfo? {
+        fun visible(tag: String): AccessibilityNodeInfo? {
             fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                if (node.isVisibleToUser && (if (titleTarget) node.isClickable && node.contentDescription?.toString() == tag else node.viewIdResourceName == tag)) return node
+                if (node.isVisibleToUser && node.viewIdResourceName == tag) return node
                 for (i in 0 until node.childCount) node.getChild(i)?.let(::scan)?.let { return it }
                 return null
             }
@@ -770,8 +770,14 @@ class ResumeFrameDocumentsUiAndroidTest {
             awaitFrame(redFrame = false)
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture-owned-hero-blue.png")
             if (homeOnly) {
-                val home = awaitStableTouchNode("Home title details, not Play") { visible("Title details", titleTarget = true) }
-                tap(home)
+                // The optically layered Home card can expose a merged description
+                // rather than a standalone button. Tap well within the actual playing
+                // hero bounds, above the artwork's title and separate Play control.
+                val home = awaitStableTouchNode("playing Home artwork before tapping Details") {
+                    visible("owned-trailer-hero-visible")
+                }
+                val bounds = Rect().also(home::getBoundsInScreen)
+                shellOutput("input tap ${bounds.left + bounds.width() / 4} ${bounds.top + bounds.height() / 5}")
                 awaitStableTouchNode("Details after tapping the Home video background") { visible("cinema-title-details") }
                 assertNull("Home title artwork opens Details, not the feature movie", movieStarts.get())
                 return

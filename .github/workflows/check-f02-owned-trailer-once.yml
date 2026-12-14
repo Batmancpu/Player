@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c6aa8d4647914ec3dc67256cc2bcbd8dfee90737' && github.event.head_commit.message == 'Limit owned Home trailer motion to the settled card' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ae12866be2adcdcc9306328da0000dfb17ce482e' && github.event.head_commit.message == 'Tap the visible playing Home artwork in the native journey' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
