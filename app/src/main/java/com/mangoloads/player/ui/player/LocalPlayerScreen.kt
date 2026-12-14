@@ -1298,11 +1298,19 @@ internal fun LocalPlayerScreen(
                     enter = fadeIn(tween(if (reduceMotion) 0 else 150)),
                     exit = fadeOut(tween(if (reduceMotion) 0 else 130)),
                 ) {
-                    Box(
-                        Modifier.onSizeChanged { openingHeight = it.height }.heightIn(min = 48.dp).glassJelly()
-                            .videoControlGlass(controlPatches, RoundedCornerShape(50))
-                            .clickable(enabled = openingVisible && !checkingOpening, role = androidx.compose.ui.semantics.Role.Button) {
-                                val offered = openingInterval ?: return@clickable
+                    Box(Modifier.onSizeChanged { openingHeight = it.height }
+                        .videoControlGlass(controlPatches, RoundedCornerShape(50))) {
+                        TextButton(
+                            enabled = openingVisible && !checkingOpening,
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = openingLabel },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.textButtonColors(
+                                containerColor = Color.Transparent, contentColor = Color.White,
+                                disabledContainerColor = Color.Transparent, disabledContentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 17.dp, vertical = 11.dp),
+                            onClick = {
+                                val offered = openingInterval ?: return@TextButton
                                 checkingOpening = true
                                 scope.launch {
                                     try {
@@ -1320,11 +1328,10 @@ internal fun LocalPlayerScreen(
                                         }
                                     } finally { checkingOpening = false }
                                 }
-                            }.semantics { contentDescription = openingLabel }.padding(horizontal = 17.dp, vertical = 11.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(openingLabel, Modifier.clearAndSetSemantics {}, color = Color.White,
-                            style = MaterialTheme.typography.labelLarge)
+                            },
+                        ) {
+                            Text(openingLabel, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
                 gestureLabel?.takeUnless { locked || showSideReading }?.let { label ->

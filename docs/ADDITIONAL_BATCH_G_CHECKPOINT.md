@@ -1,3 +1,7 @@
+## 2026-12-14 — Use the standard playback button underneath the Glass pill
+
+[Focused Android 49377017484](https://github.com/Batmancpu/Player/actions/runs/49377017484) on `cebff85500706d3fc5820ab4ca61ee125b50d7d2` confirmed the label appeared and timing was still correct, but the composed custom Box still exposed the label on a non-clickable View. Use Material3 TextButton for the actual hit region and accessibility semantics, with Glass on the enclosing non-interactive drawing layer. Keep the existing eligibility/revalidation/seek logic and unchanged Android test of actual actionable name, refused and valid taps, and both layout orientations. No changes to transport or release state.
+
 ## 2026-12-14 — Name the actionable Skip Intro control
 
 [Android diagnostic 49374355836](https://github.com/Batmancpu/Player/actions/runs/49374355836) on `621e60d13dd7bff9c17ef289964230f23c48a3df` showed the correct 72,000 ms runtime, an 8,000 ms paused playhead, and visible Skip Intro text, but the exposed labeled node was a non-clickable TextView. Put the localized accessible name on the actual button and make its duplicate visual text decorative in accessibility. The Android test now requires the button's name and action on the same node before exercising both denied and confirmed taps and geometry; no bounds, identity, or seek change. Verify portrait/landscape before proceeding. No release.

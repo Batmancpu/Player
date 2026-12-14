@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '621e60d13dd7bff9c17ef289964230f23c48a3df' && github.event.head_commit.message == 'Give the actual Skip Intro button its accessible name' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'cebff85500706d3fc5820ab4ca61ee125b50d7d2' && github.event.head_commit.message == 'Use the native Compose button for the opening action' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
