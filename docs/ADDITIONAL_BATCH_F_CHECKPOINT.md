@@ -1,3 +1,9 @@
+## 2026-12-14 — Make the local trailer reachable from pinned Details actions
+
+Exact [ordinary CI 49293144046](https://github.com/Batmancpu/Player/actions/runs/49293144046) at `447a775` passed. Focus [49294044322](https://github.com/Batmancpu/Player/actions/runs/49294044322), job 151669217600, remained on Details without a stable target for the lower row. The opened digest-verified failure frame (artifact 16755711526, SHA-256 `a966373b37077224eb966e2dfab7d5ad8c04d7401e8caee1d095a3e4c9ae126c`) shows the movie hero, pinned More and video preview, but not the trailer row. It is not a native decoder verdict.
+
+Offer an exact eligible local trailer under pinned More as well as in Trailers, both using the same explicit source revalidation and isolated local player. This preserves a simple main Play control and avoids requiring a short-screen user to find a buried row. The Android test now opens the reachable real More action and retains its current frame, advancing clock, return, strict read-only source and original movie resume checks. Keep production signing off until F is completed.
+
 ## 2026-12-14 — Match F02 frame proof to the encoded owned fixture
 
 Exact ordinary [CI 49290331424](https://github.com/Batmancpu/Player/actions/runs/49290331424) passed. Focus [49291291465](https://github.com/Batmancpu/Player/actions/runs/49291291465), job 151659713241 at `6e7f091`, successfully opened the isolated trailer but the test expected saturated blue. The reviewed `synthetic-video.mp4` generator uses slate blue `0x31415a`; the opened verified Android capture showed a moving trailer at 0:07 with black letterboxing and interior RGB (65, 80, 104). Archive 16753338676, SHA-256 `b130df9aa172c8ffbc1e2ae2a26ca4bf239ba07bd5a5d8ac7ec920083b13e642`. Its older assertion failed, so that run cannot verify closing and preserved movie state.

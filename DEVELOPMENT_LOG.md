@@ -1,3 +1,7 @@
+## 2026-12-14 — Surface the owned trailer in Details More
+
+The focused fixture did not reach the lower trailer row; keep the simple hero Play and add a reachable, conditionally available local trailer action to pinned More. Exact Android verification is pending. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Correct the F02 decoder fixture color contract
 
 The dedicated trailer was visibly playing at 0:07 on Android 15. Its official synthetic test asset is slate, not saturated blue. Match multiple video samples and black bars, verify the timer, and retest full trailer state preservation. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

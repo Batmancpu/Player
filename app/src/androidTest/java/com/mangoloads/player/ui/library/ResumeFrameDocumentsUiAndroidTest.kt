@@ -704,21 +704,18 @@ class ResumeFrameDocumentsUiAndroidTest {
             return automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == ownerPackage }?.let(::scan)
         }
         try {
-            for (attempt in 0 until 13) {
-                if (find { it.text?.toString() == "Watch local trailer" } != null) break
-                val details = awaitStableTouchNode("player Details list before finding the owned trailer") {
-                    find { it.viewIdResourceName == "cinema-title-details" }
-                }
-                val bounds = Rect().also(details::getBoundsInScreen)
-                val y = bounds.centerY()
-                val delta = bounds.height() / 8
-                shellOutput("input swipe ${bounds.centerX()} ${y + delta} ${bounds.centerX()} ${y - delta} 430")
-                SystemClock.sleep(120L)
+            val more = awaitStableTouchNode("Details More menu") {
+                find { it.contentDescription?.toString() == "More" && it.isEnabled && it.isClickable }
             }
-            val launch = awaitStableTouchNode("Watch local trailer") {
-                find { it.text?.toString() == "Watch local trailer" && it.isEnabled }
+            assertTrue("The Details menu is accessible", more.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val launch = awaitStableTouchNode("Watch local trailer action in More") {
+                find { it.text?.toString() == "Watch local trailer" }
+                    ?.let { label -> generateSequence(label) { it.parent }.take(4)
+                        .firstOrNull { it.isEnabled && it.isClickable && it.actionList.any { action ->
+                            action.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id
+                        } } }
             }
-            tap(launch)
+            assertTrue("The owned trailer action is accessible", launch.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             awaitStableTouchNode("separate trailer presentation") {
                 find { it.text?.toString() == "Trailer" }
             }

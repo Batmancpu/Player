@@ -1420,6 +1420,12 @@ private fun TitlePage(
     var pendingTrailer by remember(tree, playFile, ownedTrailer) { mutableStateOf(false) }
     var localTrailerUri by remember(tree, playFile, ownedTrailer) { mutableStateOf<Uri?>(null) }
     var localTrailerError by remember(tree, playFile, ownedTrailer) { mutableStateOf(false) }
+    fun requestLocalTrailer() {
+        if (active && ownedTrailer != null && !pendingTrailer) {
+            localTrailerError = false
+            pendingTrailer = true
+        }
+    }
     LaunchedEffect(tree, playFile, ownedTrailer, active, pendingTrailer) {
         if (!active) {
             pendingTrailer = false
@@ -1689,10 +1695,8 @@ private fun TitlePage(
                 Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (ownedTrailer != null) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
-                        .clickable(enabled = active && !pendingTrailer, role = Role.Button) {
-                            localTrailerError = false
-                            pendingTrailer = true
-                        }.heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .clickable(enabled = active && !pendingTrailer, role = Role.Button, onClick = ::requestLocalTrailer)
+                        .heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (pendingTrailer) "Opening trailer…" else "Watch local trailer",
                                 style = MaterialTheme.typography.titleMedium)
@@ -1823,6 +1827,11 @@ private fun TitlePage(
                         onClick = { detailMenu = false; onMarkTitleWatched(title, !watchProgress.allWatched) },
                     )
                 }
+                if (ownedTrailer != null) DropdownMenuItem(
+                    text = { Text("Watch local trailer") },
+                    enabled = active && !pendingTrailer,
+                    onClick = { detailMenu = false; requestLocalTrailer() },
+                )
                 DropdownMenuItem(text = { Text("Find artwork and details") }, onClick = {
                     detailMenu = false
                     showLookup = !showLookup
