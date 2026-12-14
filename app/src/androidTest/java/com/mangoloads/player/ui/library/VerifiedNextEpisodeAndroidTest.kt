@@ -77,7 +77,10 @@ class VerifiedNextEpisodeAndroidTest {
             )
             assertNull("No immediate transition at EOF", result.get())
             if (autoplay) {
-                assertTrue("Opted-in countdown provides an accessible cancel action", waitFor { action(cancel) != null })
+                if (!waitFor { action(cancel) != null }) fail(
+                    "Opted-in countdown did not expose accessible Cancel: handoff=${result.get() != null}, " +
+                        "labelVisible=${node(cancel) != null}; " + events.joinToString(" | "),
+                )
                 if (!cancelCountdown) {
                     assertTrue("An uninterrupted opt-in countdown opens only the verified episode", waitFor(9_000L) {
                         result.get() == "verified-next-edition"
@@ -112,6 +115,7 @@ class VerifiedNextEpisodeAndroidTest {
 
     private fun node(label: String): AccessibilityNodeInfo? {
         val root = instrument.uiAutomation.rootInActiveWindow ?: return null
+        if (root.packageName?.toString() != context.packageName) return null
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         pending.add(root)
         while (pending.isNotEmpty()) {

@@ -1,3 +1,7 @@
+## 2026-12-14 — Check accessibility and window focus for opt-in countdown cancellation
+
+[Android focused 49402213311](https://github.com/Batmancpu/Player/actions/runs/49402213311) on `92f8d6d44d1e5fb0a769aecd89f61e079a652656` passed the default-off/manual first case and reached the true natural-end Next Episode offer in the opt-in case, then failed to find the accessible Cancel action. Give the cancel Material button its own label, only search the app's window in the fixture, record focus/opt-in and countdown intent plus any handoff on failure. Production trace remains unset, policy/release unchanged. Re-run actual cancel and uninterrupted branches; no APK.
+
 ## 2026-12-14 — Accept a bounded decoder tail only at confirmed EOF
 
 [Android trace 49399304031](https://github.com/Batmancpu/Player/actions/runs/49399304031) on `eb0acf9d9440f8faddaa2e9a4006652ae8cebca8` proved actual foreground uninterrupted playback from position 66,137 ms to natural STATE_ENDED with play intent true, terminal clock 72,020 ms, declared duration 72,000 ms. The strict upper bound rejected only the decoder's 20 ms tail. Accept ≤100 ms over declared duration only on an actual qualifying terminal sample, then evaluate as declared duration. Keep monotonic continuity, elapsed/advanced bounds, explicit play intent, no jumps and foreground checks. No early action, changed thresholds for nonterminal events, or source modifications. JVM tests include the observed 20 ms, 101 ms rejection and discontinuity rejection. Re-run the actual no-autoplay, cancel and opt-in journey. No release.

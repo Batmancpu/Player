@@ -1059,6 +1059,10 @@ internal fun LocalPlayerScreen(
     }
     LaunchedEffect(transport, nextAtEnd, nextAtEndAllowed, autoplay, autoplayCancelled) {
         val documentId = nextAtEnd
+        nextEpisodeFixtureDiagnostic?.invoke(
+            "countdown ready=${documentId != null} allowed=$nextAtEndAllowed preference=$autoplay " +
+                "cancelled=$autoplayCancelled started=$autoplayStartedForSession focus=${hostActivity?.hasWindowFocus()}",
+        )
         if (documentId == null || !nextAtEndAllowed || !autoplay || autoplayCancelled || autoplayStartedForSession)
             return@LaunchedEffect
         autoplayStartedForSession = true
@@ -1067,7 +1071,13 @@ internal fun LocalPlayerScreen(
             while (true) {
                 if (!latestNextAtEndAllowed || !latestAutoplay || autoplayCancelled ||
                     hostActivity?.hasWindowFocus() != true || player.playbackState != Player.STATE_ENDED
-                ) return@LaunchedEffect
+                ) {
+                    nextEpisodeFixtureDiagnostic?.invoke(
+                        "countdown invalid allowed=$latestNextAtEndAllowed preference=$latestAutoplay " +
+                            "cancelled=$autoplayCancelled focus=${hostActivity?.hasWindowFocus()} state=${player.playbackState}",
+                    )
+                    return@LaunchedEffect
+                }
                 val left = deadline - android.os.SystemClock.elapsedRealtime()
                 if (left <= 0L) break
                 nextCountdown = ((left + 999L) / 1_000L).toInt()
@@ -1425,8 +1435,12 @@ internal fun LocalPlayerScreen(
                         .videoControlGlass(controlPatches, RoundedCornerShape(50)),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (nextCountdown > 0) {
-                            TextButton(onClick = { autoplayCancelled = true }) {
-                                Text(stringResource(R.string.player_cancel_episode_countdown))
+                            val cancelLabel = stringResource(R.string.player_cancel_episode_countdown)
+                            TextButton(
+                                onClick = { autoplayCancelled = true },
+                                modifier = Modifier.semantics { contentDescription = cancelLabel },
+                            ) {
+                                Text(cancelLabel, Modifier.clearAndSetSemantics {})
                             }
                         }
                         val nextLabel = stringResource(R.string.player_next_episode)

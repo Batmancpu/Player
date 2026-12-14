@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'eb0acf9d9440f8faddaa2e9a4006652ae8cebca8' && github.event.head_commit.message == 'Recognize bounded decoder tail padding at natural episode end' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '92f8d6d44d1e5fb0a769aecd89f61e079a652656' && github.event.head_commit.message == 'Name the countdown cancel action and verify its active window' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
