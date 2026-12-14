@@ -1,3 +1,7 @@
+## 2026-12-14 — Request the Android test window's orientation explicitly
+
+[Focused Android 49382422593](https://github.com/Batmancpu/Player/actions/runs/49382422593) on `39e96c37665985a8cb9315ea3e34b9c2431822a8` reached the landscape run only after completing all portrait assertions: actual touch rejected a stale check, accessible activation sought to the correct cutoff, and caption/timeline bounds cleared the pill. The next window did not report landscape when using a global UiAutomation freeze. Request the configuration on the debug host activity instead and continue requiring actual Android landscape before running playback assertions. No production change, no weakened assertions and no claim of landscape acceptance yet.
+
 ## 2026-12-14 — Separate native hit-testing from accessibility
 
 [Focused Android 49379785579](https://github.com/Batmancpu/Player/actions/runs/49379785579) on `a313e7cad143adc7ffa2734b9446207c952b3e60` found the visible opening label and correct playhead, but the diagnostic did not show a click on the same node. No guessing in production. Verify the bounded labeled control rectangle with an actual touchscreen event and record the visible node/parent bounds, enabled state and action IDs. Independently require a scoped accessibility click on that control (or immediately associated, same-sized ancestor), not on the whole video window. Keep all no-implicit-seek, denied, verified, caption clearance and orientation gates. Do not publish.

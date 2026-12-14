@@ -1,6 +1,6 @@
 package com.mangoloads.player.ui.library
 
-import android.app.UiAutomation
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -37,25 +37,26 @@ class OpeningControlAndroidTest {
             instrument.context.assets.open("synthetic-video.mp4").use { input -> source.outputStream().use { output -> input.copyTo(output) } }
             OwnedOpeningEpisodeFixture.write(source, video, 1)
             subtitle.writeText("WEBVTT\n\n00:00:05.000 --> 00:00:35.000\nOwned test caption, first line\nSecond test caption line\n")
-            verify(video, subtitle, UiAutomation.ROTATION_FREEZE_0, Configuration.ORIENTATION_PORTRAIT, "portrait")
-            verify(video, subtitle, UiAutomation.ROTATION_FREEZE_90, Configuration.ORIENTATION_LANDSCAPE, "landscape")
+            verify(video, subtitle, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT, "portrait")
+            verify(video, subtitle, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE, "landscape")
         } finally {
-            automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
             subtitle.delete(); video.delete(); source.delete()
         }
     }
 
     private fun verify(video: File, subtitle: File, rotation: Int, orientation: Int, suffix: String) {
-        check(automation.setRotation(rotation))
         val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
         val taps = AtomicInteger()
         val freshReads = AtomicInteger()
         val lastRuntime = java.util.concurrent.atomic.AtomicLong(-1L)
         try {
-            assertTrue("Window uses expected $suffix orientation", waitFor {
-                activity.resources.configuration.orientation == orientation
-            })
+            instrument.runOnMainSync { activity.requestedOrientation = rotation }
+            if (!waitFor { activity.resources.configuration.orientation == orientation }) {
+                val actual = activity.resources.configuration
+                fail("Own activity did not reach $suffix: orientation=${actual.orientation}, " +
+                    "viewport=${actual.screenWidthDp}x${actual.screenHeightDp} dp")
+            }
             val interval = RecurringEpisodeIntro(
                 LocalEpisodeFingerprintKey("a".repeat(64), 2, 1, "b".repeat(64), OwnedOpeningEpisodeFixture.DurationMs),
                 OwnedOpeningEpisodeFixture.StartMs, OwnedOpeningEpisodeFixture.EndMs,

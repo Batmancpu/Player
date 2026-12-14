@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'a313e7cad143adc7ffa2734b9446207c952b3e60' && github.event.head_commit.message == 'Separate opening hit-target and accessibility evidence' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '39e96c37665985a8cb9315ea3e34b9c2431822a8' && github.event.head_commit.message == 'Request landscape on the test player activity itself' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
