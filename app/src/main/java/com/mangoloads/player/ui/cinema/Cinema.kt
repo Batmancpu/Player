@@ -1388,7 +1388,6 @@ private fun TitlePage(
     var showSynopsis by rememberSaveable(title.key) { mutableStateOf(false) }
     var detailMenu by remember(title.key) { mutableStateOf(false) }
     val detailIme = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    var trailerError by remember(title.key) { mutableStateOf(false) }
     val localEpisodes = remember(title.files) {
         title.files.mapNotNull { file ->
             val parsed = MediaNameParser.parse(file.displayName) as? ParsedMediaName.Episode ?: return@mapNotNull null
@@ -1407,19 +1406,8 @@ private fun TitlePage(
     }
     var requestedSeason by rememberSaveable(title.key) { mutableStateOf<Int?>(null) }
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
-    val openTrailer = {
-        val url = if (listing?.trailerId != null) {
-            Uri.parse("https://www.youtube.com/watch").buildUpon().appendQueryParameter("v", listing.trailerId).build()
-        } else {
-            Uri.parse("https://www.youtube.com/results").buildUpon()
-                .appendQueryParameter("search_query", "${title.title} ${title.year ?: ""} official trailer").build()
-        }
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, url))
-        } catch (_: ActivityNotFoundException) {
-            trailerError = true
-        }
-    }
+    val trailer = externalCatalogueTrailer(listing?.id, listing?.trailerId)
+    var trailerError by remember(title.key, trailer) { mutableStateOf(false) }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val pageInk = cinemaCanvasColor(LocalPlayerAppearance.current.amoledBackgrounds)
@@ -1668,15 +1656,24 @@ private fun TitlePage(
         item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("External trailer", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
-                    .clickable(role = Role.Button, onClick = openTrailer).heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(externalTrailerLabel(listing?.trailerId != null), style = MaterialTheme.typography.titleMedium)
-                        Text("Opens another app; internet may be required.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (trailer != null) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
+                        .clickable(role = Role.Button) {
+                            trailerError = false
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url)))
+                            } catch (_: ActivityNotFoundException) {
+                                trailerError = true
+                            }
+                        }.heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(trailer.title, style = MaterialTheme.typography.titleMedium)
+                            Text(trailer.explanation, color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted)
                     }
-                    PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted)
-                }
-                if (trailerError) Text("No app can open YouTube.", color = Muted)
+                    if (trailerError) Text("No app can open YouTube.", color = Muted)
+                } else Text("No public trailer is linked to this title.", color = Muted)
             }
         }
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }

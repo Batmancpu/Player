@@ -1,0 +1,11 @@
+# Additional Batch F — cinematic trailers checkpoint
+
+## 2026-12-14 — F01 separate catalogue hints from trailer authorization
+
+Batch E [v0.1.928](https://github.com/Batmancpu/Player/releases/tag/v0.1.928) was signed and independently verified before starting F. Continue F01–F05 in the [approved order](ADDITIONAL_PROGRAMME_C_I_SPEC.md#f--cinematic-trailers-and-live-blurred-extension).
+
+Cinemeta's current trailer hint contains a YouTube video ID, not uploader proof, embeddability, or rights to retrieve the bytes. The app now exposes only a user-initiated external action for an identified public title. A syntactically safe video ID opens the linked platform page with no official-source claim. A known title without a safe video hint can search only by its public IMDb ID; an unmatched local title forwards nothing. A filename, local title string, folder, playback history, captions, resume position and media bytes cannot enter these URLs. No network request runs when opening the Details screen for this trailer feature, and there is no new provider, permission, key, WebView, or automatic playback.
+
+**Policy evidence:** [YouTube developer policies](https://developers.google.com/youtube/terms/developer-policies) distinguish platform playback from obtaining or altering its audio/video. [Required minimum functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) requires the supported player and client identification for embeds. [Official video resource](https://developers.google.com/youtube/v3/docs/videos) exposes channel and embeddability separately; neither is a grant to download, sample or redraw a video. Use the poster when no independently authorized direct source exists. Do not turn catalogue hints or YouTube pixels into autoplay sources.
+
+**Verification:** scoped platform-independent tests cover policy links, unknown titles and unsafe hints. Native app behavior and ordinary GitHub CI must still be verified on the exact commit. No APK or live provider connection for this internal slice. Next: implement and test a separately authorized source contract and a bounded app-owned playback session using owned synthetic media before enabling any supported network source.

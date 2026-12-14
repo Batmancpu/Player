@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Begin F01 after verified Batch E. Use only public catalogue IDs for explicit YouTube actions; no local title egress or autoplay. Test policy and prepare separate authorized trailer playback. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 - 2026-12-14: Batch E v0.1.928 published and exact signed ARM64 APK independently verified. Continue with Batch F.
 
 - 2026-12-14: Exact Batch E unsigned and full Android/offline acceptance verified; request the single production release. Public APK readback still pending.

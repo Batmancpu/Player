@@ -9,7 +9,10 @@ class Batch8PresentationContractTest(unittest.TestCase):
         c = (ROOT / "ui/cinema/Cinema.kt").read_text()
         self.assertIn('DetailFact("Local file run time", localRuntimeLabel', c)
         self.assertIn('DetailFact("Listed run time"', c)
-        self.assertIn("externalTrailerLabel(listing?.trailerId != null)", c)
+        self.assertIn("externalCatalogueTrailer(listing?.id, listing?.trailerId)", c)
+        self.assertIn("context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url)))", c)
+        self.assertNotIn('appendQueryParameter("search_query", "${title.title}', c)
+        self.assertIn("No public trailer is linked to this title.", c)
         self.assertIn("onPlayFromControl(playFile, image, coordinates.playbackOrigin())", c)
         self.assertIn("onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin())", c)
 

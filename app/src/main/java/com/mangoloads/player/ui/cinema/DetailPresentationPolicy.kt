@@ -17,8 +17,32 @@ internal fun localTrackLabel(tracks: List<String>?, complete: Boolean, reading: 
         else -> "Unavailable"
     }
 
-/** A frame is not a trailer; a trailer is explicitly an external destination. */
-internal fun externalTrailerLabel(hasTrailer: Boolean): String =
-    if (hasTrailer) "Open trailer on YouTube" else "Find trailer on YouTube"
+internal data class ExternalCatalogueTrailer(
+    val url: String,
+    val title: String,
+    val explanation: String,
+)
+
+private val TrailerPublicId = Regex("tt[0-9]{7,12}")
+private val TrailerVideoId = Regex("[A-Za-z0-9_-]{11}")
+
+/** Explicit navigation only. A catalogue hint does not establish the uploader or media rights. */
+internal fun externalCatalogueTrailer(publicId: String?, videoHint: String?): ExternalCatalogueTrailer? {
+    val id = publicId?.takeIf(TrailerPublicId::matches) ?: return null
+    val video = videoHint?.takeIf(TrailerVideoId::matches)
+    return if (video != null) {
+        ExternalCatalogueTrailer(
+            "https://www.youtube.com/watch?v=$video",
+            "Open linked trailer on YouTube",
+            "Opens another app. The uploader has not been verified.",
+        )
+    } else {
+        ExternalCatalogueTrailer(
+            "https://www.youtube.com/results?search_query=${id}%20trailer",
+            "Find trailer on YouTube",
+            "Opens another app using the public title ID only.",
+        )
+    }
+}
 
 internal fun localResumeAvailable(positionMs: Long?): Boolean = positionMs != null && positionMs > 0
