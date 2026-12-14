@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '92f8d6d44d1e5fb0a769aecd89f61e079a652656' && github.event.head_commit.message == 'Name the countdown cancel action and verify its active window' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2c941dc45ab09f56828778c4e8b93eff38e2fb4a' && github.event.head_commit.message == 'Keep one cancellable autoplay timer per playback session' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

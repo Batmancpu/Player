@@ -124,6 +124,7 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 
 private const val BOTTOM_CHROME_EXIT_MS = 140
 private val CENTER_TRANSPORT_DIAMETER = 56.dp
@@ -1032,7 +1033,6 @@ internal fun LocalPlayerScreen(
     var autoplay by remember(uiSettings) { mutableStateOf(uiSettings.autoplayVerifiedEpisodes()) }
     var saveAutoplayInProgress by remember(uiSettings) { mutableStateOf(false) }
     var autoplayCancelled by remember(transport) { mutableStateOf(false) }
-    var autoplayStartedForSession by remember(transport) { mutableStateOf(false) }
     var nextCountdown by remember(transport) { mutableIntStateOf(0) }
     val nextAtEndAllowed = naturalEpisodeEnd && openingForeground && !locked && !playerMenuExpanded &&
         !isScrubbing && !showSideReading && !error && playbackState == Player.STATE_ENDED && !leavingPlayer
@@ -1057,20 +1057,20 @@ internal fun LocalPlayerScreen(
             } finally { verifyingNext = false }
         }
     }
-    LaunchedEffect(transport, nextAtEnd, nextAtEndAllowed, autoplay, autoplayCancelled) {
-        val documentId = nextAtEnd
-        nextEpisodeFixtureDiagnostic?.invoke(
-            "countdown ready=${documentId != null} allowed=$nextAtEndAllowed preference=$autoplay " +
-                "cancelled=$autoplayCancelled started=$autoplayStartedForSession focus=${hostActivity?.hasWindowFocus()}",
-        )
-        if (documentId == null || !nextAtEndAllowed || !autoplay || autoplayCancelled || autoplayStartedForSession)
-            return@LaunchedEffect
-        autoplayStartedForSession = true
+    val latestNextAtEnd by rememberUpdatedState(nextAtEnd)
+    // The timer belongs to the transport session, not transient Compose presentation keys.
+    // Collect readiness only until the first eligible offer; once interrupted, never re-arm.
+    LaunchedEffect(transport) {
+        val documentId = snapshotFlow {
+            latestNextAtEnd.takeIf { latestNextAtEndAllowed && latestAutoplay && !autoplayCancelled }
+        }.first { it != null } ?: return@LaunchedEffect
         val deadline = android.os.SystemClock.elapsedRealtime() + 6_000L
+        nextEpisodeFixtureDiagnostic?.invoke("countdown started focus=${hostActivity?.hasWindowFocus()}")
         try {
             while (true) {
                 if (!latestNextAtEndAllowed || !latestAutoplay || autoplayCancelled ||
-                    hostActivity?.hasWindowFocus() != true || player.playbackState != Player.STATE_ENDED
+                    latestNextAtEnd != documentId || hostActivity?.hasWindowFocus() != true ||
+                    player.playbackState != Player.STATE_ENDED
                 ) {
                     nextEpisodeFixtureDiagnostic?.invoke(
                         "countdown invalid allowed=$latestNextAtEndAllowed preference=$latestAutoplay " +
@@ -1085,9 +1085,7 @@ internal fun LocalPlayerScreen(
             }
             advanceVerifiedNext(documentId, automatically = true)
         } finally {
-            // A countdown interrupted by menu/background/focus/another command may not rearm.
             nextCountdown = 0
-            if (!verifyingNext) autoplayCancelled = true
         }
     }
     val captionCenterClearancePx = with(LocalDensity.current) {
@@ -1437,7 +1435,7 @@ internal fun LocalPlayerScreen(
                         if (nextCountdown > 0) {
                             val cancelLabel = stringResource(R.string.player_cancel_episode_countdown)
                             TextButton(
-                                onClick = { autoplayCancelled = true },
+                                onClick = { autoplayCancelled = true; nextCountdown = 0 },
                                 modifier = Modifier.semantics { contentDescription = cancelLabel },
                             ) {
                                 Text(cancelLabel, Modifier.clearAndSetSemantics {})

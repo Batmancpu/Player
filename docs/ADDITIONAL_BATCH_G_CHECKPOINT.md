@@ -1,3 +1,7 @@
+## 2026-12-14 — Scope the opt-in countdown to its playback session
+
+[Focused Android 49404693776](https://github.com/Batmancpu/Player/actions/runs/49404693776) on `2c941dc45ab09f56828778c4e8b93eff38e2fb4a` verified natural EOF and the exact resolved next item with opt-in true and focused window, but the keyed Compose effect restarted and marked itself canceled as it began, before displaying Cancel. Own one timer per transport session and wait on observable readiness for its one eligible offer. Each tick still checks current opt-in, exact next item, foreground/current state, focus and explicit cancellation. A discontinuity, invalid route or user cancellation may not rearm this session. Exact verification happens again before handoff, and the Cancel button hides the countdown immediately. No default change or release.
+
 ## 2026-12-14 — Check accessibility and window focus for opt-in countdown cancellation
 
 [Android focused 49402213311](https://github.com/Batmancpu/Player/actions/runs/49402213311) on `92f8d6d44d1e5fb0a769aecd89f61e079a652656` passed the default-off/manual first case and reached the true natural-end Next Episode offer in the opt-in case, then failed to find the accessible Cancel action. Give the cancel Material button its own label, only search the app's window in the fixture, record focus/opt-in and countdown intent plus any handoff on failure. Production trace remains unset, policy/release unchanged. Re-run actual cancel and uninterrupted branches; no APK.
