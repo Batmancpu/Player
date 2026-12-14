@@ -1,3 +1,7 @@
+## 2026-12-14 — Correct the F02 decoder fixture color contract
+
+The dedicated trailer was visibly playing at 0:07 on Android 15. Its official synthetic test asset is slate, not saturated blue. Match multiple video samples and black bars, verify the timer, and retest full trailer state preservation. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Correct the F02 trailer fixture window
 
 First focused run took and validated read-only access, then looked in the system file-picker package despite Details being rendered. Use the app window after grant; runtime proof still pending. See the exact artifact in [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

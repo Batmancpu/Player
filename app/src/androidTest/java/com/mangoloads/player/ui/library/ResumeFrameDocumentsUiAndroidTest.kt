@@ -723,17 +723,35 @@ class ResumeFrameDocumentsUiAndroidTest {
                 find { it.text?.toString() == "Trailer" }
             }
             val deadline = SystemClock.uptimeMillis() + 8_000L
-            var blueFrame = false
-            while (!blueFrame && SystemClock.uptimeMillis() < deadline) {
+            var trailerFrame = false
+            while (!trailerFrame && SystemClock.uptimeMillis() < deadline) {
                 automation.takeScreenshot()?.let { bitmap ->
                     try {
-                        val sample = bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
-                        blueFrame = Color.blue(sample) > Color.red(sample) + 45 && Color.blue(sample) > Color.green(sample) + 45
+                        // The owned generator encodes slate-blue 0x31415a, not saturated
+                        // blue. Permit decoder color/range conversion, while requiring
+                        // the correct chroma at four video samples and black letterboxing.
+                        fun isFixtureSlate(pixel: Int): Boolean {
+                            val red = Color.red(pixel)
+                            val green = Color.green(pixel)
+                            val blue = Color.blue(pixel)
+                            return red in 35..84 && green in 50..104 && blue in 75..132 &&
+                                green - red in 9..26 && blue - green in 14..36
+                        }
+                        val windowHasFrame = listOf(bitmap.width / 4, bitmap.width * 3 / 4).all { x ->
+                            isFixtureSlate(bitmap.getPixel(x, bitmap.height * 7 / 16)) &&
+                                isFixtureSlate(bitmap.getPixel(x, bitmap.height * 9 / 16))
+                        }
+                        val bar = bitmap.getPixel(bitmap.width / 4, bitmap.height / 4)
+                        trailerFrame = windowHasFrame && Color.red(bar) < 12 &&
+                            Color.green(bar) < 12 && Color.blue(bar) < 12
                     } finally { bitmap.recycle() }
                 }
-                if (!blueFrame) SystemClock.sleep(100L)
+                if (!trailerFrame) SystemClock.sleep(100L)
             }
-            assertTrue("The separate trailer displays its decoded blue H.264 frame", blueFrame)
+            assertTrue("The separate trailer displays the actual slate H.264 frame", trailerFrame)
+            awaitStableTouchNode("advancing time in the trailer renderer") {
+                find { node -> node.text?.toString()?.matches(Regex("0:(0[1-9]|[12][0-9])")) == true }
+            }
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer.png")
             assertNull("Opening a trailer must not start movie playback", movieStarts.get())
             assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))

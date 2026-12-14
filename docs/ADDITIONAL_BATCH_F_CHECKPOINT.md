@@ -1,3 +1,9 @@
+## 2026-12-14 — Match F02 frame proof to the encoded owned fixture
+
+Exact ordinary [CI 49290331424](https://github.com/Batmancpu/Player/actions/runs/49290331424) passed. Focus [49291291465](https://github.com/Batmancpu/Player/actions/runs/49291291465), job 151659713241 at `6e7f091`, successfully opened the isolated trailer but the test expected saturated blue. The reviewed `synthetic-video.mp4` generator uses slate blue `0x31415a`; the opened verified Android capture showed a moving trailer at 0:07 with black letterboxing and interior RGB (65, 80, 104). Archive 16753338676, SHA-256 `b130df9aa172c8ffbc1e2ae2a26ca4bf239ba07bd5a5d8ac7ec920083b13e642`. Its older assertion failed, so that run cannot verify closing and preserved movie state.
+
+Assert the owned color signature with bounded conversion tolerance at four video positions plus black letterboxing and advancing playback controls. Keep actual native frame, exact read-only sources, unchanged resume and return assertions. This repairs the fixture only; no production change, publication or runtime acceptance claimed yet.
+
 ## 2026-12-14 — Focus the trailer fixture on the app after DocumentsUI
 
 Ordinary [CI 49287938461](https://github.com/Batmancpu/Player/actions/runs/49287938461) on `f94a240` passed. Android [CI 49288784093](https://github.com/Batmancpu/Player/actions/runs/49288784093), job 151650985589, reached the fixture's real Details screen, but its next helper still limited the accessibility tree to the Android DocumentsUI package. Opened the failed screen from verified artifact 16752001792 (SHA-256 `5a8146d08db7082aa81fffeb3dc2455c719942e11451b51b0d445ab1b446fbda`): the selected movie's artwork and Play were on screen in the app, not in the system picker. The failing fixture had already opened the real folder, confirmed the scoped companion, and rejected its stale revision. It had not attempted trailer playback.

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f94a2402a2ed44a7a44fff0a8d76d94624f4fc78' && github.event.head_commit.message == 'Verify trailer playback in the app window after folder selection' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6e7f091fed574be303175dd2ff488c891d7f2d25' && github.event.head_commit.message == 'Match trailer frame verification to the owned encoded fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
