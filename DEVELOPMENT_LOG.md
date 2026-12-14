@@ -1,3 +1,7 @@
+## 2026-12-14 — Keep recurring-opening analysis in settled idle Details
+
+Bind the local decoder to one short visible series Details job, recheck selection/power/playback and save only the qualified interval. No release or persistent background service. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Bind local opening plans to verified episodes and cache only timings
 
 Android proved real owned AAC marks. Reuse existing offline revision-bound association; cache exact intervals under opaque keys and clear them on folder forget. No automatic scan, provider or APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

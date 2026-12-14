@@ -299,6 +299,7 @@ internal fun Cinema(
         tree = folder.tree,
         movieEditionGroups = confirmedMovieEditions,
         episodeVersionsReady = library.hasCompletedScan && snapshot.enrichmentRevision(library) != null,
+        onPrepareOpening = model::prepareVerifiedOpening,
         chosenEditions = storedEditions + chosenOverrides,
         onChooseEdition = { group, video ->
             val token = editionStore.save(group, video)
@@ -392,6 +393,7 @@ internal fun CinemaLibrary(
     episodeVersionsReady: Boolean = false,
     chosenEditions: Map<WatchPublicIdentity, String> = emptyMap(),
     onChooseEdition: (suspend (ConfirmedEditionGroup, DiscoveredLocalMedia) -> Boolean)? = null,
+    onPrepareOpening: (suspend (String, DiscoveredLocalMedia) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
@@ -685,6 +687,7 @@ internal fun CinemaLibrary(
                                             onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
                                             episodeVersionsReady = episodeVersionsReady,
                                             allowAmbientTrailer = !saver,
+                                            onPrepareOpening = onPrepareOpening,
                                         )
                                     }
                                 }
@@ -1346,6 +1349,7 @@ private fun TitlePage(
     navigationAnchorKey: String = title.key,
     episodeVersionsReady: Boolean = false,
     allowAmbientTrailer: Boolean = false,
+    onPrepareOpening: (suspend (String, DiscoveredLocalMedia) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1474,6 +1478,18 @@ private fun TitlePage(
         !pendingTrailer && localTrailerUri == null && !suppressHeroForMovie && !detailMenu && !detailIme &&
         !showSynopsis && !showCredits && !showLanguages && !showVersions && !showPosterChoices &&
         person == null && episodeVersionSlot == null && !confirmHide && matchReset == null
+    val openingPrepare by rememberUpdatedState(onPrepareOpening)
+    val openingEligible = onPrepareOpening != null && title.isSeries && active && foreground && heroInView &&
+        allowAmbientTrailer && ownedTrailer == null && !pendingTrailer && localTrailerUri == null &&
+        !suppressHeroForMovie && !detailMenu && !detailIme && !showSynopsis && !showCredits &&
+        !showLanguages && !showVersions && !showPosterChoices && person == null && episodeVersionSlot == null &&
+        !confirmHide && matchReset == null
+    LaunchedEffect(tree, playFile, listing?.id, listing?.manualMatchLocked, openingEligible) {
+        if (openingEligible) {
+            delay(2_400L)
+            openingPrepare?.invoke(tree, playFile)
+        }
+    }
     val heroTrailerUri by key(tree, playFile, ownedTrailer, ambientEligible) {
         produceState<Uri?>(null) {
             val source = ownedTrailer?.takeIf { ambientEligible } ?: return@produceState

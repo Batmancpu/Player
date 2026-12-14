@@ -127,6 +127,8 @@ internal class LibraryViewModel @JvmOverloads constructor(
     val playback = mutablePlayback.asStateFlow()
     private var playbackGeneration = 0L
     private var playbackSelectionJob: Job? = null
+    private val openingAnalysisLane = Mutex()
+    private var openingAnalysisLastStart: Long? = null
     private val captionForeground = MutableStateFlow<Long?>(null)
     private var captionForegroundGeneration = 0L
     private val subtitleRuntime by lazy { subtitleQueue ?: AndroidSubtitleQueueRuntime(getApplication<Application>()) }
@@ -621,6 +623,54 @@ internal class LibraryViewModel @JvmOverloads constructor(
         }
         localWatch = null
         watchArchive = null
+    }
+
+    /** Optional short-lived work while the selected series Details page is still visible and idle. */
+    suspend fun prepareVerifiedOpening(tree: String, media: DiscoveredLocalMedia) {
+        if (!restorePersistedFolder || !openingAnalysisLane.tryLock()) return
+        val app = getApplication<Application>()
+        val caller = currentCoroutineContext()
+        val index = session.state.value
+        val power = app.getSystemService(PowerManager::class.java)
+        fun allowed(): Boolean {
+            caller.ensureActive()
+            val player = mutablePlayback.value
+            val library = session.state.value
+            val folder = mutableFolder.value
+            if (player.target != null || player.loading || player.failed || folder.busy ||
+                folder.folder?.tree != tree || library.tree != tree || library.committedScanRevision != index.committedScanRevision ||
+                library.isLoading || library.isScanning || library.isRefreshing || library.isMutating ||
+                power == null || !power.isInteractive || power.isPowerSaveMode
+            ) return false
+            return android.os.Build.VERSION.SDK_INT < 29 || power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+        }
+        try {
+            if (!allowed()) return
+            val now = SystemClock.elapsedRealtime()
+            if (openingAnalysisLastStart?.let { now - it < 90_000L } == true) return
+            fun state() = catalogue.value to session.state.value
+            withTimeoutOrNull(27_000L) {
+                val plan = verifiedEpisodeOpeningPlan(app, tree, media, ::state, ::allowed) ?: return@withTimeoutOrNull
+                val cache = LocalOpeningIntervalStore(app, tree)
+                if (cache.load(plan.target.key) != null || !allowed()) return@withTimeoutOrNull
+                openingAnalysisLastStart = SystemClock.elapsedRealtime()
+                val prints = mutableListOf<EpisodeOpeningPrint>()
+                for (item in listOf(plan.target) + plan.peers) {
+                    if (!allowed()) return@withTimeoutOrNull
+                    prints += readVerifiedEpisodeOpening(app, tree, item.file, item.key, ::allowed) ?: return@withTimeoutOrNull
+                }
+                val candidate = withContext(Dispatchers.Default) {
+                    detectRecurringEpisodeIntro(prints.first(), prints.drop(1))
+                } ?: return@withTimeoutOrNull
+                val confirmedAgain = verifiedEpisodeOpeningPlan(app, tree, media, ::state, ::allowed)
+                if (confirmedAgain == plan && allowed()) cache.save(candidate, permitted = ::allowed)
+                Unit
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Analysis is optional; no change to the library or playback on unavailable evidence.
+        } finally { openingAnalysisLane.unlock() }
     }
 
     override fun onCleared() {

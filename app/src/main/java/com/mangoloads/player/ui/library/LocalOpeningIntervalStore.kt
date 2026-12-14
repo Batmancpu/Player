@@ -25,13 +25,16 @@ internal class LocalOpeningIntervalStore(context: Context, tree: String) {
             readLocalOpeningInterval(key, prefs.all[openingIntervalStorageKey(key)] as? String, now)
         }
 
-    suspend fun save(value: RecurringEpisodeIntro, now: Long = System.currentTimeMillis()): Boolean =
+    suspend fun save(
+        value: RecurringEpisodeIntro, now: Long = System.currentTimeMillis(), permitted: () -> Boolean = { true },
+    ): Boolean =
         withContext(Dispatchers.IO) {
             if (!value.key.valid || !validLocalOpeningBounds(value.startMs, value.endMs, value.key.durationMs) ||
                 now < 0L
             ) return@withContext false
             val key = openingIntervalStorageKey(value.key)
             synchronized(prefs) {
+                if (!permitted()) return@synchronized false
                 val entries = prefs.all
                 val edit = prefs.edit()
                 val retained = entries.entries.mapNotNull { (k, raw) ->
