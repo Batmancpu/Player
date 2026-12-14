@@ -1,3 +1,9 @@
+## 2026-12-14 — Verify the published Batch E APK
+
+[Batch E v0.1.928](https://github.com/Batmancpu/Player/releases/tag/v0.1.928) is public (published 2026-12-14T12:11:26Z). [Production CI 49281893519](https://github.com/Batmancpu/Player/actions/runs/49281893519) passed verification, permanent signing and publication. The tag points to `06672c43c2f709268431f6428b4f4ba64eb2ab70`. The actual [ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.928/brrPlayer-release-928.apk) is 21,895,608 bytes; SHA-256 `a0ef103cda0495b9af146f19e8cb737eebf6ba3d86a0656a41a2594659775733` matches GitHub and the release notes. Independent readback confirmed `com.mangoloads.player`, versionCode 928, v3 signing with one unchanged permanent certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`, ARM64 only and package alignment. This is not a physical-device or signed in-place install test.
+
+See the [Batch E closeout](ADDITIONAL_BATCH_E_CLOSEOUT.md) for source gates, Android/offline proof and limitations. Continue with Batch F. Live SubDL remains an optional default-off preview without live acceptance; the verified local path remains independent.
+
 ## 2026-12-14 — Request the single Batch E release after exact acceptance
 
 Private optimized [CI 49277528558](https://github.com/Batmancpu/Player/actions/runs/49277528558) and full Android/offline [CI 49279034244](https://github.com/Batmancpu/Player/actions/runs/49279034244) passed at `59ffec9bddd00e32c4a1d6f0916bb45a3e7de5c8`; see the [Batch E closeout](ADDITIONAL_BATCH_E_CLOSEOUT.md) for exact verified receipts, opened caption capture and limits. Request the one authorized signed production APK using the existing permanent signer workflow. This commit changes only documentation and removes the spent unsigned acceptance dispatcher. No release is claimed until the exact GitHub tag and public APK are read back.
@@ -495,4 +501,4 @@ Apply the official [Meta Preview Object](https://stremio.github.io/stremio-addon
 | E07 Editions | Verified independent ambiguous copies, confirmed grouping, real dimensions, exact preferred file/resume, stale revision handling and unlink. |
 | E08 Accessible seek | Verified real double-tap and accessibility commands with different settings per direction and clamping at both bounds. |
 
-The last public signed APK is Batch D v0.1.756. Do not publish E until all approved E gates are met.
+Batch E v0.1.928 is publicly signed and independently verified. See the closeout above.

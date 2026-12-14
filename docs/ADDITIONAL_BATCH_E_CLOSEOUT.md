@@ -1,6 +1,8 @@
 # Additional Batch E — content and playback acceptance
 
-This closeout records verified evidence for the approved E scope. The public release is requested in this commit; publication and actual signed asset readback are separate pending gates. Batch D v0.1.756 remains the last independently verified public APK at the time of this request.
+This closeout records verified evidence for the approved E scope.
+
+[Batch E v0.1.928](https://github.com/Batmancpu/Player/releases/tag/v0.1.928) is public (published 2026-12-14T12:11:26Z). [Production CI 49281893519](https://github.com/Batmancpu/Player/actions/runs/49281893519) passed verification, permanent signing and publication. The tag points to `06672c43c2f709268431f6428b4f4ba64eb2ab70`. The actual [ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.928/brrPlayer-release-928.apk) is 21,895,608 bytes; SHA-256 `a0ef103cda0495b9af146f19e8cb737eebf6ba3d86a0656a41a2594659775733` matches GitHub and the release notes. Independent readback confirmed `com.mangoloads.player`, versionCode 928, v3 signing with one unchanged permanent certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`, ARM64 only and package alignment. This is not a physical-device or signed in-place install test.
 
 ## Integrated gates
 
@@ -35,4 +37,4 @@ Source `59ffec9bddd00e32c4a1d6f0916bb45a3e7de5c8` passed exact [ordinary CI 4927
 | E07 Editions | Confirmed grouping, retained ambiguous copies, verified dimensions, preferred exact file and resume preserved, stale and unlink handling. | No automatic identity from filenames, and no quality change to the original movie. |
 | E08 Seek controls | Configured real double taps, accessible equivalent and native clamping. | Physical OPPO Reno10 measurements remain pending. |
 
-See [the E checkpoint history](ADDITIONAL_BATCH_E_CHECKPOINT.md) for exact targeted fixture receipts, Android screen review and earlier failures/corrections. Application code, Android tests, manifest, credentials, signing configuration and release workflow are unchanged by this release request. Keep going in order after the verified public signed APK.
+See [the E checkpoint history](ADDITIONAL_BATCH_E_CHECKPOINT.md) for exact targeted fixture receipts, Android screen review and earlier failures/corrections. The production release request did not change application code, Android tests, manifest, credentials, signing configuration or the release workflow. Batch F is now the next authorized batch.

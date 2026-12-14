@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Batch E v0.1.928 published and exact signed ARM64 APK independently verified. Continue with Batch F.
+
 - 2026-12-14: Exact Batch E unsigned and full Android/offline acceptance verified; request the single production release. Public APK readback still pending.
 
 - 2026-12-14: Full E gate exposed duplicate Compose scene ownership on watched navigation and one stale manifest-test expectation. Repair scene isolation and restate only the approved permission in the test. Retest before any APK.
