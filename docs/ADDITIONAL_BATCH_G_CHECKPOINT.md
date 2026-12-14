@@ -1,3 +1,7 @@
+## 2026-12-14 — Recognize extended-size atoms in the owned chapter MP4
+
+[Ordinary 49389071522](https://github.com/Batmancpu/Player/actions/runs/49389071522) passed. [Android 49390129749](https://github.com/Batmancpu/Player/actions/runs/49390129749) stopped before player creation at the owned fixture's generic atom-size check, not at a chapter/playback assertion. Handle ISO BMFF 64-bit extended atom sizes and size-to-EOF in the bounded synthetic fixture builder, with exact header/payload lengths and a descriptive failure if malformed. Replace old moov in place, explicitly pin size-to-EOF when appending new metadata and preserve all byte offsets. Do not change production renderer, extraction, app scope or test acceptance. No APK.
+
 ## 2026-12-14 — Keep authored sample offsets and late edition readiness correct
 
 G04's exact [ordinary 49386518506](https://github.com/Batmancpu/Player/actions/runs/49386518506) passed. Android [49387561862](https://github.com/Batmancpu/Player/actions/runs/49387561862) failed while constructing the owned native fixture, before playback: it assumed Android put the movie box at EOF. Mark old `moov` as equal-size `free` and append the expanded owned chapter box; no sample offsets move. Real player and authored chapter assertions are unchanged.

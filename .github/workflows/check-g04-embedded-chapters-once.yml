@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '46e431d1044f19014295ac8776b8a199fbb63eac' && github.event.head_commit.message == 'Preserve owned MP4 offsets and refresh late edition bindings' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ae4652b92aa57cf24ef601e09c747bc955426b27' && github.event.head_commit.message == 'Honor extended atom sizes in the owned chapter fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

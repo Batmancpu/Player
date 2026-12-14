@@ -13,19 +13,35 @@ internal fun writeOwnedChapterFixture(source: File, output: File) {
     var cursor = 0
     var movie = -1
     var movieSize = 0
+    var movieHeader = 8
     var sawMedia = false
     while (cursor < bytes.size) {
-        require(bytes.size - cursor >= 8)
-        val size = parsed.getInt(cursor)
+        val remaining = bytes.size - cursor
+        require(remaining >= 8) { "Truncated owned atom header at $cursor" }
+        val shortSize = parsed.getInt(cursor).toLong() and 0xffff_ffffL
         val type = String(bytes, cursor + 4, 4, Charsets.US_ASCII)
-        require(size in 8..(bytes.size - cursor))
+        val header = if (shortSize == 1L) 16 else 8
+        val atomSize = when (shortSize) {
+            1L -> {
+                require(remaining >= header) { "Truncated owned extended atom $type at $cursor" }
+                parsed.getLong(cursor + 8)
+            }
+            0L -> remaining.toLong()
+            else -> shortSize
+        }
+        require(atomSize in header.toLong()..remaining.toLong()) {
+            "Invalid owned atom $type at $cursor: short=$shortSize full=$atomSize remaining=$remaining"
+        }
+        // Resolve size-to-EOF explicitly before appending another box; header stays eight bytes.
+        if (shortSize == 0L) parsed.putInt(cursor, atomSize.toInt())
         if (type == "mdat") sawMedia = true
         if (type == "moov") {
             require(movie == -1) { "Owned fixture contains more than one moov box" }
             movie = cursor
-            movieSize = size
+            movieSize = atomSize.toInt()
+            movieHeader = header
         }
-        cursor += size
+        cursor += atomSize.toInt()
     }
     require(sawMedia && movie >= 0) { "Owned fixture is missing media or movie metadata" }
     fun atom(type: String, payload: ByteArray): ByteArray = ByteArrayOutputStream().also { out ->
@@ -49,7 +65,7 @@ internal fun writeOwnedChapterFixture(source: File, output: File) {
         }
     }.toByteArray()
     val metadata = atom("udta", atom("chpl", table))
-    val media = atom("moov", metadata + bytes.copyOfRange(movie + 8, movie + movieSize))
+    val media = atom("moov", metadata + bytes.copyOfRange(movie + movieHeader, movie + movieSize))
     // Replace the old moov with an exactly same-sized free box. Whether mdat was
     // before or after it, all original sample offsets stay correct.
     val padded = atom("free", ByteArray(movieSize - 8))
