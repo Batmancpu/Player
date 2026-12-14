@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: Focused existing movie Battery Saver live/direct/live verification passed with actual frames. Investigate only if exact full suite fails again; no signing before all exact gates pass.
+
 - 2026-12-14: Batch F full retry passed manual-match reset but failed the existing movie live-surface baseline before Saver. Add focused real route/frame diagnostics without relaxing assertions; hold production.
 
 - 2026-12-14: Focused manual-match reset regression passed using the real confirmation and unchanged peer checks. Repeat exact optimized unsigned and full Android/offline gates before Batch F publication.

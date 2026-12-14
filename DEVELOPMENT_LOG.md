@@ -1,3 +1,7 @@
+## 2026-12-14 — Reverify F after focused movie baseline pass
+
+Android 15 proved the actual live → direct → live movie path and decoded frames under real Battery Saver. Repeat the unsigned and full exact gates; the earlier intermittent failure was not reproduced alone. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Diagnose the movie live surface before Battery Saver
 
 Private packaging and the fixed metadata reset regression passed. Full shard 2 stopped before changing Saver because the initial SDR live frame assertion failed. Add focused diagnostic evidence without changing player behavior. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
