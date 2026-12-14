@@ -368,11 +368,17 @@ class GeneratedCaptionMenuAndroidTest {
             mount(2L, edition, options.reversed())
             observe("Reversal must not change the saved content") { selectedId(it)?.endsWith(b) == true }
             instrument.runOnMainSync { checkNotNull(livePlayer()).play() }
-            observe("Only B's authored text is actually rendered offline") {
-                it.currentCues.cues.any { cue -> cue.text?.toString() == ownedCues[1] }.also { selected ->
-                    if (selected) it.pause()
+            observe("Only B reaches the shown subtitle view after the first video frames") { player ->
+                val shown = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)?.isShown == true
+                val texts = player.currentCues.cues.mapNotNull { it.text?.toString() }
+                (shown && player.isPlaying && player.currentPosition in 1_500L..2_900L &&
+                    texts == listOf(ownedCues[1])).also { show ->
+                    if (show) player.pause()
                 }
             }
+            // Cue publication can precede the first displayed frame and the paused Compose draw.
+            // Wait for the actual subtitle overlay to settle in-frame before the evidence capture.
+            automation.waitForIdle(250L, 2_000L)
             capture("e05-caption-digest-reordered.png")
             mount(3L, edition, listOf(options[0]))
             observe("An unavailable choice falls back to A without altering identity") { selectedId(it)?.endsWith(a) == true }
