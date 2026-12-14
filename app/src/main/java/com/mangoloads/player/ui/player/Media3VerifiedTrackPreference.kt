@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -16,14 +17,18 @@ private fun Format.preferenceFingerprint(type: StoredTrackType): String =
         selectionFlags and C.SELECTION_FLAG_FORCED != 0, channelCount)
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun currentVerifiedTrackPreference(player: Player, type: StoredTrackType): VerifiedTrackPreference? {
+internal fun currentVerifiedTrackPreference(
+    player: Player,
+    type: StoredTrackType,
+    automaticOverride: TrackSelectionOverride? = null,
+): VerifiedTrackPreference? {
     val native = type.nativeType()
     val current = player.trackSelectionParameters
     if (native in current.disabledTrackTypes) {
         return VerifiedTrackPreference.Off.takeIf { type == StoredTrackType.SUBTITLES }
     }
     val overrides = current.overrides.values.filter { it.type == native }
-    if (overrides.isEmpty()) return VerifiedTrackPreference.Automatic
+    if (overrides.isEmpty() || (automaticOverride != null && overrides.singleOrNull() == automaticOverride)) return VerifiedTrackPreference.Automatic
     val choice = overrides.singleOrNull() ?: return null
     val index = choice.trackIndices.singleOrNull() ?: return null
     val group = player.currentTracks.groups.singleOrNull {
@@ -109,4 +114,49 @@ internal fun applyPreferredSubtitleLanguage(
         // Do not replace the per-file track identity, disabled (Off) state or local label ranking.
     }.build()
     if (next != current) player.trackSelectionParameters = next
+}
+
+
+/** Correct only the native audio selection; do not change the media, video renderer or clock. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun applySafeAutomaticAudio(
+    player: Player,
+    desired: PreferredTrackLanguage?,
+    priorAutomatic: TrackSelectionOverride?,
+): TrackSelectionOverride? {
+    if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return priorAutomatic
+    val before = player.trackSelectionParameters
+    if (C.TRACK_TYPE_AUDIO in before.disabledTrackTypes) return null
+    val existing = before.overrides.values.filter { it.type == C.TRACK_TYPE_AUDIO }
+    // A remembered or manually chosen override is not ours even when the track has the same language.
+    if (existing.any { it != priorAutomatic }) return null
+    val roles = C.ROLE_FLAG_COMMENTARY or C.ROLE_FLAG_DESCRIBES_VIDEO or C.ROLE_FLAG_AUXILIARY or
+        C.ROLE_FLAG_SUPPLEMENTARY or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND
+    val entries = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+        (0 until group.length).filter(group::isTrackSupported).map { index -> group to index }
+    }
+    val choices = entries.mapIndexed { snapshot, (group, index) ->
+        val format = group.getTrackFormat(index)
+        AutomaticAudioCandidate(snapshot, format.language?.let(Util::normalizeLanguageCode), format.label,
+            supported = true, nativeSelected = group.isTrackSelected(index),
+            main = format.roleFlags and C.ROLE_FLAG_MAIN != 0,
+            defaultTrack = format.selectionFlags and C.SELECTION_FLAG_DEFAULT != 0,
+            dubbed = format.roleFlags and C.ROLE_FLAG_DUB != 0,
+            secondaryRole = format.roleFlags and roles != 0)
+    }
+    if (entries.isEmpty()) return priorAutomatic
+    val chosen = bestAutomaticAudio(choices, desired?.tag)
+    val next = chosen?.let {
+        val (group, index) = entries[it]
+        when {
+            group.isTrackSelected(index) -> existing.singleOrNull()
+            else -> TrackSelectionOverride(group.mediaTrackGroup, listOf(index))
+        }
+    }
+    if (existing.singleOrNull() != next) {
+        player.trackSelectionParameters = before.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).apply {
+            if (next != null) addOverride(next)
+        }.build()
+    }
+    return next
 }

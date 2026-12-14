@@ -1,14 +1,14 @@
-name: One-time Batch E SubDL constrained scheduler verification
+name: One-time Batch E automatic native audio verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-subdl-scheduler-once.yml']
+    paths: ['.github/workflows/check-batch-e-native-audio-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5029a4aa25a8ee8898525d0b96f23e3674dacc22' && github.event.head_commit.message == 'Use the declared JobService permission in the Android fixture' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2f6ff7c646fe92a18aef84e1e6516a3c7545f70b' && github.event.head_commit.message == 'Prefer complete English audio without replacing native media' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify nonexported Android scheduling without a provider call
+      - name: Verify English main audio and manual switching on owned local media
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.SubDlCaptionJobAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.AutomaticAudioAndroidTest'

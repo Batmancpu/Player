@@ -31,3 +31,21 @@ ffmpeg -nostdin -hide_banner -loglevel error -y -i synthetic-bilingual.mp4 -map 
 ```
 
 Verify with `ffprobe -v error -show_entries 'stream=index,codec_name,channels:stream_tags=language:stream_disposition=default' -of compact FILE`. Source SHA-256: `fd25ad6c120276cc2d9e17e254a18b02b306d4d6885973909837602703c0509d` (English then French); reordered: `dfb227366d8820a06aab9edc705c3498aa89306efd87683d9ef5b7004879477a` (French then English). These assets are never included in production.
+
+### Owned English soundtrack role fixture
+
+`app/src/androidTest/assets/synthetic-audio-role.mkv` contains a generated blue image and three quiet, synthetic AAC tones. Matroska title tags let the real player distinguish an English commentary default, a French main track, and a non-default English main track without copyrighted media. The checked-in fixture is 69,325 bytes, SHA-256 `6a404ac5434afdef9842c1d8ba620f9be7a4f9e11e7d41319afd529b6c822cee`. No tone measures acoustic or hardware output quality.
+
+```sh
+ffmpeg -nostdin -v error -y \
+  -f lavfi -i 'color=c=0x28384e:s=320x180:r=24:d=5' \
+  -f lavfi -i 'sine=frequency=260:sample_rate=48000:duration=5' \
+  -f lavfi -i 'sine=frequency=360:sample_rate=48000:duration=5' \
+  -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=5' \
+  -map 0:v:0 -map 1:a:0 -map 2:a:0 -map 3:a:0 \
+  -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -c:a aac -b:a 32k \
+  -metadata:s:a:0 language=eng -metadata:s:a:0 title='Director Commentary' -disposition:a:0 default \
+  -metadata:s:a:1 language=fra -metadata:s:a:1 title='French Main Track' -disposition:a:1 0 \
+  -metadata:s:a:2 language=eng -metadata:s:a:2 title='English Main Track' -disposition:a:2 0 \
+  synthetic-audio-role.mkv
+```

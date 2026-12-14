@@ -59,6 +59,8 @@ internal fun PlayerTrackSelectionSheet(
     onDismiss: () -> Unit,
     inline: Boolean = false,
     onSelectionApplied: () -> Unit = {},
+    onAutomaticApplied: (() -> Unit)? = null,
+    automaticOverride: TrackSelectionOverride? = null,
     hasAdditionalSubtitleChoices: Boolean = false,
     trackPreferenceActions: @Composable () -> Unit = {},
     subtitleActions: @Composable () -> Unit = {},
@@ -79,14 +81,14 @@ internal fun PlayerTrackSelectionSheet(
     }
     val title = stringResource(if (trackType == C.TRACK_TYPE_AUDIO) R.string.player_audio_tracks else R.string.player_subtitle_tracks)
     val isSubtitle = trackType == C.TRACK_TYPE_TEXT
-    val hasOverride = tracks.groups.any { it.type == trackType && trackParameters.overrides.containsKey(it.mediaTrackGroup) }
-    val options = remember(tracks, trackType, trackParameters) { tracks.groups.filter { it.type == trackType && it.isSupported }.flatMap { group ->
+    val hasOverride = trackParameters.overrides.values.any { it.type == trackType && it != automaticOverride }
+    val options = remember(tracks, trackType, trackParameters, automaticOverride) { tracks.groups.filter { it.type == trackType && it.isSupported }.flatMap { group ->
         (0 until group.length).filter(group::isTrackSupported).map { index ->
             TrackOption(
                 index,
                 group,
                 formatTrackLabel(group.getTrackFormat(index), index),
-                trackParameters.overrides[group.mediaTrackGroup]?.trackIndices?.contains(index) == true,
+                trackParameters.overrides[group.mediaTrackGroup]?.takeUnless { it == automaticOverride }?.trackIndices?.contains(index) == true,
             )
         }
     } }
@@ -114,7 +116,7 @@ internal fun PlayerTrackSelectionSheet(
                     applyPlayerTrackSelection(player, trackType, null, null)
                     trackParameters = player.trackSelectionParameters
                     isTrackTypeDisabled = trackType in player.trackSelectionParameters.disabledTrackTypes
-                    onSelectionApplied()
+                    (onAutomaticApplied ?: onSelectionApplied)()
                     onDismiss()
                 },
             )

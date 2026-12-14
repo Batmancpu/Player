@@ -106,6 +106,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
@@ -311,6 +312,7 @@ internal fun LocalPlayerScreen(
     var decoderRecoveryNotice by remember(menu) { mutableStateOf<Int?>(null) }
     var userChoseSpeed by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionAudioChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
+    var sessionAudioUsesAutomatic by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var sessionSubtitlesChosen by remember(target.uri, target.sessionId) { mutableStateOf(false) }
     var restoredAudio by remember(edition) { mutableStateOf(false) }
     var restoredSubtitles by remember(edition) { mutableStateOf(false) }
@@ -344,6 +346,8 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    var automaticAudioOverride by remember(player) { mutableStateOf<TrackSelectionOverride?>(null) }
+    var automaticAudioEpoch by remember(player) { mutableIntStateOf(0) }
     LaunchedEffect(player, captionDelayMs) {
         val normalizedDelayMs = SubtitleDelayPolicy.normalizeDelayMs(captionDelayMs)
         player.subtitleDelayMilliseconds = normalizedDelayMs.toLong()
@@ -380,11 +384,18 @@ internal fun LocalPlayerScreen(
             }
         }
     }
-    LaunchedEffect(player, edition, availableTracks) {
-        if (edition != null) {
-            if (!restoredAudio && !sessionAudioChosen) savedAudio?.let {
-                restoredAudio = applyVerifiedTrackPreference(player, StoredTrackType.AUDIO, it)
+    LaunchedEffect(player, edition, availableTracks, automaticAudioEpoch, titleAudioLanguage, appAudioLanguage) {
+        if (!sessionAudioChosen) {
+            val choice = savedAudio
+            if (edition != null && !sessionAudioUsesAutomatic && !restoredAudio && choice != null) {
+                restoredAudio = applyVerifiedTrackPreference(player, StoredTrackType.AUDIO, choice)
+                if (restoredAudio) automaticAudioOverride = null
             }
+            if (sessionAudioUsesAutomatic || !restoredAudio || choice !is VerifiedTrackPreference.Match) {
+                automaticAudioOverride = applySafeAutomaticAudio(player, titleAudioLanguage ?: appAudioLanguage, automaticAudioOverride)
+            }
+        }
+        if (edition != null) {
             if (!restoredSubtitles && !sessionSubtitlesChosen) savedSubtitles?.let {
                 restoredSubtitles = applyVerifiedTrackPreference(player, StoredTrackType.SUBTITLES, it)
             }
@@ -1635,7 +1646,11 @@ internal fun LocalPlayerScreen(
                                     trackType = if (page == PlayerMenuPage.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
                                     onDismiss = { generatedInteractionEpoch++; menu = null; chromeInteractionEpoch++ },
                                     onSelectionApplied = {
-                                        if (page == PlayerMenuPage.AUDIO) sessionAudioChosen = true
+                                        if (page == PlayerMenuPage.AUDIO) {
+                                            sessionAudioChosen = true
+                                            sessionAudioUsesAutomatic = false
+                                            automaticAudioOverride = null
+                                        }
                                         if (page == PlayerMenuPage.SUBTITLES) {
                                             sessionSubtitlesChosen = true
                                             generatedInteractionEpoch++
@@ -1644,6 +1659,16 @@ internal fun LocalPlayerScreen(
                                         }
                                         availableTracks = player.currentTracks
                                     },
+                                    onAutomaticApplied = if (page == PlayerMenuPage.AUDIO) {
+                                        {
+                                            automaticAudioOverride = null
+                                            sessionAudioChosen = false
+                                            sessionAudioUsesAutomatic = true
+                                            automaticAudioEpoch++
+                                            availableTracks = player.currentTracks
+                                        }
+                                    } else null,
+                                    automaticOverride = automaticAudioOverride.takeIf { page == PlayerMenuPage.AUDIO },
                                     inline = true,
                                     hasAdditionalSubtitleChoices = attachedGenerated.isEmpty() && offeredGenerated.isNotEmpty(),
                                     trackPreferenceActions = {
@@ -1657,7 +1682,9 @@ internal fun LocalPlayerScreen(
                                             val saved = if (type == StoredTrackType.AUDIO) savedAudio else savedSubtitles
                                             fun saveTrackPreference(clear: Boolean) {
                                                 if (trackPreferenceSaving) return
-                                                val choice = if (clear) null else currentVerifiedTrackPreference(player, type)
+                                                val choice = if (clear) null else currentVerifiedTrackPreference(
+                                                    player, type, automaticAudioOverride.takeIf { type == StoredTrackType.AUDIO },
+                                                )
                                                 if (!clear && choice == null) {
                                                     trackPreferenceNotice = R.string.player_track_preference_ambiguous
                                                     return
