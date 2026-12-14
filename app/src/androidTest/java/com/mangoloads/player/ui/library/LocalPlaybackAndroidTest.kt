@@ -1880,8 +1880,32 @@ class LocalPlaybackAndroidTest {
                 }
             }
 
-            waitFor("The same normal SDR fixture uses the live path and draws a decoded frame") {
-                playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
+            try {
+                waitFor("The same normal SDR fixture uses the live path and draws a decoded frame") {
+                    playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
+                }
+            } catch (failure: AssertionError) {
+                val route = AtomicReference("host state unavailable")
+                instrumentation.runOnMainSync {
+                    val decor = activity.window.decorView
+                    val live = livePicture(decor)
+                    route.set("resumed=${activity.lifecycle.currentState}, focus=${decor.hasWindowFocus()}, " +
+                        "livePresent=${live != null}, liveFrame=${live?.videoFrameAvailable}, " +
+                        "directValid=${directSurface(decor) != null}, saver=${power.isPowerSaveMode}")
+                }
+                var pixels = "screen unavailable"
+                runCatching {
+                    val frame = checkNotNull(automation.takeScreenshot())
+                    try {
+                        pixels = "${frame.width}x${frame.height}, " +
+                            "sample=${pictureColor(frame).toUInt().toString(16)}, " +
+                            "center=${frame.getPixel(frame.width / 2, frame.height / 2).toUInt().toString(16)}"
+                        val folder = "/sdcard/Download/player-preview-screens"
+                        shell("mkdir -p $folder")
+                        writeFixturePng(frame, "$folder/player-saver-initial-route-failed.png")
+                    } finally { frame.recycle() }
+                }
+                throw AssertionError("${failure.message}; ${route.get()}; $pixels", failure)
             }
             val before = position.get()
             captureSyntheticScreenshot("player-saver-before")

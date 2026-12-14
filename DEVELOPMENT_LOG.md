@@ -1,3 +1,7 @@
+## 2026-12-14 — Diagnose the movie live surface before Battery Saver
+
+Private packaging and the fixed metadata reset regression passed. Full shard 2 stopped before changing Saver because the initial SDR live frame assertion failed. Add focused diagnostic evidence without changing player behavior. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Retest Batch F privately after the manual-match test retry
 
 Focused Android proved the real metadata reset and strict unchanged peer state. Repeat the exact private optimized build and full Android/offline suite before any signing. See [F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
