@@ -15,7 +15,7 @@ class SubDlCaptionJobAndroidTest {
         val service = app.packageManager.getServiceInfo(job.service, 0)
         assertEquals(SubDlCaptionJobService::class.java.name, service.name)
         assertFalse(service.exported)
-        assertEquals(Manifest.permission.BIND_JOB_SERVICE, service.permission)
+        assertEquals("android.permission.BIND_JOB_SERVICE", service.permission)
         assertTrue(job.isRequireBatteryNotLow)
         assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
         assertEquals(JobInfo.BACKOFF_POLICY_EXPONENTIAL, job.backoffPolicy)

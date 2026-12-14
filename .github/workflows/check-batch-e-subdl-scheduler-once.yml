@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8a8a7aef7a673b91b18c38b28f6eff5f29fb1f65' && github.event.head_commit.message == 'Schedule opt-in subtitles only for verified local editions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5029a4aa25a8ee8898525d0b96f23e3674dacc22' && github.event.head_commit.message == 'Use the declared JobService permission in the Android fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

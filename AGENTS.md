@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Correct the Android job test's unavailable framework constant to the exact declared binding-permission string; manifest and all checks stay intact. No APK.
+
 - 2026-12-14: Android verified masked, default-off custom subtitle setup. Connect the authorized foreground-independent job to current exact editions and the approved network constraint; no live credentials or APK.
 
 - 2026-12-14: Android verified the claimed subtitle worker with owned fixtures. Add private, default-off preview settings and the single approved connectivity permission/gate; no scheduler, live provider or APK yet.
