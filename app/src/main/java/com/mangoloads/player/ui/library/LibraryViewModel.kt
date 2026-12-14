@@ -56,6 +56,8 @@ import com.mangoloads.player.ui.player.WatchCheckpointTarget
 import com.mangoloads.player.ui.player.WatchSessionArchive
 import com.mangoloads.player.ui.player.WatchCheckpointWriter
 import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.player.VerifiedEpisodeSlot
+import com.mangoloads.player.ui.player.nextVerifiedEpisode
 import com.mangoloads.player.ui.player.isWatchObservationTime
 import java.time.Instant
 import java.time.ZoneId
@@ -443,6 +445,56 @@ internal class LibraryViewModel @JvmOverloads constructor(
             )
             if (!key.valid) return null
             LocalOpeningIntervalStore(app, target.tree).load(key).takeIf { current() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun verifiedNextEpisode(target: LocalPlaybackTarget): String? {
+        val openedEdition = target.preferenceEdition ?: return null
+        if (!ownsCaptionPlayback(target)) return null
+        return try {
+            withTimeoutOrNull(1_800L) {
+                val capture = catalogue.value
+                val library = session.state.value
+                val gate = capture.enrichmentRevision(library) ?: return@withTimeoutOrNull null
+                fun current() = ownsCaptionPlayback(target) && catalogue.value === capture &&
+                    session.state.value === library && capture.enrichmentRevision(library) == gate
+                val app = getApplication<Application>()
+                val (selected, series) = withContext(Dispatchers.Default) {
+                    val selected = library.media.singleOrNull {
+                        it.kind == LocalMediaKind.VIDEO && it.documentId == target.documentId
+                    } ?: return@withContext null
+                    val group = capture.titles.singleOrNull { it.isSeries && selected in it.files } ?: return@withContext null
+                    (selected to group).takeIf { group.files.size in 2..5_000 }
+                } ?: return@withTimeoutOrNull null
+                if (!current()) return@withTimeoutOrNull null
+                fun state() = catalogue.value to session.state.value
+                val confirmed = VerifiedCaptionScope.resolve(app, target.tree, selected, ::state)?.key
+                    ?: return@withTimeoutOrNull null
+                val id = confirmed.identity
+                val season = id.season ?: return@withTimeoutOrNull null
+                val episode = id.episode ?: return@withTimeoutOrNull null
+                if (!current() || !id.isSeries || confirmed.edition != openedEdition || episode !in 1..9998)
+                    return@withTimeoutOrNull null
+                val seasonNext = withContext(Dispatchers.Default) {
+                    series.files.filter { media ->
+                        val candidate = MediaNameParser.parse(media.displayName) as? ParsedMediaName.Episode
+                        media.kind == LocalMediaKind.VIDEO && candidate != null && candidate.season == season && candidate.episode == episode + 1
+                    }.singleOrNull()
+                } ?: return@withTimeoutOrNull null
+                val next = VerifiedCaptionScope.resolve(app, target.tree, seasonNext, ::state)?.key
+                    ?: return@withTimeoutOrNull null
+                val nextId = next.identity
+                if (!nextId.isSeries || !current()) return@withTimeoutOrNull null
+                nextVerifiedEpisode(
+                    VerifiedEpisodeSlot(id.groupKey, season, episode, selected.documentId, openedEdition.cacheBindingToken()),
+                    listOf(VerifiedEpisodeSlot(nextId.groupKey, nextId.season ?: 0, nextId.episode ?: 0,
+                        seasonNext.documentId, next.edition.cacheBindingToken())),
+                )?.documentId
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

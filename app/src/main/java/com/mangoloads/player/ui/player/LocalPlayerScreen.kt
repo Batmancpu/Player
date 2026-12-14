@@ -153,6 +153,7 @@ internal fun LocalPlayerScreen(
     onWatchRendererSignal: (WatchRendererSignal) -> Unit = {},
     loadGeneratedCaptions: suspend () -> List<LocalPlaybackSubtitle> = { emptyList() },
     loadCachedOpening: suspend (Long, Boolean) -> RecurringEpisodeIntro? = { _, _ -> null },
+    loadVerifiedNextEpisode: suspend () -> String? = { null },
 ) {
     val context = LocalContext.current
     val uiSettings = remember(context) { PlayerUiSettingsStore(context) }
@@ -572,6 +573,8 @@ internal fun LocalPlayerScreen(
     BackHandler { closePlayer() }
     val watchSampler = remember(player, lifecycle) { WatchMedia3Sampler() }
     val watchRenderer = watchSampler.renderer
+    val naturalEndGate = remember(player, target.sessionId) { NaturalEpisodeEndGate() }
+    var naturalEpisodeEnd by remember(player, target.sessionId) { mutableStateOf(false) }
     fun sampleWatch(forcePaused: Boolean = false) = archiveSignal(watchSampler.sample(
         player, lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED), forcePaused,
     ))
@@ -587,6 +590,8 @@ internal fun LocalPlayerScreen(
                 player.playWhenReady = savedPlayIntent
                 watchPlaying(player.isPlaying)
             } else if (event == Lifecycle.Event.ON_PAUSE) {
+                naturalEndGate.reset()
+                naturalEpisodeEnd = false
                 sampleWatch(forcePaused = true)
                 watchPlaying(false)
                 releaseBoost()
@@ -659,11 +664,28 @@ internal fun LocalPlayerScreen(
                 oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
             ) {
                 watchSampler.onPositionDiscontinuity()
+                naturalEndGate.reset()
+                naturalEpisodeEnd = false
             }
             override fun onEvents(player: Player, events: Player.Events) {
                 transport.snapshot()?.let { transportState = it }
-                watchSampler.onEvents(player, events, lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-                    ?.let(archiveSignal)
+                val foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                watchSampler.onEvents(player, events, foreground)?.let(archiveSignal)
+                val interrupted = events.contains(Player.EVENT_POSITION_DISCONTINUITY) ||
+                    events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || player.playerError != null
+                val stateChanged = events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                if (interrupted || player.playbackState != Player.STATE_ENDED) naturalEpisodeEnd = false
+                if (stateChanged || interrupted || events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
+                    events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)
+                ) {
+                    val accepted = naturalEndGate.observe(
+                        player.currentPosition, player.duration, android.os.SystemClock.elapsedRealtime(),
+                        player.playbackParameters.speed, player.isPlaying,
+                        stateChanged && player.playbackState == Player.STATE_ENDED && player.playWhenReady,
+                        foreground, interrupted,
+                    )
+                    if (accepted) naturalEpisodeEnd = true
+                }
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 videoSize = size
@@ -996,6 +1018,15 @@ internal fun LocalPlayerScreen(
     LaunchedEffect(openingVisible, reduceMotion) {
         if (!openingVisible && !reduceMotion) delay(130)
         openingExitClearance = openingVisible
+    }
+    val nextEpisodeLoader by rememberUpdatedState(loadVerifiedNextEpisode)
+    var nextAtEnd by remember(transport, target.preferenceEdition, naturalEpisodeEnd) { mutableStateOf<String?>(null) }
+    var verifyingNext by remember(transport) { mutableStateOf(false) }
+    val nextAtEndAllowed = naturalEpisodeEnd && openingForeground && !locked && !playerMenuExpanded &&
+        !isScrubbing && !showSideReading && !error && playbackState == Player.STATE_ENDED && !leavingPlayer
+    val latestNextAtEndAllowed by rememberUpdatedState(nextAtEndAllowed)
+    LaunchedEffect(transport, target.preferenceEdition, nextAtEndAllowed) {
+        nextAtEnd = if (nextAtEndAllowed) nextEpisodeLoader() else null
     }
     val captionCenterClearancePx = with(LocalDensity.current) {
         val safe = WindowInsets.safeDrawing
@@ -1332,6 +1363,33 @@ internal fun LocalPlayerScreen(
                             },
                         ) {
                             Text(openingLabel, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                val nextDocument = nextAtEnd
+                if (nextAtEndAllowed && nextDocument != null) {
+                    Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(end = 14.dp, bottom = openingBottom)
+                        .videoControlGlass(controlPatches, RoundedCornerShape(50))) {
+                        val nextLabel = stringResource(R.string.player_next_episode)
+                        TextButton(
+                            enabled = !verifyingNext,
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = nextLabel },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                            onClick = {
+                                verifyingNext = true
+                                scope.launch {
+                                    try {
+                                        val fresh = nextEpisodeLoader()
+                                        if (fresh == nextDocument && latestNextAtEndAllowed &&
+                                            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                                            player.playbackState == Player.STATE_ENDED
+                                        ) leavePlayer { onPlayAdjacentEpisode(nextDocument) }
+                                    } finally { verifyingNext = false }
+                                }
+                            },
+                        ) {
+                            Text(nextLabel, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
