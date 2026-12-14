@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Latest owner playback/subtitle amendment in the C–I spec authorizes opt-in SubDL and connectivity checks, and a verified local fallback if live access is unavailable. Add isolated Android Keystore credentials; no provider/network enabled and no APK.
+
 - 2026-12-13: Exact private unsigned optimized Batch E packaging passed; no APK transfer, signing or publication. Remove the spent guard. E04 provider/scheduling/default attachment still requires authorized scope; public D remains current.
 
 - 2026-12-13: Android verified configured touch/accessibility seek and both native limits. Start exact private optimized E verification; no APK upload, signing or publication. E04 production subtitling remains gated.
