@@ -324,12 +324,35 @@ class ResumeFrameDocumentsUiAndroidTest {
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true,
             ownedTrailerHeroClip = true, ownedTrailerHeroRunout = true)
 
+    @Test(timeout = 140_000)
+    fun ownedDetailsPreviewStopsForRealBatterySaverAndRestartsWithoutChangingAppearance() {
+        val power = checkNotNull(InstrumentationRegistry.getInstrumentation().targetContext
+            .getSystemService(android.os.PowerManager::class.java))
+        val priorSaver = power.isPowerSaveMode
+        // The dedicated hosted emulator otherwise reports charging and won't engage Saver.
+        shellOutput("dumpsys battery unplug")
+        try {
+            setOwnedHeroTestSaver(power, false)
+            assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true,
+                ownedTrailerHeroClip = true, ownedTrailerHeroSaver = true)
+        } finally {
+            try { setOwnedHeroTestSaver(power, priorSaver) } finally { shellOutput("dumpsys battery reset") }
+        }
+    }
+
+    private fun setOwnedHeroTestSaver(power: android.os.PowerManager, enabled: Boolean) {
+        shellOutput("cmd power set-mode " + (if (enabled) "1" else "0"))
+        val deadline = SystemClock.uptimeMillis() + 6_000L
+        while (power.isPowerSaveMode != enabled && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100L)
+        assertEquals("Android Battery Saver failed to change", enabled, power.isPowerSaveMode)
+    }
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
         ownedTrailerHeroClip: Boolean = false, ownedTrailerHeroHome: Boolean = false,
-        ownedTrailerHeroRunout: Boolean = false,
+        ownedTrailerHeroRunout: Boolean = false, ownedTrailerHeroSaver: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -686,7 +709,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                     val target = checkNotNull(trailerMovieTarget)
                     when {
                         ownedTrailerHeroHome -> Unit // already exercised the real Home → Details handoff above
-                        ownedTrailerHeroClip -> assertOwnedHeroJourney(previewPlayed, checkRunout = ownedTrailerHeroRunout)
+                        ownedTrailerHeroClip -> assertOwnedHeroJourney(previewPlayed,
+                            checkRunout = ownedTrailerHeroRunout, checkSaver = ownedTrailerHeroSaver)
                         else -> assertOwnedTrailerJourney(previewPlayed)
                     }
                     val clip = trailerFixtureIndex.single { it.kind == LocalMediaKind.TRAILER }
@@ -741,11 +765,12 @@ class ResumeFrameDocumentsUiAndroidTest {
 
     private fun assertOwnedHeroJourney(
         movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>, homeOnly: Boolean = false,
-        checkRunout: Boolean = false,
+        checkRunout: Boolean = false, checkSaver: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
         val capture = when {
+            checkSaver -> "f05-saver"
             checkRunout -> "f04-detail"
             homeOnly -> "f03-home"
             else -> "f03-detail"
@@ -792,6 +817,9 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             error("The settled owned trailer hero did not render the ${if (redFrame) "red" else "blue"} owned frame")
         }
+        val power = checkNotNull(instrument.targetContext.getSystemService(android.os.PowerManager::class.java))
+        val appearanceStore = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(instrument.targetContext)
+        val savedAppearance = appearanceStore.appearance().encode()
         try {
             awaitStableTouchNode("visible owned trailer hero") { visible("owned-trailer-hero-visible") }
             awaitFrame(redFrame = true)
@@ -803,6 +831,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                 awaitStableTouchNode("Details after tapping the Home video background") { visible("cinema-title-details") }
                 assertNull("Home title artwork opens Details, not the feature movie", movieStarts.get())
                 return
+            }
+            if (checkSaver) {
+                setOwnedHeroTestSaver(power, true)
+                val deadline = SystemClock.uptimeMillis() + 6_000L
+                while (visible("owned-trailer-hero-visible") != null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100L)
+                assertNull("Battery Saver must detach the decorative decoder", visible("owned-trailer-hero-visible"))
+                assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "f05-saver-poster")
+                assertEquals("Settings should not be rewritten on saver", savedAppearance, appearanceStore.appearance().encode())
+                setOwnedHeroTestSaver(power, false)
+                awaitStableTouchNode("Decorative trailer reattached after Battery Saver") { visible("owned-trailer-hero-visible") }
+                awaitFrame(redFrame = true)
+                assertEquals("Settings should not be rewritten after saver", savedAppearance, appearanceStore.appearance().encode())
+                shellOutput("screencap -p /sdcard/Download/player-preview-screens/f05-saver-motion-restored.png")
             }
             val list = awaitStableTouchNode("Details before scrolling away") { visible("cinema-title-details") }
             val bounds = Rect().also(list::getBoundsInScreen)

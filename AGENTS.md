@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: F04 exact native upper/lower decoded-color and offscreen stop passed. Run F05 real Battery Saver poster/motion-preference check before full and unsigned optimized gates. No APK.
+
 - 2026-12-14: F04 compiled; Android route test stopped in Home before exercising optics. Reuse the established physical artwork touch; retain native above/below-color assertions. No APK.
 
 - 2026-12-14: F03 Home moving video and Details handoff passed Android. F04 adds a source-only lower extension, pending exact Android upper/lower frame proof. No APK.

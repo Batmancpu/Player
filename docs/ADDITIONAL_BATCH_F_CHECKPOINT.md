@@ -1,3 +1,9 @@
+## 2026-12-14 — F04 native runout verified and F05 Battery Saver journey
+
+Exact [ordinary CI 49315028517](https://github.com/Batmancpu/Player/actions/runs/49315028517) and [focused Android 15 49315922928](https://github.com/Batmancpu/Player/actions/runs/49315922928) passed at `0a51ef057c72d54098167c0a85e83a03e79e8023` (job 151746480368). One exact case touched the actual Home artwork, reached Details, saw matching red then blue pixels in the untouched upper image and below its fitted lower edge, then verified offscreen stop and unchanged movie/trailer progress. GitHub upload log/catalog agree on artifact 16768356564 SHA-256 `2dab0291077d5a3ed9c7e8e3653ea613af5ce5ba0de33de8b7e46d065d48f254`. No independent visual or ZIP read, no exact GPU/device/perceptual-quality claim.
+
+Add exact native F05 coverage for the Android Battery Saver state with the owned clip: verify the saver stops decorative playback and restores the actual local poster, turning it off recovers decoded motion, saved appearance and resume remain unmodified. Restore the isolated emulator's simulated power state in a finally block. No product flag or permission changed and no APK.
+
 ## 2026-12-14 — Reach the F04 Details fixture through the proven Home touch
 
 [Ordinary CI 49312328321](https://github.com/Batmancpu/Player/actions/runs/49312328321) passed on `5360012466daf0e6f33db27f72ac89a4e74ca136`. [Android 15 49313455021](https://github.com/Batmancpu/Player/actions/runs/49313455021), job 151737590013, did not reach Details: this fixture still used the separate clickable artwork label that previously failed the Home test. It has not yet exercised the new lower optical extension. The runner and catalog report artifact 16765452801 digest `339893ca1ab2b1f783e2465ccc062789c0ce3dd8e62083add611f2cd06ae447d`, without independent visual or archive review.
