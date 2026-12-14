@@ -27,6 +27,8 @@ class OpeningAudioDecodeAndroidTest {
                 }
             } }
             assertNotNull("Own-fixture AAC must decode to real local spectral marks: $diagnostic", found)
+            assertTrue("The owned decoder must expose actual packet and timestamp evidence", diagnostic.startsWith("decoded marks:"))
+            android.util.Log.i("OwnedOpeningFixture", diagnostic)
             val marks = checkNotNull(found)
             assertTrue("The grid has at most 60 half-second marks for a 30-second source", marks.size in 26..60)
             assertTrue("The expected tone yields at least 24 usable local marks", marks.count { it != null } >= 24)

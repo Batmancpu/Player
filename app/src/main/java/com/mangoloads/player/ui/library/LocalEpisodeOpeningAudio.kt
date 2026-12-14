@@ -100,22 +100,43 @@ internal fun decodeOpeningMarks(
         var rate = 0
         var channels = 0
         var phase = 0
+        var firstSourcePtsUs: Long? = null
+        var codecDelayUs = 0L
+        var lastCodecPtsUs = 0L
+        var packets = 0
         var marks: OpeningAudioMarks? = null
         while (!outputDone && SystemClock.elapsedRealtime() < deadline) {
             if (!allowed()) return reject("permit withdrawn during decode")
             if (!inputDone) {
                 val index = codec.dequeueInputBuffer(4_000L)
                 if (index >= 0) {
+                    val sampleTrack = extractor.sampleTrackIndex
                     val pts = extractor.sampleTime
                     val input = codec.getInputBuffer(index) ?: return reject("no input buffer")
                     input.clear()
-                    val count = if (pts >= 0 && pts < stopAtUs) extractor.readSampleData(input, 0) else -1
+                    if (sampleTrack >= 0 && sampleTrack != track) return reject("sample from another track")
+                    if (sampleTrack == track && pts in -2_000_000L until stopAtUs &&
+                        extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0
+                    ) return reject("encrypted audio sample")
+                    // A valid packet may have negative PTS due to AAC priming. Only an
+                    // absent selected track or exhausted data is an end-of-stream signal.
+                    if (sampleTrack == track && pts < -2_000_000L) return reject("unbounded audio preroll")
+                    val count = if (sampleTrack == track && pts < stopAtUs)
+                        extractor.readSampleData(input, 0) else -1
                     if (count < 0) {
-                        codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        codec.queueInputBuffer(index, 0, 0, lastCodecPtsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         inputDone = true
                     } else {
                         if (count > input.capacity()) return reject("input size does not fit")
-                        codec.queueInputBuffer(index, 0, count, pts, 0)
+                        if (firstSourcePtsUs == null) {
+                            firstSourcePtsUs = pts
+                            codecDelayUs = (-pts).coerceAtLeast(0L)
+                        }
+                        val codecPts = pts + codecDelayUs
+                        if (codecPts < lastCodecPtsUs) return reject("audio packet time moved backwards")
+                        codec.queueInputBuffer(index, 0, count, codecPts, 0)
+                        lastCodecPtsUs = codecPts
+                        packets++
                         extractor.advance()
                     }
                 }
@@ -148,7 +169,7 @@ internal fun decodeOpeningMarks(
                     val frameCount = info.size / unit
                     var frame = (builder.stride - phase) % builder.stride
                     while (frame < frameCount) {
-                        val pts = info.presentationTimeUs + frame * 1_000_000L / rate
+                        val pts = info.presentationTimeUs - codecDelayUs + frame * 1_000_000L / rate
                         if (pts >= stopAtUs) break
                         val offset = info.offset + frame * unit
                         var sum = 0
@@ -164,7 +185,8 @@ internal fun decodeOpeningMarks(
         val result = marks?.finish() ?: return reject("no PCM output; inputDone=$inputDone outputDone=$outputDone")
         val good = result.count { it != null }
         if (result.size < 26 || good < 24)
-            return reject("insufficient marks: bins=${result.size} good=$good inputDone=$inputDone outputDone=$outputDone")
+            return reject("insufficient marks: bins=${result.size} good=$good packets=$packets firstSourcePtsUs=$firstSourcePtsUs inputDone=$inputDone outputDone=$outputDone")
+        diagnostic?.invoke("decoded marks: bins=${result.size} good=$good packets=$packets firstSourcePtsUs=$firstSourcePtsUs")
         return result
     } finally { codec.release() }
 }

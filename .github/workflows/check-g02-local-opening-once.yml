@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8d1be01651c85a531f11c480e22961e7d6945735' && github.event.head_commit.message == 'Report why the owned local AAC fixture was rejected' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '7e3d0e03b62e106180d2f766ac1348b5551807a3' && github.event.head_commit.message == 'Decode bounded AAC preroll without ending the local analysis' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

@@ -1,3 +1,7 @@
+## 2026-12-14 — Keep AAC priming separate from end-of-stream
+
+Android reported a decoder format and immediate EOF without marks. Preserve bounded priming and the original media grid while keeping the actual decode and validity assertions. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
+
 ## 2026-12-14 — Diagnose the owned Audio Analysis Android fixture
 
 The synthetic AAC fixture returned no marks. Keep the production path inactive and all decode limits unchanged; surface only the exact synthetic rejection reason to the test. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).

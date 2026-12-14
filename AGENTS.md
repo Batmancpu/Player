@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 
+- 2026-12-14: G02 native diagnostic saw EOS with no bins. Separate absent extractor track from bounded negative AAC priming and preserve original timestamps; exact retest pending.
+
 - 2026-12-14: G02 native AAC fixture returned no marks. Add exact diagnostic to distinguish format, duration, buffer or signal rejection; keep all protections in place.
 
 - 2026-12-14: G02 bounded read-only audio reader passed ordinary CI. Verify the owned native AAC decoder path using one exact nonpublishing test before enabling scheduling.
