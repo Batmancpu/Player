@@ -319,6 +319,19 @@ internal fun rememberConfirmedMovieEditionGroups(
 internal suspend fun readRevisionBoundEpisodeWatchMetadata(
     context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, edition: WatchEditionIdentity,
 ): WatchPublicMatch? = withContext(Dispatchers.IO) {
+    val match = readCachedEpisodeWatchCandidate(context, tree, title, selected) ?: return@withContext null
+    val revision = VerifiedLocalVideoRevision.read(context, Uri.parse(tree), selected.documentId)
+        ?: return@withContext null
+    val confirmed = WatchEditionIdentity.fromVerifiedDocument(
+        revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs,
+    )
+    match.takeIf { confirmed == edition }
+}
+
+/** Candidate identity from a bounded private episode row, not a live revision or provider proof. */
+internal suspend fun readCachedEpisodeWatchCandidate(
+    context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia,
+): WatchPublicMatch? = withContext(Dispatchers.IO) {
     if (!title.isSeries || title.files.size !in 1..5_000 ||
         title.files.singleOrNull { it.documentId == selected.documentId } != selected
     ) return@withContext null
@@ -340,16 +353,10 @@ internal suspend fun readRevisionBoundEpisodeWatchMetadata(
             add(CachedEpisodeEvidence(item.optString("watchVideoId"), season, number))
         }
     }
-    val match = corroboratedEpisodeMatch(
+    corroboratedEpisodeMatch(
         parsed, group, row.optString("id"), row.opt("manual") as? Boolean,
         row.strictEpisodeNumber("watchSeriesYear"), evidence,
-    ) ?: return@withContext null
-    val revision = VerifiedLocalVideoRevision.read(context, Uri.parse(tree), selected.documentId)
-        ?: return@withContext null
-    val confirmed = WatchEditionIdentity.fromVerifiedDocument(
-        revision.tree, revision.documentId, revision.sizeBytes, revision.modifiedAtMs,
     )
-    match.takeIf { confirmed == edition }
 }
 
 private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {

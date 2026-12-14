@@ -1,14 +1,14 @@
-name: One-time Batch E exact ready-caption verification
+name: One-time Batch E ready-caption fast-path retest
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-ready-captions-once.yml']
+    paths: ['.github/workflows/check-batch-e-ready-caption-fast-path-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6d9fe912091752ca5645116cd1ffab18d4c5d5f1' && github.event.head_commit.message == 'Attach verified ready captions only at initial playback' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '788ec0cfd215739b37a691e4ff735e2a8de21a3b' && github.event.head_commit.message == 'Verify the ready caption cache once on the playback startup path' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

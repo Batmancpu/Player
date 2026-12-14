@@ -15,6 +15,25 @@ internal class VerifiedCaptionScope private constructor(val key: SubtitleQueueKe
     val search: EnglishSubtitleSearch get() = requireNotNull(EnglishSubtitleSearch.forExactMatch(key.identity))
 
     companion object {
+        /** Preflight a private ready-cache key without document I/O; never sufficient to attach or fetch. */
+        suspend fun indexedCandidate(
+            context: Context, tree: String, media: DiscoveredLocalMedia,
+            catalogue: CatalogueSnapshot, library: LibrarySessionState,
+        ): SubtitleQueueKey? = withContext(Dispatchers.Default) {
+            if (media.kind != LocalMediaKind.VIDEO || catalogue.tree != tree ||
+                catalogue.enrichmentRevision(library) == null) return@withContext null
+            val title = catalogue.titles.singleOrNull { candidate ->
+                coroutineContext.ensureActive()
+                candidate.files.any { it == media }
+            } ?: return@withContext null
+            val edition = indexedWatchEdition(tree, media) ?: return@withContext null
+            val match = if (title.isSeries) readCachedEpisodeWatchCandidate(context, tree, title, media)
+                else readRevisionBoundMovieWatchMetadata(context, tree, title, edition)?.match
+            val identity = match?.identity ?: return@withContext null
+            if (EnglishSubtitleSearch.forExactMatch(identity) == null) return@withContext null
+            SubtitleQueueKey(edition, identity)
+        }
+
         /**
          * Call again immediately before accepting deferred bytes. Does not fetch, upload, acquire
          * grants, reopen playback, update metadata, or wait on the player's startup path.

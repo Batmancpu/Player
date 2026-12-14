@@ -1010,7 +1010,9 @@ class ResumeFrameDocumentsUiAndroidTest {
         )).single()
         try {
             assertEquals(1, GeneratedCaptionMediaStore.save(app, old.key, listOf(caption)) { true }.size)
-            withTimeout(5_000L) { model.catalogue.first { it.tree == tree && it.titles.isNotEmpty() } }
+            val projected = withTimeout(5_000L) { model.catalogue.first { it.tree == tree && it.titles.isNotEmpty() } }
+            assertEquals("Private index preflight must point to the corrected edition's cache key",
+                verified.key, VerifiedCaptionScope.indexedCandidate(app, tree, media, projected, model.session.state.value))
             suspend fun play(after: Long): LocalPlaybackTarget {
                 withContext(Dispatchers.Main) { model.playDocument(media.documentId) }
                 return withTimeout(10_000L) {
@@ -1031,7 +1033,8 @@ class ResumeFrameDocumentsUiAndroidTest {
             val resumed = play(opened.sessionId)
             assertEquals(opened.uri, resumed.uri)
             assertEquals(opened.positionMs, resumed.positionMs)
-            assertEquals(verified.key.edition, resumed.preferenceEdition)
+            assertEquals("First playback target must include the live-verified revision when the cache is ready",
+                verified.key.edition, resumed.preferenceEdition)
             val attached = resumed.startupGeneratedCaptions.single()
             assertEquals("en", attached.language)
             assertEquals(caption.digest, attached.documentId)

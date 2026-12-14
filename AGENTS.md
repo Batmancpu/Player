@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: Ready-cache first playback returned no verified edition on the Android reopen test. Overlap private lookup with local opening, retain a single final live scope check and the same optional wait; retest pending. No APK.
+
 - 2026-12-14: Android verified native full English ASS vs signs-only and explicit Off. Attach only exact ready cached subtitles at first prepare; stale or late results cannot replace media. No APK.
 
 - 2026-12-14: Android verified the real English main/explicit commentary/Automatic journey and reviewed its frame. Prefer supported full English dialogue while respecting explicit Off and Android captioning. No APK.
