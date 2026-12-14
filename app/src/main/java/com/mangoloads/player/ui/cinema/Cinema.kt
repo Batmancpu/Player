@@ -117,6 +117,8 @@ import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.library.LocalTrailerSidecar
 import com.mangoloads.player.ui.library.SafLocalMediaSource
 import com.mangoloads.player.ui.player.LocalTrailerDialog
+import com.mangoloads.player.ui.player.OwnedTrailerHero
+import com.mangoloads.player.ui.player.trailerHeroViewportReady
 import kotlinx.coroutines.CancellationException
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
@@ -681,6 +683,7 @@ internal fun CinemaLibrary(
                                             movieEditions = groupsByPoster[title.key], preferredCopy = selectedMovies[title.key],
                                             onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
                                             episodeVersionsReady = episodeVersionsReady,
+                                            allowAmbientTrailer = !saver,
                                         )
                                     }
                                 }
@@ -1332,6 +1335,7 @@ private fun TitlePage(
     onChooseEdition: (suspend (ConfirmedEditionGroup, DiscoveredLocalMedia) -> Boolean)? = null,
     navigationAnchorKey: String = title.key,
     episodeVersionsReady: Boolean = false,
+    allowAmbientTrailer: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1445,6 +1449,42 @@ private fun TitlePage(
         localTrailerError = resolved == null
         pendingTrailer = false
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val heroInView by remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.key == "title-header" }
+            !listState.isScrollInProgress && item != null &&
+                trailerHeroViewportReady(item.size, item.offset, info.viewportStartOffset, info.viewportEndOffset)
+        }
+    }
+    var suppressHeroForMovie by remember(tree, playFile) { mutableStateOf(false) }
+    val ambientEligible = active && foreground && allowAmbientTrailer && heroInView &&
+        LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current &&
+        !pendingTrailer && localTrailerUri == null && !suppressHeroForMovie && !detailMenu && !detailIme &&
+        !showSynopsis && !showCredits && !showLanguages && !showVersions && !showPosterChoices &&
+        person == null && episodeVersionSlot == null && !confirmHide && matchReset == null
+    val heroTrailerUri by key(tree, playFile, ownedTrailer, ambientEligible) {
+        produceState<Uri?>(null) {
+            val source = ownedTrailer?.takeIf { ambientEligible } ?: return@produceState
+            delay(700L) // A settled hero only; leave scrolling and primary playback alone.
+            value = try {
+                SafLocalMediaSource(context.applicationContext, Uri.parse(tree)).resolveTrailer(playFile, source)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val pageInk = cinemaCanvasColor(LocalPlayerAppearance.current.amoledBackgrounds)
@@ -1467,10 +1507,12 @@ private fun TitlePage(
     ) {
         item(key = "title-header") {
             DetailHeader(tree, title, resolver, listing, listState, { origin, localArtwork ->
+                suppressHeroForMovie = true
                 onPlayFromControl(playFile, preview ?: localArtwork, origin)
             },
                 localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
-                onSynopsis = { showSynopsis = true }, navigationAnchorKey = navigationAnchorKey)
+                onSynopsis = { showSynopsis = true }, navigationAnchorKey = navigationAnchorKey,
+                ambientTrailer = heroTrailerUri.takeIf { ambientEligible })
         }
         if (showsVersions) item(key = "local-versions") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 52.dp),
@@ -1578,6 +1620,7 @@ private fun TitlePage(
                 Column(Modifier.padding(horizontal = 18.dp)
                     .semantics { testTag = "cinema-local-preview-play"; testTagsAsResourceId = true }
                     .clickable(role = Role.Button, onClickLabel = "Play local video") {
+                        suppressHeroForMovie = true
                         onPlayFromControl(playFile, image, coordinates.playbackOrigin())
                     }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Keep the play affordance above the image so the floating dock does not
@@ -1671,7 +1714,10 @@ private fun TitlePage(
                         },
                         modifier = Modifier.fillMaxWidth()
                             .semantics { testTag = "cinema-episode-row"; testTagsAsResourceId = true }
-                            .clickable(enabled = local != null, role = Role.Button) { local?.let { onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin()) } },
+                            .clickable(enabled = local != null, role = Role.Button) { local?.let {
+                                suppressHeroForMovie = true
+                                onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin())
+                            } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                     if (canManage) {
@@ -2145,6 +2191,7 @@ private fun DetailHeader(
     pull: () -> Float,
     onSynopsis: () -> Unit,
     navigationAnchorKey: String,
+    ambientTrailer: Uri? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -2169,6 +2216,7 @@ private fun DetailHeader(
                 }
             }) {
                 CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                ambientTrailer?.let { OwnedTrailerHero(it, Modifier.matchParentSize()) }
             }
         }
         Column(

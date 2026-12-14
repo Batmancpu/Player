@@ -24,5 +24,16 @@ class OwnedTrailerBoundaryTest(unittest.TestCase):
         self.assertIn("currentCoroutineContext().ensureActive()", p)
         self.assertIn('Text(if (pendingTrailer) "Opening trailer…" else "Watch local trailer"', p)
 
+    def test_owned_motion_never_uses_feature_or_network_transport(self):
+        hero = (ROOT / "player/OwnedTrailerHero.kt").read_text()
+        page = (ROOT / "cinema/Cinema.kt").read_text()
+        for needed in ("ownedTrailerMediaSource(context, uri)", "player.release()",
+                       "TRACK_TYPE_AUDIO, true", "TRACK_TYPE_TEXT, true", "isCurrentMediaItemSeekable"):
+            self.assertIn(needed, hero)
+        for private_feature in ("ResumePositions", "WatchArchive", "PlaybackPreference", "HttpDataSource", "WebView"):
+            self.assertNotIn(private_feature, hero)
+        self.assertIn("active && foreground && allowAmbientTrailer && heroInView", page)
+        self.assertIn("!pendingTrailer && localTrailerUri == null && !suppressHeroForMovie", page)
+
 if __name__ == "__main__":
     unittest.main()

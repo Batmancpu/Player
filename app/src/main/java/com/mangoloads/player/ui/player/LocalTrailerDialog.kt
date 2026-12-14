@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.player
 
+import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -85,13 +87,7 @@ internal fun LocalTrailerDialog(uri: Uri, reduceMotion: Boolean, onClose: () -> 
             lifecycle.addObserver(observer)
             player.addListener(listener)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                val item = MediaItem.Builder()
-                    .setMediaId("owned-local-trailer")
-                    .setUri(uri)
-                    .setMimeType(MimeTypes.VIDEO_MP4)
-                    .build()
-                val contentOnly = DataSource.Factory { ContentDataSource(context) }
-                player.setMediaSource(ProgressiveMediaSource.Factory(contentOnly).createMediaSource(item))
+                player.setMediaSource(ownedTrailerMediaSource(context, uri))
                 player.prepare()
                 transport.play()
             } else close()
@@ -136,4 +132,17 @@ internal fun LocalTrailerDialog(uri: Uri, reduceMotion: Boolean, onClose: () -> 
             },
         )
     }
+}
+
+/** The explicit and decorative trailer paths share exactly the same local admission boundary. */
+@OptIn(UnstableApi::class)
+internal fun ownedTrailerMediaSource(context: Context, uri: Uri): MediaSource {
+    require(uri.scheme == "content" && uri.authority == "com.android.externalstorage.documents")
+    val item = MediaItem.Builder()
+        .setMediaId("owned-local-trailer")
+        .setUri(uri)
+        .setMimeType(MimeTypes.VIDEO_MP4)
+        .build()
+    val contentOnly = DataSource.Factory { ContentDataSource(context) }
+    return ProgressiveMediaSource.Factory(contentOnly).createMediaSource(item)
 }

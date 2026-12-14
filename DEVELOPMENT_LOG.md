@@ -1,3 +1,7 @@
+## 2026-12-14 — F03 Details poster-first owned motion
+
+Exact Android proved the explicit local trailer progressed through actual frames and returned without modifying movie resume. Add one muted Details hero; verify real motion, prioritization of explicit playback and offscreen teardown before adding Home. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Verify trailer playback progression in decoded frames
 
 The actual trailer played; the transport accessibility assertion did not observe its range. Test two real H.264 color frames in temporal order without seeking, then return and verify movie resume. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

@@ -310,10 +310,15 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun ownedLocalTrailerRendersAndReturnsWithoutChangingMovieResume() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true)
 
+    @Test(timeout = 105_000)
+    fun ownedHeroPresentsRealMotionThenStopsBeforeTrailerRow() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true, ownedTrailerHeroClip = true)
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
+        ownedTrailerHeroClip: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -369,8 +374,13 @@ class ResumeFrameDocumentsUiAndroidTest {
 
         try {
             testPreferences.clearForTest()
+            if (ownedTrailerClip && !ownedTrailerHeroClip) {
+                val store = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(app)
+                store.setAppearance(store.appearance().copy(artworkMotion = false))
+            }
             automation.serviceInfo = automation.serviceInfo.apply {
                 flags = originalFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                if (ownedTrailerHeroClip) flags = flags or AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
             }
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
@@ -657,7 +667,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (verifyCaptionScope) assertActualCaptionScope(app, tree, expectedTree, titles.single(), scopePreferences)
                 } else if (ownedTrailerClip) {
                     val target = checkNotNull(trailerMovieTarget)
-                    assertOwnedTrailerJourney(previewPlayed)
+                    if (ownedTrailerHeroClip) assertOwnedHeroJourney(previewPlayed)
+                    else assertOwnedTrailerJourney(previewPlayed)
                     val clip = trailerFixtureIndex.single { it.kind == LocalMediaKind.TRAILER }
                     runBlocking {
                         assertEquals(2_725L, ResumePositions.load(app, tree, target.documentId))
@@ -688,6 +699,59 @@ class ResumeFrameDocumentsUiAndroidTest {
                 testPreferences.restore()
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
+        }
+    }
+
+    private fun assertOwnedHeroJourney(movieStarts: AtomicReference<Pair<DiscoveredLocalMedia, Uri?>?>) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        fun visible(tag: String): AccessibilityNodeInfo? {
+            fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && node.viewIdResourceName == tag) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let(::scan)?.let { return it }
+                return null
+            }
+            return automation.rootInActiveWindow?.takeIf { it.packageName == instrument.targetContext.packageName }?.let(::scan)
+        }
+        fun awaitFrame(redFrame: Boolean) {
+            val deadline = SystemClock.uptimeMillis() + 12_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                val found = automation.takeScreenshot()?.let { image ->
+                    try {
+                        val y = image.height * 17 / 100
+                        listOf(image.width / 4, image.width * 3 / 4).all { x ->
+                            val px = image.getPixel(x, y)
+                            val red = Color.red(px)
+                            val green = Color.green(px)
+                            val blue = Color.blue(px)
+                            if (redFrame) red > 140 && red > green + 100 && red > blue + 100
+                            else blue > 140 && blue > green + 100 && blue > red + 100
+                        }
+                    } finally { image.recycle() }
+                } ?: false
+                if (found) return
+                SystemClock.sleep(100L)
+            }
+            error("The settled Details hero did not render the ${if (redFrame) "red" else "blue"} owned frame")
+        }
+        try {
+            awaitStableTouchNode("visible owned trailer hero") { visible("owned-trailer-hero-visible") }
+            awaitFrame(redFrame = true)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-owned-hero-red.png")
+            awaitFrame(redFrame = false)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-owned-hero-blue.png")
+            val list = awaitStableTouchNode("Details before scrolling away") { visible("cinema-title-details") }
+            val bounds = Rect().also(list::getBoundsInScreen)
+            val x = bounds.centerX()
+            shellOutput("input swipe $x ${bounds.top + bounds.height() * 4 / 5} $x ${bounds.top + bounds.height() / 5} 480")
+            SystemClock.sleep(1_200L) // Past the hero's normal restart dwell.
+            assertNull("A scrolled-away hero must remain detached after the normal restart dwell",
+                visible("owned-trailer-hero-visible"))
+            assertNull("Hero playback never starts the feature film", movieStarts.get())
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-offscreen-stopped.png")
+        } catch (failure: Throwable) {
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/f03-detail-hero-failed.png") }
+            throw failure
         }
     }
 
