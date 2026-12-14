@@ -317,11 +317,18 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     previousEpisodeDocumentId = selection.neighbours.previousDocumentId,
                     nextEpisodeDocumentId = selection.neighbours.nextDocumentId,
                 )
+                val ready = startupCaptionOptions(target, selection.media)?.takeIf {
+                    it.catalogue === catalogue.value && it.library === session.state.value
+                }
+                val chosen = if (ready == null) target else target.copy(
+                    preferenceEdition = ready.edition,
+                    startupGeneratedCaptions = ready.options,
+                )
                 if (ticket == playbackGeneration && folder.value.folder?.tree == selected.tree) {
                     val watch = LocalWatchSession(ticket)
                     localWatch = watch
-                    mutablePlayback.value = LocalPlaybackState(target = target)
-                    bindWatchEdition(target, watch, selection.media)
+                    mutablePlayback.value = LocalPlaybackState(target = chosen)
+                    bindWatchEdition(chosen, watch, selection.media)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
@@ -352,7 +359,57 @@ internal class LibraryViewModel @JvmOverloads constructor(
         return binding.takeIf { ownsCaptionPlayback(target) }
     }
 
-    /** Local fetch only, called from the subtitle controls rather than initial play. */
+    private data class StartupCaptionOptions(
+        val edition: WatchEditionIdentity,
+        val options: List<LocalPlaybackSubtitle>,
+        val catalogue: CatalogueSnapshot,
+        val library: LibrarySessionState,
+    )
+
+    /** Only fast, already-committed private reads get into the first MediaItem. Never wait on a job,
+     * a provider or a slow SAF response, and never change the item from a late startup result. */
+    private suspend fun startupCaptionOptions(
+        target: LocalPlaybackTarget, media: DiscoveredLocalMedia,
+    ): StartupCaptionOptions? {
+        val app = getApplication<Application>()
+        fun current(): Boolean = playbackGeneration == target.sessionId &&
+            folder.value.folder?.tree == target.tree && session.state.value.tree == target.tree
+        val lookup = viewModelScope.async {
+            try {
+                if (!current() || !GeneratedCaptionMediaStore.mayHaveTracks(app)) return@async null
+                suspend fun exact() = VerifiedCaptionScope.resolve(app, target.tree, media) {
+                    catalogue.value to session.state.value
+                }
+                val expected = exact()?.key ?: return@async null
+                val tracks = GeneratedCaptionMediaStore.tracks(app, expected)
+                if (tracks.isEmpty() || !current()) return@async null
+                val capturedCatalogue = catalogue.value
+                val capturedLibrary = session.state.value
+                if (exact()?.key != expected || !current() || capturedCatalogue !== catalogue.value ||
+                    capturedLibrary !== session.state.value) return@async null
+                val options = generatedCaptionPlaybackOptions(app.packageName, expected,
+                    app.getString(com.mangoloads.player.R.string.player_generated_caption_primary),
+                    app.getString(com.mangoloads.player.R.string.player_generated_caption_alternate), tracks)
+                options.takeIf { it.isNotEmpty() }?.let {
+                    StartupCaptionOptions(expected.edition, it, capturedCatalogue, capturedLibrary)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Cache, binder or provider errors never prevent opening the original local video.
+                null
+            }
+        }
+        // The lookup is a sibling, not a child of the timeout: a misbehaving document provider
+        // cannot block choosing the movie even if cancellation takes time in its own process.
+        return try {
+            withTimeoutOrNull(110L) { lookup.await() }
+        } finally {
+            lookup.cancel()
+        }
+    }
+
+    /** Re-reads ready exact local options for an explicit selection; never fetches from the provider. */
     suspend fun generatedCaptionOptions(target: LocalPlaybackTarget): List<LocalPlaybackSubtitle> {
         val expected = currentCaptionBinding(target) ?: return emptyList()
         val app = getApplication<Application>()

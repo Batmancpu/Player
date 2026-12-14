@@ -985,9 +985,64 @@ class ResumeFrameDocumentsUiAndroidTest {
         assertEquals(corrected, correctedScope.search.identity.imdbId)
         assertEquals(first.key.edition, correctedScope.key.edition)
         assertTrue(first.key != correctedScope.key)
+        assertReadyCaptionStartup(app, tree, media, state, first, correctedScope)
         access.clearSelected()
         assertTrue(access.grants().single { it.tree == tree }.read)
         assertNull(VerifiedCaptionScope.resolve(app, tree, media) { catalogue to state })
+    }
+
+    private suspend fun assertReadyCaptionStartup(
+        app: android.content.Context, tree: String, media: DiscoveredLocalMedia, state: LibrarySessionState,
+        old: VerifiedCaptionScope, verified: VerifiedCaptionScope,
+    ) {
+        val model = withContext(Dispatchers.Main) {
+            LibraryViewModel(app.applicationContext as Application,
+                FolderUiState(LocalFolder(tree, "Owned startup captions"), busy = false), state,
+                restorePersistedFolder = false, enableCatalogueEnrichment = false)
+        }
+        val keys = listOf(old.key, verified.key)
+        val files = keys.map { key ->
+            File(app.filesDir, "generated-subtitles-v1/${com.mangoloads.player.ui.player.SubtitleLedgerToken.derive(key).binding}")
+        }
+        assertTrue("The test only manages new owned generated-caption bindings", files.none(File::exists))
+        val caption = checkNotNull(com.mangoloads.player.ui.player.SubtitleDownloadValidation.read(
+            "owned.srt", "1\n00:00:00,100 --> 00:00:03,500\nOwned ready English dialogue\n".byteInputStream(),
+        )).single()
+        try {
+            assertEquals(1, GeneratedCaptionMediaStore.save(app, old.key, listOf(caption)) { true }.size)
+            withTimeout(5_000L) { model.catalogue.first { it.tree == tree && it.titles.isNotEmpty() } }
+            suspend fun play(after: Long): LocalPlaybackTarget {
+                withContext(Dispatchers.Main) { model.playDocument(media.documentId) }
+                return withTimeout(10_000L) {
+                    checkNotNull(model.playback.first { it.target?.sessionId?.let { id -> id > after } == true }.target)
+                }
+            }
+            // The matching file still has the old exact cached captions, but metadata correction
+            // makes that binding ineligible. A later file for the new exact binding must not reload it.
+            val opened = play(0L)
+            assertTrue("Old-match cache never enters the new first media item", opened.startupGeneratedCaptions.isEmpty())
+            assertEquals(1, GeneratedCaptionMediaStore.save(app, verified.key, listOf(caption)) { true }.size)
+            val settled = withTimeout(5_000L) {
+                checkNotNull(model.playback.first {
+                    it.target?.sessionId == opened.sessionId && it.target?.preferenceTitle != null
+                }.target)
+            }
+            assertTrue("A late result never changes already-opened media", settled.startupGeneratedCaptions.isEmpty())
+            val resumed = play(opened.sessionId)
+            assertEquals(opened.uri, resumed.uri)
+            assertEquals(opened.positionMs, resumed.positionMs)
+            assertEquals(verified.key.edition, resumed.preferenceEdition)
+            val attached = resumed.startupGeneratedCaptions.single()
+            assertEquals("en", attached.language)
+            assertEquals(caption.digest, attached.documentId)
+            assertEquals("brr-caption-${caption.digest}", attached.stableTrackId)
+            assertTrue(Uri.parse(attached.uri).pathSegments.contains(
+                com.mangoloads.player.ui.player.SubtitleLedgerToken.derive(verified.key).binding))
+            assertFalse("The original grant stays read-only", AndroidFolderAccessStore(app).grants().single { it.tree == tree }.write)
+        } finally {
+            withContext(Dispatchers.Main) { model.closePlayback(); model.viewModelScope.cancel() }
+            files.forEach(File::deleteRecursively)
+        }
     }
 
     private suspend fun assertForegroundCaptionOwnership(

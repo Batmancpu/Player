@@ -48,6 +48,8 @@ internal data class LocalPlaybackTarget(
     val sessionId: Long = 0L,
     val preferenceEdition: WatchEditionIdentity? = null,
     val preferenceTitle: PlaybackTitleScope? = null,
+    // Immutable ready private cache options, checked before this media item is first constructed.
+    val startupGeneratedCaptions: List<LocalPlaybackSubtitle> = emptyList(),
 )
 internal data class LocalPlaybackSubtitle(
     val documentId: String,

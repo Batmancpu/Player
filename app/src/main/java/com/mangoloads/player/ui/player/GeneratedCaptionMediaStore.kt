@@ -103,6 +103,12 @@ internal object GeneratedCaptionMediaStore {
         }
     }
 
+    /** A cheap negative check avoids SAF work for an install that has never retained captions. */
+    suspend fun mayHaveTracks(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val root = File(context.applicationContext.filesDir, ROOT)
+        root.isDirectory && !Files.isSymbolicLink(root.toPath())
+    }
+
     suspend fun tracks(context: Context, current: SubtitleQueueKey): List<GeneratedCaptionTrack> =
         withContext(Dispatchers.IO) {
             lock.withLock {

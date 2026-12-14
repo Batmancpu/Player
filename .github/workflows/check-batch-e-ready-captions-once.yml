@@ -1,14 +1,14 @@
-name: One-time Batch E full-dialogue caption verification
+name: One-time Batch E exact ready-caption verification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-batch-e-full-captions-once.yml']
+    paths: ['.github/workflows/check-batch-e-ready-captions-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8519a97ba265fca860b893b71bbbba9f29e18396' && github.event.head_commit.message == 'Prefer full English dialogue without replacing native media' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6d9fe912091752ca5645116cd1ffab18d4c5d5f1' && github.event.head_commit.message == 'Attach verified ready captions only at initial playback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify full English captions and explicit Off on owned local media
+      - name: Verify ready, stale and late private captions through the real read-only folder
         shell: bash
         run: |
           set -euo pipefail
@@ -48,4 +48,4 @@ jobs:
           fi
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.AutomaticCaptionAndroidTest'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realCaptionScopeRequiresCurrentReadOnlyEditionAndRechecksCorrection'
