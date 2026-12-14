@@ -746,9 +746,24 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (!trailerFrame) SystemClock.sleep(100L)
             }
             assertTrue("The separate trailer displays the actual slate H.264 frame", trailerFrame)
-            awaitStableTouchNode("advancing time in the trailer renderer") {
-                find { node -> node.text?.toString()?.matches(Regex("0:(0[1-9]|[12][0-9])")) == true }
+            // Visible time labels share a transport hierarchy. Read the actual exposed seek
+            // value, not the standalone Text node or a constant screenshot of one position.
+            val seekLabel = instrument.targetContext.getString(com.mangoloads.player.R.string.player_position)
+            val advanceDeadline = SystemClock.uptimeMillis() + 8_000L
+            var initialPosition: Float? = null
+            var observedAdvance = false
+            while (!observedAdvance && SystemClock.uptimeMillis() < advanceDeadline) {
+                val position = find { it.contentDescription?.toString() == seekLabel && it.rangeInfo != null }
+                    ?.rangeInfo?.let { range ->
+                        range.current.takeIf { range.max in 29_900f..30_100f && it >= 0f && it < range.max }
+                    }
+                if (position != null) {
+                    val initial = initialPosition ?: position.also { initialPosition = it }
+                    observedAdvance = position - initial >= 600f
+                }
+                if (!observedAdvance) SystemClock.sleep(150L)
             }
+            assertTrue("The real accessible trailer timeline advances without a seek", observedAdvance)
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/f02-owned-trailer.png")
             assertNull("Opening a trailer must not start movie playback", movieStarts.get())
             assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))

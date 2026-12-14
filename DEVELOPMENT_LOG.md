@@ -1,3 +1,7 @@
+## 2026-12-14 — Measure real trailer playback progress from Android seek semantics
+
+The pinned More action rendered the actual slate trailer. Observe two real timeline values, not a standalone Text touch target; retain all original return and resume assertions. Exact retry pending. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).
+
 ## 2026-12-14 — Surface the owned trailer in Details More
 
 The focused fixture did not reach the lower trailer row; keep the simple hero Play and add a reachable, conditionally available local trailer action to pinned More. Exact Android verification is pending. See [Batch F checkpoint](docs/ADDITIONAL_BATCH_F_CHECKPOINT.md).

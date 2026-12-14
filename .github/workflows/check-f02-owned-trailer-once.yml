@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '447a775e85164175b342ffc8e9b5c3a9b2ee6479' && github.event.head_commit.message == 'Expose verified local trailer playback in Details More' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b7fcd968684da0e01d456fc61289d6e12d93e898' && github.event.head_commit.message == 'Observe the actual trailer timeline through seek semantics' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

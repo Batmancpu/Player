@@ -1,3 +1,9 @@
+## 2026-12-14 — Read actual F02 progress from the accessible seek control
+
+[Ordinary CI 49295721428](https://github.com/Batmancpu/Player/actions/runs/49295721428) passed on `b7fcd96`. [Focused Android 15 49296534493](https://github.com/Batmancpu/Player/actions/runs/49296534493), job 151677772971, opened the pinned More action and passed the actual decoded slate/letterbox samples. It stopped before closing because the fixture tried to find the standalone elapsed label as a stable accessible touch target. The opened, verified 320×640 screenshot showed the separate Trailer playing at 0:08 of 0:30 with its advancing fraction. Artifact 16756596190 SHA-256 `24726543045e64e71e40beb8c58efbd17982879ff59a9d8871bdadfd46368787`. This is not yet the end-to-end return or saved-state verdict.
+
+Observe two real accessible seek slider range values without interacting, require forward movement against the known 30-second fixture, and preserve the existing decoded frame, close/return, strict read-only and persisted movie/trailer resume assertions. No production change or APK. Repeat the exact focused route before enabling the prepared F03 Details implementation.
+
 ## 2026-12-14 — Make the local trailer reachable from pinned Details actions
 
 Exact [ordinary CI 49293144046](https://github.com/Batmancpu/Player/actions/runs/49293144046) at `447a775` passed. Focus [49294044322](https://github.com/Batmancpu/Player/actions/runs/49294044322), job 151669217600, remained on Details without a stable target for the lower row. The opened digest-verified failure frame (artifact 16755711526, SHA-256 `a966373b37077224eb966e2dfab7d5ad8c04d7401e8caee1d095a3e4c9ae126c`) shows the movie hero, pinned More and video preview, but not the trailer row. It is not a native decoder verdict.

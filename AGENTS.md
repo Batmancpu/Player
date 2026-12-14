@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes (every subsequent change adds a short dated entry)
 
+- 2026-12-14: F02 Android opened Details More and rendered actual local video; read advancing progress from the seek semantics before verifying return and resume. Fresh exact Android test pending.
+
 - 2026-12-14: F02 adds an eligible owned trailer to Details More, reusing the existing validated action. Retest frame, closing and original movie resume without needing to scroll to a lower row.
 
 - 2026-12-14: F02 Android played the owned trailer; align test pixels to its actual encoded slate pattern and require advancing time before verifying return and saved state.
