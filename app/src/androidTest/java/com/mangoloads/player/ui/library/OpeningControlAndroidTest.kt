@@ -85,7 +85,11 @@ class OpeningControlAndroidTest {
             }
             val label = app.getString(R.string.player_skip_intro)
             fun pill() = node { it.isEnabled && it.isClickable && it.text?.toString() == label }
-            assertTrue("The verified opening pill is visible; runtime=${lastRuntime.get()}", waitFor { pill() != null })
+            if (!waitFor { pill() != null }) {
+                capture("g03-opening-$suffix-missing")
+                fail("Opening pill absent ($suffix): runtime=${lastRuntime.get()}, reads=${freshReads.get()}, " +
+                    "position=${positionMs()}, window=${syntheticWindowSummary()}")
+            }
             assertTrue(freshReads.get() >= 1)
             assertEquals("Displaying the pill must never initiate a seek", 0, taps.get())
             assertTrue("Paused position stays at the requested 8 seconds", waitFor { positionMs() in 7_900f..8_100f })
@@ -129,6 +133,25 @@ class OpeningControlAndroidTest {
             for (index in 0 until next.childCount) next.getChild(index)?.let(stack::add)
         }
         return null
+    }
+
+    private fun syntheticWindowSummary(): String {
+        val root = automation.rootInActiveWindow ?: return "no active window"
+        val ownPackage = app.packageName
+        if (root.packageName?.toString() != ownPackage) return "not the owned app window"
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        val result = mutableListOf<String>()
+        repeat(100) {
+            val current = queue.removeFirstOrNull() ?: return result.joinToString(" | ")
+            if (current.isVisibleToUser) {
+                val text = listOfNotNull(current.text, current.contentDescription, current.stateDescription)
+                    .joinToString(" ").take(80)
+                if (text.isNotBlank()) result += "${current.className}:$text/click=${current.isClickable}"
+            }
+            for (index in 0 until current.childCount) current.getChild(index)?.let(queue::add)
+        }
+        return result.take(28).joinToString(" | ")
     }
 
     private fun waitFor(timeout: Long = 9_000L, condition: () -> Boolean): Boolean {

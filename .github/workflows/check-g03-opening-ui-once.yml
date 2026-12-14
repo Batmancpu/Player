@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fd902747b1753ae3732582a5307845379593cfca' && github.event.head_commit.message == 'Exercise the opening action in both Android orientations' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6be6dddb2bace22b8df7b70566f70faaaf72eb0b' && github.event.head_commit.message == 'Capture the real player state if the opening action is absent' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
