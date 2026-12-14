@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -826,12 +827,22 @@ class ResumeFrameDocumentsUiAndroidTest {
             val changed = checkNotNull(EpisodeEditionCandidates.forSlot(t, title.key, 1, 1, listOf(wrongRevision, chosen, unknown)))
             assertTrue("A replaced member invalidates the saved view", store.load(listOf(changed)).isEmpty())
             activate(show("Versions", selector = versionsAction))
-            tap(awaitStableTouchNode("enabled Separate versions command") {
-                all { node ->
-                    named("Separate versions")(node) && generateSequence(node) { it.parent }.take(4)
-                        .any { it.isEnabled && it.isClickable }
-                }.firstOrNull()
-            })
+            val separateAction = awaitStableTouchNode("enabled Separate versions button") {
+                all(named("Separate versions")).firstNotNullOfOrNull { label ->
+                    generateSequence(label) { it.parent }.take(4).firstOrNull { node ->
+                        node.isEnabled && node.isClickable && node.actionList.any {
+                            it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id
+                        }
+                    }
+                }
+            }
+            assertTrue("Separate versions exposes its enabled accessibility action",
+                separateAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val separated = withTimeoutOrNull(5_000L) {
+                while (store.load(listOf(slot)).isNotEmpty()) delay(100L)
+                true
+            } == true
+            assertTrue("The action clears the exact stored episode group before returning to Details", separated)
             waitNode("Details restored after separating versions") { it.viewIdResourceName == "cinema-title-details" }
             show("Episode 1 · Unconfirmed local file")
             assertTrue(store.load(listOf(slot)).isEmpty())

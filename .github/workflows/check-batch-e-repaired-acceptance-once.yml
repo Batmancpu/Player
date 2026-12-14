@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0e71277f1b5f4ccc0da417e873e1e0da44fdfd67' && github.event.head_commit.message == 'Verify the physical subtitle Off action on a settled picker' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd3ba1c571670e1ebbc60fd150adbe6d5a46e5b25' && github.event.head_commit.message == 'Verify exact episode unlink and generated-artwork cleanup' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify subtitle selection, runner-only packaging, then Android and offline regression
+      - name: Verify episode unlink, runner-only packaging, then Android and offline regression
         shell: bash
         run: |
           set -euo pipefail
@@ -49,7 +49,7 @@ jobs:
           assert_head
           focus_output="$(gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#contentOnlyEngineRendersOwnedH264Fixture')"
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset')"
           printf '%s\n' "$focus_output"
           focus_url="$(printf '%s\n' "$focus_output" | grep -E '^https://github\.com/Batmancpu/Player/actions/runs/[0-9]+$')"
           focus_id="${focus_url##*/}"
@@ -68,7 +68,7 @@ jobs:
             fi
             sleep 45
           done
-          [[ "$focus" == "success" ]] || { echo "Exact subtitle selection CI result: $focus"; exit 1; }
+          [[ "$focus" == "success" ]] || { echo "Exact episode unlink CI result: $focus"; exit 1; }
           focus_jobs="$(gh api "repos/${repo}/actions/runs/${focus_id}/jobs?per_page=100")"
           jq -e '
             ([.jobs[] | select(.name == "Android 15 persistence and SAF integration (shard 0)" and .conclusion == "success")] | length == 1) and

@@ -2781,11 +2781,32 @@ class PreviewUiAndroidTest {
                 assertEquals(2_725L, ResumePositions.load(context, tree, document))
             }
 
-            assertTrue("Artwork clear action is clickable", checkNotNull(button(artworkClear))
-                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            assertTrue("Artwork button disables after cleanup", awaitCondition(5_000) {
-                button(artworkClear)?.isEnabled == false
-            })
+            val until = SystemClock.uptimeMillis() + 4_000
+            var previousBounds: Rect? = null
+            var previousWindow = -1
+            var same = 0
+            var clearAction: AccessibilityNodeInfo? = null
+            while (SystemClock.uptimeMillis() < until && clearAction == null) {
+                val node = button(artworkClear)?.takeIf { it.isEnabled && it.isClickable }
+                val rect = node?.let { Rect().also(it::getBoundsInScreen) }
+                if (node != null && rect != null && !rect.isEmpty) {
+                    same = if (rect == previousBounds && node.windowId == previousWindow) same + 1 else 1
+                    if (same >= 3) clearAction = node
+                    previousBounds = rect
+                    previousWindow = node.windowId
+                } else {
+                    same = 0
+                    previousBounds = null
+                }
+                if (clearAction == null) SystemClock.sleep(100)
+            }
+            assertTrue("The settled Artwork clear action is clickable",
+                checkNotNull(clearAction).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val artworkClean = awaitCondition(5_000) {
+                !artwork.exists() && button(artworkClear)?.isEnabled == false
+            }
+            if (!artworkClean) screenshot("generated-cache-artwork-clear-failed")
+            assertTrue("Artwork removed and button disabled; still exists=${artwork.exists()}; ${activeWindowSummary()}", artworkClean)
             assertFalse(artwork.exists())
             runBlocking { assertEquals(2_725L, ResumePositions.load(context, tree, document)) }
         } finally {
