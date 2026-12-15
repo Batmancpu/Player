@@ -271,6 +271,165 @@ class ResumeFrameDocumentsUiAndroidTest {
         }
     }
 
+    @Test(timeout = 155_000)
+    fun realLocalSdrMatteIsPreviewedAndCanReturnToOriginalWithoutSeeking() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val auto = instrument.uiAutomation
+        val app = instrument.targetContext
+        val resolver = app.contentResolver
+        val folder = "brr-H02-" + UUID.randomUUID().toString().take(12)
+        val name = "Owned matte fixture.mp4"
+        val authority = "com.android.externalstorage.documents"
+        val rootId = "primary:${Environment.DIRECTORY_MOVIES}/$folder"
+        val tree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
+        val doc = "$rootId/$name"
+        val source = File.createTempFile("owned-matte-", ".mp4", app.cacheDir)
+        var row: Uri? = null
+        var activity: PreviewTestActivity? = null
+        var hasGrant = false
+        val oldFlags = auto.serviceInfo.flags
+        try {
+            OwnedLetterboxFixture.write(source)
+            val inserted = checkNotNull(resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$folder/")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }))
+            row = inserted
+            checkNotNull(resolver.openOutputStream(inserted)).use { out -> source.inputStream().use { it.copyTo(out) } }
+            assertEquals(1, resolver.update(inserted, ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+            }, null, null))
+            assertNull("An unselected folder cannot be inspected", runBlocking {
+                LocalResumeFrameExtractor.inspectLetterbox(app, tree, doc, OwnedLetterboxFixture.DurationMs)
+            })
+            auto.serviceInfo = auto.serviceInfo.apply { flags = oldFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+            val host = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as PreviewTestActivity
+            activity = host
+            val picked = AtomicReference<Uri?>()
+            val delivery = CountDownLatch(1)
+            instrument.runOnMainSync {
+                host.setContent {
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+                        picked.set(it)
+                        delivery.countDown()
+                    }
+                    LaunchedEffect(Unit) { picker.launch(DocumentsContract.buildDocumentUri(authority, rootId)) }
+                }
+            }
+            val breadcrumb = awaitPickerNode("owned matte folder") {
+                it.text?.toString() == folder || it.contentDescription?.toString() == folder
+            }
+            auto.waitForIdle(750L, 5_000L)
+            val choose = awaitPickerNode("Use this folder") {
+                it.windowId == breadcrumb.windowId && it.isEnabled && it.text?.toString()?.equals("Use this folder", true) == true
+            }
+            tap(choose)
+            awaitPickerNode("Allow confirmation") {
+                it.windowId != choose.windowId && it.isEnabled && it.text?.toString()?.equals("Allow", true) == true
+            }
+            auto.waitForIdle(350L, 5_000L)
+            tap(awaitPickerNode("settled Allow") {
+                it.windowId != choose.windowId && it.isEnabled && it.text?.toString()?.equals("Allow", true) == true
+            })
+            assertTrue("Read-only picker returned the owned tree", delivery.await(10, TimeUnit.SECONDS))
+            assertEquals(tree, picked.get())
+            val access = AndroidFolderAccessStore(app)
+            val identified = runBlocking {
+                access.takeRead(tree.toString())
+                hasGrant = true
+                val grant = access.grants().single { it.tree == tree.toString() }
+                assertTrue(grant.read)
+                assertFalse(grant.write)
+                val actual = checkNotNull(LocalResumeFrameExtractor.inspectLetterbox(app, tree, doc, OwnedLetterboxFixture.DurationMs)) {
+                    "Owned matte did not produce valid exact SDR evidence"
+                }
+                assertEquals(0, actual.insets.left)
+                assertEquals(0, actual.insets.right)
+                assertTrue("Known 24px horizontal matte is detected conservatively: ${actual.insets}",
+                    actual.insets.top in 4..7 && actual.insets.bottom in 4..7)
+                val file = actual.revision
+                checkNotNull(WatchEditionIdentity.fromVerifiedDocument(file.tree, file.documentId, file.sizeBytes, file.modifiedAtMs))
+            }
+            val target = LocalPlaybackTarget(tree.toString(), doc, DocumentsContract.buildDocumentUriUsingTree(tree, doc).toString(),
+                "Owned matte playback", positionMs = 1_200L, playWhenReady = false, preferenceEdition = identified)
+            instrument.runOnMainSync {
+                host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                host.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.player.LocalPlayerScreen(target, host.lifecycle,
+                            onCheckpoint = { _, _, _ -> }, onClose = {}, isFullScreen = true, onToggleFullScreen = {})
+                    }
+                }
+            }
+            fun find(label: String): AccessibilityNodeInfo? {
+                fun search(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if (node.isVisibleToUser && (node.text?.toString() == label || node.contentDescription?.toString() == label)) return node
+                    for (i in 0 until node.childCount) node.getChild(i)?.let(::search)?.let { return it }
+                    return null
+                }
+                return auto.rootInActiveWindow?.let(::search)
+            }
+            fun activate(label: String) {
+                val item = awaitStableTouchNode(label) { find(label) }
+                var node: AccessibilityNodeInfo? = item
+                for (i in 0..3) {
+                    val next = node ?: break
+                    if (next.isClickable && next.isEnabled && next.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    node = next.parent
+                }
+                tap(item)
+            }
+            fun observedPlayer(): Player? {
+                var player: Player? = null
+                instrument.runOnMainSync {
+                    val cue = host.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    player = generateSequence(cue) { it.parent as? android.view.View }.filterIsInstance<androidx.media3.ui.PlayerView>()
+                        .firstOrNull()?.player
+                }
+                return player
+            }
+            val preview = app.getString(com.mangoloads.player.R.string.player_black_bars_preview)
+            val restore = app.getString(com.mangoloads.player.R.string.player_black_bars_original)
+            shellOutput("mkdir -p /sdcard/Download/player-preview-screens")
+            activate("Playback options")
+            activate("Video")
+            val before = checkNotNull(observedPlayer())
+            val beforePosition = longArrayOf(-1)
+            instrument.runOnMainSync { beforePosition[0] = before.currentPosition }
+            assertTrue("Owned player must be paused away from the start", beforePosition[0] in 1_100L..1_300L)
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-original.png")
+            activate(preview)
+            val cropDeadline = SystemClock.uptimeMillis() + 14_000L
+            while (find(restore) == null && SystemClock.uptimeMillis() < cropDeadline) SystemClock.sleep(100L)
+            assertNotNull("Detected crop must expose explicit restore", find(restore))
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-preview.png")
+            activate(restore)
+            awaitStableTouchNode(preview) { find(preview) }
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-restored.png")
+            assertSame("Preview did not replace the player", before, observedPlayer())
+            instrument.runOnMainSync {
+                assertEquals("Preview did not seek the video", beforePosition[0], before.currentPosition)
+                assertFalse("Preview did not start playback", before.playWhenReady)
+            }
+        } catch (failure: Throwable) {
+            runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-failure.png") }
+            throw failure
+        } finally {
+            try {
+                activity?.let { host -> instrument.runOnMainSync { host.setContent {}; host.finish() } }
+                if (hasGrant) runBlocking { AndroidFolderAccessStore(app).release(tree.toString(), read = true, write = false) }
+            } finally {
+                row?.let { resolver.delete(it, null, null) }
+                source.delete()
+                auto.serviceInfo = auto.serviceInfo.apply { flags = oldFlags }
+            }
+        }
+    }
+
     @Test(timeout = 85_000)
     fun realReadOnlyPortraitRendersInHomeAndDetails() = assertReadOnlyHeroWithOptionalLogo(independentLogo = false)
 

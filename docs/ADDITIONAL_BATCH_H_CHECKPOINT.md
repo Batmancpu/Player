@@ -1,5 +1,11 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Run the real paused matte preview on Android
+
+Exact `9f2b174997b9ba735b0df4fff9b1c2c17df82a0b` [ordinary CI 49491033815](https://github.com/Batmancpu/Player/actions/runs/49491033815), verify job 152357904792, passed JVM geometry tests and Android build. The private viewport constructor no longer exposes a generated unrestricted copy after the Kotlin compiler flagged that invariant. Identity equality is enough because each paused analysis publishes one immutable viewport, and original framing uses one shared instance.
+
+Add a focused Android journey with a generated 14-second, 8-bit SDR H.264 clip containing 24px encoded black bars and a changing interior. It exercises a real read-only persisted DocumentsUI grant, exact-revision evidence, actual paused Video-menu selection/restoration and unchanged player/position; capture original, preview and restored states from the actual app. A dedicated exact-source one-shot uses existing Android CI with signing and publication disabled. Native and visual proof pending.
+
 ## 2026-12-15 — Reversible safe SDR preview
 
 The first H02 candidate `d7532880a768ad7e488dd6fb5899269f81949855` passed [ordinary CI 49490018621](https://github.com/Batmancpu/Player/actions/runs/49490018621), verify job 152354523142, including JVM tests and build. No native or visual acceptance yet.

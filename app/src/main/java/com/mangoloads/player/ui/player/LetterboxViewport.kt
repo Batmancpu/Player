@@ -1,7 +1,7 @@
 package com.mangoloads.player.ui.player
 
 /** A texture window in GL's bottom-left coordinates; source aspect is preserved. */
-internal data class LetterboxViewport private constructor(
+internal class LetterboxViewport private constructor(
     val left: Float, val bottom: Float, val width: Float, val height: Float,
 ) {
     fun adjustAspect(original: Float): Float = original * width / height
