@@ -1,4 +1,4 @@
-name: One-time Battery Saver comparison
+name: One-time batch I acceptance
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ba9561b77e39df89a0a2aef45392dc03f6d20988' && github.event.head_commit.message == 'Rebind initialized playback after switching to the live video surface' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4d53c1b5dedb3ea37aba1e8c4c0141d3e09cd50f' && github.event.head_commit.message == 'Verify Batch I with the corrected video surface handoff' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch Battery Saver comparison after ordinary CI
+      - name: Check ordinary then private unsigned then full Android on exact source
         shell: bash
         run: |
           set -euo pipefail
@@ -40,5 +40,7 @@ jobs:
           await_exact_success push 30
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           require_head
-          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride'
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false
+          await_exact_success workflow_dispatch 45
+          require_head
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true
