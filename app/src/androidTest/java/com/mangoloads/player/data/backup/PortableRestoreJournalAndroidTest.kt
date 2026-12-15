@@ -2,6 +2,7 @@ package com.mangoloads.player.data.backup
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
+import com.mangoloads.player.ui.library.ReplayCatalogueFacts
 import com.mangoloads.player.ui.library.WatchPublicIdentity
 import java.io.File
 import java.io.IOException
@@ -56,19 +57,35 @@ class PortableRestoreJournalAndroidTest {
         }
         Unit
     }
-    @Test(timeout = 25_000)
+    @Test(timeout = 60_000)
     fun maximumTypedPlanSurvivesSealedReadbackWithoutBecomingLive() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val settings = PlayerUiSettingsStore(app)
         val live = checkNotNull(settings.portableCaptionSnapshot())
         val glass = settings.glassEnabled()
         fun id(index: Int) = "tt" + index.toString().padStart(12, '0')
-        val history = List(PortableHistoryRecords.MAX_RECORDS) { index ->
-            PortableHistoryRecord(
-                UUID(0L, index.toLong()), 1500L, null, true, false,
-                checkNotNull(WatchPublicIdentity.fromMatch(id(index), true, 999, 9999)),
-            )
-        }
+        // BRH1's maximum-count fixture cannot fill the new BRH2 byte budget without facts.
+        // Vary only a validated ASCII title to reach the exact envelope limit, not just a large file.
+        fun facts(titleBytes: Int) = checkNotNull(ReplayCatalogueFacts.fromVerifiedCatalogue(
+            title = "T".repeat(titleBytes), releaseYear = 2000, runtimeMs = 90_000L,
+            originalLanguage = "en",
+            genres = List(6) { index -> "G".repeat(51) + index },
+            actors = List(6) { index -> "A".repeat(95) + index },
+        ))
+        fun record(index: Int, catalogue: ReplayCatalogueFacts) = PortableHistoryRecord(
+            UUID(0L, index.toLong()), 1500L, null, true, false,
+            checkNotNull(WatchPublicIdentity.fromMatch(id(index), true, 999, 9999)),
+            catalogue,
+        )
+        val headerBytes = PortableHistoryRecords.encode(emptyList()).size
+        val recordBytesAtOneTitleByte = PortableHistoryRecords.encode(listOf(record(0, facts(1)))).size - headerBytes
+        val count = PortableHistoryRecords.MAX_RECORDS
+        val bodyBudget = PortableHistoryRecords.MAX_BYTES - headerBytes
+        val shortTitleBytes = bodyBudget / count - recordBytesAtOneTitleByte + 1
+        assertTrue("Both synthetic titles fit the validated catalogue fields", shortTitleBytes in 1..159)
+        val shorter = facts(shortTitleBytes)
+        val longer = facts(shortTitleBytes + 1)
+        val history = List(count) { index -> record(index, if (index < bodyBudget % count) longer else shorter) }
         val matches = List(PortableManualMatches.MAX_RECORDS) { index ->
             PortableManualMatch(checkNotNull(WatchPublicIdentity.fromMatch(id(index), false)))
         }
@@ -78,7 +95,7 @@ class PortableRestoreJournalAndroidTest {
         assertNull("Use an isolated emulator with no pending user restore", PortableRestoreJournal.read(app))
         try {
             PortableRestoreJournal.stage(app, plan)
-            assertTrue(File(app.noBackupFilesDir, "portable-restore-v1.pending").length() > 256 * 1024L)
+            assertTrue(File(app.noBackupFilesDir, "portable-restore-v1.pending").length() > PortableBackupBundleCodec.MAX_PLAINTEXT_BYTES.toLong())
             assertEquals(plan, AndroidPortableRestoreDurability(app).read())
             assertEquals(live, settings.portableCaptionSnapshot())
             assertEquals(glass, settings.glassEnabled())

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '3de474f726e56cee5b59b165de4977153fc75dee' && github.event.head_commit.message == 'Verify the full Batch I candidate privately before signing' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4acc70a796c20301d94fa1fd5184e226d91b00ce' && github.event.head_commit.message == 'Exercise the expanded encrypted Replay restore ceiling' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:
