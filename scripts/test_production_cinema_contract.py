@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CINEMA = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text(encoding="utf-8")
+POSTER_TRANSITION = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaPosterTransition.kt").read_text(encoding="utf-8")
 MAIN_ACTIVITY = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text(encoding="utf-8")
 DOCK = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text(encoding="utf-8")
 FLOATING = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar/FloatingTabBar.kt").read_text(encoding="utf-8")
@@ -157,8 +158,11 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("posterLinks.push(link)", CINEMA)
         self.assertIn("posterLinks.pop(route, parent)", CINEMA)
         self.assertIn("link?.connects(initialState, targetState)", CINEMA)
-        self.assertIn("link?.matchesArtwork(displayedRoute, key)", CINEMA)
-        self.assertIn("rememberSharedContentState(checkNotNull(link))", CINEMA)
+        self.assertIn("posterTransitionAnchor(displayedRoute, key, link)", CINEMA)
+        self.assertIn("rememberSharedContentState(anchor)", CINEMA)
+        self.assertIn("PosterArtworkAnchor(route.sceneKey, artwork)", POSTER_TRANSITION)
+        self.assertIn("!edge.matchesArtwork(route, artwork)", POSTER_TRANSITION)
+        self.assertIn("PosterArtworkAnchor(edge.source.sceneKey, edge.key)", POSTER_TRANSITION)
         self.assertIn("detailFallback -> fadeIn(tween(160))", CINEMA)
         self.assertNotIn("mutableStateMapOf<String, PosterLink>()", CINEMA)
         self.assertNotIn("posterLinks[item.key]", CINEMA)

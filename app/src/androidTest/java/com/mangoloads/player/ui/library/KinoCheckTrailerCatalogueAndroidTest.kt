@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import com.mangoloads.player.ui.player.canTryDifferentOfficialUpload
 import org.junit.Test
 
 class KinoCheckTrailerCatalogueAndroidTest {
@@ -32,5 +34,24 @@ class KinoCheckTrailerCatalogueAndroidTest {
             getJSONObject("trailer").getJSONObject("resource").put("imdb_id", "tt1234567")
         }
         assertNull(KinoCheckTrailerCatalogue.parse(mismatchedResource, movie))
+    }
+    @Test fun differentOfficialUploadsRemainExactDedupeAndBounded() {
+        fun video(id: String, different: String? = null) = JSONObject()
+            .put("language", "en").put("categories", JSONArray().put("Trailer")).put("youtube_video_id", id)
+            .put("resource", JSONObject().put("imdb_id", different ?: movie.imdbId).put("type", "movie"))
+        val entity = entity().put("videos", JSONArray()
+            .put(video("EJJedP2_7_k"))
+            .put(video("BadOther_01", "tt1234567"))
+            .put(video("Alternate_1"))
+            .put(video("OutofPage_1")))
+        assertEquals(listOf("EJJedP2_7_k", "Alternate_1"),
+            KinoCheckTrailerCatalogue.parse(entity, movie)?.orderedIds)
+        assertEquals(listOf("Alternate_1"),
+            KinoCheckTrailerCatalogue.parse(entity.apply { remove("trailer") }, movie)?.orderedIds)
+        assertTrue(listOf(100, 101, 150).all(::canTryDifferentOfficialUpload))
+        assertTrue(listOf(null, -1, 0, 2, 5, 153).none(::canTryDifferentOfficialUpload))
+        val unsafe = video("Alternate_1").put("resource", JSONArray())
+        assertNull(KinoCheckTrailerCatalogue.parse(JSONObject().put("imdb_id", movie.imdbId)
+            .put("language", "en").put("videos", JSONArray().put(unsafe)), movie))
     }
 }

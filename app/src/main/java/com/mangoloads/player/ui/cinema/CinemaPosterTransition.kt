@@ -29,6 +29,16 @@ internal data class PosterLink(val key: String, val source: CinemaRoute, val des
             (route == destination && artworkKey == "hero:${destination.title}")
 }
 
+internal data class PosterArtworkAnchor(val scene: String, val artwork: String)
+
+/** A source occurrence pre-exists a tap; a Details hero only joins its selected navigation edge. */
+internal fun posterTransitionAnchor(route: CinemaRoute, artwork: String, link: PosterLink?): PosterArtworkAnchor? {
+    if (!artwork.startsWith("hero:")) return PosterArtworkAnchor(route.sceneKey, artwork)
+    val edge = link ?: return null
+    if (route != edge.destination || !edge.matchesArtwork(route, artwork)) return null
+    return PosterArtworkAnchor(edge.source.sceneKey, edge.key)
+}
+
 /** One link per navigation edge, including repeated visits to the same title. */
 internal data class PosterLinkStack(private val links: List<PosterLink> = emptyList()) {
     fun saveFields(): List<String> = links.flatMap { link ->

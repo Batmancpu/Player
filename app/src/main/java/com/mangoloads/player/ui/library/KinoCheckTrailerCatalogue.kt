@@ -14,7 +14,9 @@ import org.json.JSONObject
 
 /** One public identity, no title guessing or playback/file information in the request. */
 internal data class OnlineTrailerTitle(val imdbId: String, val series: Boolean)
-internal data class KinoCheckTrailer(val youtubeId: String)
+internal data class KinoCheckTrailer(val youtubeId: String, val otherOfficialIds: List<String> = emptyList()) {
+    val orderedIds: List<String> get() = listOf(youtubeId) + otherOfficialIds
+}
 
 internal object KinoCheckTrailerCatalogue {
     private const val ROOT = "https://api.kinocheck.com"
@@ -36,15 +38,29 @@ internal object KinoCheckTrailerCatalogue {
     internal fun parse(body: JSONObject, title: OnlineTrailerTitle): KinoCheckTrailer? {
         if (requestUrl(title) == null || body.opt("imdb_id") != title.imdbId ||
             body.opt("language") != "en") return null
-        val trailer = body.optJSONObject("trailer") ?: return null
-        if (trailer.opt("language") != "en") return null
-        val categories = trailer.optJSONArray("categories") ?: return null
-        if (categories.length() != 1 || categories.opt(0) != "Trailer") return null
-        val resource = trailer.optJSONObject("resource")
-        if (resource != null && (resource.opt("imdb_id") != title.imdbId ||
-                resource.opt("type") != (if (title.series) "show" else "movie"))) return null
-        val id = trailer.opt("youtube_video_id") as? String ?: return null
-        return id.takeIf(youtubeId::matches)?.let(::KinoCheckTrailer)
+        fun officialId(trailer: JSONObject?): String? {
+            if (trailer == null || trailer.opt("language") != "en") return null
+            val categories = trailer.optJSONArray("categories") ?: return null
+            if (categories.length() != 1 || categories.opt(0) != "Trailer") return null
+            if (trailer.has("resource") && !trailer.isNull("resource")) {
+                val resource = trailer.optJSONObject("resource") ?: return null
+                if (resource.opt("imdb_id") != title.imdbId ||
+                    resource.opt("type") != (if (title.series) "show" else "movie")) return null
+            }
+            val id = trailer.opt("youtube_video_id") as? String ?: return null
+            return id.takeIf(youtubeId::matches)
+        }
+        // Always honor the preferred exact official match first. The response's separate
+        // documented same-title videos array may offer a distinct official upload.
+        val ids = linkedSetOf<String>()
+        officialId(body.optJSONObject("trailer"))?.let(ids::add)
+        val videos = body.optJSONArray("videos")
+        if (videos != null) for (i in 0 until minOf(videos.length(), 3)) {
+            officialId(videos.optJSONObject(i))?.let(ids::add)
+            if (ids.size >= 3) break
+        }
+        val ordered = ids.toList()
+        return ordered.firstOrNull()?.let { KinoCheckTrailer(it, ordered.drop(1)) }
     }
 
     /** Small, in-memory-only, exact public-ID cache. Called only for a settled visible hero. */

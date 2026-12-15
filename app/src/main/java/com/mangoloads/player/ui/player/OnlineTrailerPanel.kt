@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,17 +83,25 @@ internal fun TrailerSoundControl(muted: Boolean, onClick: () -> Unit, modifier: 
 private val OnlineTrailerViewportHeight = 200.dp
 private val OnlineTrailerAttributionHeight = 48.dp
 private val OnlineTrailerGap = 3.dp
+
+/** A refused upload stays refused. Only a different provider-supplied public upload may be tried. */
+internal fun canTryDifferentOfficialUpload(providerCode: Int?): Boolean =
+    providerCode == 100 || providerCode == 101 || providerCode == 150
+
 internal val OnlineTrailerSlotHeight = OnlineTrailerViewportHeight + OnlineTrailerGap + OnlineTrailerAttributionHeight
 
 /** The player gets its own unobscured area. Poster effects never sample or cover YouTube. */
 @Composable
 internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = Modifier) {
-    if (!Regex("[A-Za-z0-9_-]{11}").matches(trailer.youtubeId)) return
+    val ids = remember(trailer) { trailer.orderedIds.filter(Regex("[A-Za-z0-9_-]{11}")::matches).distinct().take(3) }
+    if (ids.isEmpty()) return
+    var attempt by remember(trailer) { mutableIntStateOf(0) }
+    val activeId = ids[attempt]
     val foreground = rememberTrailerHeroForeground()
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
     var unavailable by remember(trailer) { mutableStateOf(false) }
     var muted by remember(trailer) { mutableStateOf(true) }
-    val view = hosted
+    val view = hosted?.takeIf { it.videoId == activeId }
     LaunchedEffect(view, foreground) {
         if (view == null) return@LaunchedEffect
         var requestAt = 0L
@@ -114,7 +123,15 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     lastMovingAt = now
                 }
                 when (view.status) {
-                    -5 -> unavailable = true // Explicit provider error or blocked autoplay.
+                    -5 -> {
+                        // A listing match is not a grant to embed a particular upload.
+                        if (canTryDifferentOfficialUpload(view.rejection) && attempt < ids.lastIndex) {
+                            muted = true
+                            attempt++
+                            return@LaunchedEffect
+                        }
+                        unavailable = true
+                    }
                     1 -> {
                         started = true
                         lastMovingAt = now
@@ -134,13 +151,15 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
         testTag = "online-trailer-playing"
     } else Modifier
     Column(modifier.then(playbackEvidence), verticalArrangement = Arrangement.spacedBy(OnlineTrailerGap)) {
-        key(trailer.youtubeId) {
+        key(activeId) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(OnlineTrailerViewportHeight).background(Color.Black),
                 factory = { context ->
-                    OfficialTrailerWebView(context) { unavailable = true }.apply {
+                    OfficialTrailerWebView(context, activeId) {
+                        if (hosted?.videoId == activeId) unavailable = true
+                    }.apply {
+                        prepare()
                         hosted = this
-                        prepare(trailer.youtubeId)
                     }
                 },
                 onRelease = { released ->
@@ -161,10 +180,13 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
 }
 
 @Suppress("SetJavaScriptEnabled")
-private class OfficialTrailerWebView(context: android.content.Context, val failed: () -> Unit) : WebView(context) {
+private class OfficialTrailerWebView(
+    context: android.content.Context, val videoId: String, val failed: () -> Unit,
+) : WebView(context) {
     private val bounds = Rect()
     private var startedOrRequested = false
-    private var lastDebugError: Int? = null
+    var rejection: Int? = null
+        private set
     var released: Boolean = false
         private set
     var status: Int by mutableStateOf(-1)
@@ -203,11 +225,11 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
         }
     }
 
-    fun prepare(id: String) {
-        check(Regex("[A-Za-z0-9_-]{11}").matches(id))
+    fun prepare() {
+        check(Regex("[A-Za-z0-9_-]{11}").matches(videoId))
         val origin = "https://${context.packageName}"
         // App ID origin supplies the documented Referer for an APK distributed outside Play.
-        loadDataWithBaseURL("$origin/", html(origin, id), "text/html", "UTF-8", null)
+        loadDataWithBaseURL("$origin/", html(origin, videoId), "text/html", "UTF-8", null)
     }
 
     fun eligible(): Boolean = !released && isAttachedToWindow && isShown && windowVisibility == View.VISIBLE &&
@@ -230,20 +252,19 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
             if (!released) {
                 val number = value.toIntOrNull() ?: return@evaluateJavascript
                 if (number != -200) {
+                    if (number <= -999) {
+                        // Provider code only, never browsing data, URLs or movie identities.
+                        val code = -1000 - number
+                        if (rejection != code && com.mangoloads.player.BuildConfig.DEBUG) {
+                            android.util.Log.i("CinemaUiTest", "Official trailer provider result=$code")
+                        }
+                        rejection = code
+                        status = -5
+                        return@evaluateJavascript
+                    }
                     // Encode mute separately from signed IFrame state in a small integer.
                     status = number / 10
                     onMuted(number % 10 != 2 && number % 10 != -2)
-                    if (status == -5 && com.mangoloads.player.BuildConfig.DEBUG) {
-                        evaluateJavascript("window.brrError ? window.brrError() : 0") { result ->
-                            result.toIntOrNull()?.let { code ->
-                                if (code != lastDebugError) {
-                                    lastDebugError = code
-                                    // Provider code only, never browsing data, URLs or movie identities.
-                                    android.util.Log.i("CinemaUiTest", "Official trailer provider result=$code")
-                                }
-                            }
-                        }
-                    }
                 }
             }
         })
@@ -296,9 +317,8 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
         window.brrSound = (sound) => {
           if (ready && visibleRequest) { if (sound) player.unMute(); else player.mute(); }
         };
-        window.brrError = () => errorCode;
         window.brrStatus = () => {
-          if (failed) return -51;
+          if (failed) return -1000 - errorCode;
           if (!ready) return -11;
           let state = player.getPlayerState();
           if (state === 1 && !(player.getCurrentTime() > .03)) state = 3;

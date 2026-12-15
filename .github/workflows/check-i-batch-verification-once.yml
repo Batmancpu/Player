@@ -1,4 +1,4 @@
-name: One-time exact cinema journeys
+name: One-time rights-aware cinema acceptance
 on:
   push:
     branches: [main]
@@ -8,16 +8,16 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8bf2e9d238715c6d1339b0034cae374e6953d8f5' && github.event.head_commit.message == 'Verify native carousel, poster navigation and official trailer' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '536f7d0e68d72ffc462f7aaebc85a584973f9940' && github.event.head_commit.message == 'Respect trailer upload rights and verify owned cinema swipes' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 48
     permissions:
       actions: write
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify exact ordinary source and run the three independent Android journeys in order
+      - name: Check exact source, authored Home and Resume artwork, then lawful live trailer candidates
         shell: bash
         run: |
           set -euo pipefail
@@ -26,34 +26,37 @@ jobs:
           require_head() {
             [[ "$(gh api "repos/${repo}/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           }
-          for _ in $(seq 1 30); do
-            require_head
-            ordinary="$(gh api "${runs}?branch=main&event=push&head_sha=${GITHUB_SHA}&per_page=1" --jq 'if .total_count != 1 or .workflow_runs[0].status != "completed" then "pending" else .workflow_runs[0].conclusion end')"
-            if [[ "$ordinary" == success ]]; then break; fi
-            [[ "$ordinary" == pending ]]
-            sleep 30
-          done
-          [[ "$ordinary" == success ]]
+          await_exact() {
+            local event="$1" expected="$2" interval="$3"
+            status=pending
+            for _ in $(seq 1 43); do
+              require_head
+              status="$(gh api "${runs}?branch=main&event=${event}&head_sha=${GITHUB_SHA}&per_page=4" --jq "if .total_count == $expected and .workflow_runs[0].status == \"completed\" then .workflow_runs[0].conclusion else \"pending\" end")"
+              if [[ "$status" != pending ]]; then return 0; fi
+              sleep "$interval"
+            done
+            return 1
+          }
+          await_exact push 1 25
+          [[ "$status" == success ]]
           query="${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=4"
           count=0
-          failed=0
-          for test in \
-            'PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed' \
-            'PreviewUiAndroidTest#homeSpotlightPaginationTracksItsBoundedLocalPages' \
-            'PreviewUiAndroidTest#detailsReturnToTheSameScrolledPosterAndShelfPosition'; do
+          run_one() {
+            local test="$1"
             require_head
             [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
             gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true \
               -f "instrumentation_test=com.mangoloads.player.ui.library.${test}"
             count=$((count + 1))
-            for _ in $(seq 1 26); do
-              require_head
-              status="$(gh api "$query" --jq "if .total_count == $count and .workflow_runs[0].status == \"completed\" then .workflow_runs[0].conclusion else \"pending\" end")"
-              if [[ "$status" != pending ]]; then break; fi
-              sleep 30
-            done
-            [[ "$status" != pending ]]
+            await_exact workflow_dispatch "$count" 30
             printf '%s: %s\n' "$test" "$status"
-            if [[ "$status" != success ]]; then failed=1; fi
-          done
-          [[ "$failed" == 0 ]]
+          }
+          run_one 'PreviewUiAndroidTest#detailsReturnToTheSameScrolledPosterAndShelfPosition'
+          navigation="$status"
+          run_one 'ResumeFrameDocumentsUiAndroidTest#continueWatchingRetainsRoundArtworkDuringRealSwipe'
+          artwork="$status"
+          run_one 'PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed'
+          if [[ "$status" != success ]]; then
+            run_one 'PublicOnlineTrailerAndroidTest#anotherPublicTitlePlaysMutedInTheOfficialEmbed'
+          fi
+          [[ "$navigation" == success && "$artwork" == success && "$status" == success ]]

@@ -23,4 +23,18 @@ class PosterLinkRestorationTest {
     @Test fun malformedSavedStackFallsBackWithoutWrongPoster() {
         assertEquals(PosterLinkStack(), PosterLinkStack.restoreFields(listOf("incomplete")))
     }
+    @Test fun artworkAnchorAlreadyExistsAtItsExactSourceBeforeTap() {
+        val from = CinemaRoute(CinemaTab.MOVIES, null, false, false, false)
+        val to = from.copy(title = "movie:sample")
+        val poster = "grid:movie:sample"
+        val link = PosterLink(poster, from, to)
+        val before = posterTransitionAnchor(from, poster, null)
+        assertEquals(PosterArtworkAnchor(from.sceneKey, poster), before)
+        assertEquals(before, posterTransitionAnchor(from, poster, link))
+        assertEquals(before, posterTransitionAnchor(to, "hero:movie:sample", link))
+        assertNull(posterTransitionAnchor(to, "hero:movie:sample", null))
+        assertNull(posterTransitionAnchor(to, "hero:movie:other", link))
+        val home = from.copy(tab = CinemaTab.HOME)
+        assertEquals(PosterArtworkAnchor(home.sceneKey, poster), posterTransitionAnchor(home, poster, link))
+    }
 }

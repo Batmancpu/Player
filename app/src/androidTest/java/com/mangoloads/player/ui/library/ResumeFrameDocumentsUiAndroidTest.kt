@@ -497,6 +497,10 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun realReadOnlyHomeAndDetailsChooseIndependentOwnedPortraits() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, dedicatedPortraits = true)
 
+    @Test(timeout = 95_000)
+    fun continueWatchingRetainsRoundArtworkDuringRealSwipe() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, resumeSwipe = true)
+
     @Test(timeout = 85_000)
     fun realIndependentLocalLogoPairsWithExplicitTextlessPortrait() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = true)
@@ -576,7 +580,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
         ownedTrailerHeroClip: Boolean = false, ownedTrailerHeroHome: Boolean = false,
         ownedTrailerHeroRunout: Boolean = false, ownedTrailerHeroSaver: Boolean = false,
-        dedicatedPortraits: Boolean = false,
+        dedicatedPortraits: Boolean = false, resumeSwipe: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -618,6 +622,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         var persisted = false
         var host: PreviewTestActivity? = null
         var trailerMovieTarget: LocalPlaybackTarget? = null
+        val resumeSwipeTargets = ArrayList<LocalPlaybackTarget>()
 
         fun putFixture(collection: Uri, name: String, mime: String, write: (java.io.OutputStream) -> Unit) {
             val item = checkNotNull(resolver.insert(collection, ContentValues().apply {
@@ -646,6 +651,13 @@ class ResumeFrameDocumentsUiAndroidTest {
             putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), fileName, "video/mp4") { out ->
                 instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
             }
+            if (resumeSwipe) {
+                listOf("Marigold Fixture 2025.mp4", "Lagoon Fixture 2026.mp4").forEach { extra ->
+                    putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), extra, "video/mp4") { out ->
+                        instrument.context.assets.open("resume-sdr-proof.mp4").use { it.copyTo(out) }
+                    }
+                }
+            }
             if (ownedTrailerClip) {
                 val sidecarName = fileName.substringBeforeLast('.') + ".brr-trailer.mp4"
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), sidecarName, "video/mp4") { out ->
@@ -663,6 +675,22 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
             }
             val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            if (resumeSwipe) {
+                listOf("Sunset Fixture 2024" to Color.rgb(188, 47, 76),
+                    "Marigold Fixture 2025" to Color.rgb(35, 113, 184),
+                    "Lagoon Fixture 2026" to Color.rgb(37, 150, 88)).forEach { (stem, fill) ->
+                    putFixture(images, "$stem-home-hero.png", "image/png") { out ->
+                        val portrait = Bitmap.createBitmap(720, 1200, Bitmap.Config.ARGB_8888)
+                        try {
+                            Canvas(portrait).apply {
+                                drawColor(fill)
+                                drawCircle(360f, 335f, 69f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+                            }
+                            check(portrait.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        } finally { portrait.recycle() }
+                    }
+                }
+            }
             if (dedicatedPortraits) {
                 fun putHero(name: String, width: Int, height: Int, left: Int, right: Int) {
                     putFixture(images, name, "image/png") { out ->
@@ -798,6 +826,50 @@ class ResumeFrameDocumentsUiAndroidTest {
             assertTrue("DocumentsUI must return the exact fixture tree", delivered.await(10, TimeUnit.SECONDS))
             assertEquals(expectedTree, result.get())
 
+            if (resumeSwipe) {
+                runBlocking {
+                    val access = AndroidFolderAccessStore(app)
+                    access.takeRead(tree)
+                    persisted = true
+                    val grant = access.grants().single { it.tree == tree }
+                    assertTrue(grant.read && !grant.write)
+                    val scanned = SafLocalMediaSource(app, expectedTree).scan()
+                    val movies = scanned.filter { it.kind == LocalMediaKind.VIDEO }.sortedBy { it.displayName }
+                    assertEquals(3, movies.size)
+                    val colors = listOf(Color.rgb(188, 47, 76), Color.rgb(35, 113, 184), Color.rgb(37, 150, 88))
+                    movies.forEachIndexed { index, movie ->
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(expectedTree, movie.documentId)
+                        val target = LocalPlaybackTarget(tree, movie.documentId, uri.toString(), movie.displayName)
+                        resumeSwipeTargets += target
+                        val edition = checkNotNull(VerifiedLocalVideoRevision.read(app, expectedTree, movie.documentId))
+                        val image = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+                        val bytes = java.io.ByteArrayOutputStream()
+                        try {
+                            Canvas(image).apply {
+                                drawColor(colors[index])
+                                drawCircle(160f, 81f, 29f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+                            }
+                            assertTrue(image.compress(Bitmap.CompressFormat.JPEG, 92, bytes))
+                        } finally { image.recycle() }
+                        val requested = 2_725L
+                        assertTrue(ResumeFrameCache.store(app, edition, requested, ObservedResumeFrame(2_750L, bytes.toByteArray())))
+                        ResumePositions.save(app, target, requested, 4_000L)
+                    }
+                    val positions = ResumePositions.loadForDocuments(app, tree, movies.map { it.documentId })
+                    assertEquals(3, positions.size)
+                    instrument.runOnMainSync {
+                        activity.setContent {
+                            PlayerTheme {
+                                CinemaLibrary(tree, "Owned resume carousel", LocalCatalogue.build(scanned),
+                                    indexedMedia = scanned, resume = positions, loadResumeFrames = true, onPlay = {})
+                            }
+                        }
+                    }
+                }
+                assertOwnedPortraitPagerMovesWithoutDeforming()
+                assertResumeShelfMovesWithoutStretching()
+                return
+            }
             if (multipleEditions || episodeEditionSubset) {
                 runBlocking {
                     val access = AndroidFolderAccessStore(app)
@@ -985,6 +1057,10 @@ class ResumeFrameDocumentsUiAndroidTest {
             try {
                 host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
                 trailerMovieTarget?.let { target -> runBlocking { ResumePositions.save(app, target, 0L) } }
+                if (resumeSwipeTargets.isNotEmpty()) runBlocking {
+                    resumeSwipeTargets.forEach { ResumePositions.save(app, it, 0L) }
+                    ResumeShelfFrames.clearTree(app, tree)
+                }
                 if (persisted) runBlocking {
                     val access = AndroidFolderAccessStore(app)
                     if (selectedByTest && access.selected() == tree) access.clearSelected()
@@ -2166,6 +2242,184 @@ class ResumeFrameDocumentsUiAndroidTest {
         }
         shellOutput("screencap -p $failurePath")
         error("Cold Cinema screen did not show the saved title after provider failure")
+    }
+
+
+
+    private fun assertOwnedPortraitPagerMovesWithoutDeforming() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun rootFrame() = checkNotNull(automation.takeScreenshot()) { "No owned hero screenshot" }
+        fun write(frame: Bitmap, label: String) {
+            androidx.test.platform.io.PlatformTestStorageRegistry.getInstance().openOutputFile("handset-owned-portrait-$label.png").use {
+                check(frame.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        fun settled(label: String, differentFrom: Int? = null): Int {
+            val deadline = SystemClock.uptimeMillis() + 10_000L
+            while (SystemClock.uptimeMillis() < deadline) {
+                val frame = rootFrame()
+                try {
+                    val yStart = frame.height / 8
+                    val yEnd = frame.height / 3
+                    val xStart = frame.width / 3
+                    val xEnd = frame.width * 2 / 3
+                    val rgb = frame.getPixel(frame.width / 5, frame.height / 4)
+                    val channels = listOf(Color.red(rgb), Color.green(rgb), Color.blue(rgb))
+                    val color = channels.withIndex().maxBy { it.value }.index
+                    val shape = Rect()
+                    var found = false
+                    for (y in yStart until yEnd) for (x in xStart until xEnd) {
+                        val pixel = frame.getPixel(x, y)
+                        if (minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) >= 232) {
+                            if (found) shape.union(x, y, x + 1, y + 1)
+                            else { shape.set(x, y, x + 1, y + 1); found = true }
+                        }
+                    }
+                    if (color != differentFrom && channels.max() - channels.min() > 80 && found &&
+                        shape.width() > frame.width * .10f && shape.height() > frame.width * .10f &&
+                        shape.left > xStart && shape.right < xEnd && shape.top > yStart && shape.bottom < yEnd) {
+                        assertTrue("The real portrait hero marker must stay round: $shape",
+                            kotlin.math.abs(shape.width() - shape.height()) <= 3 + shape.width() * .10f)
+                        write(frame, label)
+                        return color
+                    }
+                } finally { frame.recycle() }
+                SystemClock.sleep(120)
+            }
+            val failure = rootFrame()
+            try { write(failure, "$label-failed") } finally { failure.recycle() }
+            error("No distinct, sharp, settled owned circle on the $label portrait page")
+        }
+        val first = settled("first")
+        val display = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
+        fun drag(reverse: Boolean, label: String) {
+            val y = display.top + display.height() * .27f
+            val origin = display.left + display.width() * (if (reverse) .13f else .87f)
+            val destination = display.left + display.width() * (if (reverse) .87f else .13f)
+            val down = SystemClock.uptimeMillis()
+            fun send(action: Int, x: Float) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+            }
+            send(MotionEvent.ACTION_DOWN, origin)
+            try {
+                for (step in 1..12) {
+                    SystemClock.sleep(19L)
+                    send(MotionEvent.ACTION_MOVE, origin + (destination - origin) * step / 12)
+                    if (step == 7) {
+                        SystemClock.sleep(85L) // The finger is still down while the app renders both pages.
+                        val frame = rootFrame()
+                        try { write(frame, label) } finally { frame.recycle() }
+                    }
+                }
+            } finally { send(MotionEvent.ACTION_UP, destination) }
+        }
+        drag(false, "held-forward")
+        val second = settled("second", differentFrom = first)
+        drag(true, "held-reverse")
+        assertEquals("The reverse drag restores the original owned portrait", first, settled("restored", differentFrom = second))
+    }
+
+    /** Read the actual composed pixels for exact-circle fixtures, not an animation mock. */
+    private fun assertResumeShelfMovesWithoutStretching() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        data class Observation(val bounds: Rect, val fill: Int)
+        fun collect(node: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> = buildList {
+            if (node.isVisibleToUser && node.viewIdResourceName == id) add(node)
+            for (i in 0 until node.childCount) node.getChild(i)?.let { addAll(collect(it, id)) }
+        }
+        fun write(frame: Bitmap, name: String) {
+            androidx.test.platform.io.PlatformTestStorageRegistry.getInstance().openOutputFile("handset-resume-$name.png").use {
+                check(frame.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        fun observe(record: String? = null): Observation? {
+            val root = automation.rootInActiveWindow ?: return null
+            val frame = automation.takeScreenshot() ?: return null
+            try {
+                val card = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME).map { Rect().also(it::getBoundsInScreen) }
+                    .filter { it.width() >= frame.width * .58f && it.left >= 0 && it.right <= frame.width }
+                    .firstOrNull { it.top >= frame.height / 12 && it.top + it.width() * 9 / 16 < frame.height * .82f }
+                    ?: return null
+                val width = card.width()
+                val x = card.centerX()
+                val y = card.top + (width * .253f).toInt()
+                val radius = (width * .14f).toInt()
+                val fill = frame.getPixel(x - radius, y)
+                if (maxOf(Color.red(fill), Color.green(fill), Color.blue(fill)) -
+                    minOf(Color.red(fill), Color.green(fill), Color.blue(fill)) < 65) return null
+                val white = Rect()
+                var found = false
+                for (py in (y - radius)..(y + radius)) for (px in (x - radius)..(x + radius)) {
+                    val c = frame.getPixel(px, py)
+                    if (minOf(Color.red(c), Color.green(c), Color.blue(c)) >= 225) {
+                        if (!found) { white.set(px, py, px + 1, py + 1); found = true }
+                        else white.union(px, py, px + 1, py + 1)
+                    }
+                }
+                if (!found || white.width() < width * .12f || white.height() < width * .12f) return null
+                assertTrue("A synthetic circular marker is never squeezed into an ellipse: $white, card=$card",
+                    kotlin.math.abs(white.width() - white.height()) <= 3 + white.width() * .10f)
+                if (record != null) write(frame, record)
+                val dominant = listOf(Color.red(fill), Color.green(fill), Color.blue(fill)).withIndex().maxBy { it.value }.index
+                return Observation(card, dominant)
+            } finally { frame.recycle() }
+        }
+        val startDeadline = SystemClock.uptimeMillis() + 13_000L
+        var first: Observation? = null
+        var scrolled = false
+        while (first == null && SystemClock.uptimeMillis() < startDeadline) {
+            first = observe("before")
+            if (first == null && !scrolled) {
+                val root = automation.rootInActiveWindow
+                val home = root?.let { collect(it, "cinema-catalogue-HOME").firstOrNull() }
+                val display = root?.let { Rect().also(it::getBoundsInScreen) }
+                if (home != null && display != null && !display.isEmpty) {
+                    val x = display.left + display.width() / 4
+                    val start = display.top + display.height() * 3 / 5
+                    val end = start - display.height() / 3
+                    shellOutput("input swipe $x $start $x $end 430")
+                    scrolled = true
+                    SystemClock.sleep(750)
+                }
+            }
+            if (first == null) SystemClock.sleep(180)
+        }
+        val before = checkNotNull(first) { "No visible owned circular frame in the real Continue Watching shelf" }
+        val screen = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
+        val y = before.bounds.top + before.bounds.width() * .25f
+        val from = screen.width() * .87f
+        val to = screen.width() * .12f
+        val down = SystemClock.uptimeMillis()
+        fun inject(action: Int, x: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+        }
+        inject(MotionEvent.ACTION_DOWN, from)
+        try {
+            for (step in 1..12) {
+                SystemClock.sleep(16)
+                inject(MotionEvent.ACTION_MOVE, from + (to - from) * step / 12f)
+                if (step == 6) {
+                    SystemClock.sleep(70)
+                    val mid = checkNotNull(automation.takeScreenshot())
+                    try { write(mid, "held-intermediate") } finally { mid.recycle() }
+                }
+            }
+        } finally { inject(MotionEvent.ACTION_UP, to) }
+        val endDeadline = SystemClock.uptimeMillis() + 10_000L
+        while (SystemClock.uptimeMillis() < endDeadline) {
+            val next = observe()
+            if (next != null && next.fill != before.fill && kotlin.math.abs(next.bounds.width() - before.bounds.width()) <= 3) {
+                observe("after")
+                return
+            }
+            SystemClock.sleep(150)
+        }
+        automation.takeScreenshot()?.let { frame -> try { write(frame, "failed") } finally { frame.recycle() } }
+        error("A horizontal drag did not expose a different, equally sized Continue Watching frame")
     }
 
     private fun assertRenderedBlueResumeFrame() {

@@ -670,9 +670,11 @@ internal fun CinemaLibrary(
                     val capture = capture && current
                     val link = activePosterLink.takeUnless { reduceMotion }
                     val sharedPoster: @Composable (String) -> Modifier = { key ->
-                        val matches = link?.matchesArtwork(displayedRoute, key) == true
-                        if (matches) Modifier.sharedBounds(
-                            rememberSharedContentState(checkNotNull(link)),
+                        // Keep each displayed source anchor registered at its real measured position.
+                        // Attaching only on the tap registered origin (0,0) in the first overlay frame.
+                        val anchor = if (reduceMotion) null else posterTransitionAnchor(displayedRoute, key, link)
+                        if (anchor != null) Modifier.sharedBounds(
+                            rememberSharedContentState(anchor),
                             animatedVisibilityScope = visibility,
                             resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds,
                             boundsTransform = androidx.compose.animation.BoundsTransform { _, _ ->

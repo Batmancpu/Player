@@ -33,8 +33,15 @@ import org.junit.Test
 /** One public licensed-metadata lookup; explicit focus only, never part of offline regression. */
 class PublicOnlineTrailerAndroidTest {
     @Test(timeout = 60_000)
-    fun cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed() {
-        val target = "com.mangoloads.player.ui.library.PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed"
+    fun cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed() =
+        verifyOfficialPlayback("cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed", "tt4154796")
+
+    @Test(timeout = 60_000)
+    fun anotherPublicTitlePlaysMutedInTheOfficialEmbed() =
+        verifyOfficialPlayback("anotherPublicTitlePlaysMutedInTheOfficialEmbed", "tt29623480")
+
+    private fun verifyOfficialPlayback(method: String, publicImdbId: String) {
+        val target = "com.mangoloads.player.ui.library.PublicOnlineTrailerAndroidTest#$method"
         assumeTrue("Live provider probe requires an explicit focused CI launch",
             InstrumentationRegistry.getArguments().getString("class") == target)
         val instrument = InstrumentationRegistry.getInstrumentation()
@@ -76,7 +83,7 @@ class PublicOnlineTrailerAndroidTest {
         }
         try {
             val trailer = runBlocking {
-                withTimeout(10_000L) { KinoCheckTrailerCatalogue.find(OnlineTrailerTitle("tt4154796", false)) }
+                withTimeout(10_000L) { KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(publicImdbId, false)) }
             }
             assertNotNull("The approved standard endpoint returned an exact official English movie result", trailer)
             val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
