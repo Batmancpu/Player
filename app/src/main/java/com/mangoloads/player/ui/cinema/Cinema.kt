@@ -2440,7 +2440,7 @@ private fun LibrarySettings(
                     links.openUri("https://policies.google.com/privacy")
                 }
                 CinemaSettingsAction(stringResource(R.string.player_trailer_kinocheck_privacy)) {
-                    links.openUri("https://kinocheck.com/privacy")
+                    links.openUri("https://kinocheck.com/privacy-policy")
                 }
             }
         }

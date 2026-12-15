@@ -80,6 +80,7 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         val selector = DefaultTrackSelector(context)
         selector.setParameters(selector.buildUponParameters()
             .setExceedVideoConstraintsIfNecessary(false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .setMaxVideoSize(1280, 1280)
             .setMaxVideoFrameRate(30)
@@ -101,7 +102,7 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
             override fun onVideoSizeChanged(videoSize: VideoSize) { size = videoSize }
             override fun onPlayerError(error: PlaybackException) { failed = true }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             }
         }
         player.addListener(listener)
@@ -167,8 +168,11 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         if (playingMiddle && !failed && hasAudio) {
             TrailerSoundControl(muted, {
                 muted = !muted
+                // Start with the audio renderer disabled; only this deliberate tap can enable it.
                 player.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, !muted)
                 player.volume = if (muted) 0f else 1f
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted).build()
             }, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
         }
     }

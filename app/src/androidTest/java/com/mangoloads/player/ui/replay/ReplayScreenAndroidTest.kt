@@ -57,23 +57,33 @@ class ReplayScreenAndroidTest {
             it.text?.toString() == text || it.contentDescription?.toString() == text
         }
 
-        fun waitFor(text: String): AccessibilityNodeInfo {
+        fun waitFor(text: String, stableSamples: Int = 2): AccessibilityNodeInfo {
             val end = SystemClock.uptimeMillis() + 9_000L
             var previous: Rect? = null
+            var stable = 0
             do {
                 val item = label(text)
                 if (item != null) {
                     val area = Rect().also(item::getBoundsInScreen)
-                    if (!area.isEmpty && area == previous) return item
+                    stable = if (!area.isEmpty && area == previous) stable + 1 else 1
+                    if (!area.isEmpty && stable >= stableSamples) return item
                     previous = area
-                } else previous = null
+                } else {
+                    previous = null
+                    stable = 0
+                }
                 SystemClock.sleep(85L)
             } while (SystemClock.uptimeMillis() < end)
             throw AssertionError("The real Replay journey did not show: $text")
         }
 
         fun touch(text: String) {
-            val area = Rect().also(waitFor(text)::getBoundsInScreen)
+            // A rapidly scrolling list can consume the first down event to stop its fling.
+            // Use the actual clickable ancestor after several consistent layouts.
+            val content = waitFor(text, stableSamples = 5)
+            val button = generateSequence(content) { it.parent }.firstOrNull { it.isClickable } ?: content
+            val area = Rect().also(button::getBoundsInScreen)
+            check(!area.isEmpty) { "The visible button has no touch target: $text" }
             val down = SystemClock.uptimeMillis()
             for (event in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
                 val input = MotionEvent.obtain(down, SystemClock.uptimeMillis(), event,
@@ -156,6 +166,7 @@ class ReplayScreenAndroidTest {
             scrollTo("Owned Midnight Film", forward = true)
             capture("history")
             scrollTo("Open your story", forward = false)
+            capture("before-story")
             touch("Open your story")
             waitFor("Close story")
             touch("Next")

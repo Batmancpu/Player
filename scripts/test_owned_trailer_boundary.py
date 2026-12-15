@@ -28,7 +28,8 @@ class OwnedTrailerBoundaryTest(unittest.TestCase):
         hero = (ROOT / "player/OwnedTrailerHero.kt").read_text()
         page = (ROOT / "cinema/Cinema.kt").read_text()
         for needed in ("ownedTrailerMediaSource(context, uri)", "player.release()",
-                       "TRACK_TYPE_AUDIO, true", "TRACK_TYPE_TEXT, true", "isCurrentMediaItemSeekable"):
+                       "TRACK_TYPE_AUDIO, true", "TRACK_TYPE_TEXT, true", "isCurrentMediaItemSeekable",
+                       ".setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted)", "TrailerSoundControl(muted, {"):
             self.assertIn(needed, hero)
         for private_feature in ("ResumePositions", "WatchArchive", "PlaybackPreference", "HttpDataSource", "WebView"):
             self.assertNotIn(private_feature, hero)
