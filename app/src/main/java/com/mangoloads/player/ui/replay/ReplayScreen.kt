@@ -15,11 +15,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.data.backup.ReplayHistoryReset
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
@@ -98,6 +102,10 @@ internal fun ReplayScreen(onClose: () -> Unit) {
     var story by rememberSaveable { mutableStateOf(false) }
     var expandedHistory by rememberSaveable(period) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
+    var showClearConfirmation by rememberSaveable { mutableStateOf(false) }
+    var clearingHistory by remember { mutableStateOf(false) }
+    var clearIssue by remember { mutableStateOf(false) }
+    val userActions = rememberCoroutineScope()
     val archive by produceState<Result<LocalReplaySnapshot>?>(null, context, retry) {
         value = null
         value = try {
@@ -122,7 +130,12 @@ internal fun ReplayScreen(onClose: () -> Unit) {
     val backdrop = rememberLayerBackdrop()
     var toolbarHeight by remember { mutableIntStateOf(0) }
     val topSpacing = maxOf(68.dp, with(LocalDensity.current) { toolbarHeight.toDp() })
-    BackHandler { if (story) story = false else onClose() }
+    BackHandler {
+        if (!clearingHistory) {
+            if (showClearConfirmation) showClearConfirmation = false
+            else if (story) story = false else onClose()
+        }
+    }
     CompositionLocalProvider(
         LocalPlayerAppearance provides appearance,
         LocalReplayInk provides (if (appearance.amoledBackgrounds) Color.Black else ReplayInk),
@@ -139,11 +152,15 @@ internal fun ReplayScreen(onClose: () -> Unit) {
                     when (current) {
                         ReplayUi.Loading -> ReplayEmpty("Finding your viewing history", "Reading saved activity on this device.", true, topSpacing)
                         ReplayUi.Unavailable -> ReplayEmpty("Replay is unavailable",
-                            "Your saved history was not cleared.", false, topSpacing, "Try again") { retry++ }
+                            if (clearIssue) "The confirmed reset could not finish yet. Try again to recheck it."
+                            else "Replay couldn’t read the saved viewing history.", false, topSpacing,
+                            action = "Try again", onAction = { retry++ },
+                            secondary = "Clear viewing history", onSecondary = { showClearConfirmation = true })
                         is ReplayUi.Ready -> if (current.summary.playedSessions == 0)
                             ReplayEmpty("Nothing played in this period", "Try another period or play something to start your Replay.", false, topSpacing)
                         else ReplaySummary(current.summary, period, expandedHistory, topSpacing,
-                            onHistory = { expandedHistory = !expandedHistory }, onStory = { story = true })
+                            onHistory = { expandedHistory = !expandedHistory }, onStory = { story = true },
+                            onClearHistory = { showClearConfirmation = true })
                     }
                 }
             }
@@ -155,13 +172,56 @@ internal fun ReplayScreen(onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReplayChromeButton(if (story) "Close story" else "Back", optical, backdrop) {
-                    if (story) story = false else onClose()
+                    if (!clearingHistory) {
+                        if (story) story = false else onClose()
+                    }
                 }
                 if (!story) ReplayPeriodControl(period, optical, backdrop) {
                     period = it
                     story = false
                 }
                 else Text("YOUR REPLAY", color = ReplayCream, style = MaterialTheme.typography.labelMedium)
+            }
+            if (clearIssue && !clearingHistory) {
+                Snackbar(
+                    modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).padding(14.dp),
+                    action = {
+                        TextButton(onClick = { clearIssue = false; retry++ }) { Text("Recheck") }
+                    },
+                ) { Text("The reset could not be confirmed.") }
+            }
+            if (showClearConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { if (!clearingHistory) showClearConfirmation = false },
+                    title = { Text("Clear viewing history?") },
+                    text = {
+                        Text(if (clearingHistory) "Clearing recorded viewing history…"
+                            else "This removes recorded playback from Replay on this device. Movies, resume positions, manual watched marks and backup files are kept.")
+                    },
+                    confirmButton = {
+                        TextButton(enabled = !clearingHistory, onClick = {
+                            clearingHistory = true
+                            clearIssue = false
+                            userActions.launch {
+                                try {
+                                    ReplayHistoryReset.request(context)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    clearIssue = true
+                                } finally {
+                                    clearingHistory = false
+                                    showClearConfirmation = false
+                                    expandedHistory = false
+                                    retry++
+                                }
+                            }
+                        }) { Text("Clear history") }
+                    },
+                    dismissButton = { TextButton(enabled = !clearingHistory, onClick = {
+                        showClearConfirmation = false
+                    }) { Text("Cancel") } },
+                )
             }
         }
     }
@@ -170,7 +230,7 @@ internal fun ReplayScreen(onClose: () -> Unit) {
 @Composable
 private fun ReplaySummary(
     state: ReplayViewingSummary, period: ReplayPeriod, expandedHistory: Boolean, topSpacing: Dp,
-    onHistory: () -> Unit, onStory: () -> Unit,
+    onHistory: () -> Unit, onStory: () -> Unit, onClearHistory: () -> Unit,
 ) {
     val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val rows = if (expandedHistory) state.history else state.history.take(7)
@@ -230,6 +290,7 @@ private fun ReplaySummary(
                 Text("Older sessions without a verified date are included in all time only.", color = ReplayMuted,
                     style = MaterialTheme.typography.bodySmall)
             }
+            item(key = "clear-recorded-history") { TextButton(onClick = onClearHistory) { Text("Clear viewing history") } }
         }
     }
 }
@@ -311,7 +372,9 @@ private fun ReplayRuntimes(facts: ReplayCatalogueRanks) {
 
 @Composable
 private fun ReplayEmpty(
-    head: String, detail: String, loading: Boolean, topSpacing: Dp, action: String? = null, onAction: () -> Unit = {},
+    head: String, detail: String, loading: Boolean, topSpacing: Dp,
+    action: String? = null, onAction: () -> Unit = {},
+    secondary: String? = null, onSecondary: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().replayAtmosphere(ReplayPurple)
         .padding(start = 22.dp, end = 22.dp, bottom = 22.dp, top = topSpacing + 10.dp), Alignment.Center) {
@@ -321,6 +384,7 @@ private fun ReplayEmpty(
             Text(head, Modifier.semantics { heading() }, color = ReplayCream, style = MaterialTheme.typography.headlineMedium)
             Text(detail, color = ReplayMuted)
             if (action != null) ReplayChromeButton(action, false, null, onAction)
+            if (secondary != null) TextButton(onClick = onSecondary) { Text(secondary) }
         }
     }
 }

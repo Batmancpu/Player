@@ -1,5 +1,7 @@
 package com.mangoloads.player.data.backup
 
+import com.mangoloads.player.ui.library.ReplayCatalogueFacts
+import com.mangoloads.player.ui.library.ReplayCatalogueFactsCodec
 import com.mangoloads.player.ui.library.WatchPublicIdentity
 import com.mangoloads.player.ui.player.isWatchObservationTime
 import java.io.ByteArrayInputStream
@@ -22,7 +24,7 @@ internal fun portableHistorySessionKey(localRandomSession: UUID): UUID {
     return UUID(digest.long, digest.long)
 }
 
-/** No filenames, edition hashes, local URIs, artwork URLs, account IDs, or provider grants. */
+/** Optional exact public identity/facts; no filenames, edition hashes, URIs, artwork URLs, accounts or provider grants. */
 internal data class PortableHistoryRecord(
     val transferKey: UUID,
     val playedMs: Long,
@@ -30,9 +32,11 @@ internal data class PortableHistoryRecord(
     val finalized: Boolean,
     val naturallyCompleted: Boolean,
     val title: WatchPublicIdentity?,
+    val catalogue: ReplayCatalogueFacts? = null,
 ) {
     init {
         require(playedMs > 0)
+        require(catalogue == null || title != null)
         require(recordedAtEpochMs == null || isWatchObservationTime(recordedAtEpochMs))
     }
 }
@@ -40,17 +44,20 @@ internal data class PortableHistoryRecord(
 /** Versioned bounded history section for an already authenticated portable backup payload. */
 internal object PortableHistoryRecords {
     const val MAX_RECORDS = 4_096
-    private const val MAGIC = 0x42524831 // BRH1
+    private const val LEGACY_MAGIC = 0x42524831 // BRH1
+    private const val FACTS_MAGIC = 0x42524832 // BRH2
     private const val HEADER_BYTES = 8
-    private const val MAX_RECORD_BYTES = 16 + 8 + 8 + 1 + 1 + 1 + 14 + 4 + 4
-    const val MAX_BYTES = HEADER_BYTES + MAX_RECORDS * MAX_RECORD_BYTES
+    private const val MAX_LEGACY_RECORD_BYTES = 16 + 8 + 8 + 1 + 1 + 1 + 14 + 4 + 4
+    private const val MAX_LEGACY_BYTES = HEADER_BYTES + MAX_RECORDS * MAX_LEGACY_RECORD_BYTES
+    const val MAX_BYTES = 4 * 1024 * 1024 // Includes facts; envelope, count and per-record caps still apply.
 
     fun encode(records: List<PortableHistoryRecord>): ByteArray {
         if (records.size > MAX_RECORDS) throw IOException("History exceeds the portable limit")
         val keys = HashSet<UUID>()
+        val hasFacts = records.any { it.catalogue != null }
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { out ->
-            out.writeInt(MAGIC)
+            out.writeInt(if (hasFacts) FACTS_MAGIC else LEGACY_MAGIC)
             out.writeInt(records.size)
             records.forEach { record ->
                 if (!keys.add(record.transferKey)) throw IOException("Duplicate history transfer identity")
@@ -76,6 +83,16 @@ internal object PortableHistoryRecords {
                         out.writeInt(checkNotNull(title.episode))
                     }
                 }
+                if (hasFacts) {
+                    val facts = record.catalogue?.let(ReplayCatalogueFactsCodec::encode)
+                    try {
+                        out.writeShort(facts?.size ?: 0)
+                        if (facts != null) out.write(facts)
+                    } finally {
+                        facts?.fill(0)
+                    }
+                }
+                if (buffer.size() > MAX_BYTES) throw IOException("History exceeds the portable data limit")
             }
         }
         return buffer.toByteArray()
@@ -85,7 +102,12 @@ internal object PortableHistoryRecords {
         if (bytes.size !in HEADER_BYTES..MAX_BYTES) throw IOException("Invalid history section size")
         val keys = HashSet<UUID>()
         DataInputStream(ByteArrayInputStream(bytes)).use { data ->
-            if (data.readInt() != MAGIC) throw IOException("Unsupported history section")
+            val hasFacts = when (data.readInt()) {
+                LEGACY_MAGIC -> false
+                FACTS_MAGIC -> true
+                else -> throw IOException("Unsupported history section")
+            }
+            if (!hasFacts && bytes.size > MAX_LEGACY_BYTES) throw IOException("Invalid legacy history size")
             val count = data.readInt()
             if (count !in 0..MAX_RECORDS) throw IOException("Invalid history record count")
             val records = List(count) {
@@ -106,8 +128,23 @@ internal object PortableHistoryRecords {
                     WatchPublicIdentity.fromMatch(id, kind != 1, season, episode)
                         ?: throw IOException("Invalid public history identity")
                 }
+                val facts = if (hasFacts) {
+                    val length = data.readUnsignedShort()
+                    if (length !in 0..ReplayCatalogueFactsCodec.MAX_BYTES || length > data.available())
+                        throw IOException("Invalid portable Replay facts size")
+                    if (length == 0) null else {
+                        if (title == null) throw IOException("Portable facts require a public identity")
+                        val fields = ByteArray(length)
+                        try {
+                            data.readFully(fields)
+                            ReplayCatalogueFactsCodec.decode(fields)
+                        } finally {
+                            fields.fill(0)
+                        }
+                    }
+                } else null
                 try {
-                    PortableHistoryRecord(key, played, date, (flags and 1) != 0, (flags and 2) != 0, title)
+                    PortableHistoryRecord(key, played, date, (flags and 1) != 0, (flags and 2) != 0, title, facts)
                 } catch (_: IllegalArgumentException) {
                     throw IOException("Invalid history observation")
                 }

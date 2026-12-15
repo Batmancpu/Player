@@ -65,6 +65,16 @@ internal object ImportedPortableHistoryStore {
         }
     }
 
+    /** Complete only a previously confirmed Replay-history reset under the app gate. */
+    internal suspend fun purgeConfirmedReplayHistory(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val target = file(context)
+            target.delete()
+            if (listOf(target.baseFile, File(target.baseFile.path + ".bak"), File(target.baseFile.path + ".new"))
+                    .any { it.exists() }) throw IOException("Imported viewing history reset did not persist")
+        }
+    }
+
     private fun file(context: Context): AtomicFile {
         val root = context.applicationContext.noBackupFilesDir.canonicalFile
         val target = File(root, NAME)
@@ -82,16 +92,18 @@ internal object ImportedPortableHistoryStore {
             return null
         }
         return stream.use {
-            val buffer = ByteArray(LIMIT + 1)
-            var size = 0
-            while (size < buffer.size) {
-                val count = it.read(buffer, size, buffer.size - size)
-                if (count < 0) break
-                if (count == 0) throw IOException("Imported history read stalled")
-                size += count
+            val length = it.channel.size()
+            if (length !in (HEADER_BYTES + TAG_BYTES).toLong()..LIMIT.toLong())
+                throw IOException("Invalid imported history size")
+            val buffer = ByteArray(length.toInt())
+            var used = 0
+            while (used < buffer.size) {
+                val count = it.read(buffer, used, buffer.size - used)
+                if (count <= 0) throw IOException("Imported history truncated")
+                used += count
             }
-            if (size !in (HEADER_BYTES + TAG_BYTES)..LIMIT) throw IOException("Invalid imported history size")
-            buffer.copyOf(size)
+            if (it.read() != -1) throw IOException("Imported history grew")
+            buffer
         }
     }
 

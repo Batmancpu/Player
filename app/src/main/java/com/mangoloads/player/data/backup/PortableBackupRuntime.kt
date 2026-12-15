@@ -29,6 +29,8 @@ internal object PortableBackupRuntime {
         PortableRestoreRecovery(
             AndroidPortableRestoreDurability(app),
             AndroidPortableRestoreDestination(app),
+            finishHistoryReset = { ReplayHistoryReset.finishPending(app) },
+            requireNoHistoryReset = { ReplayHistoryReset.requireNoPending(app) },
         ).also { instance = it }
     }
 

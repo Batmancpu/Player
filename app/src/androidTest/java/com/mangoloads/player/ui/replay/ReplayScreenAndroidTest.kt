@@ -2,7 +2,8 @@ package com.mangoloads.player.ui.replay
 
 import android.content.Intent
 import android.graphics.Rect
-import android.os.ParcelFileDescriptor
+import android.graphics.Bitmap
+import androidx.test.platform.io.PlatformTestStorageRegistry
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -114,9 +115,13 @@ class ReplayScreenAndroidTest {
         }
 
         fun capture(phase: String) {
-            val dir = "/sdcard/Download/player-preview-screens"
-            for (command in listOf("mkdir -p $dir", "screencap -p $dir/i03-replay-$phase.png")) {
-                ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(command)).use { it.readBytes() }
+            val frame = checkNotNull(auto.takeScreenshot()) { "No Replay screenshot for $phase" }
+            try {
+                PlatformTestStorageRegistry.getInstance().openOutputFile("i03-replay-$phase.png").use { out ->
+                    check(frame.compress(Bitmap.CompressFormat.PNG, 100, out))
+                }
+            } finally {
+                frame.recycle()
             }
         }
 

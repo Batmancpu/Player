@@ -185,6 +185,26 @@ internal object WatchSessionArchive {
         }
     }
 
+    /** The caller has proved the recorded, explicit Replay-reset receipt under the app gate. */
+    internal suspend fun purgeConfirmedReplayHistory(context: Context) = withContext(Dispatchers.IO) {
+        gate.withLock {
+            val dir = archiveDirectory(context, create = false)
+            val owned = dir?.let { directory ->
+                Files.newDirectoryStream(directory.toPath()).use { entries ->
+                    entries.filter { exactOwnedArchiveRecord.matches(it.fileName.toString()) }.toList()
+                }
+            }.orEmpty()
+            if (owned.any { Files.isSymbolicLink(it) || !Files.isRegularFile(it) })
+                throw IOException("Unexpected archive entry during history reset")
+            for (entry in owned) Files.deleteIfExists(entry)
+            if (owned.any { Files.exists(it) }) throw IOException("History reset did not remove the archive entries")
+            mutableCompletionRevision.value += 1L
+        }
+    }
+
+    private val exactOwnedArchiveRecord =
+        Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.checkpoint(?:\\.bak|\\.new)?")
+
     private fun archiveDirectory(context: Context, create: Boolean): File? {
         val root = context.applicationContext.noBackupFilesDir.canonicalFile
         val dir = File(root, DIRECTORY)

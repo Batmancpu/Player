@@ -97,7 +97,7 @@ internal fun replayViewingSummary(
         val stamp = record.recordedAtEpochMs?.let(Instant::ofEpochMilli)?.takeIf { it <= asOf }
         val identity = record.title ?: localEdition?.let { association[it]?.singleOrNull() }
         Row(record.transferKey, localEdition, stamp?.atZone(zone)?.toLocalDate(), stamp, identity,
-            record.playedMs, record.naturallyCompleted, native?.catalogue)
+            record.playedMs, record.naturallyCompleted, record.catalogue ?: native?.catalogue)
     }
     // Distinct editions without a verified public identity must not be called the same title.
     // A reread of the same archive row or a simultaneous, indistinguishable timestamp is not a rewatch.

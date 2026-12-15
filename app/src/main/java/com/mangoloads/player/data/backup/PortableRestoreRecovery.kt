@@ -43,6 +43,8 @@ internal interface PortableRestoreDestination {
 internal class PortableRestoreRecovery(
     private val durability: PortableRestoreDurability,
     private val destination: PortableRestoreDestination,
+    private val finishHistoryReset: suspend () -> Unit = {},
+    private val requireNoHistoryReset: suspend () -> Unit = {},
 ) {
     private val mutex = Mutex()
 
@@ -114,10 +116,12 @@ internal class PortableRestoreRecovery(
     }
 
     private suspend fun requireNoPending() {
+        requireNoHistoryReset()
         if (durability.read() != null) throw PortableRestorePendingException()
     }
 
     private suspend fun restorePending() {
+        finishHistoryReset()
         val pending = durability.read() ?: return
         val target = pending.target.canonical()
         val current = destination.snapshot().canonical().projectToPending(target)

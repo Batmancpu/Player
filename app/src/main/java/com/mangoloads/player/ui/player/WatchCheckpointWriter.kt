@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.player
 
 import android.app.Application
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.data.backup.ReplayHistoryReset
 import com.mangoloads.player.ui.library.RevisionBoundMovieWatchMetadata
 import com.mangoloads.player.ui.library.ReplayCatalogueFacts
 import com.mangoloads.player.ui.library.WatchPublicMatch
@@ -44,6 +45,7 @@ internal class WatchCheckpointTarget(
     val episode: WatchPublicMatch? = null,
     val catalogue: ReplayCatalogueFacts? = null,
 ) {
+    internal val historyGeneration = ReplayHistoryReset.currentGeneration()
     // Written only by the single queue consumer. Read by producers to avoid futile work.
     @Volatile internal var disabled = false
     internal var consecutiveFailures = 0
@@ -85,8 +87,15 @@ internal object WatchCheckpointWriter {
                     } ?: break
                     if (item.target.disabled) continue
                     try {
-                        PortableBackupRuntime.recovery(item.app).withSettledStores {
+                        val committed = PortableBackupRuntime.recovery(item.app).withSettledStores {
+                            if (!ReplayHistoryReset.acceptsGeneration(item.target.historyGeneration))
+                                return@withSettledStores false
                             WatchSessionArchive.checkpoint(item.app, item.target.id, item.checkpoint)
+                            true
+                        }
+                        if (!committed) {
+                            item.target.disabled = true
+                            continue
                         }
                         item.target.consecutiveFailures = 0
                         mutableStatus.value = WatchCheckpointWriteStatus.SAVED

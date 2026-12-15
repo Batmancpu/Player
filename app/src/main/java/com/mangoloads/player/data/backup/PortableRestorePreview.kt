@@ -119,10 +119,11 @@ internal fun comparePortableHistory(previous: PortableHistoryRecord?, next: Port
         else -> PortableHistoryChange.CONFLICT
     }
 
-/** An advancing snapshot cannot retitle, relabel, reopen, or undo a completed observation. */
-private fun advances(next: PortableHistoryRecord, previous: PortableHistoryRecord): Boolean =
-    !previous.finalized &&
-        next.title == previous.title &&
-        next.recordedAtEpochMs == previous.recordedAtEpochMs &&
-        next.playedMs >= previous.playedMs &&
-        (!previous.naturallyCompleted || next.naturallyCompleted)
+/** Only missing typed facts may be added to an otherwise immutable finalized observation. */
+private fun advances(next: PortableHistoryRecord, previous: PortableHistoryRecord): Boolean {
+    if (next.title != previous.title || next.recordedAtEpochMs != previous.recordedAtEpochMs ||
+        (previous.catalogue != null && previous.catalogue != next.catalogue)) return false
+    if (previous.finalized) return next.finalized && next.playedMs == previous.playedMs &&
+        next.naturallyCompleted == previous.naturallyCompleted && previous.catalogue == null && next.catalogue != null
+    return next.playedMs >= previous.playedMs && (!previous.naturallyCompleted || next.naturallyCompleted)
+}

@@ -16,6 +16,7 @@ internal fun projectPortableHistory(entries: List<WatchArchiveEntry>): List<Port
             finalized = checkpoint.closed,
             naturallyCompleted = checkpoint.naturallyCompleted,
             title = checkpoint.episode?.identity ?: checkpoint.movie?.match?.identity,
+            catalogue = checkpoint.catalogue,
         )
     }
 }
