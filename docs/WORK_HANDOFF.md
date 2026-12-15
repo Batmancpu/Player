@@ -1,5 +1,10 @@
 ## 2026-12-15 — Batch I owner handset corrections; production hold
 
+## 2026-12-15 — Verified Batch I production release
+
+[Batch I closeout](ADDITIONAL_BATCH_I_CLOSEOUT.md) now records public [v0.1.1148](https://github.com/Batmancpu/Player/releases/tag/v0.1.1148), exact commit `9e342154562da2ab80a254632a1516250ca733a2`, the one permanent signed ARM64 file and its public digest. All mandatory offline/Android/optimized gates passed. Online trailers are experimental, default-off and not verified against a moving live stream; the external trailer action stays available. No second release or handset acceptance is implied.
+
+
 ## 2026-12-15 — Batch I exact acceptance and production request
 
 [Batch I closeout](ADDITIONAL_BATCH_I_CLOSEOUT.md) records full Android/offline, optimized unsigned ARM64, visual evidence and the unverified default-off online trailer limit. Accepted source `7c07df924ec7bc6a66ffb2511770250e212e56fb`; this docs-only update requests the one authorized production APK and removes the spent verifier. Verify the public tag, availability, checksum, package and permanent certificate before marking delivered.

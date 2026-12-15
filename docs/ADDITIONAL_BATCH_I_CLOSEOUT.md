@@ -1,5 +1,13 @@
 # Batch I — Replay and final integration
 
+## Public production release verified (2026-12-15 21:21 UTC)
+
+- [brrPlayer v0.1.1148](https://github.com/Batmancpu/Player/releases/tag/v0.1.1148) is the latest public release. Exact tag commit `9e342154562da2ab80a254632a1516250ca733a2`, package `com.mangoloads.player`, versionCode 1148.
+- [Signed ARM64 APK](https://github.com/Batmancpu/Player/releases/download/v0.1.1148/brrPlayer-release-1148.apk), GitHub asset 887199181, 22,116,904 bytes. Actual signed-file SHA-256, public asset digest and release notes match: `6c196e8def96ebdf3c48a245837af347cf41074fd8f77f28bc34dab1bc7c8eb5`. Signing validated ARM64, package/version, alignment, and one v3 signer with the established certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+- [Production CI 49648794793](https://github.com/Batmancpu/Player/actions/runs/49648794793): verification 152916172053, signing 152920686482 and publication 152920937228 passed. Public uploaded-asset record and direct release tag independently read back. No installed-upgrade or physical OPPO acceptance claimed.
+- Online trailer autoplay remains experimental and off by default; live playback, live mute, and buffering recovery were not verified. The explicit external trailer action and owned local companion trailer path remain available independently.
+
+
 ## Exact integrated acceptance and one production request (2026-12-15)
 
 - Exact accepted app/test source `7c07df924ec7bc6a66ffb2511770250e212e56fb`. This production commit changes only documentation and removes the exhausted verifier. It requests a single Obtainium-compatible signed **ARM64** production APK from the existing CI without changing app code, dependencies, permissions, signing or workflow policy.

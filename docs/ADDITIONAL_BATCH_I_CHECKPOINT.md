@@ -1,5 +1,10 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Verified Batch I production release
+
+[Batch I closeout](ADDITIONAL_BATCH_I_CLOSEOUT.md) now records public [v0.1.1148](https://github.com/Batmancpu/Player/releases/tag/v0.1.1148), exact commit `9e342154562da2ab80a254632a1516250ca733a2`, the one permanent signed ARM64 file and its public digest. All mandatory offline/Android/optimized gates passed. Online trailers are experimental, default-off and not verified against a moving live stream; the external trailer action stays available. No second release or handset acceptance is implied.
+
+
 ## 2026-12-15 — I05 verified; one signing request
 
 [Exact Batch I acceptance and limitations](ADDITIONAL_BATCH_I_CLOSEOUT.md): ordinary, private runner-only optimized, full Android, isolated offline and optimized install/launch passed. Actual handset visual corrections are [recorded separately](ADDITIONAL_I_HANDSET_CORRECTIONS.md); experimental online playback is not verified. Public release verification is pending after the one authorized CI request.
