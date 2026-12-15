@@ -125,9 +125,11 @@ internal class LiveVideoGlassView(
     fun updateVideo(
         size: VideoSize, resize: Int, chromeVisible: Boolean, blur: Float, lens: Float,
         saturation: Float = 1f, rim: Float = .26f, edge: Float = 14f,
+        sourceViewport: LetterboxViewport = LetterboxViewport.ORIGINAL,
     ) {
         val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
-        val state = GlassVideoState(aspect, resize, chromeVisible, blur, lens, saturation, rim, edge)
+        val state = GlassVideoState(sourceViewport.adjustAspect(aspect), resize, chromeVisible,
+            blur, lens, saturation, rim, edge, sourceViewport)
         if (renderer.state != state) {
             renderer.state = state
             requestRender()
@@ -180,6 +182,7 @@ private data class GlassVideoState(
     val saturation: Float = 1f,
     val rim: Float = .26f,
     val edge: Float = 14f,
+    val sourceViewport: LetterboxViewport = LetterboxViewport.ORIGINAL,
 )
 
 private class VideoGlassRenderer(
@@ -204,6 +207,7 @@ private class VideoGlassRenderer(
     private var videoProgram = 0
     private var texture = 0
     private var videoRectLocation = -1
+    private var sourceRectLocation = -1
     private var resolutionLocation = -1
     private var transformLocation = -1
     private var patchLocation = -1
@@ -224,6 +228,7 @@ private class VideoGlassRenderer(
                 oldSurface?.release()
                 videoProgram = createProgram()
                 videoRectLocation = GLES20.glGetUniformLocation(videoProgram, "videoRect")
+                sourceRectLocation = GLES20.glGetUniformLocation(videoProgram, "sourceRect")
                 resolutionLocation = GLES20.glGetUniformLocation(videoProgram, "resolution")
                 transformLocation = GLES20.glGetUniformLocation(videoProgram, "textureMatrix")
                 patchLocation = GLES20.glGetUniformLocation(videoProgram, "patch")
@@ -304,6 +309,8 @@ private class VideoGlassRenderer(
             GLES20.glUniformMatrix4fv(transformLocation, 1, false, transform, 0)
             GLES20.glUniform2f(resolutionLocation, width.toFloat(), height.toFloat())
             GLES20.glUniform4f(videoRectLocation, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
+            val viewport = current.sourceViewport
+            GLES20.glUniform4f(sourceRectLocation, viewport.left, viewport.bottom, viewport.width, viewport.height)
             GLES20.glUniform2f(opticsLocation, 0f, 0f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             val visiblePatches = patches
@@ -391,6 +398,7 @@ private val fragmentSource = """
     uniform mat4 textureMatrix;
     uniform vec2 resolution;
     uniform vec4 videoRect;
+    uniform vec4 sourceRect;
     uniform vec4 patch;
     uniform vec2 optics;
     uniform vec4 material;
@@ -398,7 +406,8 @@ private val fragmentSource = """
     vec3 sampleVideo(vec2 position) {
         vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
         if (any(lessThan(v, vec2(0.0))) || any(greaterThan(v, vec2(1.0)))) return vec3(0.0);
-        return texture2D(movie, (textureMatrix * vec4(v, 0.0, 1.0)).xy).rgb;
+        vec2 source = sourceRect.xy + v * sourceRect.zw;
+        return texture2D(movie, (textureMatrix * vec4(source, 0.0, 1.0)).xy).rgb;
     }
 
     void main() {

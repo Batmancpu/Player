@@ -1,5 +1,11 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Reversible safe SDR preview
+
+The first H02 candidate `d7532880a768ad7e488dd6fb5899269f81949855` passed [ordinary CI 49490018621](https://github.com/Batmancpu/Player/actions/runs/49490018621), verify job 152354523142, including JVM tests and build. No native or visual acceptance yet.
+
+An advanced Video-menu action can now preview a conservative verified matte while paused, only for an upright H.264 SDR live presentation, exact matched local revision and original Fit mode. Cancel optional inspection on play intent, unsupported surface, loss of foreground, closure, or changing manual framing. A rejected or ambiguous inspection keeps the original. Sampling never changes the source file, seek position, decoder, resolution, FPS or soundtrack. The GL texture window and caption viewport use the fitted cropped content aspect; the original action is immediate and supported settings are unchanged. Explicit and reversible, not a claim that every frame has a constant matte. Direct or HDR never uses the crop. Scope is temporary for the current playback and matching revision; no global default or cropped file. JVM geometry and exact Android/rendered verification still pending.
+
 ## 2026-12-15 — Compatible audio switch verified; bounded SDR matte evidence
 
 Exact `a65310184c889f6c37f8024551d3758afed6c770` ordinary [49487740007](https://github.com/Batmancpu/Player/actions/runs/49487740007) and focused Android 15 [49488443220](https://github.com/Batmancpu/Player/actions/runs/49488443220) passed. Job 152349352003 ran the one actual bilingual AAC/H.264 switch test: English to French while playing, same caption and speed/pitch, advancing video and playhead, no >150 ms backward step, seek, item replacement or video decoder restart on that fixture. Diagnostic artifact 16854751950, runner SHA-256 `383e11d6772530ce7c438934a540c22794bb75e1e802167779791de99169ef72`. This does not prove acoustic gaplessness, every codec/route, or controlled A/V phase. Signed delay stays unavailable until a real supported path can show both signs, seek/restoration, subtitle independence and no quality change. No false slider or timing change.

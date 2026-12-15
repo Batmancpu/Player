@@ -249,6 +249,11 @@
     <string name="player_track_preference_ambiguous">This track cannot be identified reliably.</string>
     <string name="player_track_preference_failed">Could not save the track preference.</string>
     <string name="player_framing_defaults">Framing defaults</string>
+    <string name="player_black_bars_preview">Preview removing black bars</string>
+    <string name="player_black_bars_original">Restore original framing</string>
+    <string name="player_black_bars_checking">Checking black bars…</string>
+    <string name="player_black_bars_pause">Pause to check for black bars</string>
+    <string name="player_black_bars_no_safe_crop">No safe crop found. Original framing kept.</string>
     <string name="player_framing_crop">Crop to fill</string>
     <string name="player_framing_stretch">Stretch</string>
     <string name="player_framing_current">Current framing: %1$s</string>

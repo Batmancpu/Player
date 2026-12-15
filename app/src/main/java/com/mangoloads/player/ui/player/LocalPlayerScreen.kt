@@ -42,6 +42,7 @@ import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.data.PlaybackSpeedDefaults
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.data.backup.PortableCaptionStyle
+import com.mangoloads.player.ui.library.LocalResumeFrameExtractor
 import com.mangoloads.player.ui.privacy.PlaybackDiagnostic
 import com.mangoloads.player.ui.privacy.capturePlaybackMediaRuntimeFacts
 import com.mangoloads.player.ui.privacy.PlaybackRouteDiagnostic
@@ -205,6 +206,7 @@ internal fun LocalPlayerScreen(
     var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
     var retryDirectVideo by remember(target.uri) { mutableStateOf<Pair<Long, Boolean>?>(null) }
     var videoMime by remember(target.uri) { mutableStateOf("unknown") }
+    var uprightVideo by remember(target.uri) { mutableStateOf(false) }
     var videoTransfer by remember(target.uri) { mutableStateOf("unknown") }
     var videoGlassFormat by remember(target.uri) { mutableStateOf(VideoGlassFormat.UNKNOWN) }
     val allowGpu = remember(context) {
@@ -363,6 +365,37 @@ internal fun LocalPlayerScreen(
     val player = playbackEngine.player
     var boostRestore by remember(player) { mutableStateOf<PlaybackParameters?>(null) }
     val scope = rememberCoroutineScope()
+    val lifecycleStage by lifecycle.currentStateFlow.collectAsState()
+    var matteRequested by remember(target.uri, edition) { mutableStateOf(false) }
+    var mattePreview by remember(target.uri, edition) { mutableStateOf<LetterboxViewport?>(null) }
+    var matteInconclusive by remember(target.uri, edition) { mutableStateOf(false) }
+    val matteEligible = useLiveGlass && firstFrame && uprightVideo && videoMime == MimeTypes.VIDEO_H264 &&
+        edition != null && framing == PlaybackFraming.FIT && !error &&
+        lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)
+    val matteCanInspect = matteEligible && !playRequested && !isPlaying && !saver && playbackState == Player.STATE_READY
+    val displayedMatte = mattePreview.takeIf { matteEligible } ?: LetterboxViewport.ORIGINAL
+    // Inspection is an optional read: the normal renderer never seeks, reloads or waits on it.
+    // A real play intent, drawer close, lifecycle or surface change cancels pending work.
+    LaunchedEffect(player, edition, matteRequested, matteEligible, matteCanInspect, menu) {
+        if (!matteEligible) mattePreview = null
+        if (!matteRequested) return@LaunchedEffect
+        try {
+            if (!matteCanInspect || menu != PlayerMenuPage.VIDEO) return@LaunchedEffect
+            val expected = edition ?: return@LaunchedEffect
+            val evidence = LocalResumeFrameExtractor.inspectLetterbox(
+                context, android.net.Uri.parse(target.tree), target.documentId, player.duration,
+            )
+            if (player.playWhenReady || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                menu != PlayerMenuPage.VIDEO) return@LaunchedEffect
+            val sameEdition = evidence?.revision?.let {
+                WatchEditionIdentity.fromVerifiedDocument(it.tree, it.documentId, it.sizeBytes, it.modifiedAtMs)
+            } == expected
+            mattePreview = evidence?.insets?.toViewport()?.takeIf { sameEdition }
+            matteInconclusive = mattePreview == null
+        } finally {
+            matteRequested = false
+        }
+    }
     var pendingAudioChoice by remember(target.uri, target.sessionId) { mutableStateOf<VerifiedTrackPreference?>(null) }
     var pendingSubtitleChoice by remember(target.uri, target.sessionId) { mutableStateOf<VerifiedTrackPreference?>(null) }
     var pendingCaptionDelay by remember(target.uri, target.sessionId) { mutableStateOf<Int?>(null) }
@@ -729,6 +762,7 @@ internal fun LocalPlayerScreen(
                     (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
                 }
                 videoMime = format?.sampleMimeType ?: "unknown"
+                uprightVideo = format?.rotationDegrees == 0
                 videoTransfer = format?.colorInfo?.colorTransfer?.toString() ?: "unknown"
                 videoGlassFormat = when {
                     format == null || format.sampleMimeType == null -> VideoGlassFormat.UNKNOWN
@@ -1151,6 +1185,7 @@ internal fun LocalPlayerScreen(
                                 lens = 22f * context.resources.displayMetrics.density *
                                     appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
                                 edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
+                                sourceViewport = displayedMatte,
                             )
                         },
                         onRelease = { surface ->
@@ -1202,7 +1237,8 @@ internal fun LocalPlayerScreen(
                                 val inWideFit = resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT &&
                                     videoSize.width > 0 && videoSize.height > 0 && width > 0 && height > 0
                                 val pictureFraction = if (inWideFit) {
-                                    (width.toFloat() / height / (videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height))
+                                    (width.toFloat() / height / displayedMatte.adjustAspect(
+                                        videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height))
                                         .coerceIn(0f, 1f)
                                 } else 1f
                                 val fitLift = ((1f - pictureFraction) * .5f).coerceAtMost(.28f)
@@ -1638,9 +1674,33 @@ internal fun LocalPlayerScreen(
                                             onClick = {
                                                 userChoseFraming = true
                                                 framing = mode
+                                                mattePreview = null
+                                                matteRequested = false
                                                 menu = null
                                                 chromeInteractionEpoch++
                                             },
+                                        )
+                                    }
+                                    if (matteEligible) {
+                                        val previewing = mattePreview != null
+                                        val label = when {
+                                            previewing -> R.string.player_black_bars_original
+                                            matteRequested -> R.string.player_black_bars_checking
+                                            !matteCanInspect -> R.string.player_black_bars_pause
+                                            else -> R.string.player_black_bars_preview
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(label)) },
+                                            enabled = previewing || (matteCanInspect && !matteRequested),
+                                            onClick = {
+                                                matteInconclusive = false
+                                                if (previewing) mattePreview = null else matteRequested = true
+                                            },
+                                        )
+                                        if (matteInconclusive) Text(
+                                            stringResource(R.string.player_black_bars_no_safe_crop),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
                                     DropdownMenuItem(
