@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Android Replay summary opened; repair scroll test and header clarity
+
+[Focused Android 49537036761](https://github.com/Batmancpu/Player/actions/runs/49537036761), job 152516486480, opened Replay and selected All time, then failed on a platform accessibility scroll return value. Digest-verified artifact 16880260090 was opened and inspected: the initial portrait summary showed the owned 12-minute sample, and the failure frame already showed the exact owned film in the viewing history. The story was not reached in that run. Use bounded, real touchscreen swipes in both directions while preserving the history and story assertions. The reviewed mid-scroll frame also showed labels crowding the glass header; add a short opaque-to-clear header backdrop and correct the visible singular labels. No playback or history behavior changes and no release. Exact retest pending.
+
 ## 2026-12-15 — Use the project's existing real Android interaction harness
 
 Exact [ordinary 49534411660](https://github.com/Batmancpu/Player/actions/runs/49534411660) passed on `d8bca5d11981287bf8480a055f5c2fc6ba057576`. [Focused 49535150742](https://github.com/Batmancpu/Player/actions/runs/49535150742), job 152509999653, could not compile the initial Compose-test-specific imports because this project intentionally does not include that Android instrumentation library. No emulator journey or screenshots ran. Rather than add a test dependency for one screen, use the same launched Activity, visible Android accessibility tree and injected real touchscreen events as established repository journeys. Keep the owned encrypted record, profile navigation, period change, scrolling to the right history entry, story paging and return to Settings assertions. No application source, requirement or production gate changed. Exact retest pending, no visual acceptance or release.

@@ -147,6 +147,8 @@ internal fun ReplayScreen(onClose: () -> Unit) {
                     }
                 }
             }
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topSpacing + 12.dp)
+                .background(Brush.verticalGradient(listOf(LocalReplayInk.current, LocalReplayInk.current.copy(alpha = .88f), Color.Transparent))))
             Row(
                 Modifier.align(Alignment.TopCenter).widthIn(max = 880.dp).fillMaxWidth()
                     .onSizeChanged { toolbarHeight = it.height }.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -241,7 +243,8 @@ private fun ReplayHighlights(state: ReplayViewingSummary) {
             ReplayStat("Series", state.seriesPlayed, Modifier.weight(1f))
             ReplayStat("Episodes", state.episodesPlayed, Modifier.weight(1f))
         }
-        Text("${state.completedSessions} sessions finished · ${state.repeatCompletions} confirmed rewatches",
+        Text("${state.completedSessions} ${if (state.completedSessions == 1) "session" else "sessions"} finished · " +
+            "${state.repeatCompletions} confirmed ${if (state.repeatCompletions == 1) "rewatch" else "rewatches"}",
             color = ReplayMuted, style = MaterialTheme.typography.bodyMedium)
         if (state.unclassifiedEditions > 0 || state.catalogue.sessionsWithFacts < state.playedSessions) {
             Text("Some history has no verified title or catalogue details.", color = ReplayMuted,
@@ -287,7 +290,7 @@ private fun ReplayRanking(title: String, values: List<ReplayRank>) {
         for (rank in values.take(5)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(rank.label, Modifier.weight(1f), color = ReplayCream, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${rank.moviesOrSeries} titles", color = ReplayMuted, style = MaterialTheme.typography.labelMedium)
+                Text("${rank.moviesOrSeries} ${if (rank.moviesOrSeries == 1) "title" else "titles"}", color = ReplayMuted, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

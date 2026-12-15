@@ -87,13 +87,28 @@ class ReplayScreenAndroidTest {
         }
 
         fun scrollTo(text: String, forward: Boolean) {
-            val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-            for (attempt in 0..10) {
+            val window = Rect().also(checkNotNull(auto.rootInActiveWindow)::getBoundsInScreen)
+            check(window.width() > 100 && window.height() > 200)
+            val x = window.exactCenterX()
+            val start = window.top + window.height() * if (forward) .77f else .31f
+            val end = window.top + window.height() * if (forward) .31f else .77f
+            repeat(10) {
                 if (label(text) != null) { waitFor(text); return }
-                val list = find { it.isScrollable && it.actionList.any { item -> item.id == action } }
-                    ?: throw AssertionError("No accessible Replay summary scroll for $text")
-                assertTrue("Scroll the actual Replay summary", list.performAction(action))
-                SystemClock.sleep(375L)
+                val time = SystemClock.uptimeMillis()
+                for (i in 0..15) {
+                    val action = when (i) {
+                        0 -> MotionEvent.ACTION_DOWN
+                        15 -> MotionEvent.ACTION_UP
+                        else -> MotionEvent.ACTION_MOVE
+                    }
+                    val event = MotionEvent.obtain(time, SystemClock.uptimeMillis(), action, x,
+                        start + (end - start) * i / 15f, 0)
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    try { assertTrue("Swipe the Replay summary", auto.injectInputEvent(event, true)) }
+                    finally { event.recycle() }
+                    SystemClock.sleep(20L)
+                }
+                SystemClock.sleep(400L)
             }
             waitFor(text)
         }
