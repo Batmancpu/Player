@@ -16,6 +16,9 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.inspector.MetadataRetriever
 import androidx.media3.inspector.frame.FrameExtractor
+import com.mangoloads.player.ui.player.LetterboxEvidence
+import com.mangoloads.player.ui.player.LetterboxInsets
+import com.mangoloads.player.ui.player.LetterboxSample
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ExecutionException
@@ -28,6 +31,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 
 internal data class ObservedResumeFrame(val presentationTimeMs: Long, val jpeg: ByteArray)
+
+internal data class ObservedLetterbox(val revision: ResumeFrameEdition, val insets: LetterboxInsets)
 
 /** A bounded, non-identifying explanation; never contains a URI or raw exception. */
 internal enum class ResumeFrameRejection {
@@ -123,6 +128,88 @@ internal object LocalResumeFrameExtractor {
             return reject(ResumeFrameRejection.DECODER_SETUP)
         } finally {
             gate.unlock()
+        }
+    }
+
+    /**
+     * Offline evidence only: one exclusive SDR inspection with no effect on the live player.
+     * Schedule only while idle. Callers must still recheck the returned revision before reuse.
+     */
+    suspend fun inspectLetterbox(
+        context: Context, tree: Uri, documentId: String, runtimeMs: Long,
+    ): ObservedLetterbox? {
+        if (runtimeMs !in 10_000L..21_600_000L || documentId.isBlank()) return null
+        val app = context.applicationContext
+        val revision = VerifiedLocalVideoRevision.read(app, tree, documentId) ?: return null
+        if (!gate.tryLock()) return null
+        try {
+            val insets = runInterruptible(Dispatchers.IO) {
+                val source = grantedSource(app, tree, documentId) ?: return@runInterruptible null
+                val item = MediaItem.fromUri(source)
+                val factory = DefaultMediaSourceFactory(app).setDataSourceFactory { ContentDataSource(app) }
+                if (probeRejection(app, source, item, factory) != null) return@runInterruptible null
+                val width = 96
+                val height = 54
+                val samples = ArrayList<LetterboxSample>(5)
+                FrameExtractor.Builder(app, item)
+                    .setMediaSourceFactory(factory)
+                    .setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                    .setMediaCodecSelector(MediaCodecSelector.DEFAULT)
+                    .setEffects(listOf(Presentation.createForHeight(108)))
+                    .build().use { extractor ->
+                        for (percent in intArrayOf(9, 27, 49, 72, 91)) {
+                            val requested = runtimeMs * percent / 100
+                            val pending = extractor.getFrame(requested)
+                            try {
+                                val frame = pending.get(1_800L, TimeUnit.MILLISECONDS)
+                                val bitmap = frame.bitmap
+                                try {
+                                    if (!ResumeFramePolicy.acceptsObservedTime(requested, frame.presentationTimeMs) ||
+                                        bitmap.width !in 2..324 || bitmap.height !in 2..108)
+                                        return@runInterruptible null
+                                    samples += LetterboxSample(frame.presentationTimeMs, sampleLuma(bitmap, width, height))
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            } finally {
+                                if (!pending.isDone) pending.cancel(true)
+                            }
+                        }
+                    }
+                LetterboxEvidence.detect(width, height, runtimeMs, samples)
+            } ?: return null
+            if (VerifiedLocalVideoRevision.read(app, tree, documentId) != revision) return null
+            return ObservedLetterbox(revision, insets)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        } finally {
+            gate.unlock()
+        }
+    }
+
+    /** Max bounded occupancy per normalized cell keeps bright captions and saturated ink. */
+    private fun sampleLuma(bitmap: Bitmap, width: Int, height: Int): ByteArray {
+        val source = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(source, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        return ByteArray(width * height) { i ->
+            val col = i % width
+            val row = i / width
+            val x0 = col * bitmap.width / width
+            val y0 = row * bitmap.height / height
+            val x1 = maxOf(x0 + 1, (col + 1) * bitmap.width / width)
+            val y1 = maxOf(y0 + 1, (row + 1) * bitmap.height / height)
+            var peak = 0
+            for (y in y0 until y1) for (x in x0 until x1) {
+                val color = source[y * bitmap.width + x]
+                val red = color shr 16 and 255
+                val green = color shr 8 and 255
+                val blue = color and 255
+                val luma = (54 * red + 183 * green + 19 * blue) / 256
+                peak = maxOf(peak, luma, maxOf(red, green, blue) / 2)
+            }
+            peak.toByte()
         }
     }
 
