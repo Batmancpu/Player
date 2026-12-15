@@ -41,6 +41,7 @@ import com.mangoloads.player.ui.library.PreferredLocalEditionStore
 import com.mangoloads.player.ui.library.ConfirmedEditionGroup
 import com.mangoloads.player.ui.library.LocalWatchMarks
 import com.mangoloads.player.ui.player.WatchEditionIdentity
+import com.mangoloads.player.ui.replay.ReplayScreen
 import com.mangoloads.player.ui.library.titleWatchProgress
 import com.mangoloads.player.ui.library.indexedWatchEdition
 import com.mangoloads.player.ui.library.watchedTitlesLast
@@ -212,6 +213,11 @@ internal fun Cinema(
     }
     if (folder == null) {
         var showBackup by rememberSaveable { mutableStateOf(false) }
+        var showReplay by rememberSaveable { mutableStateOf(false) }
+        if (showReplay) {
+            ReplayScreen { showReplay = false }
+            return
+        }
         if (showBackup) {
             BackHandler { showBackup = false }
             val actions = portableBackupActions()
@@ -231,6 +237,7 @@ internal fun Cinema(
                 if (folderState.busy) ScanIndicator("Loading…")
                 else Button(onClick = { picker.launch(null) }) { Text("Choose library folder") }
                 TextButton(onClick = { showBackup = true }) { Text(stringResource(R.string.portable_backup_title)) }
+                TextButton(onClick = { showReplay = true }) { Text("Open Replay") }
                 if (folderState.unsupported || folderState.error) Text("This folder is unavailable. Choose a folder on this device.", color = Muted)
             }
         }
@@ -437,6 +444,7 @@ internal fun CinemaLibrary(
     var query by rememberSaveable(tree) { mutableStateOf("") }
     var selection by rememberSaveable(tree) { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var replayOpen by rememberSaveable { mutableStateOf(false) }
     val title = titles.firstOrNull { it.key == selection }
     val groupsByPoster = remember(movieEditionGroups) {
         movieEditionGroups.associateBy { it.representativeTitle.key }
@@ -529,7 +537,7 @@ internal fun CinemaLibrary(
     }
     val saver = rememberSystemPowerSaver()
     val thermal = rememberSystemThermalBudget()
-    val allowOptionalVisualWork = !saver && !thermal.deferOptionalWork
+    val allowOptionalVisualWork = !replayOpen && !saver && !thermal.deferOptionalWork
     val windowBudget = rememberSustainedGlassBudget(
         window = remember(context) { context.windowForGlassBudget() },
         lifecycle = LocalLifecycleOwner.current.lifecycle,
@@ -592,6 +600,10 @@ internal fun CinemaLibrary(
                     "statusInset=$searchTopInset",
             )
         }
+    }
+    if (replayOpen) {
+        ReplayScreen { replayOpen = false }
+        return
     }
     BackHandler(title != null || settings || showFiles || tab != CinemaTab.HOME) {
         when {
@@ -684,7 +696,8 @@ internal fun CinemaLibrary(
                                 }, { appearanceSettings = true }, {
                                     settings = false
                                     showFiles = true
-                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree, tree.takeIf { manageGeneratedCache })
+                                }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
+                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true })
                                 displayedRoute.title != null -> {
                                     // If a title disappears during exit, leave that scene empty
                                     // rather than mounting the incoming browse provider a second time.
@@ -2364,6 +2377,7 @@ private fun LibrarySettings(
     onCopyDiagnostics: ((Boolean) -> Unit)?,
     selectedLibraryTree: String,
     generatedCacheTree: String?,
+    onReplay: () -> Unit,
 ) {
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val backupActions = portableBackupActions(selectedLibraryTree)
@@ -2375,6 +2389,11 @@ private fun LibrarySettings(
     ) {
         item { TextButton(onClick = onBack) { Text("Back to library") } }
         item { Text("Library Settings", Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall) }
+        item(key = "profile-replay") {
+            CinemaSettingsGroup("Your library profile") {
+                CinemaSettingsAction("Open Replay", onReplay)
+            }
+        }
         item {
             CinemaSettingsGroup("Appearance") {
                 CinemaSettingsSwitch(if (glass) "Liquid Glass on" else "Liquid Glass off", glass, onGlass)
