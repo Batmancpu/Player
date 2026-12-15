@@ -56,6 +56,17 @@ internal object LocalArtworkMatcher {
             (title.isSeries && stem == normalizedStem(title.title))
     }
 
+    fun dedicatedPortraitRole(title: LocalTitle, video: DiscoveredLocalMedia, name: String): PortraitHeroRole? {
+        val image = normalized(name)
+        val videoStem = normalized(video.displayName)
+        val titleStem = normalizedStem(title.title + title.year?.toString().orEmpty())
+        return PortraitHeroRole.entries.firstOrNull { role ->
+            val stem = image.removeSuffix(role.tag)
+            stem != image && stem.isNotBlank() && (stem == videoStem || stem == titleStem ||
+                (title.isSeries && stem == normalizedStem(title.title)))
+        }
+    }
+
     fun choose(
         title: LocalTitle,
         video: DiscoveredLocalMedia,
@@ -69,6 +80,7 @@ internal object LocalArtworkMatcher {
         siblings: List<LocalArtworkCandidate>,
         role: LocalArtworkRole = LocalArtworkRole.POSTER,
         preferTextlessHero: Boolean = false,
+        heroRole: PortraitHeroRole? = null,
     ): List<LocalArtworkCandidate> {
         val videoStem = normalized(video.displayName)
         val titleStem = normalized(title.title + (title.year?.toString().orEmpty()))
@@ -116,6 +128,7 @@ internal object LocalArtworkMatcher {
                     }
                 } else {
                     when {
+                        heroRole != null && dedicatedPortraitRole(title, video, image.displayName) == heroRole -> 680
                         preferTextlessHero && isTextlessHeroPoster(title, video, image.displayName) -> 600
                         imageStem == videoStem -> 500
                         stripped != null && stripped == videoStem -> 450
@@ -229,8 +242,10 @@ internal class LocalArtworkResolver private constructor(
         rankedReadableSidecars(title, role, preferTextless = false, limit = 4).map { it.uri }
 
     // Bounded header-only probes for visible heroes; check orientation again on decode.
-    suspend fun findHeroPosterCandidates(title: LocalTitle, preferTextless: Boolean): List<LocalHeroPosterCandidate> =
-        findSizedHeroSidecars(title, LocalArtworkRole.POSTER, preferTextless)
+    suspend fun findHeroPosterCandidates(title: LocalTitle, preferTextless: Boolean,
+        heroRole: PortraitHeroRole = PortraitHeroRole.DETAILS,
+    ): List<LocalHeroPosterCandidate> =
+        findSizedHeroSidecars(title, LocalArtworkRole.POSTER, preferTextless, heroRole)
             .sortedWith(compareByDescending<LocalHeroPosterCandidate> { it.textless && isPortraitArtwork(it.width, it.height) }
                 .thenByDescending { heroPosterQuality(it.width, it.height) }
                 .thenByDescending { minOf(it.width, it.height) })
@@ -239,17 +254,18 @@ internal class LocalArtworkResolver private constructor(
         findSizedHeroSidecars(title, LocalArtworkRole.LOGO, preferTextless = false)
             .filter { isTitleLogoArtwork(it.width, it.height) }.map { it.uri }
 
-    private data class RankedSidecar(val uri: Uri, val textless: Boolean)
+    private data class RankedSidecar(val uri: Uri, val textless: Boolean, val dedicatedRole: PortraitHeroRole?)
 
     private suspend fun findSizedHeroSidecars(
         title: LocalTitle, role: LocalArtworkRole, preferTextless: Boolean,
+        heroRole: PortraitHeroRole? = null,
     ): List<LocalHeroPosterCandidate> = withContext(Dispatchers.IO) {
-        rankedReadableSidecars(title, role, preferTextless, limit = MAX_HERO_POSTER_PROBES).mapNotNull { candidate ->
+        rankedReadableSidecars(title, role, preferTextless, limit = MAX_HERO_POSTER_PROBES, heroRole = heroRole).mapNotNull { candidate ->
             currentCoroutineContext().ensureActive()
             try {
                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 resolver.openInputStream(candidate.uri)?.use { BitmapFactory.decodeStream(it, null, options); Unit } ?: return@mapNotNull null
-                LocalHeroPosterCandidate(candidate.uri, options.outWidth, options.outHeight, candidate.textless)
+                LocalHeroPosterCandidate(candidate.uri, options.outWidth, options.outHeight, candidate.textless, candidate.dedicatedRole)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -260,6 +276,7 @@ internal class LocalArtworkResolver private constructor(
 
     private suspend fun rankedReadableSidecars(
         title: LocalTitle, role: LocalArtworkRole, preferTextless: Boolean, limit: Int,
+        heroRole: PortraitHeroRole? = null,
     ): List<RankedSidecar> = withContext(Dispatchers.IO) {
         if (!DocumentsContract.isTreeUri(treeUri) ||
             resolver.persistedUriPermissions.none { it.uri == treeUri && it.isReadPermission }) return@withContext emptyList()
@@ -281,7 +298,7 @@ internal class LocalArtworkResolver private constructor(
             } catch (_: Exception) {
                 continue
             }
-            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, role, preferTextlessHero = preferTextless)) {
+            for (candidate in LocalArtworkMatcher.ranked(title, video, adjacent, role, preferTextlessHero = preferTextless, heroRole = heroRole)) {
                 currentCoroutineContext().ensureActive()
                 if (found.size >= limit || checked.size >= MAX_HERO_POSTER_PROBES) break
                 if (!checked.add(candidate.documentId)) continue
@@ -289,7 +306,8 @@ internal class LocalArtworkResolver private constructor(
                 try {
                     if (!isChild(parent, uri) || !isChild(rootUri, uri)) continue
                     val textless = preferTextless && LocalArtworkMatcher.isTextlessHeroPoster(title, video, candidate.displayName)
-                    found.add(RankedSidecar(uri, textless))
+                    found.add(RankedSidecar(uri, textless,
+                        heroRole?.let { LocalArtworkMatcher.dedicatedPortraitRole(title, video, candidate.displayName) }))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

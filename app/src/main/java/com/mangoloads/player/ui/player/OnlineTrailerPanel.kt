@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -48,7 +47,7 @@ import com.mangoloads.player.ui.library.OnlineTrailerTitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-// YouTube requires displayed geometry in physical pixels, not Compose dp.
+// The WebView checks both the CSS viewport and the native visible-area ratio.
 internal fun youtubePreviewCanAutoplay(width: Int, height: Int, visibleWidth: Int, visibleHeight: Int): Boolean {
     if (width < 200 || height < 200 || visibleWidth !in 1..width || visibleHeight !in 1..height) return false
     return visibleWidth.toLong() * visibleHeight * 2L > width.toLong() * height
@@ -80,7 +79,7 @@ internal fun TrailerSoundControl(muted: Boolean, onClick: () -> Unit, modifier: 
 @Composable
 internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = Modifier) {
     if (!Regex("[A-Za-z0-9_-]{11}").matches(trailer.youtubeId)) return
-    val height = with(LocalDensity.current) { maxOf(164.dp, 200.toDp()) }
+    val height = 200.dp
     val foreground = rememberTrailerHeroForeground()
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
     var unavailable by remember(trailer) { mutableStateOf(false) }
@@ -200,6 +199,7 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
 
     fun eligible(): Boolean = !released && isAttachedToWindow && isShown && windowVisibility == View.VISIBLE &&
         hasWindowFocus() && getGlobalVisibleRect(bounds) &&
+        width / resources.displayMetrics.density >= 200f && height / resources.displayMetrics.density >= 200f &&
         youtubePreviewCanAutoplay(width, height, bounds.width(), bounds.height())
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {

@@ -256,7 +256,8 @@ internal fun FeaturedPager(
             val listing = rememberStoreListing(tree, title)
             val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
             var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-            val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)
+            val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
+                heroRole = com.mangoloads.player.ui.library.PortraitHeroRole.HOME, remoteBackdrop = listing?.backdrop)
             var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             val preferred = selectedLocalCopies[title.key]

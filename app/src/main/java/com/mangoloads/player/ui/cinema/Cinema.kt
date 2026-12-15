@@ -1289,22 +1289,35 @@ internal fun rememberTitleLogoCandidates(title: LocalTitle, resolver: LocalArtwo
 @Composable
 internal fun rememberHeroArtwork(
     tree: String, title: LocalTitle, resolver: LocalArtworkResolver?, remotePoster: String?, hasSeparateLogo: Boolean,
+    heroRole: PortraitHeroRole = PortraitHeroRole.DETAILS,
+    remoteBackdrop: String? = null,
 ): List<Any>? {
     val pinnedPoster = rememberLocalPosterToken(tree, title.key)
-    val local by key(resolver, title.key, title.files) {
+    val local by key(resolver, title.key, title.files, heroRole) {
         // Keep the last artwork visible while a newly loaded logo changes the candidate order.
         produceState<List<LocalHeroPosterCandidate>?>(null, hasSeparateLogo) {
-            value = resolver?.findHeroPosterCandidates(title, preferTextless = hasSeparateLogo).orEmpty()
+            value = resolver?.findHeroPosterCandidates(title, preferTextless = hasSeparateLogo, heroRole = heroRole).orEmpty()
         }
     }
-    return remember(local, remotePoster, hasSeparateLogo, pinnedPoster) {
-        local?.let { orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster) }
+    return remember(local, remotePoster, remoteBackdrop, hasSeparateLogo, pinnedPoster, heroRole) {
+        local?.let {
+            buildList {
+                addAll(orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole))
+                remoteBackdrop?.takeIf { path -> path.isNotBlank() && path != remotePoster }
+                    ?.let { path -> add(HeroLandscapeArtwork(path)) }
+            }
+        }
     }
 }
 
+private data class HeroLandscapeArtwork(val model: Any)
+
 @Composable
 internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?, onResolved: (Uri?) -> Unit) {
-    val choices = remember(artwork) { artwork?.map { CinemaArtworkChoice(it, LocalArtworkRole.POSTER) } }
+    val choices = remember(artwork) { artwork?.map {
+        if (it is HeroLandscapeArtwork) CinemaArtworkChoice(it.model, LocalArtworkRole.BACKDROP)
+        else CinemaArtworkChoice(it, LocalArtworkRole.POSTER)
+    } }
     CinemaArtwork(title, choices, resolver, portraitOnly = true, onResolved = onResolved)
 }
 
@@ -1336,7 +1349,12 @@ private fun CinemaArtwork(
         if (image != null) {
             val attempt = index
             var accepted by remember(title.key, images, index, image) { mutableStateOf(useFrame) }
-            AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            // A wide image in a tall hero keeps every face at its original aspect.
+            // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
+            val wideFallback = portraitOnly && (choice?.role == LocalArtworkRole.BACKDROP || useFrame)
+            AsyncImage(image, null, Modifier.fillMaxSize(),
+                alignment = if (wideFallback) Alignment.TopCenter else Alignment.Center,
+                contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
                 alpha = if (accepted) 1f else 0f,
                 onSuccess = { state ->
                     if (attempt == index) {
@@ -2275,7 +2293,8 @@ private fun DetailHeader(
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
     var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-    val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)
+    val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
+        heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
     var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
