@@ -158,8 +158,17 @@ internal fun AppearanceSettings(
                     if (matches("Indicator depth")) item {
                         AppearanceSwitch("Indicator depth", appearance.indicatorDepth) { onChange(appearance.copy(indicatorDepth = it)) }
                     }
-                    items(GlassAdjustment.entries.drop(firstAdvanced).filter { matches(it.label) }, key = { it.name }) { field ->
+                    items(GlassAdjustment.entries.drop(firstAdvanced).filter {
+                        it != GlassAdjustment.GRAPHICS_QUALITY && matches(it.label)
+                    }, key = { it.name }) { field ->
                         AdjustmentSlider(field, appearance, { sliderPreview = it }, onChange)
+                    }
+                }
+                if (matches(GlassAdjustment.GRAPHICS_QUALITY.label)) {
+                    item(key = "graphics-quality-budget") {
+                        AdjustmentSlider(GlassAdjustment.GRAPHICS_QUALITY, appearance, { sliderPreview = it }, onChange)
+                        Text(stringResource(R.string.appearance_graphics_quality_help),
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (matches("Settings theme")) item {
@@ -284,7 +293,10 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
     }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${field.label} · ${String.format(Locale.getDefault(), "%.2f", draft)}",
+            val displayValue = if (field == GlassAdjustment.GRAPHICS_QUALITY) {
+                String.format(Locale.getDefault(), "%.0f%%", draft * 100f)
+            } else String.format(Locale.getDefault(), "%.2f", draft)
+            Text("${field.label} · $displayValue",
                 modifier = Modifier.weight(1f).clearAndSetSemantics {},
                 style = MaterialTheme.typography.titleSmall)
             TextButton(

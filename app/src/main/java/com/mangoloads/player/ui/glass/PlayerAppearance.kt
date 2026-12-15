@@ -27,6 +27,7 @@ internal data class PlayerAppearance(
     val blurScale get() = curve(.1f, 1f, 2.1f, easeClear = true)
     val lensScale get() = curve(.6f, 1f, .6f)
     val saturation get() = curve(1.4f, 1f, .85f)
+    val qualityBudget get() = GlassQualityBudget.from(this[GlassAdjustment.GRAPHICS_QUALITY])
     val tintScale get() = curve(.12f, .24f, .58f) / .24f
 
     private fun curve(clear: Float, balanced: Float, frosted: Float, easeClear: Boolean = false): Float {
@@ -137,6 +138,7 @@ internal enum class GlassAdjustment(val label: String, val range: ClosedFloating
     SQUASH("Indicator squash", 0f..3f, 2.0007324f),
     INNER_RADIUS("Indicator inner radius", 0f..2f, 0f),
     INNER_SHADOW("Indicator inner shadow", 0f..2f, 0f),
+    GRAPHICS_QUALITY("Graphics quality", .25f..1f, 1f),
 }
 
 internal val LocalPlayerAppearance = staticCompositionLocalOf { PlayerAppearance() }

@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import com.mangoloads.player.ui.glass.GlassQualityBudget
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
@@ -128,11 +129,12 @@ internal class LiveVideoGlassView(
         saturation: Float = 1f, rim: Float = .26f, edge: Float = 14f,
         sourceViewport: LetterboxViewport = LetterboxViewport.ORIGINAL,
         sourceFramesPerSecond: Float = 0f,
+        qualityBudget: GlassQualityBudget = GlassQualityBudget.FULL,
     ) {
         val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
         refreshVote.update(sourceFramesPerSecond)
         val state = GlassVideoState(sourceViewport.adjustAspect(aspect), resize, chromeVisible,
-            blur, lens, saturation, rim, edge, sourceViewport)
+            blur, lens, saturation, rim, edge, sourceViewport, qualityBudget)
         if (renderer.state != state) {
             renderer.state = state
             requestRender()
@@ -187,6 +189,7 @@ private data class GlassVideoState(
     val rim: Float = .26f,
     val edge: Float = 14f,
     val sourceViewport: LetterboxViewport = LetterboxViewport.ORIGINAL,
+    val qualityBudget: GlassQualityBudget = GlassQualityBudget.FULL,
 )
 
 private class VideoGlassRenderer(
@@ -216,6 +219,7 @@ private class VideoGlassRenderer(
     private var transformLocation = -1
     private var patchLocation = -1
     private var opticsLocation = -1
+    private var sampleBandLocation = -1
     private var materialLocation = -1
     private var width = 0
     private var height = 0
@@ -237,6 +241,7 @@ private class VideoGlassRenderer(
                 transformLocation = GLES20.glGetUniformLocation(videoProgram, "textureMatrix")
                 patchLocation = GLES20.glGetUniformLocation(videoProgram, "patch")
                 opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
+                sampleBandLocation = GLES20.glGetUniformLocation(videoProgram, "sampleBand")
                 materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
@@ -320,6 +325,7 @@ private class VideoGlassRenderer(
             val visiblePatches = patches
             val sample = diagnostic?.let { LiveOpticalDrawSample(DiagnosticPixels(width, height)) }
             if (current.visible && visiblePatches.isNotEmpty()) {
+                GLES20.glUniform1f(sampleBandLocation, current.qualityBudget.patchBand)
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
                 for (region in visiblePatches) {
                     val rect = region.bounds
@@ -405,6 +411,7 @@ private val fragmentSource = """
     uniform vec4 sourceRect;
     uniform vec4 patch;
     uniform vec2 optics;
+    uniform float sampleBand;
     uniform vec4 material;
 
     vec3 sampleVideo(vec2 position) {
@@ -442,13 +449,20 @@ private val fragmentSource = """
         // displacement legible rather than smearing it into an opaque frost.
         float spread = min(optics.x * 0.55, thickness * 0.30);
         vec2 delta = vec2(spread, 0.0);
-        vec2 diag = vec2(spread * 0.70710678);
-        vec3 base = sampleVideo(refracted) * 0.28;
-        base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
-                 sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.12;
-        base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
-                 sampleVideo(refracted + vec2(diag.x, -diag.y)) +
-                 sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
+        vec3 base = sampleVideo(refracted);
+        if (sampleBand >= 0.5) {
+            vec3 axial = sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
+                         sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx);
+            if (sampleBand >= 1.5) {
+                vec2 diag = vec2(spread * 0.70710678);
+                base = base * 0.28 + axial * 0.12;
+                base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
+                         sampleVideo(refracted + vec2(diag.x, -diag.y)) +
+                         sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
+            } else {
+                base = base * 0.40 + axial * 0.15;
+            }
+        }
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);
         // Preserve dark and mid-tone decoded colors. Only compress bright material

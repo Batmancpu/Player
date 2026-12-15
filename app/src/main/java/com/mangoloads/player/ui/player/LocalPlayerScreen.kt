@@ -1188,6 +1188,7 @@ internal fun LocalPlayerScreen(
                                     appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
                                 edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
                                 sourceViewport = displayedMatte,
+                                qualityBudget = appearance.qualityBudget,
                                 sourceFramesPerSecond = if (isPlaying && !error && transportState.speed == 1f &&
                                     lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) selectedSourceFrameRate else 0f,
                             )

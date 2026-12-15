@@ -219,6 +219,7 @@
     <string name="appearance_amoled_backgrounds">AMOLED black backgrounds</string>
     <string name="appearance_reset_adjustment">Reset %1$s</string>
     <string name="appearance_reset_control">Reset</string>
+    <string name="appearance_graphics_quality_help">Changes glass detail, not movie quality.</string>
     <string name="appearance_preview_temporary_material">This preview uses simpler glass for now. Your saved settings are unchanged.</string>
     <string name="player_generated_caption_primary">English (Downloaded)</string>
     <string name="player_generated_caption_alternate">English (Alternate download)</string>

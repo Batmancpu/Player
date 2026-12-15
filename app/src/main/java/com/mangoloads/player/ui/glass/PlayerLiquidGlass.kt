@@ -129,7 +129,7 @@ internal fun Modifier.liquidSurface(
     val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
     val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
     val appearance = LocalPlayerAppearance.current
-    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR]
+    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR] * appearance.qualityBudget.blurRadiusScale
     val width = appearance[GlassAdjustment.WIDTH] * appearance.lensScale
     val strength = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
     val saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION]
@@ -163,7 +163,7 @@ internal fun Modifier.liquidSurface(
             if (refract && width > 0f && strength > 0f) lens(
                 refractionHeight = (19.dp.toPx() * width).coerceAtMost(size.minDimension * .36f),
                 refractionAmount = 30.dp.toPx() * strength,
-                depthEffect = appearance.depth,
+                depthEffect = appearance.depth && appearance.qualityBudget.depth,
             )
         },
         highlight = { EngineHighlight.Default.copy(
@@ -194,7 +194,7 @@ internal fun Modifier.searchFieldMaterial(
         return liquidSurface(shape, source, Color(0x262E2E34), refract = false)
     }
     val appearance = LocalPlayerAppearance.current
-    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR]
+    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR] * appearance.qualityBudget.blurRadiusScale
     val refraction = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
     val width = appearance[GlassAdjustment.WIDTH] * appearance.lensScale
     return drawBackdrop(
@@ -213,7 +213,7 @@ internal fun Modifier.searchFieldMaterial(
                 if (width > 0f && refraction > 0f) lens(
                     refractionHeight = (14.dp.toPx() * width * progress).coerceAtMost(size.minDimension * .3f),
                     refractionAmount = 14.dp.toPx() * refraction * progress,
-                    depthEffect = appearance.depth,
+                    depthEffect = appearance.depth && appearance.qualityBudget.depth,
                 )
             }
         },
