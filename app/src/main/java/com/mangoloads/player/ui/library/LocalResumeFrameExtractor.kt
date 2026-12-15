@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.PowerManager
+import com.mangoloads.player.ui.glass.systemThermalBudget
 import android.provider.DocumentsContract
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -140,10 +142,14 @@ internal object LocalResumeFrameExtractor {
     ): ObservedLetterbox? {
         if (runtimeMs !in 10_000L..21_600_000L || documentId.isBlank()) return null
         val app = context.applicationContext
+        val power = app.getSystemService(PowerManager::class.java)
+        fun permitted() = power?.isPowerSaveMode != true && !power.systemThermalBudget().deferOptionalWork
+        if (!permitted()) return null
         val revision = VerifiedLocalVideoRevision.read(app, tree, documentId) ?: return null
         if (!gate.tryLock()) return null
         try {
             val insets = runInterruptible(Dispatchers.IO) {
+                if (!permitted()) return@runInterruptible null
                 val source = grantedSource(app, tree, documentId) ?: return@runInterruptible null
                 val item = MediaItem.fromUri(source)
                 val factory = DefaultMediaSourceFactory(app).setDataSourceFactory { ContentDataSource(app) }
@@ -158,6 +164,7 @@ internal object LocalResumeFrameExtractor {
                     .setEffects(listOf(Presentation.createForHeight(108)))
                     .build().use { extractor ->
                         for (percent in intArrayOf(9, 27, 49, 72, 91)) {
+                            if (!permitted()) return@runInterruptible null
                             val requested = runtimeMs * percent / 100
                             val pending = extractor.getFrame(requested)
                             try {
@@ -178,7 +185,7 @@ internal object LocalResumeFrameExtractor {
                     }
                 LetterboxEvidence.detect(width, height, runtimeMs, samples)
             } ?: return null
-            if (VerifiedLocalVideoRevision.read(app, tree, documentId) != revision) return null
+            if (!permitted() || VerifiedLocalVideoRevision.read(app, tree, documentId) != revision) return null
             return ObservedLetterbox(revision, insets)
         } catch (cancelled: CancellationException) {
             throw cancelled

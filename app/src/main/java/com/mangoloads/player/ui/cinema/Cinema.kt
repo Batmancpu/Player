@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
+import com.mangoloads.player.ui.glass.forSystemThermalBudget
+import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
@@ -520,7 +522,11 @@ internal fun CinemaLibrary(
         tab = destination
     }
     val saver = rememberSystemPowerSaver()
-    val effectiveAppearance = remember(appearance, saver) { appearance.forSystemPowerSaver(saver) }
+    val thermal = rememberSystemThermalBudget()
+    val allowOptionalVisualWork = !saver && !thermal.deferOptionalWork
+    val effectiveAppearance = remember(appearance, saver, thermal) {
+        appearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
+    }
     val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur
     val homeScroll = rememberLazyListState()
     val movieScroll = rememberLazyListState()
@@ -686,7 +692,7 @@ internal fun CinemaLibrary(
                                             movieEditions = groupsByPoster[title.key], preferredCopy = selectedMovies[title.key],
                                             onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
                                             episodeVersionsReady = episodeVersionsReady,
-                                            allowAmbientTrailer = !saver,
+                                            allowAmbientTrailer = allowOptionalVisualWork,
                                             onPrepareOpening = onPrepareOpening,
                                         )
                                     }
@@ -832,7 +838,7 @@ internal fun CinemaLibrary(
                                                     onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
                                                     resume = featuredResume, onPlay = onPlay, onPlayFromControl = onPlayFromControl, showHeader = false,
                                                     selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume,
-                                                    allowAmbientTrailer = current && !saver && heroInView, indexedMedia = indexedMedia)
+                                                    allowAmbientTrailer = current && allowOptionalVisualWork && heroInView, indexedMedia = indexedMedia)
                                             }
                                             if (recent.isNotEmpty()) item(key = "home-continue-watching") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -840,7 +846,7 @@ internal fun CinemaLibrary(
                                                     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                         items(recent, key = { it.title.key }) { entry ->
                                                             val artwork = rememberCinemaArtwork(tree, entry.title, resolver, wide = true)
-                                                            val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry, allowFreshDecode = !saver) else null
+                                                            val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry, allowFreshDecode = allowOptionalVisualWork) else null
                                                             var acceptedArtwork by remember(entry.media.documentId, artwork, resumeFrame != null) {
                                                                 mutableStateOf<Uri?>(null)
                                                             }

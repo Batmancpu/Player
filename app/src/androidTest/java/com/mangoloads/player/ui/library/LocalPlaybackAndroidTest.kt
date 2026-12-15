@@ -1689,10 +1689,17 @@ class LocalPlaybackAndroidTest {
     }
 
     @Test(timeout = 85_000)
-    fun actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride() {
+    fun actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride() = verifySystemMaterialFallback(thermal = false)
+
+    @Test(timeout = 85_000)
+    fun actualThermalSeverityUsesDirectVideoAndRestoresSavedGlassOnCooling() = verifySystemMaterialFallback(thermal = true)
+
+    private fun verifySystemMaterialFallback(thermal: Boolean) {
         val power = checkNotNull(context.getSystemService(android.os.PowerManager::class.java))
         val savedMode = power.isPowerSaveMode
-        val fixture = File(context.cacheDir, "synthetic-power-saver.mp4")
+        val modeName = if (thermal) "Thermal protection" else "Battery Saver"
+        val evidenceName = if (thermal) "player-thermal" else "player-saver"
+        val fixture = File(context.cacheDir, "synthetic-material-budget.mp4")
         instrumentation.context.assets.open("synthetic-video.mp4").use { input -> fixture.outputStream().use(input::copyTo) }
         SyntheticSafProvider.reset()
         SyntheticSafProvider.playbackFile = fixture
@@ -1725,10 +1732,23 @@ class LocalPlaybackAndroidTest {
             throw AssertionError("$label (playing=${playing.get()}, checkpoint=${position.get()})")
         }
 
-        fun setSystemMode(on: Boolean) {
+        fun setBatterySaver(on: Boolean) {
             val response = shell("cmd power set-mode " + (if (on) "1" else "0"))
             waitFor("Android Battery Saver state must be $on (shell response=$response)") {
                 power.isPowerSaveMode == on
+            }
+        }
+
+        fun setSystemMode(on: Boolean) {
+            if (!thermal) {
+                setBatterySaver(on)
+                return
+            }
+            val status = if (on) android.os.PowerManager.THERMAL_STATUS_SEVERE
+                else android.os.PowerManager.THERMAL_STATUS_NONE
+            val response = shell("cmd thermalservice override-status $status")
+            waitFor("The owned emulator must report thermal status $status ($response)") {
+                power.currentThermalStatus == status
             }
         }
 
@@ -1745,7 +1765,8 @@ class LocalPlaybackAndroidTest {
             // Battery Saver cannot be held while charging, so remove only that simulated source.
             shell("dumpsys battery unplug")
             batteryWasSimulated = true
-            setSystemMode(false)
+            setBatterySaver(false)
+            if (thermal) setSystemMode(false)
             val activity = instrumentation.startActivitySync(
                 Intent(context, PreviewTestActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -1759,7 +1780,7 @@ class LocalPlaybackAndroidTest {
                                 tree = "synthetic-saver-tree",
                                 documentId = "saver-fixture",
                                 uri = "content://com.mangoloads.player.synthetic/video",
-                                label = "Battery Saver transport fixture",
+                                label = "$modeName transport fixture",
                                 positionMs = 2_000L,
                             ),
                             activity.lifecycle,
@@ -1867,9 +1888,9 @@ class LocalPlaybackAndroidTest {
                         val stillCorrectRoute = routeReady(liveExpected)
                         android.util.Log.i("SaverFixture", "phase=$phase sample=$sample color=${color.toUInt().toString(16)} route=$stillCorrectRoute playing=${playing.get()} checkpoint=${position.get()}")
                         // Save the very sample we assert; a later shell capture can show another frame.
-                        writeFixturePng(frame, "$folder/player-saver-$phase-$sample.png")
+                        writeFixturePng(frame, "$folder/$evidenceName-$phase-$sample.png")
                         if (!liveExpected && !isSlate(color)) {
-                            runCatching { recordDirectSurfaceOnFailure("$folder/player-saver-direct-buffer.png") }
+                            runCatching { recordDirectSurfaceOnFailure("$folder/$evidenceName-direct-buffer.png") }
                                 .onFailure { android.util.Log.i("SaverFixture", "directSurfaceCapture=${it.javaClass.simpleName}") }
                         }
                         assertTrue("The $phase fixture keeps showing its slate picture (sample $sample)", isSlate(color))
@@ -1902,32 +1923,32 @@ class LocalPlaybackAndroidTest {
                             "center=${frame.getPixel(frame.width / 2, frame.height / 2).toUInt().toString(16)}"
                         val folder = "/sdcard/Download/player-preview-screens"
                         shell("mkdir -p $folder")
-                        writeFixturePng(frame, "$folder/player-saver-initial-route-failed.png")
+                        writeFixturePng(frame, "$folder/$evidenceName-initial-route-failed.png")
                     } finally { frame.recycle() }
                 }
                 throw AssertionError("${failure.message}; ${route.get()}; $pixels", failure)
             }
             val before = position.get()
-            captureSyntheticScreenshot("player-saver-before")
+            captureSyntheticScreenshot("$evidenceName-before")
             setSystemMode(true)
-            waitFor("Real Battery Saver shows decoded video on a valid direct surface in the same resumed Activity") {
+            waitFor("$modeName shows decoded video on a valid direct surface in the same resumed Activity") {
                 routeReady(liveExpected = false) && visibleFixturePicture()
             }
             val afterDirect = position.get()
             waitFor("Playback advances on the direct surface, without reopening the film") {
                 playing.get() && position.get() > maxOf(before, afterDirect)
             }
-            assertEquals("Battery Saver must not persist an appearance override", expectedSettings, preferences.all)
+            assertEquals("$modeName must not persist an appearance override", expectedSettings, preferences.all)
             captureSteadyPicture("active", liveExpected = false)
             setSystemMode(false)
-            waitFor("Leaving Battery Saver restores the live path on the same active title", consecutive = 3) {
+            waitFor("Leaving $modeName restores the live path on the same active title", consecutive = 3) {
                 playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
             }
             val afterRestore = position.get()
             waitFor("Playback advances after restoring the preferred material") {
                 playing.get() && position.get() > afterRestore
             }
-            assertEquals("Leaving Battery Saver keeps AMOLED and the saved appearance", savedAppearance.encode(),
+            assertEquals("Leaving $modeName keeps AMOLED and the saved appearance", savedAppearance.encode(),
                 store.appearance().encode())
             assertEquals(expectedSettings, preferences.all)
             captureSteadyPicture("restored", liveExpected = true)
@@ -1935,7 +1956,12 @@ class LocalPlaybackAndroidTest {
             try {
                 host?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
                 if (batteryWasSimulated) {
-                    try { setSystemMode(savedMode) } finally { shell("dumpsys battery reset") }
+                    try {
+                        if (thermal) shell("cmd thermalservice reset")
+                        setBatterySaver(savedMode)
+                    } finally {
+                        shell("dumpsys battery reset")
+                    }
                 }
             } finally {
                 SyntheticSafProvider.playbackFile = null

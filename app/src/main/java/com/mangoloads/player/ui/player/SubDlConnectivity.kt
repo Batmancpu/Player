@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.PowerManager
+import com.mangoloads.player.ui.glass.systemThermalBudget
 import javax.net.ssl.HttpsURLConnection
 
 /** Only the subtitle service uses connectivity state. Local playback never waits on this check. */
@@ -16,7 +17,7 @@ internal class SubDlConnectivity(context: Context) {
         val power = app.getSystemService(PowerManager::class.java) ?: return false
         val manager = app.getSystemService(ConnectivityManager::class.java) ?: return false
         return try {
-            if (power.isPowerSaveMode) return false
+            if (power.isPowerSaveMode || power.systemThermalBudget().deferOptionalWork) return false
             val caps = manager.getNetworkCapabilities(jobNetwork) ?: return false
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&

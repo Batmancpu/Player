@@ -3,6 +3,7 @@ package com.mangoloads.player.ui.library
 import android.content.Context
 import android.net.Uri
 import android.os.PowerManager
+import com.mangoloads.player.ui.glass.systemThermalBudget
 import android.provider.DocumentsContract
 import java.io.IOException
 import android.util.AtomicFile
@@ -34,7 +35,7 @@ internal object ResumeShelfFrames {
         val app = context.applicationContext
         val treeUri = Uri.parse(tree)
         val power = app.getSystemService(PowerManager::class.java)
-        fun freshAllowed() = allowFreshDecode && power?.isPowerSaveMode != true
+        fun freshAllowed() = allowFreshDecode && power?.isPowerSaveMode != true && !power.systemThermalBudget().deferOptionalWork
         val edition = VerifiedLocalVideoRevision.read(app, treeUri, documentId) ?: return@withContext null
         ResumeFrameCache.load(app, edition, positionMs)?.let { return@withContext it }
         if (!freshAllowed()) return@withContext null

@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
 import android.os.PowerManager
+import com.mangoloads.player.ui.glass.systemThermalBudget
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -533,6 +534,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
             ?: return@coroutineScope SubtitleQueueRunResult.NOT_READY
         suspend fun eligible(): Boolean =
             captionForeground.value == epoch && ownsCaptionPlayback(target) && !power.isPowerSaveMode &&
+                !power.systemThermalBudget().deferOptionalWork &&
                 authorizedAndOnline()
         if (!eligible()) return@coroutineScope SubtitleQueueRunResult.NOT_READY
         val expected = currentCaptionBinding(target)?.key
@@ -728,7 +730,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 library.isLoading || library.isScanning || library.isRefreshing || library.isMutating ||
                 power == null || !power.isInteractive || power.isPowerSaveMode
             ) return false
-            return android.os.Build.VERSION.SDK_INT < 29 || power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+            return !power.systemThermalBudget().deferOptionalWork
         }
         try {
             if (!allowed()) return

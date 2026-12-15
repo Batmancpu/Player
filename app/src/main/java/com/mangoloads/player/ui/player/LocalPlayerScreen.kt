@@ -10,6 +10,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
+import com.mangoloads.player.ui.glass.forSystemThermalBudget
+import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import androidx.compose.animation.slideInVertically
@@ -173,7 +175,10 @@ internal fun LocalPlayerScreen(
     val seekBackValue = stringResource(R.string.player_seek_seconds_option, seekSteps.backSeconds)
     val seekForwardValue = stringResource(R.string.player_seek_seconds_option, seekSteps.forwardSeconds)
     val saver = rememberSystemPowerSaver()
-    val appearance = remember(savedAppearance, saver) { savedAppearance.forSystemPowerSaver(saver) }
+    val thermal = rememberSystemThermalBudget()
+    val appearance = remember(savedAppearance, saver, thermal) {
+        savedAppearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
+    }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
@@ -373,7 +378,8 @@ internal fun LocalPlayerScreen(
     val matteEligible = useLiveGlass && firstFrame && uprightVideo && videoMime == MimeTypes.VIDEO_H264 &&
         edition != null && framing == PlaybackFraming.FIT && !error &&
         lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)
-    val matteCanInspect = matteEligible && !playRequested && !isPlaying && !saver && playbackState == Player.STATE_READY
+    val matteCanInspect = matteEligible && !playRequested && !isPlaying && !saver &&
+        !thermal.deferOptionalWork && playbackState == Player.STATE_READY
     val displayedMatte = mattePreview.takeIf { matteEligible } ?: LetterboxViewport.ORIGINAL
     // Inspection is an optional read: the normal renderer never seeks, reloads or waits on it.
     // A real play intent, drawer close, lifecycle or surface change cancels pending work.

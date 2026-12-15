@@ -1,14 +1,14 @@
-name: One-time H05 resume frame under system saver
+name: One-time H06 real thermal route
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-h05-saver-resume-frame-once.yml']
+    paths: ['.github/workflows/check-h06-thermal-route-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f9ea5d29dfc5dd95d289ffa604a5bb7520ac61a8' && github.event.head_commit.message == 'Wait for Android power state before exercising Battery Saver' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e16b2fbff55b19afe783fc01e474ac91955bdfa7' && github.event.head_commit.message == 'Use Android thermal status to protect playback and optional work' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only real saver/resume frame verification after exact ordinary CI
+      - name: Dispatch only real thermal state/player continuity after exact ordinary CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#selectedReadOnlyEditionShowsNearbyFrameAndMissingFileDoesNotReuseIt'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualThermalSeverityUsesDirectVideoAndRestoresSavedGlassOnCooling'
