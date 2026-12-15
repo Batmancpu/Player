@@ -420,7 +420,8 @@ private fun ReplayStories(summary: ReplayViewingSummary, reduceMotion: Boolean, 
             add(ReplayStory("01  /  THE VIEWING EDIT", replayDuration(summary.playedMs),
                 "The time you spent with films and series, measured from actual playback.", ReplayRose))
             add(ReplayStory("02  /  THE SCREEN", "${summary.completedSessions} finished",
-                "${summary.filmsPlayed} films · ${summary.seriesPlayed} series · ${summary.episodesPlayed} episodes", ReplayBlue))
+                "${summary.filmsPlayed} ${if (summary.filmsPlayed == 1) "film" else "films"} · " +
+                "${summary.seriesPlayed} series · ${summary.episodesPlayed} ${if (summary.episodesPlayed == 1) "episode" else "episodes"}", ReplayBlue))
             summary.catalogue.genres.firstOrNull()?.let {
                 add(ReplayStory("03  /  YOUR GENRES", it.label, "Featured across ${it.moviesOrSeries} titles you played.", ReplayGold))
             }

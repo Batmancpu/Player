@@ -1,6 +1,11 @@
 package com.mangoloads.player.ui.library
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.net.Uri
 import android.os.SystemClock
 import android.os.ParcelFileDescriptor
@@ -20,6 +25,8 @@ import com.mangoloads.player.ui.player.LocalPlaybackTarget
 import com.mangoloads.player.ui.player.LocalPlayerScreen
 import com.mangoloads.player.ui.theme.PlayerTheme
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -92,6 +99,40 @@ class PlaybackChromeIdleAndroidTest {
                     withTimeoutOrNull(1_200L) { view.observeSubmittedOptics()?.submittedPatches }
                 }
             }
+            fun decodedPixel(view: LiveVideoGlassView): Int? {
+                val bitmap = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+                val done = CountDownLatch(1)
+                val result = AtomicReference<Int?>()
+                try {
+                    instrument.runOnMainSync {
+                        val surface = view.holder.surface
+                        if (!surface.isValid) done.countDown()
+                        else try {
+                            PixelCopy.request(surface, bitmap, { code ->
+                                result.set(code)
+                                done.countDown()
+                            }, Handler(Looper.getMainLooper()))
+                        } catch (_: IllegalArgumentException) {
+                            done.countDown()
+                        }
+                    }
+                    if (!done.await(1, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS) return null
+                    return bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+                } finally {
+                    if (done.count == 0L) bitmap.recycle()
+                }
+            }
+            fun awaitDecodedSlate(view: LiveVideoGlassView, phase: String) {
+                var latest: Int? = null
+                val correct = waitUntil(2_500L) {
+                    val pixel = decodedPixel(view)
+                    latest = pixel
+                    pixel != null && Color.red(pixel) in 32..68 && Color.green(pixel) in 48..84 &&
+                        Color.blue(pixel) in 70..110
+                }
+                android.util.Log.i("OwnedIdleFixture", "phase=$phase decoded=${latest?.toUInt()?.toString(16)}")
+                assertTrue("Owned decoded slate must remain visible at $phase (actual=${latest?.toUInt()?.toString(16)})", correct)
+            }
             fun capture(phase: String) {
                 val folder = "/sdcard/Download/player-preview-screens"
                 for (command in listOf("mkdir -p $folder", "screencap -p $folder/player-idle-$phase.png")) {
@@ -124,6 +165,7 @@ class PlaybackChromeIdleAndroidTest {
             val live = checkNotNull(currentSurface()) { "Expected the owned SDR movie on the live surface" }
             assertTrue("Visible paused controls actually submit glass patches",
                 waitUntil(2_500L) { (patches(live) ?: 0) > 0 })
+            awaitDecodedSlate(live, "paused-visible")
             capture("paused-visible")
             assertTrue("Paused controls eventually hide", waitUntil(7_000L) { !visible.get() })
             val pauseDuration = visibilityTime.get() - pauseStart
@@ -131,6 +173,7 @@ class PlaybackChromeIdleAndroidTest {
             assertFalse("The app is still paused while the controls are hidden", playing.get())
             assertTrue("Hidden paused chrome clears actual optical patches on the same surface",
                 waitUntil(2_500L) { currentSurface() === live && patches(live) == 0 })
+            awaitDecodedSlate(live, "paused-hidden")
             capture("paused-hidden")
 
             tapVideo()
@@ -143,6 +186,7 @@ class PlaybackChromeIdleAndroidTest {
             assertTrue("Playing controls hide near 3s, not the paused delay: ${playDuration}ms", playDuration in 2_800L..4_500L)
             assertTrue("Hidden playing chrome stops actual optical work on the same decoded surface",
                 waitUntil(2_500L) { currentSurface() === live && patches(live) == 0 })
+            awaitDecodedSlate(live, "playing-hidden")
             capture("playing-hidden")
             assertTrue("Playback keeps running after the idle controls hide", playing.get())
             val position = AtomicLong()

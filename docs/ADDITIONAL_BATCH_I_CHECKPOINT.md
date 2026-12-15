@@ -1,5 +1,13 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — I04 native recovery and actual Replay visual evidence; I05 begins
+
+Exact `5c0fa02fc646d9ee9b38ffe3c9f674f07624b49d` passed ordinary 49541577941 and [Android owned backup/reset 49542437435](https://github.com/Batmancpu/Player/actions/runs/49542437435), job 152535457325. The retained typed facts made a portable roundtrip; a confirmed reset interrupted between stores resumed and finished without modifying the owned surrogate media, accepting prior-generation writers, or deleting the ability to record future sessions. Artifact 16880563475 SHA-256 `da57b6c18d81d09e5252948c75a0e756fe83338cacf0985d351e44dba8e0417a`.
+
+[Android Replay 49543562048](https://github.com/Batmancpu/Player/actions/runs/49543562048), job 152539368807, passed the live Profile → period → swipe/history → story page → return journey. Artifact 16881302603 SHA-256 `175543583cc381704b3e5ccd86b06f6e7feacff2db112f95655bb7518ffa4b14` was materialized, hash checked, and the actual portrait summary, history and story PNGs opened. The owned film and 12-minute total are clearly legible, the new header treatment reduces overlap during scroll, and the story shows the actual second screen and page count. Corrected an observed singular noun on that story slide. These are Android emulator captures, not physical verification.
+
+I05 strengthens the actual paused/playing video-buffer assertion before the integrated gate. Some earlier whole-window captures were black while paused although the Chrome test verified retained surface and playhead. The added probe uses the existing native surface and its decoded slate sample during visible/hidden pause and while playing; it does not change app rendering or the existing idle and optical assertions. A failure is diagnostic evidence, not proof of a particular cause. No production release yet.
+
 ## 2026-12-15 — Real Replay story journey passed; portable history and explicit reset
 
 Exact `af62a9d9578e42293440d65a4d60472434480c1c` passed ordinary 49539182243 and [focused Android 49540024514](https://github.com/Batmancpu/Player/actions/runs/49540024514), job 152526980397. One actual owned Profile/Replay period/history/real swipes/next story page/return journey completed. Artifact 16879458315 SHA-256 `2e1e93893d5062e8aa5d4f1441330662a1624f054880020cc255029b65742b7b` was independently read and verified; it contains the test report but no PNGs. Earlier portrait screenshots actually opened show summary and history only; this result proves story navigation, not story visual quality. Use Android's established test output registry in the next visual run.
