@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Verify actual surface request lifecycle
+
+Exact `47e2a8e37634510b81c6be33a2524c1f489066bd` ordinary [49495759324](https://github.com/Batmancpu/Player/actions/runs/49495759324), verify job 152373759885, passed JVM cadence cases and Android build. The new focused Android test attaches a real compositor SurfaceView, requests a known rate compatible with its current physical resolution, checks the successful advisory call through a narrow test observation, clears the vote on unknown/neutral evidence, reapplies and checks destruction releases it. This verifies the request mechanism, not that Android switched the panel to a particular Hz. No playback behavior, user setting, provider or release change. Native test pending.
+
 ## 2026-12-15 — Real read-only matte preview passed; display cadence
 
 On exact `9253914feb880274a4dc8fd86574570738526f5a`, [ordinary 49493699791](https://github.com/Batmancpu/Player/actions/runs/49493699791) and [focused Android 15 49494475867](https://github.com/Batmancpu/Player/actions/runs/49494475867) passed. Job 152369405873 ran the one actual Android journey: owned H.264 SDR content sampled through a real selected read-only DocumentsUI grant, scoped candidate, landscape menu reached preview and original restore, same player and paused position. CI captured original, preview and restored screen files. Artifact 16856573772 runner SHA-256 `236f0fce51e242930c37ac0e99fcfc3da515d8d7c28d186564522dbaff3070c5`; not yet independently opened for visual acceptance. No automatic crop on unknown/variable material, native direct/HDR touched, or physical device claim. A preview is retained only in the current exact live playback and deliberately does not modify preset, source, caption timing, decoder or saved media.

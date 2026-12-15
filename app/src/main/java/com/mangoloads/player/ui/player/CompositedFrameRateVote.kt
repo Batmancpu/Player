@@ -31,6 +31,9 @@ internal class CompositedFrameRateVote(
     private var ready = false
     private var closed = false
 
+    /** Last successful advisory Surface call; not the current hardware display mode. */
+    val recordedRequest: Float get() = applied
+
     init { holder.addCallback(this) }
 
     fun update(contentFps: Float) {
