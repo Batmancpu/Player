@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — I05 verified; one signing request
+
+[Exact Batch I acceptance and limitations](ADDITIONAL_BATCH_I_CLOSEOUT.md): ordinary, private runner-only optimized, full Android, isolated offline and optimized install/launch passed. Actual handset visual corrections are [recorded separately](ADDITIONAL_I_HANDSET_CORRECTIONS.md); experimental online playback is not verified. Public release verification is pending after the one authorized CI request.
+
 ## 2026-12-15 — Final integration expanded by real handset feedback
 
 The owner reported missing online autoplay, insufficient poster-to-Details continuity, hero swipe deformation and unsuitable artwork reuse. See [handset follow-up](ADDITIONAL_I_HANDSET_CORRECTIONS.md) for scope, provider evidence and remaining verification. Allow existing exact CI to finish, but do not sign or publish the current candidate solely from its prior scope.

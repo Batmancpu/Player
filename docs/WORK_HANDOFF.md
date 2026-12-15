@@ -1,5 +1,9 @@
 ## 2026-12-15 — Batch I owner handset corrections; production hold
 
+## 2026-12-15 — Batch I exact acceptance and production request
+
+[Batch I closeout](ADDITIONAL_BATCH_I_CLOSEOUT.md) records full Android/offline, optimized unsigned ARM64, visual evidence and the unverified default-off online trailer limit. Accepted source `7c07df924ec7bc6a66ffb2511770250e212e56fb`; this docs-only update requests the one authorized production APK and removes the spent verifier. Verify the public tag, availability, checksum, package and permanent certificate before marking delivered.
+
 The latest [I checkpoint](ADDITIONAL_BATCH_I_CHECKPOINT.md) and [handset corrections and evidence](ADDITIONAL_I_HANDSET_CORRECTIONS.md) supersede the old Batch F local-companion-only trailer limitation. Exact real Home and Details artwork selections are visually verified on Android; the live provider test harness, real carousel and poster motion, and final exact-commit gates remain open. Do not trigger the single permanently signed I release from an old green workflow or declare physical acceptance. Batch H v0.1.1071 remains the published baseline.
 
 ## 2026-12-15 — Batch H published; Batch I begins
