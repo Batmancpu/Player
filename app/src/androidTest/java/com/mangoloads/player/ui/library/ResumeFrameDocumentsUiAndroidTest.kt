@@ -180,6 +180,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val power = checkNotNull(app.getSystemService(android.os.PowerManager::class.java))
                 val previousSaver = power.isPowerSaveMode
                 try {
+                    // Emulate unplugging only in this owned hosted Android test. Android will
+                    // otherwise decline Battery Saver while the emulator is charging.
+                    shellOutput("dumpsys battery unplug")
                     setOwnedHeroTestSaver(power, true)
                     val cached = checkNotNull(ResumeShelfFrames.load(app, tree, docId, requestedMs))
                     assertArrayEquals("OS Saver retains the existing exact checkpoint image", frame.jpeg, cached.jpeg)
@@ -189,7 +192,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                     assertNotNull("A missing image can be decoded when actual OS Saver ends",
                         ResumeShelfFrames.load(app, tree, docId, 1_125L))
                 } finally {
-                    setOwnedHeroTestSaver(power, previousSaver)
+                    try { setOwnedHeroTestSaver(power, previousSaver) } finally {
+                        shellOutput("dumpsys battery reset")
+                    }
                 }
                 val bitmap = checkNotNull(BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size))
                 try {

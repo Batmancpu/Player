@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Enter Android Saver in the owned fixture
+
+[Focused 49504243003](https://github.com/Batmancpu/Player/actions/runs/49504243003), job 152402694949, reached the native read-only journey but Android refused to enter Battery Saver. This emulator may report charging; reuse the established isolated test setup from the existing playback and trailer saver tests: simulate unplugging, require the real PowerManager state, then restore prior Saver and battery simulation in finally. Original cache/fresh decode/UI assertions are unchanged and no production behavior or policies were relaxed. Exact focused retest pending.
+
 ## 2026-12-15 — Graphic tiers preserve decoded pixels; defer optional saver work
 
 Exact `5ad7d88509380ac076314d90ecf4f1fa8fab6a6b` [ordinary 49501182406](https://github.com/Batmancpu/Player/actions/runs/49501182406) and [focused Android 15 49502073427](https://github.com/Batmancpu/Player/actions/runs/49502073427) passed. Job 152395216022 ran the actual GL/PixelCopy test with the owned stationary red frame: all three saved/restored graphics levels submitted the allotted 1/5/9 decorative taps, the unpatched movie pixel and playhead matched exactly, then the same patch resolved the actual blue frame after resuming. Artifact 16861107636 runner SHA-256 `c27f8d4008d2cd55f7f1350c78933353253837810a425559dd0ee453274825fc`. Screenshots were generated, not independently opened in this run. No measured GPU saving, physical device result or release claim.

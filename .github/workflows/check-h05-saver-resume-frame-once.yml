@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5ad7d88509380ac076314d90ecf4f1fa8fab6a6b' && github.event.head_commit.message == 'Defer uncached resume-frame decoding in Android Battery Saver' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '45e9dfdca8685b0d17560697fc8480878339204f' && github.event.head_commit.message == 'Let the owned Android fixture enter Battery Saver off charger' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
