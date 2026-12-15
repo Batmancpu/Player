@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5c0fa02fc646d9ee9b38ffe3c9f674f07624b49d' && github.event.head_commit.message == 'Verify paused decoded video across playback chrome transitions' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '00bc4b6c7310805eb0b6f07c537d207c4678b695' && github.event.head_commit.message == 'Establish actual decoded playback before the paused video assertion' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Distinguish pause continuity from first-frame startup
+
+[Focused Android 49546041344](https://github.com/Batmancpu/Player/actions/runs/49546041344), job 152547991449, reproduced a black actual paused-visible SurfaceView PixelCopy sample (`ff000000`). The fixture paused as soon as the player reported playing and controls visible; that did not prove the owned slate had already reached the current surface. Require a decoded slate sample from that same actual surface while playing before triggering pause; preserve the paused-visible, paused-hidden and playing-hidden source assertions, optical counts and 3s/5s behavior. This distinguishes a startup race from a true pause regression. No application code or test gate weakened. Artifact 16882298412 SHA-256 `09c2f7386924ed8fff8f6127bd58b87ce76a3b26b7e2f353d68ee2a412add91f`. Exact retest pending, no release.
+
 ## 2026-12-15 — I04 native recovery and actual Replay visual evidence; I05 begins
 
 Exact `5c0fa02fc646d9ee9b38ffe3c9f674f07624b49d` passed ordinary 49541577941 and [Android owned backup/reset 49542437435](https://github.com/Batmancpu/Player/actions/runs/49542437435), job 152535457325. The retained typed facts made a portable roundtrip; a confirmed reset interrupted between stores resumed and finished without modifying the owned surrogate media, accepting prior-generation writers, or deleting the ability to record future sessions. Artifact 16880563475 SHA-256 `da57b6c18d81d09e5252948c75a0e756fe83338cacf0985d351e44dba8e0417a`.

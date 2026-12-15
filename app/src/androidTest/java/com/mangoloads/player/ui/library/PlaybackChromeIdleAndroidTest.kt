@@ -159,10 +159,13 @@ class PlaybackChromeIdleAndroidTest {
                 }
             }
             assertTrue("Real footage starts with controls shown", waitUntil(12_000L) { playing.get() && visible.get() })
+            val liveBeforePause = checkNotNull(currentSurface()) { "Expected the actual live surface before pausing" }
+            awaitDecodedSlate(liveBeforePause, "playing-before-pause")
             instrument.runOnMainSync { checkNotNull(currentPlayer()).pause() }
             assertTrue("The player really paused", waitUntil(3_000L) { !playing.get() && visible.get() })
             val pauseStart = maxOf(playingTime.get(), visibilityTime.get())
             val live = checkNotNull(currentSurface()) { "Expected the owned SDR movie on the live surface" }
+            assertTrue("Pause must retain the established decoded surface", live === liveBeforePause)
             assertTrue("Visible paused controls actually submit glass patches",
                 waitUntil(2_500L) { (patches(live) ?: 0) > 0 })
             awaitDecodedSlate(live, "paused-visible")
