@@ -837,25 +837,27 @@ internal fun LocalPlayerScreen(
     LaunchedEffect(player, useLiveGlass, saver) {
         val fromLiveSurface = previousLiveSurface
         previousLiveSurface = useLiveGlass
-        if (fromLiveSurface && !useLiveGlass && saver) {
-            // Some decoders can keep advancing the clock but lose picture buffers after an
-            // in-place swap from SurfaceTexture to SurfaceView. Start the existing media on
-            // the new output only after Android has attached that output.
-            val outputReady = withTimeoutOrNull(1_500L) {
-                while (directVideoView?.let { it.isAttachedToWindow && it.holder.surface.isValid } != true) {
-                    withFrameNanos { }
-                }
-                true
-            } == true
-            if (outputReady && !leavingPlayer && !error && player.currentMediaItem != null &&
-                player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) {
-                val position = player.currentPosition.coerceAtLeast(0L)
-                val playIntent = player.playWhenReady
-                player.stop()
-                player.seekTo(position)
-                player.prepare()
-                player.playWhenReady = playIntent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (fromLiveSurface == useLiveGlass || (!useLiveGlass && !saver)) return@LaunchedEffect
+
+        // The chosen rendition is already initialized on another output by the time we know
+        // it is SDR. A video decoder can continue its clock after retargeting but send empty
+        // buffers from the old output generation. Wait for the new exact output, then reopen
+        // the same media at its current position once. Never do this for thermal-only changes.
+        val outputReady = withTimeoutOrNull(1_500L) {
+            while (if (useLiveGlass) livePatches.view?.decoderInputAttached != true
+                else directVideoView?.let { it.isAttachedToWindow && it.holder.surface.isValid } != true) {
+                withFrameNanos { }
             }
+            true
+        } == true
+        if (outputReady && !leavingPlayer && !error && player.currentMediaItem != null &&
+            player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val playIntent = player.playWhenReady
+            player.stop()
+            player.seekTo(position)
+            player.prepare()
+            player.playWhenReady = playIntent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }
     LaunchedEffect(player, useLiveGlass, playRequested, playbackState) {

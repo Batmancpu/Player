@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '8e064d9efcef8cba6fa0c039770f9dbd0cf3c769' && github.event.head_commit.message == 'Capture both Android video buffers when Battery Saver verification differs' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'ba9561b77e39df89a0a2aef45392dc03f6d20988' && github.event.head_commit.message == 'Rebind initialized playback after switching to the live video surface' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:

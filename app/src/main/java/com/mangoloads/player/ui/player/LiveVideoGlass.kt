@@ -92,17 +92,23 @@ internal class LiveVideoGlassView(
     private val failureReported = AtomicBoolean()
     private val renderer = VideoGlassRenderer(
         redraw = ::requestRender,
-        inputReady = { input ->
-            post {
-                if (!ended.get()) player.setVideoSurface(input)
-            }
-        },
+        inputReady = { input -> post { attachDecoderInput(input) } },
         failure = {
             if (failureReported.compareAndSet(false, true)) post { if (!ended.get()) failed() }
         },
     )
     private val refreshVote = CompositedFrameRateVote(holder) { display }
     val videoFrameAvailable: Boolean get() = renderer.hasFrame
+    private var attachedInput: Surface? = null
+    // Access on the player/application thread, after the exact current input was set.
+    val decoderInputAttached: Boolean get() =
+        attachedInput?.let { it === renderer.input && it.isValid } == true && !ended.get()
+
+    private fun attachDecoderInput(input: Surface) {
+        if (ended.get() || input !== renderer.input || !input.isValid) return
+        player.setVideoSurface(input)
+        attachedInput = input
+    }
     private var patches = emptyList<VideoGlassRegion>()
     private var opticalRegionsVisible = false
     private val position = IntArray(2)
@@ -186,7 +192,8 @@ internal class LiveVideoGlassView(
     fun close() {
         if (!ended.compareAndSet(false, true)) return
         refreshVote.close()
-        renderer.input?.let(player::clearVideoSurface)
+        attachedInput?.let(player::clearVideoSurface)
+        attachedInput = null
         // SurfaceTexture and the producer wrapper do not require a current EGL context to release.
         renderer.closeInput()
     }
