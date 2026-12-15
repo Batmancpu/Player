@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Synchronize the emulator's Android power state
+
+[Focused 49506493754](https://github.com/Batmancpu/Player/actions/runs/49506493754), job 152410444041, still saw actual Saver disabled when enabling it immediately after the test's simulated disconnect. AOSP's [Android 15 power service](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android15-release/services/core/java/com/android/server/power/PowerManagerService.java) passes its processed powered state to the [Saver state machine](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android15-release/services/core/java/com/android/server/power/batterysaver/BatterySaverStateMachine.java), which rejects manual enable while powered. Wait boundedly for the actual power service to see unplugged/discharging state and check the real Saver off/on. Capture the actual service values if it cannot progress; always restore simulation afterward. No audio/video policy or skip/assertion change. Android retest pending.
+
 ## 2026-12-15 — Enter Android Saver in the owned fixture
 
 [Focused 49504243003](https://github.com/Batmancpu/Player/actions/runs/49504243003), job 152402694949, reached the native read-only journey but Android refused to enter Battery Saver. This emulator may report charging; reuse the established isolated test setup from the existing playback and trailer saver tests: simulate unplugging, require the real PowerManager state, then restore prior Saver and battery simulation in finally. Original cache/fresh decode/UI assertions are unchanged and no production behavior or policies were relaxed. Exact focused retest pending.

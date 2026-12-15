@@ -183,6 +183,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                     // Emulate unplugging only in this owned hosted Android test. Android will
                     // otherwise decline Battery Saver while the emulator is charging.
                     shellOutput("dumpsys battery unplug")
+                    shellOutput("dumpsys battery set status ${android.os.BatteryManager.BATTERY_STATUS_DISCHARGING}")
+                    val unplugDeadline = SystemClock.uptimeMillis() + 7_000L
+                    var observedPower = ""
+                    do {
+                        observedPower = shellOutput("dumpsys power").lineSequence()
+                            .filter { it.contains("mIsPowered=") || it.contains("mPlugType=") }
+                            .take(8).joinToString(" ")
+                        if (observedPower.contains("mIsPowered=false")) break
+                        SystemClock.sleep(100)
+                    } while (SystemClock.uptimeMillis() < unplugDeadline)
+                    assertTrue("Android's power service must process the owned unplug state: $observedPower",
+                        observedPower.contains("mIsPowered=false"))
+                    setOwnedHeroTestSaver(power, false)
                     setOwnedHeroTestSaver(power, true)
                     val cached = checkNotNull(ResumeShelfFrames.load(app, tree, docId, requestedMs))
                     assertArrayEquals("OS Saver retains the existing exact checkpoint image", frame.jpeg, cached.jpeg)

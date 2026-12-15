@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '45e9dfdca8685b0d17560697fc8480878339204f' && github.event.head_commit.message == 'Let the owned Android fixture enter Battery Saver off charger' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f9ea5d29dfc5dd95d289ffa604a5bb7520ac61a8' && github.event.head_commit.message == 'Wait for Android power state before exercising Battery Saver' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
