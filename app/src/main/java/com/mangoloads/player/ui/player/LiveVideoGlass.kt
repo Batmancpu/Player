@@ -100,6 +100,7 @@ internal class LiveVideoGlassView(
             if (failureReported.compareAndSet(false, true)) post { if (!ended.get()) failed() }
         },
     )
+    private val refreshVote = CompositedFrameRateVote(holder) { display }
     val videoFrameAvailable: Boolean get() = renderer.hasFrame
     private var patches = emptyList<VideoGlassRegion>()
     private val position = IntArray(2)
@@ -126,8 +127,10 @@ internal class LiveVideoGlassView(
         size: VideoSize, resize: Int, chromeVisible: Boolean, blur: Float, lens: Float,
         saturation: Float = 1f, rim: Float = .26f, edge: Float = 14f,
         sourceViewport: LetterboxViewport = LetterboxViewport.ORIGINAL,
+        sourceFramesPerSecond: Float = 0f,
     ) {
         val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
+        refreshVote.update(sourceFramesPerSecond)
         val state = GlassVideoState(sourceViewport.adjustAspect(aspect), resize, chromeVisible,
             blur, lens, saturation, rim, edge, sourceViewport)
         if (renderer.state != state) {
@@ -167,6 +170,7 @@ internal class LiveVideoGlassView(
 
     fun close() {
         if (!ended.compareAndSet(false, true)) return
+        refreshVote.close()
         renderer.input?.let(player::clearVideoSurface)
         // SurfaceTexture and the producer wrapper do not require a current EGL context to release.
         renderer.closeInput()

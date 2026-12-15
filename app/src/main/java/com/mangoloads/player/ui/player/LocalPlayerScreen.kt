@@ -206,6 +206,7 @@ internal fun LocalPlayerScreen(
     var liveGlassFailed by remember(target.uri) { mutableStateOf(false) }
     var retryDirectVideo by remember(target.uri) { mutableStateOf<Pair<Long, Boolean>?>(null) }
     var videoMime by remember(target.uri) { mutableStateOf("unknown") }
+    var selectedSourceFrameRate by remember(target.uri) { mutableFloatStateOf(0f) }
     var uprightVideo by remember(target.uri) { mutableStateOf(false) }
     var videoTransfer by remember(target.uri) { mutableStateOf("unknown") }
     var videoGlassFormat by remember(target.uri) { mutableStateOf(VideoGlassFormat.UNKNOWN) }
@@ -762,6 +763,7 @@ internal fun LocalPlayerScreen(
                     (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
                 }
                 videoMime = format?.sampleMimeType ?: "unknown"
+                selectedSourceFrameRate = format?.frameRate?.takeIf { it.isFinite() && it > 0f } ?: 0f
                 uprightVideo = format?.rotationDegrees == 0
                 videoTransfer = format?.colorInfo?.colorTransfer?.toString() ?: "unknown"
                 videoGlassFormat = when {
@@ -1186,6 +1188,8 @@ internal fun LocalPlayerScreen(
                                     appearance.lensScale * appearance[GlassAdjustment.REFRACTION],
                                 edge = 14f * context.resources.displayMetrics.density * appearance[GlassAdjustment.WIDTH],
                                 sourceViewport = displayedMatte,
+                                sourceFramesPerSecond = if (isPlaying && !error && transportState.speed == 1f &&
+                                    lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) selectedSourceFrameRate else 0f,
                             )
                         },
                         onRelease = { surface ->

@@ -296,6 +296,8 @@ internal fun createLocalPlaybackEngine(
     val player = ExoPlayer.Builder(context)
         .setRenderersFactory(NextRenderersFactory(context.applicationContext).setDecoderManager(decoderManager))
         .setMediaSourceFactory(sourceFactory)
+        // Media3 manages the actual decoder-display Surface on the normal direct path.
+        .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
         .setBandwidthMeter(LocalBandwidthEstimate)
         .setUsePlatformDiagnostics(false)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
