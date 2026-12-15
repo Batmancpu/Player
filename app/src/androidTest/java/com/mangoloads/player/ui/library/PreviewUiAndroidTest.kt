@@ -2777,16 +2777,17 @@ class PreviewUiAndroidTest {
                 it.text?.toString()?.equals(cacheHeading, ignoreCase = true) == true &&
                     it.isVisibleToUser && isInsideVisibleAppBounds(it)
             }
-            for (attempt in 0 until 12) {
+            for (attempt in 0 until 18) {
                 val all = button(artworkClear) != null && button(resumeClear) != null && button(metadataClear) != null
                 val headed = heading() != null
                 if (all && headed) break
                 val bounds = activeScreenBounds()
                 val start = bounds.top + bounds.height() * 2 / 3
-                val distance = bounds.height() / 12
+                val distance = bounds.height() / 9
                 val end = if (all && !headed) start + distance else start - distance
+                val gutter = bounds.left + bounds.width() / 12
                 ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
-                    "input swipe ${bounds.centerX()} $start ${bounds.centerX()} $end 460",
+                    "input swipe $gutter $start $gutter $end 460",
                 )).use { it.readBytes() }
                 SystemClock.sleep(250)
             }

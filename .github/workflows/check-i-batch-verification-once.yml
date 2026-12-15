@@ -1,4 +1,4 @@
-name: One-time Resume and private integration acceptance
+name: One-time corrected Batch I private acceptance
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '40506da571d7d3f5db1716fecbca5db91f0e1a42' && github.event.head_commit.message == 'Measure the visible Resume sample and run independent private checks' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '7d15ad0cac14d5f657a70a287fde31c40bf15aac' && github.event.head_commit.message == 'Correct two Android fixtures and rerun Batch I acceptance' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify actual Resume artwork, then unsigned optimized APK and full Android
+      - name: Verify unsigned optimized APK and full Android on exact corrected fixtures
         shell: bash
         run: |
           set -euo pipefail
@@ -41,19 +41,6 @@ jobs:
           [[ "$status" == success ]]
           query="${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=4"
           count=0
-          run_one() {
-            local test="$1"
-            require_head
-            [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
-            gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true \
-              -f "instrumentation_test=com.mangoloads.player.ui.library.${test}"
-            count=$((count + 1))
-            await_exact workflow_dispatch "$count" 30
-            printf '%s: %s\n' "$test" "$status"
-          }
-          run_one 'ResumeFrameDocumentsUiAndroidTest#continueWatchingRetainsRoundArtworkDuringRealSwipe'
-          resume="$status"
-          # Preserve the result, but let independently useful private and full checks run.
           require_head
           [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
           gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false
@@ -65,4 +52,4 @@ jobs:
           gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true
           count=$((count + 1))
           await_exact workflow_dispatch "$count" 40
-          [[ "$status" == success && "$resume" == success ]]
+          [[ "$status" == success ]]

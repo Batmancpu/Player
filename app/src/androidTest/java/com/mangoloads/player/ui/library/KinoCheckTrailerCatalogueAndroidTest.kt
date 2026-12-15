@@ -46,8 +46,14 @@ class KinoCheckTrailerCatalogueAndroidTest {
             .put(video("OutofPage_1")))
         assertEquals(listOf("EJJedP2_7_k", "Alternate_1"),
             KinoCheckTrailerCatalogue.parse(entity, movie)?.orderedIds)
+        val noPreferred = entity.apply { remove("trailer") }
+        // Removing the top-level preference does not remove the independently
+        // listed same-title upload from the official first page.
+        assertEquals(listOf("EJJedP2_7_k", "Alternate_1"),
+            KinoCheckTrailerCatalogue.parse(noPreferred, movie)?.orderedIds)
+        noPreferred.getJSONArray("videos").put(0, video("EJJedP2_7_k", "tt1234567"))
         assertEquals(listOf("Alternate_1"),
-            KinoCheckTrailerCatalogue.parse(entity.apply { remove("trailer") }, movie)?.orderedIds)
+            KinoCheckTrailerCatalogue.parse(noPreferred, movie)?.orderedIds)
         assertTrue(listOf(100, 101, 150).all(::canTryDifferentOfficialUpload))
         assertTrue(listOf(null, -1, 0, 2, 5, 153).none(::canTryDifferentOfficialUpload))
         val unsafe = video("Alternate_1").put("resource", JSONArray())
