@@ -14,4 +14,15 @@ class OnlineTrailerViewportTest {
         assertTrue(youtubePreviewCanAutoplay(320, 200, 320, 101))
         assertTrue(youtubePreviewCanAutoplay(200, 200, 200, 200))
     }
+    @Test fun briefBufferingAndExplicitPauseDoNotReplaceTheArtworkSlot() {
+        assertFalse(onlineTrailerBufferExpired(true, 3, 8_999L))
+        assertTrue(onlineTrailerBufferExpired(true, 3, 9_000L))
+        assertFalse(onlineTrailerBufferExpired(false, 3, 10_000L))
+        assertFalse(onlineTrailerBufferExpired(true, 2, 60_000L))
+        assertFalse(onlineTrailerBufferExpired(true, -5, 10_000L))
+        assertTrue(onlineTrailerShouldRetryBuffer(false, true, true))
+        assertFalse(onlineTrailerShouldRetryBuffer(true, true, true))
+        assertFalse(onlineTrailerShouldRetryBuffer(false, false, true))
+        assertFalse(onlineTrailerShouldRetryBuffer(false, true, false))
+    }
 }

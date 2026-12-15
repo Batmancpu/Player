@@ -1,4 +1,4 @@
-name: One-time rights-aware cinema acceptance
+name: One-time retained cinema artwork acceptance
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '536f7d0e68d72ffc462f7aaebc85a584973f9940' && github.event.head_commit.message == 'Respect trailer upload rights and verify owned cinema swipes' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f5dedf8bb7442a3acaa341ef1abd275984f87446' && github.event.head_commit.message == 'Keep adjacent hero artwork ready and capture real motion' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 48
     permissions:

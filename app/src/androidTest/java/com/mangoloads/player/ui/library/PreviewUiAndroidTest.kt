@@ -1704,6 +1704,50 @@ class PreviewUiAndroidTest {
     }
     private fun clickTitleCard(value: String) = click(titleCard(value))
 
+    private fun tapPosterForCapture(bounds: Rect) {
+        assertFalse("A visible route target has actual touch bounds", bounds.isEmpty)
+        val down = SystemClock.uptimeMillis()
+        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try { assertTrue("The route tap must reach the actual Android window", automation.injectInputEvent(event, true)) }
+            finally { event.recycle() }
+        }
+    }
+
+    /** Capture actual compositor frames from the touch through the route settling. */
+    private fun capturePosterTransition(direction: String, action: () -> Unit) {
+        val frames = ArrayList<Pair<Long, android.graphics.Bitmap>>(12)
+        val started = SystemClock.uptimeMillis()
+        try {
+            action()
+            var lastElapsed = -60L
+            for (index in 0 until 12) {
+                val waitMs = lastElapsed + 54L - (SystemClock.uptimeMillis() - started)
+                if (waitMs > 0) SystemClock.sleep(waitMs)
+                val elapsed = SystemClock.uptimeMillis() - started
+                val screenshot = checkNotNull(automation.takeScreenshot()) { "No compositor frame for $direction at $elapsed ms" }
+                val frame = if (screenshot.width <= 480) screenshot else {
+                    val scaled = android.graphics.Bitmap.createScaledBitmap(
+                        screenshot, 480, (screenshot.height * 480L / screenshot.width).toInt(), true,
+                    )
+                    screenshot.recycle()
+                    scaled
+                }
+                frames += elapsed to frame
+                lastElapsed = elapsed
+            }
+            for ((index, sample) in frames.withIndex()) {
+                val (elapsed, frame) = sample
+                val name = "navigation-poster-${direction}-${index.toString().padStart(2, '0')}-${elapsed}ms.png"
+                PlatformTestStorageRegistry.getInstance().openOutputFile(name).use {
+                    assertTrue("Persist the real motion frame $name", frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+        } finally { frames.forEach { it.second.recycle() } }
+    }
+
     private fun captureSyntheticScreenshot(name: String, settleMs: Long = 350) {
         SystemClock.sleep(settleMs)
         fun shell(command: String) {
@@ -3982,8 +4026,7 @@ class PreviewUiAndroidTest {
             val tapped = awaitNode { it.contentDescription?.toString()?.startsWith("$targetName,") == true }
             assertEquals("Source bounds are still stable at tap", sourceBounds, Rect().also(tapped::getBoundsInScreen))
             assertEquals("Source parent offset is still stable at tap", sourceOffset, parentOffset())
-            click(tapped)
-            captureSyntheticScreenshot("navigation-poster-expanding", settleMs = 90)
+            capturePosterTransition("forward") { tapPosterForCapture(sourceBounds) }
             val heroBounds = Rect()
             // The production detail uses a full-width, tall hero, not the legacy landscape artwork.
             val expanded = awaitCondition(5_000) {
@@ -3996,8 +4039,8 @@ class PreviewUiAndroidTest {
             assertTrue("The selected poster expands into the larger production detail hero; source=$sourceBounds hero=$heroBounds; ${activeWindowSummary()}",
                 expanded)
             captureSyntheticScreenshot("navigation-poster-details")
-            click(text("Back to library"))
-            captureSyntheticScreenshot("navigation-poster-returning", settleMs = 90)
+            val back = text("Back to library")
+            capturePosterTransition("reverse") { tapPosterForCapture(Rect().also(back::getBoundsInScreen)) }
 
             assertTrue("Back restores the scrolled Movies poster", awaitCondition(5_000) {
                 find { it.contentDescription?.toString()?.startsWith("$targetName,") == true } != null

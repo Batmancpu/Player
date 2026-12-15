@@ -2310,7 +2310,17 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (step == 7) {
                         SystemClock.sleep(85L) // The finger is still down while the app renders both pages.
                         val frame = rootFrame()
-                        try { write(frame, label) } finally { frame.recycle() }
+                        try {
+                            write(frame, label)
+                            val ySample = (frame.height * .325f).toInt()
+                            val left = frame.getPixel((frame.width * .15f).toInt(), ySample)
+                            val right = frame.getPixel((frame.width * .85f).toInt(), ySample)
+                            fun channels(pixel: Int) = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                            val colors = listOf(channels(left), channels(right))
+                            assertTrue("Both pages must retain their artwork during a held swipe: $label: $colors",
+                                colors.all { it.max() - it.min() > 65 } &&
+                                    colors[0].indexOf(colors[0].max()) != colors[1].indexOf(colors[1].max()))
+                        } finally { frame.recycle() }
                     }
                 }
             } finally { send(MotionEvent.ACTION_UP, destination) }
@@ -2339,7 +2349,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             val frame = automation.takeScreenshot() ?: return null
             try {
                 val card = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME).map { Rect().also(it::getBoundsInScreen) }
-                    .filter { it.width() >= frame.width * .58f && it.left >= 0 && it.right <= frame.width }
+                    .filter { it.width() >= frame.width * .46f && it.left >= 0 && it.right <= frame.width }
                     .firstOrNull { it.top >= frame.height / 12 && it.top + it.width() * 9 / 16 < frame.height * .82f }
                     ?: return null
                 val width = card.width()
@@ -2378,7 +2388,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (home != null && display != null && !display.isEmpty) {
                     val x = display.left + display.width() / 4
                     val start = display.top + display.height() * 3 / 5
-                    val end = start - display.height() / 3
+                    val end = start - display.height() / 4
                     shellOutput("input swipe $x $start $x $end 430")
                     scrolled = true
                     SystemClock.sleep(750)
@@ -2386,7 +2396,16 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             if (first == null) SystemClock.sleep(180)
         }
-        val before = checkNotNull(first) { "No visible owned circular frame in the real Continue Watching shelf" }
+        if (first == null) {
+            val root = automation.rootInActiveWindow
+            val bounds = root?.let { collect(it, CONTINUE_WATCHING_CAPTURED_FRAME) }
+                ?.map { Rect().also(it::getBoundsInScreen) }
+            automation.takeScreenshot()?.let { frame ->
+                try { write(frame, "no-first-frame") } finally { frame.recycle() }
+            }
+            error("No visible owned circular frame in the real Continue Watching shelf; cached card bounds=$bounds")
+        }
+        val before = checkNotNull(first)
         val screen = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
         val y = before.bounds.top + before.bounds.width() * .25f
         val from = screen.width() * .87f

@@ -3,6 +3,8 @@ package com.mangoloads.player.ui.player
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Rect
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.view.View
 import android.webkit.RenderProcessGoneDetail
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -88,6 +91,13 @@ private val OnlineTrailerGap = 3.dp
 internal fun canTryDifferentOfficialUpload(providerCode: Int?): Boolean =
     providerCode == 100 || providerCode == 101 || providerCode == 150
 
+private const val TrailerRecoveryDelayMs = 18_000L
+internal fun onlineTrailerBufferExpired(started: Boolean, status: Int, quietMs: Long): Boolean =
+    started && status == 3 && quietMs >= 9_000L
+
+internal fun onlineTrailerShouldRetryBuffer(previousRecovery: Boolean, foreground: Boolean, connected: Boolean): Boolean =
+    !previousRecovery && foreground && connected
+
 internal val OnlineTrailerSlotHeight = OnlineTrailerViewportHeight + OnlineTrailerGap + OnlineTrailerAttributionHeight
 
 /** The player gets its own unobscured area. Poster effects never sample or cover YouTube. */
@@ -98,10 +108,30 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     var attempt by remember(trailer) { mutableIntStateOf(0) }
     val activeId = ids[attempt]
     val foreground = rememberTrailerHeroForeground()
+    val context = LocalContext.current.applicationContext
+    var coolingDown by remember(trailer) { mutableStateOf(false) }
+    var recoveryUsed by remember(trailer) { mutableStateOf(false) }
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
     var unavailable by remember(trailer) { mutableStateOf(false) }
     var muted by remember(trailer) { mutableStateOf(true) }
     val view = hosted?.takeIf { it.videoId == activeId }
+    LaunchedEffect(coolingDown, foreground, activeId) {
+        if (!coolingDown || !foreground) return@LaunchedEffect
+        // The prior WebView is already disposed. No hidden web playback, network
+        // polling, or background queue while the poster is visible.
+        delay(TrailerRecoveryDelayMs)
+        val validated = try {
+            context.getSystemService(ConnectivityManager::class.java)?.let { manager ->
+                manager.activeNetwork?.let(manager::getNetworkCapabilities)
+                    ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            } == true
+        } catch (_: SecurityException) { false }
+        if (onlineTrailerShouldRetryBuffer(recoveryUsed, foreground, validated)) {
+            recoveryUsed = true
+            muted = true
+            coolingDown = false
+        } else unavailable = true
+    }
     LaunchedEffect(view, foreground) {
         if (view == null) return@LaunchedEffect
         var requestAt = 0L
@@ -126,6 +156,9 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     -5 -> {
                         // A listing match is not a grant to embed a particular upload.
                         if (canTryDifferentOfficialUpload(view.rejection) && attempt < ids.lastIndex) {
+                            if (com.mangoloads.player.BuildConfig.DEBUG) {
+                                android.util.Log.i("CinemaUiTest", "Official trailer advancing to candidate ${attempt + 2}/${ids.size}")
+                            }
                             muted = true
                             attempt++
                             return@LaunchedEffect
@@ -138,14 +171,24 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     }
                     2, 0 -> lastMovingAt = now // A user may pause; do not override native controls.
                 }
-                if ((!started && now - requestAt > 12_000L) ||
-                    (started && view.status == 3 && now - lastMovingAt > 9_000L)) unavailable = true
+                if (!started && now - requestAt > 12_000L) {
+                    if (com.mangoloads.player.BuildConfig.DEBUG) {
+                        android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}")
+                    }
+                    unavailable = true
+                }
+                if (onlineTrailerBufferExpired(started, view.status, now - lastMovingAt)) {
+                    view.pauseAndMute()
+                    muted = true
+                    if (recoveryUsed) unavailable = true else coolingDown = true
+                    return@LaunchedEffect
+                }
                 if (!unavailable) view.step { muted = it }
             }
             delay(350L)
         }
     }
-    if (unavailable || !foreground) return
+    if (unavailable || coolingDown || !foreground) return
     val playbackEvidence = if (com.mangoloads.player.BuildConfig.DEBUG && view?.status == 1) Modifier.semantics {
         testTagsAsResourceId = true
         testTag = "online-trailer-playing"

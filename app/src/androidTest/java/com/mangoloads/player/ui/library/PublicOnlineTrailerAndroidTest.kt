@@ -32,11 +32,11 @@ import org.junit.Test
 
 /** One public licensed-metadata lookup; explicit focus only, never part of offline regression. */
 class PublicOnlineTrailerAndroidTest {
-    @Test(timeout = 60_000)
+    @Test(timeout = 80_000)
     fun cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed() =
         verifyOfficialPlayback("cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed", "tt4154796")
 
-    @Test(timeout = 60_000)
+    @Test(timeout = 80_000)
     fun anotherPublicTitlePlaysMutedInTheOfficialEmbed() =
         verifyOfficialPlayback("anotherPublicTitlePlaysMutedInTheOfficialEmbed", "tt29623480")
 
@@ -62,8 +62,8 @@ class PublicOnlineTrailerAndroidTest {
             }
             return automation.rootInActiveWindow?.takeIf { it.packageName == app.packageName }?.let(::scan)
         }
-        fun waitNode(label: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-            val deadline = SystemClock.uptimeMillis() + 18_000L
+        fun waitNode(label: String, timeoutMs: Long = 18_000L, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + timeoutMs
             do {
                 find(predicate)?.let { return it }
                 SystemClock.sleep(120L)
@@ -86,6 +86,11 @@ class PublicOnlineTrailerAndroidTest {
                 withTimeout(10_000L) { KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(publicImdbId, false)) }
             }
             assertNotNull("The approved standard endpoint returned an exact official English movie result", trailer)
+            val credit = app.getString(com.mangoloads.player.R.string.player_trailer_youtube_credit)
+            val unmute = app.getString(com.mangoloads.player.R.string.player_trailer_unmute)
+            val mute = app.getString(com.mangoloads.player.R.string.player_trailer_mute)
+            val candidates = checkNotNull(trailer).orderedIds.size
+            android.util.Log.i("CinemaUiTest", "Official trailer probe received $candidates catalogue candidates")
             val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
             host = activity
@@ -103,18 +108,18 @@ class PublicOnlineTrailerAndroidTest {
                     }
                 }
             }
-            waitNode("provider attribution") { it.text == "Trailer on YouTube · KinoCheck" }
-            waitNode("a moving official-player timestamp") {
+            waitNode("provider attribution") { it.text?.toString() == credit }
+            waitNode("a moving official-player timestamp", timeoutMs = 40_000L) {
                 it.viewIdResourceName == "online-trailer-playing" ||
                     it.viewIdResourceName?.endsWith(":id/online-trailer-playing") == true
             }
-            tap(waitNode("trailer starts muted") { it.contentDescription == "Unmute trailer" })
-            tap(waitNode("trailer can mute again") { it.contentDescription == "Mute trailer" })
-            waitNode("trailer returns to muted") { it.contentDescription == "Unmute trailer" }
+            tap(waitNode("trailer starts muted") { it.contentDescription?.toString() == unmute })
+            tap(waitNode("trailer can mute again") { it.contentDescription?.toString() == mute })
+            waitNode("trailer returns to muted") { it.contentDescription?.toString() == unmute }
             instrument.runOnMainSync { show.value = false }
             automation.waitForIdle(700L, 3_000L)
             assertNull("Removing the eligible slot detaches the player and its audio control",
-                find { it.text == "Trailer on YouTube · KinoCheck" || it.contentDescription == "Unmute trailer" })
+                find { it.text?.toString() == credit || it.contentDescription?.toString() == unmute })
         } finally {
             host?.let { instrument.runOnMainSync { it.setContent {}; it.finish() } }
             automation.serviceInfo = automation.serviceInfo.apply { this.flags = priorFlags }

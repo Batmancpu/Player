@@ -253,7 +253,8 @@ internal fun FeaturedPager(
     // The render effect otherwise paints repeated edge pixels below the Home pager.
     Box(bounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth()) {
         // Keep artwork geometry independent of the platform horizontal edge-stretch effect.
-        HorizontalPager(state = state, key = { titles[it].key }, overscrollEffect = null) { page ->
+        // Prepare the neighboring still image before it enters a held swipe. Ambient media stays settled-page only.
+        HorizontalPager(state = state, key = { titles[it].key }, beyondViewportPageCount = 1, overscrollEffect = null) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
             val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
