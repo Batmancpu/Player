@@ -1,14 +1,14 @@
-name: One-time H01 local audio output evidence
+name: One-time H01 temporary playback boost
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-h01-local-audio-output-once.yml']
+    paths: ['.github/workflows/check-h01-temporary-boost-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bd6b9b9186267ca3b11f581bd8e05fdeb73c36ed' && github.event.head_commit.message == 'Exercise real audio focus from the foreground playback fixture' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd3acfe88700e04114f4f80d636dc6f6d10843b62' && github.event.head_commit.message == 'Keep temporary playback boost separate from saved speed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only local PCM output evidence after ordinary exact CI
+      - name: Dispatch only the temporary-rate playback test after ordinary exact CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.player.LocalAudioOutputEvidenceAndroidTest#actualStereoPcmOutputIsObservedWithoutChangingPlayback'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.TemporaryBoostAndroidTest#heldRateDoesNotReplaceLateEditionPreferenceAndCancelRestoresPitchAndRate'

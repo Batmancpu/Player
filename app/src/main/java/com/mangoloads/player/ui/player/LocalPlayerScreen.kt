@@ -361,6 +361,7 @@ internal fun LocalPlayerScreen(
         }
     }
     val player = playbackEngine.player
+    var boostRestore by remember(player) { mutableStateOf<PlaybackParameters?>(null) }
     val scope = rememberCoroutineScope()
     var pendingAudioChoice by remember(target.uri, target.sessionId) { mutableStateOf<VerifiedTrackPreference?>(null) }
     var pendingSubtitleChoice by remember(target.uri, target.sessionId) { mutableStateOf<VerifiedTrackPreference?>(null) }
@@ -435,11 +436,12 @@ internal fun LocalPlayerScreen(
             appliedBroadSubtitleLanguage = language != null
         }
     }
-    LaunchedEffect(player, edition, verifiedTitle) {
+    val boostActive = boostRestore != null
+    LaunchedEffect(player, edition, verifiedTitle, boostActive) {
         val verifiedSpeed = editionSpeed ?: titleSpeed
-        // The existing watch-revision query completes asynchronously; never override a user's
-        // earlier session choice or temporary boost, and never reload the media for a rate.
-        if (!userChoseSpeed && verifiedSpeed != null &&
+        // Identity may finish loading during a hold. Reconsider it on release, but never
+        // overwrite an explicit rate selection or touch the decoder or current media item.
+        if (!userChoseSpeed && !boostActive && verifiedSpeed != null &&
             verifiedSpeed != player.playbackParameters.speed
         ) {
             player.setPlaybackParameters(PlaybackParameters(verifiedSpeed, player.playbackParameters.pitch))
@@ -520,7 +522,6 @@ internal fun LocalPlayerScreen(
         ))
     }
     var transportState by remember(transport) { mutableStateOf(checkNotNull(transport.snapshot())) }
-    var boostRestore by remember(player) { mutableStateOf<PlaybackParameters?>(null) }
     fun releaseBoost() {
         val previous = boostRestore ?: return
         boostRestore = null
@@ -605,6 +606,7 @@ internal fun LocalPlayerScreen(
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() { firstFrame = true }
             override fun onPlayerError(failure: PlaybackException) {
+                releaseBoost()
                 generatedAttach?.let { prior ->
                     generatedAttach = null
                     pendingGeneratedId = null
@@ -646,6 +648,7 @@ internal fun LocalPlayerScreen(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
+                if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) releaseBoost()
                 if (state == Player.STATE_ENDED) {
                     // A completed item should start from the beginning when opened again.
                     savedPlayIntent = false
@@ -654,8 +657,13 @@ internal fun LocalPlayerScreen(
                     chromeInteractionEpoch++
                 }
             }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) releaseBoost()
+            }
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) releaseBoost()
+            }
             override fun onIsPlayingChanged(value: Boolean) {
-                if (!value) releaseBoost()
                 isPlaying = value
                 if (!value && !player.playWhenReady && playbackState == Player.STATE_READY &&
                     !locked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controlsVisible = true
@@ -752,6 +760,7 @@ internal fun LocalPlayerScreen(
             if (!leavingPlayer) saveCurrentCheckpoint(savedPlayIntent)
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
+            boostRestore = null
             livePatches.view?.close()
             transport.release()
         }
@@ -1255,8 +1264,7 @@ internal fun LocalPlayerScreen(
                                 onTap = { controlsVisible = !controlsVisible; chromeInteractionEpoch++ },
                                 onDoubleTap = { jump(if (it.x < size.width / 2f) DoubleTapSeekDirection.BACK else DoubleTapSeekDirection.FORWARD) },
                                 onLongPress = {
-                                    if (canBoost) {
-                                        userChoseSpeed = true
+                                    if (canBoost && boostRestore == null) {
                                         boostRestore = player.playbackParameters
                                         player.setPlaybackParameters(PlaybackParameters(2f, player.playbackParameters.pitch))
                                         gestureLabel = "2×"
