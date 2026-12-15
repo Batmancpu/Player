@@ -1,5 +1,11 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Temporary 2× hold verified; native track-switch proof
+
+Exact `4e6162331a7acde47d9b80b55fe853612723b6fa` [ordinary 49485993248](https://github.com/Batmancpu/Player/actions/runs/49485993248) and [focused Android 15 49486699967](https://github.com/Batmancpu/Player/actions/runs/49486699967) passed. Job 152343535582 ran one identified emulator test with real down, hold, up and cancel touches over an owned AAC/H.264 clip. The second hold restored the verified file rate and original pitch, a late edition lookup did not interrupt 2×, and the same player kept advancing. Artifact 16854166592 runner SHA-256 `47933d955e74576f7bf7045ac5606a6d1f6e9e479fe27bae9a0b7055f68b1d04`. This proves the interaction and parameter restoration on that decoder path, not acoustic ramp timing, HDR, Bluetooth, passthrough or handset behavior.
+
+The next test pairs the existing owned bilingual H.264/AAC asset with one owned English caption. Switch from the actual English track to the actual French one through the app's normal native-selection helper during playback. Require the same caption, current rate and pitch, advancing video timestamps, no app seek/media replacement, no substantial backward position jump and no video decoder recreation for this compatible switch. This cannot measure audible silence/pops or certify gapless audio. Any deterministic regression is investigated before asserting completion. No production code changes here, no signing or publication.
+
 ## 2026-12-15 — Merge the temporary boost pause callback
 
 [Ordinary 49485328178](https://github.com/Batmancpu/Player/actions/runs/49485328178), job 152338930486, did not compile: two overrides of `onPlayWhenReadyChanged` were defined in the same listener. Move the boost restore check into the existing callback that persists play intent; keep all one-shot focus, lifecycle and error behavior. Exact ordinary/focused retry pending. No test, assertion or gate change.
