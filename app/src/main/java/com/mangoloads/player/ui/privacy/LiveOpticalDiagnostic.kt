@@ -24,6 +24,7 @@ internal data class LiveOpticalDiagnostic(
     val scissorWidthPx: SubmittedOpticalRange?,
     val scissorHeightPx: SubmittedOpticalRange?,
     val clippedPatches: Int,
+    val patchBlurTaps: Int? = null,
 ) {
     fun appendTo(output: StringBuilder) = with(output) {
         fun number(value: Float?, limit: Float): String =
@@ -33,6 +34,9 @@ internal data class LiveOpticalDiagnostic(
         appendLine("  Live glass submitted draw: $dimensions; patches: ${submittedPatches.takeIf { it >= 0 } ?: "unknown"}")
         appendLine("  Live glass graphics class: ${graphicsClass?.takeIf(safeGraphics::matches) ?: "unknown"}")
         if (submittedPatches > 0) {
+            patchBlurTaps?.takeIf { it == 1 || it == 5 || it == 9 }?.let {
+                appendLine("  Submitted decorative blur taps: $it")
+            }
             appendLine("  Submitted scissor width / height (px): ${scissorWidthPx?.format() ?: "unknown"} / ${scissorHeightPx?.format() ?: "unknown"}; clipped patches: ${clippedPatches.takeIf { it in 0..submittedPatches } ?: "unknown"}")
             appendLine("  Submitted blur / lens / radius (px): ${blurPx?.format() ?: "unknown"} / ${requestedLensPx?.format() ?: "unknown"} / ${cornerRadiusPx?.format() ?: "unknown"}")
             appendLine("  Submitted saturation / rim / edge width: ${number(saturation, 2.5f)} / ${number(rim, .65f)} / ${number(edgePx, 96f)} px")

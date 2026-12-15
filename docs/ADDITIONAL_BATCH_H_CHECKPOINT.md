@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Real graphics-tier frame proof
+
+Exact `652a15b08ec5781e7f66302af4e0c57d27b84f65` ordinary [49500427381](https://github.com/Batmancpu/Player/actions/runs/49500427381), verify job 152389636064, passed the unchanged optical source contracts, JVM tests and Android build. The next exact focused run extends the known real GL journey: serialize/restore the appearance, switch all three decorative quality bands over a stationary decoded red fixture, verify one actual submitted patch with the appropriate 1/5/9 blur taps, equal PixelCopy samples outside it and identical playback position. Capture owned screenshots and preserve the existing independent real red-to-blue playback assertion. Submitted taps are a bounded numeric on-demand marker, not a measured frame/GPU-performance claim. No signing or APK publication; native result pending.
+
 ## 2026-12-15 — Keep the full-quality filter contract explicit
 
 [Ordinary 49499086399](https://github.com/Batmancpu/Player/actions/runs/49499086399), job 152385013676, rejected an equivalent factoring of the full-quality shader because the existing Apple-inspired filter source contract checks the literal original center weight. Preserve the unchanged nine-tap full branch exactly, with separate medium and light branches that never calculate unused filter taps. The raw movie bypass is unchanged. No test or release rule weakened. Exact retest and native rendering pending.

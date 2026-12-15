@@ -354,7 +354,8 @@ private class VideoGlassRenderer(
             if (sample != null) {
                 // A label from the active GL context only. A diagnostic-only query must not fail playback.
                 val graphics = runCatching { GLES20.glGetString(GLES20.GL_RENDERER) }.getOrNull()
-                snapshot = sample.finish(graphics)
+                val submitted = sample.finish(graphics)
+                snapshot = submitted.copy(patchBlurTaps = current.qualityBudget.patchBlurTaps.takeIf { submitted.submittedPatches > 0 })
             }
         } catch (_: RuntimeException) {
             failure()

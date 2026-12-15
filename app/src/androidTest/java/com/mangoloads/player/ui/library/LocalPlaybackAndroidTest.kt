@@ -2112,6 +2112,49 @@ class LocalPlaybackAndroidTest {
                 if (!saved) captureSyntheticScreenshot(name)
             }
             captureVerifiedFixture("live-optics-red-frame")
+            fun unpatchedRed(): Int? = copyGlassSurface()?.let { image ->
+                try {
+                    image.getPixel((image.width * .70f).toInt(), image.height / 2)
+                } finally { image.recycle() }
+            }
+            val sharpRed = checkNotNull(unpatchedRed())
+            assertTrue("The comparison must sample actual decoded red: $sharpRed",
+                android.graphics.Color.red(sharpRed) > android.graphics.Color.blue(sharpRed) + 70)
+            assertEquals("Full quality keeps nine optical taps", 9, optics.patchBlurTaps ?: -1)
+            val steadyPosition = longArrayOf(-1L)
+            instrumentation.runOnMainSync { steadyPosition[0] = checkNotNull(engineRef).player.currentPosition }
+            val qualityLevels = listOf(
+                .25f to com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT,
+                .50f to com.mangoloads.player.ui.glass.GlassQualityBudget.BALANCED,
+                1f to com.mangoloads.player.ui.glass.GlassQualityBudget.FULL,
+            )
+            for ((quality, expected) in qualityLevels) {
+                val appearance = com.mangoloads.player.ui.glass.PlayerAppearance().with(
+                    com.mangoloads.player.ui.glass.GlassAdjustment.GRAPHICS_QUALITY, quality,
+                )
+                val restored = checkNotNull(com.mangoloads.player.ui.glass.PlayerAppearance.decode(appearance.encode()))
+                assertEquals("Appearance export/import keeps the graphics quality", expected, restored.qualityBudget)
+                instrumentation.runOnMainSync {
+                    val player = checkNotNull(engineRef).player
+                    checkNotNull(liveRef).updateVideo(player.videoSize,
+                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                        true, 5f, 9f, qualityBudget = restored.qualityBudget)
+                }
+                val budgetEvidence = checkNotNull(runBlocking {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        kotlinx.coroutines.withTimeoutOrNull(3_000L) { checkNotNull(liveRef).observeSubmittedOptics() }
+                    }
+                })
+                assertEquals("The actual draw retains one small glass patch", 1, budgetEvidence.submittedPatches)
+                assertEquals("Submitted glass filter taps match $expected", expected.patchBlurTaps,
+                    budgetEvidence.patchBlurTaps ?: -1)
+                assertEquals("Changing glass must not affect unpatched movie pixels ($expected)", sharpRed,
+                    checkNotNull(unpatchedRed()))
+                instrumentation.runOnMainSync {
+                    assertEquals("Changing glass must not seek playback", steadyPosition[0], checkNotNull(engineRef).player.currentPosition)
+                }
+                captureVerifiedFixture("h04-optical-${expected.name.lowercase()}")
+            }
             instrumentation.runOnMainSync {
                 checkNotNull(engineRef).player.seekTo(10_500L)
                 checkNotNull(engineRef).player.play()
