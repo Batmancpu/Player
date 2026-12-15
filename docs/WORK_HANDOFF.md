@@ -1,3 +1,7 @@
+## 2026-12-15 — Batch H exact acceptance; one production request
+
+[Batch H closeout](ADDITIONAL_BATCH_H_CLOSEOUT.md) records 213 Android tests, separate offline playback, optimized app launch, and the runner-only private unsigned ARM64 candidate on exact app source `2b938be1f7f20ad0e6eaf8b09807961ce167708a`. This docs-only commit requests the one authorized signed APK with the established signer; do not start Batch I work on main before public tag, actual single ARM64 asset, package/version, hash and certificate readback.
+ 
 ## 2026-12-14 — Batch G public; Batch H underway
 
 [Batch G v0.1.1025](ADDITIONAL_BATCH_G_CLOSEOUT.md) is public with the permanent signer and matching APK digest. [Batch H checkpoint](ADDITIONAL_BATCH_H_CHECKPOINT.md) starts with actual initialized audio-sink evidence and a synthetic Android playback test; no change to source quality or audio routing.

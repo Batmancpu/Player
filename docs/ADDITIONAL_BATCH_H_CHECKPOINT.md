@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Exact H acceptance passed, production requested once
+
+On `2b938be1f7f20ad0e6eaf8b09807961ce167708a`, ordinary 49523406687, runner-only optimized 49524249146 and full Android/offline 49525914716 passed. All 213 Android tests, separate airplane-mode local playback and the R8 optimized first-run launch passed. The private unsigned 21,991,513-byte ARM64 candidate was verified for R8, ABI/alignment, stable manifest, privacy and licenses without signing or an APK upload. [Batch H closeout](ADDITIONAL_BATCH_H_CLOSEOUT.md) records the jobs and limitations. This docs-only production request removes the finished verifier; the public asset, exact tag, APK identity, digest and permanent signature still need readback.
+
 ## 2026-12-15 — Idle playback verified; full private candidate
 
 Exact `dd41ffb8dae25fee3a21bf1b07d98818c7c16398` passed [ordinary 49521139416](https://github.com/Batmancpu/Player/actions/runs/49521139416) and [focused Android 15 49522085823](https://github.com/Batmancpu/Player/actions/runs/49522085823). Job 152464493318 ran the one `actualPlayingAndPausedControlsRespectTheirOwnIdleWindows` method. Actual playing and paused chrome hid after their respective 3s/5s delays, touch reopened controls, and the same movie surface submitted zero optical patches while hidden and continued advancing. Artifact 16870356812, runner SHA-256 `904aec47bbb190762d6fff3d029c69e2f4986b2f10b507599caf464ff89cd9a6`; owned screenshots were produced but not independently opened. This is not a Reno10 or physical-rendering performance result.
