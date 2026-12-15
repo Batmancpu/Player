@@ -449,19 +449,21 @@ private val fragmentSource = """
         // displacement legible rather than smearing it into an opaque frost.
         float spread = min(optics.x * 0.55, thickness * 0.30);
         vec2 delta = vec2(spread, 0.0);
-        vec3 base = sampleVideo(refracted);
-        if (sampleBand >= 0.5) {
-            vec3 axial = sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
-                         sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx);
-            if (sampleBand >= 1.5) {
-                vec2 diag = vec2(spread * 0.70710678);
-                base = base * 0.28 + axial * 0.12;
-                base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
-                         sampleVideo(refracted + vec2(diag.x, -diag.y)) +
-                         sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
-            } else {
-                base = base * 0.40 + axial * 0.15;
-            }
+        vec3 base;
+        if (sampleBand >= 1.5) {
+            vec2 diag = vec2(spread * 0.70710678);
+            base = sampleVideo(refracted) * 0.28;
+            base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
+                     sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.12;
+            base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
+                     sampleVideo(refracted + vec2(diag.x, -diag.y)) +
+                     sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
+        } else if (sampleBand >= 0.5) {
+            base = sampleVideo(refracted) * 0.40;
+            base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
+                     sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.15;
+        } else {
+            base = sampleVideo(refracted);
         }
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);

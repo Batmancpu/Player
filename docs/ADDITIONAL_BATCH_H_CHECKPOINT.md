@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Keep the full-quality filter contract explicit
+
+[Ordinary 49499086399](https://github.com/Batmancpu/Player/actions/runs/49499086399), job 152385013676, rejected an equivalent factoring of the full-quality shader because the existing Apple-inspired filter source contract checks the literal original center weight. Preserve the unchanged nine-tap full branch exactly, with separate medium and light branches that never calculate unused filter taps. The raw movie bypass is unchanged. No test or release rule weakened. Exact retest and native rendering pending.
+
 ## 2026-12-15 — Android surface cadence passed; separate graphics quality
 
 Exact `6da4a9aa9f18f8036737116250a8d01eb270d91d` ordinary [49497033003](https://github.com/Batmancpu/Player/actions/runs/49497033003) and [focused Android 15 49497889461](https://github.com/Batmancpu/Player/actions/runs/49497889461) passed. Job 152381032175 ran one identified real-surface lifecycle test: accepted a compatible content-rate advisory request, neutral evidence cleared it, a renewed request applied, and actual surface destruction cleared it. Artifact 16859785223 runner SHA-256 `f17784afab9f54a18e71a364c7c9cf1b8e90de657c6fd55b94132d8c2dc7438a`. This verifies the app's API/lifecycle, not Android's selected panel Hz, frame timing or handset behavior.
