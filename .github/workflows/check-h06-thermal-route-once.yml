@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e16b2fbff55b19afe783fc01e474ac91955bdfa7' && github.event.head_commit.message == 'Use Android thermal status to protect playback and optional work' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '175f242323da57d13f8604c7b50d6b74501ca51f' && github.event.head_commit.message == 'Keep the existing native thermal check on opening analysis' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

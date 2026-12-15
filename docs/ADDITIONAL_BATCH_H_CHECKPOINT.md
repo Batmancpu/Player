@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Preserve the existing episode-analysis thermal guard
+
+[Ordinary 49510877021](https://github.com/Batmancpu/Player/actions/runs/49510877021), job 152425463553, rejected substituting the shared thermal helper in the pre-existing opening-analysis permit because its source contract explicitly requires Android's current thermal status check in that boundary. Retain the existing API 29 threshold and all original permit checks. The new shared system callback remains for the other scoped presentation/optional paths. No test or thermal gate was weakened. Exact retest pending; the failed guard did not dispatch Android.
+
 ## 2026-12-15 — Battery Saver verified; thermal protection next
 
 Exact `e16b2fbff55b19afe783fc01e474ac91955bdfa7` [ordinary 49507963286](https://github.com/Batmancpu/Player/actions/runs/49507963286) and [focused Android 15 49508914532](https://github.com/Batmancpu/Player/actions/runs/49508914532) passed. Job 152418816860 ran the single real DocumentsUI journey. The read-only selected edition retained its existing thumbnail while actual Android Saver deferred the other checkpoint; optional decoding worked when Saver ended, and the existing library/read-only behavior still passed. Artifact 16863208542 runner SHA-256 `9e8d2884711f98741789454a02fc508ac19ddbc9a1e1955739081fb785f729d8`. It is emulator/runtime evidence, not an OPPO battery or physical device measurement.

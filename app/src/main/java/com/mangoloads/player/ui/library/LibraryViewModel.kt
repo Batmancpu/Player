@@ -730,7 +730,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 library.isLoading || library.isScanning || library.isRefreshing || library.isMutating ||
                 power == null || !power.isInteractive || power.isPowerSaveMode
             ) return false
-            return !power.systemThermalBudget().deferOptionalWork
+            return android.os.Build.VERSION.SDK_INT < 29 || power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
         }
         try {
             if (!allowed()) return
