@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd3acfe88700e04114f4f80d636dc6f6d10843b62' && github.event.head_commit.message == 'Keep temporary playback boost separate from saved speed' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b6d03fba941fbe0adac48f047919f6179238006d' && github.event.head_commit.message == 'Restore held playback speed from the existing pause callback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

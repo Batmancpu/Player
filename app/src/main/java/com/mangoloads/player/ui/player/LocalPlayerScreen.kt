@@ -657,9 +657,6 @@ internal fun LocalPlayerScreen(
                     chromeInteractionEpoch++
                 }
             }
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (!playWhenReady) releaseBoost()
-            }
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
                 if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) releaseBoost()
             }
@@ -742,6 +739,7 @@ internal fun LocalPlayerScreen(
                 hasAudioTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_AUDIO)
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) releaseBoost()
                 playRequested = playWhenReady
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) savedPlayIntent = playWhenReady
             }

@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Merge the temporary boost pause callback
+
+[Ordinary 49485328178](https://github.com/Batmancpu/Player/actions/runs/49485328178), job 152338930486, did not compile: two overrides of `onPlayWhenReadyChanged` were defined in the same listener. Move the boost restore check into the existing callback that persists play intent; keep all one-shot focus, lifecycle and error behavior. Exact ordinary/focused retry pending. No test, assertion or gate change.
+
 ## 2026-12-15 — Actual PCM output verified; temporary boost follow-up
 
 On exact `d3acfe88700e04114f4f80d636dc6f6d10843b62`, [ordinary CI 49483552639](https://github.com/Batmancpu/Player/actions/runs/49483552639) passed. [Focused Android 15 49484170322](https://github.com/Batmancpu/Player/actions/runs/49484170322), job 152335179538, ran and passed one identified foreground test. Its synthetic PCM advances while playing, initializes 48 kHz stereo PCM16 with neither tunneling nor offload, and clears the observation when the engine is released. No production audio-policy change, no signing, no APK publication. Diagnostic artifact 16852288732 SHA-256 `49a132a9b78a0d04a75f38aa4f0542b41847499438db87a3b5f11d5902818c93` was recorded by CI; this is not a physical audio-chain or gapless proof.
