@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '175f242323da57d13f8604c7b50d6b74501ca51f' && github.event.head_commit.message == 'Keep the existing native thermal check on opening analysis' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2bb0b3ce5c2b0c86609741d38a5dbc56331e2ffe' && github.event.head_commit.message == 'Keep the decoded video surface stable during thermal protection' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualThermalSeverityUsesDirectVideoAndRestoresSavedGlassOnCooling'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#actualThermalSeverityKeepsTheSameVideoSurfaceAndRestoresSavedGlass'

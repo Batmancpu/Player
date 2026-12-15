@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Preserve the decoded movie across cooling and heating
+
+[Focused Android 49512399396](https://github.com/Batmancpu/Player/actions/runs/49512399396), job 152430709878, reached the actual severe-status playback path and its playhead advanced, but the first steady picture sample was not the expected owned slate frame after the app had replaced its live surface. Protect the user's video first: when thermal status changes, don't replace a healthy decoded presentation just to reduce glass. Leave the existing renderer/video surface in place; heavy optical patch work stops at severe, using the same crisp original movie draw and existing lightweight control material. Moderate and optional-work protection stay in place. The longstanding Battery Saver direct-surface behavior remains separate. New native assertions require the same real surface, continued playback/picture, zero submitted optics while severe, and optical work plus unchanged saved appearance when cooled. No quality or test gate weakened; exact retest pending.
+
 ## 2026-12-15 — Preserve the existing episode-analysis thermal guard
 
 [Ordinary 49510877021](https://github.com/Batmancpu/Player/actions/runs/49510877021), job 152425463553, rejected substituting the shared thermal helper in the pre-existing opening-analysis permit because its source contract explicitly requires Android's current thermal status check in that boundary. Retain the existing API 29 threshold and all original permit checks. The new shared system callback remains for the other scoped presentation/optional paths. No test or thermal gate was weakened. Exact retest pending; the failed guard did not dispatch Android.

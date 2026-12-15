@@ -220,7 +220,9 @@ internal fun LocalPlayerScreen(
             context.getSystemService(android.app.ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion
                 ?.let { it >= 0x30000 } == true
     }
-    val glassMode = videoGlassMode(glassEnabled, appearance.reduceBlur, allowGpu,
+    // A thermal transition bypasses decorative optics without replacing a healthy decoder surface.
+    // Existing user/system-saver routing still owns the established direct-video fallback.
+    val glassMode = videoGlassMode(glassEnabled, savedAppearance.reduceBlur || saver, allowGpu,
         videoGlassFormat, liveGlassFailed, softwareDecoderForced)
     val useLiveGlass = glassMode == VideoGlassMode.LIVE
     val recentRoutes = remember(target.sessionId, scanDiagnostics) {
@@ -233,7 +235,7 @@ internal fun LocalPlayerScreen(
         }
     }
     val livePatches = remember(target.uri) { VideoGlassPatches() }
-    val controlPatches = livePatches.takeIf { useLiveGlass }
+    val controlPatches = livePatches.takeIf { useLiveGlass && !appearance.reduceBlur }
     val liveGlassActive by rememberUpdatedState(useLiveGlass)
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
@@ -1185,7 +1187,8 @@ internal fun LocalPlayerScreen(
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
                             surface.updateVideo(
-                                videoSize, resizeMode, (playerChromeVisible || locked || showSideReading || openingVisible) && !error,
+                                videoSize, resizeMode,
+                                !appearance.reduceBlur && (playerChromeVisible || locked || showSideReading || openingVisible) && !error,
                                 blur = (4f + 10f * appearance.blurScale) * appearance[GlassAdjustment.BLUR] *
                                     context.resources.displayMetrics.density,
                                 saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION],

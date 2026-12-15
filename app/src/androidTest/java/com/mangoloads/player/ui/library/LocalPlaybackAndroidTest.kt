@@ -34,7 +34,10 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -1692,7 +1695,7 @@ class LocalPlaybackAndroidTest {
     fun actualBatterySaverUsesDirectVideoAndRestoresGlassWithoutSavingAnOverride() = verifySystemMaterialFallback(thermal = false)
 
     @Test(timeout = 85_000)
-    fun actualThermalSeverityUsesDirectVideoAndRestoresSavedGlassOnCooling() = verifySystemMaterialFallback(thermal = true)
+    fun actualThermalSeverityKeepsTheSameVideoSurfaceAndRestoresSavedGlass() = verifySystemMaterialFallback(thermal = true)
 
     private fun verifySystemMaterialFallback(thermal: Boolean) {
         val power = checkNotNull(context.getSystemService(android.os.PowerManager::class.java))
@@ -1893,7 +1896,7 @@ class LocalPlaybackAndroidTest {
                             runCatching { recordDirectSurfaceOnFailure("$folder/$evidenceName-direct-buffer.png") }
                                 .onFailure { android.util.Log.i("SaverFixture", "directSurfaceCapture=${it.javaClass.simpleName}") }
                         }
-                        assertTrue("The $phase fixture keeps showing its slate picture (sample $sample)", isSlate(color))
+                        assertTrue("The $phase fixture keeps showing its slate picture (sample $sample, color=${color.toUInt().toString(16)}, route=$stillCorrectRoute)", isSlate(color))
                         assertTrue("The same route is ready and playing at $phase sample $sample", stillCorrectRoute && playing.get())
                     } finally {
                         frame.recycle()
@@ -1928,18 +1931,34 @@ class LocalPlaybackAndroidTest {
                 }
                 throw AssertionError("${failure.message}; ${route.get()}; $pixels", failure)
             }
+            fun liveSurface(): LiveVideoGlassView? {
+                val result = AtomicReference<LiveVideoGlassView?>()
+                instrumentation.runOnMainSync { result.set(livePicture(activity.window.decorView)) }
+                return result.get()
+            }
+            fun submittedPatches(view: LiveVideoGlassView): Int? = runBlocking {
+                withContext(Dispatchers.Main) {
+                    withTimeoutOrNull(2_500L) { view.observeSubmittedOptics()?.submittedPatches }
+                }
+            }
             val before = position.get()
+            val originalLive = if (thermal) checkNotNull(liveSurface()) else null
             captureSyntheticScreenshot("$evidenceName-before")
             setSystemMode(true)
-            waitFor("$modeName shows decoded video on a valid direct surface in the same resumed Activity") {
-                routeReady(liveExpected = false) && visibleFixturePicture()
+            waitFor("$modeName keeps the expected healthy playback route and picture") {
+                routeReady(liveExpected = thermal) && visibleFixturePicture() &&
+                    (!thermal || liveSurface() === originalLive)
             }
-            val afterDirect = position.get()
-            waitFor("Playback advances on the direct surface, without reopening the film") {
-                playing.get() && position.get() > maxOf(before, afterDirect)
+            val afterProtection = position.get()
+            waitFor("Playback advances without reopening the film") {
+                playing.get() && position.get() > maxOf(before, afterProtection)
+            }
+            if (thermal) {
+                assertEquals("Severe heat submits no decorative glass on the retained live surface",
+                    0, submittedPatches(checkNotNull(originalLive)) ?: -1)
             }
             assertEquals("$modeName must not persist an appearance override", expectedSettings, preferences.all)
-            captureSteadyPicture("active", liveExpected = false)
+            captureSteadyPicture("active", liveExpected = thermal)
             setSystemMode(false)
             waitFor("Leaving $modeName restores the live path on the same active title", consecutive = 3) {
                 playing.get() && routeReady(liveExpected = true) && visibleFixturePicture()
@@ -1952,6 +1971,20 @@ class LocalPlaybackAndroidTest {
                 store.appearance().encode())
             assertEquals(expectedSettings, preferences.all)
             captureSteadyPicture("restored", liveExpected = true)
+            if (thermal) {
+                assertSame("Changing thermal status must not replace the movie's live surface", originalLive, liveSurface())
+                // Pausing is an explicit test action after continuity is established, so chrome
+                // is visible to check real resumption of optical work regardless of idle time.
+                instrumentation.runOnMainSync {
+                    val cue = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)
+                    val player = generateSequence(cue) { it.parent as? android.view.View }
+                        .filterIsInstance<androidx.media3.ui.PlayerView>().firstOrNull()?.player
+                    checkNotNull(player).pause()
+                }
+                waitFor("Cooling restores real decorative patches on the same movie surface") {
+                    (submittedPatches(checkNotNull(originalLive)) ?: 0) > 0
+                }
+            }
         } finally {
             try {
                 host?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
