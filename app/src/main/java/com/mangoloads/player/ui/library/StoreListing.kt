@@ -243,18 +243,58 @@ private suspend fun verifiedMovieWatchEdition(context: Context, tree: String, ti
     }
 
 /** No network or migration guess: only an explicitly bound, still-current movie cache row. */
+internal data class BoundReplayMovie(val media: RevisionBoundMovieWatchMetadata, val facts: ReplayCatalogueFacts?)
+internal data class BoundReplayEpisode(val match: WatchPublicMatch, val facts: ReplayCatalogueFacts?)
+
 internal suspend fun readRevisionBoundMovieWatchMetadata(
     context: Context, tree: String, title: LocalTitle, edition: WatchEditionIdentity,
-): RevisionBoundMovieWatchMetadata? = withContext(Dispatchers.IO) {
+): RevisionBoundMovieWatchMetadata? = readBoundReplayMovie(context, tree, title, edition)?.media
+
+internal suspend fun readBoundReplayMovie(
+    context: Context, tree: String, title: LocalTitle, edition: WatchEditionIdentity,
+): BoundReplayMovie? = withContext(Dispatchers.IO) {
     if (title.isSeries || title.files.size != 1) return@withContext null
     val raw = preferences(context, tree).getString(title.key, null) ?: return@withContext null
     if (raw.length > 256 * 1_024) return@withContext null
     val row = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
-    revisionBoundMovieWatchMetadata(
+    val match = revisionBoundMovieWatchMetadata(
         edition, row.optString(ArchiveEditionBinding), row.optString("id"), row.opt("manual") as? Boolean,
         row.optString("poster"), row.optString("backdrop"), row.optString("logo"),
+    ) ?: return@withContext null
+    BoundReplayMovie(match, replayFactsFromProvenRow(row))
+}
+
+/** Never call with a search candidate, local sidecar or unverified catalogue response. */
+internal fun replayFactsFromProvenRow(row: JSONObject): ReplayCatalogueFacts? {
+    val year = (row.opt("released") as? String)?.let { value ->
+        if (ReplayReleaseDate.matches(value)) value.take(4).toIntOrNull() else null
+    } ?: row.strictEpisodeNumber("watchSeriesYear")
+    val minutes = (row.opt("runtime") as? String)?.trim()?.let(ReplayRuntime::matchEntire)
+        ?.groupValues?.get(1)?.toLongOrNull()
+    fun names(field: String): List<String> {
+        val values = row.optJSONArray(field) ?: return emptyList()
+        return (0 until minOf(values.length(), 24)).mapNotNull { values.opt(it) as? String }
+    }
+    val credits = row.optJSONArray("credits")
+    val vettedPeople = if (row.opt("creditsSource") in listOf("tvmaze", "wikidata") && credits != null)
+        (0 until minOf(credits.length(), 32)).mapNotNull { credits.optJSONObject(it) } else emptyList()
+    fun roles(vararg roles: String): List<String> = vettedPeople.mapNotNull { entry ->
+        val role = (entry.opt("role") as? String)?.lowercase(java.util.Locale.ROOT)
+        if (role != null && role in roles) entry.opt("name") as? String else null
+    }
+    return ReplayCatalogueFacts.fromVerifiedCatalogue(
+        title = row.opt("replayTitle") as? String,
+        releaseYear = year,
+        runtimeMs = minutes?.times(60_000L),
+        originalLanguage = row.opt("replayOriginalLanguage") as? String,
+        genres = (row.opt("genre") as? String)?.takeIf { it.length <= 640 }?.split(" · ", limit = 16).orEmpty(),
+        actors = names("cast") + roles("actor", "actress", "cast"),
+        directors = names("director") + roles("director", "directed by"),
     )
 }
+
+private val ReplayReleaseDate = Regex("[0-9]{4}(?:-[0-9]{2}-[0-9]{2})?")
+private val ReplayRuntime = Regex("([1-9][0-9]{0,2})[ ]*(?:min|mins|minute|minutes)", RegexOption.IGNORE_CASE)
 
 /**
  * Browse-only grouping from explicit movie matches already recorded against exact SAF revisions.
@@ -318,8 +358,12 @@ internal fun rememberConfirmedMovieEditionGroups(
 /** Only bound proof for the exact live edition and current complete series group; no network. */
 internal suspend fun readRevisionBoundEpisodeWatchMetadata(
     context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, edition: WatchEditionIdentity,
-): WatchPublicMatch? = withContext(Dispatchers.IO) {
-    val match = readCachedEpisodeWatchCandidate(context, tree, title, selected) ?: return@withContext null
+): WatchPublicMatch? = readBoundReplayEpisode(context, tree, title, selected, edition)?.match
+
+internal suspend fun readBoundReplayEpisode(
+    context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, edition: WatchEditionIdentity,
+): BoundReplayEpisode? = withContext(Dispatchers.IO) {
+    val match = readCachedReplayEpisode(context, tree, title, selected, captureFacts = true) ?: return@withContext null
     val revision = VerifiedLocalVideoRevision.read(context, Uri.parse(tree), selected.documentId)
         ?: return@withContext null
     val confirmed = WatchEditionIdentity.fromVerifiedDocument(
@@ -331,7 +375,11 @@ internal suspend fun readRevisionBoundEpisodeWatchMetadata(
 /** Candidate identity from a bounded private episode row, not a live revision or provider proof. */
 internal suspend fun readCachedEpisodeWatchCandidate(
     context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia,
-): WatchPublicMatch? = withContext(Dispatchers.IO) {
+): WatchPublicMatch? = readCachedReplayEpisode(context, tree, title, selected, captureFacts = false)?.match
+
+private suspend fun readCachedReplayEpisode(
+    context: Context, tree: String, title: LocalTitle, selected: DiscoveredLocalMedia, captureFacts: Boolean,
+): BoundReplayEpisode? = withContext(Dispatchers.IO) {
     if (!title.isSeries || title.files.size !in 1..5_000 ||
         title.files.singleOrNull { it.documentId == selected.documentId } != selected
     ) return@withContext null
@@ -353,10 +401,11 @@ internal suspend fun readCachedEpisodeWatchCandidate(
             add(CachedEpisodeEvidence(item.optString("watchVideoId"), season, number))
         }
     }
-    corroboratedEpisodeMatch(
+    val match = corroboratedEpisodeMatch(
         parsed, group, row.optString("id"), row.opt("manual") as? Boolean,
         row.strictEpisodeNumber("watchSeriesYear"), evidence,
-    )
+    ) ?: return@withContext null
+    BoundReplayEpisode(match, if (captureFacts) replayFactsFromProvenRow(row) else null)
 }
 
 private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {
@@ -557,6 +606,12 @@ internal suspend fun saveListing(
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
+    val replayFacts = ReplayCatalogueFacts.fromVerifiedCatalogue(
+        title = details.opt("name") as? String,
+        originalLanguage = details.opt("originalLanguage") as? String,
+    )
+    replayFacts?.title?.let { result.put("replayTitle", it) }
+    replayFacts?.originalLanguage?.let { result.put("replayOriginalLanguage", it) }
     if (archiveSeries) {
         result.put(ArchiveSeriesProof, true)
         providerYear?.let { result.put("watchSeriesYear", it) }

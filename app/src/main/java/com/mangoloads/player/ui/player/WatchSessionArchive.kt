@@ -5,6 +5,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import com.mangoloads.player.ui.library.RevisionBoundMovieWatchMetadata
+import com.mangoloads.player.ui.library.ReplayCatalogueFacts
+import com.mangoloads.player.ui.library.ReplayCatalogueFactsCodec
 import com.mangoloads.player.ui.library.WatchPublicMatch
 import java.io.File
 import java.io.FileNotFoundException
@@ -34,6 +36,7 @@ internal data class WatchArchiveCheckpoint(
     val movie: RevisionBoundMovieWatchMetadata? = null,
     val recordedAtEpochMs: Long? = null,
     val episode: WatchPublicMatch? = null,
+    val catalogue: ReplayCatalogueFacts? = null,
 ) {
     init {
         require(playedMs >= 0L)
@@ -41,6 +44,7 @@ internal data class WatchArchiveCheckpoint(
         require(movie == null || (edition != null && !movie.match.identity.isSeries))
         require(episode == null || (movie == null && edition != null && playedMs > 0L &&
             episode.identity.isSeries && episode.identity.season != null && episode.identity.episode != null))
+        require(catalogue == null || (playedMs > 0L && edition != null && (movie != null || episode != null)))
         require(recordedAtEpochMs == null || (edition != null && playedMs > 0L && isWatchObservationTime(recordedAtEpochMs)))
     }
 }
@@ -62,14 +66,18 @@ internal object WatchSessionArchive {
     private const val MOVIE_MAGIC = 0x42525734 // BRW4
     private const val DATED_MAGIC = 0x42525735 // BRW5
     private const val EPISODE_MAGIC = 0x42525736 // BRW6
+    private const val REPLAY_MAGIC = 0x42525737 // BRW7
     private const val IV_BYTES = 12
     private const val LEGACY_BODY_BYTES = 9
     private const val EDITION_BODY_BYTES = LEGACY_BODY_BYTES + WatchEditionIdentity.BYTE_COUNT
     private const val DATED_BODY_BYTES = EDITION_BODY_BYTES + 8
     private const val TAG_BITS = 128
     private const val HEADER_AND_TAG_BYTES = 4 + IV_BYTES + TAG_BITS / 8
-    private val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + DATED_BODY_BYTES +
-        maxOf(WatchMovieRecordCodec.MAX_BYTES, WatchEpisodeRecordCodec.MAX_BYTES)
+    private const val REPLAY_FIELD_HEADER = 3 // identity kind and unsigned length
+    private const val REPLAY_MIN_BODY = DATED_BODY_BYTES + REPLAY_FIELD_HEADER + 1 + 23
+    private val REPLAY_MAX_BODY = DATED_BODY_BYTES + REPLAY_FIELD_HEADER +
+        maxOf(WatchMovieRecordCodec.MAX_BYTES, WatchEpisodeRecordCodec.MAX_BYTES) + ReplayCatalogueFactsCodec.MAX_BYTES
+    private val MAX_RECORD_BYTES = HEADER_AND_TAG_BYTES + REPLAY_MAX_BODY
     internal const val MAX_SNAPSHOT_RECORDS = 4_096
     private val mutableCompletionRevision = MutableStateFlow(0L)
     val completionRevision = mutableCompletionRevision.asStateFlow()
@@ -97,12 +105,15 @@ internal object WatchSessionArchive {
                 throw IOException("History edition does not match this session")
             }
             if (previous?.closed == true) return@withLock previous
+            val priorIdentity = previous?.movie?.match?.identity ?: previous?.episode?.identity
+            val incomingIdentity = update.movie?.match?.identity ?: update.episode?.identity
             val merged = update.copy(
                 playedMs = maxOf(update.playedMs, previous?.playedMs ?: 0L),
                 naturallyCompleted = update.naturallyCompleted || previous?.naturallyCompleted == true,
                 // The first proven public association is sticky, even across a later classification change.
                 movie = previous?.movie ?: update.movie.takeIf { previous?.episode == null },
                 episode = previous?.episode ?: update.episode.takeIf { previous?.movie == null },
+                catalogue = previous?.catalogue ?: update.catalogue.takeIf { priorIdentity == null || priorIdentity == incomingIdentity },
                 // An undated legacy record stays undated; a verified first observation is sticky.
                 recordedAtEpochMs = if (previous != null) previous.recordedAtEpochMs else update.recordedAtEpochMs,
             )
@@ -240,7 +251,9 @@ internal object WatchSessionArchive {
     private fun encode(value: WatchArchiveCheckpoint, key: SecretKey, id: UUID): ByteArray {
         val movie = value.movie?.let(WatchMovieRecordCodec::encode)
         val episode = value.episode?.let(WatchEpisodeRecordCodec::encode)
+        val catalogue = value.catalogue?.let(ReplayCatalogueFactsCodec::encode)
         val magic = when {
+            catalogue != null -> REPLAY_MAGIC
             episode != null -> EPISODE_MAGIC
             value.recordedAtEpochMs != null -> DATED_MAGIC
             movie != null -> MOVIE_MAGIC
@@ -249,13 +262,14 @@ internal object WatchSessionArchive {
             else -> LEGACY_MAGIC
         }
         val baseSize = when (magic) {
-            DATED_MAGIC, EPISODE_MAGIC -> DATED_BODY_BYTES
+            DATED_MAGIC, EPISODE_MAGIC, REPLAY_MAGIC -> DATED_BODY_BYTES
             LEGACY_MAGIC -> LEGACY_BODY_BYTES
             else -> EDITION_BODY_BYTES
         }
-        val size = baseSize + (movie?.size ?: episode?.size ?: 0)
+        val identityFields = movie ?: episode
+        val size = baseSize + (identityFields?.size ?: 0) + (catalogue?.let { REPLAY_FIELD_HEADER + it.size } ?: 0)
         val flag = (if (value.closed) 1 else 0) or
-            (if ((magic == MOVIE_MAGIC || magic == DATED_MAGIC || magic == EPISODE_MAGIC) && value.naturallyCompleted) 2 else 0)
+            (if ((magic == MOVIE_MAGIC || magic == DATED_MAGIC || magic == EPISODE_MAGIC || magic == REPLAY_MAGIC) && value.naturallyCompleted) 2 else 0)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key) // Let Android Keystore generate each random nonce.
         cipher.updateAAD(aad(id, magic))
@@ -264,9 +278,16 @@ internal object WatchSessionArchive {
         val clear = ByteBuffer.allocate(size).putLong(value.playedMs)
             .put(flag.toByte())
         value.edition?.let { clear.put(it.bytes()) }
-        if (magic == DATED_MAGIC || magic == EPISODE_MAGIC) clear.putLong(value.recordedAtEpochMs ?: 0L)
-        movie?.let { clear.put(it); it.fill(0) }
-        episode?.let { clear.put(it); it.fill(0) }
+        if (magic == DATED_MAGIC || magic == EPISODE_MAGIC || magic == REPLAY_MAGIC)
+            clear.putLong(value.recordedAtEpochMs ?: 0L)
+        if (catalogue != null) {
+            val factsIdentity = checkNotNull(identityFields)
+            clear.put((if (movie != null) 1 else 2).toByte()).putShort(factsIdentity.size.toShort())
+            clear.put(factsIdentity)
+            clear.put(catalogue)
+            catalogue.fill(0)
+        } else identityFields?.let { clear.put(it) }
+        identityFields?.fill(0)
         val plain = clear.array()
         return try {
             val encrypted = cipher.doFinal(plain)
@@ -292,6 +313,9 @@ internal object WatchSessionArchive {
             EPISODE_MAGIC -> (value.size - HEADER_AND_TAG_BYTES).takeIf {
                 it in (DATED_BODY_BYTES + WatchEpisodeRecordCodec.MIN_BYTES)..(DATED_BODY_BYTES + WatchEpisodeRecordCodec.MAX_BYTES)
             } ?: throw IOException("Invalid episode history size")
+            REPLAY_MAGIC -> (value.size - HEADER_AND_TAG_BYTES).takeIf {
+                it in REPLAY_MIN_BODY..REPLAY_MAX_BODY
+            } ?: throw IOException("Invalid Replay history size")
             else -> throw IOException("Unsupported history record version")
         }
         if (value.size != HEADER_AND_TAG_BYTES + bodyBytes) throw IOException("Invalid history envelope")
@@ -306,7 +330,7 @@ internal object WatchSessionArchive {
             val body = ByteBuffer.wrap(plain)
             val played = body.long
             val flag = body.get().toInt()
-            val extendedFlags = magic == MOVIE_MAGIC || magic == DATED_MAGIC || magic == EPISODE_MAGIC
+            val extendedFlags = magic == MOVIE_MAGIC || magic == DATED_MAGIC || magic == EPISODE_MAGIC || magic == REPLAY_MAGIC
             val flagsLimit = if (extendedFlags) 3 else 1
             val completed = magic == COMPLETED_MAGIC || (extendedFlags && (flag and 2) != 0)
             if (played < 0 || flag !in 0..flagsLimit || (completed && played == 0L)) {
@@ -315,12 +339,36 @@ internal object WatchSessionArchive {
             val edition = if (magic != LEGACY_MAGIC) {
                 WatchEditionIdentity.fromDigest(ByteArray(WatchEditionIdentity.BYTE_COUNT).also { body.get(it) })
             } else null
-            val date = if (magic == DATED_MAGIC || magic == EPISODE_MAGIC) {
+            val date = if (magic == DATED_MAGIC || magic == EPISODE_MAGIC || magic == REPLAY_MAGIC) {
                 val stamp = body.long
-                if (magic == EPISODE_MAGIC && stamp == 0L) null
+                if ((magic == EPISODE_MAGIC || magic == REPLAY_MAGIC) && stamp == 0L) null
                 else stamp.takeIf(::isWatchObservationTime) ?: throw IOException("Invalid history observation time")
             } else null
             if (date != null && played == 0L) throw IOException("Dated history has no observed playback")
+            if (magic == REPLAY_MAGIC) {
+                if (played <= 0L) throw IOException("Replay history has no observed playback")
+                val kind = body.get().toInt()
+                val count = body.short.toInt() and 0xffff
+                val minimum = if (kind == 2) WatchEpisodeRecordCodec.MIN_BYTES else 1
+                val maximum = when (kind) {
+                    1 -> WatchMovieRecordCodec.MAX_BYTES
+                    2 -> WatchEpisodeRecordCodec.MAX_BYTES
+                    else -> throw IOException("Invalid Replay identity kind")
+                }
+                if (count !in minimum..maximum || body.remaining() - count !in 23..ReplayCatalogueFactsCodec.MAX_BYTES)
+                    throw IOException("Invalid Replay fields")
+                val identity = ByteArray(count).also { body.get(it) }
+                val facts = ByteArray(body.remaining()).also { body.get(it) }
+                try {
+                    return WatchArchiveCheckpoint(played, (flag and 1) != 0, edition, completed,
+                        movie = if (kind == 1) WatchMovieRecordCodec.decode(identity) else null, recordedAtEpochMs = date,
+                        episode = if (kind == 2) WatchEpisodeRecordCodec.decode(identity) else null,
+                        catalogue = ReplayCatalogueFactsCodec.decode(facts))
+                } finally {
+                    identity.fill(0)
+                    facts.fill(0)
+                }
+            }
             val movie = if (magic == MOVIE_MAGIC || (magic == DATED_MAGIC && body.hasRemaining())) {
                 val fields = ByteArray(body.remaining()).also { body.get(it) }
                 try { WatchMovieRecordCodec.decode(fields) } finally { fields.fill(0) }

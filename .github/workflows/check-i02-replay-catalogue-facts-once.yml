@@ -1,14 +1,14 @@
-name: One-time I02 local Replay history
+name: One-time I02 encrypted Replay catalogue facts
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-i02-local-replay-history-once.yml']
+    paths: ['.github/workflows/check-i02-replay-catalogue-facts-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '294a5f96396df9f893c50d55f421d3a8e0863b6e' && github.event.head_commit.message == 'Read verified local and restored viewing history for Replay' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '0f10fd4166fe29130f42f9cb8109576c3238ff48' && github.event.head_commit.message == 'Retain verified Replay catalogue facts with encrypted watch sessions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only authenticated local Replay history after exact ordinary CI
+      - name: Dispatch only authenticated Replay catalogue migration after exact ordinary CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.replay.LocalReplayHistoryAndroidTest#readsOwnedEncryptedHistoryAfterTheFixtureIsRemovedAndRejectsCorruption'
+            -f 'instrumentation_test=com.mangoloads.player.ui.replay.LocalReplayHistoryAndroidTest#newMovieAndEpisodeFactsReopenAlongsideLegacyWithoutRelabeling'

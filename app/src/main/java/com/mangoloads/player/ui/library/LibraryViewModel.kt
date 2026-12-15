@@ -619,7 +619,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
             val binding = withContext(Dispatchers.IO) {
                 val movie = withTimeoutOrNull(300L) {
                     val title = LocalCatalogue.build(listOf(media)).singleOrNull() ?: return@withTimeoutOrNull null
-                    readRevisionBoundMovieWatchMetadata(getApplication(), target.tree, title, edition)
+                    readBoundReplayMovie(getApplication(), target.tree, title, edition)
                 }
                 val episode = if (movie == null) withTimeoutOrNull(700L) {
                     val snapshot = catalogue.value
@@ -628,10 +628,10 @@ internal class LibraryViewModel @JvmOverloads constructor(
                     val series = snapshot.titles.singleOrNull {
                         it.isSeries && it.files.any { file -> file.documentId == target.documentId }
                     } ?: return@withTimeoutOrNull null
-                    readRevisionBoundEpisodeWatchMetadata(getApplication(), target.tree, series, media, edition)
+                    readBoundReplayEpisode(getApplication(), target.tree, series, media, edition)
                         ?.takeIf { catalogue.value === snapshot && snapshot.enrichmentRevision(session.state.value) != null }
                 } else null
-                WatchCheckpointTarget(UUID.randomUUID(), edition, movie, episode)
+                WatchCheckpointTarget(UUID.randomUUID(), edition, movie?.media, episode?.match, movie?.facts ?: episode?.facts)
             }
             val latest = mutablePlayback.value.target
             if (localWatch === watch && latest != null && ownsCaptionPlayback(target, latest)) {
