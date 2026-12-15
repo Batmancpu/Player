@@ -2,6 +2,7 @@ package com.mangoloads.player.ui.library
 
 import android.content.Context
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import java.io.IOException
 import android.util.AtomicFile
@@ -27,18 +28,23 @@ internal object ResumeShelfFrames {
 
     suspend fun load(
         context: Context, tree: String, documentId: String, positionMs: Long,
+        allowFreshDecode: Boolean = true,
     ): ObservedResumeFrame? = withContext(Dispatchers.IO) {
         if (positionMs <= 0L || documentId.isBlank()) return@withContext null
         val app = context.applicationContext
         val treeUri = Uri.parse(tree)
+        val power = app.getSystemService(PowerManager::class.java)
+        fun freshAllowed() = allowFreshDecode && power?.isPowerSaveMode != true
         val edition = VerifiedLocalVideoRevision.read(app, treeUri, documentId) ?: return@withContext null
         ResumeFrameCache.load(app, edition, positionMs)?.let { return@withContext it }
+        if (!freshAllowed()) return@withContext null
         extraction.withLock {
             if (VerifiedLocalVideoRevision.read(app, treeUri, documentId) != edition) return@withLock null
             ResumeFrameCache.load(app, edition, positionMs)?.let { return@withLock it }
+            if (!freshAllowed()) return@withLock null
             val frame = LocalResumeFrameExtractor.capture(app, treeUri, documentId, positionMs)
                 ?: return@withLock null
-            if (VerifiedLocalVideoRevision.read(app, treeUri, documentId) != edition) return@withLock null
+            if (VerifiedLocalVideoRevision.read(app, treeUri, documentId) != edition || !freshAllowed()) return@withLock null
             ResumeFrameCache.store(app, edition, positionMs, frame)
             frame
         }

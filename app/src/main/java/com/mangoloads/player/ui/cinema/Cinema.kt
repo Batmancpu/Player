@@ -840,7 +840,7 @@ internal fun CinemaLibrary(
                                                     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                         items(recent, key = { it.title.key }) { entry ->
                                                             val artwork = rememberCinemaArtwork(tree, entry.title, resolver, wide = true)
-                                                            val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry) else null
+                                                            val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry, allowFreshDecode = !saver) else null
                                                             var acceptedArtwork by remember(entry.media.documentId, artwork, resumeFrame != null) {
                                                                 mutableStateOf<Uri?>(null)
                                                             }
@@ -1195,7 +1195,7 @@ private fun rememberCinemaArtwork(
 
 /** Only a settled Home card, never the live player or periodic checkpoint callbacks. */
 @Composable
-private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry): ImageBitmap? {
+private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry, allowFreshDecode: Boolean): ImageBitmap? {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -1208,11 +1208,12 @@ private fun rememberShelfFrame(tree: String, entry: ContinueWatchingEntry): Imag
     }
     val documentId = entry.media.documentId
     val positionMs = entry.resume.positionMs
-    val frame by key(context, tree, documentId, positionMs, foreground) {
+    val frame by key(context, tree, documentId, positionMs, foreground, allowFreshDecode) {
         produceState<ImageBitmap?>(null) {
             if (!foreground) return@produceState
-            delay(500) // Do not request decoding for cards swept past in a quick scroll.
-            val observed = ResumeShelfFrames.load(context, tree, documentId, positionMs) ?: return@produceState
+            if (allowFreshDecode) delay(500) // Do not decode for cards swept past in a quick scroll.
+            val observed = ResumeShelfFrames.load(context, tree, documentId, positionMs, allowFreshDecode)
+                ?: return@produceState
             value = withContext(Dispatchers.Default) {
                 BitmapFactory.decodeByteArray(observed.jpeg, 0, observed.jpeg.size)?.asImageBitmap()
             }

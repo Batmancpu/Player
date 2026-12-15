@@ -177,6 +177,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 assertTrue(frame.presentationTimeMs in 2_000L..3_500L)
                 assertNotEquals(2_725L, frame.presentationTimeMs)
+                val power = checkNotNull(app.getSystemService(android.os.PowerManager::class.java))
+                val previousSaver = power.isPowerSaveMode
+                try {
+                    setOwnedHeroTestSaver(power, true)
+                    val cached = checkNotNull(ResumeShelfFrames.load(app, tree, docId, requestedMs))
+                    assertArrayEquals("OS Saver retains the existing exact checkpoint image", frame.jpeg, cached.jpeg)
+                    assertNull("OS Saver does not start a fresh decoder for an uncached checkpoint",
+                        ResumeShelfFrames.load(app, tree, docId, 1_125L))
+                    setOwnedHeroTestSaver(power, false)
+                    assertNotNull("A missing image can be decoded when actual OS Saver ends",
+                        ResumeShelfFrames.load(app, tree, docId, 1_125L))
+                } finally {
+                    setOwnedHeroTestSaver(power, previousSaver)
+                }
                 val bitmap = checkNotNull(BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size))
                 try {
                     val center = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)

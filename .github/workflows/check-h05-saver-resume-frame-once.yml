@@ -1,14 +1,14 @@
-name: One-time H04 optical quality render
+name: One-time H05 resume frame under system saver
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-h04-optical-qualities-once.yml']
+    paths: ['.github/workflows/check-h05-saver-resume-frame-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '652a15b08ec5781e7f66302af4e0c57d27b84f65' && github.event.head_commit.message == 'Verify live graphics tiers leave the movie frame intact' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '5ad7d88509380ac076314d90ecf4f1fa8fab6a6b' && github.event.head_commit.message == 'Defer uncached resume-frame decoding in Android Battery Saver' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch live source-pixel and optical tier verification after exact ordinary CI
+      - name: Dispatch only real saver/resume frame verification after exact ordinary CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#liveGlassPatchChangesWithTheDecodedFrame'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#selectedReadOnlyEditionShowsNearbyFrameAndMissingFileDoesNotReuseIt'
