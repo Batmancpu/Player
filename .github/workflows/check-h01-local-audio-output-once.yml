@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'e524666b0cb1717e8ba8f93742b2247c97c2f303' && github.event.head_commit.message == 'Verify initialized Android audio output on exact source' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6657f42691d10eb7f3968777f90520c801f30b82' && github.event.head_commit.message == 'Use the installed instrumentation runner for audio output verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
