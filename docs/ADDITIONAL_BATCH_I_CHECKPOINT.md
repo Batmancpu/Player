@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Match the proven Android SDR test route
+
+[Focused Android 49551463229](https://github.com/Batmancpu/Player/actions/runs/49551463229), job 152567201069, again sampled black before pausing, now using the original fixture. This isolates neither a pause nor a decode defect. Match the H06 proof's provider-backed URI, normal host, 2-second initial load and live appearance. Require actual renderer frame readiness and three central slate samples from its SurfaceView at each phase to avoid sampling a single inset or bar. Keep same-surface pause/resume, both idle windows, real touch and zero hidden glass submissions. No production change. Failure artifact 16883484730 SHA-256 `eb2f117a055012c1ae5af11e4958e75099caaa276d9fe1f3ccb660112f7fd826`.
+
 ## 2026-12-15 — Use the independently validated original slate fixture
 
 [Focused Android 49548976771](https://github.com/Batmancpu/Player/actions/runs/49548976771), job 152558347269, sampled black while still playing, before pause. This did not reproduce a pause-only regression. The test had remuxed the 30-second checked-in slate into a 72-second recurrence fixture to add unrelated synthetic audio. Use its original pre-encoded SDR stream without a second mux; H06 already validated actual slate pixels from that source. Retain the decoded precondition, same-surface pause, both idle delays, and all visible/hidden slate assertions. Allow up to seven seconds for startup—not for a paused frame—and reopen controls by real touch if startup consumed the normal three-second timeout. No app behavior change or release. Failure artifact 16885125826 SHA-256 `5fd8bb1fad2ec42df7eb5d1962b15c4557ffffe9ea517482667b7e4e7e429fe0`.

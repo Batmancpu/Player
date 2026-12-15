@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
-import android.net.Uri
 import android.os.SystemClock
 import android.os.ParcelFileDescriptor
 import android.view.InputDevice
@@ -56,16 +55,20 @@ class PlaybackChromeIdleAndroidTest {
             runBlocking { PortableBackupRuntime.refreshConfirmedGlass(context) }
             // The exact pre-encoded 30s slate was already validated through this live surface.
             instrument.context.assets.open("synthetic-video.mp4").use { inFile -> video.outputStream().use { inFile.copyTo(it) } }
+            SyntheticSafProvider.reset()
+            SyntheticSafProvider.playbackFile = video
+            val store = PlayerUiSettingsStore(context)
+            store.setAppearance(store.appearance().copy(amoledBackgrounds = true, reduceBlur = false))
             val host = instrument.startActivitySync(Intent(context, PreviewTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
             activity = host
-            val target = LocalPlaybackTarget("owned-idle", "clip", Uri.fromFile(video).toString(),
-                "Owned playback controls", positionMs = 1_000L)
+            val target = LocalPlaybackTarget("owned-idle", "clip", "content://com.mangoloads.player.synthetic/video",
+                "Owned playback controls", positionMs = 2_000L)
             instrument.runOnMainSync {
                 host.setContent {
                     PlayerTheme {
                         LocalPlayerScreen(target, host.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
-                            isFullScreen = true, onToggleFullScreen = {},
+                            isFullScreen = false, onToggleFullScreen = {},
                             onIsPlayingChanged = { update ->
                                 playingTime.set(SystemClock.uptimeMillis())
                                 playing.set(update)
@@ -98,7 +101,7 @@ class PlaybackChromeIdleAndroidTest {
                     withTimeoutOrNull(1_200L) { view.observeSubmittedOptics()?.submittedPatches }
                 }
             }
-            fun decodedPixel(view: LiveVideoGlassView): Int? {
+            fun decodedPixels(view: LiveVideoGlassView): List<Int>? {
                 val bitmap = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
                 val done = CountDownLatch(1)
                 val result = AtomicReference<Int?>()
@@ -116,21 +119,30 @@ class PlaybackChromeIdleAndroidTest {
                         }
                     }
                     if (!done.await(1, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS) return null
-                    return bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+                    // Portrait or landscape fitting can letterbox at a single fixed coordinate.
+                    return listOf(3, 4, 5).map { horizontalEighth ->
+                        bitmap.getPixel(bitmap.width * horizontalEighth / 8, bitmap.height / 2)
+                    }
                 } finally {
                     if (done.count == 0L) bitmap.recycle()
                 }
             }
             fun awaitDecodedSlate(view: LiveVideoGlassView, phase: String) {
-                var latest: Int? = null
+                var latest: List<Int>? = null
                 val correct = waitUntil(if (phase == "playing-before-pause") 7_000L else 2_500L) {
-                    val pixel = decodedPixel(view)
-                    latest = pixel
-                    pixel != null && Color.red(pixel) in 32..68 && Color.green(pixel) in 48..84 &&
-                        Color.blue(pixel) in 70..110
+                    val frameReady = AtomicBoolean()
+                    instrument.runOnMainSync { frameReady.set(view.videoFrameAvailable) }
+                    if (!frameReady.get()) return@waitUntil false
+                    val pixels = decodedPixels(view)
+                    latest = pixels
+                    // Require the complete center strip, not one accidental slate pixel.
+                    pixels != null && pixels.all { pixel ->
+                        Color.red(pixel) in 32..68 && Color.green(pixel) in 48..84 &&
+                            Color.blue(pixel) in 70..110
+                    }
                 }
-                android.util.Log.i("OwnedIdleFixture", "phase=$phase decoded=${latest?.toUInt()?.toString(16)}")
-                assertTrue("Owned decoded slate must remain visible at $phase (actual=${latest?.toUInt()?.toString(16)})", correct)
+                android.util.Log.i("OwnedIdleFixture", "phase=$phase decoded=${latest?.map { it.toUInt().toString(16) }}")
+                assertTrue("Owned decoded slate must remain visible at $phase (actual=${latest?.map { it.toUInt().toString(16) }})", correct)
             }
             fun capture(phase: String) {
                 val folder = "/sdcard/Download/player-preview-screens"
@@ -204,6 +216,7 @@ class PlaybackChromeIdleAndroidTest {
             try {
                 activity?.let { host -> instrument.runOnMainSync { host.setContent {}; host.finish() } }
             } finally {
+                SyntheticSafProvider.playbackFile = null
                 previousSettings.restore()
                 runBlocking { PortableBackupRuntime.refreshConfirmedGlass(context) }
                 video.delete()

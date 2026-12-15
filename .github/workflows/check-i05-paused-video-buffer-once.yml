@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '946faa7a264d8d2d3fa38a9041ab238996d39e10' && github.event.head_commit.message == 'Use the original verified SDR fixture for pause continuity' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd88f5aabdb46de2069baed3b99497e0759487477' && github.event.head_commit.message == 'Match the verified SDR route for playback idle continuity' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
