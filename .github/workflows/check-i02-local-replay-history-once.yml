@@ -1,0 +1,38 @@
+name: One-time I02 local Replay history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check-i02-local-replay-history-once.yml']
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '294a5f96396df9f893c50d55f421d3a8e0863b6e' && github.event.head_commit.message == 'Read verified local and restored viewing history for Replay' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch only authenticated local Replay history after exact ordinary CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Batmancpu/Player
+          runs="repos/${repo}/actions/workflows/ci.yml/runs"
+          for attempt in $(seq 1 33); do
+            [[ "$(gh api "repos/${repo}/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+            status="$(gh api "${runs}?branch=main&event=push&head_sha=${GITHUB_SHA}&per_page=1"               --jq '.workflow_runs[0] | if . == null or .status != "completed" then "pending" else .conclusion end')"
+            if [[ "$status" == success ]]; then break; fi
+            [[ "$status" == pending ]]
+            sleep 30
+          done
+          [[ "$status" == success ]]
+          [[ "$(gh api "repos/${repo}/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
+          gh workflow run ci.yml --repo "$repo" --ref main \
+            -f publish_release=false -f run_device_tests=true \
+            -f 'instrumentation_test=com.mangoloads.player.ui.replay.LocalReplayHistoryAndroidTest#readsOwnedEncryptedHistoryAfterTheFixtureIsRemovedAndRejectsCorruption'

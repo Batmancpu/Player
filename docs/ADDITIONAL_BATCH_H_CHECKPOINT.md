@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Batch H signed release verified
+
+[Batch H v0.1.1071](ADDITIONAL_BATCH_H_CLOSEOUT.md) is live with the exact permanent certificate, source tag and matching public ARM64 APK digest. Batch H's accepted source had 213 Android 15 tests plus isolated offline playback. No physical phone result is inferred. Continue [Batch I](ADDITIONAL_BATCH_I_CHECKPOINT.md).
+
 ## 2026-12-15 — Exact H acceptance passed, production requested once
 
 On `2b938be1f7f20ad0e6eaf8b09807961ce167708a`, ordinary 49523406687, runner-only optimized 49524249146 and full Android/offline 49525914716 passed. All 213 Android tests, separate airplane-mode local playback and the R8 optimized first-run launch passed. The private unsigned 21,991,513-byte ARM64 candidate was verified for R8, ABI/alignment, stable manifest, privacy and licenses without signing or an APK upload. [Batch H closeout](ADDITIONAL_BATCH_H_CLOSEOUT.md) records the jobs and limitations. This docs-only production request removes the finished verifier; the public asset, exact tag, APK identity, digest and permanent signature still need readback.

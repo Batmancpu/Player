@@ -1,3 +1,7 @@
+## 2026-12-15 — Batch H published; Batch I begins
+
+[Batch H v0.1.1071](ADDITIONAL_BATCH_H_CLOSEOUT.md) is public with the permanent signer. The actual ARM64 release asset, package/version, exact release tag and checksum were verified against CI. [Batch I Replay checkpoint](ADDITIONAL_BATCH_I_CHECKPOINT.md) begins with the owner-approved reference review and a strictly local viewing-history projection.
+
 ## 2026-12-15 — Batch H exact acceptance; one production request
 
 [Batch H closeout](ADDITIONAL_BATCH_H_CLOSEOUT.md) records 213 Android tests, separate offline playback, optimized app launch, and the runner-only private unsigned ARM64 candidate on exact app source `2b938be1f7f20ad0e6eaf8b09807961ce167708a`. This docs-only commit requests the one authorized signed APK with the established signer; do not start Batch I work on main before public tag, actual single ARM64 asset, package/version, hash and certificate readback.
