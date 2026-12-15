@@ -493,6 +493,10 @@ class ResumeFrameDocumentsUiAndroidTest {
     @Test(timeout = 85_000)
     fun realReadOnlyPortraitRendersInHomeAndDetails() = assertReadOnlyHeroWithOptionalLogo(independentLogo = false)
 
+    @Test(timeout = 75_000)
+    fun realReadOnlyHomeAndDetailsChooseIndependentOwnedPortraits() =
+        assertReadOnlyHeroWithOptionalLogo(independentLogo = false, dedicatedPortraits = true)
+
     @Test(timeout = 85_000)
     fun realIndependentLocalLogoPairsWithExplicitTextlessPortrait() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = true)
@@ -572,6 +576,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         multipleEditions: Boolean = false, episodeEditionSubset: Boolean = false, ownedTrailerClip: Boolean = false,
         ownedTrailerHeroClip: Boolean = false, ownedTrailerHeroHome: Boolean = false,
         ownedTrailerHeroRunout: Boolean = false, ownedTrailerHeroSaver: Boolean = false,
+        dedicatedPortraits: Boolean = false,
     ) {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val app = instrument.targetContext
@@ -592,7 +597,10 @@ class ResumeFrameDocumentsUiAndroidTest {
         val alternateName = "Sunset Fixture 2024-thumbnail.png"
         val logoName = "Sunset Fixture 2024-clearlogo.png"
         val textlessName = "Sunset Fixture 2024-poster-textless.png"
+        val homeHeroName = "Sunset Fixture 2024-home-hero.png"
+        val detailsHeroName = "Sunset Fixture 2024-details-hero.png"
         val capturePrefix = when {
+            dedicatedPortraits -> "handset-artwork-roles"
             manualReset -> "e03-locked-title"
             manualPoster -> "e03-auto-poster"
             manualChoice -> "e03-manual-edition"
@@ -655,6 +663,25 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
             }
             val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            if (dedicatedPortraits) {
+                fun putHero(name: String, width: Int, height: Int, left: Int, right: Int) {
+                    putFixture(images, name, "image/png") { out ->
+                        val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        try {
+                            Canvas(image).apply {
+                                drawColor(right)
+                                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = left }
+                                drawRect(0f, 0f, width / 2f, height.toFloat(), paint)
+                                paint.color = Color.WHITE
+                                drawCircle(width / 2f, height * .23f, width * .10f, paint)
+                            }
+                            check(image.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        } finally { image.recycle() }
+                    }
+                }
+                putHero(homeHeroName, 780, 1280, Color.rgb(25, 178, 98), Color.rgb(133, 41, 184))
+                putHero(detailsHeroName, 920, 1320, Color.rgb(230, 40, 160), Color.rgb(42, 202, 135))
+            }
             if (posterAlternates) {
                 putFixture(images, landscapeName, "image/png") { out ->
                     val wide = Bitmap.createBitmap(720, 405, Bitmap.Config.ARGB_8888)
@@ -818,6 +845,17 @@ class ResumeFrameDocumentsUiAndroidTest {
                 val poster = candidates.single { it.uri == DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$imageName") }
                 assertEquals(720, poster.width)
                 assertEquals(1080, poster.height)
+                if (dedicatedPortraits) {
+                    val title = discovered.single()
+                    val home = art.findHeroPosterCandidates(title, false, PortraitHeroRole.HOME)
+                    val details = art.findHeroPosterCandidates(title, false, PortraitHeroRole.DETAILS)
+                    assertEquals(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$homeHeroName"),
+                        orderHeroPosters(home, null, false, role = PortraitHeroRole.HOME).first())
+                    assertEquals(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$detailsHeroName"),
+                        orderHeroPosters(details, null, false, role = PortraitHeroRole.DETAILS).first())
+                    assertEquals(listOf(DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$imageName")),
+                        art.findSidecarArtworkChoices(title, LocalArtworkRole.POSTER))
+                }
                 if (posterAlternates) {
                     assertEquals(listOf(landscapeName, unreadableName, imageName).map {
                         DocumentsContract.buildDocumentUriUsingTree(expectedTree, "$rootId/$it")
@@ -909,9 +947,11 @@ class ResumeFrameDocumentsUiAndroidTest {
                     assertOwnedHeroJourney(previewPlayed, homeOnly = true)
                 } else {
                     if (ownedTrailerHeroClip) tapVisibleOwnedHomeArtwork()
-                    else tap(assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo))
+                    else tap(assertHeroShowsOwnedPortrait("Title details", "$capturePrefix-home", requireLogo = independentLogo,
+                        alternateColors = dedicatedPortraits, recordExactFrame = dedicatedPortraits))
                     if (!ownedTrailerHeroClip) {
-                        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo)
+                        assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "$capturePrefix-details", requireLogo = independentLogo,
+                            dedicatedDetailColors = dedicatedPortraits, recordExactFrame = dedicatedPortraits)
                     }
                 }
                 if (manualReset) {
@@ -1993,6 +2033,7 @@ class ResumeFrameDocumentsUiAndroidTest {
     /** Sample both halves of the settled real hero, below status chrome and above the title. */
     private fun assertHeroShowsOwnedPortrait(
         label: String, capture: String, requireLogo: Boolean = false, alternateColors: Boolean = false,
+        dedicatedDetailColors: Boolean = false, recordExactFrame: Boolean = false,
     ): AccessibilityNodeInfo {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
@@ -2063,11 +2104,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                                 }
                                 observed += ", logo samples=$logoPixels"
                             }
-                            val correctColors = if (alternateColors) {
+                            val correctColors = if (dedicatedDetailColors) {
+                                Color.red(a) > Color.green(a) + 80 && Color.blue(a) > Color.green(a) + 65 &&
+                                    Color.green(b) > Color.red(b) + 70 && Color.blue(b) > Color.red(b) + 50
+                            } else if (alternateColors) {
                                 Color.green(a) > Color.red(a) + 65 &&
                                     Color.red(b) > Color.green(b) + 35 && Color.blue(b) > Color.green(b) + 65
                             } else Color.red(a) > Color.green(a) + 60 && Color.blue(b) > Color.red(b) + 45
                             if (joinsPage && (!requireLogo || logoPixels >= 10) && correctColors) {
+                                if (recordExactFrame) {
+                                    androidx.test.platform.io.PlatformTestStorageRegistry.getInstance()
+                                        .openOutputFile("$capture.png").use { output ->
+                                            check(frame.compress(Bitmap.CompressFormat.PNG, 100, output))
+                                        }
+                                }
                                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/$capture.png")
                                 Log.i("CinemaUiTest", "$label read-only portrait $observed")
                                 return node

@@ -1,4 +1,4 @@
-name: One-time batch I acceptance
+name: One-time handset artwork and public trailer proof
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4e97f07353d4892bb459027480d0c689f622ebfc' && github.event.head_commit.message == 'Publish the live video input before attaching the decoder' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '53940d0c1ad239b65573ae8267f9f827150a651a' && github.event.head_commit.message == 'Verify independent cinema artwork and the public trailer journey' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check ordinary then private unsigned then full Android on exact source
+      - name: Check ordinary then real SAF artwork before the explicit public trailer probe
         shell: bash
         run: |
           set -euo pipefail
@@ -40,7 +40,9 @@ jobs:
           await_exact_success push 30
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           require_head
-          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false
-          await_exact_success workflow_dispatch 45
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true \
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realReadOnlyHomeAndDetailsChooseIndependentOwnedPortraits'
+          await_exact_success workflow_dispatch 40
           require_head
-          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true \
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed'

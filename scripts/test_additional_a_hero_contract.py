@@ -8,12 +8,17 @@ class AdditionalAHeroContract(unittest.TestCase):
         cinema = (UI / "cinema/Cinema.kt").read_text()
         home = (UI / "cinema/CinemaPresentation.kt").read_text()
         hero = cinema.split("internal fun rememberHeroArtwork(", 1)[1].split("private fun CinemaArtwork(", 1)[0]
-        self.assertIn("findHeroPosterCandidates(title, preferTextless = hasSeparateLogo)", hero)
-        self.assertIn("orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster)", hero)
+        self.assertIn("findHeroPosterCandidates(title, preferTextless = hasSeparateLogo, heroRole = heroRole)", hero)
+        self.assertIn("orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole)", hero)
         self.assertNotIn("listing?.backdrop", hero)
-        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)", home)
+        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,", home)
         detail = cinema.split("private fun DetailHeader(", 1)[1].split("private fun SeasonSelector(", 1)[0]
-        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady)", detail)
+        self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,", detail)
+        self.assertIn("PortraitHeroRole.HOME, remoteBackdrop = listing?.backdrop", home)
+        self.assertIn("PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop", detail)
+        self.assertIn("HeroLandscapeArtwork(path)", hero)
+        self.assertIn("if (wideFallback) ContentScale.Fit else ContentScale.Crop", cinema)
+        self.assertIn("val wideEnough = decoded.width > decoded.height", cinema)
         for surface in (home, detail):
             self.assertIn("rememberTitleLogoCandidates(title, resolver, listing?.logo)", surface)
             self.assertIn("CinemaTitleMark(title.title, logoCandidates) { logoReady = it }", surface)

@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mangoloads.player.R
@@ -121,7 +124,11 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
         }
     }
     if (unavailable || !foreground) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val playbackEvidence = if (com.mangoloads.player.BuildConfig.DEBUG && view?.status == 1) Modifier.semantics {
+        testTagsAsResourceId = true
+        testTag = "online-trailer-playing"
+    } else Modifier
+    Column(modifier.then(playbackEvidence), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         key(trailer.youtubeId) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(height).background(Color.Black),
