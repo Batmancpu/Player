@@ -2334,7 +2334,7 @@ class ResumeFrameDocumentsUiAndroidTest {
     /** Read the actual composed pixels for exact-circle fixtures, not an animation mock. */
     private fun assertResumeShelfMovesWithoutStretching() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        data class Observation(val bounds: Rect, val fill: Int)
+        data class Observation(val bounds: Rect, val fill: Int, val markerWidth: Int, val markerHeight: Int)
         fun collect(node: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> = buildList {
             if (node.isVisibleToUser && node.viewIdResourceName == id) add(node)
             for (i in 0 until node.childCount) node.getChild(i)?.let { addAll(collect(it, id)) }
@@ -2344,40 +2344,56 @@ class ResumeFrameDocumentsUiAndroidTest {
                 check(frame.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        fun observe(record: String? = null): Observation? {
+        fun observe(record: String? = null, prior: Observation? = null): Observation? {
             val root = automation.rootInActiveWindow ?: return null
             val frame = automation.takeScreenshot() ?: return null
             try {
-                val card = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME).map { Rect().also(it::getBoundsInScreen) }
-                    .filter { it.width() >= frame.width * .46f && it.left >= 0 && it.right <= frame.width }
-                    .firstOrNull { it.top >= frame.height / 12 && it.top + it.width() * .40f < frame.height * .82f }
-                    ?: return null
-                val width = card.width()
-                val x = card.centerX()
-                val y = card.top + (width * .253f).toInt()
-                val radius = (width * .14f).toInt()
-                // Only the central calibration disc must be unobstructed. The screenshot can
-                // still sample it when the bottom edge of the thumbnail reaches the dock clearance.
-                if (x - radius < 0 || x + radius >= frame.width ||
-                    y - radius < 0 || y + radius >= frame.height) return null
-                val fill = frame.getPixel(x - radius, y)
-                if (maxOf(Color.red(fill), Color.green(fill), Color.blue(fill)) -
-                    minOf(Color.red(fill), Color.green(fill), Color.blue(fill)) < 65) return null
-                val white = Rect()
-                var found = false
-                for (py in (y - radius)..(y + radius)) for (px in (x - radius)..(x + radius)) {
-                    val c = frame.getPixel(px, py)
-                    if (minOf(Color.red(c), Color.green(c), Color.blue(c)) >= 225) {
-                        if (!found) { white.set(px, py, px + 1, py + 1); found = true }
-                        else white.union(px, py, px + 1, py + 1)
+                val cards = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME)
+                    .map { Rect().also(it::getBoundsInScreen) }
+                for (card in cards) {
+                    // Accessibility bounds at a viewport edge are clipped to visible pixels.
+                    // Use the first full thumbnail's measured size to locate the interior
+                    // marker, and compare actual rendered marker sizes independently.
+                    val width = prior?.bounds?.width() ?: card.width()
+                    if (width < frame.width * .46f || card.width() < width * .72f ||
+                        card.left < 0 || card.right > frame.width ||
+                        card.top < frame.height / 12 || card.top + width * .40f >= frame.height * .82f) continue
+                    val x = when {
+                        prior == null -> card.centerX()
+                        card.width() < width && card.left <= 2 -> card.right - width / 2
+                        card.width() < width && card.right >= frame.width - 2 -> card.left + width / 2
+                        else -> card.centerX()
                     }
+                    val y = card.top + (width * .253f).toInt()
+                    val radius = (width * .14f).toInt()
+                    if (x - radius < 0 || x + radius >= frame.width ||
+                        y - radius < 0 || y + radius >= frame.height) continue
+                    val fill = frame.getPixel(x - radius, y)
+                    val channels = listOf(Color.red(fill), Color.green(fill), Color.blue(fill))
+                    if (channels.max() - channels.min() < 65) continue
+                    val dominant = channels.indexOf(channels.max())
+                    if (dominant == prior?.fill) continue
+                    val white = Rect()
+                    var found = false
+                    for (py in (y - radius)..(y + radius)) for (px in (x - radius)..(x + radius)) {
+                        val color = frame.getPixel(px, py)
+                        if (minOf(Color.red(color), Color.green(color), Color.blue(color)) >= 225) {
+                            if (!found) { white.set(px, py, px + 1, py + 1); found = true }
+                            else white.union(px, py, px + 1, py + 1)
+                        }
+                    }
+                    if (!found || white.width() < width * .12f || white.height() < width * .12f) continue
+                    assertTrue("A synthetic circular marker must not stretch: $white, card=$card",
+                        kotlin.math.abs(white.width() - white.height()) <= 3 + white.width() * .10f)
+                    if (prior != null) {
+                        assertTrue("A different photo must hold the same painted marker scale: $white, prior=$prior",
+                            kotlin.math.abs(white.width() - prior.markerWidth) <= 3 &&
+                                kotlin.math.abs(white.height() - prior.markerHeight) <= 3)
+                    }
+                    if (record != null) write(frame, record)
+                    return Observation(card, dominant, white.width(), white.height())
                 }
-                if (!found || white.width() < width * .12f || white.height() < width * .12f) return null
-                assertTrue("A synthetic circular marker is never squeezed into an ellipse: $white, card=$card",
-                    kotlin.math.abs(white.width() - white.height()) <= 3 + white.width() * .10f)
-                if (record != null) write(frame, record)
-                val dominant = listOf(Color.red(fill), Color.green(fill), Color.blue(fill)).withIndex().maxBy { it.value }.index
-                return Observation(card, dominant)
+                return null
             } finally { frame.recycle() }
         }
         val startDeadline = SystemClock.uptimeMillis() + 13_000L
@@ -2429,20 +2445,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                     SystemClock.sleep(70)
                     val mid = checkNotNull(automation.takeScreenshot())
                     try { write(mid, "held-intermediate") } finally { mid.recycle() }
+                    checkNotNull(observe("held-geometry", prior = before)) {
+                        "The actual held swipe must expose a distinct round, equally scaled image."
+                    }
                 }
             }
         } finally { inject(MotionEvent.ACTION_UP, to) }
         val endDeadline = SystemClock.uptimeMillis() + 10_000L
         while (SystemClock.uptimeMillis() < endDeadline) {
-            val next = observe()
-            if (next != null && next.fill != before.fill && kotlin.math.abs(next.bounds.width() - before.bounds.width()) <= 3) {
-                observe("after")
-                return
-            }
+            if (observe("after", prior = before) != null) return
             SystemClock.sleep(150)
         }
         automation.takeScreenshot()?.let { frame -> try { write(frame, "failed") } finally { frame.recycle() } }
-        error("A horizontal drag did not expose a different, equally sized Continue Watching frame")
+        error("A horizontal drag did not expose a different Continue Watching frame with the same painted scale")
     }
 
     private fun assertRenderedBlueResumeFrame() {

@@ -1,4 +1,4 @@
-name: One-time native cinema and private integration acceptance
+name: One-time trailer cue and private integration acceptance
 on:
   push:
     branches: [main]
@@ -8,16 +8,16 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c1706a93583c28839d44833736ebdfb3800c1284' && github.event.head_commit.message == 'Verify clean cinema motion and diagnose official trailer startup' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c3c3f7ae189773674e8f25e2ae5040be745c9cd9' && github.event.head_commit.message == 'Play the official trailer after cueing and verify actual Resume artwork' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 83
+    timeout-minutes: 73
     permissions:
       actions: write
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Verify exact motion, then unsigned optimized APK and full Android
+      - name: Verify actual Resume artwork, then unsigned optimized APK and full Android
         shell: bash
         run: |
           set -euo pipefail
@@ -51,17 +51,13 @@ jobs:
             await_exact workflow_dispatch "$count" 30
             printf '%s: %s\n' "$test" "$status"
           }
-          run_one 'PreviewUiAndroidTest#detailsReturnToTheSameScrolledPosterAndShelfPosition'
-          navigation="$status"
           run_one 'ResumeFrameDocumentsUiAndroidTest#continueWatchingRetainsRoundArtworkDuringRealSwipe'
           artwork="$status"
-          # Separate the player transport from real-title rights. Neither probe can authorize publication.
           run_one 'PublicOnlineTrailerAndroidTest#youtubeDocumentationEmbedPlaysMuted'
-          control="$status"
+          demo="$status"
           run_one 'PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed'
-          online="$status"
-          printf 'Official documentation control: %s; real catalogue title: %s\n' "$control" "$online"
-          [[ "$navigation" == success && "$artwork" == success ]]
+          printf 'Documentation embed: %s; exact movie: %s\n' "$demo" "$status"
+          [[ "$artwork" == success ]]
           require_head
           [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
           gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false

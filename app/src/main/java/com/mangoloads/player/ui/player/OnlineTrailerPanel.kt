@@ -349,14 +349,25 @@ private class OfficialTrailerWebView(
           src="https://www.youtube.com/embed/$id?enablejsapi=1&amp;origin=$origin&amp;autoplay=0&amp;playsinline=1&amp;controls=1"></iframe>
         <script>
         let player, ready = false, visibleRequest = false, failed = false, started = false, errorCode = 0;
-        function requestPlay() {
-          if (ready && visibleRequest && !started && !failed) {
-            started = true; player.mute(); player.playVideo();
+        let initialCueTimer = 0;
+        function requestPlay(allowUncued = false) {
+          if (!ready || !visibleRequest || started || failed) return;
+          // onReady can precede the initial cue. Wait briefly for the actual
+          // cued state so the later cue cannot swallow an early play request.
+          if (!allowUncued && player.getPlayerState() === -1) {
+            if (!initialCueTimer) initialCueTimer = setTimeout(() => {
+              initialCueTimer = 0; requestPlay(true);
+            }, 1500);
+            return;
           }
+          clearTimeout(initialCueTimer);
+          initialCueTimer = 0;
+          started = true; player.mute(); player.playVideo();
         }
         function onYouTubeIframeAPIReady() {
           player = new YT.Player('trailer', {events: {
-            onReady: () => { ready = true; player.mute(); requestPlay(); },
+            onReady: (event) => { player = event.target; ready = true; player.mute(); requestPlay(); },
+            onStateChange: (event) => { if (event.data === 5) requestPlay(); },
             onError: (event) => { errorCode = Number(event.data) || 0; failed = true; },
             onAutoplayBlocked: () => { errorCode = -1; failed = true; }
           }});
@@ -364,6 +375,7 @@ private class OfficialTrailerWebView(
         window.brrInitialPlay = () => { visibleRequest = true; requestPlay(); };
         window.brrPause = () => {
           visibleRequest = false; started = false;
+          clearTimeout(initialCueTimer); initialCueTimer = 0;
           if (ready) { player.mute(); player.pauseVideo(); }
         };
         window.brrSound = (sound) => {
