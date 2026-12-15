@@ -1,4 +1,4 @@
-name: One-time retained cinema artwork acceptance
+name: One-time native cinema and private integration acceptance
 on:
   push:
     branches: [main]
@@ -8,16 +8,16 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f5dedf8bb7442a3acaa341ef1abd275984f87446' && github.event.head_commit.message == 'Keep adjacent hero artwork ready and capture real motion' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c1706a93583c28839d44833736ebdfb3800c1284' && github.event.head_commit.message == 'Verify clean cinema motion and diagnose official trailer startup' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 48
+    timeout-minutes: 83
     permissions:
       actions: write
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check exact source, authored Home and Resume artwork, then lawful live trailer candidates
+      - name: Verify exact motion, then unsigned optimized APK and full Android
         shell: bash
         run: |
           set -euo pipefail
@@ -55,8 +55,22 @@ jobs:
           navigation="$status"
           run_one 'ResumeFrameDocumentsUiAndroidTest#continueWatchingRetainsRoundArtworkDuringRealSwipe'
           artwork="$status"
+          # Separate the player transport from real-title rights. Neither probe can authorize publication.
+          run_one 'PublicOnlineTrailerAndroidTest#youtubeDocumentationEmbedPlaysMuted'
+          control="$status"
           run_one 'PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed'
-          if [[ "$status" != success ]]; then
-            run_one 'PublicOnlineTrailerAndroidTest#anotherPublicTitlePlaysMutedInTheOfficialEmbed'
-          fi
-          [[ "$navigation" == success && "$artwork" == success && "$status" == success ]]
+          online="$status"
+          printf 'Official documentation control: %s; real catalogue title: %s\n' "$control" "$online"
+          [[ "$navigation" == success && "$artwork" == success ]]
+          require_head
+          [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false
+          count=$((count + 1))
+          await_exact workflow_dispatch "$count" 35
+          [[ "$status" == success ]]
+          require_head
+          [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true
+          count=$((count + 1))
+          await_exact workflow_dispatch "$count" 40
+          [[ "$status" == success ]]

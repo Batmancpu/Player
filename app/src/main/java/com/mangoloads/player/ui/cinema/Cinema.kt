@@ -636,7 +636,10 @@ internal fun CinemaLibrary(
                     val animate = !reduceMotion && link?.connects(initialState, targetState) == true
                     val detailFallback = !reduceMotion && initialState.title != targetState.title
                     when {
-                        animate -> fadeIn(tween(260)) togetherWith fadeOut(tween(260))
+                        // Keep text and actions from both pages from ghosting through one another.
+                        // The registered, independently animated artwork stays in the shared overlay.
+                        animate -> fadeIn(tween(durationMillis = 150, delayMillis = 105)) togetherWith
+                            fadeOut(tween(durationMillis = 95))
                         detailFallback -> fadeIn(tween(160)) togetherWith fadeOut(tween(160))
                         else -> EnterTransition.None togetherWith ExitTransition.None
                     }

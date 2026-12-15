@@ -40,7 +40,13 @@ class PublicOnlineTrailerAndroidTest {
     fun anotherPublicTitlePlaysMutedInTheOfficialEmbed() =
         verifyOfficialPlayback("anotherPublicTitlePlaysMutedInTheOfficialEmbed", "tt29623480")
 
-    private fun verifyOfficialPlayback(method: String, publicImdbId: String) {
+    @Test(timeout = 80_000)
+    fun youtubeDocumentationEmbedPlaysMuted() =
+        verifyOfficialPlayback("youtubeDocumentationEmbedPlaysMuted", null)
+
+    // Null selects only Google's documented embeddable sample in this isolated opt-in test.
+    // It cannot supply an unrelated video in the production catalogue.
+    private fun verifyOfficialPlayback(method: String, publicImdbId: String?) {
         val target = "com.mangoloads.player.ui.library.PublicOnlineTrailerAndroidTest#$method"
         assumeTrue("Live provider probe requires an explicit focused CI launch",
             InstrumentationRegistry.getArguments().getString("class") == target)
@@ -83,14 +89,16 @@ class PublicOnlineTrailerAndroidTest {
         }
         try {
             val trailer = runBlocking {
-                withTimeout(10_000L) { KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(publicImdbId, false)) }
+                if (publicImdbId == null) KinoCheckTrailer("M7lc1UVf-VE")
+                else withTimeout(10_000L) { KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(publicImdbId, false)) }
             }
             assertNotNull("The approved standard endpoint returned an exact official English movie result", trailer)
             val credit = app.getString(com.mangoloads.player.R.string.player_trailer_youtube_credit)
             val unmute = app.getString(com.mangoloads.player.R.string.player_trailer_unmute)
             val mute = app.getString(com.mangoloads.player.R.string.player_trailer_mute)
             val candidates = checkNotNull(trailer).orderedIds.size
-            android.util.Log.i("CinemaUiTest", "Official trailer probe received $candidates catalogue candidates")
+            android.util.Log.i("CinemaUiTest", if (publicImdbId == null) "Trying the documented official embed control"
+                else "Official trailer probe received $candidates catalogue candidates")
             val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
             host = activity

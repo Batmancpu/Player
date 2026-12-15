@@ -92,6 +92,7 @@ internal fun canTryDifferentOfficialUpload(providerCode: Int?): Boolean =
     providerCode == 100 || providerCode == 101 || providerCode == 150
 
 private const val TrailerRecoveryDelayMs = 18_000L
+private const val TrailerStartupBudgetMs = 18_000L
 internal fun onlineTrailerBufferExpired(started: Boolean, status: Int, quietMs: Long): Boolean =
     started && status == 3 && quietMs >= 9_000L
 
@@ -171,9 +172,9 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     }
                     2, 0 -> lastMovingAt = now // A user may pause; do not override native controls.
                 }
-                if (!started && now - requestAt > 12_000L) {
+                if (!started && now - requestAt >= TrailerStartupBudgetMs) {
                     if (com.mangoloads.player.BuildConfig.DEBUG) {
-                        android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}")
+                        android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}, stage=${view.startupStage}")
                     }
                     unavailable = true
                 }
@@ -228,6 +229,8 @@ private class OfficialTrailerWebView(
 ) : WebView(context) {
     private val bounds = Rect()
     private var startedOrRequested = false
+    var startupStage = "wrapper-not-ready"
+        private set
     var rejection: Int? = null
         private set
     var released: Boolean = false
@@ -294,7 +297,13 @@ private class OfficialTrailerWebView(
         evaluateJavascript("window.brrStatus ? window.brrStatus() : -200", { value ->
             if (!released) {
                 val number = value.toIntOrNull() ?: return@evaluateJavascript
-                if (number != -200) {
+                // Report only generic startup phases for debug verification; no URLs or IDs.
+                startupStage = when (number) {
+                    -200 -> "wrapper-not-ready"
+                    -201 -> "awaiting-provider-ready"
+                    else -> if (number <= -999) "provider-declined" else "player-ready-state-${number / 10}"
+                }
+                if (number != -200 && number != -201) {
                     if (number <= -999) {
                         // Provider code only, never browsing data, URLs or movie identities.
                         val code = -1000 - number
@@ -362,7 +371,7 @@ private class OfficialTrailerWebView(
         };
         window.brrStatus = () => {
           if (failed) return -1000 - errorCode;
-          if (!ready) return -11;
+          if (!ready) return -201;
           let state = player.getPlayerState();
           if (state === 1 && !(player.getCurrentTime() > .03)) state = 3;
           const flag = player.isMuted() ? 1 : 2;

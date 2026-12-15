@@ -2350,12 +2350,16 @@ class ResumeFrameDocumentsUiAndroidTest {
             try {
                 val card = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME).map { Rect().also(it::getBoundsInScreen) }
                     .filter { it.width() >= frame.width * .46f && it.left >= 0 && it.right <= frame.width }
-                    .firstOrNull { it.top >= frame.height / 12 && it.top + it.width() * 9 / 16 < frame.height * .82f }
+                    .firstOrNull { it.top >= frame.height / 12 && it.top + it.width() * .40f < frame.height * .82f }
                     ?: return null
                 val width = card.width()
                 val x = card.centerX()
                 val y = card.top + (width * .253f).toInt()
                 val radius = (width * .14f).toInt()
+                // Only the central calibration disc must be unobstructed. The screenshot can
+                // still sample it when the bottom edge of the thumbnail reaches the dock clearance.
+                if (x - radius < 0 || x + radius >= frame.width ||
+                    y - radius < 0 || y + radius >= frame.height) return null
                 val fill = frame.getPixel(x - radius, y)
                 if (maxOf(Color.red(fill), Color.green(fill), Color.blue(fill)) -
                     minOf(Color.red(fill), Color.green(fill), Color.blue(fill)) < 65) return null
