@@ -12,6 +12,11 @@ import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.forSystemThermalBudget
 import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
+import com.mangoloads.player.ui.glass.GlassQualityBudget
+import com.mangoloads.player.ui.glass.latestGlassDeadlineAdjustment
+import com.mangoloads.player.ui.glass.rememberSustainedGlassBudget
+import com.mangoloads.player.ui.glass.windowForGlassBudget
+import com.mangoloads.player.ui.glass.withSustainedGlassBudget
 import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import androidx.compose.animation.slideInVertically
@@ -176,8 +181,15 @@ internal fun LocalPlayerScreen(
     val seekForwardValue = stringResource(R.string.player_seek_seconds_option, seekSteps.forwardSeconds)
     val saver = rememberSystemPowerSaver()
     val thermal = rememberSystemThermalBudget()
-    val appearance = remember(savedAppearance, saver, thermal) {
+    val windowBudget = rememberSustainedGlassBudget(
+        window = remember(context) { context.windowForGlassBudget() },
+        lifecycle = lifecycle,
+        requested = glassEnabled && isGlassSupported() && !savedAppearance.reduceBlur &&
+            !saver && !thermal.deferOptionalWork && savedAppearance.qualityBudget != GlassQualityBudget.LIGHT,
+    )
+    val appearance = remember(savedAppearance, saver, thermal, windowBudget) {
         savedAppearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
+            .withSustainedGlassBudget(windowBudget)
     }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
@@ -1671,6 +1683,7 @@ internal fun LocalPlayerScreen(
                                                 copyDiagnosticReport(context, scanDiagnostics.report(
                                                     BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,
                                                     snapshot.copy(liveOptical = optics), device, cache.await(),
+                                                    glassDeadline = latestGlassDeadlineAdjustment,
                                                 ))
                                             }
                                         },

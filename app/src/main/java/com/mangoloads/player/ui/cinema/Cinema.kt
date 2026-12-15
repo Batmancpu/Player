@@ -23,6 +23,11 @@ import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.forSystemThermalBudget
 import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
+import com.mangoloads.player.ui.glass.GlassQualityBudget
+import com.mangoloads.player.ui.glass.latestGlassDeadlineAdjustment
+import com.mangoloads.player.ui.glass.rememberSustainedGlassBudget
+import com.mangoloads.player.ui.glass.windowForGlassBudget
+import com.mangoloads.player.ui.glass.withSustainedGlassBudget
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
@@ -353,6 +358,7 @@ internal fun Cinema(
                 val cache = withTimeoutOrNull(900L) { captureGeneratedCacheDiagnostic(context, folder.tree) }
                 copyDiagnosticReport(context, model.session.scanDiagnostics.report(
                     BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device, cache = cache, libraryWork = work,
+                    glassDeadline = latestGlassDeadlineAdjustment,
                 ))
             }
         },
@@ -524,8 +530,15 @@ internal fun CinemaLibrary(
     val saver = rememberSystemPowerSaver()
     val thermal = rememberSystemThermalBudget()
     val allowOptionalVisualWork = !saver && !thermal.deferOptionalWork
-    val effectiveAppearance = remember(appearance, saver, thermal) {
+    val windowBudget = rememberSustainedGlassBudget(
+        window = remember(context) { context.windowForGlassBudget() },
+        lifecycle = LocalLifecycleOwner.current.lifecycle,
+        requested = glass && isGlassSupported() && !appearance.reduceBlur && allowOptionalVisualWork &&
+            appearance.qualityBudget != GlassQualityBudget.LIGHT,
+    )
+    val effectiveAppearance = remember(appearance, saver, thermal, windowBudget) {
         appearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
+            .withSustainedGlassBudget(windowBudget)
     }
     val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur
     val homeScroll = rememberLazyListState()

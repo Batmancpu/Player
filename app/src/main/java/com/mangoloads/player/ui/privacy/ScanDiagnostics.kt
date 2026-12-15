@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.privacy
 
+import com.mangoloads.player.ui.glass.GlassDeadlineDiagnostic
+
 internal enum class ScanMode { MANUAL_OR_INITIAL, BACKGROUND }
 internal enum class ScanOutcome { COMPLETED, FAILED, CANCELLED }
 internal enum class LibraryWork { LOADING_INDEX, FOREGROUND_SCAN, SILENT_REFRESH, UPDATING_INDEX, IDLE }
@@ -29,6 +31,7 @@ internal class ScanDiagnostics {
         device: DeviceRuntimeDiagnostic? = null,
         cache: GeneratedCacheDiagnostic? = null,
         libraryWork: LibraryWork? = null,
+        glassDeadline: GlassDeadlineDiagnostic? = null,
     ): String = buildString {
         appendLine("brrPlayer diagnostic report v${if (device == null && cache == null) 1 else 2}")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
@@ -46,6 +49,10 @@ internal class ScanDiagnostics {
         device?.appendTo(this)
         if (cache != null) cache.appendTo(this)
         else if (device != null) appendLine("Observed selected-library generated cache: unavailable")
+        glassDeadline?.let {
+            val reason = if (it.recovered) "sustained recovered Android UI deadlines" else "sustained missed Android UI deadlines"
+            appendLine("Last adaptive optical cap this session: ${it.cap.name}; $reason")
+        }
         playback?.appendTo(this)
     }
 
