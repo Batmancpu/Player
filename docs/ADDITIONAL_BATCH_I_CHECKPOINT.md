@@ -1,5 +1,11 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Exact Android pause and playing continuity accepted; full gate started
+
+Exact `3de474f726e56cee5b59b165de4977153fc75dee` passed ordinary 49554092055 and [focused Android 49555121858](https://github.com/Batmancpu/Player/actions/runs/49555121858), job 152580122440, with one actual Android 15 test. The provider-backed owned slate passed all three central SurfaceView pixel checks before pause, with controls visible and hidden during pause, and again whilst playing with chrome hidden. The test also required the same live surface, near-5s pause and near-3s playing timeouts, real-touch chrome recovery, actual zero submitted chrome patches after hiding, and advancement of the same movie. Previous black samples before pause on the alternate fixture path do not establish a pause-only defect; this pass is Android emulator evidence, not a handset/GPU or audio test. Evidence artifact 16887730901, GitHub SHA-256 `9d75beaeedd9ea0c5d2176879e3a746d85e3aed20b80643f1b95a5385e8bfdcd`. No APK signed or published here.
+
+The only next acceptance step is exact ordinary verification, then the existing optimized unsigned build without APK upload or signing, then full Android regression plus isolated offline and optimized launch checks. The one-time guard replaces the spent focused trigger; it neither signs nor publishes.
+
 ## 2026-12-15 — Match the proven Android SDR test route
 
 [Focused Android 49551463229](https://github.com/Batmancpu/Player/actions/runs/49551463229), job 152567201069, again sampled black before pausing, now using the original fixture. This isolates neither a pause nor a decode defect. Match the H06 proof's provider-backed URI, normal host, 2-second initial load and live appearance. Require actual renderer frame readiness and three central slate samples from its SurfaceView at each phase to avoid sampling a single inset or bar. Keep same-surface pause/resume, both idle windows, real touch and zero hidden glass submissions. No production change. Failure artifact 16883484730 SHA-256 `eb2f117a055012c1ae5af11e4958e75099caaa276d9fe1f3ccb660112f7fd826`.
