@@ -2355,12 +2355,12 @@ class ResumeFrameDocumentsUiAndroidTest {
                     val width = card.width()
                     if (width < frame.width * .46f ||
                         card.left < 0 || card.right > frame.width ||
-                        card.top < frame.height / 12 || card.top + width * .40f >= frame.height * .82f) continue
+                        card.top < frame.height / 12) continue
                     val x = card.centerX()
                     val y = card.top + (width * .253f).toInt()
                     val radius = (width * .14f).toInt()
                     if (x - radius < 0 || x + radius >= frame.width ||
-                        y - radius < 0 || y + radius >= frame.height) continue
+                        y - radius < 0 || y + radius >= frame.height * .87f) continue
                     val fill = frame.getPixel(x - radius, y)
                     val channels = listOf(Color.red(fill), Color.green(fill), Color.blue(fill))
                     if (channels.max() - channels.min() < 65) continue
@@ -2420,19 +2420,19 @@ class ResumeFrameDocumentsUiAndroidTest {
         }
         val startDeadline = SystemClock.uptimeMillis() + 13_000L
         var first: Observation? = null
-        var scrolled = false
+        var nudges = 0
         while (first == null && SystemClock.uptimeMillis() < startDeadline) {
             first = observe("before")
-            if (first == null && !scrolled) {
+            if (first == null && nudges < 2) {
                 val root = automation.rootInActiveWindow
                 val home = root?.let { collect(it, "cinema-catalogue-HOME").firstOrNull() }
                 val display = root?.let { Rect().also(it::getBoundsInScreen) }
                 if (home != null && display != null && !display.isEmpty) {
                     val x = display.left + display.width() / 4
-                    val start = display.top + display.height() * 3 / 5
-                    val end = start - display.height() / 4
+                    val start = display.top + display.height() * (if (nudges == 0) 3 else 4) / 5
+                    val end = start - display.height() / (if (nudges == 0) 4 else 8)
                     shellOutput("input swipe $x $start $x $end 430")
-                    scrolled = true
+                    nudges++
                     SystemClock.sleep(750)
                 }
             }
