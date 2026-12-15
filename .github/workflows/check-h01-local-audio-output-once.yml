@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '6657f42691d10eb7f3968777f90520c801f30b82' && github.event.head_commit.message == 'Use the installed instrumentation runner for audio output verification' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'bd6b9b9186267ca3b11f581bd8e05fdeb73c36ed' && github.event.head_commit.message == 'Exercise real audio focus from the foreground playback fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

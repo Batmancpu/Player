@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Exercise real foreground audio focus
+
+[Focused Android 49428124270](https://github.com/Batmancpu/Player/actions/runs/49428124270), job 152146265400, compiled and ran the test on API 35. The sink was initialized but the playhead did not reach 350 ms without an Activity; the channel/rate/encoding assertions were therefore not reached. On Android 15, an app targeting API 35+ must be the top app or run a foreground service to request audio focus ([Android audio focus documentation](https://developer.android.com/media/optimize/audio-focus)). The focused launcher and activity-less fixture make focus denial a plausible explanation, not a confirmed player defect. Wait for a real foreground PreviewTestActivity before playing and report state, suppression and progress if it cannot play. Keep all output, advance and release checks. No production focus, routing, permission, or decoder changes. Exact retest pending.
+
 ## 2026-12-15 — Focused test runner repair
 
 Ordinary source CI [49424770618](https://github.com/Batmancpu/Player/actions/runs/49424770618) and [49425677219](https://github.com/Batmancpu/Player/actions/runs/49425677219) passed. Focused Android [49426448618](https://github.com/Batmancpu/Player/actions/runs/49426448618), job 152140384597, stopped before emulator startup because the test imported unavailable `androidx.test.ext.junit.runners.AndroidJUnit4`. Use the project's configured `androidx.test.runner.AndroidJUnitRunner` with the ordinary JUnit4 `@Test`, as the existing native suites do. No new dependency, production change or assertion removal. A new one-shot verifies only this exact repaired test, no signing or publication.
