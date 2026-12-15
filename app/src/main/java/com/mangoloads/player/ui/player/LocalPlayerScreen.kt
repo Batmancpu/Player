@@ -1663,24 +1663,6 @@ internal fun LocalPlayerScreen(
                                     )
                                 }
                                 PlayerMenuPage.VIDEO -> {
-                                    Text(videoDiagnostic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
-                                    for (mode in PlaybackFraming.entries) {
-                                        val label = stringResource(mode.labelRes())
-                                        val chosen = framing == mode
-                                        DropdownMenuItem(
-                                            text = { Text(if (chosen) "✓  $label" else label) },
-                                            modifier = Modifier.semantics { selected = chosen },
-                                            onClick = {
-                                                userChoseFraming = true
-                                                framing = mode
-                                                mattePreview = null
-                                                matteRequested = false
-                                                menu = null
-                                                chromeInteractionEpoch++
-                                            },
-                                        )
-                                    }
                                     if (matteEligible) {
                                         val previewing = mattePreview != null
                                         val label = when {
@@ -1703,6 +1685,22 @@ internal fun LocalPlayerScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
+                                    for (mode in PlaybackFraming.entries) {
+                                        val label = stringResource(mode.labelRes())
+                                        val chosen = framing == mode
+                                        DropdownMenuItem(
+                                            text = { Text(if (chosen) "✓  $label" else label) },
+                                            modifier = Modifier.semantics { selected = chosen },
+                                            onClick = {
+                                                userChoseFraming = true
+                                                framing = mode
+                                                mattePreview = null
+                                                matteRequested = false
+                                                menu = null
+                                                chromeInteractionEpoch++
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.player_framing_defaults)) },
                                         onClick = { menu = PlayerMenuPage.FRAMING_DEFAULTS },
@@ -1715,6 +1713,8 @@ internal fun LocalPlayerScreen(
                                         Text(stringResource(if (isFullScreen) R.string.player_exit_fullscreen else R.string.player_enter_fullscreen))
                                     }, onClick = { menu = null; onToggleFullScreen(); chromeInteractionEpoch++ })
                                     if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { menu = null; onRotate() })
+                                    Text(videoDiagnostic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
                                 }
                                 PlayerMenuPage.DECODER_RECOVERY -> {
                                     val choice = sessionDecoderRecovery ?: storedDecoderRecovery

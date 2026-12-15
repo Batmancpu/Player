@@ -402,7 +402,27 @@ class ResumeFrameDocumentsUiAndroidTest {
             instrument.runOnMainSync { beforePosition[0] = before.currentPosition }
             assertTrue("Owned player must be paused away from the start", beforePosition[0] in 1_100L..1_300L)
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-original.png")
-            activate(preview)
+            try {
+                activate(preview)
+            } catch (failure: IllegalStateException) {
+                val labels = ArrayList<String>()
+                fun visit(node: AccessibilityNodeInfo) {
+                    if (labels.size >= 30) return
+                    if (node.isVisibleToUser) {
+                        (node.text ?: node.contentDescription)?.toString()?.let { labels.add(it.take(90)) }
+                    }
+                    for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+                }
+                auto.rootInActiveWindow?.let(::visit)
+                var native = "unknown"
+                instrument.runOnMainSync {
+                    val format = (before as? ExoPlayer)?.videoFormat
+                    native = "mime=${format?.sampleMimeType}, rotation=${format?.rotationDegrees}, " +
+                        "transfer=${format?.colorInfo?.colorTransfer}, state=${before.playbackState}, " +
+                        "ready=${before.playWhenReady}, orientation=${host.resources.configuration.orientation}"
+                }
+                throw AssertionError("Owned preview row unreachable: $native; visible=$labels", failure)
+            }
             val cropDeadline = SystemClock.uptimeMillis() + 14_000L
             while (find(restore) == null && SystemClock.uptimeMillis() < cropDeadline) SystemClock.sleep(100L)
             assertNotNull("Detected crop must expose explicit restore", find(restore))

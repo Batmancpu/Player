@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Keep the real landscape preview reachable
+
+[Focused Android 49492384521](https://github.com/Batmancpu/Player/actions/runs/49492384521), job 152362359750, created the owned MediaCodec clip, selected the real read-only folder, detected its expected matte and opened the actual player. The test stopped because the preview label could not be reached in the compact landscape Video menu. Diagnostic artifact 16856209689 runner SHA-256 `5bfe7d015228f56309a0985a0d1a610f48c5a3bbcef85a3d39ff77e94c10700a`; ZIP available but screenshots not yet visually inspected. The current scrollable panel placed a multiline decoder diagnostic and three framing choices above the new action; move the action above them, retaining the original fallback and all constraints. Add failure output for the owned fixture's visible controls and native video state to distinguish eligibility or layout if it recurs. Do not treat this test as preview acceptance yet.
+
 ## 2026-12-15 — Run the real paused matte preview on Android
 
 Exact `9f2b174997b9ba735b0df4fff9b1c2c17df82a0b` [ordinary CI 49491033815](https://github.com/Batmancpu/Player/actions/runs/49491033815), verify job 152357904792, passed JVM geometry tests and Android build. The private viewport constructor no longer exposes a generated unrestricted copy after the Kotlin compiler flagged that invariant. Identity equality is enough because each paused analysis publishes one immutable viewport, and original framing uses one shared instance.

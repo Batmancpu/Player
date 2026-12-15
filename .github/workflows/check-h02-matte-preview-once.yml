@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '9f2b174997b9ba735b0df4fff9b1c2c17df82a0b' && github.event.head_commit.message == 'Verify safe black-bar preview through real Android DocumentsUI' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'fb1d8778a344502585e94c38b4623f42525acb9b' && github.event.head_commit.message == 'Keep the black-bar preview reachable in compact landscape controls' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
