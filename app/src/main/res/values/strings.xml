@@ -344,5 +344,13 @@
     <string name="player_autoplay_verified_next">Autoplay next episode</string>
     <string name="player_cancel_episode_countdown">Cancel</string>
     <string name="player_next_episode_in_seconds">Next episode in %1$d</string>
+    <string name="player_trailer_mute">Mute trailer</string>
+    <string name="player_trailer_unmute">Unmute trailer</string>
+    <string name="player_trailer_youtube_credit">Trailer on YouTube · KinoCheck</string>
+    <string name="player_trailer_settings_title">Trailers</string>
+    <string name="player_trailer_settings_toggle">Autoplay online trailers</string>
+    <string name="player_trailer_settings_privacy">Online trailers start muted. KinoCheck receives the public IMDb ID and your connection information; the YouTube player may collect playback and device data. Local files, names and watch history stay on your device.</string>
+    <string name="player_trailer_google_privacy">Google privacy policy</string>
+    <string name="player_trailer_kinocheck_privacy">KinoCheck privacy policy</string>
 </resources>
 

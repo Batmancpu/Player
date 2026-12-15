@@ -37,6 +37,8 @@ import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.ui.player.OwnedTrailerHero
+import com.mangoloads.player.ui.player.OnlineTrailerPanel
+import com.mangoloads.player.ui.player.rememberOnlineTrailer
 import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -234,6 +236,7 @@ internal fun FeaturedPager(
     selectedLocalCopies: Map<String, DiscoveredLocalMedia> = emptyMap(),
     rawPositions: Map<String, PlaybackResumePoint> = emptyMap(),
     allowAmbientTrailer: Boolean = false,
+    allowOnlinePreviews: Boolean = false,
     indexedMedia: List<DiscoveredLocalMedia> = emptyList(),
 ) {
     if (titles.isEmpty()) return
@@ -274,6 +277,8 @@ internal fun FeaturedPager(
                     } catch (_: Exception) { null }
                 }
             }
+            val onlineTrailer = rememberOnlineTrailer(listing?.id, title.isSeries,
+                allowOnlinePreviews && ambient && heroTrailer == null)
             fun openDetails() {
                 opening = true
                 onOpen(title)
@@ -287,6 +292,10 @@ internal fun FeaturedPager(
                     if (ambient) heroTrailer?.let {
                         OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
                     }
+                }
+                onlineTrailer?.takeIf { ambient && heroTrailer == null }?.let {
+                    OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = 72.dp)
+                        .widthIn(max = 344.dp).fillMaxWidth().padding(horizontal = 14.dp))
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 22.dp, vertical = 35.dp)

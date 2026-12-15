@@ -56,6 +56,13 @@ internal class PlayerUiSettingsStore(context: Context) {
                 ?: throw IOException("Unsupported current interface setting"),
         )
 
+    // An explicit online privacy choice, not a portable appearance preference.
+    fun onlineTrailerPreviewsEnabled(): Boolean = preferences.all["online_trailer_previews_v1"] == true
+
+    fun saveOnlineTrailerPreviews(enabled: Boolean) {
+        preferences.edit().putBoolean("online_trailer_previews_v1", enabled).apply()
+    }
+
     fun appearance(): PlayerAppearance = preferences.getString("appearance_v1", null)
         ?.let(PlayerAppearance::decode) ?: PlayerAppearance()
 

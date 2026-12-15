@@ -1,0 +1,285 @@
+package com.mangoloads.player.ui.player
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.mangoloads.player.R
+import com.mangoloads.player.ui.cinema.cinemaGlass
+import com.mangoloads.player.ui.glass.LocalAppBackdrop
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.icons.PlayerGlyph
+import com.mangoloads.player.ui.icons.PlayerGlyphIcon
+import com.mangoloads.player.ui.library.KinoCheckTrailer
+import com.mangoloads.player.ui.library.KinoCheckTrailerCatalogue
+import com.mangoloads.player.ui.library.OnlineTrailerTitle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+
+// YouTube requires displayed geometry in physical pixels, not Compose dp.
+internal fun youtubePreviewCanAutoplay(width: Int, height: Int, visibleWidth: Int, visibleHeight: Int): Boolean {
+    if (width < 200 || height < 200 || visibleWidth !in 1..width || visibleHeight !in 1..height) return false
+    return visibleWidth.toLong() * visibleHeight * 2L > width.toLong() * height
+}
+
+@Composable
+internal fun rememberOnlineTrailer(imdbId: String?, series: Boolean, eligible: Boolean): KinoCheckTrailer? {
+    var trailer by remember(imdbId, series, eligible) { mutableStateOf<KinoCheckTrailer?>(null) }
+    LaunchedEffect(imdbId, series, eligible) {
+        if (!eligible || imdbId == null) return@LaunchedEffect
+        delay(800L)
+        trailer = KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(imdbId, series))
+    }
+    return trailer
+}
+
+@Composable
+internal fun TrailerSoundControl(muted: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val backdrop = LocalAppBackdrop.current
+    val label = stringResource(if (muted) R.string.player_trailer_unmute else R.string.player_trailer_mute)
+    IconButton(onClick, modifier.size(48.dp).glassJelly()
+        .cinemaGlass(backdrop, LocalLiquidGlassEnabled.current, CircleShape)) {
+        PlayerGlyphIcon(if (muted) PlayerGlyph.TRAILER_MUTED else PlayerGlyph.TRAILER_SOUND,
+            label, tint = Color.White, size = 21.dp)
+    }
+}
+
+/** The player gets its own unobscured area. Poster effects never sample or cover YouTube. */
+@Composable
+internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = Modifier) {
+    if (!Regex("[A-Za-z0-9_-]{11}").matches(trailer.youtubeId)) return
+    val height = with(LocalDensity.current) { maxOf(164.dp, 200.toDp()) }
+    val foreground = rememberTrailerHeroForeground()
+    var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
+    var unavailable by remember(trailer) { mutableStateOf(false) }
+    var muted by remember(trailer) { mutableStateOf(true) }
+    val view = hosted
+    LaunchedEffect(view, foreground) {
+        if (view == null) return@LaunchedEffect
+        var requestAt = 0L
+        var started = false
+        var lastMovingAt = 0L
+        if (!foreground) { view.pauseAndMute(); return@LaunchedEffect }
+        while (isActive && !unavailable && !view.released) {
+            val now = SystemClock.elapsedRealtime()
+            if (!view.eligible()) {
+                if (requestAt != 0L) {
+                    view.pauseAndMute()
+                    muted = true
+                    requestAt = 0L
+                    started = false
+                }
+            } else {
+                if (requestAt == 0L) {
+                    requestAt = now
+                    lastMovingAt = now
+                }
+                when (view.status) {
+                    -5 -> unavailable = true // Explicit provider error or blocked autoplay.
+                    1 -> {
+                        started = true
+                        lastMovingAt = now
+                    }
+                    2, 0 -> lastMovingAt = now // A user may pause; do not override native controls.
+                }
+                if ((!started && now - requestAt > 12_000L) ||
+                    (started && view.status == 3 && now - lastMovingAt > 9_000L)) unavailable = true
+                if (!unavailable) view.step { muted = it }
+            }
+            delay(350L)
+        }
+    }
+    if (unavailable || !foreground) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        key(trailer.youtubeId) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(height).background(Color.Black),
+                factory = { context ->
+                    OfficialTrailerWebView(context) { unavailable = true }.apply {
+                        hosted = this
+                        prepare(trailer.youtubeId)
+                    }
+                },
+                onRelease = { released ->
+                    released.release()
+                    if (hosted === released) hosted = null
+                },
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.player_trailer_youtube_credit), color = Color.White,
+                style = MaterialTheme.typography.labelMedium)
+            if (view != null && view.status in 0..3) TrailerSoundControl(muted, {
+                view?.changeMuted(!muted)
+                muted = !muted
+            })
+        }
+    }
+}
+
+@Suppress("SetJavaScriptEnabled")
+private class OfficialTrailerWebView(context: android.content.Context, val failed: () -> Unit) : WebView(context) {
+    private val bounds = Rect()
+    private var startedOrRequested = false
+    var released: Boolean = false
+        private set
+    var status: Int by mutableStateOf(-1)
+        private set
+
+    init {
+        settings.javaScriptEnabled = true // Bundled wrapper and the official IFrame, no native bridge.
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        settings.javaScriptCanOpenWindowsAutomatically = false
+        settings.setSupportMultipleWindows(false)
+        isVerticalScrollBarEnabled = false
+        isHorizontalScrollBarEnabled = false
+        setBackgroundColor(android.graphics.Color.BLACK)
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                val safeLink = request.url.scheme == "https" &&
+                    request.url.host in setOf("www.youtube.com", "m.youtube.com", "youtu.be")
+                if (request.hasGesture() && safeLink) {
+                    pauseAndMute()
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (_: ActivityNotFoundException) {
+                        // Stay in the app; the official inline player remains available.
+                    }
+                }
+                return true // Never replace the bundled top-level HTML.
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                failed()
+                return true // AndroidView removes and destroys this exact failed view.
+            }
+        }
+    }
+
+    fun prepare(id: String) {
+        check(Regex("[A-Za-z0-9_-]{11}").matches(id))
+        val origin = "https://${context.packageName}"
+        // App ID origin supplies the documented Referer for an APK distributed outside Play.
+        loadDataWithBaseURL("$origin/", html(origin, id), "text/html", "UTF-8", null)
+    }
+
+    fun eligible(): Boolean = !released && isAttachedToWindow && isShown && windowVisibility == View.VISIBLE &&
+        hasWindowFocus() && getGlobalVisibleRect(bounds) &&
+        youtubePreviewCanAutoplay(width, height, bounds.width(), bounds.height())
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus && startedOrRequested) pauseAndMute()
+    }
+
+    fun step(onMuted: (Boolean) -> Unit) {
+        if (!eligible()) return
+        if (!startedOrRequested) {
+            startedOrRequested = true
+            evaluateJavascript("window.brrInitialPlay && window.brrInitialPlay()", null)
+        }
+        evaluateJavascript("window.brrStatus ? window.brrStatus() : -200", { value ->
+            if (!released) {
+                val number = value.toIntOrNull() ?: return@evaluateJavascript
+                if (number != -200) {
+                    // Encode mute separately from signed IFrame state in a small integer.
+                    status = number / 10
+                    onMuted(number % 10 != 2 && number % 10 != -2)
+                }
+            }
+        })
+    }
+
+    fun changeMuted(muted: Boolean) {
+        if (eligible()) evaluateJavascript("window.brrSound && window.brrSound(${if (muted) 0 else 1})", null)
+    }
+
+    fun pauseAndMute() {
+        if (released) return
+        startedOrRequested = false
+        evaluateJavascript("window.brrPause && window.brrPause()", null)
+    }
+
+    fun release() {
+        if (released) return
+        released = true
+        // Destroy removes the renderer/media when state changes; no background audio route.
+        destroy()
+    }
+
+    private fun html(origin: String, id: String) = """
+        <!doctype html><html><head>
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;background:#000}</style>
+        </head><body>
+        <iframe id="trailer" title="YouTube trailer" allow="autoplay; encrypted-media; fullscreen"
+          src="https://www.youtube.com/embed/$id?enablejsapi=1&amp;origin=$origin&amp;autoplay=0&amp;playsinline=1&amp;controls=1"></iframe>
+        <script>
+        let player, ready = false, visibleRequest = false, failed = false, started = false;
+        function requestPlay() {
+          if (ready && visibleRequest && !started && !failed) {
+            started = true; player.mute(); player.playVideo();
+          }
+        }
+        function onYouTubeIframeAPIReady() {
+          player = new YT.Player('trailer', {events: {
+            onReady: () => { ready = true; player.mute(); requestPlay(); },
+            onError: () => { failed = true; },
+            onAutoplayBlocked: () => { failed = true; }
+          }});
+        }
+        window.brrInitialPlay = () => { visibleRequest = true; requestPlay(); };
+        window.brrPause = () => {
+          visibleRequest = false; started = false;
+          if (ready) { player.mute(); player.pauseVideo(); }
+        };
+        window.brrSound = (sound) => {
+          if (ready && visibleRequest) { if (sound) player.unMute(); else player.mute(); }
+        };
+        window.brrStatus = () => {
+          if (failed) return -51;
+          if (!ready) return -11;
+          let state = player.getPlayerState();
+          if (state === 1 && !(player.getCurrentTime() > .03)) state = 3;
+          const flag = player.isMuted() ? 1 : 2;
+          return state < 0 ? state * 10 - flag : state * 10 + flag;
+        };
+        </script><script src="https://www.youtube.com/iframe_api"></script></body></html>
+    """.trimIndent()
+}

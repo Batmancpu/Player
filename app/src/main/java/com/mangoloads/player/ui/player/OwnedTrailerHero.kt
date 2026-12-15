@@ -5,7 +5,10 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -76,7 +80,6 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         val selector = DefaultTrackSelector(context)
         selector.setParameters(selector.buildUponParameters()
             .setExceedVideoConstraintsIfNecessary(false)
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .setMaxVideoSize(1280, 1280)
             .setMaxVideoFrameRate(30)
@@ -85,6 +88,8 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
             volume = 0f
         }
     }
+    var muted by remember(player) { mutableStateOf(true) }
+    var hasAudio by remember(player) { mutableStateOf(false) }
     var rendered by remember(player) { mutableStateOf(false) }
     var size by remember(player) { mutableStateOf(VideoSize.UNKNOWN) }
     var failed by remember(player) { mutableStateOf(false) }
@@ -95,6 +100,9 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
             override fun onRenderedFirstFrame() { rendered = true }
             override fun onVideoSizeChanged(videoSize: VideoSize) { size = videoSize }
             override fun onPlayerError(error: PlaybackException) { failed = true }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            }
         }
         player.addListener(listener)
         player.setMediaSource(ownedTrailerMediaSource(context, uri))
@@ -145,16 +153,23 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
     } else Modifier
     val measuredRatio = if (size.height > 0) (size.width * size.pixelWidthHeightRatio) / size.height else 0f
     val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
-    BoxWithConstraints(modifier.then(visibleTag)
-        .graphicsLayer { alpha = revealAlpha }
-        .ownedTrailerRunout(allowLiveRunout && rendered && !failed, ratio)
-    ) {
-        val width = minOf(maxWidth, maxHeight * ratio)
-        key(player) {
-            AndroidView(
-                modifier = Modifier.align(Alignment.TopCenter).size(width, width / ratio),
-                factory = { TextureView(it).apply { isOpaque = false; player.setVideoTextureView(this) } },
-            )
+    Box(modifier.then(visibleTag)) {
+        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = revealAlpha }
+            .ownedTrailerRunout(allowLiveRunout && rendered && !failed, ratio)) {
+            val width = minOf(maxWidth, maxHeight * ratio)
+            key(player) {
+                AndroidView(
+                    modifier = Modifier.align(Alignment.TopCenter).size(width, width / ratio),
+                    factory = { TextureView(it).apply { isOpaque = false; player.setVideoTextureView(this) } },
+                )
+            }
+        }
+        if (playingMiddle && !failed && hasAudio) {
+            TrailerSoundControl(muted, {
+                muted = !muted
+                player.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, !muted)
+                player.volume = if (muted) 0f else 1f
+            }, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
         }
     }
 }
