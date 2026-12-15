@@ -669,7 +669,11 @@ internal fun CinemaLibrary(
                         if (matches) Modifier.sharedBounds(
                             rememberSharedContentState(checkNotNull(link)),
                             animatedVisibilityScope = visibility,
-                        ) else Modifier
+                            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                            boundsTransform = androidx.compose.animation.BoundsTransform { _, _ ->
+                                androidx.compose.animation.core.spring(dampingRatio = .88f, stiffness = 340f)
+                            },
+                        ).clipToBounds() else Modifier
                     }
                     CompositionLocalProvider(
                         LocalPosterBounds provides sharedPoster,
@@ -869,7 +873,9 @@ internal fun CinemaLibrary(
                                             if (recent.isNotEmpty()) item(key = "home-continue-watching") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     Text("Continue Watching", Modifier.padding(horizontal = 18.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                                                    LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    // Native edge stretch bends the entire photo shelf, not just the gesture affordance.
+                                                    LazyRow(contentPadding = PaddingValues(horizontal = 18.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp), overscrollEffect = null) {
                                                         items(recent, key = { it.title.key }) { entry ->
                                                             val artwork = rememberCinemaArtwork(tree, entry.title, resolver, wide = true)
                                                             val resumeFrame = if (loadResumeFrames) rememberShelfFrame(tree, entry, allowFreshDecode = allowOptionalVisualWork) else null

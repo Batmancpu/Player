@@ -247,7 +247,8 @@ internal fun FeaturedPager(
     // Clip the effect outside the reserved pull height, not the pulled artwork inside it.
     // The render effect otherwise paints repeated edge pixels below the Home pager.
     Box(bounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth()) {
-        HorizontalPager(state = state, key = { titles[it].key }) { page ->
+        // Keep artwork geometry independent of the platform horizontal edge-stretch effect.
+        HorizontalPager(state = state, key = { titles[it].key }, overscrollEffect = null) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
             val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
@@ -277,7 +278,7 @@ internal fun FeaturedPager(
                 opening = true
                 onOpen(title)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = height).clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
+            Box(Modifier.fillMaxWidth().heightIn(min = height).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().cinemaArtworkRunout(allowRunout)) {

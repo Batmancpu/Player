@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Final integration expanded by real handset feedback
+
+The owner reported missing online autoplay, insufficient poster-to-Details continuity, hero swipe deformation and unsuitable artwork reuse. See [handset follow-up](ADDITIONAL_I_HANDSET_CORRECTIONS.md) for scope, provider evidence and remaining verification. Allow existing exact CI to finish, but do not sign or publish the current candidate solely from its prior scope.
+
 ## 2026-12-15 — Order GL input publication before its app-thread attach
 
 Exact `4e97f07353d4892bb459027480d0c689f622ebfc` passed ordinary 49574021986, private unsigned ARM64 49575087204 and integrated Android shard 2 with H05. [Full Android 49576792488](https://github.com/Batmancpu/Player/actions/runs/49576792488), shard 1 job 152657757730, had two failures among 63 tests: the standalone live diagnostic view did not produce its first frame, and the controls journey did not acquire a native slate before pause. Artifact 16897679182 SHA-256 `777a65b48e0a241316ca4fb2d6bdbed040cb10875c6a303a7c4aba45fb9c96d9` independently verified; the idle log shows UNKNOWN→LIVE SDR then RENDERER_FAILED after the existing watchdog, not a route loop. Inspection found a cross-thread ordering race: `Surface(...).also(inputReady)` posted to the application's looper before its assignment to the volatile current-input field. The newly added exact-input guard could reject the only valid initial output when that post ran promptly. Publish the exact input first, then post its attach. Preserve the stale-input guard, original waiting/measurement assertions, previous Saver correction, and standard verified release procedure. No tests weakened or APK published.

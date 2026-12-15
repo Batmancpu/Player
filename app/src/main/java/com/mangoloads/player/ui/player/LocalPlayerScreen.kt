@@ -850,6 +850,9 @@ internal fun LocalPlayerScreen(
             }
             true
         } == true
+        // Don't reprepare an already healthy paused session when installing live glass.
+        // Its exact input is already bound above and can accept the existing paused frame.
+        if (useLiveGlass && !player.playWhenReady) return@LaunchedEffect
         if (outputReady && !leavingPlayer && !error && player.currentMediaItem != null &&
             player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) {
             val position = player.currentPosition.coerceAtLeast(0L)
