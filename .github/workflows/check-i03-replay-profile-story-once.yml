@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'f006fb1515fc2a8a371c204189cbe21ebfccdc67' && github.event.head_commit.message == 'Show local Replay in the library profile and cinematic stories' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'd8bca5d11981287bf8480a055f5c2fc6ba057576' && github.event.head_commit.message == 'Drive the Replay journey with the existing Android harness' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

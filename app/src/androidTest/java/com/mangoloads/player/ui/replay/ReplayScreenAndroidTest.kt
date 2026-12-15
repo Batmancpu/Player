@@ -1,17 +1,13 @@
 package com.mangoloads.player.ui.replay
 
+import android.content.Intent
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.ui.cinema.CinemaLibrary
@@ -30,16 +26,14 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
 class ReplayScreenAndroidTest {
-    @get:Rule val rule = createAndroidComposeRule<PreviewTestActivity>()
-
-    @Test(timeout = 60_000)
+    @Test(timeout = 85_000)
     fun opensReplayFromTheRealLibraryProfileAndCanChangePeriodAndTurnAStoryPage() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val app = instrumentation.targetContext
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val auto = instrument.uiAutomation
+        val app = instrument.targetContext
         val session = UUID.randomUUID()
         val owned = File(app.noBackupFilesDir, "watch-history-v1/$session.checkpoint")
         val public = checkNotNull(WatchPublicIdentity.fromMatch("tt78787870", false))
@@ -47,17 +41,67 @@ class ReplayScreenAndroidTest {
         val movie = RevisionBoundMovieWatchMetadata(WatchPublicMatch(public, WatchMatchEvidence.USER_CONFIRMED), null, null, null)
         val facts = checkNotNull(ReplayCatalogueFacts.fromVerifiedCatalogue(title = "Owned Midnight Film",
             releaseYear = 2021, genres = listOf("Mystery"), actors = listOf("Owned Actor")))
+        var host: PreviewTestActivity? = null
 
-        fun waitFor(text: String) {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && predicate(node)) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)?.let { return it }
+                return null
+            }
+            return auto.rootInActiveWindow?.let(::visit)
+        }
+
+        fun label(text: String): AccessibilityNodeInfo? = find {
+            it.text?.toString() == text || it.contentDescription?.toString() == text
+        }
+
+        fun waitFor(text: String): AccessibilityNodeInfo {
+            val end = SystemClock.uptimeMillis() + 9_000L
+            var previous: Rect? = null
+            do {
+                val item = label(text)
+                if (item != null) {
+                    val area = Rect().also(item::getBoundsInScreen)
+                    if (!area.isEmpty && area == previous) return item
+                    previous = area
+                } else previous = null
+                SystemClock.sleep(85L)
+            } while (SystemClock.uptimeMillis() < end)
+            throw AssertionError("The real Replay journey did not show: $text")
+        }
+
+        fun touch(text: String) {
+            val area = Rect().also(waitFor(text)::getBoundsInScreen)
+            val down = SystemClock.uptimeMillis()
+            for (event in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val input = MotionEvent.obtain(down, SystemClock.uptimeMillis(), event,
+                    area.exactCenterX(), area.exactCenterY(), 0)
+                input.source = InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    assertTrue("Deliver real touchscreen action to $text", auto.injectInputEvent(input, true))
+                } finally {
+                    input.recycle()
+                }
+            }
+        }
+
+        fun scrollTo(text: String, forward: Boolean) {
+            val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            for (attempt in 0..10) {
+                if (label(text) != null) { waitFor(text); return }
+                val list = find { it.isScrollable && it.actionList.any { item -> item.id == action } }
+                    ?: throw AssertionError("No accessible Replay summary scroll for $text")
+                assertTrue("Scroll the actual Replay summary", list.performAction(action))
+                SystemClock.sleep(375L)
+            }
+            waitFor(text)
         }
 
         fun capture(phase: String) {
             val dir = "/sdcard/Download/player-preview-screens"
             for (command in listOf("mkdir -p $dir", "screencap -p $dir/i03-replay-$phase.png")) {
-                ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
-                    it.readBytes()
-                }
+                ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(command)).use { it.readBytes() }
             }
         }
 
@@ -71,40 +115,45 @@ class ReplayScreenAndroidTest {
             }
             val summary = runBlocking { readLocalReplay(app, ReplayPeriod.ALL_TIME) }
             assertTrue(summary.history.any { it.title == public && it.playedMs == 720_000L && it.completed })
-            rule.setContent {
-                PlayerTheme {
-                    CinemaLibrary(tree = "owned-test-catalogue", folderName = "Owned fixture library",
-                        titles = emptyList(), onPlay = {})
+            val activity = instrument.startActivitySync(Intent(app, PreviewTestActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+            host = activity
+            instrument.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        CinemaLibrary(tree = "owned-test-catalogue", folderName = "Owned fixture library",
+                            titles = emptyList(), onPlay = {})
+                    }
                 }
             }
-            rule.onAllNodesWithContentDescription("Open settings").onFirst().performClick()
-            waitFor("Open Replay")
-            rule.onNodeWithText("Open Replay").assertIsDisplayed().performClick()
+            touch("Open settings")
+            touch("Open Replay")
             waitFor("Replay")
-            rule.onNodeWithText("Replay").assertIsDisplayed()
-            rule.onNodeWithText("This year").performClick()
-            waitFor("All time")
-            rule.onNodeWithText("All time").performClick()
+            touch("This year")
+            touch("All time")
             waitFor("Actual time watched")
             capture("summary")
-            val scroll = rule.onNodeWithTag("replay-summary-list")
-            scroll.performScrollToNode(hasText("Owned Midnight Film"))
-            rule.onNodeWithText("Owned Midnight Film").assertIsDisplayed()
-            scroll.performScrollToIndex(0)
-            rule.onNodeWithText("Open your story").assertIsDisplayed().performClick()
+            scrollTo("Owned Midnight Film", forward = true)
+            capture("history")
+            scrollTo("Open your story", forward = false)
+            touch("Open your story")
             waitFor("Close story")
-            rule.onNodeWithText("Next").performClick()
-            val finish = "${summary.completedSessions} finished"
-            waitFor(finish)
-            rule.onNodeWithText(finish).assertIsDisplayed()
+            touch("Next")
+            waitFor("${summary.completedSessions} finished")
             capture("story")
-            rule.onNodeWithText("Close story").performClick()
+            touch("Close story")
             waitFor("Actual time watched")
-            rule.onNodeWithText("Back").performClick()
+            touch("Back")
             waitFor("Library Settings")
-            rule.onNodeWithText("Library Settings").assertIsDisplayed()
+        } catch (failure: Throwable) {
+            runCatching { capture("failure") }
+            throw failure
         } finally {
-            owned.delete()
+            try {
+                host?.let { activity -> instrument.runOnMainSync { activity.setContent {}; activity.finish() } }
+            } finally {
+                owned.delete()
+            }
         }
     }
 }
