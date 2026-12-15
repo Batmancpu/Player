@@ -58,6 +58,7 @@ internal object ResumeFramePolicy {
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal object LocalResumeFrameExtractor {
     private val gate = Mutex()
+    private val letterboxEvidence = LetterboxRevisionCache()
     private const val HEIGHT = 224
 
     suspend fun capture(context: Context, tree: Uri, documentId: String, positionMs: Long): ObservedResumeFrame? {
@@ -148,6 +149,10 @@ internal object LocalResumeFrameExtractor {
         val revision = VerifiedLocalVideoRevision.read(app, tree, documentId) ?: return null
         if (!gate.tryLock()) return null
         try {
+            letterboxEvidence.get(revision, runtimeMs)?.let { cached ->
+                if (!permitted() || VerifiedLocalVideoRevision.read(app, tree, documentId) != revision) return null
+                return ObservedLetterbox(revision, cached)
+            }
             val insets = runInterruptible(Dispatchers.IO) {
                 if (!permitted()) return@runInterruptible null
                 val source = grantedSource(app, tree, documentId) ?: return@runInterruptible null
@@ -186,6 +191,7 @@ internal object LocalResumeFrameExtractor {
                 LetterboxEvidence.detect(width, height, runtimeMs, samples)
             } ?: return null
             if (!permitted() || VerifiedLocalVideoRevision.read(app, tree, documentId) != revision) return null
+            letterboxEvidence.put(revision, runtimeMs, insets)
             return ObservedLetterbox(revision, insets)
         } catch (cancelled: CancellationException) {
             throw cancelled

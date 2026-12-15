@@ -1,0 +1,46 @@
+name: One-time batch H acceptance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check-h-batch-verification-once.yml']
+
+permissions: {}
+
+jobs:
+  verify_exact:
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'dd41ffb8dae25fee3a21bf1b07d98818c7c16398' && github.event.head_commit.message == 'Verify the full Batch H candidate privately before signing' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check ordinary then private unsigned then full Android on exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Batmancpu/Player
+          runs="repos/${repo}/actions/workflows/ci.yml/runs"
+          require_head() {
+            [[ "$(gh api "repos/${repo}/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          }
+          await_exact_success() {
+            local event="$1" interval="$2" status="pending"
+            for attempt in $(seq 1 36); do
+              require_head
+              status="$(gh api "${runs}?branch=main&event=${event}&head_sha=${GITHUB_SHA}&per_page=3" --jq 'if .total_count != 1 or .workflow_runs[0].status != "completed" then "pending" else .workflow_runs[0].conclusion end')"
+              if [[ "$status" == success ]]; then return 0; fi
+              [[ "$status" == pending ]]
+              sleep "$interval"
+            done
+            return 1
+          }
+          await_exact_success push 30
+          [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
+          require_head
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false
+          await_exact_success workflow_dispatch 45
+          require_head
+          gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=true

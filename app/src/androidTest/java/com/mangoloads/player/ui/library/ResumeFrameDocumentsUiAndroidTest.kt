@@ -383,6 +383,8 @@ class ResumeFrameDocumentsUiAndroidTest {
                 assertEquals(0, actual.insets.right)
                 assertTrue("Known 24px horizontal matte is detected conservatively: ${actual.insets}",
                     actual.insets.top in 4..7 && actual.insets.bottom in 4..7)
+                val cached = checkNotNull(LocalResumeFrameExtractor.inspectLetterbox(app, tree, doc, OwnedLetterboxFixture.DurationMs))
+                assertSame("Same verified file and duration reuse sampled geometry without another decode", actual.insets, cached.insets)
                 val file = actual.revision
                 checkNotNull(WatchEditionIdentity.fromVerifiedDocument(file.tree, file.documentId, file.sizeBytes, file.modifiedAtMs))
             }
@@ -466,6 +468,12 @@ class ResumeFrameDocumentsUiAndroidTest {
             instrument.runOnMainSync {
                 assertEquals("Preview did not seek the video", beforePosition[0], before.currentPosition)
                 assertFalse("Preview did not start playback", before.playWhenReady)
+            }
+            runBlocking {
+                access.release(tree.toString(), read = true, write = false)
+                hasGrant = false
+                assertNull("Cached matte evidence never outlives the selected read grant",
+                    LocalResumeFrameExtractor.inspectLetterbox(app, tree, doc, OwnedLetterboxFixture.DurationMs))
             }
         } catch (failure: Throwable) {
             runCatching { shellOutput("screencap -p /sdcard/Download/player-preview-screens/h02-matte-failure.png") }
