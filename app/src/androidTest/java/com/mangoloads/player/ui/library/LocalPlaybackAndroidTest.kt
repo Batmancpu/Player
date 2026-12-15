@@ -1829,10 +1829,11 @@ class LocalPlaybackAndroidTest {
                 return red in 32..68 && green in 48..84 && blue in 70..110
             }
 
-            fun decodedSurfaceColor(liveExpected: Boolean): Int? {
+            fun decodedSurfaceFrame(liveExpected: Boolean): Bitmap? {
                 val bitmap = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
                 val done = CountDownLatch(1)
                 val result = AtomicReference<Int?>()
+                var handedOff = false
                 try {
                     instrumentation.runOnMainSync {
                         val decor = activity.window.decorView
@@ -1852,11 +1853,17 @@ class LocalPlaybackAndroidTest {
                         }
                     }
                     if (!done.await(2, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS) return null
-                    return bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+                    handedOff = true
+                    return bitmap
                 } finally {
                     // Only recycle after the native request has finished or never started.
-                    if (done.count == 0L) bitmap.recycle()
+                    if (!handedOff && done.count == 0L) bitmap.recycle()
                 }
+            }
+
+            fun decodedSurfaceColor(liveExpected: Boolean): Int? {
+                val frame = decodedSurfaceFrame(liveExpected) ?: return null
+                return try { pictureColor(frame) } finally { frame.recycle() }
             }
 
             fun visibleFixturePicture(liveExpected: Boolean = true): Boolean {
@@ -1911,6 +1918,24 @@ class LocalPlaybackAndroidTest {
                 }
             }
 
+            fun recordOwnedPairedFrame(phase: String, liveExpected: Boolean, window: Bitmap? = null): Int? {
+                val output = androidx.test.platform.io.PlatformTestStorageRegistry.getInstance()
+                fun save(bitmap: Bitmap, role: String) {
+                    output.openOutputFile("$evidenceName-$phase-$role.png").use { stream ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                    }
+                }
+                val screen = window ?: automation.takeScreenshot()
+                if (screen != null) {
+                    try { save(screen, "window") } finally { if (window == null) screen.recycle() }
+                }
+                val raw = decodedSurfaceFrame(liveExpected) ?: return null
+                return try {
+                    save(raw, "surface")
+                    pictureColor(raw)
+                } finally { raw.recycle() }
+            }
+
             fun captureSteadyPicture(phase: String, liveExpected: Boolean) {
                 val folder = "/sdcard/Download/player-preview-screens"
                 shell("mkdir -p $folder")
@@ -1922,6 +1947,12 @@ class LocalPlaybackAndroidTest {
                             "The $phase decoded surface was not readable"
                         } else pictureColor(frame)
                         val stillCorrectRoute = routeReady(liveExpected)
+                        if (!thermal && (sample == 0 || !isSlate(color))) {
+                            runCatching { recordOwnedPairedFrame("$phase-$sample", liveExpected, frame) }
+                                .onSuccess { raw -> android.util.Log.i("SaverFixture",
+                                    "paired=$phase/$sample directColor=${raw?.toUInt()?.toString(16)} windowColor=${color.toUInt().toString(16)}") }
+                                .onFailure { problem -> android.util.Log.i("SaverFixture", "Paired frame unavailable: ${problem.javaClass.simpleName}") }
+                        }
                         android.util.Log.i("SaverFixture", "phase=$phase sample=$sample color=${color.toUInt().toString(16)} route=$stillCorrectRoute playing=${playing.get()} checkpoint=${position.get()}")
                         // Save the very sample we assert; a later shell capture can show another frame.
                         writeFixturePng(frame, "$folder/$evidenceName-$phase-$sample.png")
@@ -1962,7 +1993,9 @@ class LocalPlaybackAndroidTest {
                         writeFixturePng(frame, "$folder/$evidenceName-initial-route-failed.png")
                     } finally { frame.recycle() }
                 }
-                val decoded = if (thermal) decodedSurfaceColor(liveExpected = true)?.toUInt()?.toString(16) else null
+                val decoded = runCatching {
+                    recordOwnedPairedFrame("initial-route-failed", liveExpected = true)
+                }.getOrNull()?.toUInt()?.toString(16)
                 throw AssertionError("${failure.message}; ${route.get()}; $pixels; decodedSurface=$decoded", failure)
             }
             fun liveSurface(): LiveVideoGlassView? {
