@@ -1,5 +1,9 @@
 # Batch H — playback quality and efficiency
 
+## 2026-12-15 — Verify the real decoded buffer separately from the screen recorder
+
+[Focused 49514833744](https://github.com/Batmancpu/Player/actions/runs/49514833744), job 152439302814, stopped before any thermal transition because the emulator screenshot showed black at both center points while the live renderer reported a frame, the foreground window was active and playback advanced. This does not establish whether the underlying surface was black. For this thermal comparison, use Android PixelCopy on the actual selected movie surface, as in the earlier optical verification, and retain the independent screen capture and exact same-surface, zero/restored patches, playback and preference assertions. The existing Saver test still checks its previous whole-screen samples; no production change or assertion bypass. Exact thermal retest pending.
+
 ## 2026-12-15 — Preserve the decoded movie across cooling and heating
 
 [Focused Android 49512399396](https://github.com/Batmancpu/Player/actions/runs/49512399396), job 152430709878, reached the actual severe-status playback path and its playhead advanced, but the first steady picture sample was not the expected owned slate frame after the app had replaced its live surface. Protect the user's video first: when thermal status changes, don't replace a healthy decoded presentation just to reduce glass. Leave the existing renderer/video surface in place; heavy optical patch work stops at severe, using the same crisp original movie draw and existing lightweight control material. Moderate and optional-work protection stay in place. The longstanding Battery Saver direct-surface behavior remains separate. New native assertions require the same real surface, continued playback/picture, zero submitted optics while severe, and optical work plus unchanged saved appearance when cooled. No quality or test gate weakened; exact retest pending.

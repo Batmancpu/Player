@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '2bb0b3ce5c2b0c86609741d38a5dbc56331e2ffe' && github.event.head_commit.message == 'Keep the decoded video surface stable during thermal protection' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '228839944aa32df99b97814ea141d38c6ce3ed39' && github.event.head_commit.message == 'Verify thermal continuity from the actual decoded surface buffer' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

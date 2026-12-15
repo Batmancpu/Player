@@ -1829,7 +1829,38 @@ class LocalPlaybackAndroidTest {
                 return red in 32..68 && green in 48..84 && blue in 70..110
             }
 
-            fun visibleFixturePicture(): Boolean {
+            fun decodedSurfaceColor(liveExpected: Boolean): Int? {
+                val bitmap = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+                val done = CountDownLatch(1)
+                val result = AtomicReference<Int?>()
+                try {
+                    instrumentation.runOnMainSync {
+                        val decor = activity.window.decorView
+                        val view = if (liveExpected) livePicture(decor) else directSurface(decor)
+                        val surface = view?.holder?.surface
+                        if (surface == null || !surface.isValid) {
+                            done.countDown()
+                        } else {
+                            try {
+                                PixelCopy.request(surface, bitmap, { status ->
+                                    result.set(status)
+                                    done.countDown()
+                                }, Handler(Looper.getMainLooper()))
+                            } catch (_: IllegalArgumentException) {
+                                done.countDown()
+                            }
+                        }
+                    }
+                    if (!done.await(2, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS) return null
+                    return bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+                } finally {
+                    // Only recycle after the native request has finished or never started.
+                    if (done.count == 0L) bitmap.recycle()
+                }
+            }
+
+            fun visibleFixturePicture(liveExpected: Boolean = true): Boolean {
+                if (thermal) return decodedSurfaceColor(liveExpected)?.let(::isSlate) == true
                 val frame = automation.takeScreenshot() ?: return false
                 return try { isSlate(pictureColor(frame)) } finally { frame.recycle() }
             }
@@ -1887,7 +1918,9 @@ class LocalPlaybackAndroidTest {
                     SystemClock.sleep(300)
                     val frame = checkNotNull(automation.takeScreenshot()) { "Cannot sample $phase fixture picture" }
                     try {
-                        val color = pictureColor(frame)
+                        val color = if (thermal) checkNotNull(decodedSurfaceColor(liveExpected)) {
+                            "The $phase decoded surface was not readable"
+                        } else pictureColor(frame)
                         val stillCorrectRoute = routeReady(liveExpected)
                         android.util.Log.i("SaverFixture", "phase=$phase sample=$sample color=${color.toUInt().toString(16)} route=$stillCorrectRoute playing=${playing.get()} checkpoint=${position.get()}")
                         // Save the very sample we assert; a later shell capture can show another frame.
@@ -1929,7 +1962,8 @@ class LocalPlaybackAndroidTest {
                         writeFixturePng(frame, "$folder/$evidenceName-initial-route-failed.png")
                     } finally { frame.recycle() }
                 }
-                throw AssertionError("${failure.message}; ${route.get()}; $pixels", failure)
+                val decoded = if (thermal) decodedSurfaceColor(liveExpected = true)?.toUInt()?.toString(16) else null
+                throw AssertionError("${failure.message}; ${route.get()}; $pixels; decodedSurface=$decoded", failure)
             }
             fun liveSurface(): LiveVideoGlassView? {
                 val result = AtomicReference<LiveVideoGlassView?>()
@@ -1946,7 +1980,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("$evidenceName-before")
             setSystemMode(true)
             waitFor("$modeName keeps the expected healthy playback route and picture") {
-                routeReady(liveExpected = thermal) && visibleFixturePicture() &&
+                routeReady(liveExpected = thermal) && visibleFixturePicture(liveExpected = thermal) &&
                     (!thermal || liveSurface() === originalLive)
             }
             val afterProtection = position.get()
