@@ -279,8 +279,12 @@ private class VideoGlassRenderer(
                         redraw()
                     }
                 }
+                val nextInput = Surface(next)
                 frames = next
-                input = Surface(next).also(inputReady)
+                // Publish the exact input before posting to the application thread. The
+                // posted attach may run before this GL callback has returned.
+                input = nextInput
+                inputReady(nextInput)
             }
         } catch (_: RuntimeException) {
             failure()

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4d53c1b5dedb3ea37aba1e8c4c0141d3e09cd50f' && github.event.head_commit.message == 'Verify Batch I with the corrected video surface handoff' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '4e97f07353d4892bb459027480d0c689f622ebfc' && github.event.head_commit.message == 'Publish the live video input before attaching the decoder' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     permissions:
