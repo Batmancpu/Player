@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -38,6 +39,7 @@ import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.ui.player.OwnedTrailerHero
 import com.mangoloads.player.ui.player.OnlineTrailerPanel
+import com.mangoloads.player.ui.player.OnlineTrailerSlotHeight
 import com.mangoloads.player.ui.player.rememberOnlineTrailer
 import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import androidx.compose.ui.platform.LocalConfiguration
@@ -280,11 +282,17 @@ internal fun FeaturedPager(
             }
             val onlineTrailer = rememberOnlineTrailer(listing?.id, title.isSeries,
                 allowOnlinePreviews && ambient && heroTrailer == null)
+            val density = LocalDensity.current
+            val panelTop = 72.dp
+            var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
+            val preview = onlineTrailer?.takeIf { ambient && heroTrailer == null && titleControlsHeight > 0 }
+            val minHeroHeight = if (preview == null) height else maxOf(height,
+                panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
             fun openDetails() {
                 opening = true
                 onOpen(title)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = height).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
+            Box(Modifier.fillMaxWidth().heightIn(min = minHeroHeight).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().cinemaArtworkRunout(allowRunout)) {
@@ -294,12 +302,13 @@ internal fun FeaturedPager(
                         OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
                     }
                 }
-                onlineTrailer?.takeIf { ambient && heroTrailer == null }?.let {
-                    OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = 72.dp)
+                preview?.let {
+                    OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = panelTop)
                         .widthIn(max = 344.dp).fillMaxWidth().padding(horizontal = 14.dp))
                 }
                 Column(
-                    Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 22.dp, vertical = 35.dp)
+                    Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth()
+                        .onSizeChanged { titleControlsHeight = it.height }.padding(horizontal = 22.dp, vertical = 35.dp)
                         .graphicsLayer { translationY = pull() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {

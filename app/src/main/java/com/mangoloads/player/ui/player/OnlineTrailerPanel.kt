@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mangoloads.player.R
@@ -78,11 +79,15 @@ internal fun TrailerSoundControl(muted: Boolean, onClick: () -> Unit, modifier: 
     }
 }
 
+private val OnlineTrailerViewportHeight = 200.dp
+private val OnlineTrailerAttributionHeight = 48.dp
+private val OnlineTrailerGap = 3.dp
+internal val OnlineTrailerSlotHeight = OnlineTrailerViewportHeight + OnlineTrailerGap + OnlineTrailerAttributionHeight
+
 /** The player gets its own unobscured area. Poster effects never sample or cover YouTube. */
 @Composable
 internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = Modifier) {
     if (!Regex("[A-Za-z0-9_-]{11}").matches(trailer.youtubeId)) return
-    val height = 200.dp
     val foreground = rememberTrailerHeroForeground()
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
     var unavailable by remember(trailer) { mutableStateOf(false) }
@@ -128,10 +133,10 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
         testTagsAsResourceId = true
         testTag = "online-trailer-playing"
     } else Modifier
-    Column(modifier.then(playbackEvidence), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.then(playbackEvidence), verticalArrangement = Arrangement.spacedBy(OnlineTrailerGap)) {
         key(trailer.youtubeId) {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().height(height).background(Color.Black),
+                modifier = Modifier.fillMaxWidth().height(OnlineTrailerViewportHeight).background(Color.Black),
                 factory = { context ->
                     OfficialTrailerWebView(context) { unavailable = true }.apply {
                         hosted = this
@@ -144,12 +149,12 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                 },
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.player_trailer_youtube_credit), color = Color.White,
-                style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth().height(OnlineTrailerAttributionHeight),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.player_trailer_youtube_credit), Modifier.weight(1f), color = Color.White,
+                style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (view != null && view.status in 0..3) TrailerSoundControl(muted, {
-                view?.changeMuted(!muted)
-                muted = !muted
+                view.changeMuted(!muted)
             })
         }
     }
@@ -159,6 +164,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
 private class OfficialTrailerWebView(context: android.content.Context, val failed: () -> Unit) : WebView(context) {
     private val bounds = Rect()
     private var startedOrRequested = false
+    private var lastDebugError: Int? = null
     var released: Boolean = false
         private set
     var status: Int by mutableStateOf(-1)
@@ -227,6 +233,17 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
                     // Encode mute separately from signed IFrame state in a small integer.
                     status = number / 10
                     onMuted(number % 10 != 2 && number % 10 != -2)
+                    if (status == -5 && com.mangoloads.player.BuildConfig.DEBUG) {
+                        evaluateJavascript("window.brrError ? window.brrError() : 0") { result ->
+                            result.toIntOrNull()?.let { code ->
+                                if (code != lastDebugError) {
+                                    lastDebugError = code
+                                    // Provider code only, never browsing data, URLs or movie identities.
+                                    android.util.Log.i("CinemaUiTest", "Official trailer provider result=$code")
+                                }
+                            }
+                        }
+                    }
                 }
             }
         })
@@ -258,7 +275,7 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
         <iframe id="trailer" title="YouTube trailer" allow="autoplay; encrypted-media; fullscreen"
           src="https://www.youtube.com/embed/$id?enablejsapi=1&amp;origin=$origin&amp;autoplay=0&amp;playsinline=1&amp;controls=1"></iframe>
         <script>
-        let player, ready = false, visibleRequest = false, failed = false, started = false;
+        let player, ready = false, visibleRequest = false, failed = false, started = false, errorCode = 0;
         function requestPlay() {
           if (ready && visibleRequest && !started && !failed) {
             started = true; player.mute(); player.playVideo();
@@ -267,8 +284,8 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
         function onYouTubeIframeAPIReady() {
           player = new YT.Player('trailer', {events: {
             onReady: () => { ready = true; player.mute(); requestPlay(); },
-            onError: () => { failed = true; },
-            onAutoplayBlocked: () => { failed = true; }
+            onError: (event) => { errorCode = Number(event.data) || 0; failed = true; },
+            onAutoplayBlocked: () => { errorCode = -1; failed = true; }
           }});
         }
         window.brrInitialPlay = () => { visibleRequest = true; requestPlay(); };
@@ -279,6 +296,7 @@ private class OfficialTrailerWebView(context: android.content.Context, val faile
         window.brrSound = (sound) => {
           if (ready && visibleRequest) { if (sound) player.unMute(); else player.mute(); }
         };
+        window.brrError = () => errorCode;
         window.brrStatus = () => {
           if (failed) return -51;
           if (!ready) return -11;

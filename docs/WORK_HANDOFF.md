@@ -1,3 +1,7 @@
+## 2026-12-15 — Batch I owner handset corrections; production hold
+
+The latest [I checkpoint](ADDITIONAL_BATCH_I_CHECKPOINT.md) and [handset corrections and evidence](ADDITIONAL_I_HANDSET_CORRECTIONS.md) supersede the old Batch F local-companion-only trailer limitation. Exact real Home and Details artwork selections are visually verified on Android; the live provider test harness, real carousel and poster motion, and final exact-commit gates remain open. Do not trigger the single permanently signed I release from an old green workflow or declare physical acceptance. Batch H v0.1.1071 remains the published baseline.
+
 ## 2026-12-15 — Batch H published; Batch I begins
 
 [Batch H v0.1.1071](ADDITIONAL_BATCH_H_CLOSEOUT.md) is public with the permanent signer. The actual ARM64 release asset, package/version, exact release tag and checksum were verified against CI. [Batch I Replay checkpoint](ADDITIONAL_BATCH_I_CHECKPOINT.md) begins with the owner-approved reference review and a strictly local viewing-history projection.

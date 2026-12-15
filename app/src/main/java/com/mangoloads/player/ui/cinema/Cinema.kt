@@ -94,6 +94,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
@@ -127,6 +128,7 @@ import com.mangoloads.player.ui.library.SafLocalMediaSource
 import com.mangoloads.player.ui.player.LocalTrailerDialog
 import com.mangoloads.player.ui.player.OwnedTrailerHero
 import com.mangoloads.player.ui.player.OnlineTrailerPanel
+import com.mangoloads.player.ui.player.OnlineTrailerSlotHeight
 import com.mangoloads.player.ui.player.rememberOnlineTrailer
 import com.mangoloads.player.ui.player.trailerHeroViewportReady
 import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
@@ -2297,7 +2299,13 @@ private fun DetailHeader(
         heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
     var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
-    Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = 460.dp)) {
+    val density = LocalDensity.current
+    val panelTop = 82.dp
+    var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
+    val preview = onlineTrailer?.takeIf { ambientTrailer == null && titleControlsHeight > 0 }
+    val minHeroHeight = if (preview == null) 460.dp else maxOf(460.dp,
+        panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
+    Box(heroBounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth().heightIn(min = minHeroHeight)) {
         CinemaHeroBackground(Modifier.matchParentSize().zoomArtworkOnPull(pull)) {
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:$navigationAnchorKey")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
@@ -2314,14 +2322,14 @@ private fun DetailHeader(
                 }
             }
         }
-        if (ambientTrailer == null) onlineTrailer?.let {
-            // Above the bottom title controls, outside the gradient and native glass source.
-            OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = 82.dp)
+        preview?.let {
+            // Keep the viewport, attribution and speaker clear of measured title controls.
+            OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = panelTop)
                 .widthIn(max = 344.dp).fillMaxWidth().padding(horizontal = 14.dp))
         }
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp)
-                .graphicsLayer { translationY = pull() },
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { titleControlsHeight = it.height }
+                .padding(20.dp).graphicsLayer { translationY = pull() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

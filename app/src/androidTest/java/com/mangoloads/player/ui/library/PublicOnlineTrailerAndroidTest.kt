@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.glass.LocalAppBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.player.OnlineTrailerPanel
 import com.mangoloads.player.ui.theme.PlayerTheme
 import kotlinx.coroutines.runBlocking
@@ -81,9 +85,13 @@ class PublicOnlineTrailerAndroidTest {
             instrument.runOnMainSync {
                 activity.setContent {
                     PlayerTheme {
+                        val backdrop = rememberLayerBackdrop()
                         Box(Modifier.fillMaxSize()) {
-                            if (show.value) OnlineTrailerPanel(checkNotNull(trailer),
-                                Modifier.fillMaxWidth().padding(12.dp))
+                            Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
+                            CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
+                                if (show.value) OnlineTrailerPanel(checkNotNull(trailer),
+                                    Modifier.fillMaxWidth().padding(12.dp))
+                            }
                         }
                     }
                 }

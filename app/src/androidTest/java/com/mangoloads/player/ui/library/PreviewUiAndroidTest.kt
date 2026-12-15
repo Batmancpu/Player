@@ -4045,13 +4045,46 @@ class PreviewUiAndroidTest {
 
             val hero = awaitNode { it.contentDescription?.toString() == "Title details" }
             val bounds = Rect().also(hero::getBoundsInScreen)
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input swipe ${bounds.centerX() + 90} ${bounds.centerY()} ${bounds.centerX() - 90} ${bounds.centerY()} 260"),
-            ).use { it.readBytes() }
+            // Keep the real pointer down at a measured offset so the captured frame is
+            // intermediate by construction, not a race against an ADB swipe finishing.
+            fun dragHero(from: Float, to: Float, frame: String) {
+                val y = (bounds.top + bounds.height() * .37f)
+                val origin = bounds.left + bounds.width() * from
+                val destination = bounds.left + bounds.width() * to
+                val down = SystemClock.uptimeMillis()
+                fun inject(action: Int, x: Float) {
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    try {
+                        assertTrue("The real Home gesture must reach Android", automation.injectInputEvent(event, true))
+                    } finally { event.recycle() }
+                }
+                inject(MotionEvent.ACTION_DOWN, origin)
+                try {
+                    for (step in 1..10) {
+                        SystemClock.sleep(22)
+                        inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * step / 10f)
+                    }
+                    // The pointer remains active through composition and window capture.
+                    captureSyntheticScreenshot(frame, settleMs = 80)
+                } finally {
+                    inject(MotionEvent.ACTION_UP, destination)
+                }
+            }
+            dragHero(.87f, .12f, "spotlight-pagination-mid-forward")
             assertNotNull("A horizontal hero swipe advances the local page count", awaitNode {
                 it.contentDescription?.toString() == "Spotlight page 2 of 6"
             })
             captureSyntheticScreenshot("spotlight-pagination-second")
+            dragHero(.12f, .87f, "spotlight-pagination-mid-reverse")
+            assertNotNull("The reverse swipe restores the same first page", awaitNode {
+                it.contentDescription?.toString() == "Spotlight page 1 of 6"
+            })
+            captureSyntheticScreenshot("spotlight-pagination-restored")
+            dragHero(.12f, .87f, "spotlight-pagination-leading-edge")
+            assertNotNull("Dragging beyond the first page cannot select a stale page", awaitNode {
+                it.contentDescription?.toString() == "Spotlight page 1 of 6"
+            })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
