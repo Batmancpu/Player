@@ -2344,26 +2344,19 @@ class ResumeFrameDocumentsUiAndroidTest {
                 check(frame.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        fun observe(record: String? = null, prior: Observation? = null): Observation? {
+        fun observe(record: String): Observation? {
             val root = automation.rootInActiveWindow ?: return null
             val frame = automation.takeScreenshot() ?: return null
             try {
                 val cards = collect(root, CONTINUE_WATCHING_CAPTURED_FRAME)
                     .map { Rect().also(it::getBoundsInScreen) }
                 for (card in cards) {
-                    // Accessibility bounds at a viewport edge are clipped to visible pixels.
-                    // Use the first full thumbnail's measured size to locate the interior
-                    // marker, and compare actual rendered marker sizes independently.
-                    val width = prior?.bounds?.width() ?: card.width()
-                    if (width < frame.width * .46f || card.width() < width * .72f ||
+                    // Only use accessibility to locate the initial fully visible reference.
+                    val width = card.width()
+                    if (width < frame.width * .46f ||
                         card.left < 0 || card.right > frame.width ||
                         card.top < frame.height / 12 || card.top + width * .40f >= frame.height * .82f) continue
-                    val x = when {
-                        prior == null -> card.centerX()
-                        card.width() < width && card.left <= 2 -> card.right - width / 2
-                        card.width() < width && card.right >= frame.width - 2 -> card.left + width / 2
-                        else -> card.centerX()
-                    }
+                    val x = card.centerX()
                     val y = card.top + (width * .253f).toInt()
                     val radius = (width * .14f).toInt()
                     if (x - radius < 0 || x + radius >= frame.width ||
@@ -2372,7 +2365,6 @@ class ResumeFrameDocumentsUiAndroidTest {
                     val channels = listOf(Color.red(fill), Color.green(fill), Color.blue(fill))
                     if (channels.max() - channels.min() < 65) continue
                     val dominant = channels.indexOf(channels.max())
-                    if (dominant == prior?.fill) continue
                     val white = Rect()
                     var found = false
                     for (py in (y - radius)..(y + radius)) for (px in (x - radius)..(x + radius)) {
@@ -2385,16 +2377,46 @@ class ResumeFrameDocumentsUiAndroidTest {
                     if (!found || white.width() < width * .12f || white.height() < width * .12f) continue
                     assertTrue("A synthetic circular marker must not stretch: $white, card=$card",
                         kotlin.math.abs(white.width() - white.height()) <= 3 + white.width() * .10f)
-                    if (prior != null) {
-                        assertTrue("A different photo must hold the same painted marker scale: $white, prior=$prior",
-                            kotlin.math.abs(white.width() - prior.markerWidth) <= 3 &&
-                                kotlin.math.abs(white.height() - prior.markerHeight) <= 3)
-                    }
-                    if (record != null) write(frame, record)
+                    write(frame, record)
                     return Observation(card, dominant, white.width(), white.height())
                 }
                 return null
             } finally { frame.recycle() }
+        }
+        fun containsDistinctSameScaleMarker(frame: Bitmap, baseline: Observation): Boolean {
+            val y = baseline.bounds.top + (baseline.bounds.width() * .253f).toInt()
+            val radius = (baseline.bounds.width() * .14f).toInt()
+            if (y - radius < 0 || y + radius >= frame.height) return false
+            fun bright(x: Int, row: Int): Boolean {
+                val color = frame.getPixel(x, row)
+                return minOf(Color.red(color), Color.green(color), Color.blue(color)) >= 225
+            }
+            fun backdrop(x: Int): Int? {
+                val color = frame.getPixel(x, y)
+                val channels = listOf(Color.red(color), Color.green(color), Color.blue(color))
+                return if (channels.max() - channels.min() >= 65) channels.indexOf(channels.max()) else null
+            }
+            // Screen pixels are the source of truth while a finger is down. Android
+            // may not expose fresh lazy-row accessibility geometry until it settles.
+            var x = 0
+            while (x < frame.width) {
+                if (!bright(x, y)) { x++; continue }
+                val left = x
+                while (x < frame.width && bright(x, y)) x++
+                if (x - left < baseline.markerWidth / 2 || left < 5 || x + 5 >= frame.width) continue
+                val fill = backdrop(left - 5) ?: continue
+                if (fill == baseline.fill || fill != backdrop(x + 5)) continue
+                val marker = Rect(left, y, x, y + 1)
+                for (row in y - radius..y + radius) {
+                    for (sample in (left - 4) until (x + 4)) {
+                        if (bright(sample, row)) marker.union(sample, row, sample + 1, row + 1)
+                    }
+                }
+                if (kotlin.math.abs(marker.width() - baseline.markerWidth) <= 3 &&
+                    kotlin.math.abs(marker.height() - baseline.markerHeight) <= 3 &&
+                    kotlin.math.abs(marker.width() - marker.height()) <= 3) return true
+            }
+            return false
         }
         val startDeadline = SystemClock.uptimeMillis() + 13_000L
         var first: Observation? = null
@@ -2444,16 +2466,23 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (step == 6) {
                     SystemClock.sleep(70)
                     val mid = checkNotNull(automation.takeScreenshot())
-                    try { write(mid, "held-intermediate") } finally { mid.recycle() }
-                    checkNotNull(observe("held-geometry", prior = before)) {
-                        "The actual held swipe must expose a distinct round, equally scaled image."
-                    }
+                    try {
+                        write(mid, "held-intermediate")
+                        assertTrue("The held compositor frame must show a different round, equally scaled image",
+                            containsDistinctSameScaleMarker(mid, before))
+                    } finally { mid.recycle() }
                 }
             }
         } finally { inject(MotionEvent.ACTION_UP, to) }
         val endDeadline = SystemClock.uptimeMillis() + 10_000L
         while (SystemClock.uptimeMillis() < endDeadline) {
-            if (observe("after", prior = before) != null) return
+            val settled = automation.takeScreenshot()
+            if (settled != null) try {
+                if (containsDistinctSameScaleMarker(settled, before)) {
+                    write(settled, "after")
+                    return
+                }
+            } finally { settled.recycle() }
             SystemClock.sleep(150)
         }
         automation.takeScreenshot()?.let { frame -> try { write(frame, "failed") } finally { frame.recycle() } }

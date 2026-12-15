@@ -1,4 +1,4 @@
-name: One-time trailer cue and private integration acceptance
+name: One-time Resume and private integration acceptance
 on:
   push:
     branches: [main]
@@ -8,9 +8,9 @@ permissions: {}
 
 jobs:
   verify_exact:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c3c3f7ae189773674e8f25e2ae5040be745c9cd9' && github.event.head_commit.message == 'Play the official trailer after cueing and verify actual Resume artwork' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'b9fab9a3563ad7544811334f23e2bbba44a13a8c' && github.event.head_commit.message == 'Check the compositor frame itself during the Resume swipe' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 73
+    timeout-minutes: 50
     permissions:
       actions: write
       contents: read
@@ -52,12 +52,7 @@ jobs:
             printf '%s: %s\n' "$test" "$status"
           }
           run_one 'ResumeFrameDocumentsUiAndroidTest#continueWatchingRetainsRoundArtworkDuringRealSwipe'
-          artwork="$status"
-          run_one 'PublicOnlineTrailerAndroidTest#youtubeDocumentationEmbedPlaysMuted'
-          demo="$status"
-          run_one 'PublicOnlineTrailerAndroidTest#cataloguedPublicTrailerPlaysMutedInTheOfficialEmbed'
-          printf 'Documentation embed: %s; exact movie: %s\n' "$demo" "$status"
-          [[ "$artwork" == success ]]
+          [[ "$status" == success ]]
           require_head
           [[ "$(gh api "$query" --jq .total_count)" == "$count" ]]
           gh workflow run ci.yml --repo "$repo" --ref main -f publish_release=false -f run_device_tests=false

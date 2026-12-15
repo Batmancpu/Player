@@ -348,8 +348,8 @@
     <string name="player_trailer_unmute">Unmute trailer</string>
     <string name="player_trailer_youtube_credit">Trailer on YouTube · KinoCheck</string>
     <string name="player_trailer_settings_title">Trailers</string>
-    <string name="player_trailer_settings_toggle">Autoplay online trailers</string>
-    <string name="player_trailer_settings_privacy">Online trailers start muted. KinoCheck receives the public IMDb ID and your connection information; the YouTube player may collect playback and device data. Local files, names and watch history stay on your device.</string>
+    <string name="player_trailer_settings_toggle">Autoplay online trailers (experimental)</string>
+    <string name="player_trailer_settings_privacy">When available, online trailers start muted. Some uploads only play on YouTube. KinoCheck receives the public IMDb ID and your connection information; the YouTube player may collect playback and device data. Local files, names and watch history stay on your device.</string>
     <string name="player_trailer_google_privacy">Google privacy policy</string>
     <string name="player_trailer_kinocheck_privacy">KinoCheck privacy policy</string>
 </resources>
