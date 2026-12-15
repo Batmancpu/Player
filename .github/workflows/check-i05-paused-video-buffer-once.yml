@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '00bc4b6c7310805eb0b6f07c537d207c4678b695' && github.event.head_commit.message == 'Establish actual decoded playback before the paused video assertion' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '946faa7a264d8d2d3fa38a9041ab238996d39e10' && github.event.head_commit.message == 'Use the original verified SDR fixture for pause continuity' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

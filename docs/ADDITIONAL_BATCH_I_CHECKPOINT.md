@@ -1,5 +1,9 @@
 # Batch I — Replay and final acceptance
 
+## 2026-12-15 — Use the independently validated original slate fixture
+
+[Focused Android 49548976771](https://github.com/Batmancpu/Player/actions/runs/49548976771), job 152558347269, sampled black while still playing, before pause. This did not reproduce a pause-only regression. The test had remuxed the 30-second checked-in slate into a 72-second recurrence fixture to add unrelated synthetic audio. Use its original pre-encoded SDR stream without a second mux; H06 already validated actual slate pixels from that source. Retain the decoded precondition, same-surface pause, both idle delays, and all visible/hidden slate assertions. Allow up to seven seconds for startup—not for a paused frame—and reopen controls by real touch if startup consumed the normal three-second timeout. No app behavior change or release. Failure artifact 16885125826 SHA-256 `5fd8bb1fad2ec42df7eb5d1962b15c4557ffffe9ea517482667b7e4e7e429fe0`.
+
 ## 2026-12-15 — Distinguish pause continuity from first-frame startup
 
 [Focused Android 49546041344](https://github.com/Batmancpu/Player/actions/runs/49546041344), job 152547991449, reproduced a black actual paused-visible SurfaceView PixelCopy sample (`ff000000`). The fixture paused as soon as the player reported playing and controls visible; that did not prove the owned slate had already reached the current surface. Require a decoded slate sample from that same actual surface while playing before triggering pause; preserve the paused-visible, paused-hidden and playing-hidden source assertions, optical counts and 3s/5s behavior. This distinguishes a startup race from a true pause regression. No application code or test gate weakened. Artifact 16882298412 SHA-256 `09c2f7386924ed8fff8f6127bd58b87ce76a3b26b7e2f353d68ee2a412add91f`. Exact retest pending, no release.

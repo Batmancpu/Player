@@ -44,7 +44,6 @@ class PlaybackChromeIdleAndroidTest {
     fun actualPlayingAndPausedControlsRespectTheirOwnIdleWindows() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext
-        val source = File.createTempFile("owned-idle-source-", ".mp4", context.cacheDir)
         val video = File.createTempFile("owned-idle-video-", ".mp4", context.cacheDir)
         var activity: PreviewTestActivity? = null
         val visible = AtomicBoolean()
@@ -55,8 +54,8 @@ class PlaybackChromeIdleAndroidTest {
         val previousSettings = SharedPreferencesSnapshot(preferences).also { it.clearForTest() }
         try {
             runBlocking { PortableBackupRuntime.refreshConfirmedGlass(context) }
-            instrument.context.assets.open("synthetic-video.mp4").use { inFile -> source.outputStream().use { inFile.copyTo(it) } }
-            OwnedOpeningEpisodeFixture.write(source, video, 1)
+            // The exact pre-encoded 30s slate was already validated through this live surface.
+            instrument.context.assets.open("synthetic-video.mp4").use { inFile -> video.outputStream().use { inFile.copyTo(it) } }
             val host = instrument.startActivitySync(Intent(context, PreviewTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
             activity = host
@@ -124,7 +123,7 @@ class PlaybackChromeIdleAndroidTest {
             }
             fun awaitDecodedSlate(view: LiveVideoGlassView, phase: String) {
                 var latest: Int? = null
-                val correct = waitUntil(2_500L) {
+                val correct = waitUntil(if (phase == "playing-before-pause") 7_000L else 2_500L) {
                     val pixel = decodedPixel(view)
                     latest = pixel
                     pixel != null && Color.red(pixel) in 32..68 && Color.green(pixel) in 48..84 &&
@@ -161,6 +160,8 @@ class PlaybackChromeIdleAndroidTest {
             assertTrue("Real footage starts with controls shown", waitUntil(12_000L) { playing.get() && visible.get() })
             val liveBeforePause = checkNotNull(currentSurface()) { "Expected the actual live surface before pausing" }
             awaitDecodedSlate(liveBeforePause, "playing-before-pause")
+            if (!visible.get()) tapVideo()
+            assertTrue("Controls are shown before the real pause", waitUntil(2_000L) { visible.get() })
             instrument.runOnMainSync { checkNotNull(currentPlayer()).pause() }
             assertTrue("The player really paused", waitUntil(3_000L) { !playing.get() && visible.get() })
             val pauseStart = maxOf(playingTime.get(), visibilityTime.get())
@@ -205,7 +206,6 @@ class PlaybackChromeIdleAndroidTest {
             } finally {
                 previousSettings.restore()
                 runBlocking { PortableBackupRuntime.refreshConfirmedGlass(context) }
-                source.delete()
                 video.delete()
             }
         }
