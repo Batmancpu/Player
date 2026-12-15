@@ -179,13 +179,17 @@ internal fun LocalPlayerScreen(
     val seekGestureLabel = stringResource(R.string.player_double_tap_seek)
     val seekBackValue = stringResource(R.string.player_seek_seconds_option, seekSteps.backSeconds)
     val seekForwardValue = stringResource(R.string.player_seek_seconds_option, seekSteps.forwardSeconds)
+    var controlsVisible by remember(target.uri) { mutableStateOf(true) }
+    var menu by remember(target.uri) { mutableStateOf<PlayerMenuPage?>(null) }
+    val playerMenuExpanded = menu != null
     val saver = rememberSystemPowerSaver()
     val thermal = rememberSystemThermalBudget()
     val windowBudget = rememberSustainedGlassBudget(
         window = remember(context) { context.windowForGlassBudget() },
         lifecycle = lifecycle,
         requested = glassEnabled && isGlassSupported() && !savedAppearance.reduceBlur &&
-            !saver && !thermal.deferOptionalWork && savedAppearance.qualityBudget != GlassQualityBudget.LIGHT,
+            !saver && !thermal.deferOptionalWork && savedAppearance.qualityBudget != GlassQualityBudget.LIGHT &&
+            (controlsVisible || playerMenuExpanded),
     )
     val appearance = remember(savedAppearance, saver, thermal, windowBudget) {
         savedAppearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
@@ -213,9 +217,6 @@ internal fun LocalPlayerScreen(
     var softwareDecoderForced by remember(target.uri) { mutableStateOf(false) }
     var hasAudioTracks by remember(target.uri) { mutableStateOf(false) }
     var availableTracks by remember(target.uri) { mutableStateOf(Tracks.EMPTY) }
-    var controlsVisible by remember(target.uri) { mutableStateOf(true) }
-    var menu by remember(target.uri) { mutableStateOf<PlayerMenuPage?>(null) }
-    val playerMenuExpanded = menu != null
     // A transient selector is part of player chrome: even if an older timeout
     // races state delivery, its anchor and the transport remain composed.
     val playerChromeVisible = controlsVisible || playerMenuExpanded
@@ -262,9 +263,12 @@ internal fun LocalPlayerScreen(
         accessibility?.addTouchExplorationStateChangeListener(listener)
         onDispose { accessibility?.removeTouchExplorationStateChangeListener(listener) }
     }
-    val shouldAutoHideControls by rememberUpdatedState(
-        controlsVisible && isPlaying && !isScrubbing && !locked && !surfacePressed && !touchExploration &&
-            !playerMenuExpanded,
+    fun chromeIdleDelayNow(): Long? = playbackChromeIdleDelayMillis(
+        visible = controlsVisible && firstFrame,
+        playing = isPlaying,
+        pausedReady = !playRequested && playbackState == Player.STATE_READY,
+        blocked = isScrubbing || locked || surfacePressed || touchExploration || menu != null || error ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
     )
     var importedSubtitle by remember(target.uri) { mutableStateOf(savedPlayerSubtitle(context, target)) }
     var subtitleImportMessage by remember(target.uri) { mutableStateOf<String?>(null) }
@@ -869,17 +873,14 @@ internal fun LocalPlayerScreen(
             }
         }
     }
-    LaunchedEffect(player, shouldAutoHideControls, chromeInteractionEpoch) {
-        if (shouldAutoHideControls) {
-            val epoch = chromeInteractionEpoch
-            delay(PLAYER_CHROME_AUTO_HIDE_MS)
-            // The coroutine's captured values may already be stale while
-            // Compose is cancelling/restarting an idle timer. Read live state
-            // so a newly opened popup or sheet cannot be hidden by the old job.
-            if (shouldAutoHideControls && epoch == chromeInteractionEpoch) {
-                controlsVisible = false
-            }
-        }
+    val chromeIdleDelay = if (lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) chromeIdleDelayNow() else null
+    val shouldAutoHideControls = chromeIdleDelay != null
+    LaunchedEffect(player, shouldAutoHideControls, chromeInteractionEpoch, chromeIdleDelay) {
+        val scheduledDelay = chromeIdleDelay ?: return@LaunchedEffect
+        val epoch = chromeInteractionEpoch
+        delay(scheduledDelay)
+        // Read the actual current gesture, menu and player state, even before the next recomposition.
+        if (chromeIdleDelayNow() == scheduledDelay && epoch == chromeInteractionEpoch) controlsVisible = false
     }
     LaunchedEffect(controlsVisible) {
         controlsVisibilityChanged(controlsVisible)
@@ -2736,7 +2737,6 @@ private fun FramingScopeActions(
     )
 }
 
-private const val PLAYER_CHROME_AUTO_HIDE_MS = 3_000L
 
 /** Only codec failures warrant retrying with the alternate local decoder. */
 internal fun isDecoderFallbackError(errorCodeName: String): Boolean =

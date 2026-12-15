@@ -1,14 +1,14 @@
-name: One-time H07 measured optical budget
+name: One-time H08 playback chrome idle
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/check-h07-measured-optical-budget-once.yml']
+    paths: ['.github/workflows/check-h08-player-chrome-idle-once.yml']
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == 'c3197ecb213de017aca1a2e7fe32517d2a0f1ec5' && github.event.head_commit.message == 'Adapt decorative glass to sustained Android window deadlines' }}
+    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '47a5eaf72b6d7cbae1672a2ab8f7416268cd89d8' && github.event.head_commit.message == 'Stop idle playback chrome without touching the decoded video' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Dispatch only owned real Window metrics proof after exact ordinary CI
+      - name: Dispatch only real playback idle and optical continuity after exact ordinary CI
         shell: bash
         run: |
           set -euo pipefail
@@ -35,4 +35,4 @@ jobs:
           [[ "$(gh api "${runs}?branch=main&event=workflow_dispatch&head_sha=${GITHUB_SHA}&per_page=1" --jq .total_count)" == 0 ]]
           gh workflow run ci.yml --repo "$repo" --ref main \
             -f publish_release=false -f run_device_tests=true \
-            -f 'instrumentation_test=com.mangoloads.player.ui.glass.AndroidGlassFrameBudgetTest#actualWindowDeadlinesReduceAndRestoreOnlyTheEffectiveGlassCap'
+            -f 'instrumentation_test=com.mangoloads.player.ui.library.PlaybackChromeIdleAndroidTest#actualPlayingAndPausedControlsRespectTheirOwnIdleWindows'

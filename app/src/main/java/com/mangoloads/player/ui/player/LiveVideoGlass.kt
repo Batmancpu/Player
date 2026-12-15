@@ -104,6 +104,7 @@ internal class LiveVideoGlassView(
     private val refreshVote = CompositedFrameRateVote(holder) { display }
     val videoFrameAvailable: Boolean get() = renderer.hasFrame
     private var patches = emptyList<VideoGlassRegion>()
+    private var opticalRegionsVisible = false
     private val position = IntArray(2)
     private var lastOriginX = Int.MIN_VALUE
     private var lastOriginY = Int.MIN_VALUE
@@ -139,8 +140,13 @@ internal class LiveVideoGlassView(
             renderer.state = state
             requestRender()
         }
-        getLocationOnScreen(position)
-        if (position[0] != lastOriginX || position[1] != lastOriginY) publishPatches()
+        if (opticalRegionsVisible != chromeVisible) {
+            opticalRegionsVisible = chromeVisible
+            publishPatches()
+        } else if (opticalRegionsVisible) {
+            getLocationOnScreen(position)
+            if (position[0] != lastOriginX || position[1] != lastOriginY) publishPatches()
+        }
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -149,6 +155,13 @@ internal class LiveVideoGlassView(
     }
 
     private fun publishPatches() {
+        if (!opticalRegionsVisible) {
+            if (renderer.patches.isNotEmpty()) {
+                renderer.patches = emptyList()
+                requestRender()
+            }
+            return
+        }
         getLocationOnScreen(position)
         lastOriginX = position[0]
         lastOriginY = position[1]
