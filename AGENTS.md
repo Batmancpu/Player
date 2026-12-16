@@ -161,7 +161,9 @@ Before ending a session:
 
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
-## Recent agent changes (every subsequent change adds a short dated entry)
+## Recent agent changes
+
+- 2026-12-16: Opened a fresh post-release Android runtime audit on the v0.1.1148 application source. Added one exact-parent, non-publishing invocation of the existing device suite; results pending. Remove the dispatcher and link the audit evidence at closeout. (every subsequent change adds a short dated entry)
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.
 

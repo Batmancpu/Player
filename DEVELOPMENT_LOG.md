@@ -1,3 +1,8 @@
+## 2026-12-16 — Post-release runtime audit started
+
+- v0.1.1148 application code unchanged. A one-shot exact-head dispatcher invokes existing Android CI with device tests enabled and publication disabled. No signer or public APK is requested.
+- Verification pending; next read the exact workflow, test records and rendered evidence, investigate reproducible regressions, and remove this dispatcher.
+
 ## 2026-12-14 — Test a recurring opening with three real synthesized episodes
 
 The idle route integration compiled. Verify decoder and matcher with real Android-generated test files and exact timing cache reopen/cancellation. No product code change or APK. See [G checkpoint](docs/ADDITIONAL_BATCH_G_CHECKPOINT.md).
