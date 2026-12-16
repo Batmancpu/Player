@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-16: Fixed the mounted official trailer wrapper so focus changes don't replay an explicit pause or natural end; added red/green JS test. Home dock instrumentation now verifies real gesture delivery and a repeat reverse in the Home gutter without changing production dock code. [Post-release audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records baseline facts; exact ordinary and focused Android runs pending.
+
 - 2026-12-16: Opened a fresh post-release Android runtime audit on the v0.1.1148 application source. Added one exact-parent, non-publishing invocation of the existing device suite; results pending. Remove the dispatcher and link the audit evidence at closeout. (every subsequent change adds a short dated entry)
 
 - 2026-12-14: F03 Home native red/blue motion verified; retest the real artwork touch using the already visible video bounds, then confirm Details and resume. No APK.

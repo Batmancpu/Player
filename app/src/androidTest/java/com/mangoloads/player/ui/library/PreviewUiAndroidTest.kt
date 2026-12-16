@@ -3664,7 +3664,10 @@ class PreviewUiAndroidTest {
             fun milestone(stage: String) {
                 android.util.Log.i("CinemaUiTest", "Dock $tag $stage position=${position(tag)}")
             }
-            fun swipe(route: String, upward: Boolean, duration: Int, partial: Boolean = false) {
+            fun swipe(
+                route: String, upward: Boolean, duration: Int, partial: Boolean = false,
+                homeGutter: Boolean = false,
+            ) {
                 val viewport = checkNotNull(freshVisibleBounds("cinema-catalogue-$route"))
                 val screen = activeScreenBounds()
                 val margin = maxOf(12, screen.height() / 30)
@@ -3675,10 +3678,16 @@ class PreviewUiAndroidTest {
                 val start = if (upward) bottom else top
                 val travel = if (partial) (bottom - top) / 3 else bottom - top
                 val end = if (upward) start - travel else start + travel
-                android.util.Log.i("CinemaUiTest", "Dock $route swipe start=$start end=$end duration=$duration position=${position(route)}")
-                ParcelFileDescriptor.AutoCloseInputStream(
-                    automation.executeShellCommand("input swipe ${viewport.centerX()} $start ${viewport.centerX()} $end $duration"),
-                ).use { it.readBytes() }
+                // Cover both an artwork-column drag and the outer Home list gutter. The
+                // latter is inside the tagged LazyColumn but outside the clickable cards.
+                val x = if (homeGutter && route == "HOME") {
+                    viewport.left + maxOf(8, (12 * context.resources.displayMetrics.density).toInt())
+                } else viewport.centerX()
+                android.util.Log.i("CinemaUiTest", "Dock $route swipe x=$x start=$start end=$end duration=$duration position=${position(route)}")
+                val output = ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input swipe $x $start $x $end $duration"),
+                ).bufferedReader().use { it.readText().trim() }
+                assertTrue("Android input swipe reported an error: $output", output.isEmpty())
                 android.util.Log.i("CinemaUiTest", "Dock $route swipe injected")
             }
             fun enterSearch(populate: Boolean) {
@@ -3749,10 +3758,21 @@ class PreviewUiAndroidTest {
             swipe(tag, true, 650)
             expect(index, true)
             val secondDeep = stablePosition(tag)
-            swipe(tag, false, 650, partial = true)
+            swipe(tag, false, 650, partial = true, homeGutter = index == 0)
+            // Do not treat four unchanged accessibility reads immediately after the
+            // injection as a legitimate new settled position.
+            if (!awaitCondition(2_000) { position(tag)?.let { it != secondDeep } == true }) {
+                captureSyntheticScreenshot("production-dock-$tag-repeated-reverse-no-motion", settleMs = 0)
+                fail("Repeated reversal did not move content; before=$secondDeep current=${position(tag)}")
+            }
             val secondPartial = stablePosition(tag)
-            assertTrue("Repeated reversal remains away from top", secondPartial != secondDeep && secondPartial != atTop)
+            if (secondPartial == secondDeep || secondPartial == atTop) {
+                captureSyntheticScreenshot("production-dock-$tag-repeated-reverse-unexpected", settleMs = 0)
+            }
+            assertTrue("Repeated reversal remains away from top; before=$secondDeep after=$secondPartial",
+                secondPartial != secondDeep && secondPartial != atTop)
             expect(index, true)
+            if (index == 0) captureSyntheticScreenshot("production-dock-HOME-repeated-reverse", settleMs = 0)
             milestone("repeated reversal")
 
             // A short, fast upward-content fling must stop short of the real top.

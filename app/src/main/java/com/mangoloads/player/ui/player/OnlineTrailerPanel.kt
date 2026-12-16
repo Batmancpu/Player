@@ -170,7 +170,12 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                         started = true
                         lastMovingAt = now
                     }
-                    2, 0 -> lastMovingAt = now // A user may pause; do not override native controls.
+                    2, 0 -> {
+                        // Keep the native controls available on return after an explicit
+                        // pause or a natural finish; this is not a stalled startup.
+                        if (view.preservesProviderStop) started = true
+                        lastMovingAt = now
+                    }
                 }
                 if (!started && now - requestAt >= TrailerStartupBudgetMs) {
                     if (com.mangoloads.player.BuildConfig.DEBUG) {
@@ -234,6 +239,8 @@ private class OfficialTrailerWebView(
     var rejection: Int? = null
         private set
     var released: Boolean = false
+        private set
+    var preservesProviderStop = false
         private set
     var status: Int by mutableStateOf(-1)
         private set
@@ -314,9 +321,12 @@ private class OfficialTrailerWebView(
                         status = -5
                         return@evaluateJavascript
                     }
-                    // Encode mute separately from signed IFrame state in a small integer.
+                    // The low digit carries mute and deliberate-stop state independently
+                    // from the signed IFrame state in the tens position.
+                    val flags = kotlin.math.abs(number % 10)
+                    preservesProviderStop = flags == 3 || flags == 4
                     status = number / 10
-                    onMuted(number % 10 != 2 && number % 10 != -2)
+                    onMuted(flags != 2 && flags != 4)
                 }
             }
         })
@@ -349,9 +359,9 @@ private class OfficialTrailerWebView(
           src="https://www.youtube.com/embed/$id?enablejsapi=1&amp;origin=$origin&amp;autoplay=0&amp;playsinline=1&amp;controls=1"></iframe>
         <script>
         let player, ready = false, visibleRequest = false, failed = false, started = false, errorCode = 0;
-        let initialCueTimer = 0;
+        let initialCueTimer = 0, preserveProviderStop = false;
         function requestPlay(allowUncued = false) {
-          if (!ready || !visibleRequest || started || failed) return;
+          if (!ready || !visibleRequest || started || failed || preserveProviderStop) return;
           // onReady can precede the initial cue. Wait briefly for the actual
           // cued state so the later cue cannot swallow an early play request.
           if (!allowUncued && player.getPlayerState() === -1) {
@@ -367,13 +377,23 @@ private class OfficialTrailerWebView(
         function onYouTubeIframeAPIReady() {
           player = new YT.Player('trailer', {events: {
             onReady: (event) => { player = event.target; ready = true; player.mute(); requestPlay(); },
-            onStateChange: (event) => { if (event.data === 5) requestPlay(); },
+            onStateChange: (event) => {
+              if (event.data === 1 && visibleRequest) {
+                // The user can still explicitly resume with the native controls.
+                preserveProviderStop = false; started = true;
+              }
+              if (event.data === 5) requestPlay();
+            },
             onError: (event) => { errorCode = Number(event.data) || 0; failed = true; },
             onAutoplayBlocked: () => { errorCode = -1; failed = true; }
           }});
         }
         window.brrInitialPlay = () => { visibleRequest = true; requestPlay(); };
         window.brrPause = () => {
+          if (visibleRequest && ready && started) {
+            const state = player.getPlayerState();
+            preserveProviderStop = state === 2 || state === 0;
+          }
           visibleRequest = false; started = false;
           clearTimeout(initialCueTimer); initialCueTimer = 0;
           if (ready) { player.mute(); player.pauseVideo(); }
@@ -386,7 +406,7 @@ private class OfficialTrailerWebView(
           if (!ready) return -201;
           let state = player.getPlayerState();
           if (state === 1 && !(player.getCurrentTime() > .03)) state = 3;
-          const flag = player.isMuted() ? 1 : 2;
+          const flag = (player.isMuted() ? 1 : 2) + (preserveProviderStop ? 2 : 0);
           return state < 0 ? state * 10 - flag : state * 10 + flag;
         };
         </script><script src="https://www.youtube.com/iframe_api"></script></body></html>

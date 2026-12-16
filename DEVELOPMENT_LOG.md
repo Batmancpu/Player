@@ -1,3 +1,9 @@
+## 2026-12-16 — Repair the experimental trailer pause lifecycle and Home dock audit fixture
+
+- The actual inline IFrame script replayed manually paused media after the same mounted view regained eligibility. A controlled regression failed before and passes after. Preserve official paused/ended state, keep prior actively playing/buffering resumes muted, and honor native Play and provider denial. Default-off consent, rights checks, features, media, and signing are unchanged.
+- Baseline Android CI 49728440903 passed the isolated offline playback test but shard 3 failed after the second partial Home swipe. Screenshots independently checked in artifact 16966673212 show the first reversal and compact dock. Keep the genuine card-column gesture, use a non-clickable Home gutter for the repeated reversal, and require fresh measured movement and non-top compact state. This is a fixture change, not a product dock defect claim.
+- [Post-release audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records exact tests and evidence. Next: finish the current workflow safely, verify this commit's ordinary and one focused emulator check, then remove the one-shot runner and complete the report. No signing or publication.
+
 ## 2026-12-16 — Post-release runtime audit started
 
 - v0.1.1148 application code unchanged. A one-shot exact-head dispatcher invokes existing Android CI with device tests enabled and publication disabled. No signer or public APK is requested.
