@@ -72,3 +72,7 @@ The full suite passed three device shards and offline playback. One direct volum
 ### 2026-12-16 — Preview touch verification
 
 The latest full run passed the playback slider, settings and poster journeys but one compact preview touch missed its target. The test now reacquires visible bounds after screenshot capture and verifies delivery through the actual play callback. All other gates passed. The full rerun is pending.
+
+### 2026-12-16 — J0–J7 integration verified
+
+The integrated source at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary CI](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized CI](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual checks](https://github.com/Batmancpu/Player/actions/runs/49823342227), and the [full Android 15 suite and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501). All four device shards passed. Captured navigation frames and motion evidence were inspected. The release commit changes only these records and removes the temporary verification dispatcher. The signed ARM64 publication is initiated by this commit. Physical OPPO behavior and live external provider availability remain dependent on the owner's device and network.

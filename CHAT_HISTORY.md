@@ -1573,3 +1573,7 @@ CI 1181 ordinary, 1182 focused visual and 1183 optimized passed. Full device 118
 ### 2026-12-16 — Search and poster chooser device verification
 
 The exact-head device suite exposed accessibility lookup differences for the accented search result and a bounded poster chooser. The search journey now uses the result's accessible description. The poster journey reveals and activates the enabled second row, then verifies the stored selection and automatic reset. Ordinary, optimized and focused visual checks passed on the preceding commit. The revised device suite and release remain to be verified.
+
+### 2026-12-16 — J0–J7 integration verified
+
+The integrated source at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary CI](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized CI](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual checks](https://github.com/Batmancpu/Player/actions/runs/49823342227), and the [full Android 15 suite and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501). All four device shards passed. Captured navigation frames and motion evidence were inspected. The release commit changes only these records and removes the temporary verification dispatcher. The signed ARM64 publication is initiated by this commit. Physical OPPO behavior and live external provider availability remain dependent on the owner's device and network.
