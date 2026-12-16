@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '0fead55b944a3c49b3fbe163da8714607e603b60' &&
-      github.event.head_commit.message == 'test: isolate playback slider gesture sessions' }}
+      github.event.before == '6781e12f02440f0e13d70c425216237a41135016' &&
+      github.event.head_commit.message == 'test: refresh preview touch bounds after capture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

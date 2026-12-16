@@ -68,3 +68,7 @@ Ordinary, optimized and focused visual checks passed. The full device suite iden
 ### 2026-12-16 — Playback side control isolation
 
 The full suite passed three device shards and offline playback. One direct volume gesture failed after alternating controls. The test now waits for previous controls to leave the video surface and for Android volume readback to settle before asserting the actual stream change. The revised full suite remains pending.
+
+### 2026-12-16 — Preview touch verification
+
+The latest full run passed the playback slider, settings and poster journeys but one compact preview touch missed its target. The test now reacquires visible bounds after screenshot capture and verifies delivery through the actual play callback. All other gates passed. The full rerun is pending.

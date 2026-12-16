@@ -2071,9 +2071,25 @@ class ResumeFrameDocumentsUiAndroidTest {
                         action.id == AccessibilityNodeInfo.ACTION_CLICK && action.label?.toString() == "Play local video"
                     } })
                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-compact-preview-play.png")
-                tap(stable)
-                val playDeadline = SystemClock.uptimeMillis() + 3_000L
-                while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) SystemClock.sleep(100L)
+                // Capturing a screenshot can take long enough for the page to
+                // scroll or settle. Resolve the real touch target again afterward.
+                val playDeadline = SystemClock.uptimeMillis() + 8_000L
+                var lastTap = 0L
+                while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) {
+                    val active = automation.rootInActiveWindow
+                        ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
+                    val heading = active?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
+                    val dockNow = active?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
+                    if (heading != null && dockNow != null && SystemClock.uptimeMillis() - lastTap > 2_000L) {
+                        val targetBounds = Rect().also(heading::getBoundsInScreen)
+                        val dockNowBounds = Rect().also(dockNow::getBoundsInScreen)
+                        if (!targetBounds.isEmpty && targetBounds.bottom <= dockNowBounds.top - 8) {
+                            tap(heading)
+                            lastTap = SystemClock.uptimeMillis()
+                        }
+                    }
+                    SystemClock.sleep(120L)
+                }
                 assertEquals("The unobscured touch plays the selected local title", expected, played.get()?.first)
                 assertNotNull("Existing local still is supplied for playback transition", played.get()?.second)
                 return
