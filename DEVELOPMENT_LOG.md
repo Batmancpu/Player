@@ -1,3 +1,9 @@
+## 2026-12-16 — Close the post-release runtime audit
+
+- [Post-release runtime audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records actual Android execution, XML counts and artifact hashes, inspected states, the reproduced official trailer pause defect and its red/green wrapper regression, the initial Home fixture failure and the focused verification with logged non-top and actual-top positions.
+- First runtime 49728440903: 222 passes, three live-provider skips, one Home reversal fixture failure; separate local H.264 case and R8 Android launch passed. Exact 5d52bc5 ordinary 49729719069 passed all 159 host cases. Focused 49729737896: one observed Home case passed, capture and XML independently verified.
+- Remove the exact-commit audit dispatcher. No permanent signing, publication, physical device acceptance, or live online-trailer verification. Next release must use normal gates; existing public v0.1.1148 unchanged.
+
 ## 2026-12-16 — Repair the experimental trailer pause lifecycle and Home dock audit fixture
 
 - The actual inline IFrame script replayed manually paused media after the same mounted view regained eligibility. A controlled regression failed before and passes after. Preserve official paused/ended state, keep prior actively playing/buffering resumes muted, and honor native Play and provider denial. Default-off consent, rights checks, features, media, and signing are unchanged.

@@ -2,7 +2,7 @@
 
 ## Result at a glance
 
-The audit ran on Android 15. Local offline playback passed; the first Home dock reversal fixture reported an intermittent failure. One experimental online-trailer lifecycle defect was reproduced and repaired in source. This source snapshot is pending exact post-change CI verification.
+I ran brrPlayer on Android 15. Fresh offline playback and the release-like optimized launch passed. Baseline Android XML recorded 222 passes, three deliberate live-provider skips and one Home repeated-swipe failure. I repaired a separately reproduced experimental trailer pause bug and tightened the Home gesture fixture without changing the production dock. The exact code passed all 159 host contract checks, JVM/build validation and the focused real Home gesture rerun. No new production APK was published.
 
 ## Request, baseline and release boundary
 
@@ -17,7 +17,16 @@ The cloud work computer did not have Android tools/a configured SDK or KVM. I us
 
 The temporary, exact-parent dispatcher invoked `ci.yml` on the checked main revision with `publish_release=false`, `run_device_tests=true` and no class selector. The app actually installs and runs on CI: Android instrumentation uses package code and fixture documents, a separate low-level Android playback journey renders local H.264 in airplane mode, and shard 0 builds and launches a release-like R8 benchmark package. Ordinary push validation covers host contracts, Gradle, app tests and release boundaries. The exact dispatch receipt, instrumentation artifacts and ordinary checks are separate pieces of evidence.
 
-- [Ordinary baseline 49728424618](https://github.com/Batmancpu/Player/actions/runs/49728424618) passed Python (158), JVM, and schema validation. [Android baseline 49728440903](https://github.com/Batmancpu/Player/actions/runs/49728440903) ran the four-part Android suite and the separate offline check. [Offline 153188857746](https://github.com/Batmancpu/Player/actions/runs/49728440903/job/153188857746) rendered a first H.264 frame and verified actual position advance while airplane mode was enabled. XML in artifact 16966323816 recorded one test, no skips, 3.292 s (digest in final evidence).
+| Stage | Revision and job | Result |
+| --- | --- | --- |
+| First ordinary push | [49728424618](https://github.com/Batmancpu/Player/actions/runs/49728424618), job 153188814604, baseline `c4dc676` | Passed. 158 Python checks; Gradle JVM and Room v1–v7 schema validation passed. |
+| First full Android suite | [49728440903](https://github.com/Batmancpu/Player/actions/runs/49728440903), baseline `c4dc676` | Whole workflow red because Home dock shard 3 failed. The other three shards completed successfully. |
+| Offline H.264 playback | [49728440903/job/153188857746](https://github.com/Batmancpu/Player/actions/runs/49728440903/job/153188857746), baseline `c4dc676` | 1 pass, no skip (3.292 s). Enabled and read back airplane mode, observed first rendered frame, required at least 250 ms of progress, then restored the previous connectivity state. |
+| Optimized first-run launch | [49728440903/job/153188857809](https://github.com/Batmancpu/Player/actions/runs/49728440903/job/153188857809), baseline `c4dc676` | R8 release-like benchmark installed and reached “Choose library folder.” The 41,933,633-byte benchmark passed ABI/16 KiB alignment and packaged privacy checks (5 app notices and 7 NextLib notices). This is not the signed production APK. |
+| Exact post-fix ordinary push | [49729719069](https://github.com/Batmancpu/Player/actions/runs/49729719069), job 153193007848, fix `5d52bc5366f0a96f1e179538cf3a95a85a583732` | 159 Python checks, no skips including the new Node wrapper regression; source compilation, Gradle JVM tests, pinned native policy and Room checks passed. Signing and publishing were skipped. |
+| Exact post-fix Home gesture | [49729737896](https://github.com/Batmancpu/Player/actions/runs/49729737896), fix `5d52bc5366f0a96f1e179538cf3a95a85a583732` | Passed, job 153194968717. One actual case (23.918 s), no failures or skips. The artifact and rendered states are detailed below. |
+
+The [baseline dispatcher](https://github.com/Batmancpu/Player/actions/runs/49728424603) and [fix dispatcher](https://github.com/Batmancpu/Player/actions/runs/49729719124) had the exact repository, parent, message and main head guards. They checked there was no duplicate dispatch, then called the unchanged CI. The focused request used only `com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop`. It queued behind the first device suite in the existing CI concurrency group; no baseline job was canceled and there were no concurrent changes to the tested revision. The dispatcher's guards are removed at closeout.
 
 ## Reproduced issue: embedded trailer ignored a pause when the window regained focus
 
@@ -52,10 +61,46 @@ I downloaded and verified [shard 3 artifact 16966673212](https://github.com/Batm
 
 ## Runtime and rendered checks
 
-See the baseline findings above. Post-fix focused Android and ordinary gates are still pending. No live provider pass is claimed.
+### Baseline Android XML accounting
+
+| Android shard | Passed / skipped / failed | Checksum-verified result archive |
+| --- | --- | --- |
+| 0 | 82 / 2 / 0 | [16967762675](https://github.com/Batmancpu/Player/actions/runs/49728440903/artifacts/16967762675) — `bf0aa543ffd53c7b692450a4fd6fe5822413a5159c5429adc608cf573e104009` |
+| 1 | 64 / 0 / 0 | [16968056840](https://github.com/Batmancpu/Player/actions/runs/49728440903/artifacts/16968056840) — `8bc776ee03517da4bf8121b9e8563ad9664a23ca9d7b08b3e15fdc28b38cf511` |
+| 2 | 75 / 1 / 0 | [16967792091](https://github.com/Batmancpu/Player/actions/runs/49728440903/artifacts/16967792091) — `b7edaa61c7ae681409f1ba20fa937a935c6248fe0505ca0f56e9854035eea861` |
+| 3 | 0 / 0 / 1 | [16966673212](https://github.com/Batmancpu/Player/actions/runs/49728440903/artifacts/16966673212) — `acf2fab996fc65ee63719cd4a7f790fa8b2847133473670fccb76cad28f08945` |
+| Separate offline | 1 / 0 / 0 | [16966323816](https://github.com/Batmancpu/Player/actions/runs/49728440903/artifacts/16966323816) — `8dd3ee3dd901cf97aa3cb50ffc5b4d51a26807863abcddb3724a3db437f67355` |
+
+**222 passed, three deliberately skipped live public-provider probes, one failed Home test** across the fresh baseline XML reports (226 cases). The optimized startup is a separate CI step. A later targeted recheck does not change the baseline accounting and is not an entire second full suite.
+
+### What the fresh app runs exercised
+
+| Area | Observed evidence and scope |
+| --- | --- |
+| Launch, library and upgrades | Actual launcher Activity and owner retained across Activity recreation, read-only SAF fixtures, persisted selection and scoped resume assertions, plus historical Room v1–v7 generation/validation. It does not establish an installed signed-device upgrade. |
+| Video and original playback state | Rendered local H.264 offline; seek and exact embedded chapter navigation; verified file framing preference; saved decoder recovery did not restart healthy playback; first-frame and direct-surface preservation exercised with Battery Saver and simulated thermal protection. |
+| Audio, captions and gestures | Observed stereo PCM output; compatible audio selection preserved video position/captions; English main audio won over commentary while explicit choice retained precedence; English full dialogue and explicit Off preserved without replacing video; 2× cancellation restored pitch/rate; actual Android media volume readback and opposite-side landscape cancellation passed. No physical codec/route breadth claim. |
+| Catalogue, motion and dock | Distinct Home/Details artwork roles; Continue Watching swipe retained the fixture marker's aspect; real poster handoff and reverse frames captured; Movies, Shows and Search dock top-boundary cases passed. Home's original repeated reverse failure is documented separately. |
+| Data, Replay and privacy | Real library Profile → Replay period → story passed. Interrupted encrypted restores were handled by scoped fixture journals and the reset regression left source media untouched. Production-like manifest/native-notice check passed; this isn't a full security or independent provider audit. |
+| Trailers | Owned local clip rendered and returned without changing the movie resume; actual paused/ended lifecycle policy reproduced and fixed against the embedded wrapper with controlled provider responses. Live provider probes intentionally skipped; no claim of valid live playback. |
+
+### Rendered evidence actually opened
+
+- **Independent artwork roles**, baseline shard 1: `handset-artwork-roles-home.png` and `handset-artwork-roles-details.png`. The same Sunset Fixture identity, title and Play action display against visibly different two-color owned hero art (green/purple on Home; pink/green on Details). In both, the calibration dot remains round, and the darkening behind the action gives the text a visible edge. This confirms separated fixture artwork roles; it does not judge a real studio poster, the title logo, HDR or iOS parity.
+- **Continue Watching**, baseline shard 2: `handset-resume-held-intermediate.png` and `handset-resume-after.png`. The blue Marigold calibration dot remains round while that tile moves horizontally. The red Lagoon neighbor is distinct; normal off-edge clipping is visible without evidence of distortion in the inspected marker. The fixture does not claim every thumbnail is already decoded or every motion frame is free of jank.
+- **Replay**, baseline shard 2: `i03-replay-summary.png`. The actual route shows an All time Replay card with 12 min of seeded watched time, 1 film, zero series/episodes and an visible Open your story action. The Android emulator journey is independently evidenced by the exact passing real Profile-to-Replay case, not inferred from this image alone.
+- **Local trailer**, baseline shard 2: `f02-owned-trailer-red.png`. The actual Trailer view shows the red synthetic decoded frame, pause affordance and 14-second local fixture timeline. The local test checks frame progression and preserves movie resume state; this screen does not say whether a live online trailer or physical speaker would work.
+- GitHub Actions artifacts are retention-limited. The file names, SHA-256 digests, synthetic fixture assumptions, test names and exact CI URLs are recorded here so a later audit can reproduce the evidence without relying on a permanent screenshot download.
+- **Poster motion**, baseline shard 0: opened the grid source, forward 197 ms/581 ms, settled Details, reverse 181 ms/408 ms and returned frame. The Film 9 tile starts in the lower-right grid slot and visibly expands before the Details title settles; back returns to the same grid positions. Placeholder imagery limits this to geometry, layer continuity and readable settled controls, not photographic quality or a formal OS design comparison.
+- **Playback controls**, baseline shard 0: `side-slider-volume-left.png` and `side-slider-brightness-right.png` show the two opposite-edge indicators separately. Fresh instrumental passes establish Android media-stream change/readback and reversal/cancellation in landscape. Still frames do not establish touch latency or handset GPU behavior.
+
+
+### Exact post-fix Home evidence
+
+[Artifact 16968675373](https://github.com/Batmancpu/Player/actions/runs/49729737896/artifacts/16968675373) SHA-256 `d4a85a82f426097937dbe8a365860c795e15c9ca52f42e16dfbc9f1d00ed5c13`. I independently downloaded, hashed and opened the XML and the new repeated-reverse and expanded screenshots. The second contact started on the requested gutter at `x=12` and went from `(1,36)` to `(0,435)`; the screenshot at that stage has the two-button compact dock and the scrolled Movies header/artwork. The short reverse fling then stayed compact at `(0,480)`; navigation restored that exact non-top position. The last screenshot shows the four-destination dock only after reaching actual `(0,0)`. This is a positive rerun of the unchanged dock's behavior with a better-controlled fixture; it does not establish that a genuine on-card gesture can never be lost. A reproducible on-card loss on a real device would be separate evidence, not a reason to modify the passing fixture result.
 
 ## Known limits and next handoff
 
 - Experimental online trailers remain off by default. The deterministic regression proves only the app's wrapper policy. It establishes neither provider authorization/availability for every title nor moving live YouTube frames, real audio/mute, buffering recovery or autoplay on this emulator or a real phone. Batch I's [native provider results](ADDITIONAL_I_HANDSET_CORRECTIONS.md#final-live-embed-verification-boundary-for-this-candidate) document the actual earlier cue/provider declines. The explicit external YouTube action and local companion paths remain separate. Do not reinterpret offline fixtures as evidence of live online playback.
 - The Android emulator does not prove OPPO Reno10 thermals, refresh rate, physical HDR/Dolby Vision output, HDMI/Bluetooth routing or decoding performance, display/AMOLED optics, or exact timing/latency with the owner's collection. No performance assertions are made for the handset. No on-device upgrade of the permanent-signer production APK was performed.
-- Collect and confirm exact post-fix ordinary and focused jobs; complete this report with their final outcomes; remove the exact-parent dispatcher.
+- No pending run or publication request is part of this audit. The follow-up commit changes documentation and removes the used one-shot dispatcher only; the tested application and test sources remain exactly those in `5d52bc5366f0a96f1e179538cf3a95a85a583732`. Obtainium remains on the verified v0.1.1148 release. The application source fix is queued for the next separately authorized production release, not presented as part of that already-published APK.

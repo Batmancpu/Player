@@ -1,3 +1,7 @@
+## 2026-12-16 — Post-release Android runtime audit closed
+
+[Post-release runtime audit](POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records the baseline Android and offline/optimized launch, rendered screenshots, controlled trailer focus fix and the Home fixture failure then exact focused pass. App/test source 5d52bc5366f0a96f1e179538cf3a95a85a583732 passed ordinary 49729719069 and focused Android 49729737896. No new signed APK or live online trailer acceptance; Obtainium remains v0.1.1148. The temporary dispatcher is removed; no audit workflow remains pending.
+
 ## 2026-12-15 — Batch I owner handset corrections; production hold
 
 ## 2026-12-15 — Verified Batch I production release
