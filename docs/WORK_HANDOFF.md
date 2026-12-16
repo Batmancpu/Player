@@ -1,3 +1,7 @@
+## 2026-12-16 — [K0 follow-up audit](phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
+
+Luna retains implementation. Read the linked K0 findings before K1. Preserve the passive Home test and explicitly test selected Home, actual moving content and successful visual artifact capture. No APK in this documentation update.
+
 ## 2026-12-16 — [Round 2 after 1211](phone-parity/round-2/README.md)
 
 The 1211 release supersedes the older 1169 continuation below. Start the next authorized implementation at K0, read all six chapters, then execute K1–K7. Protect the current installation, inspect live main, collect actual motion evidence and keep native cause distinct from containment. This update is a plan only.

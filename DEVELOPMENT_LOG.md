@@ -1,3 +1,7 @@
+## 2026-12-16 — [K0 follow-up audit](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
+
+Reviewed 1211 production and test paths for web playback status, local video fit and reflected lower band, stale timeout helper, grant cancellation hypothesis, selected-Home input and CI movie collection. Extended the Round 2 verification chapter and index with concrete checks. After initializing the pinned NextLib checkout, all 160 Python checks passed. Android and phone runtime unverified. No code, workflow or release changes.
+
 ## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
 
 Compared private Apple and new Android recording samples against the prior atlas, the 1148 to 1211 production diff, release ledger, preview and exit paths, navigation, catalogue pipeline, optics and settings. Added a six-chapter plan, K0–K7 launch prompt, explicit tradeoff for external trailers and R01–R26 acceptance matrix. Updated AGENTS, history, project context, issue notes, release ledger and handoff. No app, CI, signing or release changes. Runtime unverified. Next authorized step is baseline capture followed by containment and incident tests.

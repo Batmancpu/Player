@@ -89,3 +89,7 @@ Physical OPPO behavior and live external provider availability remain unverified
 ### 2026-12-16 — [Owner follow-up after 1211](round-2/README.md)
 
 The owner reports another inset preview and crash. The v3 trail reaches buffering and records a native exit. Root cause remains unknown. New phone observations reopen dock, header, profile and sheet acceptance. Added the requested Home expansion, return and refresh sequence plus R01–R26 verification. Plan only. No implementation or new release.
+
+## 2026-12-16 — [K0 follow-up audit](round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
+
+Audited production and test paths, including local texture fit, interaction coverage and artifact capture. 160 Python checks passed after initializing pinned NextLib. K0 Android baseline and K1–K7 work remain open.

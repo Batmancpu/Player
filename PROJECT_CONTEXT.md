@@ -1,3 +1,7 @@
+## 2026-12-16 — [K0 follow-up audit](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
+
+The owner retains Luna as the implementer. The audit extends the existing K0 verification requirements for both preview renderers and the actual navigation path.
+
 ## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
 
 The signed J release shipped. Owner phone feedback reopens visual acceptance and crash investigation. The new K0–K7 directive defines a disappearing Home header, explicit compact expansion and real folder/artwork refresh, original dock icons and lens motion, a transforming profile, sheet-local blur and safer preview rendering. Plan only.

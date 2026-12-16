@@ -8,6 +8,8 @@
 
 > GO — Implement K0–K7 on Batmancpu/Player main. Read AGENTS.md and https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/round-2/README.md and all six chapters completely. Reconcile live main and any active work first. Follow the 1211 correction plan through implementation, measured visual review, regression checks, repair and one verified permanently signed ARM64 Obtainium release. Keep the native cause open unless proven. Preserve local playback, data, permissions, identity and signing. Inspect actual rendered motion and record R01–R26 evidence. Monitor each Actions run to completion and fix failures. Do not return another plan or pause between checkpoints. Report real external limits separately.
 
+**K0 audit update** — Read the [1211 rendering and test findings](06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering) before K1. Both the local image geometry and the separate web viewport need inspection.
+
 ## Order of work
 
 | Stage | Required reading and change | Completion evidence |

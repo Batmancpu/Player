@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-16 — [K0 follow-up](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering) maps local preview geometry and weak test signals. Docs only, 160 Python checks passed with pinned NextLib. Luna owns implementation. Next reproduce R02–R06 before K1 edits.
+
 - 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md) reopens physical visual acceptance and native-exit investigation. Documentation and handoff only. No APK, Android tests or root-cause verification. Next authorized implementation starts at K0, then K1 containment.
 
 - 2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.

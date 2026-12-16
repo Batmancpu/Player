@@ -1,3 +1,7 @@
+## 2026-12-16 — [K0 follow-up audit](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
+
+Open audit findings include local preview fit and reflected imagery, a status-only web test signal, unused buffer test policy and missing explicit Home activation coverage. No crash cause established or fix implemented.
+
 ## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
 
 Open on 1211 — native exit classification after a preview lease, unknown actual fault site. The released fixed WebView panel, pinned pageInk header and opaque dropdown remain in source. The dock and glyph files were unchanged since 1148. Open corrective work includes same-version incident attribution, session clocks, Home activations and visual verification. No runtime fix claimed.
