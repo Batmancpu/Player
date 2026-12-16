@@ -131,20 +131,44 @@ private val ProfileEdgeLight = Brush.verticalGradient(
 
 @Composable
 internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
-    Box(
-        Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open settings", onClick = onOpen)
-            .semantics { contentDescription = "Open settings" },
-        contentAlignment = Alignment.Center,
-    ) {
-        // A single local edge light, not a second badge or a blur over the portrait.
-        val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
+    var menu by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    Box {
         Box(
-            Modifier.size(39.dp).clip(CircleShape).background(ProfileColors[profile.color]).then(rim),
+            Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open profile", onClick = { menu = true })
+                .semantics { contentDescription = "Profile" },
             contentAlignment = Alignment.Center,
         ) {
-            if (profile.revision > 0) {
-                AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)
+            val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
+            Box(
+                Modifier.size(41.dp).clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(ProfileColors[profile.color].copy(red = .32f), ProfileColors[profile.color])))
+                    .then(rim),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                if (profile.revision > 0) key(profile.revision) {
+                    AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = menu, onDismissRequest = { menu = false },
+            modifier = Modifier.width(250.dp).background(Color(0xFF262528)),
+            shape = RoundedCornerShape(26.dp),
+        ) {
+            DropdownMenuItem(text = { Text("My library  ✓", color = Color.White) }, onClick = { menu = false })
+            DropdownMenuItem(text = { Text("Edit Profile", color = Color.White) }, onClick = { menu = false; editing = true })
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            DropdownMenuItem(text = { Text("Account Settings", color = Color.White) }, onClick = { menu = false; onOpen() })
+        }
+    }
+    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF262528)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileSettings(profile)
+                TextButton(onClick = { editing = false }) { Text("Done") }
+            }
         }
     }
 }

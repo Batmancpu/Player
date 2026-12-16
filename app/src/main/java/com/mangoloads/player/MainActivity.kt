@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.data.backup.PortableBackupRuntime
+import com.mangoloads.player.ui.privacy.PreviewEvidence
 import com.mangoloads.player.ui.privacy.LegacyProviderDataCleanup
 import com.mangoloads.player.ui.library.LibraryViewModel
 import com.mangoloads.player.ui.theme.PlayerTheme
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private var portableStartup: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PreviewEvidence.initialize(applicationContext)
 
         lifecycleScope.launch { LegacyProviderDataCleanup.run(applicationContext) }
 

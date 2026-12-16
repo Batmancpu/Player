@@ -12,7 +12,7 @@ class DeviceRuntimeDiagnosticTest {
 
     @Test fun reportsMeasuredOrientationRefreshAndInsetsWithoutConfusingRenderedFps() {
         val text = ScanDiagnostics().report(650, 35, device = baseline)
-        assertTrue(text.startsWith("brrPlayer diagnostic report v2"))
+        assertTrue(text.startsWith("brrPlayer diagnostic report v3"))
         assertTrue(text.contains("Display mode: 1080x2412 px"))
         assertTrue(text.contains("Rendered window: 2412x1080 px"))
         assertTrue(text.contains("Build hardware class: OPPO / CPH2531"))

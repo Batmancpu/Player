@@ -33,7 +33,11 @@ internal class ScanDiagnostics {
         libraryWork: LibraryWork? = null,
         glassDeadline: GlassDeadlineDiagnostic? = null,
     ): String = buildString {
-        appendLine("brrPlayer diagnostic report v${if (device == null && cache == null) 1 else 2}")
+        if (device != null || cache != null) {
+            appendLine("brrPlayer diagnostic report v3")
+            append(PreviewEvidence.report())
+            appendLine("Build commit: ${com.mangoloads.player.BuildConfig.SOURCE_COMMIT}")
+        } else appendLine("brrPlayer diagnostic report v1")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
         appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
         libraryWork?.let { appendLine("Observed library work at copy: ${it.name}") }

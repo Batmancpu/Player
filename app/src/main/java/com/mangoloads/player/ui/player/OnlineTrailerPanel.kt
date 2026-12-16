@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.view.View
+import android.widget.FrameLayout
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -24,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,6 +44,8 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.mangoloads.player.ui.privacy.PreviewEvidence
+import com.mangoloads.player.ui.privacy.PreviewIncident
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
@@ -54,6 +58,8 @@ import com.mangoloads.player.ui.library.KinoCheckTrailerCatalogue
 import com.mangoloads.player.ui.library.OnlineTrailerTitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.awaitCancellation
+import org.json.JSONObject
 
 // The WebView checks both the CSS viewport and the native visible-area ratio.
 internal fun youtubePreviewCanAutoplay(width: Int, height: Int, visibleWidth: Int, visibleHeight: Int): Boolean {
@@ -63,9 +69,11 @@ internal fun youtubePreviewCanAutoplay(width: Int, height: Int, visibleWidth: In
 
 @Composable
 internal fun rememberOnlineTrailer(imdbId: String?, series: Boolean, eligible: Boolean): KinoCheckTrailer? {
-    var trailer by remember(imdbId, series, eligible) { mutableStateOf<KinoCheckTrailer?>(null) }
-    LaunchedEffect(imdbId, series, eligible) {
-        if (!eligible || imdbId == null) return@LaunchedEffect
+    val protection by PreviewEvidence.state.collectAsState()
+    val permitted = protection.ready && (!protection.suspended || protection.retry)
+    var trailer by remember(imdbId, series, eligible, permitted) { mutableStateOf<KinoCheckTrailer?>(null) }
+    LaunchedEffect(imdbId, series, eligible, permitted) {
+        if (!eligible || !permitted || imdbId == null) return@LaunchedEffect
         delay(800L)
         trailer = KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(imdbId, series))
     }
@@ -91,8 +99,8 @@ private val OnlineTrailerGap = 3.dp
 internal fun canTryDifferentOfficialUpload(providerCode: Int?): Boolean =
     providerCode == 100 || providerCode == 101 || providerCode == 150
 
-private const val TrailerRecoveryDelayMs = 18_000L
-private const val TrailerStartupBudgetMs = 18_000L
+private const val TrailerRecoveryDelayMs = 1_500L
+private const val TrailerStartupBudgetMs = 4_000L
 internal fun onlineTrailerBufferExpired(started: Boolean, status: Int, quietMs: Long): Boolean =
     started && status == 3 && quietMs >= 9_000L
 
@@ -115,7 +123,17 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }
     var unavailable by remember(trailer) { mutableStateOf(false) }
     var muted by remember(trailer) { mutableStateOf(true) }
-    val view = hosted?.takeIf { it.videoId == activeId }
+    var lease by remember(activeId) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(activeId, foreground, unavailable, coolingDown) {
+        if (!foreground || unavailable || coolingDown) return@LaunchedEffect
+        val granted = PreviewEvidence.arm() ?: run { unavailable = true; return@LaunchedEffect }
+        lease = granted
+        try { awaitCancellation() } finally {
+            lease = null
+            PreviewEvidence.release(granted)
+        }
+    }
+    val view = hosted?.takeIf { it.videoId == activeId && !it.released }
     LaunchedEffect(coolingDown, foreground, activeId) {
         if (!coolingDown || !foreground) return@LaunchedEffect
         // The prior WebView is already disposed. No hidden web playback, network
@@ -138,6 +156,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
         var requestAt = 0L
         var started = false
         var lastMovingAt = 0L
+        var markedHealthy = false
         if (!foreground) { view.pauseAndMute(); return@LaunchedEffect }
         while (isActive && !unavailable && !view.released) {
             val now = SystemClock.elapsedRealtime()
@@ -167,8 +186,10 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                         unavailable = true
                     }
                     1 -> {
-                        started = true
-                        lastMovingAt = now
+                        if (view.moving) {
+                            started = true
+                            lastMovingAt = now
+                        }
                     }
                     2, 0 -> {
                         // Keep the native controls available on return after an explicit
@@ -177,13 +198,18 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                         lastMovingAt = now
                     }
                 }
+                if (!markedHealthy && view.moving && now - requestAt >= 10_000L) {
+                    lease?.let { PreviewEvidence.progress(it, true) }
+                    markedHealthy = true
+                }
                 if (!started && now - requestAt >= TrailerStartupBudgetMs) {
                     if (com.mangoloads.player.BuildConfig.DEBUG) {
                         android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}, stage=${view.startupStage}")
                     }
                     unavailable = true
                 }
-                if (onlineTrailerBufferExpired(started, view.status, now - lastMovingAt)) {
+                if (started && !view.preservesProviderStop && view.status != 2 && view.status != 0 &&
+                    now - lastMovingAt >= 1_200L) {
                     view.pauseAndMute()
                     muted = true
                     if (recoveryUsed) unavailable = true else coolingDown = true
@@ -194,7 +220,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
             delay(350L)
         }
     }
-    if (unavailable || coolingDown || !foreground) return
+    if (unavailable || coolingDown || !foreground || lease == null) return
     val playbackEvidence = if (com.mangoloads.player.BuildConfig.DEBUG && view?.status == 1) Modifier.semantics {
         testTagsAsResourceId = true
         testTag = "online-trailer-playing"
@@ -202,18 +228,36 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     Column(modifier.then(playbackEvidence), verticalArrangement = Arrangement.spacedBy(OnlineTrailerGap)) {
         key(activeId) {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().height(OnlineTrailerViewportHeight).background(Color.Black),
+                modifier = Modifier.fillMaxWidth().height(OnlineTrailerViewportHeight),
                 factory = { context ->
-                    OfficialTrailerWebView(context, activeId) {
-                        if (hosted?.videoId == activeId) unavailable = true
-                    }.apply {
-                        prepare()
-                        hosted = this
+                    FrameLayout(context).apply {
+                        val host = try {
+                            OfficialTrailerWebView(context, activeId) {
+                                if (hosted === it) {
+                                    lease?.let { PreviewEvidence.release(it, PreviewIncident.RENDERER_GONE) }
+                                    unavailable = true
+                                }
+                            }
+                        } catch (_: RuntimeException) {
+                            unavailable = true
+                            null
+                        }
+                        if (host != null) {
+                            addView(host, FrameLayout.LayoutParams(-1, -1))
+                            hosted = host
+                            try {
+                                host.prepare()
+                            } catch (_: RuntimeException) {
+                                host.release()
+                                unavailable = true
+                            }
+                        }
                     }
                 },
-                onRelease = { released ->
-                    released.release()
-                    if (hosted === released) hosted = null
+                onRelease = { container ->
+                    val released = container.getChildAt(0) as? OfficialTrailerWebView
+                    released?.release()
+                    if (hosted === released || hosted?.released == true) hosted = null
                 },
             )
         }
@@ -230,10 +274,12 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
 
 @Suppress("SetJavaScriptEnabled")
 private class OfficialTrailerWebView(
-    context: android.content.Context, val videoId: String, val failed: () -> Unit,
+    context: android.content.Context, val videoId: String, val failed: (OfficialTrailerWebView) -> Unit,
 ) : WebView(context) {
     private val bounds = Rect()
-    private var startedOrRequested = false
+    private var acknowledged = false
+    private var pollSequence = 0L
+    private var pendingPollAt = 0L
     var startupStage = "wrapper-not-ready"
         private set
     var rejection: Int? = null
@@ -241,6 +287,12 @@ private class OfficialTrailerWebView(
     var released: Boolean = false
         private set
     var preservesProviderStop = false
+        private set
+    private var lastSampleMs: Long? = null
+    private var lastSampleAt = 0L
+    private var advancingSamples = 0
+    private var advancedMs = 0L
+    var moving = false
         private set
     var status: Int by mutableStateOf(-1)
         private set
@@ -272,8 +324,10 @@ private class OfficialTrailerWebView(
                 return true // Never replace the bundled top-level HTML.
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                failed()
-                return true // AndroidView removes and destroys this exact failed view.
+                // Invalidate synchronously. No further JS or focus operations may touch this renderer.
+                release()
+                failed(this@OfficialTrailerWebView)
+                return true
             }
         }
     }
@@ -292,18 +346,46 @@ private class OfficialTrailerWebView(
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
-        if (!hasWindowFocus && startedOrRequested) pauseAndMute()
+        if (!hasWindowFocus && acknowledged) pauseAndMute()
     }
 
     fun step(onMuted: (Boolean) -> Unit) {
         if (!eligible()) return
-        if (!startedOrRequested) {
-            startedOrRequested = true
-            evaluateJavascript("window.brrInitialPlay && window.brrInitialPlay()", null)
-        }
-        evaluateJavascript("window.brrStatus ? window.brrStatus() : -200", { value ->
-            if (!released) {
-                val number = value.toIntOrNull() ?: return@evaluateJavascript
+        val now = SystemClock.elapsedRealtime()
+        if (pendingPollAt != 0L && now - pendingPollAt < 900L) return
+        // Expire a lost callback before issuing another request. Late replies carry an obsolete sequence.
+        val sequence = ++pollSequence
+        pendingPollAt = now
+        evaluateJavascript("window.brrEnsureVisible ? window.brrEnsureVisible(1) : false") { ack ->
+            if (released || sequence != pollSequence) return@evaluateJavascript
+            acknowledged = ack == "true"
+            evaluateJavascript("window.brrSample ? window.brrSample() : null") { value ->
+                if (released || sequence != pollSequence) return@evaluateJavascript
+                pendingPollAt = 0L
+                val sample = try { JSONObject(value ?: "") } catch (_: org.json.JSONException) {
+                    return@evaluateJavascript
+                }
+                if (sample.optInt("v", 0) != 1) return@evaluateJavascript
+                val number = sample.optInt("status", -200)
+                val time = sample.optLong("ms", -1L)
+                val sampleAt = SystemClock.elapsedRealtime()
+                val prior = lastSampleMs
+                val elapsed = sampleAt - lastSampleAt
+                if (number / 10 == 1 && time >= 0 && prior != null &&
+                    time > prior && time - prior <= elapsed * 2 + 100) {
+                    advancingSamples++
+                    advancedMs += time - prior
+                    moving = advancingSamples >= 2 && advancedMs >= 100
+                } else if (number / 10 != 1 || time < 0 || prior == null ||
+                    time < prior || time - prior > elapsed * 2 + 100) {
+                    advancingSamples = 0
+                    advancedMs = 0
+                    moving = false
+                } else if (time == prior) {
+                    moving = false
+                }
+                lastSampleMs = time.takeIf { it >= 0 }
+                lastSampleAt = sampleAt
                 // Report only generic startup phases for debug verification; no URLs or IDs.
                 startupStage = when (number) {
                     -200 -> "wrapper-not-ready"
@@ -329,7 +411,8 @@ private class OfficialTrailerWebView(
                     onMuted(flags != 2 && flags != 4)
                 }
             }
-        })
+        }
+        }
     }
 
     fun changeMuted(muted: Boolean) {
@@ -338,14 +421,22 @@ private class OfficialTrailerWebView(
 
     fun pauseAndMute() {
         if (released) return
-        startedOrRequested = false
+        acknowledged = false
+        moving = false
+        lastSampleMs = null
+        advancingSamples = 0
+        advancedMs = 0
+        pollSequence++
+        pendingPollAt = 0L
         evaluateJavascript("window.brrPause && window.brrPause()", null)
     }
 
     fun release() {
         if (released) return
         released = true
-        // Destroy removes the renderer/media when state changes; no background audio route.
+        pollSequence++
+        pendingPollAt = 0L
+        (parent as? android.view.ViewGroup)?.removeView(this)
         destroy()
     }
 
@@ -388,7 +479,11 @@ private class OfficialTrailerWebView(
             onAutoplayBlocked: () => { errorCode = -1; failed = true; }
           }});
         }
-        window.brrInitialPlay = () => { visibleRequest = true; requestPlay(); };
+        window.brrEnsureVisible = (lease) => {
+          if (lease !== 1 || failed) return false;
+          visibleRequest = true; requestPlay(); return true;
+        };
+        window.brrInitialPlay = () => window.brrEnsureVisible(1);
         window.brrPause = () => {
           if (visibleRequest && ready && started) {
             const state = player.getPlayerState();
@@ -408,6 +503,11 @@ private class OfficialTrailerWebView(
           if (state === 1 && !(player.getCurrentTime() > .03)) state = 3;
           const flag = (player.isMuted() ? 1 : 2) + (preserveProviderStop ? 2 : 0);
           return state < 0 ? state * 10 - flag : state * 10 + flag;
+        };
+        window.brrSample = () => {
+          const status = window.brrStatus();
+          const time = ready && !failed ? Number(player.getCurrentTime()) : -1;
+          return {v: 1, status, ms: Number.isFinite(time) && time >= 0 ? Math.floor(time * 1000) : -1};
         };
         </script><script src="https://www.youtube.com/iframe_api"></script></body></html>
     """.trimIndent()

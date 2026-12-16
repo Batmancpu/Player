@@ -137,6 +137,7 @@ import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.R
+import com.mangoloads.player.ui.privacy.PreviewEvidence
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
 import com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic
@@ -2440,6 +2441,7 @@ private fun LibrarySettings(
     onOnlinePreviews: (Boolean) -> Unit,
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
+    val protection by PreviewEvidence.state.collectAsState()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val backupActions = portableBackupActions(selectedLibraryTree)
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
@@ -2465,6 +2467,18 @@ private fun LibrarySettings(
         item(key = "online-trailer-privacy") {
             CinemaSettingsGroup(stringResource(R.string.player_trailer_settings_title)) {
                 CinemaSettingsSwitch(stringResource(R.string.player_trailer_settings_toggle), onlinePreviews, onOnlinePreviews)
+                if (protection.suspended) {
+                    Text("Automatic online previews are paused. Previous incident: ${protection.incident.name.lowercase()}.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Muted)
+                    if (onlinePreviews) CinemaSettingsAction("Try once") {
+                        PreviewEvidence.tryOnce()
+                        onBack()
+                    }
+                    CinemaSettingsAction("Keep previews off") {
+                        onOnlinePreviews(false)
+                        PreviewEvidence.keepOff()
+                    }
+                }
                 Text(stringResource(R.string.player_trailer_settings_privacy),
                     Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -2498,6 +2512,7 @@ private fun LibrarySettings(
                 CinemaSettingsGroup(stringResource(R.string.diagnostics_section_title)) {
                     val reduced = LocalReduceMotion.current
                     CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title)) { onCopyDiagnostics(reduced) }
+                    CinemaSettingsAction("Clear local diagnostic history") { PreviewEvidence.clearHistory() }
                 }
             }
         }

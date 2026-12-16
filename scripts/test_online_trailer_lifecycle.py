@@ -42,6 +42,17 @@ function launch(initialState = 5) {
   return {window, stateChange, plays: () => plays, muted: () => muted, timers, events};
 }
 
+// A native poll before the wrapper exists must leave intent unconsumed.
+{
+  const h = launch();
+  assert.equal(h.window.brrEnsureVisible(0), false);
+  assert.equal(h.plays(), 0);
+  assert.equal(h.window.brrEnsureVisible(1), true);
+  assert.equal(h.window.brrEnsureVisible(1), true); // Lost ACK, repeated poll.
+  assert.equal(h.plays(), 1);
+  assert.equal(h.window.brrSample().v, 1);
+  assert.equal(h.window.brrSample().ms, 500);
+}
 for (const [label, state] of [['manual pause', 2], ['natural end', 0]]) {
   const h = launch();
   h.window.brrInitialPlay();
@@ -100,6 +111,13 @@ for (const state of [1, 3]) {
 
 
 class OnlineTrailerLifecycleTest(unittest.TestCase):
+    def test_native_retries_wrapper_ack_instead_of_latching_before_install(self):
+        source = PANEL.read_text()
+        self.assertIn("window.brrEnsureVisible ? window.brrEnsureVisible(1) : false", source)
+        self.assertNotIn("startedOrRequested = true", source)
+        self.assertIn("sequence != pollSequence", source)
+        self.assertIn("if (released || sequence != pollSequence)", source)
+
     @unittest.skipUnless(shutil.which("node"), "requires the GitHub runner's Node.js")
     def test_official_wrapper_does_not_override_pause_end_or_provider_denial(self):
         script = re.search(r"<script>\s*(let player,.*?)</script>", PANEL.read_text(), re.S)
