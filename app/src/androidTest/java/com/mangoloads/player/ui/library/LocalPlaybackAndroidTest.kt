@@ -1381,7 +1381,7 @@ class LocalPlaybackAndroidTest {
         }
     }
 
-    @Test(timeout = 45_000)
+    @Test(timeout = 75_000)
     fun rightSwipeChangesAndroidMediaStreamAndVolumeKeyUsesTheSameStream() {
         val audio = checkNotNull(context.getSystemService(android.media.AudioManager::class.java))
         val stream = android.media.AudioManager.STREAM_MUSIC
@@ -1467,6 +1467,24 @@ class LocalPlaybackAndroidTest {
             }
             assertEquals("Left swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
             // Exercise direct touch left for volume, right for brightness after the raw gestures.
+            // A prior side control can overlap the next video gesture. Wait for
+            // its exit so each raw gesture begins on the video surface.
+            fun awaitSideControlsHidden() {
+                val deadline = SystemClock.uptimeMillis() + 7_000L
+                fun hasSlider(node: AccessibilityNodeInfo): Boolean {
+                    if (node.isVisibleToUser && node.viewIdResourceName in
+                        setOf("player-side-slider-volume", "player-side-slider-brightness")) return true
+                    for (i in 0 until node.childCount) if (node.getChild(i)?.let(::hasSlider) == true) return true
+                    return false
+                }
+                while (SystemClock.uptimeMillis() < deadline) {
+                    val root = automation.rootInActiveWindow
+                    if (root != null && !hasSlider(root)) return
+                    SystemClock.sleep(120L)
+                }
+                error("Side controls did not finish hiding")
+            }
+            awaitSideControlsHidden()
             input("input swipe $x $from $x $to 380")
             val beforeDirectVolume = audio.getStreamVolume(stream)
             val leftSlider = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
@@ -1476,7 +1494,10 @@ class LocalPlaybackAndroidTest {
             val playerActivity = checkNotNull(testActivity)
             instrumentation.runOnMainSync { brightnessBeforeVolume.set(playerActivity.window.attributes.screenBrightness) }
             input("input swipe ${volumeBounds.centerX()} ${volumeBounds.top + 16} ${volumeBounds.centerX()} ${volumeBounds.bottom - 18} 280")
-            assertTrue("The visible left volume slider changes the Android stream",
+            val volumeDeadline = SystemClock.uptimeMillis() + 3_000L
+            while (audio.getStreamVolume(stream) >= beforeDirectVolume &&
+                SystemClock.uptimeMillis() < volumeDeadline) SystemClock.sleep(80L)
+            assertTrue("The visible left volume slider changes the Android stream (before=$beforeDirectVolume, after=${audio.getStreamVolume(stream)})",
                 audio.getStreamVolume(stream) < beforeDirectVolume)
             instrumentation.runOnMainSync {
                 assertEquals("Direct left volume must not leak into brightness", brightnessBeforeVolume.get(),
@@ -1484,6 +1505,7 @@ class LocalPlaybackAndroidTest {
             }
             captureSyntheticScreenshot("side-slider-volume-left")
 
+            awaitSideControlsHidden()
             input("input swipe $left $from $left $to 380")
             val rightSlider = awaitNode { it.viewIdResourceName == "player-side-slider-brightness" && it.isVisibleToUser }
             val brightnessBounds = android.graphics.Rect().also(rightSlider::getBoundsInScreen)

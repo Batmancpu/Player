@@ -64,3 +64,7 @@ The exact-head device suite exposed accessibility lookup differences for the acc
 ### 2026-12-16 — Settings device journey stabilization
 
 Ordinary, optimized and focused visual checks passed. The full device suite identified intermittent settings navigation and backup scrolling failures. The tests now reveal the settings back action, wait for Home after closing settings, and scroll the backup list in small steps while tolerating window transitions. Verification remains in progress.
+
+### 2026-12-16 — Playback side control isolation
+
+The full suite passed three device shards and offline playback. One direct volume gesture failed after alternating controls. The test now waits for previous controls to leave the video surface and for Android volume readback to settle before asserting the actual stream change. The revised full suite remains pending.

@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '36ee683720b4814c8b6ac9043a9caab77a3223a2' &&
-      github.event.head_commit.message == 'test: stabilize settings navigation and backup scrolling' }}
+      github.event.before == '0fead55b944a3c49b3fbe163da8714607e603b60' &&
+      github.event.head_commit.message == 'test: isolate playback slider gesture sessions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
