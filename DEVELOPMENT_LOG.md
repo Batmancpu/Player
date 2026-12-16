@@ -4126,3 +4126,7 @@ CI 1157 (49777834178) passed ordinary verification at 73d40ce. Focused visual CI
 ### 2026-12-16 — Render tree recovery checkpoint
 
 CI 1162 (49779160024) reproduced a native RenderThread SIGSEGV with a reported stack overflow, 512 frames, in HWUI RenderNode preparation. The Home information control sampled the same backdrop recording that contained the control. Isolate the hero artwork recording from its controls to remove this self-reference. The stack supports this hypothesis but does not independently prove causation. CI 1160 ordinary verification passed. CI 1158 optimized verification passed at the earlier SHA. Add bounded synthetic visual relay for inspection because direct artifact downloads returned HTTP 503. Record typed preview phase changes and retain protection after a failed retry. Repeat focused visual and optimized checks on the corrected source.
+
+### 2026-12-16 — Visual evidence collection checkpoint
+
+CI 1165 (49781345756) passed the focused navigation test after isolating the hero source. This supports the render-tree fix on the tested emulator journey. The subsequent collection step found the emulator offline and produced no screenshots or recording, so visual inspection remains unverified. Collect both in the test step before background emulator teardown, require evidence for the focused run, and relay bounded synthetic samples for inspection. CI 1161 (49779155609) passed optimized verification for the preceding source. Request focused visual, full device and private optimized gates on this corrected source.
