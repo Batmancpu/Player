@@ -1634,3 +1634,7 @@ CI 1170 ordinary and 1172 optimized passed. Focused visual 1171 passed and rende
 ### 2026-12-16 — Search contract and missing artwork
 
 CI 1174 failed its source contract because it still required unconditional Search autofocus. Update the regression to verify initial focus and suppression on Details navigation. Add a designed poster placeholder for titles without artwork, observed as a floating initial in the synthetic render. Focused visual 1175 passed. Full device 1176 is still being reviewed. Retest the exact source before release.
+
+### 2026-12-16 — Device action positioning
+
+CI 1177 ordinary, 1178 focused visual and 1179 optimized passed. Full device 1180 passed two shards and offline playback, with remaining failures in detail action position, settings scrolling and the preview row below the dock. Limit trailer clearance sizing to active online previews, target the sheet scroll list and reveal the actual preview row before tapping. Repeat all exact-head gates.

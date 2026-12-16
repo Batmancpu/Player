@@ -2550,7 +2550,7 @@ private fun DetailHeader(
     val panelTop = 82.dp
     var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
     val preview = onlineTrailer?.takeIf { ambientTrailer == null && titleControlsHeight > 0 }
-    val minHeroHeight = maxOf(600.dp,
+    val minHeroHeight = if (preview == null) 600.dp else maxOf(600.dp,
         panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
     Box(heroBounds.clipToBounds().fillMaxWidth().heightIn(min = minHeroHeight).reserveArtworkPull(pull)) {
         CinemaHeroBackground(Modifier.matchParentSize()) {

@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '94fbac924ff3b1e4f38c172577ef98e341238ee6' &&
-      github.event.head_commit.message == 'fix: verify search focus and design missing-artwork fallback' }}
+      github.event.before == 'af7cb9dcb6c9671d0752589593b397c446dd00bb' &&
+      github.event.head_commit.message == 'fix: stabilize detail sizing and reveal settings actions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

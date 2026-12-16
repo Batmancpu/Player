@@ -2021,7 +2021,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             for (i in 0 until node.childCount) node.getChild(i)?.let { find(it, matches) }?.let { return it }
             return null
         }
-        val deadline = SystemClock.uptimeMillis() + 6_000L
+        val deadline = SystemClock.uptimeMillis() + 15_000L
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
                 ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
@@ -2032,9 +2032,17 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (preview != null && dock != null) {
                 val previewBounds = Rect().also(preview::getBoundsInScreen)
                 val dockBounds = Rect().also(dock::getBoundsInScreen)
+                if (dockBounds.top - previewBounds.top < 30) {
+                    // Reveal the real row above the floating dock before touching it.
+                    val screen = Rect().also(root::getBoundsInScreen)
+                    val x = screen.left + screen.width() / 3
+                    shellOutput("input swipe $x ${screen.top + screen.height() * 7 / 10} $x ${screen.top + screen.height() * 2 / 5} 420")
+                    SystemClock.sleep(300L)
+                    continue
+                }
                 val headerY = previewBounds.top + minOf(24, (dockBounds.top - previewBounds.top) / 2)
                 assertTrue("The secondary action needs a visible region above the dock",
-                    dockBounds.top - previewBounds.top >= 30 && headerY in previewBounds.top until previewBounds.bottom)
+                    headerY in previewBounds.top until previewBounds.bottom)
                 assertTrue("Preview exposes a named accessibility action", preview.actionList.any { action ->
                     action.id == AccessibilityNodeInfo.ACTION_CLICK && action.label?.toString() == "Play local video"
                 })

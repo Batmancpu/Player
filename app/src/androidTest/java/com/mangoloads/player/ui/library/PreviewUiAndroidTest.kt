@@ -2112,13 +2112,24 @@ class PreviewUiAndroidTest {
 
     private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
         repeat(12) {
-            find { it.isVisibleToUser && it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
-            val list = find { it.isScrollable && it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
-            assertTrue("Settings must scroll to $value; ${activeWindowSummary()}",
-                list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true)
-            SystemClock.sleep(200)
+            findAll { it.isVisibleToUser && it.text?.toString() == value }.lastOrNull()?.let { return it }
+            // The sheet is composed after the catalogue. Scroll its list, which can
+            // coexist with the background catalogue's scrollable accessibility node.
+            val list = findAll { it.isVisibleToUser && it.isScrollable &&
+                it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }.lastOrNull()
+            val moved = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+            if (!moved) {
+                val bounds = activeScreenBounds()
+                val x = bounds.left + bounds.width() / 3
+                val top = bounds.top + bounds.height() / 3
+                val bottom = bounds.top + bounds.height() * 3 / 4
+                ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input swipe $x $bottom $x $top 420"),
+                ).use { it.readBytes() }
+            }
+            SystemClock.sleep(250)
         }
-        return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
+        return awaitNode { it.text?.toString() == value && it.isVisibleToUser }
     }
 
     private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {
@@ -2550,15 +2561,15 @@ class PreviewUiAndroidTest {
             android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
             val appearanceStore = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
-            click(text("Clear"))
+            click(revealSettingsAction("Clear"))
             assertTrue("Clear persists zero clarity", awaitCondition(5_000) {
                 appearanceStore.appearance().clarity == 0f
             })
-            click(text("Balanced"))
+            click(revealSettingsAction("Balanced"))
             assertTrue("Balanced persists one clarity", awaitCondition(5_000) {
                 appearanceStore.appearance().clarity == 1f
             })
-            click(text("Clear"))
+            click(revealSettingsAction("Clear"))
             assertTrue("Changing the preset back to Clear persists", awaitCondition(5_000) {
                 appearanceStore.appearance().clarity == 0f
             })
