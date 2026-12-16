@@ -60,3 +60,7 @@ CI 1181 ordinary, 1182 focused visual and 1183 optimized passed. Full device 118
 ### 2026-12-16 — Search and poster chooser device verification
 
 The exact-head device suite exposed accessibility lookup differences for the accented search result and a bounded poster chooser. The search journey now uses the result's accessible description. The poster journey reveals and activates the enabled second row, then verifies the stored selection and automatic reset. Ordinary, optimized and focused visual checks passed on the preceding commit. The revised device suite and release remain to be verified.
+
+### 2026-12-16 — Settings device journey stabilization
+
+Ordinary, optimized and focused visual checks passed. The full device suite identified intermittent settings navigation and backup scrolling failures. The tests now reveal the settings back action, wait for Home after closing settings, and scroll the backup list in small steps while tolerating window transitions. Verification remains in progress.

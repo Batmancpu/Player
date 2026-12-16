@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'a82a47351d759ba787afc9c66baa48808216bb01' &&
-      github.event.head_commit.message == 'test: align search journey regression assertions' }}
+      github.event.before == '36ee683720b4814c8b6ac9043a9caab77a3223a2' &&
+      github.event.head_commit.message == 'test: stabilize settings navigation and backup scrolling' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

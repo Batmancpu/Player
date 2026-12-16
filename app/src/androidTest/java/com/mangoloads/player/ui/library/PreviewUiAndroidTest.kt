@@ -2577,8 +2577,9 @@ class PreviewUiAndroidTest {
             assertTrue("Changing the preset back to Clear persists", awaitCondition(5_000) {
                 appearanceStore.appearance().clarity == 0f
             })
-            click(text("Back to library settings"))
+            click(revealSettingsAction("Back to library settings"))
             click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            awaitNode { it.contentDescription?.toString() == "Open profile" }
             click(text("Search"))
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {

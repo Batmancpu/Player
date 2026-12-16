@@ -347,35 +347,35 @@ class PortableBackupSettingsAndroidTest {
     }
 
     private fun scrollToText(value: String): AccessibilityNodeInfo {
-        fun visibleAction(): AccessibilityNodeInfo? = find {
-            if (it.text?.toString() != value) return@find false
-            val rect = android.graphics.Rect().also(clickTarget(it)::getBoundsInScreen)
+        fun visibleAction(): AccessibilityNodeInfo? = find { node ->
+            if (node.text?.toString() != value) return@find false
+            val rect = android.graphics.Rect().also(clickTarget(node)::getBoundsInScreen)
             val window = android.graphics.Rect().also { bounds ->
                 automation.rootInActiveWindow?.getBoundsInScreen(bounds)
             }
-            !rect.isEmpty && rect.top >= window.top && rect.bottom <= window.bottom
+            !rect.isEmpty && !window.isEmpty && rect.top >= window.top && rect.bottom <= window.bottom
         }
-        // Compose's list can be in a scroll transition; start with its own semantic action
-        // instead of sending gestures to whichever row happens to occupy the screen center.
-        repeat(8) {
+        val deadline = SystemClock.uptimeMillis() + 20_000L
+        var attempts = 0
+        while (SystemClock.uptimeMillis() < deadline) {
             visibleAction()?.let { return it }
-            val list = find { node ->
-                node.isScrollable && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+            val root = automation.rootInActiveWindow
+            if (root == null || root.packageName?.toString() !=
+                InstrumentationRegistry.getInstrumentation().targetContext.packageName) {
+                SystemClock.sleep(150)
+                continue
             }
-            val scrolled = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-            if (!scrolled) {
-                val bounds = android.graphics.Rect()
-                checkNotNull(automation.rootInActiveWindow).getBoundsInScreen(bounds)
-                val x = bounds.left + bounds.width() / 4
-                val start = bounds.top + bounds.height() * 3 / 4
-                val end = start - bounds.height() / 4
-                shell("input swipe ${x} ${start} ${x} ${end} 620")
+            val bounds = android.graphics.Rect()
+            val list = find { it.isScrollable }
+            if (list != null) list.getBoundsInScreen(bounds) else root.getBoundsInScreen(bounds)
+            if (!bounds.isEmpty) {
+                val x = bounds.left + bounds.width() / 10
+                val mid = bounds.top + bounds.height() / 2
+                val distance = (bounds.height() / 12).coerceAtLeast(12)
+                val direction = if (attempts++ % 24 < 12) 1 else -1
+                shell("input swipe $x ${mid + direction * distance} $x ${mid - direction * distance} 450")
             }
-            val deadline = SystemClock.uptimeMillis() + 500
-            while (SystemClock.uptimeMillis() < deadline) {
-                visibleAction()?.let { return it }
-                SystemClock.sleep(100)
-            }
+            SystemClock.sleep(250)
         }
         return checkNotNull(visibleAction()) { "Backup preview row did not scroll into the Settings viewport" }
     }
