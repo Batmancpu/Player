@@ -412,7 +412,6 @@ private class OfficialTrailerWebView(
                 }
             }
         }
-        }
     }
 
     fun changeMuted(muted: Boolean) {

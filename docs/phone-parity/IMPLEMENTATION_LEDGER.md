@@ -12,3 +12,7 @@ No handset, live-provider or rendered visual acceptance has been established.
 | R02–R06 | Durable marker and incident protection under implementation | UNVERIFIED | Fault injection and device runs |
 | V01–V13 | Recording anchors in 01-EVIDENCE | UNVERIFIED | Capture and inspect rendered fixtures |
 | P01–P03 | No Android SDK or emulator in this workspace | EXTERNAL BLOCK | Actions device tests and upgrade checks |
+
+### 2026-12-16 — Preview compilation correction
+
+CI 1154 (49774321172) failed in Kotlin compilation after native preparation. The nested JavaScript callback had an extra closing brace, placing subsequent host methods outside the class. Remove that brace. The focused Node test passed before this correction and cannot verify Kotlin syntax. Next verify the corrected exact source in Actions. Visual and device evidence remain unverified.

@@ -1525,3 +1525,7 @@ The owner requested planning only, with GitHub instructions for a later Work ses
 ### 2026-12-16 — Phone parity implementation checkpoint
 
 GO received for J0–J7. Baseline c8858cc, production 1148. The current work adds a retried wrapper acknowledgment, bounded clock-progress detection, renderer invalidation and a private preview incident marker, plus profile menu and recovery controls. Focused Node/Python trailer checks pass locally. Full host checks lack the pinned NextLib submodule and Android SDK. Android compilation, fault injection, rendered motion and live-provider evidence remain unverified. See docs/phone-parity/IMPLEMENTATION_LEDGER.md. Next run exact-SHA Actions, repair failures and continue the remaining visual and navigation contracts. No release is claimed.
+
+### 2026-12-16 — Preview compilation correction
+
+CI 1154 (49774321172) failed in Kotlin compilation after native preparation. The nested JavaScript callback had an extra closing brace, placing subsequent host methods outside the class. Remove that brace. The focused Node test passed before this correction and cannot verify Kotlin syntax. Next verify the corrected exact source in Actions. Visual and device evidence remain unverified.
