@@ -91,11 +91,11 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('resume = mapOf(movie.documentId to PlaybackResumePoint', journey)
         self.assertIn('click(text("Search"))', journey)
         self.assertIn('"amelie 2001"', journey)
-        self.assertIn('text("Amélie")', journey)
-        self.assertIn('find { it.text?.toString() == "Arrival" } == null', journey)
+        self.assertIn('it.contentDescription?.toString()?.startsWith("Amélie,") == true', journey)
+        self.assertIn('find { it.contentDescription?.toString()?.startsWith("Arrival,") == true } == null', journey)
         detail_path = [
             "dismissKeyboard(activity)",
-            'click(text("Amélie"))',
+            'click(awaitNode { it.contentDescription?.toString()?.startsWith("Amélie,") == true })',
             'awaitNode { it.contentDescription?.toString() == "Back to library" }',
             'click(revealByScrolling("Resume"))',
             "assertEquals(movie, played.get())",
