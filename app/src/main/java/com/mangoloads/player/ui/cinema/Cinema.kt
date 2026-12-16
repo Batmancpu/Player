@@ -117,6 +117,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import com.mangoloads.player.ui.glass.*
 import com.mangoloads.player.ui.glass.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.mangoloads.player.ui.glass.backdrop.backdrops.*
@@ -765,6 +766,7 @@ internal fun CinemaLibrary(
                                     val recent = remember(allRecent) { allRecent.take(12) }
                                     val featuredResume = remember(allRecent) { allRecent.associate { it.title.key to it.media } }
                                     val catalogueLayout = rememberCatalogueLayout()
+                                    val completions = remember(titles, query) { cinemaSearchCompletions(titles, query) }
                                     val displayed = remember(results, tab, genre, catalogueGenres, movieEditionGroups) {
                                         val matching = if (tab == CinemaTab.SEARCH && genre != null) results.filter {
                                             catalogueGenres[it.key]?.contains(genre) == true
@@ -987,7 +989,6 @@ internal fun CinemaLibrary(
                                             if (movies.isNotEmpty()) item(key = "home-movies") { PosterShelf("Movies", "home-movies", tree, movies, resolver, onBrowse = { chooseTab(CinemaTab.MOVIES) }, watchedKeys = visibleWatchedKeys) { openTitle(it, "home-movies") } }
                                             if (shows.isNotEmpty()) item(key = "home-shows") { PosterShelf("TV Shows", "home-shows", tree, shows, resolver, onBrowse = { chooseTab(CinemaTab.SHOWS) }, watchedKeys = visibleWatchedKeys) { openTitle(it, "home-shows") } }
                                         } else if (tab == CinemaTab.SEARCH && query.isNotBlank() && genre == null) {
-                                            val completions = remember(titles, query) { cinemaSearchCompletions(titles, query) }
                                             if (completions.isNotEmpty()) item(key = "search-completions") {
                                                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                                                     completions.forEach { completion ->

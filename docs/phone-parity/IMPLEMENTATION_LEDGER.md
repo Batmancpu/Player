@@ -20,3 +20,7 @@ CI 1154 (49774321172) failed in Kotlin compilation after native preparation. The
 ### 2026-12-16 — Catalogue and settings checkpoint
 
 CI 1155 (49775316128) passed the corrected source at 984dd5a, including Android compilation and JVM checks. Device and release jobs were skipped. This checkpoint adds a settings sheet with scoped destinations, profile menu, search rows and recents, reference appearance preview, measured pull expansion, roster page and grapheme initials. Preview discovery now waits for local selection. Focused source tests pass locally. Full local tests still lack NextLib. Visual inspection and optimized integration remain pending. A guarded one-time dispatcher requests private optimized and synthetic visual checks. Next inspect their exact-SHA results and rendered frames, then address remaining contracts.
+
+### 2026-12-16 — Catalogue compilation correction
+
+CI 1156 (49776902808) failed at Kotlin compilation. Search completions used remember inside the lazy-list builder, and the portrait request lacked the Coil crossfade extension import. Move the remembered value into composition and import the extension. The one-time dispatcher also failed YAML parsing in run 49776900167. Correct the expression formatting and exact-head guard. Next verify the corrected source and inspect the requested synthetic recordings. Visual acceptance remains unverified.

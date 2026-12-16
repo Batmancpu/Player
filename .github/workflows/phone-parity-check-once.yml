@@ -6,7 +6,10 @@ on:
 permissions: {}
 jobs:
   dispatch:
-    if: ${{ github.repository == 'Batmancpu/Player' && github.event.before == '984dd5a25247f7e6688d1fe826b4817cf795c05f' && github.event.head_commit.message == 'feat: implement phone catalogue and settings continuity' }}
+    if: >-
+      ${{ github.repository == 'Batmancpu/Player' &&
+      github.event.before == '2bba3d366e7581544b15233da78690da9ba79950' &&
+      github.event.head_commit.message == 'fix: verify phone detail presentation' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
