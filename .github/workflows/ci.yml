@@ -625,6 +625,15 @@ jobs:
             [ -f "$f" ] || continue
             grep -E "^(ProblemType|Signal|ExecutablePath|StacktraceTop):" "$f" || true
           done' > "$RUNNER_TEMP/player-host-crash-summary.log" 2>/dev/null || true
+      - name: Relay bounded synthetic visual evidence
+        if: always() && contains(inputs.instrumentation_test, 'phoneParityNavigationCapturesRenderedFrames')
+        continue-on-error: true
+        shell: bash
+        run: |
+          rm -rf /tmp/player-screens
+          cp -r "$RUNNER_TEMP/player-screens" /tmp/player-screens
+          cp "$RUNNER_TEMP/player-parity-synthetic.mp4" /tmp/player-parity-synthetic.mp4
+          python3 scripts/export_synthetic_visual_evidence.py
       - name: Upload synthetic test results
         if: always()
         uses: actions/upload-artifact@v7

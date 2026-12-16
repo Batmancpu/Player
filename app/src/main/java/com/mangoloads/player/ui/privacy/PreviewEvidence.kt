@@ -21,6 +21,11 @@ internal enum class PreviewIncident {
     NONE, UNKNOWN, CRASH, NATIVE_CRASH, ANR, LOW_MEMORY, SIGNALED, USER_STOP, UPDATE, RENDERER_GONE, RENDERER_RECLAIMED, PROVIDER_REJECTED, TIMEOUT
 }
 
+internal enum class PreviewPhase {
+    ATTACHED, WRAPPER_ACK, PROVIDER_READY, CUED, PLAY_SENT, CLOCK_MOVING,
+    BUFFERING, PAUSED, ENDED, RENDERER_LOST, PROVIDER_DENIED, START_TIMEOUT
+}
+
 internal data class PreviewProtection(
     val ready: Boolean = false,
     val suspended: Boolean = true,
@@ -39,6 +44,8 @@ internal object PreviewEvidence {
     private var nextLease = 0L
     private var startedAt = 0L
     private var healthy = false
+    private var lastPhase: PreviewPhase? = null
+    private var everMoving = false
     private var incident = PreviewIncident.NONE
     private var suspended = false
     private var events = JSONArray()
@@ -81,7 +88,7 @@ internal object PreviewEvidence {
                     if (!sameWindow) events = JSONArray()
                     if (old.optBoolean("armed") && sameWindow) {
                         incident = exitReason(application, old.optInt("pid"), old.optLong("start"))
-                        suspended = true
+                        suspended = suspended || incident !in setOf(PreviewIncident.USER_STOP, PreviewIncident.UPDATE)
                         event("INTERRUPTED", 0)
                     }
                 } else if (Build.VERSION.SDK_INT >= 30) {
@@ -133,7 +140,7 @@ internal object PreviewEvidence {
     }
 
     private fun refreshTrail() {
-        val allowed = PreviewIncident.entries.map { it.name }.toSet() + setOf("ARMED", "INTERRUPTED", "RELEASED")
+        val allowed = PreviewIncident.entries.map { it.name }.toSet() + PreviewPhase.entries.map { it.name } + setOf("ARMED", "INTERRUPTED", "RELEASED")
         trail = (0 until events.length()).mapNotNull { index ->
             val item = events.optJSONObject(index) ?: return@mapNotNull null
             val kind = item.optString("kind")
@@ -174,6 +181,8 @@ internal object PreviewEvidence {
                 activeLease = lease
                 startedAt = SystemClock.elapsedRealtime()
                 healthy = false
+                lastPhase = null
+                everMoving = false
                 armed = true
                 event("ARMED", 0)
                 if (save() && !result.isCancelled) {
@@ -192,6 +201,20 @@ internal object PreviewEvidence {
         return lease
     }
 
+    /** Record phase changes only. Callers cannot supply provider text or identifiers. */
+    fun phase(lease: Long, phase: PreviewPhase) {
+        writer.execute {
+            if (lease != activeLease || lastPhase == phase) return@execute
+            if (everMoving && phase in setOf(PreviewPhase.WRAPPER_ACK, PreviewPhase.PROVIDER_READY,
+                    PreviewPhase.CUED, PreviewPhase.PLAY_SENT, PreviewPhase.CLOCK_MOVING) &&
+                lastPhase != PreviewPhase.BUFFERING && lastPhase != PreviewPhase.PAUSED) return@execute
+            if (phase == PreviewPhase.CLOCK_MOVING) everMoving = true
+            lastPhase = phase
+            event(phase.name, SystemClock.elapsedRealtime() - startedAt)
+            save()
+        }
+    }
+
     fun progress(lease: Long, stable: Boolean) {
         writer.execute {
             if (lease != activeLease) return@execute
@@ -205,7 +228,7 @@ internal object PreviewEvidence {
             val elapsed = SystemClock.elapsedRealtime() - startedAt
             if (failure != null) {
                 incident = failure
-                suspended = failure == PreviewIncident.RENDERER_GONE
+                suspended = suspended || failure == PreviewIncident.RENDERER_GONE
             } else if (healthy) {
                 suspended = false
                 incident = PreviewIncident.NONE

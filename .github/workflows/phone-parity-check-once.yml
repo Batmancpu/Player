@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '73d40cea5d2797149a76507f503c589d22a2d3a0' &&
-      github.event.head_commit.message == 'fix: verify phone recovery and detail continuity' }}
+      github.event.before == 'bae3fe7b69d89844f80a3e537e7b15ee01dbc93a' &&
+      github.event.head_commit.message == 'fix: isolate hero glass from its recorded source' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

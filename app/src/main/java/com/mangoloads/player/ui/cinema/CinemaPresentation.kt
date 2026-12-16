@@ -51,7 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.lightweightLiquidGlass
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
@@ -294,6 +295,10 @@ internal fun FeaturedPager(
             var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
             val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
                 heroRole = com.mangoloads.player.ui.library.PortraitHeroRole.HOME, remoteBackdrop = listing?.backdrop)
+            // The control samples artwork only. Sampling the enclosing catalogue
+            // would record the control into its own source and create a RenderNode cycle.
+            val heroBackdrop = rememberLayerBackdrop()
+            val heroGlass = LocalLiquidGlassEnabled.current
             var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             val preferred = selectedLocalCopies[title.key]
@@ -334,7 +339,8 @@ internal fun FeaturedPager(
             Box(Modifier.fillMaxWidth().heightIn(min = minHeroHeight).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}")) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
-                    Box(Modifier.matchParentSize().cinemaArtworkRunout(allowRunout)) {
+                    Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
+                        .cinemaArtworkRunout(allowRunout)) {
                         CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
                     }
                     if (ambient) heroTrailer?.let {
@@ -372,7 +378,7 @@ internal fun FeaturedPager(
                     }
 
                         IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp).glassJelly()
-                            .cinemaGlass(LocalAppBackdrop.current, LocalLiquidGlassEnabled.current, CircleShape)) {
+                            .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {
                             Text("i", color = Color.White, style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.semantics { contentDescription = "Title information" })
                         }

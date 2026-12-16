@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mangoloads.player.ui.privacy.PreviewEvidence
+import com.mangoloads.player.ui.privacy.PreviewPhase
 import com.mangoloads.player.ui.privacy.PreviewIncident
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.cinema.cinemaGlass
@@ -157,6 +158,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     }
     LaunchedEffect(view, foreground) {
         if (view == null) return@LaunchedEffect
+        lease?.let { PreviewEvidence.phase(it, PreviewPhase.ATTACHED) }
         var requestAt = 0L
         var started = false
         var lastMovingAt = 0L
@@ -179,12 +181,14 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                 when (view.status) {
                     -5 -> {
                         terminalIncident = PreviewIncident.PROVIDER_REJECTED
+                        lease?.let { PreviewEvidence.phase(it, PreviewPhase.PROVIDER_DENIED) }
                         // A listing match is not a grant to embed a particular upload.
                         if (canTryDifferentOfficialUpload(view.rejection) && attempt < ids.lastIndex) {
                             if (com.mangoloads.player.BuildConfig.DEBUG) {
                                 android.util.Log.i("CinemaUiTest", "Official trailer advancing to candidate ${attempt + 2}/${ids.size}")
                             }
                             muted = true
+                            terminalIncident = null
                             attempt++
                             return@LaunchedEffect
                         }
@@ -212,6 +216,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                         android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}, stage=${view.startupStage}")
                     }
                     terminalIncident = PreviewIncident.TIMEOUT
+                    lease?.let { PreviewEvidence.phase(it, PreviewPhase.START_TIMEOUT) }
                     unavailable = true
                 }
                 if (started && !view.preservesProviderStop && view.status != 2 && view.status != 0 &&
@@ -221,7 +226,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     if (recoveryUsed) unavailable = true else coolingDown = true
                     return@LaunchedEffect
                 }
-                if (!unavailable) view.step { muted = it }
+                if (!unavailable) view.step(lease) { muted = it }
             }
             delay(350L)
         }
@@ -356,7 +361,7 @@ private class OfficialTrailerWebView(
         if (!hasWindowFocus && acknowledged) pauseAndMute()
     }
 
-    fun step(onMuted: (Boolean) -> Unit) {
+    fun step(currentLease: Long?, onMuted: (Boolean) -> Unit) {
         if (!eligible()) return
         val now = SystemClock.elapsedRealtime()
         if (pendingPollAt != 0L && now - pendingPollAt < 900L) return
@@ -415,6 +420,16 @@ private class OfficialTrailerWebView(
                     val flags = kotlin.math.abs(number % 10)
                     preservesProviderStop = flags == 3 || flags == 4
                     status = number / 10
+                    val phase = when {
+                        moving -> PreviewPhase.CLOCK_MOVING
+                        status == 3 -> PreviewPhase.BUFFERING
+                        status == 2 -> PreviewPhase.PAUSED
+                        status == 0 -> PreviewPhase.ENDED
+                        status == 5 -> PreviewPhase.CUED
+                        status == 1 -> PreviewPhase.PROVIDER_READY
+                        else -> if (acknowledged) PreviewPhase.WRAPPER_ACK else null
+                    }
+                    phase?.let { current -> currentLease?.let { PreviewEvidence.phase(it, current) } }
                     onMuted(flags != 2 && flags != 4)
                 }
             }
