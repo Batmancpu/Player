@@ -108,7 +108,7 @@ class PortableBackupSettingsAndroidTest {
             }
             click(waitForText("Open profile"))
             click(waitForText("Account Settings"))
-            click(waitForText("Backup & Restore"))
+            click(scrollToText("Backup & Restore"))
             val previewAction = app.getString(R.string.portable_preview_action)
             click(scrollToText(previewAction))
             var chosen = waitForOrNull(3_500) { node ->

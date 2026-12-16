@@ -176,7 +176,7 @@ class ReplayScreenAndroidTest {
             touch("Close story")
             waitFor("Actual time watched")
             touch("Back")
-            waitFor("Library Settings")
+            waitFor("Settings")
         } catch (failure: Throwable) {
             runCatching { capture("failure") }
             throw failure

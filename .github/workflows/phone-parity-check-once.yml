@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '14bb28c625c09932473750fbf2922d8b67f8891b' &&
-      github.event.head_commit.message == 'fix: collect visual evidence before emulator teardown' }}
+      github.event.before == 'f07233ee294144565d52a74c22f54a6624e82b3f' &&
+      github.event.head_commit.message == 'fix: align detail layout and device navigation checks' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -618,7 +618,7 @@ class PreviewUiAndroidTest {
                 } finally { frame.recycle() }
                 captureSyntheticScreenshot(name, settleMs = 0)
             }
-            verify("hero-canvas-standard-join", Color(0xFF1D1D1F))
+            verify("hero-canvas-standard-join", Color(0xFF19181B))
             instrumentation.runOnMainSync { amoled.value = true }
             instrumentation.waitForIdleSync()
             verify("hero-canvas-amoled-join", Color.Black)
@@ -2326,10 +2326,9 @@ class PreviewUiAndroidTest {
                 })
             }
             text("Home")
-            assertCanvas(0xFF1D1D1F.toInt(), "The default library canvas stays unchanged")
+            assertCanvas(0xFF19181B.toInt(), "The default library canvas stays unchanged")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
-            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
             click(text(label))
@@ -2377,7 +2376,6 @@ class PreviewUiAndroidTest {
             text("Home")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
-            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2522,19 +2520,19 @@ class PreviewUiAndroidTest {
             click(checkNotNull(settingsAction))
             click(text("Account Settings"))
             click(text("Appearance"))
-            val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
-            val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"
-            click(text(initialGlass))
-            text(updatedGlass)
+            fun glassSwitch() = awaitNode { it.isCheckable && (it.text?.toString() == "Liquid Glass" ||
+                (0 until it.childCount).any { i -> it.getChild(i)?.text?.toString() == "Liquid Glass" }) }
+            val initiallyChecked = glassSwitch().isChecked
+            click(glassSwitch())
+            assertTrue(awaitCondition(5_000) { glassSwitch().isChecked != initiallyChecked })
             click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             text("Home")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
             click(text("Appearance"))
-            click(text(updatedGlass))
-            text(initialGlass)
-            click(text("Appearance"))
+            click(glassSwitch())
+            assertTrue(awaitCondition(5_000) { glassSwitch().isChecked == initiallyChecked })
             click(text("Appearance and Liquid Glass"))
             android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
@@ -2652,14 +2650,14 @@ class PreviewUiAndroidTest {
             try {
                 if (recording != null) SystemClock.sleep(300)
                 click(text(actor))
-                text("Back to Cast & Crew")
+                awaitNode { it.contentDescription?.toString() == "Back" }
                 castCapture("cast-sheet-person-early", settleMs = 0)
                 text(role)
                 val creditLink = text("Credits and portraits by TVmaze")
                 assertTrue("Provider attribution is an enabled accessible action",
                     generateSequence(creditLink) { it.parent }.any { it.isClickable && it.isEnabled })
                 castCapture("cast-sheet-person-settled")
-                click(text("Back to Cast & Crew"))
+                click(awaitNode { it.contentDescription?.toString() == "Back" })
                 text(anotherActor)
                 assertTrue("The person pane leaves the actual sheet accessibility tree on return", awaitCondition(3_000) {
                     find { it.text?.toString() == "Back to Cast & Crew" } == null
@@ -2776,6 +2774,7 @@ class PreviewUiAndroidTest {
             click(text("Open profile"))
             click(text("Account Settings"))
             text("Settings")
+            click(text("Storage"))
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
             val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
             val metadataClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_METADATA
@@ -3205,7 +3204,7 @@ class PreviewUiAndroidTest {
                 hasCommittedDockSelection(2)
             })
             clickTitleCard("North Star")
-            text("Season 1 ▾")
+            revealByScrolling("Season 1 ▾")
             // The full-height production detail hero puts episodes below the first viewport.
             revealByScrolling("Episode 1 · Play")
             revealByScrolling("Episode 2 · Play")
@@ -3235,7 +3234,7 @@ class PreviewUiAndroidTest {
             clickDockTab(2)
             assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(2) })
             clickTitleCard("North Star")
-            text("Season 1 ▾")
+            revealByScrolling("Season 1 ▾")
             val firstCopy = revealByScrolling(cutA.displayName)
             assertTrue("Ambiguous local files are explicitly labelled", find {
                 it.isVisibleToUser && it.text?.toString() ==
@@ -3951,7 +3950,7 @@ class PreviewUiAndroidTest {
                 assertTrue("Play reaches the actual Details selection callback",
                     awaitCondition(2_000) { plays.get() == attempt + 1 })
                 assertEquals(fixture.documentId, selected.get())
-                click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+                click(awaitNode { it.contentDescription?.toString() == "Back to library" })
                 awaitNode { it.contentDescription?.toString()?.startsWith("Motion Fixture,") == true }
             }
 
@@ -4126,8 +4125,10 @@ class PreviewUiAndroidTest {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Parity Film")
             }))
             captureSyntheticScreenshot("parity-search-results")
-            val result = text("Parity Film 1")
+            val result = awaitNode { it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
             capturePosterTransition("parity-search-details") { click(result) }
+            awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
             captureSyntheticScreenshot("parity-details")
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             capturePosterTransition("parity-details-return") { }

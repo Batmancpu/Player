@@ -1002,7 +1002,7 @@ internal fun CinemaLibrary(
                                             items(displayed, key = { "search-result:${it.key}" }) { entry ->
                                                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 84.dp),
                                                     verticalAlignment = Alignment.CenterVertically) {
-                                                    Row(Modifier.weight(1f).clickable(role = Role.Button) {
+                                                    Row(Modifier.weight(1f).semantics { contentDescription = "${entry.title}, ${entry.caption()}" }.clickable(role = Role.Button) {
                                                         recentSearches = ArrayList((listOf(entry.key) + recentSearches).distinct().take(10))
                                                         openTitle(entry, "search-result")
                                                     }, verticalAlignment = Alignment.CenterVertically,
@@ -1159,7 +1159,7 @@ internal fun CinemaLibrary(
                             Modifier.fillMaxWidth().fillMaxHeight(.91f).onSizeChanged { sheetHeight = it.height }
                                 .graphicsLayer { translationY = (1f - sheetEntrance.value) * size.height + dragOffset + sheetOffset.value },
                             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                            color = Color(0xFF19181B),
+                            color = cinemaCanvasColor(appearance.amoledBackgrounds),
                         ) {
                             Column {
                                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp)
@@ -2549,7 +2549,7 @@ private fun DetailHeader(
         }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { titleControlsHeight = it.height }
-                .padding(20.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 84.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

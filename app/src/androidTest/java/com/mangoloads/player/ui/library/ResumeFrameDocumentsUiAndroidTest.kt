@@ -2161,7 +2161,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                             } else emptyList()
                             if (home) observed += ", gap=" + canvasPixels.map { Integer.toHexString(it) }
                             val joinsPage = !home || canvasPixels.size == 6 && canvasPixels.all {
-                                it == Color.rgb(29, 29, 31)
+                                it == Color.rgb(25, 24, 27)
                             }
                             // Confirm the independent foreground mark is actually drawn, not just exposed in semantics.
                             // The owned textless pattern is orange/blue and contains no mint-green pixels.

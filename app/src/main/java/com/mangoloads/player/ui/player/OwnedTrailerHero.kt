@@ -22,7 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.viewinterop.AndroidView
@@ -150,7 +150,10 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         failed = true
     }
     val visibleTag = if (BuildConfig.DEBUG && playingMiddle && !failed) {
-        Modifier.testTag("owned-trailer-hero-visible").semantics { testTagsAsResourceId = true }
+        Modifier.semantics(mergeDescendants = true) {
+            testTag = "owned-trailer-hero-visible"
+            testTagsAsResourceId = true
+        }
     } else Modifier
     val measuredRatio = if (size.height > 0) (size.width * size.pixelWidthHeightRatio) / size.height else 0f
     val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
