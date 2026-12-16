@@ -1,0 +1,79 @@
+# 02 · Keep the library usable and recover evidence
+
+[Execution order](README.md) · J0–J1 · Highest priority
+
+## Start with a reproducible incident
+
+Read [01](01-EVIDENCE.md) and [the audit](../POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md). Reproduce in an isolated debug/benchmark installation with synthetic media. Preserve any existing user install and consent. Compare 1148 code, current main and fixed SHA with same fixtures. Never ask the owner to trigger more crashes just to start this work. Retain an offline control on every revision.
+
+1. Set 360 × 804 dp, 3× scale, top obstruction ~36 dp, 60 Hz target and animation 1×. Record actual available bounds, API, ABI, WebView provider version, build variant, release optimization and whether device or emulator. A simulated cutout is an approximation.
+2. Grant one fixture directory with eleven entries including a resumable film, alternate edition and series. Prime art/metadata cache, no resume still. First disable all previews, then local-only, then opt in with a deterministic provider double. Separately exercise a permitted live public test. Use fixture IDs from the existing test, never values inferred from a private recording.
+3. Cold launch, do nothing 25 s, scroll off hero then back, pull down repeatedly, wait 5 s, switch Shows → Home after 1 s, leave 12 s, open and dismiss avatar and settings, go Search → Details → Back → Home, wait 25 s. Repeat with a rotation, focus loss, network loss and process recreation at different phases. Match B 35–56 and 81–90 especially. Count exits, renderer losses, leases, outstanding callbacks, startup phase, time since last progress, memory peaks and whether any empty prompt appeared.
+4. Before product fixes, add deterministic fault injection confined to debug/androidTest. Simulate wrapper installed late, never installed, no acknowledgment, delayed old callback, dead renderer, rejected video, stale PLAYING, malformed result, attach failure and offscreen return. Use a fake host for unsafe cases. Use an isolated debug-only WebView renderer-loss test only where supported. Never add a production crash switch. Verify the behavior in the optimized build as far as the environment permits.
+5. Capture scoped AndroidRuntime, ActivityManager, WebView and native evidence in the controlled fixture environment only. Inspect first failing thread, failing process, signal/exception, system exit reason, WebView version and ordering relative to route changes. Filter and summarize before storing. Keep matching R8 mapping private and identify by exact build. Do not put logcat, ANR traces, tombstones or real-device video in the repository. If unreproduced, ship only evidence-backed mitigations under the release rules. Leave original cause open.
+
+## Hypotheses and how to falsify each
+
+| Lead | Evidence and test | Decision |
+|---|---|---|
+| Black panel by construction | OnlineTrailerPanel puts a black AndroidView over current art immediately. WebView and HTML backgrounds are also black. Native requested flag is set before wrapper availability is confirmed. Delay wrapper JS beyond first eligible poll. | If initial message disappears and ready stays cued, fix durable handshake per 03. If it starts correctly, retain idempotency test and inspect network/provider evidence. This alone does not explain a process crash. |
+| Renderer loss or stale AndroidView | onRenderProcessGone calls failed and returns true. Disposal and released flag occur later. Pending JS, focus callbacks and factory work may cross that boundary. Prior error closure compares only videoId. | Inject loss while polling, releasing, navigating and remounting the same ID. Demand terminal invalidation before any subsequent call. Correlate didCrash, host exit and fresh foreground session. Never infer host death from renderer loss alone. |
+| Host exception in startup, disposal or Compose | WebView construction, loadDataWithBaseURL, evaluateJavascript and callbacks touch platform state. A release-only stack may instead implicate art, Compose layout, IPC or player code. | Capture original exception family and retrace first app frame privately. Build minimal regression for that path. Reproduce with provider disabled and compare. Do not blanket-catch errors or swallow cancellation. |
+| Native/GPU, media resource or memory failure | Black outside slot, simultaneous layer recording, shader, texture and embedded view are investigation leads. Java heap after restart cannot disprove this. | Compare same scene with plain canvas, glass capture off, owned texture only, official host alone, then composed. Inspect exit type, native PSS, renderer process, decoder errors, graphics allocations and frame stalls. No speculative hardware acceleration disable or global blur removal. |
+| ANR, system kill, deliberate exit, provider restriction | One OS dialog confirms an app failure. Other launcher transitions remain individually unclassified. Provider error or cue timeout can explain no playback with a healthy process. | Distinguish reason codes and last completed step. For ANR inspect main-thread blocking and binder calls. For low memory bound live resources. For explicit stop or replaced build avoid false crash counts. For provider refusal resolve to poster without fatal classification. |
+
+## Small, durable session recorder
+
+Use existing package root app/src/main/java/com/mangoloads/player. Keep new logic in ui/privacy or a dependency-light diagnostics package shared by catalogue and player. Reuse ScanDiagnostics, DeviceRuntimeDiagnostic, PlaybackDiagnostic, LiveOpticalDiagnostic, DiagnosticClipboard and existing cache capture. Trace both Cinema.kt onCopyDiagnostics and player More calls. Keep legacy report tests, introduce one shared v3 builder. MainActivity should bind one process-scoped recorder before mounting library, never once per Activity rotation. Inject fake clocks, store and exit source. No network, permissions, broad storage or crash SDK.
+
+| Unit to add | Contract |
+|---|---|
+| SessionEvidenceStore | App-private noBackupFilesDir, AtomicFile or equivalent two-generation store with schema/version, bounded length and safe recovery. One serialized IO writer. 3 recent sessions at most, including last abnormal session pinned through immediate relaunch, expire after 7 days. ≤64 KiB total. Corrupt, absent, locked or future schema gives a safe empty result and reason. No full-stack persistence. |
+| RunEvidence | Random short per-launch token used only for local matching, process start wall time and elapsed time, app version/SHA, phase, sequence, safe-mode marker, clean preview release and app lifecycle. Persist no durable device identifier. Use elapsed offsets for exported timing. |
+| PreviewEvent | Enum event, monotonically increasing sequence, relative milliseconds, coarse route Home/Details, per-run attempt ordinal, local/provider lane, lease generation, safe state, finite reason, bounded duration, dimensions and flags. No title key, provider ID or arbitrary exception string. Keep last 64 transitions. Counters replace every-frame logging. |
+| ExitHistoryReader | API ≥30 query ActivityManager.getHistoricalProcessExitReasons for own package, max 8, off main. Match main process name and session window plus PID when valid and state summary token when available. Isolate secondary processes. Distinguish stale records, package update, abrupt clock changes, reboot and overlapping candidates. Ambiguity = UNKNOWN. API 29 keeps local breadcrumbs and explicitly marks OS history unavailable. |
+| IncidentClassifier | Pure function over bounded facts. Separate exit kind, last observed event, confidence, protection applied and suggested next action. Categories include CRASH, CRASH_NATIVE, ANR, LOW_MEMORY, SIGNALED, USER_REQUESTED, PACKAGE_UPDATED, RENDERER_GONE_ALIVE, PROVIDER_REJECTED, START_TIMEOUT, UNKNOWN. Guard newer API constants. Preserve unknown numeric reason. Never treat timing as causality. |
+
+Initialize by reading old records before allocating a new generation. Expose Home with preview deferred while loading protection state. Library, Play and Settings stay responsive. Immediately before constructing the risky host, await the IO acknowledgment of a small armed marker off main with a short timeout (start 250 ms). On failure skip automatic web startup and allow ordinary navigation. Persist released after teardown and separate clean background from in-progress foreground. Critical transitions flush promptly on the single writer with bounded coalescing for other state changes. Prevent late writes reopening closed generations. Do not rely on onDestroy, a shutdown hook or a crashing thread finishing IO.
+
+On API 30+ optionally attach a ≤128 byte binary process state summary with schema, session token, last phase and coarse lane at meaningful transitions only. Throttle calls, tolerate unsupported or rate-limited service. Read it from ApplicationExitInfo when present. Use exit reason, status, importance, elapsed relation, available PSS/RSS and timestamp internally. Treat zero samples as unavailable where appropriate. Never export getDescription, trace streams, system logs or arbitrary stack lines. If a last-resort uncaught handler is justified by missing evidence, keep it additive, preallocated and bounded, record only approved type/app frame codes, always delegate exactly once to the prior handler, never attempt network, heavy IO or recovery there. Prefer typed boundary failures plus OS evidence. Never handle native signals in application Kotlin.
+
+## Prevent a crash loop without erasing consent
+
+1. A renderer crash, host fatal exit or ANR linked in time to an armed online preview suspends automatic web previews on next launch. One orphaned in-progress marker with unknown cause also gets one cautious poster-only session, labeled interrupted. No automatic repeat while this guard is unresolved. Confirmed intentional stop, normal activity recreation, background cleanup or update alone is not a proven crash.
+2. Two distinct recent interrupted attempts within ten minutes or one confirmed failure keep that lane isolated until explicit retry. Deduplicate OS records by local session. Never count the same prior crash twice when copying or reopening. A second launch without a new attempt must stay usable. Keep local full playback, search, artwork and unrelated consent intact. Apply equivalent separate protection to owned preview only if implicated.
+3. Settings → Trailers shows the saved preference, effective state, concise reason and “Try once” plus “Keep previews off”. Copy available independently via profile and Settings. A retry is one foreground attempt with fresh generation. Clear protection on stable progress for 10 s and clean release, or clean completion of a shorter verified clip. On failure immediately return to poster, keep protection. If no network or no match, do not count it as a new fatal. Disabling cancels work immediately. Clearing history cannot silently rearm a failing provider.
+4. On upgrade from 1148 with opt-in enabled but no local history, inspect only recent relevant OS exit evidence. If attribution is absent, preserve preference and use a conservative first session with poster and a clear retry for a recent abnormal exit. Never invent a historical preview linkage. If nothing suggests a problem, run the corrected opt-in path.
+
+## Diagnostic report v3
+
+One tap copies a self-contained text report, including previous trouble first, even if playback never opened. Preserve clipboard sensitivity and local confirmation. Running a report must not initialize WebView, request media, change audio focus or wait indefinitely for a provider. Reuse existing 900 ms cache deadline, serve latest snapshot on timeout and mark missing sections. Aim ≤1.5 s, hard size budget 24 KiB UTF-8. Never truncate mid-codepoint. Trim oldest events first and mark counts dropped. Report real measured values, unobserved and unsupported distinctly.
+
+| Section | Whitelisted fields and interpretation |
+|---|---|
+| Headline | v3, exact current build/SHA/API, previous build if known, capture route, worst unresolved incident, strength of evidence, affected feature, current protection and one practical next check. Show “Cause unknown” when appropriate. |
+| Previous run | Exit kind and source, confidence in match, relative age bucket, renderer didCrash vs reclaim, last safe transition, distance to exit, release flag, known failure family, mapping build reference. Distinguish surviving renderer replacement from app restart. |
+| Trail | Last ~20 transitions around failure and current attempt, e.g. LOOKUP_MATCH → MOUNT_ARMED → ATTACHED → WRAPPER_ACK → PROVIDER_READY → CUE → PLAY_SENT → CLOCK_MOVING → BUFFER → PAUSE → RELEASE. Include failure branches, reason for every suppressed start, candidate ordinal, first advancement latency, stall totals, rejected/ignored stale events. |
+| Playback | Existing engine, renderer/decoder fallback, first frame, local position advancing flag, declared vs measured frame rate, dropped frames, audio focus, track type/language class, subtitle selection origin, failures and feature command latency. Include only available aggregates. Never include subtitle text or filenames. |
+| Presentation | Actual window/insets, density, font scale, system animator and app switches, effective optics tier and cap reason, motion/power/thermal, anonymous frame sample counts, p50/95/99 and missed deadlines with sample window and device mode. Report UI frames independently of content FPS. |
+| Environment | Allowed device/build classes and versioned WebView package class if already known, validated connectivity boolean, coarse heap/native/PSS snapshots with timing, UI thread stall buckets if measured, library work, scans, cache counts, last bounded failures and cancellations, dropped events, measurement limitations. |
+| Guidance | Rules such as WRAPPER_MISSING → inspect JS lifecycle, 153 → check origin/Referer, 101/150 → embed refused, NO_ADVANCE → compare provider state/time and renderer, ANR → inspect blocking, LOW_MEMORY → inspect overlapping resources. No invented fix or blame. |
+
+Illustrative synthetic excerpt, never substitute for measured data
+
+```text
+brrPlayer diagnostic report v3
+previous=UNKNOWN evidence=unclean_marker os_match=unavailable
+last_phase=WRAPPER_PENDING cause=unknown protection=web_paused
+previous_events_ms=0:ARMED 42:ATTACHED 400:NO_ACK
+current=HOME preview=POSTER reason=INTERRUPTED_PREVIOUS_SESSION
+next_check=Compare wrapper acknowledgement with the OS exit record
+```
+
+Use enumerated fields and bounded numbers at ingestion. Reject arbitrary URLs, headers, titles, account text, path fragments, query text, tokens, hashes of titles, IPs, network names, provider video IDs, diagnostics payloads and exception messages including nested causes. Randomized sentinel tests must inspect both persistent bytes and all copy paths. No copied identifiers beyond approved device class and build references. Add “Clear local diagnostic history” with explicit scope. Exclude from backup, logs, support uploads, Replay and exported preferences.
+
+Required tests cover clean exit, stale crash, same PID reuse, process rotation, multi-process mismatch, ambiguous timestamp, absent OS data, ANR/kill/native/renderer loss, corrupted or full storage, concurrent event writes, rapid restart twice, old v2 snapshot, missing provider, minified build, manual retry, revocation and redaction. Test force-stop as a negative control. A deliberate kill is not proof of an actual crash.
+
+Primary references — [Android application exits](https://developer.android.com/reference/android/app/ApplicationExitInfo), [process history and state summary](https://developer.android.com/reference/android/app/ActivityManager), [WebView termination handling](https://developer.android.com/develop/ui/views/layout/webapps/managing-webview).
+
+[Continue to previews](03-PREVIEWS.md)

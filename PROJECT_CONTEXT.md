@@ -1,3 +1,7 @@
+## 2026-12-16 — Next owner directive after the 1148 audit
+
+The [phone fidelity and trailer recovery](docs/phone-parity/README.md) plan defines one future integrated J0–J7 engineering batch. The latest owner recordings guide Android phone layout, motion, profile → Account Settings, cast and language details. Keep the four local destinations and provider boundaries. Recovery and cross-session diagnostics precede presentation. All implementation and release checks remain pending explicit GO.
+
 ## 2026-12-11 — Batch C01: active playback diagnostic copy
 
 Player More now copies the same local report without closing playback, augmented at tap time with the selected render path, format category, callback/texture readiness, registered regions, source size, live position, system media-volume readback and independent player gain. Unknown values stay unknown; no URIs, titles, free-form format strings, exceptions or additional polling. JVM covers known/unknown and system-vs-player volume. Settings report CI 48884498572 passed JVM/Room; emulator/signing skipped. Next verify these paths at exact CI and plan a bounded emulator journey; broader layout/device/cache diagnostics remain. No Batch C APK.

@@ -1,3 +1,10 @@
+## 2026-12-16 — Plan phone fidelity and recovery from the 1148 owner evidence
+
+- Added the [phone fidelity and trailer recovery](docs/phone-parity/README.md) index, seven chapters, launch prompt and 30 verification cases. Aligned AGENTS, context, history, issue register and current handoff. Scope is documentation only.
+- Reviewed production 9e34215 against main c34a396. Analyzed both private recordings, normalized control positions, timed the menu, sheet and cast push, and measured recurring dark panel intervals. The OS dialog confirms a failure. The v2 report covers the new process.
+- The existing Node wrapper lifecycle unittest passed locally. A separate temporary fake-host experiment against both inline scripts produced one play when installed first and zero when the initial call preceded installation, even after 52 subsequent status checks. An explicit late command restored one fake play. This is isolated JS evidence only. No Android, live provider, release or physical-device verification performed in this planning change.
+- Next after explicit GO follow chapter 07 from the current exact head, reproduce the incident, preserve previous-run evidence and test the proposed handshake. All J checkpoints remain open.
+
 ## 2026-12-16 — Preserve the runtime audit's visual evidence
 
 Three synthetic screenshots from baseline Actions artifact 16966673212 and focused artifact 16968675373 were checksum-verified, visually inspected and preserved unchanged in the [runtime audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md#archived-home-dock-screenshots). This is a docs-only addition, not another test or release.

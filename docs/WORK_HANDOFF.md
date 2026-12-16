@@ -1,3 +1,9 @@
+## 2026-12-16 — Owner recording comparison and implementation packet ready
+
+Read [phone fidelity and trailer recovery](phone-parity/README.md) and chapters 01–07. The next implementation run starts at J0 only after owner GO. No production code, settings, provider behavior or release changed. The last signed baseline reviewed is 1148. The current focus fix does not establish recovery from the observed handset failure. The new packet has the incident, exact source findings, user interface decisions and pending evidence gates.
+
+First compare `git diff 9e342154562da2ab80a254632a1516250ca733a2..HEAD -- app/src/main` and run `python3 -m unittest discover -s scripts -p 'test_online_trailer_lifecycle.py'`. Add a failing late-wrapper case and contain crash loops before visual changes. Do not assume access to the private recordings.
+
 ## 2026-12-16 — Post-release Android runtime audit closed
 
 [Post-release runtime audit](POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records the baseline Android and offline/optimized launch, rendered screenshots, controlled trailer focus fix and the Home fixture failure then exact focused pass. App/test source 5d52bc5366f0a96f1e179538cf3a95a85a583732 passed ordinary 49729719069 and focused Android 49729737896. No new signed APK or live online trailer acceptance; Obtainium remains v0.1.1148. The temporary dispatcher is removed; no audit workflow remains pending.
