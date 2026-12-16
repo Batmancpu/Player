@@ -949,3 +949,7 @@ CI 1165 (49781345756) passed the focused navigation test after isolating the her
 
 ### 2026-12-16 — Device navigation and visual correction
 Full Android 15 run 1169 exposed stale navigation expectations and canvas samples, plus a dock overlap in rendered Details. Inspected actual compositor stills and profile transition frames. Corrected detail action clearance, Search result accessibility, settings and cast navigation checks, portrait canvas expectations and trailer visibility semantics. Removed the redundant visual relay step; CI retains the original screenshot and screen-recording artifacts. Exact-head device, optimized build and visual verification remain pending. No release has been published.
+
+### 2026-12-16 — Search focus and canvas verification
+
+CI 1170 ordinary and 1172 optimized passed. Focused visual 1171 passed and rendered Details now clears the dock. Full device 1173 still exposed settings selectors, cast return and dock-obstructed portrait sampling. Corrected sample positions to unobstructed page gutters and disabled automatic keyboard refocus when returning from Search Details. Repeat exact-head verification before release.

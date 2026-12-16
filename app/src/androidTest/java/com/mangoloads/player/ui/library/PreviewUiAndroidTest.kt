@@ -2110,6 +2110,17 @@ class PreviewUiAndroidTest {
         return true
     }
 
+    private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
+        repeat(12) {
+            find { it.isVisibleToUser && it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
+            val list = find { it.isScrollable && it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+            assertTrue("Settings must scroll to $value; ${activeWindowSummary()}",
+                list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true)
+            SystemClock.sleep(200)
+        }
+        return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
+    }
+
     private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {
         repeat(12) {
             find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
@@ -2329,6 +2340,7 @@ class PreviewUiAndroidTest {
             assertCanvas(0xFF19181B.toInt(), "The default library canvas stays unchanged")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
+            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
             click(text(label))
@@ -2376,6 +2388,7 @@ class PreviewUiAndroidTest {
             text("Home")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
+            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2678,7 +2691,7 @@ class PreviewUiAndroidTest {
                 }
             }
             click(text(actor))
-            click(text("Back to Cast & Crew"))
+            click(awaitNode { it.contentDescription?.toString() == "Back" })
             text(anotherActor)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
@@ -2774,7 +2787,7 @@ class PreviewUiAndroidTest {
             click(text("Open profile"))
             click(text("Account Settings"))
             text("Settings")
-            click(text("Storage"))
+            click(revealSettingsAction("Storage"))
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
             val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
             val metadataClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_METADATA
@@ -4124,6 +4137,7 @@ class PreviewUiAndroidTest {
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Parity Film")
             }))
+            dismissKeyboard(activity)
             captureSyntheticScreenshot("parity-search-results")
             val result = awaitNode { it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
             capturePosterTransition("parity-search-details") { click(result) }

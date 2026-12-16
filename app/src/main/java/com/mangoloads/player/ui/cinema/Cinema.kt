@@ -474,6 +474,8 @@ internal fun CinemaLibrary(
     val ime = imeHeight > 0
     var recentSearches by rememberSaveable(tree) { mutableStateOf(arrayListOf<String>()) }
     var genre by rememberSaveable(tree) { mutableStateOf<String?>(null) }
+    var searchAutoFocus by remember(tree) { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val searchFieldAnchor = remember(tree) { SearchFieldAnchor() }
     var searchRestingTop by remember(tree) { mutableIntStateOf(-1) }
     var searchRestingWidth by remember(tree) { mutableIntStateOf(-1) }
@@ -497,6 +499,10 @@ internal fun CinemaLibrary(
     )) { mutableStateOf(PosterLinkStack()) }
     var activePosterLink by remember(tree) { mutableStateOf<PosterLink?>(null) }
     fun openTitle(item: LocalTitle, slot: String) {
+        if (tab == CinemaTab.SEARCH) {
+            searchAutoFocus = false
+            focusManager.clearFocus(force = true)
+        }
         val link = PosterLink("$slot:${item.key}", route, route.copy(title = item.key, files = false))
         if (route.title == null) {
             history = arrayListOf()
@@ -541,6 +547,7 @@ internal fun CinemaLibrary(
         history = arrayListOf()
         returnToFiles = false
         showFiles = false
+        searchAutoFocus = destination == CinemaTab.SEARCH
         tab = destination
     }
     val saver = rememberSystemPowerSaver()
@@ -1119,7 +1126,7 @@ internal fun CinemaLibrary(
                         "Search your library",
                         source = backdrop,
                         floating = { anchor.floating },
-                        focusOnMount = true,
+                        focusOnMount = searchAutoFocus,
                     )
                 }
             }

@@ -2154,9 +2154,12 @@ class ResumeFrameDocumentsUiAndroidTest {
                             // Runout color outside that boundary was previously visible as a full-width stripe.
                             val home = label == "Title details"
                             val canvasPixels = if (home && bounds.bottom + 13 < frame.height) {
+                                // Sample unobstructed gutters outside the floating dock.
+                                val gutter = (4f * instrument.targetContext.resources.displayMetrics.density)
+                                    .toInt().coerceIn(1, frame.width / 4)
                                 listOf(2, 7, 13).flatMap { offset ->
-                                    listOf(frame.getPixel(aX, bounds.bottom + offset),
-                                        frame.getPixel(bX, bounds.bottom + offset))
+                                    listOf(frame.getPixel(gutter, bounds.bottom + offset),
+                                        frame.getPixel(frame.width - 1 - gutter, bounds.bottom + offset))
                                 }
                             } else emptyList()
                             if (home) observed += ", gap=" + canvasPixels.map { Integer.toHexString(it) }

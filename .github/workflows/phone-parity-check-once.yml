@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'f07233ee294144565d52a74c22f54a6624e82b3f' &&
-      github.event.head_commit.message == 'fix: align detail layout and device navigation checks' }}
+      github.event.before == '9104dc9717c47d014732e80380c31bd35560170e' &&
+      github.event.head_commit.message == 'fix: restore search focus and unobstructed canvas checks' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
