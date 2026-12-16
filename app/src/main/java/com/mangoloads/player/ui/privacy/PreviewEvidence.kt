@@ -18,7 +18,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 internal enum class PreviewIncident {
-    NONE, UNKNOWN, CRASH, NATIVE_CRASH, ANR, LOW_MEMORY, SIGNALED, USER_STOP, UPDATE, RENDERER_GONE, PROVIDER_REJECTED, TIMEOUT
+    NONE, UNKNOWN, CRASH, NATIVE_CRASH, ANR, LOW_MEMORY, SIGNALED, USER_STOP, UPDATE, RENDERER_GONE, RENDERER_RECLAIMED, PROVIDER_REJECTED, TIMEOUT
 }
 
 internal data class PreviewProtection(
@@ -42,6 +42,8 @@ internal object PreviewEvidence {
     private var incident = PreviewIncident.NONE
     private var suspended = false
     private var events = JSONArray()
+    @Volatile private var trail: List<Pair<String, Long>> = emptyList()
+    @Volatile private var previousVersion: Int? = null
     private var runStart = System.currentTimeMillis()
     private var runPid = 0
     private var runVersion = BuildConfig.VERSION_CODE
@@ -59,11 +61,18 @@ internal object PreviewEvidence {
             try {
                 val old = try {
                     file.openRead().use { input ->
-                        val bytes = input.readBytes()
-                        if (bytes.size > 65_536) null else JSONObject(String(bytes, Charsets.UTF_8))
+                        val buffer = ByteArray(65_537)
+                        var count = 0
+                        while (count < buffer.size) {
+                            val read = input.read(buffer, count, buffer.size - count)
+                            if (read < 0) break
+                            count += read
+                        }
+                        if (count > 65_536) null else JSONObject(String(buffer, 0, count, Charsets.UTF_8))
                     }
                 } catch (_: Exception) { null }
                 if (old != null && old.optInt("schema") == 1) {
+                    previousVersion = old.optInt("version").takeIf { it > 0 && it != BuildConfig.VERSION_CODE }
                     incident = runCatching { PreviewIncident.valueOf(old.optString("incident")) }.getOrDefault(PreviewIncident.UNKNOWN)
                     suspended = old.optBoolean("suspended")
                     events = old.optJSONArray("events") ?: JSONArray()
@@ -87,6 +96,7 @@ internal object PreviewEvidence {
                 incident = PreviewIncident.UNKNOWN
                 suspended = true
             }
+            refreshTrail()
             initialized = true
             publish()
             save()
@@ -119,6 +129,16 @@ internal object PreviewEvidence {
         for (i in (events.length() - 62).coerceAtLeast(0) until events.length()) next.put(events.getJSONObject(i))
         next.put(JSONObject().put("kind", kind).put("ms", elapsed.coerceIn(0, 600_000)))
         events = next
+        refreshTrail()
+    }
+
+    private fun refreshTrail() {
+        val allowed = PreviewIncident.entries.map { it.name }.toSet() + setOf("ARMED", "INTERRUPTED", "RELEASED")
+        trail = (0 until events.length()).mapNotNull { index ->
+            val item = events.optJSONObject(index) ?: return@mapNotNull null
+            val kind = item.optString("kind")
+            if (kind !in allowed) null else kind to item.optLong("ms", 0).coerceIn(0, 600_000)
+        }.takeLast(20)
     }
 
     private fun publish(retry: Boolean = false) {
@@ -215,6 +235,7 @@ internal object PreviewEvidence {
     fun clearHistory() {
         writer.execute {
             events = JSONArray()
+            refreshTrail()
             if (!suspended) incident = PreviewIncident.NONE
             save()
             publish()
@@ -225,6 +246,8 @@ internal object PreviewEvidence {
         val s = state.value
         return "Preview protection: ${if (!s.ready) "checking" else if (s.suspended) "poster only" else "available"}\n" +
             "Previous incident: ${s.incident.name}\n" +
+            "Previous build: ${previousVersion ?: "unknown"}\n" +
+            "Recent preview transitions: ${trail.joinToString(" → ") { "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
             "Cause: ${if (s.incident == PreviewIncident.NONE) "no incident observed" else "see incident classification; timing does not establish cause"}\n" +
             "Next check: copy this report after a problem; use Trailers settings to try once.\n"
     }

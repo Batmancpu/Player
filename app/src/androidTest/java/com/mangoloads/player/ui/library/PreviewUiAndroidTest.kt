@@ -1,6 +1,5 @@
 package com.mangoloads.player.ui.library
 
-import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Rect
@@ -2329,6 +2328,8 @@ class PreviewUiAndroidTest {
             text("Home")
             assertCanvas(0xFF1D1D1F.toInt(), "The default library canvas stays unchanged")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            click(text("Account Settings"))
+            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
             click(text(label))
@@ -2336,7 +2337,7 @@ class PreviewUiAndroidTest {
             captureSyntheticScreenshot("amoled-dark-appearance")
             click(text("Back to library settings"))
             assertCanvas(android.graphics.Color.BLACK, "Library Settings retains black at its page gutter")
-            click(text("Back to library"))
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             text("Home")
             assertCanvas(android.graphics.Color.BLACK, "Home canvas renders exact black")
             captureSyntheticScreenshot("amoled-home")
@@ -2375,6 +2376,8 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            click(text("Account Settings"))
+            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2517,16 +2520,21 @@ class PreviewUiAndroidTest {
             assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
             text("Shows")
             click(checkNotNull(settingsAction))
+            click(text("Account Settings"))
+            click(text("Appearance"))
             val initialGlass = awaitNode { it.text?.toString()?.startsWith("Liquid Glass ") == true }.text.toString()
             val updatedGlass = if (initialGlass.endsWith(" on")) "Liquid Glass off" else "Liquid Glass on"
             click(text(initialGlass))
             text(updatedGlass)
-            click(text("Back to library"))
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             text("Home")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            click(text("Account Settings"))
+            click(text("Appearance"))
             click(text(updatedGlass))
             text(initialGlass)
+            click(text("Appearance"))
             click(text("Appearance and Liquid Glass"))
             android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
@@ -2544,7 +2552,7 @@ class PreviewUiAndroidTest {
                 appearanceStore.appearance().clarity == 0f
             })
             click(text("Back to library settings"))
-            click(text("Back to library"))
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             click(text("Search"))
             val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2766,7 +2774,8 @@ class PreviewUiAndroidTest {
                 }
             }
             click(text("Open profile"))
-            text("Library Settings")
+            click(text("Account Settings"))
+            text("Settings")
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
             val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
             val metadataClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_METADATA
@@ -3942,7 +3951,7 @@ class PreviewUiAndroidTest {
                 assertTrue("Play reaches the actual Details selection callback",
                     awaitCondition(2_000) { plays.get() == attempt + 1 })
                 assertEquals(fixture.documentId, selected.get())
-                click(text("Back to library"))
+                click(awaitNode { it.contentDescription?.toString() == "Close settings" })
                 awaitNode { it.contentDescription?.toString()?.startsWith("Motion Fixture,") == true }
             }
 
@@ -4120,7 +4129,7 @@ class PreviewUiAndroidTest {
             val result = text("Parity Film 1")
             capturePosterTransition("parity-search-details") { click(result) }
             captureSyntheticScreenshot("parity-details")
-            automation.performGlobalAction(UiAutomation.GLOBAL_ACTION_BACK)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             capturePosterTransition("parity-details-return") { }
             captureSyntheticScreenshot("parity-search-return")
         } finally {

@@ -18,7 +18,11 @@ class Batch8PresentationContractTest(unittest.TestCase):
 
     def test_synopsis_and_hidden_titles_have_explicit_controls(self):
         c = (ROOT / "ui/cinema/Cinema.kt").read_text()
-        self.assertIn("it.hasVisualOverflow", c)
+        detail = (ROOT / "ui/cinema/DetailText.kt").read_text()
+        self.assertIn("measurer.measure", detail)
+        self.assertIn("hasVisualOverflow", detail)
+        self.assertIn("ExpandableSynopsis", c)
+        self.assertIn("clickable(role = Role.Button, onClick = onOpen)", detail)
         self.assertIn('CinemaActionSheet("About ${title.title}"', c)
         self.assertIn('item(key = "hidden-empty")', c)
         self.assertLess(c.index('item(key = "hidden-header")'), c.index('Text("Updates"'))

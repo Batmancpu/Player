@@ -156,7 +156,8 @@ class ReplayScreenAndroidTest {
                     }
                 }
             }
-            touch("Open settings")
+            touch("Open profile")
+            touch("Account Settings")
             touch("Open Replay")
             waitFor("Replay")
             touch("This year")

@@ -54,6 +54,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1137,14 +1138,44 @@ internal fun CinemaLibrary(
                     onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
                     properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
                 ) {
+                    val sheetScope = rememberCoroutineScope()
+                    val reducedSheetMotion = LocalReduceMotion.current
+                    val sheetOffset = remember { Animatable(0f) }
+                    var dragOffset by remember { mutableFloatStateOf(0f) }
+                    val sheetDensity = LocalDensity.current
+                    val dragDistance = with(sheetDensity) { 24.dp.toPx() }
+                    val dragVelocity = with(sheetDensity) { 900.dp.toPx() }
+                    val sheetEntrance = remember { Animatable(if (reducedSheetMotion) 1f else 0f) }
+                    var sheetHeight by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(reducedSheetMotion) {
+                        if (reducedSheetMotion) sheetEntrance.snapTo(1f)
+                        else sheetEntrance.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                    }
+                    val headerDrag = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                        dragOffset = (dragOffset + delta).coerceIn(0f, sheetHeight.toFloat())
+                    }
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         Surface(
-                            Modifier.fillMaxWidth().fillMaxHeight(.91f),
+                            Modifier.fillMaxWidth().fillMaxHeight(.91f).onSizeChanged { sheetHeight = it.height }
+                                .graphicsLayer { translationY = (1f - sheetEntrance.value) * size.height + dragOffset + sheetOffset.value },
                             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                             color = Color(0xFF19181B),
                         ) {
                             Column {
-                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp),
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp)
+                                    .draggable(headerDrag, androidx.compose.foundation.gestures.Orientation.Vertical,
+                                        onDragStopped = { velocity ->
+                                            if (dragOffset > sheetHeight * .30f ||
+                                                dragOffset >= dragDistance && velocity > dragVelocity) {
+                                                settings = false
+                                                appearanceSettings = false
+                                            } else sheetScope.launch {
+                                                sheetOffset.snapTo(dragOffset)
+                                                dragOffset = 0f
+                                                if (reducedSheetMotion) sheetOffset.snapTo(0f)
+                                                else sheetOffset.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+                                            }
+                                        }),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text("Settings", Modifier.weight(1f).semantics { heading() },
                                         style = MaterialTheme.typography.titleLarge)
@@ -1453,6 +1484,7 @@ private fun CinemaArtwork(
         produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
+    var acceptedModel by remember(title.key, title.files) { mutableStateOf<Any?>(null) }
     val choice = images?.getOrNull(index)
     val image = choice?.model ?: frame.takeUnless { frameFailed }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
@@ -1464,6 +1496,9 @@ private fun CinemaArtwork(
             style = MaterialTheme.typography.displayLarge,
             color = Color.White.copy(alpha = .35f),
         )
+        if (acceptedModel != null && acceptedModel != image) {
+            AsyncImage(acceptedModel, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         if (image != null) {
             val attempt = index
             var accepted by remember(title.key, images, index, image) { mutableStateOf(useFrame) }
@@ -1489,6 +1524,7 @@ private fun CinemaArtwork(
                             if (useFrame) frameFailed = true else index++
                         } else {
                             accepted = true
+                            acceptedModel = image
                             onResolved(image as? Uri)
                         }
                     }
@@ -1594,6 +1630,7 @@ private fun TitlePage(
     var person by remember(title.key) { mutableStateOf<TitleCredit?>(null) }
     val creditScroll = key(title.key) { rememberLazyListState() }
     var showLanguages by rememberSaveable(title.key) { mutableStateOf(false) }
+    var audioLanguages by rememberSaveable(title.key) { mutableStateOf(false) }
     var showSynopsis by rememberSaveable(title.key) { mutableStateOf(false) }
     var detailMenu by remember(title.key) { mutableStateOf(false) }
     val detailIme = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -1946,9 +1983,10 @@ private fun TitlePage(
                 }
             }
         }
-        item(key = "trailers") {
+        if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
+        if (ownedTrailer != null || trailer != null) item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text("Previews", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (ownedTrailer != null) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
                         .clickable(enabled = active && !pendingTrailer, role = Role.Button, onClick = ::requestLocalTrailer)
@@ -1983,7 +2021,6 @@ private fun TitlePage(
                 } else if (ownedTrailer == null) Text("No public trailer is linked to this title.", color = Muted)
             }
         }
-        if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
         val credits = listing?.credits.orEmpty()
         if (credits.isNotEmpty()) item(key = "cast") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2011,10 +2048,7 @@ private fun TitlePage(
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     listing?.genre?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
-                    var overflow by remember(title.key, listing?.summary) { mutableStateOf(false) }
-                    Text(listing?.summary.orEmpty(), Modifier.padding(top = 10.dp), color = Muted, maxLines = 4,
-                        overflow = TextOverflow.Ellipsis, onTextLayout = { overflow = it.hasVisualOverflow })
-                    if (overflow) TextButton(onClick = { showSynopsis = true }) { Text("More about this title") }
+                    ExpandableSynopsis(listing?.summary.orEmpty(), { showSynopsis = true }, Modifier.padding(top = 10.dp))
                 }
             }
         }
@@ -2025,7 +2059,7 @@ private fun TitlePage(
                 DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
                 DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
                 DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
-                DetailFact("Rated", listing?.rating?.ifBlank { null } ?: "Unavailable")
+                DetailFact("Rated", listing?.rating?.ifBlank { null })
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
                 DetailFact("Subtitles available", when {
                     facts == null -> "Checking…"
@@ -2037,10 +2071,14 @@ private fun TitlePage(
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
                 if (episode != null) Text("Season ${episode.season}, Episode ${episode.episode}", color = Muted)
                 Text("Detected in the selected local file and matching subtitles", color = Muted, style = MaterialTheme.typography.bodySmall)
-                DetailFact("Audio", localTrackLabel(facts?.audio, facts?.complete == true, facts == null))
-                DetailFact("Subtitles", facts?.subtitles?.takeIf { it.isNotEmpty() }?.let(::summarizeSubtitles)
-                    ?: localTrackLabel(null, facts?.complete == true, facts == null))
-                if (facts?.subtitles?.isNotEmpty() == true) TextButton(onClick = { showLanguages = true }) { Text("All subtitle tracks") }
+                DetailTrackFact("Audio", facts?.audio, facts?.complete == true) {
+                    audioLanguages = true
+                    showLanguages = true
+                }
+                DetailTrackFact("Subtitles", facts?.subtitles, facts?.complete == true) {
+                    audioLanguages = false
+                    showLanguages = true
+                }
             }
         }
     }
@@ -2071,7 +2109,8 @@ private fun TitlePage(
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
             PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
         }
-        Spacer(Modifier.weight(1f))
+        Text(title.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         Box {
             IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                 .semantics { contentDescription = "More" }) {
@@ -2260,7 +2299,7 @@ private fun TitlePage(
             val subtitleScroll = rememberLazyListState()
             BackHandler(person != null) { person = null }
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
-                CinemaSheetHeader(if (showCredits) "Cast & Crew" else "Subtitle tracks", closeDetails)
+                CinemaSheetHeader(if (showCredits) "Cast & Crew" else if (audioLanguages) "Audio tracks" else "Subtitle tracks", closeDetails)
                 AnimatedContent(
                     targetState = person,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
@@ -2324,8 +2363,8 @@ private fun TitlePage(
                                     colors = ListItemDefaults.colors(containerColor = Ink),
                                 )
                             }
-                            else items(facts?.subtitles.orEmpty().size) { index ->
-                                DetailFact("Track ${index + 1}", facts?.subtitles?.getOrNull(index))
+                            else items((if (audioLanguages) facts?.audio else facts?.subtitles).orEmpty().size) { index ->
+                                DetailFact("Track ${index + 1}", (if (audioLanguages) facts?.audio else facts?.subtitles)?.getOrNull(index))
                             }
                         }
                     }
@@ -2415,11 +2454,11 @@ private fun LocalPosterChoiceSheet(
 private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(
-        Modifier.width(94.dp).height(76.dp + 72.dp * fontScale)
+        Modifier.width(96.dp).heightIn(min = 88.dp + 72.dp * fontScale)
             .clickable(role = Role.Button, onClick = onOpen),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CreditImage(credit)
+        CreditImage(credit, 88.dp)
         Text(credit.name, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (credit.role.isNotBlank()) Text(credit.role, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -2429,9 +2468,9 @@ private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun CreditImage(credit: TitleCredit) {
+private fun CreditImage(credit: TitleCredit, size: androidx.compose.ui.unit.Dp = 60.dp) {
     var portraitFailed by remember(credit.name, credit.role, credit.portrait) { mutableStateOf(false) }
-    Box(Modifier.size(60.dp).clip(CircleShape)
+    Box(Modifier.size(size).clip(CircleShape)
         .background(Brush.verticalGradient(listOf(Color(0xFF625878), Color(0xFF474058), Color(0xFF342F43)))),
         contentAlignment = Alignment.Center) {
         Text(personInitials(credit.name), Modifier.clearAndSetSemantics {},
@@ -2545,11 +2584,7 @@ private fun DetailHeader(
                 Text(if (resume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
             }
             listing?.summary?.takeIf(String::isNotBlank)?.let { summary ->
-                var overflow by remember(title.key, summary) { mutableStateOf(false) }
-                Text(summary, color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { overflow = it.hasVisualOverflow })
-                if (overflow) TextButton(onClick = onSynopsis) { Text("More about this title") }
+                ExpandableSynopsis(summary, onSynopsis)
             }
 
         }

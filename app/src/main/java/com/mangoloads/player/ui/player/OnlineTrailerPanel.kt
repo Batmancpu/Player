@@ -127,13 +127,14 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     var unavailable by remember(trailer) { mutableStateOf(false) }
     var muted by remember(trailer) { mutableStateOf(true) }
     var lease by remember(activeId) { mutableStateOf<Long?>(null) }
+    var terminalIncident by remember(activeId) { mutableStateOf<PreviewIncident?>(null) }
     LaunchedEffect(activeId, foreground, unavailable, coolingDown) {
         if (!foreground || unavailable || coolingDown) return@LaunchedEffect
         val granted = PreviewEvidence.arm() ?: run { unavailable = true; return@LaunchedEffect }
         lease = granted
         try { awaitCancellation() } finally {
             lease = null
-            PreviewEvidence.release(granted)
+            PreviewEvidence.release(granted, terminalIncident)
         }
     }
     val view = hosted?.takeIf { it.videoId == activeId && !it.released }
@@ -177,6 +178,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                 }
                 when (view.status) {
                     -5 -> {
+                        terminalIncident = PreviewIncident.PROVIDER_REJECTED
                         // A listing match is not a grant to embed a particular upload.
                         if (canTryDifferentOfficialUpload(view.rejection) && attempt < ids.lastIndex) {
                             if (com.mangoloads.player.BuildConfig.DEBUG) {
@@ -209,6 +211,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                     if (com.mangoloads.player.BuildConfig.DEBUG) {
                         android.util.Log.i("CinemaUiTest", "Official trailer startup timed out at candidate ${attempt + 1}/${ids.size}, stage=${view.startupStage}")
                     }
+                    terminalIncident = PreviewIncident.TIMEOUT
                     unavailable = true
                 }
                 if (started && !view.preservesProviderStop && view.status != 2 && view.status != 0 &&
@@ -235,9 +238,10 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
                 factory = { context ->
                     FrameLayout(context).apply {
                         val host = try {
-                            OfficialTrailerWebView(context, activeId) {
-                                if (hosted === it) {
-                                    lease?.let { PreviewEvidence.release(it, PreviewIncident.RENDERER_GONE) }
+                            OfficialTrailerWebView(context, activeId) { failedHost, didCrash ->
+                                if (hosted === failedHost) {
+                                    val incident = if (didCrash) PreviewIncident.RENDERER_GONE else PreviewIncident.RENDERER_RECLAIMED
+                                    lease?.let { PreviewEvidence.release(it, incident) }
                                     unavailable = true
                                 }
                             }
@@ -277,7 +281,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
 
 @Suppress("SetJavaScriptEnabled")
 private class OfficialTrailerWebView(
-    context: android.content.Context, val videoId: String, val failed: (OfficialTrailerWebView) -> Unit,
+    context: android.content.Context, val videoId: String, val failed: (OfficialTrailerWebView, Boolean) -> Unit,
 ) : WebView(context) {
     private val bounds = Rect()
     private var acknowledged = false
@@ -329,7 +333,7 @@ private class OfficialTrailerWebView(
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // Invalidate synchronously. No further JS or focus operations may touch this renderer.
                 release()
-                failed(this@OfficialTrailerWebView)
+                failed(this@OfficialTrailerWebView, detail.didCrash())
                 return true
             }
         }
