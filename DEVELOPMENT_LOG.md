@@ -1,3 +1,7 @@
+## 2026-12-16 — Preserve the runtime audit's visual evidence
+
+Three synthetic screenshots from baseline Actions artifact 16966673212 and focused artifact 16968675373 were checksum-verified, visually inspected and preserved unchanged in the [runtime audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md#archived-home-dock-screenshots). This is a docs-only addition, not another test or release.
+
 ## 2026-12-16 — Close the post-release runtime audit
 
 - [Post-release runtime audit](docs/POST_RELEASE_RUNTIME_AUDIT_2026-12-16.md) records actual Android execution, XML counts and artifact hashes, inspected states, the reproduced official trailer pause defect and its red/green wrapper regression, the initial Home fixture failure and the focused verification with logged non-top and actual-top positions.
