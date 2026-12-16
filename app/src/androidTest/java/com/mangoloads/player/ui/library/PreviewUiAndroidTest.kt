@@ -2584,13 +2584,13 @@ class PreviewUiAndroidTest {
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "amelie 2001")
             }))
-            text("Amélie")
-            assertTrue(awaitCondition(10_000) { find { it.text?.toString() == "Arrival" } == null })
+            awaitNode { it.contentDescription?.toString()?.startsWith("Amélie,") == true }
+            assertTrue(awaitCondition(10_000) { find { it.contentDescription?.toString()?.startsWith("Arrival,") == true } == null })
             captureSyntheticScreenshot("rebuilt-search")
             // The result may be opened while the IME still occupies the bottom half
             // of a small emulator. Establish the full details viewport explicitly.
             dismissKeyboard(activity)
-            click(text("Amélie"))
+            click(awaitNode { it.contentDescription?.toString()?.startsWith("Amélie,") == true })
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             // This fixture has a saved checkpoint, so the detail action is Resume.
             click(revealByScrolling("Resume"))

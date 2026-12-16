@@ -1876,9 +1876,32 @@ class ResumeFrameDocumentsUiAndroidTest {
             click("Choose local poster")
         }
         openChoices()
-        val second = await("decoded poster 2") { node ->
-            node.isEnabled && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == "Use poster 2" }
+        // The chooser uses a bounded LazyColumn. Reveal the actual row and wait
+        // for its image validation before activating its enabled button.
+        fun secondPoster(): AccessibilityNodeInfo {
+            val deadline = SystemClock.uptimeMillis() + 15_000L
+            var lastScroll = 0L
+            while (SystemClock.uptimeMillis() < deadline) {
+                val root = automation.rootInActiveWindow
+                if (root?.packageName?.toString() == app.packageName) {
+                    val row = find(root) { it.text?.toString() == "Poster 2" }
+                    val button = row?.let { generateSequence(it) { node -> node.parent }.take(5)
+                        .firstOrNull { node -> node.isEnabled && node.isClickable } }
+                    if (button != null) return button
+                    val now = SystemClock.uptimeMillis()
+                    if (row == null && now - lastScroll > 900L &&
+                        find(root) { it.text?.toString() == "Poster 1" } != null) {
+                        find(root) { it.isEnabled && it.isScrollable &&
+                            it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+                            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        lastScroll = now
+                    }
+                }
+                SystemClock.sleep(150L)
+            }
+            error("Poster 2 did not become visible and enabled")
         }
+        val second = secondPoster()
         shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-picker.png")
         assertTrue(second.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-pinned-details", alternateColors = true)
