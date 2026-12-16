@@ -315,7 +315,7 @@ class LibraryMacrobenchmark {
     private companion object {
         const val TARGET_PACKAGE = "com.mangoloads.player.benchmark"
         const val HOME_LIST_ID = "cinema-catalogue-HOME"
-        const val PROFILE_LABEL = "Open settings"
+        const val PROFILE_LABEL = "Open profile"
         const val VIDEO_SURFACE_LABEL = "Video surface"
         const val PLAYBACK_POSITION_LABEL = "Playback position"
         const val DETAILS_LABEL = "Title details"

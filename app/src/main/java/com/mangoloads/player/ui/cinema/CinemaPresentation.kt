@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mangoloads.player.ui.glass.lightweightLiquidGlass
+import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
@@ -129,14 +130,18 @@ private val ProfileEdgeLight = Brush.verticalGradient(
     1f to Color.White.copy(alpha = .25f),
 )
 
+internal val LocalProfileDiagnostics = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
+    val protection by com.mangoloads.player.ui.privacy.PreviewEvidence.state.collectAsState()
+    val copyDiagnostics = LocalProfileDiagnostics.current
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     Box {
         Box(
             Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open profile", onClick = { menu = true })
-                .semantics { contentDescription = "Profile" },
+                .semantics { contentDescription = "Open profile" },
             contentAlignment = Alignment.Center,
         ) {
             val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
@@ -161,6 +166,10 @@ internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
             DropdownMenuItem(text = { Text("Edit Profile", color = Color.White) }, onClick = { menu = false; editing = true })
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             DropdownMenuItem(text = { Text("Account Settings", color = Color.White) }, onClick = { menu = false; onOpen() })
+            if (protection.suspended && copyDiagnostics != null) {
+                DropdownMenuItem(text = { Text("Copy Diagnostic Report", color = Color.White) },
+                    onClick = { menu = false; copyDiagnostics() })
+            }
         }
     }
     if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }) {
@@ -275,7 +284,7 @@ internal fun FeaturedPager(
     val bounds = if (LocalPlayerAppearance.current.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     // Clip the effect outside the reserved pull height, not the pulled artwork inside it.
     // The render effect otherwise paints repeated edge pixels below the Home pager.
-    Box(bounds.clipToBounds().reserveArtworkPull(pull).fillMaxWidth()) {
+    Box(bounds.clipToBounds().fillMaxWidth()) {
         // Keep artwork geometry independent of the platform horizontal edge-stretch effect.
         // Prepare the neighboring still image before it enters a held swipe. Ambient media stays settled-page only.
         HorizontalPager(state = state, key = { titles[it].key }, beyondViewportPageCount = 1, overscrollEffect = null) { page ->
@@ -292,33 +301,38 @@ internal fun FeaturedPager(
             var opening by remember(tree, title.key, media, foreground) { mutableStateOf(false) }
             val settled = !state.isScrollInProgress && state.settledPage == page && state.currentPage == page
             val ambient = ambientAllowed && settled && !opening && media != null
+            var localSelectionReady by remember(tree, media, indexedMedia, ambient) { mutableStateOf(false) }
             val heroTrailer by key(tree, media, indexedMedia, ambient) {
                 produceState<Uri?>(null) {
                     val movie = media?.takeIf { ambient } ?: return@produceState
                     delay(700L)
                     val selected = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(movie, indexedMedia) }
-                        ?: return@produceState
+                    if (selected == null) {
+                        localSelectionReady = true
+                        return@produceState
+                    }
                     value = try {
                         SafLocalMediaSource(context, Uri.parse(tree)).resolveTrailer(movie, selected)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) { null }
+                    localSelectionReady = true
                 }
             }
             val onlineTrailer = rememberOnlineTrailer(listing?.id, title.isSeries,
-                allowOnlinePreviews && ambient && heroTrailer == null)
+                allowOnlinePreviews && ambient && localSelectionReady && heroTrailer == null)
             val density = LocalDensity.current
             val panelTop = 72.dp
             var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
             val preview = onlineTrailer?.takeIf { ambient && heroTrailer == null && titleControlsHeight > 0 }
-            val minHeroHeight = if (preview == null) height else maxOf(height,
+            val minHeroHeight = maxOf(height,
                 panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
             fun openDetails() {
                 opening = true
                 onOpen(title)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = minHeroHeight).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
-                CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}").zoomArtworkOnPull(pull)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = minHeroHeight).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
+                CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}")) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().cinemaArtworkRunout(allowRunout)) {
                         CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
@@ -333,8 +347,7 @@ internal fun FeaturedPager(
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth()
-                        .onSizeChanged { titleControlsHeight = it.height }.padding(horizontal = 22.dp, vertical = 35.dp)
-                        .graphicsLayer { translationY = pull() },
+                        .onSizeChanged { titleControlsHeight = it.height }.padding(horizontal = 22.dp, vertical = 35.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
@@ -342,7 +355,8 @@ internal fun FeaturedPager(
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
                         else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L
-                    Button(
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
                         enabled = media != null,
                         onClick = { media?.let {
                             opening = true
@@ -355,6 +369,13 @@ internal fun FeaturedPager(
                         PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
+                    }
+
+                        IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp).glassJelly()
+                            .cinemaGlass(LocalAppBackdrop.current, LocalLiquidGlassEnabled.current, CircleShape)) {
+                            Text("i", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.semantics { contentDescription = "Title information" })
+                        }
                     }
                 }
             }

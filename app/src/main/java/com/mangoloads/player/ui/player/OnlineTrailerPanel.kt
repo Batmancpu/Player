@@ -69,6 +69,8 @@ internal fun youtubePreviewCanAutoplay(width: Int, height: Int, visibleWidth: In
 
 @Composable
 internal fun rememberOnlineTrailer(imdbId: String?, series: Boolean, eligible: Boolean): KinoCheckTrailer? {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(context) { PreviewEvidence.initialize(context) }
     val protection by PreviewEvidence.state.collectAsState()
     val permitted = protection.ready && (!protection.suspended || protection.retry)
     var trailer by remember(imdbId, series, eligible, permitted) { mutableStateOf<KinoCheckTrailer?>(null) }
@@ -118,6 +120,7 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     val activeId = ids[attempt]
     val foreground = rememberTrailerHeroForeground()
     val context = LocalContext.current.applicationContext
+    LaunchedEffect(context) { PreviewEvidence.initialize(context) }
     var coolingDown by remember(trailer) { mutableStateOf(false) }
     var recoveryUsed by remember(trailer) { mutableStateOf(false) }
     var hosted by remember(trailer) { mutableStateOf<OfficialTrailerWebView?>(null) }

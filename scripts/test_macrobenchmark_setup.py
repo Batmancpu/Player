@@ -73,7 +73,7 @@ class MacrobenchmarkSetupContractTest(unittest.TestCase):
     def test_benchmark_targets_production_cinema_not_legacy_library(self):
         source = (ROOT / "macrobenchmark/src/main/kotlin/com/mangoloads/player/benchmark/LibraryMacrobenchmark.kt").read_text()
         self.assertIn('const val HOME_LIST_ID = "cinema-catalogue-HOME"', source)
-        self.assertIn('const val PROFILE_LABEL = "Open settings"', source)
+        self.assertIn('const val PROFILE_LABEL = "Open profile"', source)
         self.assertIn('const val DETAILS_LABEL = "Title details"', source)
         self.assertIn('const val DETAILS_CLOSE_LABEL = "Back to library"', source)
         self.assertIn("requireHomeProfile().click()", source)

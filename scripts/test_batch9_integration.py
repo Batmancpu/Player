@@ -28,7 +28,7 @@ class Batch9IntegrationTest(unittest.TestCase):
         self.assertIn("hiddenLoadJob?.cancel()", v)
         self.assertIn('item(key = "hidden-error")', c)
         self.assertIn("onClick = onRetryHidden", c)
-        self.assertIn('else if (hidden.isEmpty()) item(key = "hidden-empty")', c)
+        self.assertIn('else if (section == "Hidden Titles" && hidden.isEmpty()) item(key = "hidden-empty")', c)
 
 if __name__ == "__main__":
     unittest.main()

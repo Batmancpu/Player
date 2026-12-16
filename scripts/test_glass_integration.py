@@ -83,7 +83,7 @@ class GlassIntegrationTest(unittest.TestCase):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
         journey = test.split("fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails()", 1)[1].split("@Test(timeout = 35_000)", 1)[0]
         self.assertIn("for (attempt in 0 until 4)", journey)
-        self.assertIn('it.contentDescription?.toString() == "Open settings"', journey)
+        self.assertIn('it.contentDescription?.toString() == "Open profile"', journey)
         self.assertIn("reverse scroll to reveal its header", journey)
         self.assertIn("Home returns to its header after reverse scrolling", journey)
         self.assertIn('stateDescription?.toString() == "Dock scroll 0:0"', journey)

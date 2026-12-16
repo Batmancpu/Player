@@ -2650,7 +2650,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             val report = com.mangoloads.player.ui.privacy.ScanDiagnostics().report(
                 com.mangoloads.player.BuildConfig.VERSION_CODE, android.os.Build.VERSION.SDK_INT, device = runtime,
             )
-            assertTrue(report.startsWith("brrPlayer diagnostic report v2"))
+            assertTrue(report.startsWith("brrPlayer diagnostic report v3"))
             assertTrue(report.contains("Display refresh (not rendered FPS):"))
             assertFalse(report.contains(fileName))
             assertFalse(report.contains(tree))

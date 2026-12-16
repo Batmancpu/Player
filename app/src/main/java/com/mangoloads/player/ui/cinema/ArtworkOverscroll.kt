@@ -106,8 +106,8 @@ internal fun Modifier.zoomArtworkOnPull(pull: () -> Float): Modifier = drawWithC
 
 /** Gives the enlarged artwork the same additional space as the spring's visible pull. */
 internal fun Modifier.reserveArtworkPull(pull: () -> Float): Modifier = layout { measurable, constraints ->
-    val child = measurable.measure(constraints)
     val extra = pull().toInt().coerceAtLeast(0)
-    val height = (child.height + extra).coerceAtMost(constraints.maxHeight)
-    layout(child.width, height) { child.placeRelative(0, 0) }
+    val minimum = (constraints.minHeight + extra).coerceAtMost(constraints.maxHeight)
+    val child = measurable.measure(constraints.copy(minHeight = minimum))
+    layout(child.width, child.height) { child.placeRelative(0, 0) }
 }

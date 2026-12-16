@@ -16,7 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 
-private val CinemaDarkCanvas = Color(0xFF1D1D1F)
+private val CinemaDarkCanvas = Color(0xFF19181B)
 
 internal fun cinemaCanvasColor(amoled: Boolean): Color = if (amoled) Color.Black else CinemaDarkCanvas
 

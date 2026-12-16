@@ -532,6 +532,9 @@ jobs:
           PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
           HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop
         run: |
+          if [[ "$PLAYER_TEST_TARGET" == *"#phoneParityNavigationCapturesRenderedFrames" ]]; then
+            adb shell screenrecord --time-limit 180 /sdcard/Download/player-parity-synthetic.mp4 > "$RUNNER_TEMP/player-screenrecord.log" 2>&1 &
+          fi
           adb logcat -v brief CinemaUiTest:I G21Search:I AndroidRuntime:E libc:F '*:S' > "$RUNNER_TEMP/player-test-milestones.log" 2>&1 &
           # Preserve host process/resource samples even if ADB disappears.
           (
@@ -596,6 +599,12 @@ jobs:
           python scripts/verify_native_license_assets.py app/build/outputs/apk/benchmark/app-benchmark.apk
           python scripts/verify_release_manifest.py app/build/outputs/apk/benchmark/app-benchmark.apk "$ANDROID_HOME/build-tools/37.0.0/aapt2" --benchmark
 
+      - name: Collect synthetic motion recording
+        if: always() && contains(inputs.instrumentation_test, 'phoneParityNavigationCapturesRenderedFrames')
+        run: |
+          timeout 15 adb shell pkill -INT screenrecord || true
+          sleep 2
+          timeout 30 adb pull /sdcard/Download/player-parity-synthetic.mp4 "$RUNNER_TEMP/player-parity-synthetic.mp4" || true
       - name: Collect synthetic interface screenshots
         if: always()
         run: |
@@ -638,6 +647,8 @@ jobs:
             ${{ runner.temp }}/player-boot-attempt-*.log
             ${{ runner.temp }}/player-host-crash-summary.log
             ${{ runner.temp }}/player-screens/
+            ${{ runner.temp }}/player-parity-synthetic.mp4
+            ${{ runner.temp }}/player-screenrecord.log
           if-no-files-found: warn
           retention-days: 14
 

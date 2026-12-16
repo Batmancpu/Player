@@ -91,6 +91,9 @@ internal fun AppearanceSettings(
     }
     fun matches(label: String) = query.isBlank() || label.contains(query.trim(), ignoreCase = true)
 
+    var referencePreview by remember { mutableStateOf(false) }
+    var previousReference by remember { mutableStateOf<PlayerAppearance?>(null) }
+    val reference = appearance.copy(accent = AppearanceAccent.RED, amoledBackgrounds = true, settingsTheme = SettingsTheme.DARK)
     val canvasColor = if (dark && appearance.amoledBackgrounds) Color.Black else scheme.background
     val usingTemporaryMaterial = LocalReduceDynamicBlur.current && !appearance.reduceBlur
     MaterialTheme(colorScheme = scheme) {
@@ -108,6 +111,12 @@ internal fun AppearanceSettings(
                 item {
                     OutlinedTextField(query, { query = it }, label = { Text("Find an appearance setting") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                item(key = "reference-appearance") {
+                    TextButton(onClick = { referencePreview = true }) { Text("Match reference appearance") }
+                    previousReference?.let { previous ->
+                        TextButton(onClick = { onChange(previous); previousReference = null }) { Text("Undo reference appearance") }
+                    }
                 }
                 if (matches(amoledLabel)) {
                     item(key = "amoled-backgrounds") {
@@ -218,7 +227,22 @@ internal fun AppearanceSettings(
                 }
         }
         }
-        editingName?.let { oldName ->
+        if (referencePreview) {
+        CinemaActionSheet("Reference appearance", { referencePreview = false }, body = {
+            Column(Modifier.fillMaxWidth().background(Color.Black).padding(16.dp)) {
+                Text("My library", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Selected tab", color = Color(reference.accent.argb))
+            }
+        }) {
+            TextButton(onClick = { referencePreview = false }) { Text("Cancel") }
+            TextButton(onClick = {
+                previousReference = appearance
+                onChange(reference)
+                referencePreview = false
+            }) { Text("Apply") }
+        }
+    }
+    editingName?.let { oldName ->
             var name by rememberSaveable(oldName) { mutableStateOf(oldName) }
             val newName = name.trim()
             val valid = newName.isNotEmpty() && presets.keys.none { it != oldName && it.equals(newName, ignoreCase = true) }

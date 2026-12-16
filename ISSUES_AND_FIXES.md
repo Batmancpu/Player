@@ -1812,3 +1812,7 @@ GO received for J0–J7. Baseline c8858cc, production 1148. The current work add
 ### 2026-12-16 — Preview compilation correction
 
 CI 1154 (49774321172) failed in Kotlin compilation after native preparation. The nested JavaScript callback had an extra closing brace, placing subsequent host methods outside the class. Remove that brace. The focused Node test passed before this correction and cannot verify Kotlin syntax. Next verify the corrected exact source in Actions. Visual and device evidence remain unverified.
+
+### 2026-12-16 — Catalogue and settings checkpoint
+
+CI 1155 (49775316128) passed the corrected source at 984dd5a, including Android compilation and JVM checks. Device and release jobs were skipped. This checkpoint adds a settings sheet with scoped destinations, profile menu, search rows and recents, reference appearance preview, measured pull expansion, roster page and grapheme initials. Preview discovery now waits for local selection. Focused source tests pass locally. Full local tests still lack NextLib. Visual inspection and optimized integration remain pending. A guarded one-time dispatcher requests private optimized and synthetic visual checks. Next inspect their exact-SHA results and rendered frames, then address remaining contracts.

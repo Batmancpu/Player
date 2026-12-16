@@ -30,7 +30,7 @@ internal data class CatalogueLayout(
             // A shelf keeps the next poster partially visible on normal phone widths.
             val poster = (width * if (largeText) .42f else .35f).toInt().coerceIn(116, 172)
             val resume = (width * .54f).toInt().coerceIn(168, 264)
-            val hero = (heightDp.coerceAtLeast(1) * .76f).toInt().coerceIn(340, 700)
+            val hero = (heightDp.coerceAtLeast(1) * .83f).toInt().coerceIn(340, 760)
             return CatalogueLayout(columns, genreColumns, poster, resume, hero)
         }
     }

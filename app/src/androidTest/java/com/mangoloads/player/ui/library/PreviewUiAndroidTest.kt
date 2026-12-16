@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.library
 
+import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Rect
@@ -2327,7 +2328,7 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             assertCanvas(0xFF1D1D1F.toInt(), "The default library canvas stays unchanged")
-            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
             click(text(label))
@@ -2373,7 +2374,7 @@ class PreviewUiAndroidTest {
                 }
             }
             text("Home")
-            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2512,7 +2513,7 @@ class PreviewUiAndroidTest {
                 awaitCondition(5_000) {
                     visibleDockTabs().map { it.viewIdResourceName }.toSet() == (0..3).map(::dockTabId).toSet()
                 })
-            val settingsAction = find { it.contentDescription?.toString() == "Open settings" }
+            val settingsAction = find { it.contentDescription?.toString() == "Open profile" }
             assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
             text("Shows")
             click(checkNotNull(settingsAction))
@@ -2523,7 +2524,7 @@ class PreviewUiAndroidTest {
             click(text("Back to library"))
             text("Home")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
-            click(awaitNode { it.contentDescription?.toString() == "Open settings" })
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text(updatedGlass))
             text(initialGlass)
             click(text("Appearance and Liquid Glass"))
@@ -2764,7 +2765,7 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
-            click(text("Open settings"))
+            click(text("Open profile"))
             text("Library Settings")
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
             val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
@@ -3710,7 +3711,7 @@ class PreviewUiAndroidTest {
             milestone("expanded at top")
             if (index == 0) {
                 val profileLabel = awaitNode {
-                    it.contentDescription?.toString() == "Open settings" && it.isVisibleToUser
+                    it.contentDescription?.toString() == "Open profile" && it.isVisibleToUser
                 }
                 val labelBounds = Rect().also(profileLabel::getBoundsInScreen)
                 // The accessibility label may be a child of the same-size action node.
@@ -4091,6 +4092,37 @@ class PreviewUiAndroidTest {
             assertTrue("The poster returns to the same horizontal shelf position",
                 returnedBounds.left in (sourceBounds.left - 12)..(sourceBounds.left + 12))
             captureSyntheticScreenshot("navigation-poster-return")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 90_000) fun phoneParityNavigationCapturesRenderedFrames() {
+        val activity = launch()
+        val files = (1..11).map { index ->
+            DiscoveredLocalMedia("parity-$index", "Parity Film $index 2024.mp4", LocalMediaKind.VIDEO)
+        }
+        try {
+            setProductionCinema(activity, "synthetic-phone-parity", files)
+            captureSyntheticScreenshot("parity-home")
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            captureSyntheticScreenshot("parity-profile-menu")
+            capturePosterTransition("profile-settings") { click(text("Account Settings")) }
+            captureSyntheticScreenshot("parity-settings")
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            clickDockTab(3)
+            captureSyntheticScreenshot("parity-search")
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Parity Film")
+            }))
+            captureSyntheticScreenshot("parity-search-results")
+            val result = text("Parity Film 1")
+            capturePosterTransition("parity-search-details") { click(result) }
+            captureSyntheticScreenshot("parity-details")
+            automation.performGlobalAction(UiAutomation.GLOBAL_ACTION_BACK)
+            capturePosterTransition("parity-details-return") { }
+            captureSyntheticScreenshot("parity-search-return")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
