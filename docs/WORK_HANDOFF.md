@@ -1,4 +1,8 @@
-## Phone parity continuation
+## 2026-12-16 — [Round 2 after 1211](phone-parity/round-2/README.md)
+
+The 1211 release supersedes the older 1169 continuation below. Start the next authorized implementation at K0, read all six chapters, then execute K1–K7. Protect the current installation, inspect live main, collect actual motion evidence and keep native cause distinct from containment. This update is a plan only.
+
+## Historical phone parity continuation before release 1211
 
 2026-12-16 — [Resume J0–J7](phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
 

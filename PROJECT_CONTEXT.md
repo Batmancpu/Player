@@ -1,4 +1,8 @@
-## Phone parity continuation
+## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
+
+The signed J release shipped. Owner phone feedback reopens visual acceptance and crash investigation. The new K0–K7 directive defines a disappearing Home header, explicit compact expansion and real folder/artwork refresh, original dock icons and lens motion, a transforming profile, sheet-local blur and safer preview rendering. Plan only.
+
+## Historical phone parity continuation before release 1211
 
 2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
 

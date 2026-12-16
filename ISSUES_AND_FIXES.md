@@ -1,4 +1,8 @@
-## Phone parity continuation
+## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
+
+Open on 1211 — native exit classification after a preview lease, unknown actual fault site. The released fixed WebView panel, pinned pageInk header and opaque dropdown remain in source. The dock and glyph files were unchanged since 1148. Open corrective work includes same-version incident attribution, session clocks, Home activations and visual verification. No runtime fix claimed.
+
+## Historical phone parity continuation before release 1211
 
 2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
 

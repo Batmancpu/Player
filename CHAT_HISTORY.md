@@ -1585,3 +1585,8 @@ The integrated source at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordi
 The integrated code at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual](https://github.com/Batmancpu/Player/actions/runs/49823342227) and [full Android 15 and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501) checks. The four device shards completed 229 tests and offline playback completed one test. Captured navigation frames and motion evidence were reviewed. The release commit changed documentation and removed the temporary dispatcher only.
 
 Physical OPPO behavior and live external provider availability remain unverified in this environment. Retain the owner’s private recordings and diagnostics locally. No device data was uploaded for this verification.
+
+
+### 2026-12-16 — [Owner follow-up after 1211](docs/phone-parity/round-2/README.md)
+
+The owner reports another inset preview and crash. The v3 trail reaches buffering and records a native exit. Root cause remains unknown. New phone observations reopen dock, header, profile and sheet acceptance. Added the requested Home expansion, return and refresh sequence plus R01–R26 verification. Plan only. No implementation or new release.

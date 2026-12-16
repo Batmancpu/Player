@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md) reopens physical visual acceptance and native-exit investigation. Documentation and handoff only. No APK, Android tests or root-cause verification. Next authorized implementation starts at K0, then K1 containment.
+
 - 2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
 
 - 2026-12-16 — Added [phone fidelity and trailer recovery](docs/phone-parity/README.md) J0–J7 after reviewing the owner recordings, 1148 evidence and current main. Planning only. No APK or implementation. Controlled JS scheduling reproduced a lost initial play request, handset crash cause open. After explicit GO read all chapters, compare release to current HEAD and run the focused lifecycle test in chapter 07.

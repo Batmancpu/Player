@@ -1,12 +1,10 @@
 # brrPlayer · Phone fidelity and trailer recovery
 
-> 2026-12-16 — [Resume J0–J7](08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
-
-**16 December 2026 · Implementation underway. Use chapter 08 for current status. The original planning snapshot follows.**
+> **Current directive — [Round 2 after the 1211 phone recording](round-2/README.md).** J0–J7 shipped in [v0.1.1211](IMPLEMENTATION_LEDGER.md). Physical acceptance reopened. Use the new K0–K7 prompt and six chapters for the next authorized implementation. The J launch prompt and status snapshots below are historical.
 
 The owner wants the observable appearance, timing and tactile behavior of the supplied Apple TV iPad window adapted to an Android phone. The app remains a single-folder local player. The immediate priority is to make Home safe to open after an apparent trailer-related crash, preserve actionable evidence and repair the preview experience. Then deliver the entire visual pass as one integrated engineering batch. A future implementation GO activates the work. Reading this document alone does not authorize publishing.
 
-## Launch prompt for ChatGPT Work
+## Historical J launch prompt
 
 Copy the following into the implementation chat when ready to authorize the complete batch and production delivery.
 

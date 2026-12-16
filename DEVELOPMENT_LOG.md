@@ -1,4 +1,8 @@
-## Phone parity continuation
+## 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md)
+
+Compared private Apple and new Android recording samples against the prior atlas, the 1148 to 1211 production diff, release ledger, preview and exit paths, navigation, catalogue pipeline, optics and settings. Added a six-chapter plan, K0–K7 launch prompt, explicit tradeoff for external trailers and R01–R26 acceptance matrix. Updated AGENTS, history, project context, issue notes, release ledger and handoff. No app, CI, signing or release changes. Runtime unverified. Next authorized step is baseline capture followed by containment and incident tests.
+
+## Historical phone parity continuation before release 1211
 
 2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
 
