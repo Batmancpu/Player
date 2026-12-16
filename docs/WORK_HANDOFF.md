@@ -1630,3 +1630,7 @@ Full Android 15 run 1169 exposed stale navigation expectations and canvas sample
 ### 2026-12-16 — Search focus and canvas verification
 
 CI 1170 ordinary and 1172 optimized passed. Focused visual 1171 passed and rendered Details now clears the dock. Full device 1173 still exposed settings selectors, cast return and dock-obstructed portrait sampling. Corrected sample positions to unobstructed page gutters and disabled automatic keyboard refocus when returning from Search Details. Repeat exact-head verification before release.
+
+### 2026-12-16 — Search contract and missing artwork
+
+CI 1174 failed its source contract because it still required unconditional Search autofocus. Update the regression to verify initial focus and suppression on Details navigation. Add a designed poster placeholder for titles without artwork, observed as a floating initial in the synthetic render. Focused visual 1175 passed. Full device 1176 is still being reviewed. Retest the exact source before release.

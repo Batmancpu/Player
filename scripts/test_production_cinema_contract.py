@@ -72,7 +72,11 @@ class ProductionCinemaContractTest(unittest.TestCase):
 
     def test_production_search_focuses_and_hides_ime_without_navigation_back(self):
         self.assertIn('"Search your library",', CINEMA)
-        self.assertIn("focusOnMount = true", CINEMA)
+        self.assertIn("focusOnMount = searchAutoFocus", CINEMA)
+        self.assertIn("searchAutoFocus = destination == CinemaTab.SEARCH", CINEMA)
+        opening = CINEMA.split("fun openTitle(item: LocalTitle, slot: String)", 1)[1].split("val link =", 1)[0]
+        self.assertIn("searchAutoFocus = false", opening)
+        self.assertIn("focusManager.clearFocus(force = true)", opening)
         self.assertIn("Modifier.focusRequester(focusRequester)", CINEMA)
         search = ANDROID_TEST.split("fun searchFieldFloatsOverResultsAndReturnsWithReverseScroll()", 1)[1].split("@Test", 1)[0]
         dismiss = ANDROID_TEST.split("private fun dismissKeyboard(", 1)[1].split("private fun hasSelectedSemanticsOnLabelOrParent", 1)[0]

@@ -1495,14 +1495,12 @@ private fun CinemaArtwork(
     val choice = images?.getOrNull(index)
     val image = choice?.model ?: frame.takeUnless { frameFailed }
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
-        // Keep a stable local fallback visible beneath an async poster/frame request.
-        // This avoids a blank hero/card while Coil or the bounded frame cache resolves.
-        Text(
-            title.title.take(1).uppercase(),
-            Modifier.clearAndSetSemantics { },
-            style = MaterialTheme.typography.displayLarge,
-            color = Color.White.copy(alpha = .35f),
-        )
+        if (portraitOnly && acceptedModel == null) {
+            HeroArtworkPlaceholder(title.title)
+        } else if (!portraitOnly) {
+            Text(title.title.take(1).uppercase(), Modifier.clearAndSetSemantics { },
+                style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
+        }
         if (acceptedModel != null && acceptedModel != image) {
             AsyncImage(acceptedModel, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
@@ -1540,6 +1538,28 @@ private fun CinemaArtwork(
                     if (attempt == index && !useFrame) index++
                     if (useFrame) frameFailed = true
                 })
+        }
+    }
+}
+
+/** A quiet, stable poster when the library has no usable portrait artwork. */
+@Composable
+private fun HeroArtworkPlaceholder(title: String) {
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(
+            listOf(Color(0xFF343442), Color(0xFF252630), Color(0xFF19181B)),
+        )).clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Box(
+            Modifier.size(84.dp, 120.dp).clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF464656), Color(0xFF30313B))))
+                .border(1.dp, Color.White.copy(alpha = .13f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(personInitials(title), color = Color.White.copy(alpha = .65f),
+                style = MaterialTheme.typography.headlineMedium)
         }
     }
 }
