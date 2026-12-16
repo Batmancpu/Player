@@ -1,3 +1,7 @@
+## Phone parity continuation
+
+2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
+
 ## 2026-12-16 — Open · 1148 black trailer and repeated exits on Android 15
 
 The owner recorded a black official preview area, multiple returns to launcher and the Android stopping dialog. The v2 diagnostic was copied after reopening and has no previous process cause. A controlled late-install ordering lost the only JS play intent on 9e34215 and c34a396. This is an independently reproducible start defect under a modeled host ordering. No handset exception or native cause is established. Also track transient empty library, clipped pull controls and missing profile menu. See the [incident atlas](docs/phone-parity/01-EVIDENCE.md), [controlled experiment](docs/phone-parity/03-PREVIEWS.md) and [pending regressions](docs/phone-parity/07-VERIFICATION.md). No application repair in this planning change.

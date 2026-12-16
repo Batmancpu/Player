@@ -1,3 +1,7 @@
+## Phone parity continuation
+
+2026-12-16 — [Resume J0–J7](phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
+
 ## 2026-12-16 — Owner recording comparison and implementation packet ready
 
 Read [phone fidelity and trailer recovery](phone-parity/README.md) and chapters 01–07. The next implementation run starts at J0 only after owner GO. No production code, settings, provider behavior or release changed. The last signed baseline reviewed is 1148. The current focus fix does not establish recovery from the observed handset failure. The new packet has the incident, exact source findings, user interface decisions and pending evidence gates.

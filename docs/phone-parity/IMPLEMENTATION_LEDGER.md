@@ -1,5 +1,7 @@
 # Phone fidelity implementation evidence
 
+> 2026-12-16 — [Resume J0–J7](08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
+
 Baseline c8858cc8b85f792dd8910048136c8ec6f1a831f0, production 1148.
 Source diff from 9e342154 is limited to OnlineTrailerPanel.kt. Existing focus/pause fix retained.
 No handset, live-provider or rendered visual acceptance has been established.

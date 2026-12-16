@@ -1,3 +1,7 @@
+## Phone parity continuation
+
+2026-12-16 — [Resume J0–J7](docs/phone-parity/08-RESUME.md) after 42a07f8. CI 1167 optimized passed, 1168 missing FFmpeg, 1169 failed 22 device cases. Added focused encoder preflight, separate focused queue, XML summary and single capture collection. Fifteen local workflow checks passed. Remote validation and release pending. Next run the focused visual selector in the amendment and repair the shared canvas assertions.
+
 ## 2026-12-16 — Plan phone fidelity and recovery from the 1148 owner evidence
 
 - Added the [phone fidelity and trailer recovery](docs/phone-parity/README.md) index, seven chapters, launch prompt and 30 verification cases. Aligned AGENTS, context, history, issue register and current handoff. Scope is documentation only.
