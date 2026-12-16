@@ -1100,3 +1100,11 @@ The exact-head device suite exposed accessibility lookup differences for the acc
 ### 2026-12-16 — J0–J7 integration verified
 
 The integrated source at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary CI](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized CI](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual checks](https://github.com/Batmancpu/Player/actions/runs/49823342227), and the [full Android 15 suite and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501). All four device shards passed. Captured navigation frames and motion evidence were inspected. The release commit changes only these records and removes the temporary verification dispatcher. The signed ARM64 publication is initiated by this commit. Physical OPPO behavior and live external provider availability remain dependent on the owner's device and network.
+
+### 2026-12-16 — J0–J7 release closeout
+
+[**v0.1.1211**](https://github.com/Batmancpu/Player/releases/tag/v0.1.1211) published the signed ARM64 APK for Obtainium. Release source `83e48c76f23f434f8ed55d3e9de5d43115040b95`. [Release workflow](https://github.com/Batmancpu/Player/actions/runs/49827200571) passed verification, signing and publication. The signing job verified the permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. Package identity remains `com.mangoloads.player`.
+
+The integrated code at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual](https://github.com/Batmancpu/Player/actions/runs/49823342227) and [full Android 15 and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501) checks. The four device shards completed 229 tests and offline playback completed one test. Captured navigation frames and motion evidence were reviewed. The release commit changed documentation and removed the temporary dispatcher only.
+
+Physical OPPO behavior and live external provider availability remain unverified in this environment. Retain the owner’s private recordings and diagnostics locally. No device data was uploaded for this verification.
