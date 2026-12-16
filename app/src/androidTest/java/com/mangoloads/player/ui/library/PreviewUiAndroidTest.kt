@@ -2111,25 +2111,29 @@ class PreviewUiAndroidTest {
     }
 
     private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
+        fun visible() = findAll { it.isVisibleToUser &&
+            (it.text?.toString() == value || it.contentDescription?.toString() == value) }.lastOrNull()
+        // Start at the top, then use short swipes so a small preset chip cannot
+        // be skipped by a whole-viewport accessibility scroll.
+        val bounds = activeScreenBounds()
+        val x = bounds.left + bounds.width() / 10
+        val upper = bounds.top + bounds.height() * 2 / 5
+        val lower = bounds.top + bounds.height() * 3 / 5
         repeat(12) {
-            findAll { it.isVisibleToUser && it.text?.toString() == value }.lastOrNull()?.let { return it }
-            // The sheet is composed after the catalogue. Scroll its list, which can
-            // coexist with the background catalogue's scrollable accessibility node.
-            val list = findAll { it.isVisibleToUser && it.isScrollable &&
-                it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }.lastOrNull()
-            val moved = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-            if (!moved) {
-                val bounds = activeScreenBounds()
-                val x = bounds.left + bounds.width() / 3
-                val top = bounds.top + bounds.height() / 3
-                val bottom = bounds.top + bounds.height() * 3 / 4
-                ParcelFileDescriptor.AutoCloseInputStream(
-                    automation.executeShellCommand("input swipe $x $bottom $x $top 420"),
-                ).use { it.readBytes() }
-            }
-            SystemClock.sleep(250)
+            visible()?.let { return it }
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input swipe $x $upper $x $lower 400"),
+            ).use { it.readBytes() }
+            SystemClock.sleep(220)
         }
-        return awaitNode { it.text?.toString() == value && it.isVisibleToUser }
+        repeat(18) {
+            visible()?.let { return it }
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input swipe $x $lower $x $upper 400"),
+            ).use { it.readBytes() }
+            SystemClock.sleep(220)
+        }
+        return awaitNode { it.isVisibleToUser && (it.text?.toString() == value || it.contentDescription?.toString() == value) }
     }
 
     private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {

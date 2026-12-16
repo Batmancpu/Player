@@ -1088,3 +1088,7 @@ CI 1174 failed its source contract because it still required unconditional Searc
 ### 2026-12-16 — Device action positioning
 
 CI 1177 ordinary, 1178 focused visual and 1179 optimized passed. Full device 1180 passed two shards and offline playback, with remaining failures in detail action position, settings scrolling and the preview row below the dock. Limit trailer clearance sizing to active online previews, target the sheet scroll list and reveal the actual preview row before tapping. Repeat all exact-head gates.
+
+### 2026-12-16 — Final device interaction corrections
+
+CI 1181 ordinary, 1182 focused visual and 1183 optimized passed. Full device 1184 passed three shards and offline playback, with two remaining interaction failures. Settings chip search now scrolls in both directions using short swipes. The local preview test reveals and touches the actual heading above the dock and verifies the named action. Repeat exact-head checks.

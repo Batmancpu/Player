@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'af7cb9dcb6c9671d0752589593b397c446dd00bb' &&
-      github.event.head_commit.message == 'fix: stabilize detail sizing and reveal settings actions' }}
+      github.event.before == 'ae7cb656070208439d710067a21210db33af9b12' &&
+      github.event.head_commit.message == 'test: verify preview taps and settings chip visibility' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

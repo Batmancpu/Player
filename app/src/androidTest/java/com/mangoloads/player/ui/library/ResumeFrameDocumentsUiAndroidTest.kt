@@ -2025,30 +2025,30 @@ class ResumeFrameDocumentsUiAndroidTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
                 ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
-            val preview = root?.let { find(it) { node ->
-                node.viewIdResourceName?.endsWith("cinema-local-preview-play") == true && node.isClickable
-            } }
+            val preview = root?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
             val dock = root?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
             if (preview != null && dock != null) {
                 val previewBounds = Rect().also(preview::getBoundsInScreen)
                 val dockBounds = Rect().also(dock::getBoundsInScreen)
-                if (dockBounds.top - previewBounds.top < 30) {
+                if (previewBounds.bottom > dockBounds.top - 12 || previewBounds.height() < 16) {
                     // Reveal the real row above the floating dock before touching it.
-                    val screen = Rect().also(root::getBoundsInScreen)
+                    val screen = Rect().also { checkNotNull(root).getBoundsInScreen(it) }
                     val x = screen.left + screen.width() / 3
                     shellOutput("input swipe $x ${screen.top + screen.height() * 7 / 10} $x ${screen.top + screen.height() * 2 / 5} 420")
                     SystemClock.sleep(300L)
                     continue
                 }
-                val headerY = previewBounds.top + minOf(24, (dockBounds.top - previewBounds.top) / 2)
-                assertTrue("The secondary action needs a visible region above the dock",
-                    headerY in previewBounds.top until previewBounds.bottom)
-                assertTrue("Preview exposes a named accessibility action", preview.actionList.any { action ->
-                    action.id == AccessibilityNodeInfo.ACTION_CLICK && action.label?.toString() == "Play local video"
-                })
+                val stable = awaitStableTouchNode("visible local preview heading") {
+                    automation.rootInActiveWindow?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
+                }
+                val stableBounds = Rect().also(stable::getBoundsInScreen)
+                assertTrue("Preview heading is above the dock", stableBounds.bottom <= dockBounds.top - 8)
+                assertTrue("Preview exposes the named play action",
+                    generateSequence(stable) { it.parent }.any { node -> node.actionList.any { action ->
+                        action.id == AccessibilityNodeInfo.ACTION_CLICK && action.label?.toString() == "Play local video"
+                    } })
                 shellOutput("screencap -p /sdcard/Download/player-preview-screens/e02-compact-preview-play.png")
-                val x = previewBounds.left + previewBounds.width() * 7 / 8
-                shellOutput("input tap $x $headerY")
+                tap(stable)
                 val playDeadline = SystemClock.uptimeMillis() + 3_000L
                 while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) SystemClock.sleep(100L)
                 assertEquals("The unobscured touch plays the selected local title", expected, played.get()?.first)
