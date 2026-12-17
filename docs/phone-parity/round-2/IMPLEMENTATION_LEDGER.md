@@ -85,3 +85,7 @@ Full-device 1236 shard 1 failed its legacy dock height assertion. The legacy fix
 ### 2026-12-17 — fix(round2): label both inline destinations and reveal restored episode selection
 
 Carry localized names and IDs through the icon-only legacy layout. Enable the existing split Search action on the legacy scroll connection, and check the real clickable Search destination. Production continuous morph retains its separate layout. For Android run 1236 wait for Details to remount and reveal the grouped episode before verifying identity, resume and playback. 161 host checks passed. Recheck Android and optimized builds before publication.
+
+### 2026-12-17 · Legacy input verification
+
+CI 1250 failed legacy dock collapse and stationary lens overhang. Observe consumed scroll on the legacy catalogue and mark injected hold events as touchscreen input. CI 1249 optimized and 1251 focused passed. Recheck full Android and optimized build on this change before release.

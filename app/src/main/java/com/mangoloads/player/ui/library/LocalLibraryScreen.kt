@@ -187,6 +187,7 @@ internal fun LocalLibraryContent(
     val appBackdrop = rememberLayerBackdrop()
     val dockScroll = rememberFloatingTabBarScrollConnection(
         initialIsInline = false, inlineBehavior = com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarInlineBehavior.OnScrollDown,
+        observeConsumedScroll = true,
     )
     val reduceMotion = rememberSystemReduceMotion()
     CompositionLocalProvider(

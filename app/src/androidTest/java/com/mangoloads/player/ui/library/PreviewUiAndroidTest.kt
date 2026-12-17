@@ -844,6 +844,7 @@ class PreviewUiAndroidTest {
             fun inject(action: Int) {
                 val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
                     home.exactCenterX(), home.exactCenterY(), 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
                 try {
                     assertTrue(automation.injectInputEvent(event, true))
                 } finally {

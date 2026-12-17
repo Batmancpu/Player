@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'ffbe0606fd9a1ac3e3cbadd764c7a7fcf5169a5f' &&
-      github.event.head_commit.message == 'fix(round2): label both inline destinations and reveal restored episode selection' }}
+      github.event.before == 'e25b41fc78034ba40509a265e7d576f9b6186789' &&
+      github.event.head_commit.message == 'fix(round2): observe consumed legacy scroll and mark touchscreen events' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
