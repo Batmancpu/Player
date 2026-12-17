@@ -52,3 +52,6 @@ Recovered pending catalogue and settings work over main 1316f65. Updated hero ar
 
 ### 2026-12-17 — Round 2 refresh and compilation correction
 CI 1222 and device runs 1224/1225 failed during Kotlin compilation at Cinema.kt:1047. The new optional trailing branding callback captured an artwork URI assignment as a Boolean. Name the onResolved argument at that call site. Explicit completed scans now request bounded revalidation of previously verified public metadata, retaining manual matches and cached credits, with generation and concurrent-edit guards. Automatic scans retain normal retry policy. Host Python 161/161 passed before this correction. New Android and visual verification pending. No release published. Next inspect exact-head CI and visual evidence.
+
+### 2026-12-17 — Device compilation and refresh regression
+Ordinary CI 1226 passed. Device CI 1228/1229 failed compiling existing trailing fetch lambdas after the new Boolean parameter was placed last. Move the optional refresh flag before the fetch callback and add an Android regression for locked identity, retained credits and a concurrent manual selection. No device test has run for this change yet. Recheck exact-head optimized and device runs before publication.

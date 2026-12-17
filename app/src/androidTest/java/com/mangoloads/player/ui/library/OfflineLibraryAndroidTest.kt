@@ -511,6 +511,36 @@ class OfflineLibraryAndroidTest {
         }
     }
 
+    @Test fun explicitRefreshRevalidatesLockedIdentityWithoutOverwritingNewSelection() = runBlocking {
+        val tree = "synthetic-refresh:" + java.util.UUID.randomUUID()
+        val title = LocalCatalogue.build(listOf(
+            DiscoveredLocalMedia("refresh-movie", "Northern.Lights.2021.mp4", LocalMediaKind.VIDEO),
+        )).single()
+        val prefs = syntheticListingPreferences(tree)
+        try {
+            val original = org.json.JSONObject("""{"version":3,"id":"tt1234567","manual":true,"creditsSource":"tvmaze","credits":[]}""")
+            assertTrue(prefs.edit().putString(title.key, original.toString()).commit())
+            enrichCatalogue(context, tree, listOf(title)) { error("Automatic scan must keep the locked match") }
+            var calls = 0
+            enrichCatalogue(context, tree, listOf(title), revalidate = true) { url ->
+                calls++
+                assertTrue(url.endsWith("/meta/movie/tt1234567.json"))
+                org.json.JSONObject("""{"meta":{"id":"tt1234567","type":"movie","description":"Updated"}}""")
+            }
+            val refreshed = org.json.JSONObject(checkNotNull(prefs.getString(title.key, null)))
+            assertEquals(1, calls)
+            assertTrue(refreshed.getBoolean("manual"))
+            assertEquals("Updated", refreshed.getString("summary"))
+            assertEquals("tvmaze", refreshed.getString("creditsSource"))
+            val replacement = """{"version":3,"id":"tt7654321","manual":true}"""
+            enrichCatalogue(context, tree, listOf(title), revalidate = true) {
+                assertTrue(prefs.edit().putString(title.key, replacement).commit())
+                org.json.JSONObject("""{"meta":{"id":"tt1234567","type":"movie","description":"Stale"}}""")
+            }
+            assertEquals(replacement, prefs.getString(title.key, null))
+        } finally { clearSyntheticListingPreferences(tree) }
+    }
+
     private fun syntheticListingPreferences(tree: String) = context.getSharedPreferences(
         "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), android.content.Context.MODE_PRIVATE,
     )

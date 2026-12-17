@@ -815,8 +815,8 @@ internal suspend fun enrichCatalogue(
     context: Context,
     tree: String,
     titles: List<LocalTitle>,
-    fetch: (String) -> JSONObject = ProductionFetch,
     revalidate: Boolean = false,
+    fetch: (String) -> JSONObject = ProductionFetch,
 ) {
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)

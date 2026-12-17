@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'deb8b5076c5d947b7686d89b295e01cfa5c25985' &&
-      github.event.head_commit.message == 'fix(round2): revalidate metadata on explicit refresh and repair artwork callback' }}
+      github.event.before == 'd43cc2fb7f9a51f0c9e2b9f5b2a99867983dc10c' &&
+      github.event.head_commit.message == 'fix(round2): preserve trailing fetch callback and test refresh' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
