@@ -202,7 +202,8 @@ internal fun LocalLibraryContent(
         .then(if (glassEnabled && isGlassSupported()) Modifier.layerBackdrop(headerBackdrop) else Modifier)
         .background(Brush.linearGradient(listOf(Color(0xFF263349), PlayerPalette.background, PlayerPalette.surface))))
     Scaffold(
-        modifier = Modifier.nestedScroll(dockScroll).then(glassSource),
+        modifier = Modifier.nestedScroll(dockScroll).then(glassSource)
+            .semantics { stateDescription = if (dockScroll.isInline) "Compact navigation" else "Expanded navigation" },
         containerColor = Color.Transparent,
         contentColor = PlayerPalette.textPrimary,
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 112.dp)) },

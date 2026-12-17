@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'e25b41fc78034ba40509a265e7d576f9b6186789' &&
-      github.event.head_commit.message == 'fix(round2): observe consumed legacy scroll and mark touchscreen events' }}
+      github.event.before == 'b206f5eb5b256073d6e2bdc2789520eb883359c7' &&
+      github.event.head_commit.message == 'fix(round2): stabilize dock and preview verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

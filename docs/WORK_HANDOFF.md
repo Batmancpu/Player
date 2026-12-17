@@ -1713,3 +1713,7 @@ Carry localized names and IDs through the icon-only legacy layout. Enable the ex
 ### 2026-12-17 · Legacy input verification
 
 CI 1250 failed legacy dock collapse and stationary lens overhang. Observe consumed scroll on the legacy catalogue and mark injected hold events as touchscreen input. CI 1249 optimized and 1251 focused passed. Recheck full Android and optimized build on this change before release.
+
+### 2026-12-17 · Device verification follow-up
+
+CI 1253 optimized and 1255 focused passed. Full suite 1254 failed legacy navigation, stationary lens and portrait preview. Expose actual legacy navigation state, sample the lens at the fixture position, and scroll back toward the preview heading if it is above the viewport. Verify on the next Android run.

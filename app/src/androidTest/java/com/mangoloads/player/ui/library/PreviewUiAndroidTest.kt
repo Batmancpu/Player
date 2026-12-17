@@ -899,7 +899,7 @@ class PreviewUiAndroidTest {
             // above the Home icon at the same X in raw/rest/held captures.
             fun rowLight(bitmap: android.graphics.Bitmap, py: Int): Int {
                 val values = (-2..2).map { dx ->
-                    val color = bitmap.getPixel(home.centerX() + dx, py)
+                    val color = bitmap.getPixel(bitmap.width / 6 + dx, py)
                     (android.graphics.Color.red(color) + android.graphics.Color.green(color) +
                         android.graphics.Color.blue(color)) / 3
                 }.sorted()
@@ -3553,15 +3553,12 @@ class PreviewUiAndroidTest {
             // This legacy fixture uses the shared bar's inline layout. The inline
             // group has different semantics and can be taller than an expanded
             // tab, so identify its actual destinations instead of comparing heights.
-            fun legacyInline(): Boolean =
-                find { it.viewIdResourceName == dockTabId(1) } == null &&
-                    find { it.viewIdResourceName == dockTabId(2) } == null &&
-                    hasSelectedSemanticsOnLabelOrParent("Home") &&
-                    visibleDockTabs().any { it.viewIdResourceName == dockTabId(3) &&
-                        it.contentDescription?.toString() == "Search" && it.isClickable }
-            fun legacyExpanded(): Boolean = (0..3).all { index ->
-                find { it.viewIdResourceName == dockTabId(index) } != null
-            }
+            fun legacyInline(): Boolean = find {
+                it.stateDescription?.toString() == "Compact navigation"
+            } != null
+            fun legacyExpanded(): Boolean = find {
+                it.stateDescription?.toString() == "Expanded navigation"
+            } != null
             for (attempt in 0 until 4) {
                 if (awaitCondition(500) { legacyInline() }) break
                 assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))

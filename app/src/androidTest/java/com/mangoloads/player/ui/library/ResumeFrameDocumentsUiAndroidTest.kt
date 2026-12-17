@@ -2061,6 +2061,15 @@ class ResumeFrameDocumentsUiAndroidTest {
                 ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
             val preview = root?.let { find(it) { node -> node.text?.toString() == "Play from local still" } }
             val dock = root?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
+            if (preview == null && dock != null && root != null) {
+                // The heading can be above the viewport after a previous swipe.
+                // Return toward the start in small steps before resolving it again.
+                val screen = Rect().also(root::getBoundsInScreen)
+                val x = screen.left + screen.width() / 3
+                shellOutput("input swipe $x ${screen.top + screen.height() * 3 / 8} $x ${screen.top + screen.height() * 5 / 8} 480")
+                SystemClock.sleep(300L)
+                continue
+            }
             if (preview != null && dock != null) {
                 val previewBounds = Rect().also(preview::getBoundsInScreen)
                 val dockBounds = Rect().also(dock::getBoundsInScreen)
