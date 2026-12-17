@@ -3529,7 +3529,6 @@ class PreviewUiAndroidTest {
             ))
             assertTrue("Legacy dock tabs have visible bounds", tabs.all { it.width() > 0 && it.height() > 0 })
             assertTrue("Legacy dock tabs do not overlap", tabs.zipWithNext().all { (left, right) -> left.right <= right.left })
-            val expandedDockHeight = tabs.first().height()
             screenshot("catalogue-glass-home")
 
             val continueHeading = context.getString(com.mangoloads.player.R.string.catalogue_shelf_continue_watching)
@@ -3550,24 +3549,33 @@ class PreviewUiAndroidTest {
             screenshot("continue-watching")
             clickLastClickableLabel(continueCardDescription)
             assertEquals("Continue Watching opens the indexed episode", "episode-A", playedDocument.get())
-            fun dockHeight(): Int? = find { it.viewIdResourceName == dockTabId(0) }
-                ?.let { Rect().also(it::getBoundsInScreen).height() }
+            // This legacy fixture uses the shared bar's inline layout. The inline
+            // group has different semantics and can be taller than an expanded
+            // tab, so identify its actual destinations instead of comparing heights.
+            fun legacyInline(): Boolean =
+                find { it.viewIdResourceName == dockTabId(1) } == null &&
+                    find { it.viewIdResourceName == dockTabId(2) } == null &&
+                    hasSelectedSemanticsOnLabelOrParent("Home") &&
+                    find { it.text?.toString() == "Search" } != null
+            fun legacyExpanded(): Boolean = (0..3).all { index ->
+                find { it.viewIdResourceName == dockTabId(index) } != null
+            }
             for (attempt in 0 until 4) {
-                if (awaitCondition(500) { dockHeight()?.let { it < expandedDockHeight } == true }) break
+                if (awaitCondition(500) { legacyInline() }) break
                 assertTrue("Catalogue accepts a real upward swipe", swipeLargestVerticalCatalogue(upward = true))
                 SystemClock.sleep(100)
             }
             assertTrue("Legacy dock collapses while scrolling down", awaitCondition(3_000) {
-                dockHeight()?.let { it < expandedDockHeight } == true
+                legacyInline()
             })
             screenshot("dock-collapsed")
             for (attempt in 0 until 4) {
-                if (awaitCondition(500) { dockHeight()?.let { it >= expandedDockHeight } == true }) break
+                if (awaitCondition(500) { legacyExpanded() }) break
                 assertTrue("Home catalogue accepts a real reverse swipe", swipeLargestVerticalCatalogue(upward = false))
                 SystemClock.sleep(100)
             }
             assertTrue("Legacy dock expands on reverse scroll", awaitCondition(3_000) {
-                dockHeight()?.let { it >= expandedDockHeight } == true
+                legacyExpanded()
             })
 
             clickLastClickableLabel("Movies")
