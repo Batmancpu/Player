@@ -16,7 +16,7 @@ internal data class PlayerAppearance(
     val glassMotion: Boolean = true,
     val progressiveBlur: Boolean = true,
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
-    val accent: AppearanceAccent = AppearanceAccent.CYAN,
+    val accent: AppearanceAccent = AppearanceAccent.BLUE,
     val amoledBackgrounds: Boolean = false,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default

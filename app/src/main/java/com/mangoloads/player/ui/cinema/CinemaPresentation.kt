@@ -129,51 +129,66 @@ private val ProfileEdgeLight = Brush.verticalGradient(
 
 internal val LocalProfileDiagnostics = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+internal data class ProfileMenuRequest(
+    val token: Any,
+    val anchor: androidx.compose.ui.geometry.Rect,
+    val profile: CinemaProfile,
+    val openSettings: () -> Unit,
+    val copyDiagnostics: (() -> Unit)?,
+)
+
+internal class ProfileMenuController(val activeToken: Any?, val open: (ProfileMenuRequest) -> Unit)
+internal val LocalProfileMenu = staticCompositionLocalOf<ProfileMenuController?> { null }
+
+@Composable
+internal fun ProfileAvatar(profile: CinemaProfile, modifier: Modifier = Modifier) {
+    val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
+    Box(
+        modifier.clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(ProfileColors[profile.color].copy(red = .32f), ProfileColors[profile.color])))
+            .then(rim),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        if (profile.revision > 0) key(profile.revision) {
+            AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
 @Composable
 internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOpen: () -> Unit) {
     val protection by com.mangoloads.player.ui.privacy.PreviewEvidence.state.collectAsState()
     val copyDiagnostics = LocalProfileDiagnostics.current
-    var menu by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    Box {
-        Box(
-            Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = "Open profile", onClick = { menu = true })
-                .semantics { contentDescription = "Open profile" },
-            contentAlignment = Alignment.Center,
-        ) {
-            val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
-            Box(
-                Modifier.size(41.dp).clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(ProfileColors[profile.color].copy(red = .32f), ProfileColors[profile.color])))
-                    .then(rim),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(profile.initials.ifBlank { "BR" }, color = Color.White, style = MaterialTheme.typography.labelLarge)
-                if (profile.revision > 0) key(profile.revision) {
-                    AsyncImage(profile.file.baseFile.toUriForAvatar(profile.revision), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val controller = LocalProfileMenu.current
+    val token = remember { Any() }
+    var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var standaloneRequest by remember { mutableStateOf<ProfileMenuRequest?>(null) }
+    val ownsPresentation = controller?.activeToken == token || standaloneRequest != null
+    Box(
+        Modifier.glassJelly().size(52.dp).clickable(enabled = enabled && !ownsPresentation,
+            onClickLabel = "Open profile", onClick = {
+                if (anchor.width > 0 && anchor.height > 0) {
+                    val request = ProfileMenuRequest(token, anchor, profile, onOpen,
+                        copyDiagnostics.takeIf { protection.suspended })
+                    if (controller != null) controller.open(request) else standaloneRequest = request
                 }
-            }
-        }
-        DropdownMenu(
-            expanded = menu, onDismissRequest = { menu = false },
-            modifier = Modifier.width(250.dp).background(Color(0xFF262528)),
-            shape = RoundedCornerShape(26.dp),
-        ) {
-            DropdownMenuItem(text = { Text("My library  ✓", color = Color.White) }, onClick = { menu = false })
-            DropdownMenuItem(text = { Text("Edit Profile", color = Color.White) }, onClick = { menu = false; editing = true })
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            DropdownMenuItem(text = { Text("Account Settings", color = Color.White) }, onClick = { menu = false; onOpen() })
-            if (protection.suspended && copyDiagnostics != null) {
-                DropdownMenuItem(text = { Text("Copy Diagnostic Report", color = Color.White) },
-                    onClick = { menu = false; copyDiagnostics() })
-            }
-        }
-    }
-    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }) {
-        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF262528)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileSettings(profile)
-                TextButton(onClick = { editing = false }) { Text("Done") }
+            }).semantics { contentDescription = "Open profile" },
+        contentAlignment = Alignment.Center,
+    ) {
+        ProfileAvatar(profile, Modifier.size(41.dp)
+            .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInRoot() }
+            .graphicsLayer { alpha = if (ownsPresentation) 0f else 1f })
+        // The production route hosts its overlay outside the page backdrop.
+        // Standalone component fixtures retain an accessible local fallback.
+        if (controller == null) {
+            val request = standaloneRequest
+            com.mangoloads.player.ui.glass.LiquidMenu(
+                expanded = request != null, onDismissRequest = { standaloneRequest = null },
+            ) {
+                DropdownMenuItem(text = { Text("Account Settings") }, onClick = {
+                    standaloneRequest = null; onOpen()
+                })
             }
         }
     }

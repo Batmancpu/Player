@@ -93,7 +93,7 @@ internal fun AppearanceSettings(
 
     var referencePreview by remember { mutableStateOf(false) }
     var previousReference by remember { mutableStateOf<PlayerAppearance?>(null) }
-    val reference = appearance.copy(accent = AppearanceAccent.RED, amoledBackgrounds = true, settingsTheme = SettingsTheme.DARK)
+    val reference = appearance.copy(accent = AppearanceAccent.BLUE, amoledBackgrounds = true, settingsTheme = SettingsTheme.DARK)
     val canvasColor = if (dark && appearance.amoledBackgrounds) Color.Black else scheme.background
     val usingTemporaryMaterial = LocalReduceDynamicBlur.current && !appearance.reduceBlur
     MaterialTheme(colorScheme = scheme) {

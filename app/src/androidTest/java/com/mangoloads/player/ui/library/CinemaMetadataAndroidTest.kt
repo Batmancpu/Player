@@ -47,7 +47,7 @@ class CinemaMetadataAndroidTest {
         assertFalse(initial.depth)
         assertFalse(initial.indicator.restLens)
         assertTrue("The content-reactive top edge is enabled by default", initial.progressiveBlur)
-        assertEquals(AppearanceAccent.CYAN, initial.accent)
+        assertEquals(AppearanceAccent.BLUE, initial.accent)
         val document = JSONObject(initial.with(GlassAdjustment.CLARITY, 1f).encode())
             .put("unrelatedField", "synthetic marker")
             .put("reduceBlur", "true")
@@ -56,7 +56,7 @@ class CinemaMetadataAndroidTest {
         assertEquals(1f, imported.clarity, .001f)
         assertFalse(imported.reduceBlur)
         assertTrue(imported.progressiveBlur)
-        assertEquals(AppearanceAccent.CYAN, imported.accent)
+        assertEquals(AppearanceAccent.BLUE, imported.accent)
         assertEquals(initial[GlassAdjustment.RIM], imported[GlassAdjustment.RIM], .001f)
         assertFalse(imported.encode().contains("synthetic marker"))
         val legacy = JSONObject(initial.encode()).apply {

@@ -63,6 +63,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import com.mangoloads.player.ui.glass.DockMetrics
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -1093,7 +1094,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val padTopPx = with(density) { contentPadding.calculateTopPadding().toPx() }
     val padBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() }
     val morph = LocalDockMorph.current
-    val compactDiameterPx = with(density) { 48.dp.toPx() }
+    val compactDiameterPx = with(density) { (if (morph != null) DockMetrics.compact else 48.dp).toPx() }
     val iconTopPx = padTopPx + with(density) { sizes.tabExpandedContentPadding.calculateTopPadding().toPx() }
     val expandedIconY = iconTopPx + with(density) { (morph?.iconSize ?: 19.dp).toPx() / 2f }
     val frameForSize: (Float, Float) -> DockMorphFrame = { w, h ->
@@ -1115,7 +1116,10 @@ private fun SharedTransitionScope.ExpandedTabs(
     val restSize = Size(tabWidthPx, rowHeightPx)
     val liftedHeightPx = rowHeightPx + padTopPx + padBottomPx +
         with(density) { PILL_GROW_HEIGHT.toPx() * glassIndicator.lift }
-    val liftedSize = if (rowHeightPx > 0f) {
+    val liftedSize = if (morph != null && rowHeightPx > 0f) {
+        Size(tabWidthPx * (1f + DockMetrics.raisedWidthFraction * glassIndicator.lift),
+            rowHeightPx * (1f + DockMetrics.raisedHeightFraction * glassIndicator.lift))
+    } else if (rowHeightPx > 0f) {
         Size(liftedHeightPx * tabWidthPx / rowHeightPx, liftedHeightPx)
     } else {
         restSize
@@ -1202,7 +1206,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             // tap carrying it to another tab). It rides the pill's own lift spring,
             // so the two grow together and the bar eases back as the pill lands.
             .graphicsLayer {
-                val swell = if (reduceAnimation) 0f else pill.liftY.coerceAtLeast(0f)
+                val swell = if (reduceAnimation || morph != null) 0f else pill.liftY.coerceAtLeast(0f)
                 scaleX = 1f + 0.03f * swell
                 scaleY = 1f + 0.06f * swell
             }
@@ -1299,14 +1303,15 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 val x = if (currentIsRtl) size.width - down.position.x else down.position.x
                                 val tapped = (x / step).toInt().coerceIn(0, scope.tabs.lastIndex)
                                 val pickingUpMovingLens = !pill.isFlat && currentLivePillBounds().contains(down.position)
-                                if (down.isConsumed || (tapped != committed && !pickingUpMovingLens)) {
+                                val ownTap = morph != null
+                                if (down.isConsumed || (!ownTap && tapped != committed && !pickingUpMovingLens)) {
                                     if (pill.isHeld) pill.release(committed)
                                     return@awaitEachGesture
                                 }
 
                                 // Pick up the actual current position, not the committed tab's
                                 // center; undo endpoint resistance to keep the first move continuous.
-                                val initialPosition = pill.position + inverseRubberOvershoot(pill.over)
+                                var initialPosition = pill.position + inverseRubberOvershoot(pill.over)
                                 val dragMax = scope.tabs.lastIndex.toFloat() +
                                     if (scope.standaloneTab != null) STANDALONE_DRAG_REACH else 0f
                                 var rawPosition = initialPosition
@@ -1315,6 +1320,9 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 val pressedAt = SystemClock.uptimeMillis()
                                 pill.beginContact(down.position)
                                 pill.startDrag()
+                                val previewingOther = ownTap && tapped != committed && !pickingUpMovingLens
+                                if (ownTap) down.consume()
+                                if (previewingOther) pill.previewHeldDestination(tapped)
                                 try {
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -1326,7 +1334,10 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         }
                                         if (change.isConsumed) break
                                         val delta = change.position - down.position
-                                        if (change.pressed && delta.getDistance() > slop) dragged = true
+                                        if (change.pressed && delta.getDistance() > slop && !dragged) {
+                                            dragged = true
+                                            if (previewingOther) initialPosition = pill.position
+                                        }
                                         if (dragged) {
                                             // Full displacement from contact, including the initial
                                             // slop distance, so fast motion and reversals do not lag.
@@ -1337,6 +1348,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                             pill.dragTo(clamped)
                                         }
                                         if (!change.pressed) {
+                                            if (ownTap) change.consume()
                                             normalUp = true
                                             break
                                         }
@@ -1345,7 +1357,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                             // A parent that won a gesture must cancel the preview.
                                             val finalChange = awaitPointerEvent(PointerEventPass.Final)
                                                 .changes.firstOrNull { it.id == down.id }
-                                            if (finalChange?.isConsumed == true) break
+                                            if (!ownTap && finalChange?.isConsumed == true) break
                                         }
                                     }
                                 } finally {
@@ -1369,8 +1381,12 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 } else {
                                     // Keep a very short tap visible; a new pointer cancels this
                                     // delayed release and takes ownership of the existing shape.
-                                    val wait = (MIN_LIFT_HOLD_MS - (SystemClock.uptimeMillis() - pressedAt))
+                                    val wait = ((if (morph != null) 110L else MIN_LIFT_HOLD_MS) - (SystemClock.uptimeMillis() - pressedAt))
                                         .coerceAtLeast(0L)
+                                    if (ownTap) {
+                                        if (tapped != committed) pill.release(tapped)
+                                        scope.tabs[tapped].onClick()
+                                    }
                                     pending = coroutineScope.launch {
                                         if (wait > 0L) delay(wait)
                                         if (pill.isHeld) pill.release(currentSelectedTabIndex.coerceAtLeast(0))
@@ -1431,7 +1447,8 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     }).graphicsLayer {
                                         val coverage = visualCoverage()
                                         val scale = if (glassPill) {
-                                            1f + .08f * coverage + .20f * glassIndicator.iconLift * pill.material * coverage
+                                            if (morph != null) 1f + .035f * glassIndicator.iconLift * pill.material * coverage
+                                            else 1f + .08f * coverage + .20f * glassIndicator.iconLift * pill.material * coverage
                                         } else iconScale
                                         val frame = morphFrame.value
                                         if (frame != null) {
@@ -1464,7 +1481,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         animatedVisibilityScope = animatedVisibilityScope
                                     ).graphicsLayer {
                                         val scale = if (glassPill) {
-                                            1f + .16f * glassIndicator.iconLift * pill.material * visualCoverage()
+                                            1f + (if (morph != null) .025f else .16f) * glassIndicator.iconLift * pill.material * visualCoverage()
                                         } else 1f
                                         val frame = morphFrame.value
                                         if (frame != null) {
@@ -1515,6 +1532,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     // Expose the actual selectable control, not its independently
                                     // animated glyph/text descendants, to accessibility and UI tests.
                                     stateDescription = selectionState
+                                    if (morph != null) contentDescription = morph.labels[tabIndex]
                                     testTagsAsResourceId = true
                                     testTag = "player-dock-tab-${tab.key}"
                                     if (isSelected && tabIndex == 0 && morph != null) customActions = morph.homeActions()

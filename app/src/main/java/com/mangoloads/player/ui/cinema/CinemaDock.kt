@@ -12,6 +12,9 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
+import com.mangoloads.player.ui.glass.DockMetrics
+import com.mangoloads.player.ui.glass.LocalAppBackdrop
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.glassJelly
 
@@ -39,7 +42,8 @@ internal fun CinemaDock(
     // The compact rail has only its actual two hit targets; the transparent gap
     // must not retain the expanded row's full-width pointer observer.
     val expandedInput by remember(readProgress) { derivedStateOf { readProgress() < .55f } }
-    Box(modifier.fillMaxWidth().height(80.dp)) {
+    Box(modifier.fillMaxWidth().heightIn(min = DockMetrics.wrapperHeight)) {
+        CompositionLocalProvider(LocalAppBackdrop provides source, LocalLiquidGlassEnabled provides glass) {
         PlayerGlassDock(
             selected = selected,
             onSelected = { index -> onSelected(index, readProgress() >= .55f) },
@@ -47,8 +51,9 @@ internal fun CinemaDock(
             reportAnchors = false,
             homeActions = homeActions,
             modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
+                .padding(horizontal = DockMetrics.horizontalInset, vertical = DockMetrics.bottomInset).widthIn(max = 520.dp).fillMaxWidth()
                 .then(if (expandedInput) Modifier.glassJelly(trackChildDrag = true) else Modifier),
         )
+        }
     }
 }

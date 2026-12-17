@@ -456,6 +456,8 @@ internal fun CinemaLibrary(
     var query by rememberSaveable(tree) { mutableStateOf("") }
     var selection by rememberSaveable(tree) { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var settingsMounted by remember { mutableStateOf(settings) }
+    var profileMenu by remember(tree) { mutableStateOf<ProfileMenuRequest?>(null) }
     var replayOpen by rememberSaveable { mutableStateOf(false) }
     val title = titles.firstOrNull { it.key == selection }
     val groupsByPoster = remember(movieEditionGroups) {
@@ -588,7 +590,7 @@ internal fun CinemaLibrary(
     var homeActivation by remember(tree) { mutableStateOf(HomeActivationState()) }
     var explicitDockTab by remember(tree) { mutableStateOf<CinemaTab?>(null) }
     var topReturn by remember(tree) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    val homeAvailable = tab == CinemaTab.HOME && title == null && !settings && !showFiles
+    val homeAvailable = tab == CinemaTab.HOME && title == null && !settings && !settingsMounted && profileMenu == null && !showFiles
     fun cancelHomeActivation() {
         homeActivation = HomeActivationState()
         topReturn?.cancel()
@@ -717,6 +719,9 @@ internal fun CinemaLibrary(
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     CompositionLocalProvider(
         LocalProfileDiagnostics provides diagnosticAction,
+        LocalProfileMenu provides ProfileMenuController(profileMenu?.token) { request ->
+            if (profileMenu == null && !settings && !settingsMounted) profileMenu = request
+        },
         LocalCatalogueArtworkRevision provides artworkRevision,
         LocalContentColor provides Color.White,
         LocalAppBackdrop provides backdrop,
@@ -727,7 +732,7 @@ internal fun CinemaLibrary(
         LocalReduceDynamicBlur provides effectiveAppearance.reduceBlur,
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
-            SharedTransitionLayout(Modifier.fillMaxSize()) {
+            SharedTransitionLayout(Modifier.fillMaxSize().then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink
                     val animate = !reduceMotion && link?.connects(initialState, targetState) == true
@@ -993,7 +998,7 @@ internal fun CinemaLibrary(
                                                     onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
                                                     resume = featuredResume, onPlay = onPlay, onPlayFromControl = onPlayFromControl, showHeader = false,
                                                     selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume,
-                                                    allowAmbientTrailer = current && !settings && allowOptionalVisualWork && heroInView &&
+                                                    allowAmbientTrailer = current && !settings && !settingsMounted && profileMenu == null && allowOptionalVisualWork && heroInView &&
                                                         !visibility.transition.isRunning,
                                                     indexedMedia = indexedMedia)
                                             }
@@ -1152,7 +1157,7 @@ internal fun CinemaLibrary(
                     }
                 }
             }
-            if (title == null && !ime && !settings && !showFiles) {
+            if (title == null && !ime && !showFiles) {
                 val ramp = with(density) { (if (tab == CinemaTab.HOME) 120.dp else 72.dp).toPx() }
                 val edgeProgress = {
                     if (browseScroll.firstVisibleItemIndex > 0) 1f
@@ -1167,7 +1172,7 @@ internal fun CinemaLibrary(
                     if (tab == CinemaTab.HOME && titles.isNotEmpty()) maxOf(.35f, edgeProgress()) else edgeProgress()
                 }, Modifier.align(Alignment.TopCenter), maxAlpha = if (tab == CinemaTab.HOME) .23f else .52f)
             }
-            if (tab == CinemaTab.HOME && title == null && !settings && !showFiles && titles.isNotEmpty()) {
+            if (tab == CinemaTab.HOME && title == null && !showFiles && titles.isNotEmpty()) {
                 fun displacementDp(): Float = if (browseScroll.firstVisibleItemIndex > 0) 80f
                     else browseScroll.firstVisibleItemScrollOffset / density.density
                 val visibleHeader by remember(browseScroll, density) {
@@ -1190,7 +1195,7 @@ internal fun CinemaLibrary(
                         alpha = pose.alpha
                         renderEffect = headerBlur.getOrNull(pose.blurTier - 1)
                     }.then(if (usableHeader) Modifier else Modifier.clearAndSetSemantics {}),
-                    interactive = usableHeader)
+                    interactive = usableHeader && profileMenu == null && !settings && !settingsMounted)
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
@@ -1231,13 +1236,13 @@ internal fun CinemaLibrary(
                     )
                 }
             }
-            if (!ime && !settings && !showFiles) {
+            if (!ime && !showFiles) {
                 CinemaDock(
                     selected = tab.ordinal,
                     collapsed = dockScroll.isInline,
                     source = backdrop,
                     glass = capture,
-                    onSelected = { index, compact -> activateDock(CinemaTab.entries[index], compact) },
+                    onSelected = { index, compact -> if (profileMenu == null && !settings && !settingsMounted) activateDock(CinemaTab.entries[index], compact) },
                     homeActions = {
                         if (!homeAvailable) emptyList()
                         else buildList {
@@ -1254,10 +1259,16 @@ internal fun CinemaLibrary(
                             }
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier),
                 )
             }
-            if (settings) {
+            profileMenu?.let { request ->
+                key(request.token) {
+                    ProfileMenuHost(request, backdrop, capture, onClosed = { profileMenu = null })
+                }
+            }
+            if (settings || settingsMounted) {
                 androidx.compose.ui.window.Dialog(
                     onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
                     properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1271,9 +1282,15 @@ internal fun CinemaLibrary(
                     val dragVelocity = with(sheetDensity) { 900.dp.toPx() }
                     val sheetEntrance = remember { Animatable(if (reducedSheetMotion) 1f else 0f) }
                     var sheetHeight by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(reducedSheetMotion) {
-                        if (reducedSheetMotion) sheetEntrance.snapTo(1f)
-                        else sheetEntrance.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                    LaunchedEffect(settings, reducedSheetMotion) {
+                        if (settings) settingsMounted = true
+                        val target = if (settings) 1f else 0f
+                        if (reducedSheetMotion) sheetEntrance.snapTo(target)
+                        else sheetEntrance.animateTo(target, tween(if (settings) 420 else 250, easing = FastOutSlowInEasing))
+                        if (!settings) {
+                            settingsMounted = false
+                            appearanceSettings = false
+                        }
                     }
                     val headerDrag = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
                         dragOffset = (dragOffset + delta).coerceIn(0f, sheetHeight.toFloat())
@@ -1286,7 +1303,7 @@ internal fun CinemaLibrary(
                             color = cinemaCanvasColor(appearance.amoledBackgrounds),
                         ) {
                             Column {
-                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp)
+                                Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp)
                                     .draggable(headerDrag, androidx.compose.foundation.gestures.Orientation.Vertical,
                                         onDragStopped = { velocity ->
                                             if (dragOffset > sheetHeight * .30f ||
@@ -1301,10 +1318,15 @@ internal fun CinemaLibrary(
                                             }
                                         }),
                                     verticalAlignment = Alignment.CenterVertically) {
+                                    PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp)
+                                    Spacer(Modifier.width(10.dp))
                                     Text("Settings", Modifier.weight(1f).semantics { heading() },
                                         style = MaterialTheme.typography.titleLarge)
-                                    IconButton(onClick = { appearanceSettings = false; settings = false }) {
-                                        PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close settings")
+                                    IconButton(onClick = { settings = false }, modifier = Modifier.size(48.dp)) {
+                                        Box(Modifier.size(40.dp).background(Color.White.copy(alpha = .09f), CircleShape),
+                                            contentAlignment = Alignment.Center) {
+                                            PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close settings")
+                                        }
                                     }
                                 }
                                 if (appearanceSettings) {

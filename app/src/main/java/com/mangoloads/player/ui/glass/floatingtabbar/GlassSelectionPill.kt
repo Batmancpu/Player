@@ -340,9 +340,30 @@ internal class GlassPillMotion(
         }
     }
 
+    /** Preview an uncommitted target on down using the existing single moving body.
+     * Actual drag takeover cancels this spring; only release commits navigation. */
+    fun previewHeldDestination(next: Int) {
+        if (!held || reduceMotion) return
+        val start = positionValue
+        val initialVelocity = travelVelocity.coerceIn(-6f, 6f)
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            valueAnim.snapTo(start)
+            valueAnim.animateTo(next.toFloat(), spring(dampingRatio = .92f, stiffness = 520f),
+                initialVelocity = initialVelocity) {
+                if (held) {
+                    positionValue = value
+                    travelVelocity = velocity
+                }
+            }
+            if (held) travelVelocity = 0f
+        }
+    }
+
     /** Pointer movement owns position immediately; velocity changes only deformation. */
     fun dragTo(position: Float) {
         if (!held) return
+        settleJob?.cancel()
         val now = System.nanoTime()
         val dt = (now - lastDragNs) / 1e9f
         if (dt > 0f) {
