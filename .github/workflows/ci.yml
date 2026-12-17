@@ -533,6 +533,7 @@ jobs:
           HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop
         run: |
           if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ||
+                "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#selectedHomeActivationExpandsThenReturnsThenRefreshesExactlyOnce" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource" ]]; then
             command -v ffprobe >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }

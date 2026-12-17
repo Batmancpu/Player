@@ -6,20 +6,20 @@ K1 first slice: removed automatic embedded online playback and ambient discovery
 
 | Case | Implementation / host | Android / rendered / physical |
 |---|---|---|
-| R01 | Pending authoritative restore | Pending / pending / pending |
+| R01 | Gate empty state on tree and source projection; delayed restore test pending | Pending / pending / pending |
 | R02 | Containment source and host contract passed; ordinary #1212 passed; no ambient host calls | Pending runtime counts / pending / pending |
 | R03 | Aspect-correct bounded video crop, poster feather, advancing samples; new geometry JVM pending | Pending / pending / pending |
 | R04 | Pending exclusive ownership and interruption | Pending / pending / pending |
 | R05 | Schema 2 and unique exit classifier implemented; fixtures pending | Pending / pending / pending |
 | R06 | Exact lease rollback and sanitized incident trail implemented; persistence fault tests pending | Pending / pending / pending |
-| R07 | Pending header retreat | Pending / pending / pending |
-| R08 | Existing automatic rule retained; new cases pending | Pending / pending / pending |
-| R09 | Pending selected Home expansion sequence | Pending / pending / pending |
-| R10 | Pending reducer and timing | Pending / pending / pending |
-| R11 | Pending gesture and accessibility | Pending / pending / pending |
-| R12 | Pending refresh and artwork identity | Pending / pending / pending |
-| R13 | Pending refresh isolation | Pending / pending / pending |
-| R14 | Pending coalescing | Pending / pending / pending |
+| R07 | Scroll-linked pose; removed fixed paint; JVM and visual pending | Pending / pending / pending |
+| R08 | Passive top-only rule retained; explicit override separate | Pending / pending / pending |
+| R09 | Reducer and physical-tap journey implemented; CI pending | Pending / pending / pending |
+| R10 | Reducer tests added; CI pending | Pending / pending / pending |
+| R11 | Named accessibility actions; interruption and gesture matrix pending | Pending / pending / pending |
+| R12 | Scan callback + committed revision, local cache identity; real SAF mutation test pending | Pending / pending / pending |
+| R13 | Existing serialized index unchanged; provider and race tests pending | Pending / pending / pending |
+| R14 | Existing scan serializer and busy guard; collision tests pending | Pending / pending / pending |
 | R15 | Pending dock glyphs and layout | Pending / pending / pending |
 | R16 | Pending optical evidence | Pending / pending / pending |
 | R17 | Pending stationary contact | Pending / pending / pending |
@@ -38,3 +38,7 @@ No row is marked accepted until exact-SHA Android assertions and actual visual r
 ## K1 checkpoint
 
 K1 local preview/diagnostic checkpoint: exact containment SHA 30a0ebf ordinary CI #1212 (49970207239) succeeded. Replace abandoned reflected video extension with aspect-correct TextureView cover and bounded wide-source feather into retained artwork; stop at approved clip end, require consecutive advancing samples, silence on stall and move sound action to upper trailing safe band without recursively sampling the page. Incident schema 2 retains attributed versions including same-build, separates current/incident transitions and records interruption elapsed unknown; exact lease rollback on cancellation. Added JVM framing and historical-exit tests and save exact validated red/blue frames. Host 161/161; Android/JVM new checks and actual visual evidence pending. One-time dispatch requests nonpublishing focused Home and Details visual tests. Native cause remains unknown. No production release.
+
+## K2/K3 checkpoint
+
+K2/K3 behavior checkpoint: K1 exact ordinary CI #1213 (49971025553) passed; nonpublishing K1 focused #1214 and #1215 dispatched by successful guard (49971025527); runtime and visual results pending. Add pure Home activation reducer, separate explicit expansion override from passive consumed-scroll rule, stop fling, return via real retained list, arm and coalesce scan intent, named custom accessibility actions and synthetic physical-tap test. Preserve other tab restoration. Match folder/index snapshot before showing empty and recreate local artwork discovery/cache keys at committed scan revision, retaining old decoded artwork until replacement; remote revalidation and full transactional R12–R14 still incomplete. Replace painted Home header with scroll-linked translation/fade/blur and disable hidden input. Source tests updated only for intentionally superseded constraints; 161/161 Python passed. New JVM, Android and motion evidence pending. One-time focused Home verification requested. No publication.

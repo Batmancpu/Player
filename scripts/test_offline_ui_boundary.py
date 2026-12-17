@@ -68,7 +68,9 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         self.assertIn("fun restoreFolder() = updateFolder(LibraryLoadScan.AUTOMATIC)", vm)
         self.assertIn("LibraryLoadScan.VISIBLE) { access.connect(tree) }", vm)
         self.assertIn("isScanning = !silent, isRefreshing = silent", session)
-        self.assertIn("loading = folderState.busy || library.isLoading || library.isScanning,", cinema)
+        self.assertIn("loading = folderState.busy || library.isLoading || library.isScanning ||", cinema)
+        self.assertIn("snapshot.tree != folder.tree", cinema)
+        self.assertIn("snapshot.sourceMedia != library.media", cinema)
         self.assertIn("scanFailed = library.hasError,", cinema)
 
     def test_foreground_refresh_uses_activity_lifecycle_without_restoring_folder(self):

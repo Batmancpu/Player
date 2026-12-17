@@ -140,7 +140,8 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0 && !canScrollBackward", observer)
         self.assertIn("snapshotFlow { state.isAtDockTop() }", observer)
         self.assertIn("state.isAtDockTop()", observer)
-        self.assertIn("else if (entering && !dock.isInline)", observer)
+        self.assertIn("else if (entering && !dock.isInline && !expandedOverride())", observer)
+        self.assertIn("if (expandedOverride()) return Offset.Zero", observer)
         self.assertIn("if (collapsed || deltaY > 0f)", direction)
         self.assertNotIn("expandPx", direction)
         choose = CINEMA.split("val chooseTab:", 1)[1].split("val capture", 1)[0]

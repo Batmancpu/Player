@@ -53,6 +53,8 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.*
@@ -326,7 +328,11 @@ internal fun Cinema(
         },
         folderName = folder.label,
         titles = snapshot.takeIf { it.tree == folder.tree }?.titles.orEmpty(),
-        loading = folderState.busy || library.isLoading || library.isScanning,
+        loading = folderState.busy || library.isLoading || library.isScanning ||
+            library.tree != folder.tree || snapshot.tree != folder.tree ||
+            (snapshot.titles.isEmpty() && snapshot.sourceMedia != library.media),
+        refreshBusy = library.isLoading || library.isScanning || library.isMutating,
+        artworkRevision = library.committedScanRevision,
         scanFailed = library.hasError,
         resume = resume.takeIf { it.tree == folder.tree }?.positions.orEmpty(),
         loadResumeFrames = !playback.loading && playback.target == null,
@@ -413,9 +419,11 @@ internal fun CinemaLibrary(
     chosenEditions: Map<WatchPublicIdentity, String> = emptyMap(),
     onChooseEdition: (suspend (ConfirmedEditionGroup, DiscoveredLocalMedia) -> Boolean)? = null,
     onPrepareOpening: (suspend (String, DiscoveredLocalMedia) -> Unit)? = null,
+    refreshBusy: Boolean = loading,
+    artworkRevision: Long = 0,
 ) {
     val context = LocalContext.current
-    val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
+    val resolver = remember(context, tree, artworkRevision) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
     val scopedContinueResume by produceState<Pair<String, Map<String, PlaybackResumePoint>>?>(null,
         tree, titles, resume, hiddenContinue, continueVisibilityReady) {
@@ -576,6 +584,86 @@ internal fun CinemaLibrary(
         CinemaTab.SHOWS -> showScroll
         CinemaTab.SEARCH -> searchScroll
     }
+    val activationScope = rememberCoroutineScope()
+    var homeActivation by remember(tree) { mutableStateOf(HomeActivationState()) }
+    var explicitDockTab by remember(tree) { mutableStateOf<CinemaTab?>(null) }
+    var topReturn by remember(tree) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val homeAvailable = tab == CinemaTab.HOME && title == null && !settings && !showFiles
+    fun cancelHomeActivation() {
+        homeActivation = HomeActivationState()
+        topReturn?.cancel()
+        topReturn = null
+    }
+    LaunchedEffect(tree, tab, title?.key, settings, showFiles) {
+        if (!homeAvailable) {
+            cancelHomeActivation()
+            if (explicitDockTab != tab || title != null || settings || showFiles) explicitDockTab = null
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, tree) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                cancelHomeActivation()
+                explicitDockTab = null
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); topReturn?.cancel() }
+    }
+    val activateDock: (CinemaTab, Boolean) -> Unit = { destination, renderedCompact ->
+        val now = android.os.SystemClock.uptimeMillis()
+        val compactAction = renderedCompact && explicitDockTab != tab
+        if (destination != tab || title != null || showFiles) {
+            cancelHomeActivation()
+            if (destination == tab && compactAction) {
+                explicitDockTab = tab
+                catalogueDirection.reset()
+                dockScroll.expand()
+            } else {
+                explicitDockTab = destination.takeIf { it == CinemaTab.HOME }
+                catalogueDirection.reset()
+                if (destination == CinemaTab.HOME) dockScroll.expand()
+                chooseTab(destination)
+                if (destination == CinemaTab.HOME && homeScroll.isAtDockTop() && !refreshBusy)
+                    homeActivation = HomeActivationState.armAfterStep(now)
+            }
+        } else if (destination == CinemaTab.HOME) {
+            val (command, next) = homeActivation.activate(
+                compactAction, homeScroll.isAtDockTop() && !homeScroll.isScrollInProgress,
+                topReturn?.isActive == true, refreshBusy, now,
+                android.view.ViewConfiguration.getDoubleTapTimeout().toLong(),
+            )
+            homeActivation = next
+            when (command) {
+                HomeActivationAction.EXPAND -> {
+                    explicitDockTab = tab
+                    catalogueDirection.reset()
+                    dockScroll.expand()
+                    activationScope.launch { homeScroll.stopScroll(MutatePriority.PreventUserInput) }
+                }
+                HomeActivationAction.RETURN_TO_TOP -> {
+                    explicitDockTab = tab
+                    catalogueDirection.reset()
+                    dockScroll.expand()
+                    val finishing = topReturn?.isActive == true
+                    topReturn?.cancel()
+                    topReturn = activationScope.launch {
+                        if (reduceMotion || finishing) homeScroll.scrollToItem(0) else homeScroll.animateScrollToItem(0)
+                        if (homeScroll.isAtDockTop()) homeActivation =
+                            HomeActivationState.armAfterStep(android.os.SystemClock.uptimeMillis())
+                    }
+                }
+                HomeActivationAction.REFRESH -> onScan()
+                HomeActivationAction.ARM, HomeActivationAction.NONE -> Unit
+            }
+        } else if (compactAction) {
+            explicitDockTab = tab
+            catalogueDirection.reset()
+            dockScroll.expand()
+            activationScope.launch { browseScroll.stopScroll(MutatePriority.PreventUserInput) }
+        }
+    }
     val searchTopInset = WindowInsets.statusBars.getTop(density)
     LaunchedEffect(tab, searchScroll, searchTopInset) {
         if (tab != CinemaTab.SEARCH) return@LaunchedEffect
@@ -629,6 +717,7 @@ internal fun CinemaLibrary(
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     CompositionLocalProvider(
         LocalProfileDiagnostics provides diagnosticAction,
+        LocalCatalogueArtworkRevision provides artworkRevision,
         LocalContentColor provides Color.White,
         LocalAppBackdrop provides backdrop,
         LocalLiquidGlassEnabled provides glass,
@@ -783,6 +872,14 @@ internal fun CinemaLibrary(
                                     }
                                     val catalogueDockObserver = rememberCatalogueDockObserver(
                                         browseScroll, catalogueDirection, dockScroll, current,
+                                        holdExpanded = { explicitDockTab == tab },
+                                        onUserVertical = {
+                                            if (explicitDockTab == tab) {
+                                                explicitDockTab = null
+                                                catalogueDirection.reset()
+                                            }
+                                            if (tab == CinemaTab.HOME) cancelHomeActivation()
+                                        },
                                     )
                                     if (filtering && restoringSearchScroll) {
                                         // Do not measure the restored list against an empty temporary result set.
@@ -869,7 +966,7 @@ internal fun CinemaLibrary(
                                             }
                                         }
                                         if (scanFailed) item { Text("Folder scan failed. Open Settings to retry.", color = Muted) }
-                                        if (!loading && !filtering && displayed.isEmpty()) item(key = "catalogue-empty") {
+                                        if (!loading && !scanFailed && !filtering && displayed.isEmpty()) item(key = "catalogue-empty") {
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Text(
                                                     if (tab == CinemaTab.SEARCH && query.isNotBlank()) "No matches for “$query”"
@@ -1059,28 +1156,41 @@ internal fun CinemaLibrary(
                 val ramp = with(density) { (if (tab == CinemaTab.HOME) 120.dp else 72.dp).toPx() }
                 val edgeProgress = {
                     if (browseScroll.firstVisibleItemIndex > 0) 1f
-                    else maxOf(if (tab == CinemaTab.HOME && titles.isNotEmpty()) .75f else 0f,
-                        browseScroll.firstVisibleItemScrollOffset / ramp)
+                    else (browseScroll.firstVisibleItemScrollOffset / ramp).coerceIn(0f, 1f)
                 }
-                if (capture && appearance.progressiveBlur) {
-                    CinemaScrollEdge(backdrop, true, edgeProgress, pageInk, Modifier.align(Alignment.TopCenter))
+                val edgeFraction = if (tab == CinemaTab.HOME) 1f else .5f
+                if (appearance.progressiveBlur) {
+                    CinemaScrollEdge(backdrop, capture, edgeProgress, pageInk, Modifier.align(Alignment.TopCenter),
+                        extentFraction = edgeFraction)
                 }
-                CinemaStatusGlyphContrast(edgeProgress, Modifier.align(Alignment.TopCenter),
-                    maxAlpha = if (tab == CinemaTab.HOME) .20f else .52f)
+                CinemaStatusGlyphContrast({
+                    if (tab == CinemaTab.HOME && titles.isNotEmpty()) maxOf(.35f, edgeProgress()) else edgeProgress()
+                }, Modifier.align(Alignment.TopCenter), maxAlpha = if (tab == CinemaTab.HOME) .23f else .52f)
             }
             if (tab == CinemaTab.HOME && title == null && !settings && !showFiles && titles.isNotEmpty()) {
-                CatalogueHeader("Home", profile, { settings = true }, Modifier.align(Alignment.TopCenter)
-                    .drawWithContent {
-                        // The separate pinned heading must occlude scrolling hero text, even
-                        // with glass/edge blur disabled. At rest, leave the hero top visible.
-                        val scrolled = if (browseScroll.firstVisibleItemIndex > 0) 1f else
-                            (browseScroll.firstVisibleItemScrollOffset / 48.dp.toPx()).coerceIn(0f, 1f)
-                        if (scrolled < 1f) drawRect(Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = .08f * (1f - scrolled)), Color.Transparent),
-                        ))
-                        if (scrolled > 0f) drawRect(pageInk.copy(alpha = scrolled))
-                        drawContent()
-                    })
+                fun displacementDp(): Float = if (browseScroll.firstVisibleItemIndex > 0) 80f
+                    else browseScroll.firstVisibleItemScrollOffset / density.density
+                val visibleHeader by remember(browseScroll, density) {
+                    derivedStateOf { homeHeaderPose(displacementDp()).alpha > .01f }
+                }
+                val usableHeader by remember(browseScroll, density) {
+                    derivedStateOf { homeHeaderPose(displacementDp()).interactive }
+                }
+                // Bounded cached header effects; no full-width painted rectangle.
+                val headerBlur = remember(density, effectiveAppearance.reduceBlur) {
+                    if (Build.VERSION.SDK_INT < 31 || effectiveAppearance.reduceBlur) emptyList()
+                    else listOf(1f, 2f, 3.5f).map { radius ->
+                        androidx.compose.ui.graphics.BlurEffect(radius * density.density, radius * density.density)
+                    }
+                }
+                if (visibleHeader) CatalogueHeader("Home", profile, { settings = true },
+                    Modifier.align(Alignment.TopCenter).graphicsLayer {
+                        val pose = homeHeaderPose(displacementDp())
+                        translationY = pose.translationDp.dp.toPx()
+                        alpha = pose.alpha
+                        renderEffect = headerBlur.getOrNull(pose.blurTier - 1)
+                    }.then(if (usableHeader) Modifier else Modifier.clearAndSetSemantics {}),
+                    interactive = usableHeader)
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
@@ -1127,7 +1237,23 @@ internal fun CinemaLibrary(
                     collapsed = dockScroll.isInline,
                     source = backdrop,
                     glass = capture,
-                    onSelected = { chooseTab(CinemaTab.entries[it]) },
+                    onSelected = { index, compact -> activateDock(CinemaTab.entries[index], compact) },
+                    homeActions = {
+                        if (!homeAvailable) emptyList()
+                        else buildList {
+                            if (dockScroll.isInline) add(CustomAccessibilityAction(context.getString(R.string.nav_expand_navigation)) {
+                                activateDock(CinemaTab.HOME, true); true
+                            }) else if (!homeScroll.isAtDockTop() || homeScroll.isScrollInProgress) {
+                                add(CustomAccessibilityAction(context.getString(R.string.nav_scroll_to_top)) {
+                                    activateDock(CinemaTab.HOME, false); true
+                                })
+                            } else if (!refreshBusy) {
+                                add(CustomAccessibilityAction(context.getString(R.string.nav_refresh_library)) {
+                                    cancelHomeActivation(); onScan(); true
+                                })
+                            }
+                        }
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                 )
             }
@@ -1479,8 +1605,10 @@ private fun CinemaArtwork(
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
     var acceptedModel by remember(title.key, title.files) { mutableStateOf<Any?>(null) }
+    var acceptedWide by remember(title.key, title.files) { mutableStateOf(false) }
     val choice = images?.getOrNull(index)
     val image = choice?.model ?: frame.takeUnless { frameFailed }
+    val request = catalogueArtworkRequest(image)
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
         if (portraitOnly && acceptedModel == null) {
             HeroArtworkPlaceholder(title.title)
@@ -1488,16 +1616,18 @@ private fun CinemaArtwork(
             Text(title.title.take(1).uppercase(), Modifier.clearAndSetSemantics { },
                 style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
         }
-        if (acceptedModel != null && acceptedModel != image) {
-            AsyncImage(acceptedModel, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (acceptedModel != null && acceptedModel != request) {
+            AsyncImage(acceptedModel, null, Modifier.fillMaxSize(),
+                alignment = if (acceptedWide) Alignment.TopCenter else Alignment.Center,
+                contentScale = if (acceptedWide) ContentScale.Fit else ContentScale.Crop)
         }
         if (image != null) {
             val attempt = index
-            var accepted by remember(title.key, images, index, image) { mutableStateOf(useFrame) }
+            var accepted by remember(title.key, images, index, request) { mutableStateOf(useFrame) }
             // A wide image in a tall hero keeps every face at its original aspect.
             // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
             val wideFallback = portraitOnly && (choice?.role == LocalArtworkRole.BACKDROP || useFrame)
-            AsyncImage(image, null, Modifier.fillMaxSize(),
+            AsyncImage(request, null, Modifier.fillMaxSize(),
                 alignment = if (wideFallback) Alignment.TopCenter else Alignment.Center,
                 contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
                 alpha = if (accepted) 1f else 0f,
@@ -1516,7 +1646,8 @@ private fun CinemaArtwork(
                             if (useFrame) frameFailed = true else index++
                         } else {
                             accepted = true
-                            acceptedModel = image
+                            acceptedModel = request
+                            acceptedWide = wideFallback
                             onResolved(image as? Uri)
                         }
                     }

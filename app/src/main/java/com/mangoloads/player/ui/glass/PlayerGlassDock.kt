@@ -19,6 +19,7 @@ import com.mangoloads.player.ui.glass.floatingtabbar.DockMorphState
 import com.mangoloads.player.ui.glass.floatingtabbar.LocalDockMorph
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.floatingtabbar.LocalRaisedDockLens
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBar
@@ -42,6 +43,7 @@ internal fun PlayerGlassDock(
     onAnchor: (Int, Offset) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     collapseProgress: (() -> Float)? = null,
+    homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
 ) {
     val staticRail = rememberFloatingTabBarScrollConnection(inlineBehavior = FloatingTabBarInlineBehavior.Never)
     val currentSelect = rememberUpdatedState(onSelected)
@@ -63,8 +65,9 @@ internal fun PlayerGlassDock(
     val selectedState = rememberUpdatedState(selected)
     val selectedColorState = rememberUpdatedState(selectedColor)
     val shape = RoundedCornerShape(30.dp)
+    val currentHomeActions = rememberUpdatedState(homeActions)
     val morph = remember(collapseProgress, labelTexts) {
-        collapseProgress?.let { DockMorphState(it, labelTexts, 19.dp) }
+        collapseProgress?.let { DockMorphState(it, labelTexts, 19.dp) { currentHomeActions.value() } }
     }
     CompositionLocalProvider(LocalRaisedDockLens provides false, LocalDockMorph provides morph) {
         FloatingTabBar(

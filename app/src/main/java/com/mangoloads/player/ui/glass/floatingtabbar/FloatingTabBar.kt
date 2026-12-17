@@ -117,6 +117,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -1516,6 +1517,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     stateDescription = selectionState
                                     testTagsAsResourceId = true
                                     testTag = "player-dock-tab-${tab.key}"
+                                    if (isSelected && tabIndex == 0 && morph != null) customActions = morph.homeActions()
                                 })
                                 .padding(sizes.tabExpandedContentPadding)
                         )
@@ -1544,6 +1546,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                             stateDescription = selectionState
                             testTagsAsResourceId = true
                             testTag = "player-dock-tab-${tab.key}"
+                            if (isSelected && index == 0) customActions = morph.homeActions()
                         })
                 }
             }

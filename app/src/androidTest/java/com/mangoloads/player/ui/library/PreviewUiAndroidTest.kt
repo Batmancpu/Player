@@ -329,27 +329,12 @@ class PreviewUiAndroidTest {
             }
             assertTrue("The entire recent poster can scroll above the floating dock", recentPosterClearOfDock())
             captureSyntheticScreenshot("e06-recently-added-clear-of-dock")
-            val pinnedHome = awaitNode {
-                it.text?.toString() == "Home" && it.isVisibleToUser && Rect().also(it::getBoundsInScreen).top < 80
-            }
-            val header = Rect().also(pinnedHome::getBoundsInScreen)
-            val screen = activeScreenBounds()
-            val headerMiddle = Rect(screen.centerX() - 8, header.top, screen.centerX() + 8, header.bottom)
-            val frame = checkNotNull(automation.takeScreenshot())
-            try {
-                assertTrue("The synthetic header has a visible center sample", headerMiddle.intersect(Rect(0, 0, frame.width, frame.height)))
-                val competingWhitePixels = (headerMiddle.top until headerMiddle.bottom).sumOf { y ->
-                    (headerMiddle.left until headerMiddle.right).count { x ->
-                        val pixel = frame.getPixel(x, y)
-                        android.graphics.Color.red(pixel) > 145 && android.graphics.Color.green(pixel) > 145 &&
-                            android.graphics.Color.blue(pixel) > 145
-                    }
-                }
-                assertEquals("The scrolled hero title must not show through the pinned Home heading", 0, competingWhitePixels)
-            } finally {
-                frame.recycle()
-            }
-
+            // Round 2 retires the pinned Home toolbar. At a deep shelf, the
+            // source heading and its profile action must no longer intercept content.
+            assertTrue("The scrolled Home header and profile action retreat offscreen",
+                awaitCondition(5_000) { find { it.contentDescription?.toString() == "Open profile" &&
+                    it.isVisibleToUser } == null })
+            captureSyntheticScreenshot("round2-home-header-retreated")
             fun actualHomeTop(): Boolean = find {
                 it.viewIdResourceName == "cinema-catalogue-HOME" &&
                     it.stateDescription?.toString() == "Dock scroll 0:0"
@@ -3642,6 +3627,60 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 60_000)
+    fun selectedHomeActivationExpandsThenReturnsThenRefreshesExactlyOnce() {
+        val activity = launch()
+        val scans = AtomicInteger()
+        val files = (1..20).map { number ->
+            DiscoveredLocalMedia("home-activation-$number", "Activation Film $number 2024.mp4", LocalMediaKind.VIDEO)
+        }
+        try {
+            enableAutomationViewIds()
+            isolateUiPreferences()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-home-activation",
+                            folderName = "Synthetic activation fixture",
+                            titles = LocalCatalogue.build(files),
+                            onPlay = {},
+                            onScan = { scans.incrementAndGet() },
+                        )
+                    }
+                }
+            }
+            fun position() = find { it.viewIdResourceName == "cinema-catalogue-HOME" }
+                ?.stateDescription?.toString()
+            fun tapHome() {
+                val node = awaitNode { it.viewIdResourceName == dockTabId(0) && it.isVisibleToUser }
+                val bounds = Rect().also(node::getBoundsInScreen)
+                ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}"),
+                ).use { it.readBytes() }
+            }
+            assertTrue(awaitCondition(5_000) { visibleDockTabs().size == 4 && position() == "Dock scroll 0:0" })
+            repeat(2) { assertTrue(swipeProductionHome(upward = true)) }
+            assertTrue(awaitCondition(5_000) { visibleDockTabs().size == 2 && position() != "Dock scroll 0:0" })
+            SystemClock.sleep(600)
+            val retained = checkNotNull(position())
+            tapHome()
+            assertTrue("Selected compact Home expands without resetting content",
+                awaitCondition(5_000) { visibleDockTabs().size == 4 && position() == retained })
+            assertEquals(0, scans.get())
+            captureSyntheticScreenshot("round2-home-expanded-in-place", settleMs = 0)
+            tapHome()
+            assertTrue("Second Home activation returns to the actual top",
+                awaitCondition(5_000) { position() == "Dock scroll 0:0" && visibleDockTabs().size == 4 })
+            assertEquals(0, scans.get())
+            tapHome()
+            assertTrue("Next activation after arrival requests one refresh",
+                awaitCondition(2_000) { scans.get() == 1 })
+            captureSyntheticScreenshot("round2-home-restored-top", settleMs = 0)
+            assertEquals(1, scans.get())
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
     @Test(timeout = 80_000)
     fun productionDockHomeExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(0, "HOME")
 
@@ -3841,9 +3880,11 @@ class PreviewUiAndroidTest {
                 clickDockTab(index)
             }
             assertEquals("Returning to the destination retains its actual list position", retained, stablePosition(tag))
-            expect(index, true)
+            // Explicit Home entry has priority, unlike passive top-only scrolling.
+            // Other destinations retain their compact deep restoration.
+            expect(index, index != 0)
             captureSyntheticScreenshot("production-dock-$tag-retained", settleMs = 0)
-            milestone("navigation restored non-top compact position")
+            milestone("navigation restored non-top position")
 
             for (attempt in 0 until 10) {
                 if (position(tag) == atTop) break

@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.PlayerGlassDock
@@ -20,8 +21,9 @@ internal fun CinemaDock(
     collapsed: Boolean,
     source: Backdrop,
     glass: Boolean,
-    onSelected: (Int) -> Unit,
+    onSelected: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
 ) {
     val reduceMotion = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val progress = animateFloatAsState(
@@ -40,9 +42,10 @@ internal fun CinemaDock(
     Box(modifier.fillMaxWidth().height(80.dp)) {
         PlayerGlassDock(
             selected = selected,
-            onSelected = onSelected,
+            onSelected = { index -> onSelected(index, readProgress() >= .55f) },
             collapseProgress = readProgress,
             reportAnchors = false,
+            homeActions = homeActions,
             modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .then(if (expandedInput) Modifier.glassJelly(trackChildDrag = true) else Modifier),

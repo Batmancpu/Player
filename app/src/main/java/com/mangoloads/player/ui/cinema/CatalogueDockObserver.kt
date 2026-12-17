@@ -28,8 +28,12 @@ internal fun rememberCatalogueDockObserver(
     direction: CinemaDockDirection,
     dock: FloatingTabBarScrollConnection,
     active: Boolean,
+    holdExpanded: () -> Boolean = { false },
+    onUserVertical: () -> Unit = {},
 ): NestedScrollConnection {
     val current by rememberUpdatedState(active)
+    val expandedOverride by rememberUpdatedState(holdExpanded)
+    val userVertical by rememberUpdatedState(onUserVertical)
     LaunchedEffect(state, direction, dock, active) {
         if (!active) return@LaunchedEffect
         var entering = true
@@ -38,7 +42,7 @@ internal fun rememberCatalogueDockObserver(
             if (atTop) {
                 direction.reset()
                 if (dock.isInline) dock.expand()
-            } else if (entering && !dock.isInline) {
+            } else if (entering && !dock.isInline && !expandedOverride()) {
                 // Route restoration may be at a saved nonzero position.
                 dock.inline()
             }
@@ -53,6 +57,8 @@ internal fun rememberCatalogueDockObserver(
                 source: NestedScrollSource,
             ): Offset {
                 if (current && consumed.y != 0f) {
+                    if (source == NestedScrollSource.UserInput) userVertical()
+                    if (expandedOverride()) return Offset.Zero
                     when (direction.consume(consumed.y, dock.isInline, state.isAtDockTop())) {
                         true -> dock.inline()
                         false -> dock.expand()

@@ -12,11 +12,15 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /** Only the production Cinema rail opts into this continuous path. */
-internal class DockMorphState(val progress: () -> Float, val labels: List<String>, val iconSize: Dp)
+internal class DockMorphState(
+    val progress: () -> Float, val labels: List<String>, val iconSize: Dp,
+    val homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
+)
 internal val LocalDockMorph = compositionLocalOf<DockMorphState?> { null }
 
 internal fun Modifier.placeDockMorph(

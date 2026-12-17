@@ -130,14 +130,14 @@ private val ProfileEdgeLight = Brush.verticalGradient(
 internal val LocalProfileDiagnostics = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
-internal fun ProfileButton(profile: CinemaProfile, onOpen: () -> Unit) {
+internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOpen: () -> Unit) {
     val protection by com.mangoloads.player.ui.privacy.PreviewEvidence.state.collectAsState()
     val copyDiagnostics = LocalProfileDiagnostics.current
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     Box {
         Box(
-            Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(onClickLabel = "Open profile", onClick = { menu = true })
+            Modifier.glassJelly().size(52.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = "Open profile", onClick = { menu = true })
                 .semantics { contentDescription = "Open profile" },
             contentAlignment = Alignment.Center,
         ) {
@@ -244,11 +244,12 @@ internal fun LayoutCoordinates?.playbackOrigin(): PlaybackLaunchOrigin? = this?.
 }
 
 @Composable
-internal fun CatalogueHeader(label: String, profile: CinemaProfile, onSettings: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun CatalogueHeader(label: String, profile: CinemaProfile, onSettings: () -> Unit, modifier: Modifier = Modifier,
+                             interactive: Boolean = true) {
+    Row(modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.displaySmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        ProfileButton(profile, onSettings)
+        ProfileButton(profile, enabled = interactive, onOpen = onSettings)
     }
 }
 
@@ -390,7 +391,8 @@ internal fun FeaturedPager(
 internal fun CinemaTitleMark(title: String, candidates: List<Any>, onLoaded: (Boolean) -> Unit) {
     var index by remember(title, candidates) { mutableIntStateOf(0) }
     val logo = candidates.getOrNull(index)
-    var loaded by remember(title, logo) { mutableStateOf(false) }
+    val logoRequest = catalogueArtworkRequest(logo)
+    var loaded by remember(title, logoRequest) { mutableStateOf(false) }
     LaunchedEffect(title, candidates, loaded) { onLoaded(loaded) }
     val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
     Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
@@ -399,7 +401,7 @@ internal fun CinemaTitleMark(title: String, candidates: List<Any>, onLoaded: (Bo
         if (logo != null) {
             val attempt = index
             AsyncImage(
-                logo, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
+                logoRequest, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
                 alpha = if (loaded) 1f else 0f,
                 contentScale = ContentScale.Fit,
                 onSuccess = { state ->
