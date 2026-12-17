@@ -37,11 +37,11 @@ private val edgeFalloff = Brush.verticalGradient(
 )
 
 @Composable
-internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f) {
+internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f, fixedExtentDp: Float? = null) {
     val density = LocalDensity.current
     val statusHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val strength = LocalPlayerAppearance.current[GlassAdjustment.BLUR]
-    val band = modifier.fillMaxWidth().height(progressiveEdgeExtentDp(statusHeight.value, extentFraction).dp)
+    val band = modifier.fillMaxWidth().height((fixedExtentDp ?: progressiveEdgeExtentDp(statusHeight.value, extentFraction)).dp)
     if (enabled && strength > 0f) {
         // Record only the top strip. Blend it into the sharp page over the runout.
         Canvas(

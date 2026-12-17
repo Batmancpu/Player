@@ -10,6 +10,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -47,6 +49,9 @@ internal fun AppearanceSettings(
     appearance: PlayerAppearance,
     settings: PlayerUiSettingsStore,
     onChange: (PlayerAppearance) -> Unit,
+    listModifier: Modifier = Modifier,
+    topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    listState: LazyListState = rememberLazyListState(),
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -100,8 +105,9 @@ internal fun AppearanceSettings(
         Surface(color = canvasColor,
             contentColor = scheme.onBackground) {
             LazyColumn(
-                Modifier.fillMaxSize().safeDrawingPadding(),
-                contentPadding = PaddingValues(20.dp),
+                Modifier.fillMaxSize().then(listModifier).navigationBarsPadding(),
+                state = listState,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp + topInset, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item {

@@ -723,6 +723,7 @@ internal fun CinemaLibrary(
             if (profileMenu == null && !settings && !settingsMounted) profileMenu = request
         },
         LocalCatalogueArtworkRevision provides artworkRevision,
+        LocalHeroArtworkContinuity provides remember(tree) { HeroArtworkContinuity() },
         LocalContentColor provides Color.White,
         LocalAppBackdrop provides backdrop,
         LocalLiquidGlassEnabled provides glass,
@@ -1302,8 +1303,39 @@ internal fun CinemaLibrary(
                             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                             color = cinemaCanvasColor(appearance.amoledBackgrounds),
                         ) {
-                            Column {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp)
+                            val sheetBackdrop = rememberLayerBackdrop()
+                            val settingsListState = rememberLazyListState()
+                            val appearanceListState = rememberLazyListState()
+                            val sheetCapture = capture && appearance.progressiveBlur
+                            val sheetListModifier = if (sheetCapture) Modifier.layerBackdrop(sheetBackdrop) else Modifier
+                            val edgeProgress = {
+                                val state = if (appearanceSettings) appearanceListState else settingsListState
+                                if (state.firstVisibleItemIndex > 0) 1f
+                                else (state.firstVisibleItemScrollOffset / (36f * sheetDensity.density)).coerceIn(0f, 1f)
+                            }
+                            Box {
+                                if (appearanceSettings) {
+                                    BackHandler { appearanceSettings = false }
+                                    AppearanceSettings(appearance, settingsStore, {
+                                        appearance = it
+                                        settingsStore.setAppearance(it)
+                                    }, onBack = { appearanceSettings = false }, listModifier = sheetListModifier,
+                                        topInset = 68.dp, listState = appearanceListState)
+                                } else LibrarySettings(
+                                    folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
+                                    { PortableBackupRuntime.saveGlassEdit(context, it) },
+                                    { appearanceSettings = true },
+                                    { settings = false; showFiles = true },
+                                    { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
+                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true },
+                                    listModifier = sheetListModifier, topInset = 68.dp, listState = settingsListState,
+                                )
+                                // Record only the scrolling settings content. The header and its
+                                // optical sample are sibling layers and cannot feed back into it.
+                                CinemaScrollEdge(sheetBackdrop, sheetCapture, edgeProgress,
+                                    cinemaCanvasColor(appearance.amoledBackgrounds),
+                                    Modifier.align(Alignment.TopCenter), fixedExtentDp = 78f)
+                                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp)
                                     .draggable(headerDrag, androidx.compose.foundation.gestures.Orientation.Vertical,
                                         onDragStopped = { velocity ->
                                             if (dragOffset > sheetHeight * .30f ||
@@ -1329,20 +1361,7 @@ internal fun CinemaLibrary(
                                         }
                                     }
                                 }
-                                if (appearanceSettings) {
-                                    BackHandler { appearanceSettings = false }
-                                    AppearanceSettings(appearance, settingsStore, {
-                                        appearance = it
-                                        settingsStore.setAppearance(it)
-                                    }) { appearanceSettings = false }
-                                } else LibrarySettings(
-                                    folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
-                                    { PortableBackupRuntime.saveGlassEdit(context, it) },
-                                    { appearanceSettings = true },
-                                    { settings = false; showFiles = true },
-                                    { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
-                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true },
-                                )
+
                             }
                         }
                     }
@@ -1499,7 +1518,23 @@ internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkRe
     CinemaArtwork(title, rememberCinemaArtwork(tree, title, resolver, wide), resolver)
 }
 
-private data class CinemaArtworkChoice(val model: Any, val role: LocalArtworkRole)
+private data class CinemaArtworkChoice(val model: Any, val role: LocalArtworkRole, val logoAllowed: Boolean = true)
+
+private data class AcceptedHeroArtwork(val request: Any, val wide: Boolean, val logoAllowed: Boolean, val uri: Uri?)
+
+/** Bounded in-memory route handoff; never retains media bytes or crosses a folder. */
+private class HeroArtworkContinuity {
+    private val accepted = LinkedHashMap<Pair<String, List<DiscoveredLocalMedia>>, AcceptedHeroArtwork>()
+    fun get(title: LocalTitle): AcceptedHeroArtwork? = accepted[title.key to title.files]
+    fun put(title: LocalTitle, value: AcceptedHeroArtwork) {
+        val key = title.key to title.files
+        accepted.remove(key)
+        accepted[key] = value
+        while (accepted.size > 8) accepted.remove(accepted.keys.first())
+    }
+}
+private val LocalHeroArtworkContinuity = staticCompositionLocalOf<HeroArtworkContinuity?> { null }
+
 
 @Composable
 private fun rememberCinemaArtwork(
@@ -1593,7 +1628,11 @@ internal fun rememberHeroArtwork(
     return remember(local, remotePoster, remoteBackdrop, hasSeparateLogo, pinnedPoster, heroRole) {
         local?.let {
             buildList {
-                addAll(orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole))
+                addAll(orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole).map { model ->
+                    // Only explicitly textless portrait assets establish safe separate
+                    // branding. A generic local/remote poster may contain lettering.
+                    HeroPortraitArtwork(model, it.any { candidate -> candidate.uri == model && candidate.textless })
+                })
                 remoteBackdrop?.takeIf { path -> path.isNotBlank() && path != remotePoster }
                     ?.let { path -> add(HeroLandscapeArtwork(path)) }
             }
@@ -1602,14 +1641,19 @@ internal fun rememberHeroArtwork(
 }
 
 private data class HeroLandscapeArtwork(val model: Any)
+private data class HeroPortraitArtwork(val model: Any, val logoAllowed: Boolean)
 
 @Composable
-internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?, onResolved: (Uri?) -> Unit) {
+internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?,
+    onBrandingResolved: (Boolean) -> Unit = {}, onResolved: (Uri?) -> Unit) {
     val choices = remember(artwork) { artwork?.map {
-        if (it is HeroLandscapeArtwork) CinemaArtworkChoice(it.model, LocalArtworkRole.BACKDROP)
-        else CinemaArtworkChoice(it, LocalArtworkRole.POSTER)
+        when (it) {
+            is HeroLandscapeArtwork -> CinemaArtworkChoice(it.model, LocalArtworkRole.BACKDROP)
+            is HeroPortraitArtwork -> CinemaArtworkChoice(it.model, LocalArtworkRole.POSTER, it.logoAllowed)
+            else -> CinemaArtworkChoice(it, LocalArtworkRole.POSTER, false)
+        }
     } }
-    CinemaArtwork(title, choices, resolver, portraitOnly = true, onResolved = onResolved)
+    CinemaArtwork(title, choices, resolver, portraitOnly = true, onResolved = onResolved, onBrandingResolved = onBrandingResolved)
 }
 
 @Composable
@@ -1619,15 +1663,24 @@ private fun CinemaArtwork(
     resolver: LocalArtworkResolver?,
     portraitOnly: Boolean = false,
     onResolved: (Uri?) -> Unit = {},
+    onBrandingResolved: (Boolean) -> Unit = {},
 ) {
+    val continuity = LocalHeroArtworkContinuity.current.takeIf { portraitOnly }
+    val prior = remember(continuity, title.key, title.files) { continuity?.get(title) }
     var index by remember(title.key, images) { mutableIntStateOf(0) }
     val useFrame = images != null && index >= images.size
     val frame by key(resolver, title.key, title.files, useFrame) {
         produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
-    var acceptedModel by remember(title.key, title.files) { mutableStateOf<Any?>(null) }
-    var acceptedWide by remember(title.key, title.files) { mutableStateOf(false) }
+    var acceptedModel by remember(title.key, title.files) { mutableStateOf<Any?>(prior?.request) }
+    var acceptedWide by remember(title.key, title.files) { mutableStateOf(prior?.wide ?: false) }
+    LaunchedEffect(prior) {
+        if (prior != null) {
+            onBrandingResolved(prior.logoAllowed)
+            onResolved(prior.uri)
+        }
+    }
     val choice = images?.getOrNull(index)
     val image = choice?.model ?: frame.takeUnless { frameFailed }
     val request = catalogueArtworkRequest(image)
@@ -1645,7 +1698,7 @@ private fun CinemaArtwork(
         }
         if (image != null) {
             val attempt = index
-            var accepted by remember(title.key, images, index, request) { mutableStateOf(useFrame) }
+            var accepted by remember(title.key, images, index, request) { mutableStateOf(useFrame || (request != null && request == acceptedModel)) }
             // A wide image in a tall hero keeps every face at its original aspect.
             // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
             val wideFallback = portraitOnly && (choice?.role == LocalArtworkRole.BACKDROP || useFrame)
@@ -1670,6 +1723,11 @@ private fun CinemaArtwork(
                             accepted = true
                             acceptedModel = request
                             acceptedWide = wideFallback
+                            val logoAllowed = choice?.logoAllowed ?: true
+                            if (portraitOnly) {
+                                if (request != null) continuity?.put(title, AcceptedHeroArtwork(request, wideFallback, logoAllowed, image as? Uri))
+                                onBrandingResolved(logoAllowed)
+                            }
                             onResolved(image as? Uri)
                         }
                     }
@@ -2034,7 +2092,7 @@ private fun TitlePage(
                     // Keep the play affordance above the image so the floating dock does not
                     // cover it on compact screens. The preview still remains tappable.
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Video preview", Modifier.weight(1f).semantics { heading() },
+                        Text("Play from local still", Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge)
                         Box(Modifier.size(32.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
                             PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Color.White, size = 15.dp)
@@ -2147,7 +2205,7 @@ private fun TitlePage(
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
         if (ownedTrailer != null || trailer != null) item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Previews", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (ownedTrailer != null) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
                         .clickable(enabled = active && !pendingTrailer, role = Role.Button, onClick = ::requestLocalTrailer)
@@ -2225,12 +2283,6 @@ private fun TitlePage(
                 DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
                 DetailFact("Rated", listing?.rating?.ifBlank { null })
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
-                DetailFact("Subtitles available", when {
-                    facts == null -> "Checking…"
-                    facts?.subtitles?.isNotEmpty() == true -> "Yes"
-                    facts?.complete == true -> "None detected"
-                    else -> "Unavailable"
-                })
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
                 if (episode != null) Text("Season ${episode.season}, Episode ${episode.episode}", color = Muted)
@@ -2257,21 +2309,12 @@ private fun TitlePage(
     if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter), maxAlpha = .20f)
     }
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().drawWithContent {
-            // Keep the pinned buttons legible when the next section scrolls under
-            // them; preserve the full-bleed hero and live material on entry.
-            val ink = if (listState.firstVisibleItemIndex > 0) 1f else {
-                val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
-                if (heroHeight == 0) 0f else
-                    ((listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .45f) / .30f).coerceIn(0f, 1f)
-            }
-            if (ink > 0f) drawRect(pageInk.copy(alpha = ink))
-            drawContent()
-        }.statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
-            PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back to library", tint = Color.White)
+            PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, "Back to library",
+                modifier = Modifier.graphicsLayer { rotationZ = 180f }, tint = Color.White)
         }
         Text(title.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -2391,7 +2434,7 @@ private fun TitlePage(
     if (showSynopsis) {
         CinemaActionSheet("About ${title.title}", { showSynopsis = false }, body = {
             Text(listing?.summary.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = Muted)
-        }) { TextButton(onClick = { showSynopsis = false }) { Text("Done") } }
+        }) { }
     }
     if (showCredits) {
         val rosterScroll = rememberLazyListState()
@@ -2409,7 +2452,11 @@ private fun TitlePage(
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = ::backFromRoster) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, "Back") }
+                        IconButton(onClick = ::backFromRoster, modifier = Modifier.size(48.dp)
+                            .background(Color.White.copy(alpha = .09f), CircleShape)) {
+                            PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, "Back",
+                                modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                        }
                         Text(person?.name ?: "Cast & Crew", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -2522,8 +2569,8 @@ private fun TitlePage(
                                 ListItem(
                                     headlineContent = { Text(credit.name) },
                                     supportingContent = { Text(credit.role.ifBlank { "Cast" }) },
-                                    leadingContent = { CreditImage(credit) },
-                                    modifier = Modifier.clickable(enabled = person == null, role = Role.Button) { person = credit },
+                                    leadingContent = { CreditImage(credit, 64.dp) },
+                                    modifier = Modifier.heightIn(min = 74.dp).clickable(enabled = person == null, role = Role.Button) { person = credit },
                                     colors = ListItemDefaults.colors(containerColor = Ink),
                                 )
                             }
@@ -2680,7 +2727,8 @@ private fun DetailHeader(
     var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
     val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
         heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
-    var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
+    var resolvedArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
+    var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(true) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().fillMaxWidth().heightIn(min = 600.dp).reserveArtworkPull(pull)) {
         CinemaHeroBackground(Modifier.matchParentSize()) {
@@ -2692,7 +2740,7 @@ private fun DetailHeader(
                 }
             }) {
                 Box(Modifier.matchParentSize().cinemaArtworkRunout(!appearance.reduceBlur)) {
-                    CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                    CinemaHeroArtwork(title, artwork, resolver, onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
                 }
                 ambientTrailer?.let {
                     OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = !appearance.reduceBlur)
@@ -2716,7 +2764,7 @@ private fun DetailHeader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
+                CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed) { logoReady = it }
                 Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
             }
             Button(
@@ -2799,6 +2847,9 @@ private fun LibrarySettings(
     selectedLibraryTree: String,
     generatedCacheTree: String?,
     onReplay: () -> Unit,
+    listModifier: Modifier = Modifier,
+    topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val protection by PreviewEvidence.state.collectAsState()
@@ -2808,14 +2859,25 @@ private fun LibrarySettings(
     var section by rememberSaveable { mutableStateOf("root") }
     BackHandler(section != "root") { section = "root" }
     LazyColumn(
-        Modifier.fillMaxSize().navigationBarsPadding(),
-        contentPadding = PaddingValues(20.dp),
+        Modifier.fillMaxSize().then(listModifier).navigationBarsPadding(),
+        state = listState,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp + topInset, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (section == "root") {
             item(key = "settings-identity") {
                 CinemaSettingsGroup("My library") {
-                    CinemaSettingsAction("Edit Profile") { section = "Profile" }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                        .clickable(role = Role.Button) { section = "Profile" }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ProfileAvatar(profile, Modifier.size(40.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(profile.initials.ifBlank { "BR" }, style = MaterialTheme.typography.titleMedium)
+                            Text("Edit Profile", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted, size = 18.dp)
+                    }
                     CinemaSettingsAction("Open Replay", onReplay)
                 }
             }

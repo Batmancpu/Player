@@ -310,7 +310,8 @@ internal fun FeaturedPager(
             // would record the control into its own source and create a RenderNode cycle.
             val heroBackdrop = rememberLayerBackdrop()
             val heroGlass = LocalLiquidGlassEnabled.current
-            var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<android.net.Uri?>(null) }
+            var resolvedArtwork by remember(tree, title.key) { mutableStateOf<android.net.Uri?>(null) }
+            var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(true) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             val preferred = selectedLocalCopies[title.key]
             val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
@@ -339,7 +340,7 @@ internal fun FeaturedPager(
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
                         .cinemaArtworkRunout(allowRunout)) {
-                        CinemaHeroArtwork(title, artwork, resolver) { resolvedArtwork = it }
+                        CinemaHeroArtwork(title, artwork, resolver, onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
                     }
                     if (ambient) heroTrailer?.let {
                         OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
@@ -350,7 +351,7 @@ internal fun FeaturedPager(
                         .padding(horizontal = 22.dp, vertical = 35.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    CinemaTitleMark(title.title, logoCandidates) { logoReady = it }
+                    CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed) { logoReady = it }
                     Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
@@ -403,21 +404,22 @@ internal fun FeaturedPager(
 }
 
 @Composable
-internal fun CinemaTitleMark(title: String, candidates: List<Any>, onLoaded: (Boolean) -> Unit) {
+internal fun CinemaTitleMark(title: String, candidates: List<Any>, showLogo: Boolean = true, onLoaded: (Boolean) -> Unit) {
     var index by remember(title, candidates) { mutableIntStateOf(0) }
     val logo = candidates.getOrNull(index)
     val logoRequest = catalogueArtworkRequest(logo)
     var loaded by remember(title, logoRequest) { mutableStateOf(false) }
     LaunchedEffect(title, candidates, loaded) { onLoaded(loaded) }
     val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
-    Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
-        if (!loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
+    Box(Modifier.fillMaxWidth().heightIn(min = markHeight)
+        .then(if (!showLogo) Modifier.semantics { contentDescription = title } else Modifier), contentAlignment = Alignment.Center) {
+        if (showLogo && !loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (logo != null) {
             val attempt = index
             AsyncImage(
-                logoRequest, if (loaded) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
-                alpha = if (loaded) 1f else 0f,
+                logoRequest, if (loaded && showLogo) title else null, Modifier.matchParentSize().padding(horizontal = 24.dp, vertical = 4.dp),
+                alpha = if (loaded && showLogo) 1f else 0f,
                 contentScale = ContentScale.Fit,
                 onSuccess = { state ->
                     if (attempt == index) {

@@ -19,7 +19,8 @@ class Batch7CatalogueContractTest(unittest.TestCase):
         self.assertIn("catalogueArtworkRequest(logo)", p)
         self.assertIn("catalogueTitleMarkHeight(LocalDensity.current.fontScale)", p)
         self.assertIn("onError = { if (attempt == index) index++ }", p)
-        self.assertIn("if (!loaded) Text(title", p)
+        self.assertIn("if (showLogo && !loaded) Text(title", p)
+        self.assertIn("if (!showLogo) Modifier.semantics { contentDescription = title }", p)
         self.assertIn("isTitleLogoArtwork(decoded.width, decoded.height)", p)
 
     def test_grid_and_filter_empty_use_actual_results(self):

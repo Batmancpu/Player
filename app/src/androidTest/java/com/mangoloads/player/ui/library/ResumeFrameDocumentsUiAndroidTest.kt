@@ -2056,7 +2056,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
                 ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
-            val preview = root?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
+            val preview = root?.let { find(it) { node -> node.text?.toString() == "Play from local still" } }
             val dock = root?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
             if (preview != null && dock != null) {
                 val previewBounds = Rect().also(preview::getBoundsInScreen)
@@ -2070,7 +2070,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                     continue
                 }
                 val stable = awaitStableTouchNode("visible local preview heading") {
-                    automation.rootInActiveWindow?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
+                    automation.rootInActiveWindow?.let { find(it) { node -> node.text?.toString() == "Play from local still" } }
                 }
                 val stableBounds = Rect().also(stable::getBoundsInScreen)
                 assertTrue("Preview heading is above the dock", stableBounds.bottom <= dockBounds.top - 8)
@@ -2086,7 +2086,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) {
                     val active = automation.rootInActiveWindow
                         ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
-                    val heading = active?.let { find(it) { node -> node.text?.toString() == "Video preview" } }
+                    val heading = active?.let { find(it) { node -> node.text?.toString() == "Play from local still" } }
                     val dockNow = active?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
                     if (heading != null && dockNow != null && SystemClock.uptimeMillis() - lastTap > 2_000L) {
                         val targetBounds = Rect().also(heading::getBoundsInScreen)
