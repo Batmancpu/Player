@@ -536,6 +536,8 @@ jobs:
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#selectedHomeActivationExpandsThenReturnsThenRefreshesExactlyOnce" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#continuousDockRendererRetainsCommittedIdentityAndReverses" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie" ||
+                "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassDockTracksContactThroughVerticalPullWithoutChangingDestination" ||
+                "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource" ]]; then
             command -v ffprobe >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
             # Collect while the emulator process still belongs to this running step.

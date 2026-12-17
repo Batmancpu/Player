@@ -48,9 +48,9 @@ internal fun ProfileMenuHost(
         afterClose = null
         expanded = false
     }
-    fun choose(action: () -> Unit) {
+    fun choose(action: () -> Unit, handoff: Boolean = false) {
         if (expanded) {
-            afterClose = action
+            if (handoff) action() else afterClose = action
             expanded = false
         }
     }
@@ -123,11 +123,11 @@ internal fun ProfileMenuHost(
                     }
                 }
                 ProfileMenuRow("Edit Profile", { PlayerGlyphIcon(PlayerGlyph.PROFILE_EDIT, null, size = 21.dp) }, p >= .65f) {
-                    choose { editing = true }
+                    choose(action = { editing = true })
                 }
                 HorizontalDivider(Modifier.padding(start = 60.dp, end = 16.dp), color = Color.White.copy(alpha = .12f))
                 ProfileMenuRow("Account Settings", { PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp) }, p >= .65f) {
-                    choose(request.openSettings)
+                    choose(request.openSettings, handoff = true)
                 }
                 request.copyDiagnostics?.let { action ->
                     ProfileMenuRow("Copy Diagnostic Report", { PlayerGlyphIcon(PlayerGlyph.PROFILE_COPY, null, size = 21.dp) }, p >= .65f) { choose(action) }

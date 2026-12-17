@@ -3509,11 +3509,11 @@ class PreviewUiAndroidTest {
             // Home is lazy: the Continue Watching shelf can keep the Movies row offscreen.
             // The filtered Movies screen below owns the card visibility assertion.
             assertTrue("Home is selected initially", hasSelectedSemanticsOnLabelOrParent("Home"))
-            val tabs = listOf("Home", "Movies", "Shows", "Search").map { label ->
-                Rect().also { awaitNode { it.contentDescription?.toString() == label }.getBoundsInScreen(it) }
+            val tabs = (0..3).map { index ->
+                Rect().also { awaitNode { it.viewIdResourceName == dockTabId(index) }.getBoundsInScreen(it) }
             }
             assertTrue("Legacy Glass dock stays inside the visible safe app bounds", isInsideVisibleAppBounds(
-                awaitNode { it.contentDescription?.toString() == "Home" },
+                awaitNode { it.viewIdResourceName == dockTabId(0) },
             ))
             assertTrue("Legacy dock tabs have visible bounds", tabs.all { it.width() > 0 && it.height() > 0 })
             assertTrue("Legacy dock tabs do not overlap", tabs.zipWithNext().all { (left, right) -> left.right <= right.left })
@@ -3538,7 +3538,7 @@ class PreviewUiAndroidTest {
             screenshot("continue-watching")
             clickLastClickableLabel(continueCardDescription)
             assertEquals("Continue Watching opens the indexed episode", "episode-A", playedDocument.get())
-            fun dockHeight(): Int? = find { it.contentDescription?.toString() == "Home" }
+            fun dockHeight(): Int? = find { it.viewIdResourceName == dockTabId(0) }
                 ?.let { Rect().also(it::getBoundsInScreen).height() }
             for (attempt in 0 until 4) {
                 if (awaitCondition(500) { dockHeight()?.let { it < expandedDockHeight } == true }) break

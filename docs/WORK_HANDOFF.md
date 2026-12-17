@@ -1691,3 +1691,7 @@ CI 1222 and device runs 1224/1225 failed during Kotlin compilation at Cinema.kt:
 
 ### 2026-12-17 — Device compilation and refresh regression
 Ordinary CI 1226 passed. Device CI 1228/1229 failed compiling existing trailing fetch lambdas after the new Boolean parameter was placed last. Move the optional refresh flag before the fetch callback and add an Android regression for locked identity, retained credits and a concurrent manual selection. No device test has run for this change yet. Recheck exact-head optimized and device runs before publication.
+
+### 2026-12-17 — Rendered caption and profile handoff correction
+
+Ordinary 1230 and focused navigation 1233 passed. Inspected the decoded navigation recording and intermediate menu frames. The profile waited for its closing spring before opening Settings. Start the sheet during the fold. Failure screenshots from full-device 1232 exposed an empty hero caption when separate branding was disallowed. Restore visible title text in that case. Update the legacy dock test to use the production accessibility IDs while retaining its bounds and collapse assertions. Full-device 1232 also reported two portrait journey failures and one legacy dock failure. Recheck them on the corrected source. Focused Home and Details motion and dock illumination checks are queued with the full device and optimized gates. No release published.
