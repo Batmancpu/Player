@@ -1135,9 +1135,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                         val sharp = listOf(image.width / 4, image.width * 3 / 4).all { x ->
                             sourceColor(x, sharpY, 140, 100)
                         }
-                        if (!checkRunout) sharp else {
-                            // The source is an aspect-fit full-width 16:9 clip. Sample well
-                            // below it, but above the foreground title and action.
+                        val matched = if (!checkRunout) sharp else {
+                            // Verify actual moving color below the former fit-only join,
+                            // not a player-state tag. The new crop is aspect-correct.
                             val belowSourceY = image.width * 9 / 16 + image.height / 15
                             val below = belowSourceY in (sharpY + 1) until image.height &&
                                 listOf(image.width / 4, image.width * 3 / 4).all { x ->
@@ -1145,6 +1145,14 @@ class ResumeFrameDocumentsUiAndroidTest {
                                 }
                             sharp && below
                         }
+                        if (matched) {
+                            val phase = if (redFrame) "red" else "blue"
+                            androidx.test.platform.io.PlatformTestStorageRegistry.getInstance()
+                                .openOutputFile("$capture-owned-hero-validated-$phase.png").use {
+                                    check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                                }
+                        }
+                        matched
                     } finally { image.recycle() }
                 } ?: false
                 if (found) return

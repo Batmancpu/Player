@@ -1,5 +1,6 @@
 package com.mangoloads.player.ui.player
 
+import android.graphics.Matrix
 import android.net.Uri
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.testTag
@@ -48,6 +57,30 @@ internal fun trailerHeroWindow(durationMs: Long, seekable: Boolean): TrailerHero
     if (!seekable || durationMs !in 2_500L..300_000L) return null
     val edge = durationMs / 10L
     return TrailerHeroWindow(edge, durationMs - edge)
+}
+
+/**
+ * Wide footage gets a bounded, edge-to-edge moving region and a soft transition
+ * into the retained artwork rather than a reflected strip or extreme portrait crop.
+ * Portrait footage can cover the complete hero. All dimensions are in the same units.
+ */
+internal data class HeroVideoFraming(val height: Float, val feather: Boolean)
+
+internal fun heroVideoFraming(width: Float, height: Float, ratio: Float, allowBlend: Boolean): HeroVideoFraming {
+    if (!width.isFinite() || !height.isFinite() || !ratio.isFinite() ||
+        width <= 0f || height <= 0f || ratio <= 0f) return HeroVideoFraming(height, false)
+    val fittedHeight = width / ratio
+    if (!allowBlend || height <= fittedHeight * 1.75f) return HeroVideoFraming(height, false)
+    return HeroVideoFraming(minOf(height, fittedHeight * 1.75f), true)
+}
+
+/** TextureView's default stretch is corrected by a uniform source-space cover. */
+private fun TextureView.applyHeroCover(ratio: Float) {
+    if (width <= 0 || height <= 0 || !ratio.isFinite() || ratio <= 0f) return
+    val viewRatio = width.toFloat() / height
+    val scaleX = maxOf(1f, ratio / viewRatio)
+    val scaleY = maxOf(1f, viewRatio / ratio)
+    setTransform(Matrix().apply { setScale(scaleX, scaleY, width / 2f, height / 2f) })
 }
 
 internal fun trailerHeroViewportReady(size: Int, offset: Int, viewportStart: Int, viewportEnd: Int): Boolean {
@@ -95,7 +128,11 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
     var size by remember(player) { mutableStateOf(VideoSize.UNKNOWN) }
     var failed by remember(player) { mutableStateOf(false) }
     var playingMiddle by remember(player) { mutableStateOf(false) }
-    val revealAlpha by animateFloatAsState(if (playingMiddle && !failed) 1f else 0f, tween(240), label = "Owned trailer reveal")
+    val revealAlpha by animateFloatAsState(
+        if (playingMiddle && !failed) 1f else 0f,
+        tween(if (playingMiddle && !failed) 240 else 180),
+        label = "Owned trailer reveal",
+    )
     DisposableEffect(player, uri) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() { rendered = true }
@@ -109,6 +146,7 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         player.setMediaSource(ownedTrailerMediaSource(context, uri))
         player.prepare()
         onDispose {
+            player.volume = 0f
             player.removeListener(listener)
             player.release()
         }
@@ -117,6 +155,9 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
         var window: TrailerHeroWindow? = null
         var lastProgressAt = android.os.SystemClock.uptimeMillis()
         var previousPosition = Long.MIN_VALUE
+        var advancingSamples = 0
+        var recoveries = 0
+        var revealed = false
         while (isActive && !failed) {
             // Deliberately do not compose HDR through the decorative SDR texture.
             if (ColorInfo.isTransferHdr(player.videoFormat?.colorInfo) || size.width.toLong() * size.height > 1280L * 720) break
@@ -129,23 +170,36 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
             val now = android.os.SystemClock.uptimeMillis()
             if (window != null) {
                 val position = player.currentPosition
-                if (rendered && player.isPlaying && position != previousPosition &&
+                val moving = rendered && size.width > 0 && size.height > 0 &&
+                    player.isPlaying && previousPosition != Long.MIN_VALUE &&
+                    position > previousPosition && position - previousPosition < 800L &&
                     position in (window.beginMs + 70L) until window.endMs
-                ) {
+                advancingSamples = if (moving) advancingSamples + 1 else 0
+                if (moving) lastProgressAt = now
+                if (advancingSamples >= 2) {
+                    if (!playingMiddle && revealed) recoveries++
+                    if (recoveries > 1) break
                     playingMiddle = true
-                    lastProgressAt = now
+                    revealed = true
                 }
                 previousPosition = position
-                if (position >= window.endMs || player.playbackState == Player.STATE_ENDED) {
-                    player.seekTo(window.beginMs)
-                    player.play()
-                }
+                if (position >= window.endMs - 240L || player.playbackState == Player.STATE_ENDED) break
             }
             if (now - lastProgressAt > 4_000L) break
-            if (now - lastProgressAt > 1_200L) playingMiddle = false
+            if (playingMiddle && now - lastProgressAt > 400L) {
+                playingMiddle = false
+                muted = true
+                player.volume = 0f
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            }
             delay(100)
         }
+        player.volume = 0f
+        playingMiddle = false
         player.pause()
+        // Keep the last frame while the short poster reveal reverses, then stop.
+        delay(180L)
         player.stop()
         failed = true
     }
@@ -158,13 +212,26 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
     val measuredRatio = if (size.height > 0) (size.width * size.pixelWidthHeightRatio) / size.height else 0f
     val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
     Box(modifier.then(visibleTag)) {
-        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = revealAlpha }
-            .ownedTrailerRunout(allowLiveRunout && rendered && !failed, ratio)) {
-            val width = minOf(maxWidth, maxHeight * ratio)
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().graphicsLayer { alpha = revealAlpha }) {
+            val framing = heroVideoFraming(maxWidth.value, maxHeight.value, ratio, allowLiveRunout)
+            val blend = if (framing.feather) Modifier.graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(0f to Color.Black, .82f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn)
+            } else Modifier
             key(player) {
                 AndroidView(
-                    modifier = Modifier.align(Alignment.TopCenter).size(width, width / ratio),
-                    factory = { TextureView(it).apply { isOpaque = false; player.setVideoTextureView(this) } },
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(framing.height.dp).then(blend),
+                    factory = { TextureView(it).apply {
+                        isOpaque = false
+                        player.setVideoTextureView(this)
+                        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                            (tag as? Float)?.let { applyHeroCover(it) }
+                        }
+                    } },
+                    update = { it.tag = ratio; it.applyHeroCover(ratio) },
                 )
             }
         }
@@ -176,7 +243,7 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
                 player.volume = if (muted) 0f else 1f
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted).build()
-            }, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
+            }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 68.dp), sampleBackdrop = false)
         }
     }
 }

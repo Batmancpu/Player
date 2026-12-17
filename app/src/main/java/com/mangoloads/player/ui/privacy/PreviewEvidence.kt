@@ -16,9 +16,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 internal enum class PreviewIncident {
     NONE, UNKNOWN, CRASH, NATIVE_CRASH, ANR, LOW_MEMORY, SIGNALED, USER_STOP, UPDATE, RENDERER_GONE, RENDERER_RECLAIMED, PROVIDER_REJECTED, TIMEOUT
+}
+
+internal data class PreviewExitRecord(
+    val mainProcess: Boolean,
+    val pid: Int,
+    val timestampMs: Long,
+    val incident: PreviewIncident,
+)
+
+/** A unique process exit inside the actual recorded wall-clock window only. */
+internal fun classifyPreviewExit(records: List<PreviewExitRecord>, pid: Int, since: Long, now: Long): PreviewIncident {
+    if (since <= 0L || now < since || pid < 0) return PreviewIncident.UNKNOWN
+    val matches = records.filter {
+        it.mainProcess && it.timestampMs in since..now && (pid == 0 || it.pid == pid)
+    }
+    return matches.singleOrNull()?.incident ?: PreviewIncident.UNKNOWN
 }
 
 internal enum class PreviewPhase {
@@ -51,6 +68,9 @@ internal object PreviewEvidence {
     private var events = JSONArray()
     @Volatile private var trail: List<Pair<String, Long>> = emptyList()
     @Volatile private var previousVersion: Int? = null
+    @Volatile private var previousTrail: List<Pair<String, Long>> = emptyList()
+    private var incidentEvents = JSONArray()
+    private var incidentAt = 0L
     private var runStart = System.currentTimeMillis()
     private var runPid = 0
     private var runVersion = BuildConfig.VERSION_CODE
@@ -78,31 +98,60 @@ internal object PreviewEvidence {
                         if (count > 65_536) null else JSONObject(String(buffer, 0, count, Charsets.UTF_8))
                     }
                 } catch (_: Exception) { null }
-                if (old != null && old.optInt("schema") == 1) {
-                    previousVersion = old.optInt("version").takeIf { it > 0 && it != BuildConfig.VERSION_CODE }
+                if (old != null && old.optInt("schema") in 1..2) {
+                    val schema = old.optInt("schema")
                     incident = runCatching { PreviewIncident.valueOf(old.optString("incident")) }.getOrDefault(PreviewIncident.UNKNOWN)
                     suspended = old.optBoolean("suspended")
-                    events = old.optJSONArray("events") ?: JSONArray()
-                    val age = System.currentTimeMillis() - old.optLong("start")
-                    val sameWindow = age in 0..604_800_000L
-                    if (!sameWindow) events = JSONArray()
-                    if (old.optBoolean("armed") && sameWindow) {
-                        incident = exitReason(application, old.optInt("pid"), old.optLong("start"))
-                        suspended = suspended || incident !in setOf(PreviewIncident.USER_STOP, PreviewIncident.UPDATE)
-                        event("INTERRUPTED", 0)
+                    val now = System.currentTimeMillis()
+                    if (schema == 2) {
+                        incidentAt = old.optLong("incidentAt", 0)
+                        if (now - incidentAt in 0..604_800_000L) {
+                            previousVersion = old.optInt("incidentVersion").takeIf { it > 0 }
+                            incidentEvents = safeEvents(old.optJSONArray("incidentEvents") ?: JSONArray())
+                        } else {
+                            incident = PreviewIncident.NONE
+                            incidentAt = 0L
+                        }
+                    } else if (incident != PreviewIncident.NONE) {
+                        // Keep legacy incident classification, but do not invent its build.
+                        incidentAt = now
                     }
+                    val age = now - old.optLong("start")
+                    val sameWindow = age in 0..604_800_000L
+                    if (sameWindow && old.optInt("pid") > 0) {
+                        val observed = exitReason(application, old.optInt("pid"), old.optLong("start"))
+                        val interrupted = old.optBoolean("armed")
+                        if (interrupted || observed in setOf(PreviewIncident.CRASH, PreviewIncident.NATIVE_CRASH,
+                                PreviewIncident.ANR, PreviewIncident.LOW_MEMORY, PreviewIncident.SIGNALED)) {
+                            incident = observed
+                            // A general app exit is not proof that a preview was involved.
+                            if (interrupted) {
+                                suspended = suspended || observed !in setOf(PreviewIncident.USER_STOP, PreviewIncident.UPDATE)
+                                incidentEvents = latestAttempt(old.optJSONArray("events") ?: JSONArray())
+                                incidentEvents.put(JSONObject().put("kind", "INTERRUPTED").put("ms", -1))
+                            } else incidentEvents = JSONArray()
+                            // Same-version exits are valid and must survive another clean restart.
+                            previousVersion = old.optInt("version").takeIf { it > 0 }
+                            incidentAt = now
+                        }
+                    }
+                    // Legacy unarmed incidents do not attest which version crashed.
+                    events = JSONArray()
                 } else if (Build.VERSION.SDK_INT >= 30) {
                     // An unattributed recent abnormal exit on upgrade gets one cautious session.
                     val recent = exitReason(application, 0, runStart - 600_000L)
                     if (recent in setOf(PreviewIncident.CRASH, PreviewIncident.NATIVE_CRASH, PreviewIncident.ANR)) {
                         incident = PreviewIncident.UNKNOWN
+                        incidentAt = System.currentTimeMillis()
                         suspended = true
                     }
                 }
             } catch (_: Exception) {
                 incident = PreviewIncident.UNKNOWN
+                incidentAt = System.currentTimeMillis()
                 suspended = true
             }
+            previousTrail = sanitizedTrail(incidentEvents)
             refreshTrail()
             initialized = true
             publish()
@@ -115,19 +164,20 @@ internal object PreviewEvidence {
         return try {
             val records = context.getSystemService(ActivityManager::class.java)
                 .getHistoricalProcessExitReasons(context.packageName, 0, 8)
-                .filter { it.processName == context.packageName && it.timestamp >= since &&
-                    it.timestamp <= System.currentTimeMillis() && (pid == 0 || it.pid == pid) }
-            if (records.size != 1) return PreviewIncident.UNKNOWN
-            when (records.single().reason) {
-                ApplicationExitInfo.REASON_CRASH -> PreviewIncident.CRASH
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> PreviewIncident.NATIVE_CRASH
-                ApplicationExitInfo.REASON_ANR -> PreviewIncident.ANR
-                ApplicationExitInfo.REASON_LOW_MEMORY -> PreviewIncident.LOW_MEMORY
-                ApplicationExitInfo.REASON_SIGNALED -> PreviewIncident.SIGNALED
-                ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> PreviewIncident.USER_STOP
-                ApplicationExitInfo.REASON_PACKAGE_UPDATED -> PreviewIncident.UPDATE
-                else -> PreviewIncident.UNKNOWN
-            }
+                .map {
+                    val kind = when (it.reason) {
+                        ApplicationExitInfo.REASON_CRASH -> PreviewIncident.CRASH
+                        ApplicationExitInfo.REASON_CRASH_NATIVE -> PreviewIncident.NATIVE_CRASH
+                        ApplicationExitInfo.REASON_ANR -> PreviewIncident.ANR
+                        ApplicationExitInfo.REASON_LOW_MEMORY -> PreviewIncident.LOW_MEMORY
+                        ApplicationExitInfo.REASON_SIGNALED -> PreviewIncident.SIGNALED
+                        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> PreviewIncident.USER_STOP
+                        ApplicationExitInfo.REASON_PACKAGE_UPDATED -> PreviewIncident.UPDATE
+                        else -> PreviewIncident.UNKNOWN
+                    }
+                    PreviewExitRecord(it.processName == context.packageName, it.pid, it.timestamp, kind)
+                }
+            classifyPreviewExit(records, pid, since, System.currentTimeMillis())
         } catch (_: Exception) { PreviewIncident.UNKNOWN }
     }
 
@@ -139,13 +189,33 @@ internal object PreviewEvidence {
         refreshTrail()
     }
 
-    private fun refreshTrail() {
+    private fun latestAttempt(all: JSONArray): JSONArray {
+        val first = (all.length() - 1 downTo 0).firstOrNull {
+            all.optJSONObject(it)?.optString("kind") == "ARMED"
+        } ?: all.length()
+        return safeEvents(JSONArray().apply {
+            for (index in first until all.length()) all.optJSONObject(index)?.let { put(it) }
+        })
+    }
+
+    private fun sanitizedTrail(source: JSONArray): List<Pair<String, Long>> {
         val allowed = PreviewIncident.entries.map { it.name }.toSet() + PreviewPhase.entries.map { it.name } + setOf("ARMED", "INTERRUPTED", "RELEASED")
-        trail = (0 until events.length()).mapNotNull { index ->
-            val item = events.optJSONObject(index) ?: return@mapNotNull null
+        return (0 until source.length()).mapNotNull { index ->
+            val item = source.optJSONObject(index) ?: return@mapNotNull null
             val kind = item.optString("kind")
-            if (kind !in allowed) null else kind to item.optLong("ms", 0).coerceIn(0, 600_000)
+            if (kind !in allowed) null else kind to
+                if (kind == "INTERRUPTED") -1L else item.optLong("ms", 0).coerceIn(0, 600_000)
         }.takeLast(20)
+    }
+
+    private fun safeEvents(source: JSONArray): JSONArray = JSONArray().apply {
+        for ((kind, elapsed) in sanitizedTrail(source)) {
+            put(JSONObject().put("kind", kind).put("ms", elapsed))
+        }
+    }
+
+    private fun refreshTrail() {
+        trail = sanitizedTrail(events)
     }
 
     private fun publish(retry: Boolean = false) {
@@ -156,9 +226,11 @@ internal object PreviewEvidence {
         if (!::file.isInitialized) return false
         var stream: java.io.FileOutputStream? = null
         return try {
-            val data = JSONObject().put("schema", 1).put("start", runStart).put("pid", runPid)
+            val data = JSONObject().put("schema", 2).put("start", runStart).put("pid", runPid)
                 .put("version", runVersion).put("armed", armed).put("suspended", suspended)
-                .put("incident", incident.name).put("events", events).toString().toByteArray(Charsets.UTF_8)
+                .put("incident", incident.name).put("events", events)
+                .put("incidentVersion", previousVersion ?: 0).put("incidentAt", incidentAt)
+                .put("incidentEvents", incidentEvents).toString().toByteArray(Charsets.UTF_8)
             if (data.size > 65_536) return false
             stream = file.startWrite()
             stream.write(data)
@@ -173,12 +245,15 @@ internal object PreviewEvidence {
     /** A lease must be durable before constructing a WebView. Timeout fails closed. */
     suspend fun arm(): Long? {
         val result = CompletableDeferred<Long?>()
+        val requestedLease = AtomicLong(0L)
         writer.execute {
             if (!initialized || suspended && !state.value.retry || activeLease != 0L || result.isCancelled) {
                 result.complete(null)
             } else {
                 val lease = ++nextLease
                 activeLease = lease
+                requestedLease.set(lease)
+                events = JSONArray()
                 startedAt = SystemClock.elapsedRealtime()
                 healthy = false
                 lastPhase = null
@@ -196,9 +271,28 @@ internal object PreviewEvidence {
                 }
             }
         }
-        val lease = withTimeoutOrNull(250L) { result.await() }
-        if (lease == null) result.cancel()
-        return lease
+        var claimed = false
+        try {
+            val lease = withTimeoutOrNull(250L) { result.await() }
+            claimed = lease != null
+            return lease
+        } finally {
+            if (!claimed) {
+                result.cancel()
+                // The deferred may already have completed when prompt cancellation
+                // wins the handoff. Serialize rollback against that exact lease.
+                writer.execute {
+                    val lease = requestedLease.get()
+                    if (lease != 0L && activeLease == lease) {
+                        armed = false
+                        activeLease = 0L
+                        event("RELEASED", SystemClock.elapsedRealtime() - startedAt)
+                        save()
+                        publish()
+                    }
+                }
+            }
+        }
     }
 
     /** Record phase changes only. Callers cannot supply provider text or identifiers. */
@@ -231,9 +325,14 @@ internal object PreviewEvidence {
                 suspended = suspended || failure == PreviewIncident.RENDERER_GONE
             } else if (healthy) {
                 suspended = false
-                incident = PreviewIncident.NONE
             }
             event(if (failure == null) "RELEASED" else failure.name, elapsed)
+            if (failure != null) {
+                previousVersion = runVersion
+                incidentAt = System.currentTimeMillis()
+                incidentEvents = latestAttempt(events)
+                previousTrail = sanitizedTrail(incidentEvents)
+            }
             armed = false
             activeLease = 0
             save()
@@ -258,6 +357,10 @@ internal object PreviewEvidence {
     fun clearHistory() {
         writer.execute {
             events = JSONArray()
+            incidentEvents = JSONArray()
+            previousTrail = emptyList()
+            previousVersion = null
+            incidentAt = 0L
             refreshTrail()
             if (!suspended) incident = PreviewIncident.NONE
             save()
@@ -270,8 +373,9 @@ internal object PreviewEvidence {
         return "Preview protection: ${if (!s.ready) "checking" else if (s.suspended) "poster only" else "available"}\n" +
             "Previous incident: ${s.incident.name}\n" +
             "Previous build: ${previousVersion ?: "unknown"}\n" +
-            "Recent preview transitions: ${trail.joinToString(" → ") { "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
+            "Previous incident transitions: ${previousTrail.joinToString(" → ") { if (it.second < 0L) "unknown elapsed:${it.first}" else "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
+            "Current attempt transitions: ${trail.joinToString(" → ") { "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
             "Cause: ${if (s.incident == PreviewIncident.NONE) "no incident observed" else "see incident classification; timing does not establish cause"}\n" +
-            "Next check: copy this report after a problem; use Trailers settings to try once.\n"
+            "Next check: copy this report after a problem; automatic embedded online playback is disabled.\n"
     }
 }

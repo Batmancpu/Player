@@ -1,0 +1,29 @@
+name: One-time Round 2 K1 visual verification
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/round2-k1-check-once.yml]
+permissions: {}
+jobs:
+  dispatch:
+    if: >-
+      ${{ github.repository == 'Batmancpu/Player' &&
+      github.event.before == '30a0ebff3a66e01a29f1b3beeb05571e4f156465' &&
+      github.event.head_commit.message == 'fix(round2): improve owned preview geometry and incident evidence' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch two non-publishing focused visual checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
+          test "$(gh api "$query" --jq .total_count)" = 0
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource'

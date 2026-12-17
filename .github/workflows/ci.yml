@@ -532,14 +532,25 @@ jobs:
           PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
           HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop
         run: |
-          if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ]]; then
+          if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ||
+                "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie" ||
+                "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource" ]]; then
+            command -v ffprobe >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
             # Collect while the emulator process still belongs to this running step.
             # The runner can reap background processes between steps.
             collect_visual_evidence() {
+              local initial_status=$?
+              trap - EXIT
               timeout 15 adb shell pkill -INT screenrecord || true
               sleep 2
               timeout 30 adb pull /sdcard/Download/player-parity-synthetic.mp4 "$RUNNER_TEMP/player-parity-synthetic.mp4" || true
               timeout 45 adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+              if [[ "$initial_status" != 0 ]]; then exit "$initial_status"; fi
+              test -s "$RUNNER_TEMP/player-parity-synthetic.mp4" || exit 1
+              ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,duration \
+                -of json "$RUNNER_TEMP/player-parity-synthetic.mp4" > "$RUNNER_TEMP/player-visual-video.json" || exit 1
+              python3 -c 'import json,sys; v=json.load(open(sys.argv[1]))["streams"][0]; assert int(v["width"])>0 and int(v["height"])>0 and int(v["nb_frames"])>30 and float(v["duration"])>2' "$RUNNER_TEMP/player-visual-video.json" || exit 1
+              ffmpeg -v error -xerror -i "$RUNNER_TEMP/player-parity-synthetic.mp4" -f null - || exit 1
             }
             trap collect_visual_evidence EXIT
             adb shell screenrecord --time-limit 180 /sdcard/Download/player-parity-synthetic.mp4 > "$RUNNER_TEMP/player-screenrecord.log" 2>&1 &
@@ -676,6 +687,7 @@ jobs:
             ${{ runner.temp }}/player-screens/
             ${{ runner.temp }}/player-parity-synthetic.mp4
             ${{ runner.temp }}/player-screenrecord.log
+            ${{ runner.temp }}/player-visual-video.json
           if-no-files-found: warn
           retention-days: 14
 

@@ -7,11 +7,11 @@ K1 first slice: removed automatic embedded online playback and ambient discovery
 | Case | Implementation / host | Android / rendered / physical |
 |---|---|---|
 | R01 | Pending authoritative restore | Pending / pending / pending |
-| R02 | Containment source and host contract passed; no ambient host calls | Pending runtime counts / pending / pending |
-| R03 | Pending local motion correction | Pending / pending / pending |
+| R02 | Containment source and host contract passed; ordinary #1212 passed; no ambient host calls | Pending runtime counts / pending / pending |
+| R03 | Aspect-correct bounded video crop, poster feather, advancing samples; new geometry JVM pending | Pending / pending / pending |
 | R04 | Pending exclusive ownership and interruption | Pending / pending / pending |
-| R05 | Pending incident attribution | Pending / pending / pending |
-| R06 | Pending persistence and cancellation | Pending / pending / pending |
+| R05 | Schema 2 and unique exit classifier implemented; fixtures pending | Pending / pending / pending |
+| R06 | Exact lease rollback and sanitized incident trail implemented; persistence fault tests pending | Pending / pending / pending |
 | R07 | Pending header retreat | Pending / pending / pending |
 | R08 | Existing automatic rule retained; new cases pending | Pending / pending / pending |
 | R09 | Pending selected Home expansion sequence | Pending / pending / pending |
@@ -34,3 +34,7 @@ K1 first slice: removed automatic embedded online playback and ambient discovery
 | R26 | Pending offline Search and player integration | Pending / pending / pending |
 
 No row is marked accepted until exact-SHA Android assertions and actual visual review where applicable. Physical OPPO verification is distinct. No release until K7.
+
+## K1 checkpoint
+
+K1 local preview/diagnostic checkpoint: exact containment SHA 30a0ebf ordinary CI #1212 (49970207239) succeeded. Replace abandoned reflected video extension with aspect-correct TextureView cover and bounded wide-source feather into retained artwork; stop at approved clip end, require consecutive advancing samples, silence on stall and move sound action to upper trailing safe band without recursively sampling the page. Incident schema 2 retains attributed versions including same-build, separates current/incident transitions and records interruption elapsed unknown; exact lease rollback on cancellation. Added JVM framing and historical-exit tests and save exact validated red/blue frames. Host 161/161; Android/JVM new checks and actual visual evidence pending. One-time dispatch requests nonpublishing focused Home and Details visual tests. Native cause remains unknown. No production release.

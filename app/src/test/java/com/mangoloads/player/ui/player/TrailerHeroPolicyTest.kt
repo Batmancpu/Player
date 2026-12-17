@@ -14,6 +14,19 @@ class TrailerHeroPolicyTest {
         assertNull(trailerHeroWindow(300_001, seekable = true))
     }
 
+    @Test fun wideFootageUsesBoundedMovingRegionInsteadOfReflectedLowerBand() {
+        val wide = heroVideoFraming(360f, 667f, 16f / 9f, true)
+        assertEquals(354.375f, wide.height, .01f)
+        assertTrue(wide.feather)
+        val portrait = heroVideoFraming(360f, 667f, 9f / 16f, true)
+        assertEquals(667f, portrait.height, .01f)
+        assertFalse(portrait.feather)
+        val landscape = heroVideoFraming(667f, 360f, 16f / 9f, true)
+        assertEquals(360f, landscape.height, .01f)
+        assertFalse(landscape.feather)
+        assertEquals(HeroVideoFraming(667f, false), heroVideoFraming(360f, 667f, 16f / 9f, false))
+    }
+
     @Test fun visibilityUsesActualIntersectionAndHandlesShortLandscapeViewport() {
         assertTrue(trailerHeroViewportReady(600, 0, 0, 320))
         assertTrue(trailerHeroViewportReady(400, -100, 0, 500))
