@@ -59,3 +59,21 @@ Ordinary CI 1226 passed. Device CI 1228/1229 failed compiling existing trailing 
 ### 2026-12-17 — Rendered caption and profile handoff correction
 
 Ordinary 1230 and focused navigation 1233 passed. Inspected the decoded navigation recording and intermediate menu frames. The profile waited for its closing spring before opening Settings. Start the sheet during the fold. Failure screenshots from full-device 1232 exposed an empty hero caption when separate branding was disallowed. Restore visible title text in that case. Update the legacy dock test to use the production accessibility IDs while retaining its bounds and collapse assertions. Full-device 1232 also reported two portrait journey failures and one legacy dock failure. Recheck them on the corrected source. Focused Home and Details motion and dock illumination checks are queued with the full device and optimized gates. No release published.
+## 2026-12-17 · Android 15 compositor review
+
+Reviewed synthetic debug captures from 1316f654b34933ef5b2195b85b48e827fa9154e0. Times are container presentation times including emulator setup. Each movie was decoded and sampled with FFmpeg, alongside the PNGs. No handset claims.
+
+| Case | Test and artifact | Expected and observed | Remaining |
+|---|---|---|---|
+| R07–09 | selectedHomeActivationExpandsThenReturnsThenRefreshesExactlyOnce · 49973221938 · 17079674065 | 58–63 s shows deep compact list, expanded bar in place, then heading and hero back at top. Android assertions passed. | Sample intermediate heading offsets and reverse. |
+| R15–16, R19 | continuousDockRendererRetainsCommittedIdentityAndReverses · 49973215803 · 17079328860 | 55–59 s cycles destinations. 60–65 s gradient visible through carrier, end controls separate then rejoin. Intermediate PNGs show faint disappearing middle icons. | No proof of press optics, motion on actual artwork, RTL or large type. |
+| R20–21 | phoneParityNavigationCapturesRenderedFrames · 49973218700 · 17080229266 | 58–62 s shows profile surface contracting, uncovered Home, then sheet rise. The menu PNG missed the menu. Fails uninterrupted handoff. | Recheck timed opening, concurrent fold and rise, list pull, reversal and dismissal after correction. |
+| R24, R26 | same navigation artifact | 64–70 s Search gains keyboard, opens Details and returns to results. | Synthetic missing-art case only. Check actual poster continuity and interrupted reversal. |
+
+Local correction on f3fac7c starts Settings on selection and keeps the child mounted during exit. A single normalized displacement controls the sheet. The navigation test now waits for visible controls and samples the opening. Host suite passed 161 tests. The new JVM tests, Android checks and release gates still require execution on this correction. Keep native cause open.
+
+### 2026-12-17 · K5 sheet gestures and K7 rendering checks on 9e96661
+
+Main includes the caption and concurrent profile fold. Local work unifies sheet displacement through touch, interrupted recovery and exit. Pass unconsumed list pull to the sheet, retain child state through dismissal and test distance, flick, reversal and reduced motion. Capture menu opening and wait for visible controls. Update the caption contract to require the real text fallback and a labelled visible logo.
+
+R17 run 50016689483 shard 0 artifact 17099707222 reported identical y=291 boundaries, while its later shell PNG showed a lifted lens. The test now measures a two-second stationary hold, saves the exact measured bitmaps and always cancels input. All original optical thresholds remain. R20–21 navigation 50016693518 artifact 17098887127 still revealed Home during handoff on f3fac7c. Review again on the new code. 161/161 host tests passed. New JVM, emulator and release checks remain pending. First compare git fetch origin main and git diff HEAD origin/main for concurrent changes. No production publication by this session.

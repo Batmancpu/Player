@@ -1274,32 +1274,33 @@ internal fun CinemaLibrary(
                     onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
                     properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
                 ) {
-                    val sheetScope = rememberCoroutineScope()
                     val reducedSheetMotion = LocalReduceMotion.current
-                    val sheetOffset = remember { Animatable(0f) }
-                    var dragOffset by remember { mutableFloatStateOf(0f) }
+                    val motion = remember { SettingsSheetMotion(reducedSheetMotion) }
                     val sheetDensity = LocalDensity.current
                     val dragDistance = with(sheetDensity) { 24.dp.toPx() }
                     val dragVelocity = with(sheetDensity) { 900.dp.toPx() }
-                    val sheetEntrance = remember { Animatable(if (reducedSheetMotion) 1f else 0f) }
-                    var sheetHeight by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(settings, reducedSheetMotion) {
+                    LaunchedEffect(settings, reducedSheetMotion, motion.dragging, motion.releaseCount) {
                         if (settings) settingsMounted = true
-                        val target = if (settings) 1f else 0f
-                        if (reducedSheetMotion) sheetEntrance.snapTo(target)
-                        else sheetEntrance.animateTo(target, tween(if (settings) 420 else 250, easing = FastOutSlowInEasing))
+                        if (settings && motion.dragging) return@LaunchedEffect
+                        motion.settle(settings, reducedSheetMotion)
                         if (!settings) {
                             settingsMounted = false
                             appearanceSettings = false
                         }
                     }
+                    val releaseSheet: (Float) -> Unit = { velocity ->
+                        if (motion.release(velocity, dragDistance, dragVelocity)) settings = false
+                    }
                     val headerDrag = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
-                        dragOffset = (dragOffset + delta).coerceIn(0f, sheetHeight.toFloat())
+                        if (settings) motion.move(delta)
+                    }
+                    val sheetScroll = remember(motion, sheetDensity) {
+                        SettingsSheetScroll(motion, { settings }, releaseSheet)
                     }
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         Surface(
-                            Modifier.fillMaxWidth().fillMaxHeight(.91f).onSizeChanged { sheetHeight = it.height }
-                                .graphicsLayer { translationY = (1f - sheetEntrance.value) * size.height + dragOffset + sheetOffset.value },
+                            Modifier.fillMaxWidth().fillMaxHeight(.91f).onSizeChanged { motion.height = it.height.toFloat() }
+                                .graphicsLayer { translationY = motion.offset * size.height },
                             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                             color = cinemaCanvasColor(appearance.amoledBackgrounds),
                         ) {
@@ -1307,7 +1308,8 @@ internal fun CinemaLibrary(
                             val settingsListState = rememberLazyListState()
                             val appearanceListState = rememberLazyListState()
                             val sheetCapture = capture && appearance.progressiveBlur
-                            val sheetListModifier = if (sheetCapture) Modifier.layerBackdrop(sheetBackdrop) else Modifier
+                            val sheetListModifier = Modifier.nestedScroll(sheetScroll)
+                                .then(if (sheetCapture) Modifier.layerBackdrop(sheetBackdrop) else Modifier)
                             val edgeProgress = {
                                 val state = if (appearanceSettings) appearanceListState else settingsListState
                                 if (state.firstVisibleItemIndex > 0) 1f
@@ -1337,18 +1339,7 @@ internal fun CinemaLibrary(
                                     Modifier.align(Alignment.TopCenter), fixedExtentDp = 78f)
                                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp)
                                     .draggable(headerDrag, androidx.compose.foundation.gestures.Orientation.Vertical,
-                                        onDragStopped = { velocity ->
-                                            if (dragOffset > sheetHeight * .30f ||
-                                                dragOffset >= dragDistance && velocity > dragVelocity) {
-                                                settings = false
-                                                appearanceSettings = false
-                                            } else sheetScope.launch {
-                                                sheetOffset.snapTo(dragOffset)
-                                                dragOffset = 0f
-                                                if (reducedSheetMotion) sheetOffset.snapTo(0f)
-                                                else sheetOffset.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-                                            }
-                                        }),
+                                        enabled = settings, onDragStopped = { velocity -> releaseSheet(velocity) }),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp)
                                     Spacer(Modifier.width(10.dp))

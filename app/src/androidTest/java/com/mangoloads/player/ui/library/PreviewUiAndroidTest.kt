@@ -832,8 +832,14 @@ class PreviewUiAndroidTest {
             val movies = Rect().also(text("Movies")::getBoundsInScreen)
             val shows = Rect().also(text("Shows")::getBoundsInScreen)
             val region = Rect(home.left, home.top - 12, shows.right, home.bottom + 12)
+            fun recordMeasuredFrame(phase: String, frame: android.graphics.Bitmap) {
+                androidx.test.platform.io.PlatformTestStorageRegistry.getInstance()
+                    .openOutputFile("compound-dock-white-$phase.png").use { output ->
+                        check(frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
+                    }
+            }
             rest = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-white-rest", settleMs = 0)
+            recordMeasuredFrame("rest", checkNotNull(rest))
             val downTime = SystemClock.uptimeMillis()
             fun inject(action: Int) {
                 val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
@@ -845,13 +851,19 @@ class PreviewUiAndroidTest {
                 }
             }
             inject(MotionEvent.ACTION_DOWN)
-            held = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-white-held", settleMs = 0)
-            inject(MotionEvent.ACTION_CANCEL)
+            try {
+                // R17 measures a sustained press. Three identical pre-render frames
+                // immediately after DOWN can still belong to the resting dock.
+                SystemClock.sleep(2_000)
+                held = awaitStableScreenshot(listOf(region))
+            } finally {
+                inject(MotionEvent.ACTION_CANCEL)
+            }
+            recordMeasuredFrame("held", checkNotNull(held))
             assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
             instrumentation.runOnMainSync { showDock.value = false }
             raw = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-white-raw", settleMs = 0)
+            recordMeasuredFrame("raw", checkNotNull(raw))
 
             // Compare glyph-free inter-tab areas in the same viewport. The middle
             // gap is an unselected lower-material control; the first gap sits
@@ -4183,9 +4195,12 @@ class PreviewUiAndroidTest {
         try {
             setProductionCinema(activity, "synthetic-phone-parity", files)
             captureSyntheticScreenshot("parity-home")
-            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            val profile = awaitNode { it.contentDescription?.toString() == "Open profile" }
+            capturePosterTransition("parity-profile-opening") { click(profile) }
+            awaitNode { it.text?.toString() == "Account Settings" && it.isVisibleToUser && it.isEnabled }
             captureSyntheticScreenshot("parity-profile-menu")
             capturePosterTransition("profile-settings") { click(text("Account Settings")) }
+            awaitNode { it.contentDescription?.toString() == "Close settings" && it.isVisibleToUser }
             captureSyntheticScreenshot("parity-settings")
             click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             clickDockTab(3)

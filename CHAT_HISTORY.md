@@ -1610,3 +1610,9 @@ The owner reports another inset preview and crash. The v3 trail reaches bufferin
 ## 2026-12-16 — [K0 follow-up audit](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
 
 Owner confirmed Luna keeps implementation. Continued the 1211 test and rendering audit and recorded findings for K1–K7.
+
+### 2026-12-17 · K5 sheet gestures and K7 rendering checks on 9e96661
+
+Main includes the caption and concurrent profile fold. Local work unifies sheet displacement through touch, interrupted recovery and exit. Pass unconsumed list pull to the sheet, retain child state through dismissal and test distance, flick, reversal and reduced motion. Capture menu opening and wait for visible controls. Update the caption contract to require the real text fallback and a labelled visible logo.
+
+R17 run 50016689483 shard 0 artifact 17099707222 reported identical y=291 boundaries, while its later shell PNG showed a lifted lens. The test now measures a two-second stationary hold, saves the exact measured bitmaps and always cancels input. All original optical thresholds remain. R20–21 navigation 50016693518 artifact 17098887127 still revealed Home during handoff on f3fac7c. Review again on the new code. 161/161 host tests passed. New JVM, emulator and release checks remain pending. First compare git fetch origin main and git diff HEAD origin/main for concurrent changes. No production publication by this session.

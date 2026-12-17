@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'f3fac7c8c6437f7dfd2627c86f18723bb47f8047' &&
-      github.event.head_commit.message == 'fix(round2): restore title captions and profile handoff' }}
+      github.event.before == '9e966611c8420f9c525b81bfe34db3d6fc72cec4' &&
+      github.event.head_commit.message == 'fix(round2): coordinate Settings pull and measure sustained dock contact' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -28,7 +28,3 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames"
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedHomeHeroShowsRealMotionAndOpensDetailsWithoutStartingMovie"
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#ownedDetailsRunoutFollowsLiveVideoBelowSharpLandscapeSource"
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassDockTracksContactThroughVerticalPullWithoutChangingDestination"
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted"
