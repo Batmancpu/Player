@@ -129,9 +129,6 @@ import com.mangoloads.player.ui.library.LocalTrailerSidecar
 import com.mangoloads.player.ui.library.SafLocalMediaSource
 import com.mangoloads.player.ui.player.LocalTrailerDialog
 import com.mangoloads.player.ui.player.OwnedTrailerHero
-import com.mangoloads.player.ui.player.OnlineTrailerPanel
-import com.mangoloads.player.ui.player.OnlineTrailerSlotHeight
-import com.mangoloads.player.ui.player.rememberOnlineTrailer
 import com.mangoloads.player.ui.player.trailerHeroViewportReady
 import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import kotlinx.coroutines.CancellationException
@@ -420,7 +417,6 @@ internal fun CinemaLibrary(
     val context = LocalContext.current
     val resolver = remember(context, tree) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
-    var onlinePreviews by remember(settingsStore) { mutableStateOf(settingsStore.onlineTrailerPreviewsEnabled()) }
     val scopedContinueResume by produceState<Pair<String, Map<String, PlaybackResumePoint>>?>(null,
         tree, titles, resume, hiddenContinue, continueVisibilityReady) {
         if (!continueVisibilityReady) return@produceState
@@ -723,11 +719,7 @@ internal fun CinemaLibrary(
                                     settings = false
                                     showFiles = true
                                 }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
-                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true },
-                                    onlinePreviews = onlinePreviews, onOnlinePreviews = {
-                                        onlinePreviews = it
-                                        settingsStore.saveOnlineTrailerPreviews(it)
-                                    })
+                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true })
                                 displayedRoute.title != null -> {
                                     // If a title disappears during exit, leave that scene empty
                                     // rather than mounting the incoming browse provider a second time.
@@ -749,7 +741,6 @@ internal fun CinemaLibrary(
                                             onChooseEdition = onChooseEdition, navigationAnchorKey = title.key,
                                             episodeVersionsReady = episodeVersionsReady,
                                             allowAmbientTrailer = allowOptionalVisualWork && !visibility.transition.isRunning,
-                                            allowOnlinePreviews = onlinePreviews,
                                             onPrepareOpening = onPrepareOpening,
                                         )
                                     }
@@ -907,7 +898,7 @@ internal fun CinemaLibrary(
                                                     selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume,
                                                     allowAmbientTrailer = current && !settings && allowOptionalVisualWork && heroInView &&
                                                         !visibility.transition.isRunning,
-                                                    allowOnlinePreviews = onlinePreviews, indexedMedia = indexedMedia)
+                                                    indexedMedia = indexedMedia)
                                             }
                                             if (recent.isNotEmpty()) item(key = "home-continue-watching") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1203,10 +1194,6 @@ internal fun CinemaLibrary(
                                     { settings = false; showFiles = true },
                                     { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
                                     tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true },
-                                    onlinePreviews = onlinePreviews, onOnlinePreviews = {
-                                        onlinePreviews = it
-                                        settingsStore.saveOnlineTrailerPreviews(it)
-                                    },
                                 )
                             }
                         }
@@ -1597,7 +1584,6 @@ private fun TitlePage(
     navigationAnchorKey: String = title.key,
     episodeVersionsReady: Boolean = false,
     allowAmbientTrailer: Boolean = false,
-    allowOnlinePreviews: Boolean = false,
     onPrepareOpening: (suspend (String, DiscoveredLocalMedia) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -1681,11 +1667,9 @@ private fun TitlePage(
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
     val trailer = externalCatalogueTrailer(listing?.id, listing?.trailerId)
     var trailerError by remember(title.key, trailer) { mutableStateOf(false) }
-    var ownedSelectionReady by remember(tree, playFile, indexedMedia) { mutableStateOf(false) }
     val ownedTrailer by key(tree, playFile, indexedMedia) {
         produceState<DiscoveredLocalMedia?>(null) {
             value = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(playFile, indexedMedia) }
-            ownedSelectionReady = true
         }
     }
     var pendingTrailer by remember(tree, playFile, ownedTrailer) { mutableStateOf(false) }
@@ -1756,8 +1740,6 @@ private fun TitlePage(
             }
         }
     }
-    val onlineTrailer = rememberOnlineTrailer(listing?.id, title.isSeries,
-        allowOnlinePreviews && ambientEligible && ownedSelectionReady && ownedTrailer == null)
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
     val overscroll = rememberArtworkOverscroll(LocalPlayerAppearance.current.artworkMotion && !LocalReduceMotion.current)
     val pageInk = cinemaCanvasColor(LocalPlayerAppearance.current.amoledBackgrounds)
@@ -1785,8 +1767,7 @@ private fun TitlePage(
             },
                 localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
                 onSynopsis = { showSynopsis = true }, navigationAnchorKey = navigationAnchorKey,
-                ambientTrailer = heroTrailerUri.takeIf { ambientEligible },
-                onlineTrailer = onlineTrailer.takeIf { ambientEligible })
+                ambientTrailer = heroTrailerUri.takeIf { ambientEligible })
         }
         if (showsVersions) item(key = "local-versions") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 52.dp),
@@ -2032,9 +2013,12 @@ private fun TitlePage(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
                         .clickable(role = Role.Button) {
                             trailerError = false
+                            suppressHeroForMovie = true
                             try {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url)))
                             } catch (_: ActivityNotFoundException) {
+                                trailerError = true
+                            } catch (_: SecurityException) {
                                 trailerError = true
                             }
                         }.heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2530,7 +2514,6 @@ private fun DetailHeader(
     onSynopsis: () -> Unit,
     navigationAnchorKey: String,
     ambientTrailer: Uri? = null,
-    onlineTrailer: KinoCheckTrailer? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -2546,13 +2529,7 @@ private fun DetailHeader(
         heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
     var resolvedArtwork by remember(title.key, artwork) { mutableStateOf<Uri?>(null) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
-    val density = LocalDensity.current
-    val panelTop = 82.dp
-    var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
-    val preview = onlineTrailer?.takeIf { ambientTrailer == null && titleControlsHeight > 0 }
-    val minHeroHeight = if (preview == null) 600.dp else maxOf(600.dp,
-        panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
-    Box(heroBounds.clipToBounds().fillMaxWidth().heightIn(min = minHeroHeight).reserveArtworkPull(pull)) {
+    Box(heroBounds.clipToBounds().fillMaxWidth().heightIn(min = 600.dp).reserveArtworkPull(pull)) {
         CinemaHeroBackground(Modifier.matchParentSize()) {
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:$navigationAnchorKey")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
@@ -2569,13 +2546,8 @@ private fun DetailHeader(
                 }
             }
         }
-        preview?.let {
-            // Keep the viewport, attribution and speaker clear of measured title controls.
-            OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = panelTop)
-                .widthIn(max = 344.dp).fillMaxWidth().padding(horizontal = 14.dp))
-        }
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { titleControlsHeight = it.height }
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 84.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2674,13 +2646,10 @@ private fun LibrarySettings(
     selectedLibraryTree: String,
     generatedCacheTree: String?,
     onReplay: () -> Unit,
-    onlinePreviews: Boolean,
-    onOnlinePreviews: (Boolean) -> Unit,
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val protection by PreviewEvidence.state.collectAsState()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
-    var confirmOnline by rememberSaveable { mutableStateOf(false) }
     val backupActions = portableBackupActions(selectedLibraryTree)
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
     var section by rememberSaveable { mutableStateOf("root") }
@@ -2732,24 +2701,17 @@ private fun LibrarySettings(
         }
         if (section == "Trailers") item(key = "online-trailer-privacy") {
             CinemaSettingsGroup(stringResource(R.string.player_trailer_settings_title)) {
-                CinemaSettingsSwitch(stringResource(R.string.player_trailer_settings_toggle), onlinePreviews) {
-                    if (it) confirmOnline = true else onOnlinePreviews(false)
-                }
-                if (protection.suspended) {
-                    Text("Automatic online previews are paused. Previous incident: ${protection.incident.name.lowercase()}.",
-                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Muted)
-                    if (onlinePreviews) CinemaSettingsAction("Try once") {
-                        PreviewEvidence.tryOnce()
-                        onBack()
-                    }
-                    CinemaSettingsAction("Keep previews off") {
-                        onOnlinePreviews(false)
-                        PreviewEvidence.keepOff()
-                    }
-                }
                 Text(stringResource(R.string.player_trailer_settings_privacy),
                     Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (protection.suspended) {
+                    Text("Previous preview incident: ${protection.incident.name.lowercase()}. The native cause is not established.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Muted)
+                    val reduced = LocalReduceMotion.current
+                    if (onCopyDiagnostics != null) CinemaSettingsAction("Copy Diagnostic Report") {
+                        onCopyDiagnostics(reduced)
+                    }
+                }
                 CinemaSettingsAction(stringResource(R.string.player_trailer_google_privacy)) {
                     links.openUri("https://policies.google.com/privacy")
                 }
@@ -2811,12 +2773,6 @@ private fun LibrarySettings(
             }
         }
 
-    }
-    if (confirmOnline) CinemaActionSheet("Enable online trailers?", { confirmOnline = false }, body = {
-        Text(stringResource(R.string.player_trailer_settings_privacy), color = Muted)
-    }) {
-        TextButton(onClick = { confirmOnline = false }) { Text("Cancel") }
-        TextButton(onClick = { confirmOnline = false; onOnlinePreviews(true) }) { Text("Enable") }
     }
     if (confirmForget) Confirmation("Forget this folder?", "Removes this library connection and its index. Original media files stay untouched.", onForget) {
         confirmForget = false

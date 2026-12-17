@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-17 — K0/K1 checkpoint: authorized Round 2. Main baseline 2bd14ad, production v0.1.1211; recent runs completed, pinned NextLib 539411c initialized, 160/160 baseline Python tests. Removed production Home/Details automatic online host and lookup, retired inset-only height feedback and obsolete Try once UI; kept explicit validated external action and stored historical preference unchanged. Revised only obsolete layout contracts; 161/161 host tests. Native cause, Android build, visual and release gates unverified. Next: exact push CI, exclusive local hero, actual motion and incident reliability. See docs/phone-parity/round-2/IMPLEMENTATION_LEDGER.md.
+
 - 2026-12-16 — [K0 follow-up](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering) maps local preview geometry and weak test signals. Docs only, 160 Python checks passed with pinned NextLib. Luna owns implementation. Next reproduce R02–R06 before K1 edits.
 
 - 2026-12-16 — [Round 2 after 1211](docs/phone-parity/round-2/README.md) reopens physical visual acceptance and native-exit investigation. Documentation and handoff only. No APK, Android tests or root-cause verification. Next authorized implementation starts at K0, then K1 containment.

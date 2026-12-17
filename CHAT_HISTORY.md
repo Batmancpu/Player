@@ -1,3 +1,7 @@
+## 2026-12-17 — Round 2 K0/K1 containment checkpoint
+
+K0/K1 checkpoint: authorized Round 2. Main baseline 2bd14ad, production v0.1.1211; recent runs completed, pinned NextLib 539411c initialized, 160/160 baseline Python tests. Removed production Home/Details automatic online host and lookup, retired inset-only height feedback and obsolete Try once UI; kept explicit validated external action and stored historical preference unchanged. Revised only obsolete layout contracts; 161/161 host tests. Native cause, Android build, visual and release gates unverified. Next: exact push CI, exclusive local hero, actual motion and incident reliability. See docs/phone-parity/round-2/IMPLEMENTATION_LEDGER.md.
+
 ## 2026-12-11 — Batch C01: active playback diagnostic copy
 
 Player More now copies the same local report without closing playback, augmented at tap time with the selected render path, format category, callback/texture readiness, registered regions, source size, live position, system media-volume readback and independent player gain. Unknown values stay unknown; no URIs, titles, free-form format strings, exceptions or additional polling. JVM covers known/unknown and system-vs-player volume. Settings report CI 48884498572 passed JVM/Room; emulator/signing skipped. Next verify these paths at exact CI and plan a bounded emulator journey; broader layout/device/cache diagnostics remain. No Batch C APK.

@@ -1,3 +1,7 @@
+## 2026-12-17 — Round 2 K0/K1 containment checkpoint
+
+K0/K1 checkpoint: authorized Round 2. Main baseline 2bd14ad, production v0.1.1211; recent runs completed, pinned NextLib 539411c initialized, 160/160 baseline Python tests. Removed production Home/Details automatic online host and lookup, retired inset-only height feedback and obsolete Try once UI; kept explicit validated external action and stored historical preference unchanged. Revised only obsolete layout contracts; 161/161 host tests. Native cause, Android build, visual and release gates unverified. Next: exact push CI, exclusive local hero, actual motion and incident reliability. See docs/phone-parity/round-2/IMPLEMENTATION_LEDGER.md.
+
 ## 2026-12-16 — [K0 follow-up audit](phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
 
 Luna retains implementation. Read the linked K0 findings before K1. Preserve the passive Home test and explicitly test selected Home, actual moving content and successful visual artifact capture. No APK in this documentation update.

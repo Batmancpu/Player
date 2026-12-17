@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -38,9 +37,6 @@ import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.ui.player.OwnedTrailerHero
-import com.mangoloads.player.ui.player.OnlineTrailerPanel
-import com.mangoloads.player.ui.player.OnlineTrailerSlotHeight
-import com.mangoloads.player.ui.player.rememberOnlineTrailer
 import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -272,7 +268,6 @@ internal fun FeaturedPager(
     selectedLocalCopies: Map<String, DiscoveredLocalMedia> = emptyMap(),
     rawPositions: Map<String, PlaybackResumePoint> = emptyMap(),
     allowAmbientTrailer: Boolean = false,
-    allowOnlinePreviews: Boolean = false,
     indexedMedia: List<DiscoveredLocalMedia> = emptyList(),
 ) {
     if (titles.isEmpty()) return
@@ -306,37 +301,24 @@ internal fun FeaturedPager(
             var opening by remember(tree, title.key, media, foreground) { mutableStateOf(false) }
             val settled = !state.isScrollInProgress && state.settledPage == page && state.currentPage == page
             val ambient = ambientAllowed && settled && !opening && media != null
-            var localSelectionReady by remember(tree, media, indexedMedia, ambient) { mutableStateOf(false) }
             val heroTrailer by key(tree, media, indexedMedia, ambient) {
                 produceState<Uri?>(null) {
                     val movie = media?.takeIf { ambient } ?: return@produceState
                     delay(700L)
                     val selected = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(movie, indexedMedia) }
-                    if (selected == null) {
-                        localSelectionReady = true
-                        return@produceState
-                    }
+                    if (selected == null) return@produceState
                     value = try {
                         SafLocalMediaSource(context, Uri.parse(tree)).resolveTrailer(movie, selected)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) { null }
-                    localSelectionReady = true
                 }
             }
-            val onlineTrailer = rememberOnlineTrailer(listing?.id, title.isSeries,
-                allowOnlinePreviews && ambient && localSelectionReady && heroTrailer == null)
-            val density = LocalDensity.current
-            val panelTop = 72.dp
-            var titleControlsHeight by remember(title.key) { mutableIntStateOf(0) }
-            val preview = onlineTrailer?.takeIf { ambient && heroTrailer == null && titleControlsHeight > 0 }
-            val minHeroHeight = maxOf(height,
-                panelTop + OnlineTrailerSlotHeight + with(density) { titleControlsHeight.toDp() } + 8.dp)
             fun openDetails() {
                 opening = true
                 onOpen(title)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = minHeroHeight).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
+            Box(Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}")) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
@@ -347,13 +329,9 @@ internal fun FeaturedPager(
                         OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
                     }
                 }
-                preview?.let {
-                    OnlineTrailerPanel(it, Modifier.align(Alignment.TopCenter).padding(top = panelTop)
-                        .widthIn(max = 344.dp).fillMaxWidth().padding(horizontal = 14.dp))
-                }
                 Column(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth()
-                        .onSizeChanged { titleControlsHeight = it.height }.padding(horizontal = 22.dp, vertical = 35.dp),
+                        .padding(horizontal = 22.dp, vertical = 35.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     CinemaTitleMark(title.title, logoCandidates) { logoReady = it }

@@ -111,6 +111,20 @@ for (const state of [1, 3]) {
 
 
 class OnlineTrailerLifecycleTest(unittest.TestCase):
+    def test_round2_automatic_online_host_is_not_reachable_from_production(self):
+        ui = PANEL.parents[1]
+        for file in ui.rglob("*.kt"):
+            if file == PANEL:
+                continue  # Isolated provider harness and its existing regression tests.
+            with self.subTest(path=file.name):
+                source = file.read_text()
+                for token in ("OnlineTrailerPanel(", "rememberOnlineTrailer(", "OnlineTrailerSlotHeight"):
+                    self.assertNotIn(token, source)
+        cinema = (ui / "cinema/Cinema.kt").read_text()
+        self.assertIn("externalCatalogueTrailer(listing?.id, listing?.trailerId)", cinema)
+        self.assertIn("Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url))", cinema)
+        self.assertNotIn("PreviewEvidence.tryOnce()", cinema)
+
     def test_native_retries_wrapper_ack_instead_of_latching_before_install(self):
         source = PANEL.read_text()
         self.assertIn("window.brrEnsureVisible ? window.brrEnsureVisible(1) : false", source)

@@ -1,3 +1,7 @@
+## 2026-12-17 — Round 2 K0/K1 containment checkpoint
+
+K0/K1 checkpoint: authorized Round 2. Main baseline 2bd14ad, production v0.1.1211; recent runs completed, pinned NextLib 539411c initialized, 160/160 baseline Python tests. Removed production Home/Details automatic online host and lookup, retired inset-only height feedback and obsolete Try once UI; kept explicit validated external action and stored historical preference unchanged. Revised only obsolete layout contracts; 161/161 host tests. Native cause, Android build, visual and release gates unverified. Next: exact push CI, exclusive local hero, actual motion and incident reliability. See docs/phone-parity/round-2/IMPLEMENTATION_LEDGER.md.
+
 ## 2026-12-16 — [K0 follow-up audit](docs/phone-parity/round-2/06-VERIFICATION.md#k0-follow-up-audit-of-1211-tests-and-rendering)
 
 Reviewed 1211 production and test paths for web playback status, local video fit and reflected lower band, stale timeout helper, grant cancellation hypothesis, selected-Home input and CI movie collection. Extended the Round 2 verification chapter and index with concrete checks. After initializing the pinned NextLib checkout, all 160 Python checks passed. Android and phone runtime unverified. No code, workflow or release changes.
