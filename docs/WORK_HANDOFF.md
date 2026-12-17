@@ -1721,3 +1721,7 @@ CI 1253 optimized and 1255 focused passed. Full suite 1254 failed legacy navigat
 ### 2026-12-17 · Lens and poster verification
 
 CI 1258 reported the lens edge outside the test sampling range and a poster chooser scroll failure. The artifact shows a lifted lens at y=280 while the search began at y=291. Expand the sampling range and scroll the actual poster list. One emulator SDK download also failed with a ZIP error. Recheck Android and optimized builds before publication.
+
+### 2026-12-17 · Round 2 release verification
+
+Source d3c350b passed ordinary and optimized CI 1261, full Android and offline playback 1262, and focused Android 1263. The release commit removes the temporary dispatcher and records verification. Signed publication is triggered by this commit. Verify the actual release and APK signature before closing. Native crash cause and physical OPPO behavior remain unconfirmed.

@@ -1150,3 +1150,7 @@ Full-device 1236 shard 1 failed its legacy dock height assertion. The legacy fix
 ### 2026-12-17 — fix(round2): label both inline destinations and reveal restored episode selection
 
 Carry localized names and IDs through the icon-only legacy layout. Enable the existing split Search action on the legacy scroll connection, and check the real clickable Search destination. Production continuous morph retains its separate layout. For Android run 1236 wait for Details to remount and reveal the grouped episode before verifying identity, resume and playback. 161 host checks passed. Recheck Android and optimized builds before publication.
+
+### 2026-12-17 · Round 2 release verification
+
+Source d3c350b passed ordinary and optimized CI 1261, full Android and offline playback 1262, and focused Android 1263. The release commit removes the temporary dispatcher and records verification. Signed publication is triggered by this commit. Verify the actual release and APK signature before closing. Native crash cause and physical OPPO behavior remain unconfirmed.
