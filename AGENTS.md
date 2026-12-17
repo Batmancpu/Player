@@ -163,6 +163,10 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+### 2026-12-17 — Round 2 refresh and compilation correction
+CI 1222 and device runs 1224/1225 failed during Kotlin compilation at Cinema.kt:1047. The new optional trailing branding callback captured an artwork URI assignment as a Boolean. Name the onResolved argument at that call site. Explicit completed scans now request bounded revalidation of previously verified public metadata, retaining manual matches and cached credits, with generation and concurrent-edit guards. Automatic scans retain normal retry policy. Host Python 161/161 passed before this correction. New Android and visual verification pending. No release published. Next inspect exact-head CI and visual evidence.
+
+
 ### 2026-12-17 — Round 2 catalogue and settings integration
 Recovered pending catalogue and settings work over main 1316f65. Updated hero artwork handoff and conservative title branding, settings-local scroll-edge capture, profile summary, cast sizing, and local-still labeling. Removed the pinned Details paint and used circular roster back navigation. Host Python: 161/161 passed. Android compilation, motion and release gates remain unverified for this change. The one-time dispatcher requests optimized, full-device and focused visual checks without publication. Next inspect exact-head runs and actual motion; repair failures before release.
 

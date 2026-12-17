@@ -33,6 +33,7 @@ internal data class LibrarySessionState(
     val isRefreshing: Boolean = false,
     val refreshFailed: Boolean = false,
     val committedScanRevision: Long = 0L,
+    val committedManualRefreshRevision: Long = 0L,
 )
 
 internal enum class LibraryLoadScan { NONE, VISIBLE, AUTOMATIC }
@@ -82,7 +83,7 @@ internal class LibrarySession(
             onSuccess = {
                 when (scanOnLoad) {
                     LibraryLoadScan.NONE -> Unit
-                    LibraryLoadScan.VISIBLE -> startScan()
+                    LibraryLoadScan.VISIBLE -> runScan(silent = false)
                     LibraryLoadScan.AUTOMATIC -> runScan(silent = state.value.media.isNotEmpty())
                 }
             },
@@ -102,9 +103,9 @@ internal class LibrarySession(
         runScan(silent = true)
     }
 
-    fun startScan() = runScan(silent = false)
+    fun startScan() = runScan(silent = false, manualRefresh = true)
 
-    private fun runScan(silent: Boolean) {
+    private fun runScan(silent: Boolean, manualRefresh: Boolean = false) {
         val current = state.value
         val tree = current.tree ?: return
         // Finish cache restoration first so cancellation/failure retains that snapshot.
@@ -118,6 +119,7 @@ internal class LibrarySession(
             isScanning = !silent, isRefreshing = silent, hasError = false,
             mutationFailed = false, wasCancelled = false, refreshFailed = false,
         ), scanMode = if (silent) ScanMode.BACKGROUND else ScanMode.MANUAL_OR_INITIAL,
+            manualRefresh = manualRefresh,
             afterPublication = if (observe == null) null else { stillCurrent ->
                 completedRows?.let { observe(tree, it, stillCurrent) }
             },
@@ -152,6 +154,7 @@ internal class LibrarySession(
         initial: LibrarySessionState,
         onSuccess: (() -> Unit)? = null,
         scanMode: ScanMode? = null,
+        manualRefresh: Boolean = false,
         afterPublication: (suspend (() -> Boolean) -> Unit)? = null,
         action: suspend () -> List<DiscoveredLocalMedia>,
     ) {
@@ -178,6 +181,7 @@ internal class LibrarySession(
                             media = results,
                             hasCompletedScan = initial.isScanning || initial.isRefreshing || state.value.hasCompletedScan,
                             committedScanRevision = state.value.committedScanRevision + if (scanMode != null) 1L else 0L,
+                            committedManualRefreshRevision = state.value.committedManualRefreshRevision + if (manualRefresh) 1L else 0L,
                             isScanning = state.value.isScanning && afterPublication == null,
                             isRefreshing = state.value.isRefreshing && afterPublication == null,
                         )

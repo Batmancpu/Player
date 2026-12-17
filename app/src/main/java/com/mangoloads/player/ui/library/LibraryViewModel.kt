@@ -788,12 +788,16 @@ internal class LibraryViewModel @JvmOverloads constructor(
             }
         }
         viewModelScope.launch {
+            var lastRefresh: Pair<String, Long>? = null
             combine(catalogue, session.state) { snapshot, state ->
-                snapshot.enrichmentRevision(state)?.let { snapshot to it }
+                snapshot.enrichmentRevision(state)?.let { Triple(snapshot, it, state.committedManualRefreshRevision) }
             }.distinctUntilChanged().collectLatest { request ->
                 val snapshot = request?.first ?: return@collectLatest
                 val tree = snapshot.tree ?: return@collectLatest
-                if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles)
+                val refresh = tree to request.third
+                val revalidate = request.third > 0L && refresh != lastRefresh
+                lastRefresh = refresh
+                if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles, revalidate = revalidate)
                 if (restorePersistedFolder) queueCurrentSubtitleCatalogue(snapshot, tree)
             }
         }

@@ -529,6 +529,7 @@ internal suspend fun saveListing(
     automatic: Boolean = false,
     replacingCached: String? = null,
     freshAutomaticMatch: Boolean = false,
+    refreshExisting: Boolean = false,
     expectedCacheEpoch: Any? = null,
     requireCurrentSelection: Boolean = false,
     fetch: (String) -> JSONObject = ProductionFetch,
@@ -539,7 +540,7 @@ internal suspend fun saveListing(
     val prefs = preferences(context, tree)
     val epoch = expectedCacheEpoch ?: generatedCacheEpoch(prefs)
     if (automatic && generatedCacheEpoch(prefs) !== epoch) return@withContext
-    val watchEdition = if (!automatic || freshAutomaticMatch)
+    val watchEdition = if (!automatic || freshAutomaticMatch || refreshExisting)
         verifiedMovieWatchEdition(context, tree, title) else null
     val type = title.catalogueType()
     val details = fetch("$Cinemeta/meta/$type/${match.id}.json").getJSONObject("meta")
@@ -548,7 +549,7 @@ internal suspend fun saveListing(
     }
     val genres = details.optJSONArray("genres")
     val videos = details.optJSONArray("videos")
-    val archiveSeries = title.isSeries && (!automatic || freshAutomaticMatch) && videos != null && videos.length() in 1..5_000
+    val archiveSeries = title.isSeries && (!automatic || freshAutomaticMatch || refreshExisting) && videos != null && videos.length() in 1..5_000
     val providerYear = details.optString("released").ifBlank { details.optString("year") }
         .take(4).toIntOrNull()?.takeIf { it in 1888..2100 }
     val episodes = org.json.JSONArray()
@@ -591,7 +592,9 @@ internal suspend fun saveListing(
     }
     val result = JSONObject()
         .put("version", 3)
-        .put("manual", !automatic)
+        .put("manual", !automatic || (refreshExisting && replacingCached?.let {
+            runCatching { JSONObject(it).optBoolean("manual") }.getOrDefault(false)
+        } == true))
         .put("released", details.optString("released").take(10).ifBlank { details.optString("year") })
         .put("runtime", details.optString("runtime"))
         .put("countries", details.optString("country"))
@@ -606,6 +609,14 @@ internal suspend fun saveListing(
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
+    if (refreshExisting && replacingCached != null) {
+        // Retain verified credits while their independent provider is rechecked.
+        val previous = runCatching { JSONObject(replacingCached) }.getOrNull()
+        if (previous != null && previous.opt("id") == match.id) {
+            previous.optJSONArray("credits")?.let { result.put("credits", it) }
+            previous.optString("creditsSource").takeIf(String::isNotBlank)?.let { result.put("creditsSource", it) }
+        }
+    }
     val replayFacts = ReplayCatalogueFacts.fromVerifiedCatalogue(
         title = details.opt("name") as? String,
         originalLanguage = details.opt("originalLanguage") as? String,
@@ -626,10 +637,15 @@ internal suspend fun saveListing(
     if (automatic) {
         if (!withCurrentGeneratedCache(prefs, epoch) {
                 val current = prefs.getString(title.key, null)
-                if (current == replacingCached && !isManualListing(current)) {
-                    val editor = prefs.edit()
-                    putGeneratedPayload(prefs, editor, title.key, result.toString())
-                    editor.apply()
+                if (current == replacingCached && (!isManualListing(current) || refreshExisting)) {
+                    if (isManualListing(current)) {
+                        // Preserve the owner-selected identity and its non-generated retention.
+                        prefs.edit().putString(title.key, result.toString()).apply()
+                    } else {
+                        val editor = prefs.edit()
+                        putGeneratedPayload(prefs, editor, title.key, result.toString())
+                        editor.apply()
+                    }
                 }
             }
         ) return@withContext
@@ -800,6 +816,7 @@ internal suspend fun enrichCatalogue(
     tree: String,
     titles: List<LocalTitle>,
     fetch: (String) -> JSONObject = ProductionFetch,
+    revalidate: Boolean = false,
 ) {
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)
@@ -864,10 +881,11 @@ internal suspend fun enrichCatalogue(
         val manual = old?.optBoolean("manual") == true
         val updateFromSidecar = sidecarId != null && old?.optBoolean("manual") != true &&
             (old == null || (old.has("manual") && old.optString("id") != sidecarId))
-        if (!updateFromSidecar && (old == null || manual || old.optInt("version") >= 3) &&
+        val refreshExisting = revalidate && (old?.opt("id") as? String)?.let(ListingId::matches) == true
+        if (!refreshExisting && !updateFromSidecar && (old == null || manual || old.optInt("version") >= 3) &&
             CatalogueRetryPolicy.isRecent(now, prefs.getLong(attemptKey, 0L), CatalogueRetryPolicy.LOOKUP_TTL_MS)
         ) continue
-        if (old != null && (manual || old.optInt("version") == 3 && !updateFromSidecar)) {
+        if (!refreshExisting && old != null && (manual || old.optInt("version") == 3 && !updateFromSidecar)) {
             // A manual identity is permanent even if its row is on an older schema.
             // Only enrich credits in place; never replace it with an automatic match.
             if (title.isSeries && !old.has("credits")) {
@@ -895,6 +913,7 @@ internal suspend fun enrichCatalogue(
             if (match != null) saveListing(
                 context, tree, title, match, automatic = true, replacingCached = cached,
                 freshAutomaticMatch = old == null && cached == null && !updateFromSidecar,
+                refreshExisting = refreshExisting && !updateFromSidecar,
                 expectedCacheEpoch = epoch,
                 fetch = fetch,
             )

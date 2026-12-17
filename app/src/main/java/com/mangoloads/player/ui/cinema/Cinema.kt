@@ -1044,7 +1044,7 @@ internal fun CinemaLibrary(
                                                                             Modifier.fillMaxSize(),
                                                                             contentScale = ContentScale.Crop,
                                                                         )
-                                                                    } else CinemaArtwork(entry.title, artwork, resolver) { acceptedArtwork = it }
+                                                                    } else CinemaArtwork(entry.title, artwork, resolver, onResolved = { acceptedArtwork = it })
                                                                     if (progress != null) {
                                                                         LinearProgressIndicator(
                                                                             progress = { progress },

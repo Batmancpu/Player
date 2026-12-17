@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '1316f654b34933ef5b2195b85b48e827fa9154e0' &&
-      github.event.head_commit.message == 'fix(round2): integrate catalogue continuity and settings surfaces' }}
+      github.event.before == 'deb8b5076c5d947b7686d89b295e01cfa5c25985' &&
+      github.event.head_commit.message == 'fix(round2): revalidate metadata on explicit refresh and repair artwork callback' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
