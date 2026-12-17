@@ -93,3 +93,7 @@ CI 1250 failed legacy dock collapse and stationary lens overhang. Observe consum
 ### 2026-12-17 · Device verification follow-up
 
 CI 1253 optimized and 1255 focused passed. Full suite 1254 failed legacy navigation, stationary lens and portrait preview. Expose actual legacy navigation state, sample the lens at the fixture position, and scroll back toward the preview heading if it is above the viewport. Verify on the next Android run.
+
+### 2026-12-17 · Lens and poster verification
+
+CI 1258 reported the lens edge outside the test sampling range and a poster chooser scroll failure. The artifact shows a lifted lens at y=280 while the search began at y=291. Expand the sampling range and scroll the actual poster list. One emulator SDK download also failed with a ZIP error. Recheck Android and optimized builds before publication.

@@ -905,7 +905,7 @@ class PreviewUiAndroidTest {
                 }.sorted()
                 return values[2]
             }
-            val searchRows = (home.top - 35).coerceAtLeast(0)..(home.centerY() - 8)
+            val searchRows = (home.top - 100).coerceAtLeast(0)..(home.centerY() - 8)
             val baseTop = searchRows.firstOrNull { rowLight(checkNotNull(rest), it) < 200 }
             val raisedTop = searchRows.firstOrNull { rowLight(checkNotNull(held), it) < 200 }
             assertNotNull("The actual lower material boundary is visible", baseTop)

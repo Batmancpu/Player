@@ -1900,11 +1900,17 @@ class ResumeFrameDocumentsUiAndroidTest {
                         .firstOrNull { node -> node.isEnabled && node.isClickable } }
                     if (button != null) return button
                     val now = SystemClock.uptimeMillis()
-                    if (row == null && now - lastScroll > 900L &&
-                        find(root) { it.text?.toString() == "Poster 1" } != null) {
-                        find(root) { it.isEnabled && it.isScrollable &&
-                            it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
-                            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    if (row == null && now - lastScroll > 900L) {
+                        val first = find(root) { it.text?.toString() == "Poster 1" }
+                        val list = first?.let { generateSequence(it) { node -> node.parent }.take(8)
+                            .firstOrNull { node -> node.isScrollable } }
+                        if (list != null) {
+                            val bounds = Rect().also(list::getBoundsInScreen)
+                            val x = bounds.centerX()
+                            val top = bounds.top + bounds.height() / 4
+                            val bottom = bounds.bottom - bounds.height() / 4
+                            shellOutput("input swipe $x $bottom $x $top 500")
+                        }
                         lastScroll = now
                     }
                 }

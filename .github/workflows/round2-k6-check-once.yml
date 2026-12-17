@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'b206f5eb5b256073d6e2bdc2789520eb883359c7' &&
-      github.event.head_commit.message == 'fix(round2): stabilize dock and preview verification' }}
+      github.event.before == 'd23379ebf17e8230d2a36ad29914e2796a60c39a' &&
+      github.event.head_commit.message == 'fix(round2): widen lens sampling and scroll the poster chooser' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
