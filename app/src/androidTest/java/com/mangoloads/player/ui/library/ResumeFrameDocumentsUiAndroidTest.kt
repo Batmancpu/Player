@@ -1427,7 +1427,10 @@ class ResumeFrameDocumentsUiAndroidTest {
             activate(show("Versions", forward = false, selector = versionsAction))
             val candidate = waitNode("selected file version") { it.contentDescription?.toString()?.startsWith("$chosenName,") == true }
             activate(candidate)
-            waitNode("closed version picker") { it.text?.toString() == proofLabel }
+            // The grouped row may be just above the viewport after the list
+            // remeasures. Verify the modal has gone before scrolling Details.
+            waitNode("closed version picker") { it.viewIdResourceName == "cinema-title-details" }
+            show(proofLabel, forward = false)
             val reloaded = LocalEpisodeEditionStore(app, t).load(listOf(slot)).getValue(slot.slotKey)
             assertEquals(chosen, reloaded.chosenFile(slot))
             activate(show("Versions", selector = versionsAction))

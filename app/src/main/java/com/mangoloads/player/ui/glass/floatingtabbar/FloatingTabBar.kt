@@ -595,6 +595,7 @@ interface FloatingTabBarScope {
         title: @Composable () -> Unit,
         icon: @Composable () -> Unit,
         onClick: () -> Unit,
+        inlineLabel: String? = null,
         indication: (@Composable () -> Indication)? = { LocalIndication.current }
     )
 
@@ -735,6 +736,11 @@ private fun SharedTransitionScope.InlineTab(
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 selected = true
+                // The compact control has no text child. Retain its spoken
+                // destination and identity when the full row leaves composition.
+                inlineTab.inlineLabel?.let { contentDescription = it }
+                testTagsAsResourceId = true
+                testTag = "player-dock-tab-${inlineTab.key}"
             }
             .padding(sizes.tabInlineContentPadding)
     ) {
@@ -851,6 +857,11 @@ private fun SharedTransitionScope.StandaloneTabBody(
                 .background(color = colors.backgroundColor, shape = shapes.standaloneTabShape)
                 .clip(shapes.standaloneTabShape)
                 .then(tabBarContentModifier())
+                .semantics {
+                    standaloneTab.inlineLabel?.let { contentDescription = it }
+                    testTagsAsResourceId = true
+                    testTag = "player-dock-tab-${standaloneTab.key}"
+                }
                 .clickable(
                     onClick = standaloneTab.onClick,
                     indication = standaloneTab.indication?.invoke(),
@@ -1746,6 +1757,7 @@ private class FloatingTabBarScopeImpl(
             tabs.last().let { t ->
                 FloatingTabBarTab(
                     key = t.key,
+                    inlineLabel = t.inlineLabel,
                     title = {},
                     icon = t.icon,
                     onClick = t.onClick,
@@ -1775,6 +1787,7 @@ private class FloatingTabBarScopeImpl(
         title: @Composable () -> Unit,
         icon: @Composable () -> Unit,
         onClick: () -> Unit,
+        inlineLabel: String?,
         indication: (@Composable () -> Indication)?
     ) {
         tabs.add(
@@ -1783,6 +1796,7 @@ private class FloatingTabBarScopeImpl(
                 title = title,
                 icon = icon,
                 onClick = onClick,
+                inlineLabel = inlineLabel,
                 indication = indication
             )
         )
@@ -1805,6 +1819,7 @@ private class FloatingTabBarScopeImpl(
 }
 
 private data class FloatingTabBarTab(
+    val inlineLabel: String? = null,
     val key: Any,
     val title: @Composable () -> Unit,
     val icon: @Composable () -> Unit,

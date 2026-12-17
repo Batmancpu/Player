@@ -404,6 +404,8 @@ jobs:
           cp "$apk" "$release_apk"
           hash="$(sha256sum "$release_apk" | cut -d ' ' -f1)"
           {
+            echo "Home and Details play compatible local companion trailers muted. Online-only trailers open on request in the external player. Automatic embedded web playback is disabled while the reported native crash remains under investigation."
+            echo
             echo "Android package: com.mangoloads.player"
             echo "Version: 0.1.${GITHUB_RUN_NUMBER} (versionCode ${GITHUB_RUN_NUMBER})"
             echo "Git commit: ${GITHUB_SHA}"

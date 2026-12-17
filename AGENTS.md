@@ -1146,3 +1146,7 @@ R17 run 50016689483 shard 0 artifact 17099707222 reported identical y=291 bounda
 ### 2026-12-17 — Legacy inline dock verification
 
 Full-device 1236 shard 1 failed its legacy dock height assertion. The legacy fixture uses the shared inline group, which has different semantics and does not carry the expanded tab IDs. Identify collapse by the real Home and Search destinations and absence of Movies and Shows tab IDs, then require all four IDs after reversing. Production dock behavior is unchanged. Recheck on Android. The optimized and visual checks for the current application continue. No release published.
+
+### 2026-12-17 — fix(round2): label both inline destinations and reveal restored episode selection
+
+Carry localized names and IDs through the icon-only legacy layout. Enable the existing split Search action on the legacy scroll connection, and check the real clickable Search destination. Production continuous morph retains its separate layout. For Android run 1236 wait for Details to remount and reveal the grouped episode before verifying identity, resume and playback. 161 host checks passed. Recheck Android and optimized builds before publication.

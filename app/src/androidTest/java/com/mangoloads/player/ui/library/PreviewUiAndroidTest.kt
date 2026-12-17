@@ -3556,7 +3556,8 @@ class PreviewUiAndroidTest {
                 find { it.viewIdResourceName == dockTabId(1) } == null &&
                     find { it.viewIdResourceName == dockTabId(2) } == null &&
                     hasSelectedSemanticsOnLabelOrParent("Home") &&
-                    find { it.text?.toString() == "Search" } != null
+                    visibleDockTabs().any { it.viewIdResourceName == dockTabId(3) &&
+                        it.contentDescription?.toString() == "Search" && it.isClickable }
             fun legacyExpanded(): Boolean = (0..3).all { index ->
                 find { it.viewIdResourceName == dockTabId(index) } != null
             }

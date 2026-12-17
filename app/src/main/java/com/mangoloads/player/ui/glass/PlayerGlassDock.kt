@@ -73,6 +73,8 @@ internal fun PlayerGlassDock(
         FloatingTabBar(
             selectedTabKey = selected,
             scrollConnection = scrollConnection ?: staticRail,
+            inlineSplitLast = scrollConnection != null && collapseProgress == null,
+            contentKey = labelTexts,
             modifier = modifier,
             tabBarContentModifier = {
                 if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null, dockMaterial = true) else Modifier
@@ -100,6 +102,7 @@ internal fun PlayerGlassDock(
                 val endpoint = index == 0 || index == labelTexts.lastIndex
                 tab(
                     key = index,
+                    inlineLabel = label,
                     title = {
                         val coverage = if (glass) LocalTabPillCoverage.current().takeIf { it.isFinite() } else null
                         val tint = coverage?.let { lerp(Color.White.copy(alpha = .88f), selectedColorState.value, it.coerceIn(0f, 1f)) }

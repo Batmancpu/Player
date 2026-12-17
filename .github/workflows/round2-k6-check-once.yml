@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '143583f0f4edda9690920c39ec5b497c13f81a32' &&
-      github.event.head_commit.message == 'fix(round2): verify legacy inline dock destinations' }}
+      github.event.before == 'ffbe0606fd9a1ac3e3cbadd764c7a7fcf5169a5f' &&
+      github.event.head_commit.message == 'fix(round2): label both inline destinations and reveal restored episode selection' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -25,4 +25,6 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
           test "$(gh api "$query" --jq .total_count)" = 0
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f "instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames"
