@@ -1,3 +1,5 @@
+2026-12-18 · Round 3 integrated source 75e8268 passed ordinary 1337, optimized 1338, full Android and offline 1339, four-profile visual and matched comparison 1340, Home dock 1341 and compound dock 1342. Reviewed Home, Details, navigation, and actual held dock captures. The dock crossing measured red-minus-blue +78 / -84 across the artwork boundary. Retrieve the recorded synthetic transition frames for final visual inspection. No release yet. Online autoplay remains contained and physical-phone behavior unverified.
+
 ## 2026-12-18 · Round 3 dock capture synchronization
 
 Episode grouping passed after expanding the file list. The compound-dock pixel check sampled before the held frame was known to be rendered. Require touchscreen input and a changed frame, log measured hues and export synthetic dock captures for review. Retry the focused and integrated gates.
