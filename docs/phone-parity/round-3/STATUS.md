@@ -80,3 +80,7 @@ Source a82ada3 corrected the compiler error. Its one-time dispatcher [skipped](h
 ### 2026-12-18 · Handoff test compilation
 
 Source 0f06db6 dispatched the intended checks. Device test compilation failed because CinemaHeroArtwork requires onResolved. Correct the test invocation and retry exact-head verification. Visual gates and release remain pending.
+
+### 2026-12-18 · Visual matrix correction
+
+Source 4b26bdf passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/50280754169) and [optimized](https://github.com/Batmancpu/Player/actions/runs/50280769221); [full device](https://github.com/Batmancpu/Player/actions/runs/50280773347) offline playback passed. [Visual profile run](https://github.com/Batmancpu/Player/actions/runs/50280777409) found the forced RTL configuration ineffective and a landscape list result missed by the grid-only test selector. One shard lost its emulator connection. Correct the profile locale and selector, then retry. Matched visual comparison and release remain unverified.

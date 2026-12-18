@@ -4291,7 +4291,10 @@ class PreviewUiAndroidTest {
             }))
             dismissKeyboard(activity)
             captureSyntheticScreenshot("parity-search-results")
-            val result = awaitNode { it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
+            val result = awaitNode {
+                it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true ||
+                    (it.text?.toString() == "Parity Film 1" && it.isClickable)
+            }
             capturePosterTransition("parity-search-details") { click(result) }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }

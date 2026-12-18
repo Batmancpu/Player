@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '0f06db64cf2c7d86d2e8cd19a9b5e3286318ad88' &&
-      github.event.head_commit.message == 'fix(round3): compile handoff test' }}
+      github.event.before == '4b26bdf94a7c8f329e5793c8a899eb573244aaee' &&
+      github.event.head_commit.message == 'fix(round3): correct visual profile fixtures' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -460,7 +460,7 @@ jobs:
         run: >-
           bash scripts/ci_gradle.sh --max-workers=3 --stacktrace
           -PplayerNativeAbis=arm64-v8a,x86_64
-          :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin
+          :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:assembleDebug
       - name: Download commit-linked synthetic video fixtures
         uses: actions/download-artifact@v7
         with:
@@ -535,15 +535,15 @@ jobs:
         run: |
           set -euo pipefail
           adb shell wm density 160
-          adb shell settings put global debug.force_rtl 0
-          adb shell setprop debug.force_rtl 0
+          adb shell cmd locale set-app-locales com.mangoloads.player
           adb shell settings put global animator_duration_scale 1
           adb shell settings put global transition_animation_scale 1
           case "${{ matrix.shard }}" in
             0) adb shell wm size 320x640
                adb shell settings put system font_scale 1.3
-               adb shell settings put global debug.force_rtl 1
-               adb shell setprop debug.force_rtl 1 ;;
+               adb install -r app/build/outputs/apk/debug/app-debug.apk
+               adb shell cmd locale set-app-locales com.mangoloads.player --locales ar
+               adb shell cmd locale get-app-locales com.mangoloads.player ;;
             1) adb shell wm size 360x760
                adb shell settings put system font_scale 1.0 ;;
             2) adb shell wm size 412x870

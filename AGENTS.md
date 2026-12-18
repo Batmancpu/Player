@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Round 3 visual fixture correction. Ordinary and optimized builds passed and offline playback passed. The visual profile failed on an RTL configuration that did not take effect and a landscape search result rendered as a list. Set a per-app RTL locale before launch and accept the actual clickable list row alongside the grid semantics. Retry all exact-head gates. No release.
+
 - 2026-12-18 — Round 3 test compilation correction. The handoff test omitted the required onResolved callback. Supply an empty callback and rerun all exact-head gates. The product source is unchanged. No release published.
 
 - 2026-12-18 — Round 3 verification dispatch correction. The guard on a82ada3 retained the previous predecessor and skipped. Correct the exact parent check for this one-time dispatch. Product sources remain unchanged. Ordinary CI is running. Verify optimized, full-device and focused workflows on the next exact SHA. No release.
