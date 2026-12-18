@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.annotation.RequiresApi
@@ -64,8 +65,8 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
     Canvas(band) {
         val alpha = opacity().coerceIn(0f, 1f)
         drawRect(Brush.verticalGradient(
-            0f to base.copy(alpha = alpha * .82f),
-            .55f to base.copy(alpha = alpha * .42f),
+            0f to base.copy(alpha = alpha * .075f),
+            .55f to base.copy(alpha = alpha * .025f),
             1f to Color.Transparent,
         ))
     }
@@ -82,66 +83,45 @@ internal fun CinemaStatusGlyphContrast(opacity: () -> Float, modifier: Modifier 
     }
 }
 
-/** The hero's existing artwork layer is the shader input. No second image or page capture. */
+/** Blur only the artwork layer. Cached graphics layers share one recorded source. */
 @Composable
 internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
-    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
-    val radius = with(LocalDensity.current) { 46.dp.toPx() }
-    val effect = androidx.compose.runtime.remember(radius) { ArtworkRunoutEffect(radius) }
-    return graphicsLayer {
-        renderEffect = if (size.width > 0f && size.height > 0f) effect.at(size) else null
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class ArtworkRunoutEffect(private val radius: Float) {
-    private var size = androidx.compose.ui.geometry.Size.Zero
-    private var effect: androidx.compose.ui.graphics.RenderEffect? = null
-
-    fun at(dimensions: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.RenderEffect? {
-        if (size != dimensions) {
-            size = dimensions
-            effect = runCatching {
-                val shader = android.graphics.RuntimeShader(spatialBlur)
-                shader.setFloatUniform("dimensions", size.width, size.height)
-                shader.setFloatUniform("radius", radius)
-                shader.setFloatUniform("bottom", 1f)
-                android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "page").asComposeRenderEffect()
-            }.getOrNull()
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
+    val density = LocalDensity.current
+    val source = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val soft = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val softer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val effects = androidx.compose.runtime.remember(density) {
+        with(density) {
+            listOf(8.dp.toPx(), 16.dp.toPx()).map { radius ->
+                android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
+            }
         }
-        return effect
+    }
+    return drawWithContent {
+        source.record { this@drawWithContent.drawContent() }
+        soft.renderEffect = effects[0]
+        softer.renderEffect = effects[1]
+        soft.record { drawLayer(source) }
+        softer.record { drawLayer(source) }
+        drawLayer(source)
+        if (size.height > 0f) {
+            fun overlay(layer: androidx.compose.ui.graphics.layer.GraphicsLayer, start: Float, end: Float) {
+                val canvas = drawContext.canvas
+                canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
+                drawLayer(layer)
+                drawRect(Brush.verticalGradient(
+                    0f to Color.Transparent, start to Color.Transparent,
+                    (start + (end - start) * .25f) to Color.White.copy(alpha = .15625f),
+                    (start + (end - start) * .5f) to Color.White.copy(alpha = .5f),
+                    (start + (end - start) * .75f) to Color.White.copy(alpha = .84375f),
+                    end to Color.White, 1f to Color.White,
+                ), blendMode = BlendMode.DstIn)
+                canvas.restore()
+            }
+            overlay(soft, .35f, .68f)
+            overlay(softer, .68f, .98f)
+        }
     }
 }
-
-private val spatialBlur = """
-    uniform shader page;
-    uniform float2 dimensions;
-    uniform float radius;
-    uniform float bottom;
-
-    half4 edgeSample(float2 point) {
-        return page.eval(clamp(point, float2(0.5), max(float2(0.5), dimensions - 0.5)));
-    }
-
-    half4 main(float2 p) {
-        float edge = p.y / max(1.0, dimensions.y);
-        float strength = bottom > 0.5 ? smoothstep(0.35, 0.94, edge) : 1.0 - smoothstep(0.0, 1.0, edge);
-        float r = radius * strength;
-        if (r < 0.5) return edgeSample(p);
-        float2 d = float2(r * 0.11, 0.0);
-        float2 f = float2(r * 0.49, 0.0);
-        float2 q = float2(r * 0.23, r * 0.23);
-        float2 k = float2(r * 0.35, r * 0.35);
-        // Seventeen positive taps, staggered radii avoid the original repeated-stripe resonance.
-        // The total weight is one, preserving constant source color.
-        return edgeSample(p) * 0.12
-            + (edgeSample(p + d.xy) + edgeSample(p - d.xy)
-            + edgeSample(p + d.yx) + edgeSample(p - d.yx)) * 0.08
-            + (edgeSample(p + f.xy) + edgeSample(p - f.xy)
-            + edgeSample(p + f.yx) + edgeSample(p - f.yx)) * 0.04
-            + (edgeSample(p + q) + edgeSample(p - q)
-            + edgeSample(p + float2(-q.x, q.y)) + edgeSample(p + float2(q.x, -q.y))) * 0.07
-            + (edgeSample(p + k) + edgeSample(p - k)
-            + edgeSample(p + float2(-k.x, k.y)) + edgeSample(p + float2(k.x, -k.y))) * 0.03;
-    }
-""".trimIndent()

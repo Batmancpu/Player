@@ -22,7 +22,10 @@ import javax.net.ssl.HttpsURLConnection
 private const val MAX_CINEMETA_RESPONSE_BYTES = 8 * 1024 * 1024
 private const val EpisodeArtworkProof = "episodeArtworkVideoIdV1"
 
-internal data class EpisodeListing(val season: Int, val number: Int, val name: String, val image: String)
+internal data class EpisodeListing(
+    val season: Int, val number: Int, val name: String, val image: String,
+    val synopsis: String? = null, val durationMinutes: Int? = null, val factVideoId: String? = null,
+)
 
 internal data class StoreListing(
     val poster: String,
@@ -61,7 +64,10 @@ internal fun readListing(row: JSONObject): StoreListing {
         },
         episodes = if (episodes == null) emptyList() else (0 until episodes.length()).mapNotNull { i ->
             val episode = episodes.optJSONObject(i) ?: return@mapNotNull null
-            EpisodeListing(episode.optInt("season"), episode.optInt("number"), episode.optString("name"), episode.optString("image"))
+            EpisodeListing(episode.optInt("season"), episode.optInt("number"), episode.optString("name"), episode.optString("image"),
+                episode.optString("synopsis").takeIf { episode.optString("factsVideoId") == "${row.optString("id")}:${episode.optInt("season")}:${episode.optInt("number")}" && it.isNotBlank() },
+                episode.optInt("durationMinutes").takeIf { episode.optString("factsVideoId") == "${row.optString("id")}:${episode.optInt("season")}:${episode.optInt("number")}" && it in 1..1440 },
+                episode.optString("factsVideoId").takeIf(String::isNotBlank))
         },
         trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
         logo = row.optString("logo"),
@@ -593,7 +599,12 @@ internal suspend fun saveListing(
             if (archiveSeries && video.strictEpisodeNumber("season") == season && exactEpisode == number &&
                 WatchPublicIdentity.fromMatch(match.id, true, season, number) != null &&
                 videoId == "${match.id}:$season:$number"
-            ) episode.put("watchVideoId", videoId)
+            ) {
+                episode.put("watchVideoId", videoId)
+                episode.put("factsVideoId", videoId)
+                episodeSynopsis(video.optString("overview").ifBlank { video.optString("description") })?.let { episode.put("synopsis", it) }
+                episodeRuntimeMinutes(video.optString("runtime"))?.let { episode.put("durationMinutes", it) }
+            }
             episodes.put(episode)
         }
     }
@@ -1100,4 +1111,24 @@ internal fun rememberCatalogueGenres(tree: String, titles: List<LocalTitle>): Ma
             }
         }
     }.value
+}
+
+/** Resolve only the selected library's confirmed listing identities. */
+internal fun selectedImdbIds(context: Context, tree: String, titles: List<LocalTitle>): Set<String> {
+    val prefs = preferences(context, tree)
+    return titles.mapNotNull { readStoredListing(prefs, it)?.id?.takeIf { id -> ListingId.matches(id) } }.toSet()
+}
+
+internal fun listingPreferences(context: Context, tree: String): SharedPreferences = preferences(context, tree)
+
+/** Bound provider text before decoding markup. */
+internal fun episodeSynopsis(raw: String): String? {
+    if (raw.length > 8192 || raw.isBlank()) return null
+    return android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
+        .replace(Regex("""\s+"""), " ").trim().take(600).takeIf(String::isNotBlank)
+}
+
+internal fun episodeRuntimeMinutes(raw: String): Int? {
+    val match = Regex("""([0-9]{1,4})\s*(?:min|mins|minutes)""", RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: return null
+    return match.groupValues[1].toIntOrNull()?.takeIf { it in 1..1440 }
 }

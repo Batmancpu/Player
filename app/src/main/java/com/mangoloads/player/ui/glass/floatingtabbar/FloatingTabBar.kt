@@ -143,10 +143,10 @@ import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
-import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.backdrops.LayerBackdrop
 import com.mangoloads.player.ui.glass.PILL_INSET
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.backdrops.layerBackdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.glass.isGlassSupported
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1071,6 +1071,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled.current
     // The solid/reduced-blur fallback has no optical capture or foreground layer.
     val barGlass = if (glassPill) rememberLayerBackdrop() else null
+    val tabRow = rememberLayerBackdrop()
     val currentGlassPill by rememberUpdatedState(glassPill)
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
@@ -1154,7 +1155,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             Size(morphLerp(natural.width, inset, frame.progress), morphLerp(natural.height, inset, frame.progress))
         }
     }
-    val raisedAtRest = LocalRaisedDockLens.current && glassPill
+    val raisedAtRest = false
     val raisedHeightPx = with(density) { 10.dp.toPx() }
     val showPill = selectedTabIndex >= 0 && tabWidthPx > 0f
     // Geser tepi depan lensa saat ditarik melewati ujung, searah tarikan (dibalik untuk RTL).
@@ -1165,7 +1166,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     // Both the optical surface and the foreground mask use these exact row-local bounds.
     val livePillCenter: () -> Offset = {
         val remaining = 1f - (morphFrame.value?.progress ?: 0f)
-        pillCenterInRow(pill.position) + Offset(overShiftPx(), pill.verticalOffsetPx) * remaining
+        pillCenterInRow(pill.position) + Offset(overShiftPx(), 0f) * remaining
     }
     val livePillSize: () -> Size = {
         val live = pill.liveSize(restSize, liftedSize)
@@ -1279,9 +1280,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         motion = pill,
                         fillColor = colors.indicatorColor,
                         barGlass = barGlass,
-                        pointerInLens = { pill.contactPosition - livePillBounds().topLeft },
-                        lowerMaterialBounds = lowerMaterialBoundsInLens,
-                        raisedAtRest = raisedAtRest,
+                        tabRow = tabRow,
                         modifier = Modifier.matchParentSize().pillPlacement(
                             center = livePillCenter,
                             size = livePillSize,
@@ -1294,12 +1293,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .animateContentSize()
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .then(if (glassPill && (!reduceAnimation || raisedAtRest)) Modifier.dockForegroundMask(
-                            accent = colors.selectedContentColor,
-                            active = maskForeground,
-                            bounds = livePillBounds,
-                            lift = { pill.material },
-                        ) else Modifier)
+                        .layerBackdrop(tabRow)
                         // One pointer owner handles press, two-axis drag, commit and
                         // cancellation. Ordinary taps on other tabs remain selectable.
                         .then(if (!compactNavigation) Modifier.pointerInput(Unit) {
@@ -1330,11 +1324,11 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 var dragged = false
                                 var normalUp = false
                                 val pressedAt = SystemClock.uptimeMillis()
-                                pill.beginContact(down.position)
+
                                 pill.startDrag()
                                 val previewingOther = ownTap && tapped != committed && !pickingUpMovingLens
                                 if (ownTap) down.consume()
-                                if (previewingOther) pill.previewHeldDestination(tapped)
+
                                 try {
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -1364,7 +1358,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                             normalUp = true
                                             break
                                         }
-                                        pill.trackContact(change.position, delta.y, currentRowHeightPx * .42f)
+
                                         if (!dragged) {
                                             // A parent that won a gesture must cancel the preview.
                                             val finalChange = awaitPointerEvent(PointerEventPass.Final)
@@ -1373,7 +1367,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         }
                                     }
                                 } finally {
-                                    pill.endContact()
+
                                     if (!normalUp && pill.isHeld) {
                                         pill.release(currentSelectedTabIndex.coerceAtLeast(0))
                                     }

@@ -1,17 +1,18 @@
 # Round 4 execution ledger
 
-[Directive](README.md) · 18 December 2026 · Documentation only. On GO reconcile main, active runs and latest production, then start F0. Baseline v0.1.1348.
+18 December 2026. Base 3279b4c / production v0.1.1348.
 
-| ID | Scope | Status | Proof and next action |
-|---|---|---|---|
-| F0 | Capture the regressions first | Pending | — |
-| F1 | IMDb scores without keys or title searches | Pending | — |
-| F2 | Episode card reconstruction | Pending | — |
-| F3 | Replace the floating dock engine with brrMusic | Pending | — |
-| F4 | Remove the dark upper veil and patterned poster blur | Pending | — |
-| F5 | One legible title and coherent facts | Pending | — |
-| F6 | Finish preview investigation and native crash work | Pending | — |
-| F7 | Regression and performance evidence | Pending | — |
-| F8 | Delivery and interruption recovery | Pending | — |
+| Checkpoint | State | Evidence and next action |
+|---|---|---|
+| F0 | Open | Baseline code inspected. Direct paired captures and performance trials still required. |
+| F1 | In progress | Private bounded importer, settings and score binding added. JVM parser tests added. Verify CI, lifecycle and device integration. |
+| F2 | In progress | Fixed typography slots and episode fact ingestion added. Verify cards and async layout on Android. |
+| F3 | In progress | Pinned donor motion and backdrop source ported with Player navigation adapter. Verify gesture rendering and mask behavior. |
+| F4 | In progress | Removed duplicate broad status veil, replaced sparse shader with layered platform blur. Inspect captures. |
+| F5 | Open | Existing title overrides retained. Verify title and detail facts in rendered fixtures. |
+| F6 | Open | Local preview retained. Reassess provider and crash evidence. |
+| F7 | Open | Run paired device regression and performance checks. |
+| F8 | Open | Run gated CI and publish one verified signed ARM64 APK. |
 
-For each checkpoint record commit, implementation, negative and positive tests, run and artifact links, observed differences, unresolved limits and next step. Track local scores vs official import, local vs online trailer playback, historical crash evidence and actual phone verification separately. No private data. Record signed release evidence after publication.
+Next action: push this implementation checkpoint and inspect ordinary CI.
+No Round 4 release has been published.

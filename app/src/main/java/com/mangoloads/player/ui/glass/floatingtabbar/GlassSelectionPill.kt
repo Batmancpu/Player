@@ -5,16 +5,15 @@
  * LiquidGlassLensMotion (pub.dev/packages/liquid_glass_easy, 4.3.4).
  * Copyright (c) 2025 Ahmed Gamil, MIT License.
  *
- * The rendering uses the upstream Backdrop library: the lens
- * refracts the recorded lower glass and page. Foreground glyphs are rendered
- * separately with a spatial mask, never sampled by the optical shader.
+ * The rendering is Zenith's own, on the vendored backdrop library: the lens
+ * refracts the tab bar's exported glass and its recorded tab row rather than a
+ * screen capture.
  */
 package com.mangoloads.player.ui.glass.floatingtabbar
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,56 +24,53 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
+
+
 import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalGlassIndicator
-import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
+import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.glass.glassContentColor
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.HighlightStyle
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import com.mangoloads.player.ui.glass.donor.backdrop.effects.blur
+import com.mangoloads.player.ui.glass.donor.backdrop.effects.colorControls
+import com.mangoloads.player.ui.glass.donor.backdrop.Backdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.backdrops.LayerBackdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.drawBackdrop
+import com.mangoloads.player.ui.glass.donor.backdrop.effects.lens
+import com.mangoloads.player.ui.glass.donor.backdrop.highlight.Highlight
+import com.mangoloads.player.ui.glass.donor.backdrop.shadow.InnerShadow
+import com.mangoloads.player.ui.glass.donor.backdrop.shadow.Shadow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /** How much taller than the bar the pill stands while it is lifted. */
 internal val PILL_GROW_HEIGHT = 22.dp
@@ -111,38 +107,28 @@ internal class GlassPillMotion(
     private val pressSpec = spring<Float>(dampingRatio = 1f, stiffness = 1000f / slowSq, visibilityThreshold = 0.001f)
     private val liftXSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 250f / slowSq, visibilityThreshold = 0.001f)
     private val liftYSpec = spring<Float>(dampingRatio = 0.7f, stiffness = 250f / slowSq, visibilityThreshold = 0.001f)
+    private val stretchSpec = spring<Float>(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.05f)
 
     private val valueAnim = Animatable(initialIndex.toFloat(), 0.001f)
     private val pressAnim = Animatable(0f, 0.001f)
     private val liftXAnim = Animatable(0f, 0.001f)
     private val liftYAnim = Animatable(0f, 0.001f)
-    private val verticalPullAnim = Animatable(0f, 0.5f)
-    private val contactLightAnim = Animatable(0f, 0.01f)
+    private val stretchAnim = Animatable(0f, 0.05f)
     private val overSpec = spring<Float>(dampingRatio = 0.45f, stiffness = 320f, visibilityThreshold = 0.001f)
     private val overAnim = Animatable(0f, 0.001f)
 
-    // Pointer-owned values are written synchronously; springs update the same
-    // values only during recovery. No coroutine launch or snapTo per pointer event.
-    private var positionValue by mutableFloatStateOf(initialIndex.toFloat())
-    private var verticalValue by mutableFloatStateOf(0f)
-    private var overValue by mutableFloatStateOf(0f)
-    private var travelVelocity by mutableFloatStateOf(0f)
     private var held = false
-    private var contactActive = false
-    private var liftTargetRaised = false
     private var liftJob: Job? = null
     private var dropJob: Job? = null
     private var settleJob: Job? = null
-    private var resetJob: Job? = null
-    private var speedDecayJob: Job? = null
-    private var overJob: Job? = null
     private var lastDragPos = 0f
     private var lastDragNs = 0L
-    private var verticalStart = 0f
-    private var contactJob: Job? = null
+    private var pointerPosition by mutableStateOf<Float?>(null)
+    private var pointerVelocity by mutableFloatStateOf(0f)
+    private var pointerOver by mutableFloatStateOf(0f)
 
     /** Where the pill is drawn, in tab steps. */
-    val position: Float get() = positionValue
+    val position: Float get() = pointerPosition ?: valueAnim.value
 
     /** The width lift, `0` at rest and `1` at the raised size; overshoots both. */
     val liftX: Float get() = liftXAnim.value
@@ -154,81 +140,19 @@ internal class GlassPillMotion(
      * Tarikan karet melewati ujung pill, dalam langkah tab: positif melewati tab terakhir,
      * negatif melewati tab pertama. Nol di tengah; kembali ke nol dengan spring saat dilepas.
      */
-    val over: Float get() = overValue
+    val over: Float get() = pointerOver
 
-    /** Latest pointer in the tab row's local coordinates; mapped at draw time. */
-    var contactPosition by mutableStateOf(Offset.Zero)
-        private set
-
-    /** Soft contact illumination, independent of the rim and selected accent. */
-    val contactLight: Float get() = contactLightAnim.value
-
-    /** Vertical elastic displacement in pixels, independent of tab selection. */
-    val verticalOffsetPx: Float get() = verticalValue
-
-    fun beginContact(pointer: Offset) {
-        contactPosition = pointer
-        contactActive = true
-        verticalStart = verticalValue
-        val initialLightVelocity = contactLightAnim.velocity
-        contactJob?.cancel()
-        if (reduceMotion) return
-        contactJob = scope.launch {
-            contactLightAnim.animateTo(1f, spring(dampingRatio = .9f, stiffness = 480f),
-                initialVelocity = initialLightVelocity)
-        }
-    }
-
-    fun trackContact(pointer: Offset, verticalDelta: Float, maxPull: Float) {
-        contactPosition = pointer
-        pullVertically(verticalDelta, maxPull)
-    }
-
-    fun pullVertically(verticalDelta: Float, maxPull: Float) {
-        if (reduceMotion) return
-        val limit = maxPull.coerceAtLeast(1f)
-        val resisted = limit * (1f - exp(-abs(verticalDelta) / limit))
-        // A new touch during recovery starts at the current deformation.
-        verticalValue = (verticalStart + sign(verticalDelta) * resisted).coerceIn(-limit, limit)
-    }
-
-    fun endContact() {
-        if (!contactActive) return
-        contactActive = false
-        contactJob?.cancel()
-        val start = verticalValue
-        if (reduceMotion) {
-            verticalValue = 0f
-            contactPosition = Offset.Zero
-            contactJob = scope.launch { contactLightAnim.snapTo(0f) }
-            return
-        }
-        contactJob = scope.launch {
-            val light = launch { contactLightAnim.animateTo(0f, tween(durationMillis = CONTACT_LIGHT_FADE_MS)) }
-            launch {
-                verticalPullAnim.snapTo(start)
-                verticalPullAnim.animateTo(0f, spring(dampingRatio = .72f, stiffness = 360f)) {
-                    verticalValue = value
-                }
-                verticalValue = 0f
-            }
-            light.join()
-            contactPosition = Offset.Zero
-        }
-    }
-
-    /** Bounded elastic pull past either endpoint, with immediate pointer ownership. */
+    /** Jari masih menarik setelah mentok di ujung: [value] sudah diberi hambatan oleh pemanggil. */
     fun pullOver(value: Float) {
-        if (!reduceMotion) overValue = value
+        if (reduceMotion) return
+        pointerOver = value
     }
 
     private fun releaseOver() {
-        overJob?.cancel()
-        val start = overValue
-        overJob = scope.launch {
+        val start = pointerOver
+        scope.launch {
             overAnim.snapTo(start)
-            overAnim.animateTo(0f, overSpec) { overValue = value }
-            overValue = 0f
+            overAnim.animateTo(0f, overSpec) { pointerOver = this.value }
         }
     }
 
@@ -271,15 +195,19 @@ internal class GlassPillMotion(
 
     /** A tab was chosen: travel there, lifted. Re-choosing the current tab is a no-op. */
     fun animateTo(next: Int) {
-        if (next == index) return
+        // Matching [index] alone is not enough to skip: a pill whose travel was cut
+        // short, or that was left lifted, has the right index but is not on its tab.
+        if (next == index && !held) {
+            val settling = settleJob?.isActive == true || dropJob?.isActive == true
+            val atRest = abs(valueAnim.value - next) < 0.001f && isFlat
+            if (settling || atRest) return
+        }
         if (reduceMotion) {
             snapTo(next)
             return
         }
         index = next
         held = false
-        endContact()
-        releaseOver()
         settleTo(next.toFloat(), null)
     }
 
@@ -287,27 +215,20 @@ internal class GlassPillMotion(
     fun snapTo(target: Int) {
         index = target
         held = false
-        contactActive = false
-        liftTargetRaised = false
+        pointerPosition = null
+        pointerVelocity = 0f
+        pointerOver = 0f
         settleJob?.cancel()
         liftJob?.cancel()
         dropJob?.cancel()
-        contactJob?.cancel()
-        overJob?.cancel()
-        speedDecayJob?.cancel()
-        resetJob?.cancel()
-        positionValue = target.toFloat()
-        travelVelocity = 0f
-        verticalValue = 0f
-        overValue = 0f
-        contactPosition = Offset.Zero
-        flatVisible = true
-        isFlat = true
-        resetJob = scope.launch {
+        scope.launch {
+            valueAnim.snapTo(target.toFloat())
             pressAnim.snapTo(0f)
             liftXAnim.snapTo(0f)
             liftYAnim.snapTo(0f)
-            contactLightAnim.snapTo(0f)
+            stretchAnim.snapTo(0f)
+            flatVisible = true
+            isFlat = true
         }
     }
 
@@ -325,83 +246,38 @@ internal class GlassPillMotion(
         settleTo(next.toFloat(), from.toFloat())
     }
 
-    /** Pick up the pill at its actual current position, including an interrupted spring. */
+    /** A finger has picked the pill up where it stands. */
     fun startDrag() {
-        if (held) return
         held = true
         settleJob?.cancel()
-        overJob?.cancel()
-        speedDecayJob?.cancel()
-        resetJob?.cancel()
-        lastDragPos = positionValue
-        lastDragNs = System.nanoTime()
-        if (!reduceMotion) {
-            raise()
-            decayStoppedVelocity()
-        }
+        val current = position
+        pointerPosition = current
+        lastDragPos = current
+        lastDragNs = 0L
+        pointerVelocity = 0f
+        if (!reduceMotion) raise()
     }
 
-    /** Preview an uncommitted target on down using the existing single moving body.
-     * Actual drag takeover cancels this spring; only release commits navigation. */
-    fun previewHeldDestination(next: Int) {
-        if (!held || reduceMotion) return
-        val start = positionValue
-        val initialVelocity = travelVelocity.coerceIn(-6f, 6f)
-        settleJob?.cancel()
-        settleJob = scope.launch {
-            valueAnim.snapTo(start)
-            valueAnim.animateTo(next.toFloat(), spring(dampingRatio = .92f, stiffness = 520f),
-                initialVelocity = initialVelocity) {
-                if (held) {
-                    positionValue = value
-                    travelVelocity = velocity
-                }
-            }
-            if (held) travelVelocity = 0f
-        }
-    }
-
-    /** Pointer movement owns position immediately; velocity changes only deformation. */
+    /** The finger is over [position] tab steps. The finger owns the position: no smoothing. */
     fun dragTo(position: Float) {
         if (!held) return
-        settleJob?.cancel()
         val now = System.nanoTime()
-        val dt = (now - lastDragNs) / 1e9f
-        if (dt > 0f) {
-            val raw = ((position - lastDragPos) / dt).coerceIn(-32f, 32f)
-            travelVelocity += (raw - travelVelocity) * .45f
+        if (lastDragNs != 0L) {
+            val dt = (now - lastDragNs) / 1e9f
+            if (dt > 0f) {
+                val raw = ((position - lastDragPos) / dt).coerceIn(-32f, 32f)
+                pointerVelocity += (raw - pointerVelocity) * .35f
+            }
         }
         lastDragPos = position
         lastDragNs = now
-        positionValue = position
-        if (!reduceMotion) decayStoppedVelocity()
+        pointerPosition = position
     }
 
-    /** A stationary finger must not freeze a previous high-speed deformation. */
-    private fun decayStoppedVelocity() {
-        if (speedDecayJob?.isActive == true || abs(travelVelocity) <= .01f) return
-        speedDecayJob = scope.launch {
-            var previous = System.nanoTime()
-            while (held && abs(travelVelocity) > .01f) {
-                withFrameNanos {
-                    val now = System.nanoTime()
-                    val dt = ((now - previous) / 1e9f).coerceIn(0f, .1f)
-                    previous = now
-                    if (now - lastDragNs > 40_000_000L) {
-                        travelVelocity *= exp(-dt / .065f)
-                        if (abs(travelVelocity) <= .01f) travelVelocity = 0f
-                    }
-                }
-            }
-        }
-    }
-
-    /** Release or cancellation settles exactly once, from the current geometry. */
+    /** The finger let go and the pill is to settle on [next]; it comes down as it lands. */
     fun release(next: Int) {
         if (!held) return
-        endContact()
         held = false
-        speedDecayJob?.cancel()
         index = next
         releaseOver()
         if (reduceMotion) {
@@ -412,73 +288,69 @@ internal class GlassPillMotion(
     }
 
     private fun settleTo(target: Float, from: Float?) {
-        val initialVelocity = if (from != null) 0f else travelVelocity.coerceIn(-6f, 6f)
-        val start = from ?: positionValue
         settleJob?.cancel()
-        resetJob?.cancel()
-        if (from != null) positionValue = from
-        var landed = abs(start - target) < LAND_STEPS
-        if (landed) lower() else raise()
         settleJob = scope.launch {
-            valueAnim.snapTo(start)
-            valueAnim.animateTo(target, valueSpec, initialVelocity = initialVelocity) {
-                positionValue = value
-                travelVelocity = velocity
+            raise()
+            val pickedUp = pointerPosition
+            if (pickedUp != null) {
+                valueAnim.snapTo(pickedUp)
+                pointerPosition = null
+            } else if (from != null) valueAnim.snapTo(from)
+            var landed = false
+            valueAnim.animateTo(target, valueSpec) {
                 if (!landed && abs(value - target) < LAND_STEPS) {
                     landed = true
                     lower()
                 }
             }
-            positionValue = target
-            travelVelocity = 0f
             if (!landed) lower()
         }
     }
 
-    /** Reverse from the current spring position and velocity, never restart a completed lift. */
+    /** The press: glass on fast, size up on the two under-damped springs. */
     private fun raise() {
-        if (liftTargetRaised) return
-        liftTargetRaised = true
-        val pressVelocity = pressAnim.velocity
-        val xVelocity = liftXAnim.velocity
-        val yVelocity = liftYAnim.velocity
         dropJob?.cancel()
         liftJob?.cancel()
         isFlat = false
         liftJob = scope.launch {
             launch {
-                pressAnim.animateTo(1f, pressSpec, initialVelocity = pressVelocity)
+                pressAnim.animateTo(1f, pressSpec)
                 flatVisible = false
             }
-            launch { liftXAnim.animateTo(1f, liftXSpec, initialVelocity = xVelocity) }
-            launch { liftYAnim.animateTo(1f, liftYSpec, initialVelocity = yVelocity) }
+            launch { liftXAnim.animateTo(1f, liftXSpec) }
+            launch { liftYAnim.animateTo(1f, liftYSpec) }
         }
     }
 
-    /** The release overlaps travel and retains spring velocity on interruption. */
+    /** The release: everything springs back to rest together. */
     private fun lower() {
-        if (!liftTargetRaised) return
-        liftTargetRaised = false
-        val pressVelocity = pressAnim.velocity
-        val xVelocity = liftXAnim.velocity
-        val yVelocity = liftYAnim.velocity
         liftJob?.cancel()
         dropJob?.cancel()
         flatVisible = true
         dropJob = scope.launch {
-            val a = launch { pressAnim.animateTo(0f, pressSpec, initialVelocity = pressVelocity) }
-            val b = launch { liftXAnim.animateTo(0f, liftXSpec, initialVelocity = xVelocity) }
-            val c = launch { liftYAnim.animateTo(0f, liftYSpec, initialVelocity = yVelocity) }
+            val a = launch { pressAnim.animateTo(0f, pressSpec) }
+            val b = launch { liftXAnim.animateTo(0f, liftXSpec) }
+            val c = launch { liftYAnim.animateTo(0f, liftYSpec) }
+            val d = launch {
+                stretchAnim.snapTo(pointerVelocity)
+                pointerVelocity = 0f
+                stretchAnim.animateTo(0f, stretchSpec)
+            }
             a.join()
             b.join()
             c.join()
-            if (!held && !liftTargetRaised) isFlat = true
+            d.join()
+            if (!held) isFlat = true
         }
     }
 
-    /** Speed-dependent elasticity, with bounded deformation and decay on pauses. */
-    private fun stretch(): Float = if (reduceMotion) 0f else
-        (abs(travelVelocity) * STRETCH_PER_STEP_PER_S).coerceAtMost(MAX_STRETCH) * squashScale
+    /** Speed stretch, from the spring's own velocity or the finger's. */
+    private fun stretch(): Float {
+        // Reading the value subscribes the caller to every frame of the spring.
+        if (valueAnim.value.isNaN()) return 0f
+        val speed = abs(valueAnim.velocity) + abs(stretchAnim.value) + abs(pointerVelocity)
+        return (speed * STRETCH_PER_STEP_PER_S).coerceAtMost(MAX_STRETCH) * squashScale
+    }
 
     /**
      * [liveSize] for the flat pill, which is drawn inside the bar's clip: it
@@ -498,12 +370,11 @@ internal class GlassPillMotion(
         val w = rest.width + (lifted.width - rest.width) * liftX
         val h = rest.height + (lifted.height - rest.height) * liftY
         val s = stretch()
-        val vertical = (verticalValue / rest.height.coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
-        val o = abs(overValue)
+        val o = abs(pointerOver)
         // Ditarik melewati ujung: lensa memanjang ke arah tarikan dan sedikit memipih.
         return Size(
-            w * (1f + s) * (1f - abs(vertical) * VERTICAL_WIDTH_SQUEEZE) + rest.width * OVER_WIDEN * o,
-            h * (1f - s / 3f) * (1f + abs(vertical) * VERTICAL_HEIGHT_STRETCH) * (1f - OVER_SQUASH * o),
+            w * (1f + s) + rest.width * OVER_WIDEN * o,
+            h * (1f - s / 3f) * (1f - OVER_SQUASH * o),
         )
     }
 
@@ -520,24 +391,14 @@ internal class GlassPillMotion(
 
         /** Berkurangnya tinggi lensa per langkah tab tarikan melewati ujung. */
         const val OVER_SQUASH = 0.12f
-        const val VERTICAL_WIDTH_SQUEEZE = 0.12f
-        const val VERTICAL_HEIGHT_STRETCH = 0.32f
-        const val CONTACT_LIGHT_FADE_MS = 190
     }
 }
 
-/** The exact rounded pixel bounds used by both layout and the foreground mask. */
-internal fun dockPillBounds(center: Offset, size: Size): Rect {
-    val w = size.width.roundToInt().coerceAtLeast(1)
-    val h = size.height.roundToInt().coerceAtLeast(1)
-    val left = (center.x - w / 2f).roundToInt().toFloat()
-    val top = (center.y - h / 2f).roundToInt().toFloat()
-    return Rect(left, top, left + w, top + h)
-}
-
 /**
- * Places the lens without changing its parent's measured dimensions.
- * Geometry is read during measurement/placement rather than composition.
+ * Places a pill-sized child centred on [center] at [size], inside a parent it
+ * matches the size of — so the pill can move and grow past that parent's
+ * edges without ever changing its measured size. Both read on layout, not
+ * composition, so a frame of motion is a relayout and nothing more.
  */
 internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Modifier =
     layout { measurable, constraints ->
@@ -546,59 +407,10 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
         val h = s.height.roundToInt().coerceAtLeast(1)
         val placeable = measurable.measure(Constraints.fixed(w, h))
         layout(constraints.minWidth, constraints.minHeight) {
-            val bounds = dockPillBounds(center(), Size(w.toFloat(), h.toFloat()))
-            placeable.place(bounds.left.toInt(), bounds.top.toInt())
+            val c = center()
+            placeable.place((c.x - w / 2f).roundToInt(), (c.y - h / 2f).roundToInt())
         }
     }
-
-/**
- * One recorded foreground, split by the exact moving capsule into disjoint
- * neutral and accent regions. The inside pass samples the same recording
- * through a bounded lens, with a vector transform on older devices.
- */
-@Composable
-internal fun Modifier.dockForegroundMask(
-    accent: Color,
-    active: () -> Boolean,
-    bounds: () -> Rect,
-    lift: () -> Float = { 0f },
-): Modifier {
-    val rowLayer = rememberGraphicsLayer()
-    val lensLayer = rememberGraphicsLayer()
-    val lens = remember {
-        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { DockForegroundLens() }.getOrNull() else null
-    }
-    return drawWithCache {
-        val mask = Path()
-        val paint = Paint().apply { colorFilter = ColorFilter.tint(accent, BlendMode.SrcIn) }
-        val rowBounds = Rect(Offset.Zero, size)
-        onDrawWithContent {
-            if (!active() || size.width < 1f || size.height < 1f) {
-                drawContent()
-            } else {
-                val capsule = bounds()
-                val radius = minOf(capsule.width, capsule.height) / 2f
-                mask.reset()
-                mask.addRoundRect(RoundRect(capsule, CornerRadius(radius)))
-                rowLayer.record { this@onDrawWithContent.drawContent() }
-                clipPath(mask, ClipOp.Difference) { drawLayer(rowLayer) }
-                clipPath(mask) {
-                    val canvas = drawContext.canvas
-                    canvas.saveLayer(rowBounds, paint)
-                    if (android.os.Build.VERSION.SDK_INT >= 33 && lens != null) {
-                        lensLayer.record { drawLayer(rowLayer) }
-                        lensLayer.renderEffect = lens.effect(capsule, lift())
-                        drawLayer(lensLayer)
-                    } else {
-                        val magnification = 1f + .12f * lift().coerceIn(0f, 1f)
-                        scale(magnification, pivot = capsule.center) { drawLayer(rowLayer) }
-                    }
-                    canvas.restore()
-                }
-            }
-        }
-    }
-}
 
 /** The flat pill: a fill and nothing else. */
 @Composable
@@ -610,11 +422,13 @@ internal fun FlatSelectionPill(
     val shape = remember { RoundedCornerShape(percent = 50) }
     val reduceDynamicBlur = LocalReduceDynamicBlur.current
     val ind = LocalGlassIndicator.current
-    if (reduceDynamicBlur || !isGlassSupported() || !LocalLiquidGlassEnabled.current) {
+    if (reduceDynamicBlur || !isGlassSupported() ||
+        !LocalLiquidGlassEnabled.current
+    ) {
         Box(modifier.background(color, shape))
         return
     }
-    val page = LocalAppBackdrop.current
+    val page = rememberPlayerPage()
     val blurPx = with(LocalDensity.current) { INDICATOR_BLUR.toPx() * ind.blur }
     val backdrop = remember(page, barGlass) { PageAndBarBackdrop(page, barGlass) }
     // Frosted: halaman dan kaca bar di bawah indikator di-blur, lalu diberi
@@ -632,10 +446,11 @@ internal fun FlatSelectionPill(
                 blur(blurPx)
                 // Lengkung lensa tetap ada saat indikator diam, tidak hanya saat digeser.
                 if (ind.restLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    dockCapsuleLens(
+                    lens(
                         refractionHeight = PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth,
                         refractionAmount = PILL_LENS_AMOUNT.toPx() * ind.restRefraction,
                         depthEffect = ind.depth > 0f,
+                        chromaticAberration = false,
                     )
                 }
             },
@@ -664,7 +479,7 @@ internal fun FlatSelectionPill(
 }
 
 /** Blur radius of the resting selection indicator. */
-private val INDICATOR_BLUR = 3.dp
+private val INDICATOR_BLUR = 10.dp
 
 /** Saturation of the page and bar glass seen through the resting indicator. */
 private const val INDICATOR_SATURATION = 2.4f
@@ -703,57 +518,79 @@ private class PageAndBarBackdrop(
 }
 
 /**
- * The raised optical surface samples only the live page and lower material.
- * Tint and diffuse contact light are applied after refraction. The independent
- * foreground row is drawn later using the same capsule geometry.
+ * The lifted pill: a lens over the tab bar that refracts the bar's own glass
+ * and its tab row, drawn above both and free to stand past the bar's edges.
+ *
+ * Clear while it is lifted — the selection fill fades out as the material
+ * comes on and back in as it goes — with a rim and a contact shadow that are
+ * the first things shed on landing, and refraction that eases out behind them.
+ * At the end of that it is drawing the bar, the fill and the tabs with no lens,
+ * which is exactly what [FlatSelectionPill] under the tabs draws.
  */
 @Composable
 internal fun GlassSelectionPill(
     motion: GlassPillMotion,
     fillColor: Color,
     barGlass: LayerBackdrop,
-    pointerInLens: () -> Offset,
-    lowerMaterialBounds: () -> Rect,
+    tabRow: LayerBackdrop,
     modifier: Modifier,
-    raisedAtRest: Boolean = false,
+    /**
+     * Colour the tab row is masked to inside the pill: the accent copy of the
+     * row that Kyant's LiquidBottomTabs records for its lens. Unspecified keeps
+     * the row's own colours.
+     */
+    iconTint: Color = Color.Unspecified,
 ) {
-    val page = LocalAppBackdrop.current
+    val page = rememberPlayerPage()
     val ind = LocalGlassIndicator.current
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val fillMul = if (raisedAtRest) ind.fill * .38f else ind.fill
-    val backdrop = remember(page, barGlass) { PageAndBarBackdrop(page, barGlass) }
+    // White rim on a dark bar, dark rim on a light one: a white edge over a
+    // light page is invisible, so the lens would have nothing to bend.
+    val darkGlass = glassContentColor() == Color.White
+    val edge = if (darkGlass) {
+        Color.White.copy(alpha = BAR_RIM_ALPHA)
+    } else {
+        Color.Black.copy(alpha = BAR_RIM_ALPHA * 0.7f)
+    }
+    // The tab row is drawn on top of the lens, not through it: refracting it
+    // stretched the glyphs and flipped the labels near the pill's edge.
+    val iconLiftMul = ind.iconLift
+    val fillMul = ind.fill
+    val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
+        PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
+    }
+    val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, edge, fillMul) {
+        SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, edge) {
+            fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
+        }
+    }
     Box(
         // Cross-fades into the blurred flat pill underneath as the blur returns.
-        modifier.graphicsLayer { alpha = if (raisedAtRest) 1f else 1f - motion.blurMix }.drawBackdrop(
+        modifier.graphicsLayer { alpha = 1f - motion.blurMix }.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     // Dari lengkung saat diam ke lengkung saat terangkat, tanpa lompatan
                     // ke pil datar yang mengambil alih sesudah mendarat.
-                    val restAmount = if (raisedAtRest) 10.dp.toPx() else if (ind.restLens) PILL_LENS_AMOUNT.toPx() * ind.restRefraction else 0f
-                    val restHeight = if (raisedAtRest) 8.dp.toPx() else if (ind.restLens) PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth else 0f
+                    val restAmount = if (ind.restLens) PILL_LENS_AMOUNT.toPx() * ind.restRefraction else 0f
+                    val restHeight = if (ind.restLens) PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth else 0f
                     val liftAmount = PILL_LENS_AMOUNT.toPx() * ind.liftRefraction
                     val liftHeight = PILL_LENS_HEIGHT.toPx() * ind.liftRefractionWidth
-                    dockCapsuleLens(
+                    lens(
                         refractionHeight = restHeight + (liftHeight - restHeight) * motion.glassPresence,
                         refractionAmount = restAmount + (liftAmount - restAmount) * motion.material,
                         depthEffect = ind.depth > 0f,
-                        dispersion = motion.material,
-                        lowerMaterialBounds = lowerMaterialBounds(),
-                        boundaryPresence = motion.material,
+                        chromaticAberration = false,
+                        chromaticStrength = PILL_CHROMATIC_STRENGTH * 0f * motion.material,
                     )
                 }
             },
             highlight = {
                 val live = motion.material * rimOf(motion.glassPresence)
-                if (raisedAtRest) Highlight.Default.copy(
-                    width = 2.dp,
-                    alpha = .95f,
-                    style = HighlightStyle.Default(angle = 90f, falloff = 3f),
-                ) else Highlight.Ambient.copy(
+                Highlight.Ambient.copy(
                     width = 1.dp,
-                    alpha = restBlend((REST_RIM_ALPHA * ind.rim).coerceIn(0f, 1f), live * .65f),
+                    alpha = restBlend((REST_RIM_ALPHA * ind.rim).coerceIn(0f, 1f), live),
                 )
             },
             shadow = {
@@ -768,22 +605,6 @@ internal fun GlassSelectionPill(
                     alpha = restBlend((REST_INNER_ALPHA * ind.innerShadow).coerceIn(0f, 1f), live),
                 )
             },
-            onDrawSurface = {
-                val fill = fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
-                if (fill.alpha > 0f) drawRect(fill)
-                // Light is applied to the deformed surface, not warped by its shader.
-                // Map the last row-local pointer against the actual current lens bounds.
-                val light = (motion.contactLight * motion.material).coerceIn(0f, 1f)
-                if (light > .001f) {
-                    drawRect(brush = Brush.radialGradient(
-                        0f to Color.White.copy(alpha = .18f * light),
-                        .42f to Color.White.copy(alpha = .075f * light),
-                        1f to Color.Transparent,
-                        center = pointerInLens(),
-                        radius = maxOf(size.width, size.height) * .92f,
-                    ))
-                }
-            },
         ),
     )
 }
@@ -797,14 +618,183 @@ internal fun GlassSelectionPill(
 private val PILL_LENS_HEIGHT = 16.dp
 private val PILL_LENS_AMOUNT = 32.dp
 
+/** Ikon dan label di dalam pill terangkat membesar sebesar ini pada material penuh (Kyant: 1 -> 1.2). */
+private const val PILL_ICON_LIFT_SCALE = 0.2f
+
+/**
+ * Rainbow fringe of the lifted pill, a fraction of the shader's full strength.
+ * At 1 the dispersion paints a thick rainbow around the corners; this keeps
+ * only a faint hint of it.
+ */
+private const val PILL_CHROMATIC_STRENGTH = 0.15f
+
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
 /** [rest] at `live` 0, up to 1 at `live` 1. */
 private fun restBlend(rest: Float, live: Float): Float = (rest + (1f - rest) * live).coerceIn(0f, 1f)
 
+/** The bar's own edge, drawn into what the lens refracts so the lens bends it too. */
+private val BAR_RIM_WIDTH = 1.dp
+private const val BAR_RIM_ALPHA = 0.35f
+
+/** How far the bar's shadow halo reaches past its edge, and how dark it starts. */
+private val BAR_HALO_REACH = 8.dp
+private const val BAR_HALO_ALPHA = 0.10f
+private const val BAR_HALO_STEPS = 7
+
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,
     offset = DpOffset(0.dp, 2.dp),
     color = Color.Black.copy(alpha = 0.3f),
 )
+
+/**
+ * What the pill refracts, bottom to top: the page, the bar's glass, the
+ * selection fill, and the tab row. The fill sits under the tabs here for the
+ * same reason the flat pill does — over them it would grey the glyphs.
+ */
+private class SelectionPillBackdrop(
+    private val page: Backdrop,
+    private val bar: LayerBackdrop,
+    private val tabs: Backdrop,
+    private val tint: Color,
+    private val edge: Color,
+    private val fill: () -> Color,
+) : Backdrop {
+
+    override val isCoordinatesDependent: Boolean = true
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    ) {
+        with(page) { drawBackdrop(density, coordinates, layerBlock) }
+        with(bar) { drawBackdrop(density, coordinates, layerBlock) }
+        drawBarRim(bar, coordinates, edge)
+        val color = fill()
+        if (color.alpha > 0f) {
+            // Past every edge: the recorded area includes the lens's padding.
+            drawRect(
+                color = color,
+                topLeft = Offset(-size.width, -size.height),
+                size = Size(size.width * 3, size.height * 3),
+            )
+        }
+        if (tint != Color.Unspecified) {
+            // The tab row, masked to one colour: what the pill shows of the
+            // tabs under it, refracted by the lens.
+            drawTinted(tint) { with(tabs) { drawBackdrop(density, coordinates, layerBlock) } }
+        } else {
+            with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
+        }
+    }
+}
+
+/**
+ * The exported bar glass has no rim (it is recorded without one), so the lens
+ * would refract a bar with no visible edge. This strokes the bar's pill edge at
+ * the bar's own position, inside the pill's coordinate space, before the lens
+ * bends everything.
+ */
+private fun DrawScope.drawBarRim(bar: LayerBackdrop, coordinates: LayoutCoordinates?, edge: Color) {
+    val barCoordinates = bar.layerCoordinates ?: return
+    val here = coordinates ?: return
+    if (!barCoordinates.isAttached || !here.isAttached) return
+    val offset = try {
+        barCoordinates.localPositionOf(here)
+    } catch (_: Exception) {
+        here.positionInWindow() - barCoordinates.positionInWindow()
+    }
+    val barSize = barCoordinates.size.toSize()
+    if (barSize.width <= 0f || barSize.height <= 0f) return
+    val strokeWidth = BAR_RIM_WIDTH.toPx()
+    val radius = minOf(barSize.width, barSize.height) / 2f
+    val haloReach = BAR_HALO_REACH.toPx()
+    val ring = haloReach / BAR_HALO_STEPS
+    // Bright along the top and bottom edges, dim between.
+    val rim = Brush.verticalGradient(
+        colors = listOf(edge, edge.copy(alpha = edge.alpha * 0.3f), edge),
+        startY = 0f,
+        endY = barSize.height,
+    )
+    translate(-offset.x, -offset.y) {
+        // The bar's soft shadow, which the exported glass leaves out: a dark
+        // halo fading outward from the edge, so the pill's lens has something
+        // to bend on the far side of the edge as well as on the near side.
+        for (i in 1..BAR_HALO_STEPS) {
+            val t = i / BAR_HALO_STEPS.toFloat()
+            val grow = haloReach * t
+            drawRoundRect(
+                color = Color.Black.copy(alpha = BAR_HALO_ALPHA * (1f - t)),
+                topLeft = Offset(-grow, -grow),
+                size = Size(barSize.width + grow * 2f, barSize.height + grow * 2f),
+                cornerRadius = CornerRadius(radius + grow, radius + grow),
+                style = Stroke(width = ring),
+            )
+        }
+        drawRoundRect(
+            brush = rim,
+            topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+            size = Size(barSize.width - strokeWidth, barSize.height - strokeWidth),
+            cornerRadius = CornerRadius(radius - strokeWidth / 2f, radius - strokeWidth / 2f),
+            style = Stroke(width = strokeWidth),
+        )
+    }
+}
+
+/**
+ * The tab row under the lifted pill, masked to [tint] when set, with no
+ * refraction. Digambar diperbesar terhadap pusat pill sebesar [iconScale],
+ * jadi ikon dan label di dalam lens ikut membesar saat pill terangkat,
+ * seperti LiquidBottomTab Kyant (1 -> 1.2 mengikuti tekanan).
+ */
+private class PillTabsBackdrop(
+    private val tabs: Backdrop,
+    private val tint: Color,
+    private val iconScale: () -> Float = { 1f },
+) : Backdrop {
+
+    override val isCoordinatesDependent: Boolean = true
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    ) {
+        val s = iconScale()
+        val draw: DrawScope.() -> Unit = {
+            scale(s, pivot = center) {
+                with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
+            }
+        }
+        if (tint != Color.Unspecified) drawTinted(tint, draw) else draw()
+    }
+}
+
+/** Draws [block] and recolours everything it painted to [tint], keeping its alpha. */
+private fun DrawScope.drawTinted(tint: Color, block: DrawScope.() -> Unit) {
+    val paint = Paint().apply { colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn) }
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(-size.width, -size.height, size.width * 2f, size.height * 2f), paint)
+    block()
+    canvas.restore()
+}
+
+/** Bridge the page capture to the donor renderer without recapturing the page. */
+@Composable
+private fun rememberPlayerPage(): Backdrop {
+    val page = LocalAppBackdrop.current
+    return remember(page) {
+        object : Backdrop {
+            override val isCoordinatesDependent = true
+            override fun DrawScope.drawBackdrop(
+                density: Density, coordinates: LayoutCoordinates?,
+                layerBlock: (GraphicsLayerScope.() -> Unit)?
+            ) {
+                with(page) { drawBackdrop(density, coordinates, layerBlock) }
+            }
+        }
+    }
+}

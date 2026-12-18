@@ -1109,3 +1109,7 @@ Source 0ad6736 passed [ordinary CI 1275](https://github.com/Batmancpu/Player/act
 Add bounded frame deadline percentiles from Android frame metrics, distinguish native and JVM heap observations, and retain sanitized matched exit measurements. Add per-title local branding and crop overrides shared by Home and Details. Native trace parsing follows the Android debuggerd tombstone schema and retains only allowlisted module names, build IDs and relative offsets. See https://android.googlesource.com/platform/system/core/+/6a0266583890fe46838b5e7df4c62cb2fcf3630e/debuggerd/proto/tombstone.proto . No raw trace or source paths are exported.
 
 The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, full-device and focused CI. The visual and live-provider limitations in STATUS remain open. No release published.
+
+### 2026-12-18 · Round 4 implementation checkpoint
+
+Round 4 work is in progress. See [the execution ledger](https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/round-4/STATUS.md) for verification and remaining work.

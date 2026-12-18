@@ -27,7 +27,8 @@ class GlassIntegrationTest(unittest.TestCase):
         video = (root / "player/LiveVideoGlass.kt").read_text()
         self.assertIn("extentFraction: Float = .5f", edge)
         self.assertIn("maxOf(statusInsetDp, (statusInsetDp + 34f) * extentFraction)", geometry)
-        self.assertIn("CinemaStatusGlyphContrast", cinema)
+        self.assertNotIn("CinemaStatusGlyphContrast(", cinema)
+        self.assertIn("alpha * .075f", edge)
         self.assertNotIn("layerBackdrop(edgeSource)", cinema)
         self.assertNotIn("0x4028282E", player)
         self.assertNotIn("0x4015151B", player)
@@ -186,36 +187,19 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("expandedElevation = 0.dp", dock)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 
-    def test_dock_records_visible_lower_material_before_selection(self):
+    def test_donor_dock_capture_and_attachment(self):
         folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
         dock = (folder / "FloatingTabBar.kt").read_text()
         lens = (folder / "GlassSelectionPill.kt").read_text()
-        capture = dock.split("private fun Modifier.recordDockMaterial", 1)[1].split("/**", 1)[0]
-        self.assertIn(".layerBackdrop(backdrop).padding(12.dp)", capture)
-        self.assertLess(capture.index("!constraints.hasBoundedHeight"), capture.index("Constraints.fixed("))
-        self.assertIn("!constraints.hasBoundedWidth", capture)
-        self.assertIn("measurable.measure(constraints)", capture)
         expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
-        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("FlatSelectionPill("))
         self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("GlassSelectionPill("))
-        self.assertLess(expanded.index("GlassSelectionPill("), expanded.index(".dockForegroundMask("))
-        self.assertNotIn("LocalGlassExport provides barGlass", expanded)
-        composition = lens.split("private class PageAndBarBackdrop(", 1)[1].split("@Composable", 1)[0]
-        self.assertLess(composition.index("with(page) { drawBackdrop"), composition.index("bar?.let"))
-        self.assertNotIn("PillTabsBackdrop", lens)
-        self.assertNotIn("SelectionPillBackdrop", lens)
-        self.assertIn("pointerInLens = { pill.contactPosition - livePillBounds().topLeft }", expanded)
-        self.assertIn("center = pointerInLens()", lens)
-        mask = lens.split("internal fun Modifier.dockForegroundMask(", 1)[1].split("/**", 1)[0]
-        self.assertIn("rowLayer.record", mask)
-        self.assertIn("clipPath(mask, ClipOp.Difference)", mask)
-        self.assertIn("clipPath(mask)", mask)
-        self.assertIn("RoundRect(capsule, CornerRadius(radius))", mask)
-        self.assertIn("bounds = livePillBounds", expanded)
+        self.assertIn(".layerBackdrop(tabRow)", expanded)
+        self.assertIn("SelectionPillBackdrop(page, barGlass, tabsBackdrop", lens)
+        self.assertIn("drawBarRim(bar, coordinates, edge)", lens)
+        self.assertIn("Offset(overShiftPx(), 0f)", expanded)
+        self.assertNotIn("verticalOffsetPx", expanded)
         self.assertIn("center = livePillCenter", expanded)
         self.assertIn("size = livePillSize", expanded)
-        self.assertNotIn("drawBarRim", lens)
-        self.assertNotIn("BAR_HALO_STEPS", lens)
 
     def test_dock_pointer_has_one_owner_and_no_per_event_animation_launch(self):
         folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
@@ -223,70 +207,26 @@ class GlassIntegrationTest(unittest.TestCase):
         motion = (folder / "GlassSelectionPill.kt").read_text()
         expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1].split("private fun SharedTransitionScope.ExpandedStandaloneTab", 1)[0]
         self.assertEqual(1, expanded.count(".pointerInput(Unit)"))
-        self.assertIn("pill.position + inverseRubberOvershoot(pill.over)", expanded)
-        self.assertIn("initialPosition + delta.x * direction / step", expanded)
         self.assertIn("if (!normalUp)", expanded)
         self.assertIn("it.id != down.id && it.pressed", expanded)
-        for method, following in (("fun dragTo(", "private fun decayStoppedVelocity"), ("fun pullVertically(", "fun endContact"), ("fun pullOver(", "private fun releaseOver")):
-            body = motion.split(method, 1)[1].split(following, 1)[0]
-            self.assertNotIn("scope.launch", body)
-            self.assertNotIn(".snapTo(", body)
-        self.assertIn("if (!contactActive) return", motion)
-        self.assertIn("decayStoppedVelocity()", motion)
-        self.assertIn("initialVelocity = initialVelocity", motion)
-        appearance = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerAppearance.kt").read_text()
-        self.assertIn('ICON_LIFT("Icon lift", 0f..2f, .7f)', appearance)
-        self.assertIn('LIFT("Indicator lift", 0f..2f, .75f)', appearance)
-        self.assertIn("value in field.range", appearance)
+        drag = motion.split("fun dragTo(", 1)[1].split("fun release(", 1)[0]
+        self.assertNotIn("scope.launch", drag)
+        self.assertIn("pointerPosition = position", drag)
+        self.assertIn("pointerVelocity", drag)
+        over = motion.split("fun pullOver(", 1)[1].split("private fun releaseOver", 1)[0]
+        self.assertNotIn("scope.launch", over)
 
-    def test_dock_fallback_skips_optical_layers_and_respects_motion_opt_out(self):
+    def test_dock_fallback_respects_motion_opt_out(self):
         folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
         dock = (folder / "FloatingTabBar.kt").read_text()
         lens = (folder / "GlassSelectionPill.kt").read_text()
-        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1].split("private fun SharedTransitionScope.ExpandedStandaloneTab", 1)[0]
+        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
         self.assertIn("LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion", expanded)
         self.assertIn("if (glassPill) rememberLayerBackdrop() else null", expanded)
-        self.assertIn("if (barGlass != null) Modifier.recordDockMaterial(barGlass) else Modifier", expanded)
-        self.assertIn("if (glassPill && (!reduceAnimation || raisedAtRest)) Modifier.dockForegroundMask(", expanded)
-        self.assertIn("LaunchedEffect(selectedTabIndex, reduceAnimation)", expanded)
-        self.assertIn("if (reduceAnimation) {", expanded)
         self.assertIn("pill.snapTo(selectedTabIndex)", expanded)
-        self.assertIn("private fun stretch(): Float = if (reduceMotion) 0f else", lens)
-        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
-        self.assertIn("dockContactHazeFollowsDifferentTouchOffsetsAtTheSameHeldGeometry", test)
-        self.assertIn("dockMotionOptOutAndSolidFallbackRetainAccessibleNavigation", test)
-        self.assertIn("leftDelta > 1.0 && rightDelta > 1.0", test)
-        self.assertIn("heldIcon > restIcon && heldLabel > restLabel", test)
-        self.assertIn("indication = if (glassPill && !reduceAnimation && (isSelected || !pill.isFlat)) null", expanded)
-        self.assertIn("else tab.indication?.invoke()", expanded)
-        self.assertIn("if (home.contains(px, py)) continue", test)
-        self.assertIn("changedOutside <= maxOf(4, testedOutside / 100)", test)
-        self.assertIn("clickDockTab(1)", test)
-        self.assertIn("commits.get() == setting + 1 && hasCommittedDockSelection(1)", test)
-
-    def test_dock_optics_use_bounded_nonfolding_sampling_and_local_contrast(self):
-        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass"
-        optics = (folder / "floatingtabbar/DockOptics.kt").read_text()
-        lens = (folder / "floatingtabbar/GlassSelectionPill.kt").read_text()
-        material = (folder / "PlayerLiquidGlass.kt").read_text()
-        self.assertIn("band * .55f", optics)
-        self.assertIn("runtimeShaderEffect(", optics)
-        self.assertIn("1.0 - t * t * (3.0 - 2.0 * t)", optics)
-        self.assertIn("content.eval(sampled)", optics)
-        self.assertIn("lowerMaterialBounds: Rect? = null", optics)
-        self.assertIn("float2 outerPoint = nearest + normal * radius", optics)
-        self.assertIn("localAmount = mix(amount, min(amount, budget), boundaryPresence)", optics)
-        self.assertIn("float2 sampled = coord - normal * localAmount * edge - p * magnification", optics)
-        self.assertIn("float softened = shoulder + (luma - shoulder) * 0.38", optics)
-        self.assertIn("lowerMaterialBounds = lowerMaterialBounds()", lens)
-        test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
-        self.assertIn("exposed > interior + 12 && exposed <= rawExposed - 24", test)
-        self.assertIn("The lower-material boundary survives within the upper lens", test)
-        self.assertIn("optics.displacement * .06f", optics)
-        self.assertGreaterEqual(lens.count("dockCapsuleLens("), 2)
-        self.assertIn("foregroundContrast: Float = 1f", material)
-        self.assertIn("if (dockMaterial) .46f else foregroundContrast.coerceIn(0f, 1f)", material)
-        self.assertIn("brightness = -(1f - contrast) * .5f", material)
+        self.assertIn("if (reduceMotion)", lens)
+        self.assertIn("if (reduceDynamicBlur || !isGlassSupported()", lens)
+        self.assertIn("pointerOver = value", lens)
 
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()

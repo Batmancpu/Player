@@ -47,3 +47,11 @@ No Apple SF Symbols, SF fonts, Apple logos, or proprietary artwork are bundled. 
 The live optical renderer is Kyant AndroidLiquidGlass 2.0.2 (`io.github.kyant0:backdrop-android`), Apache License 2.0. Player retains its adapted capture sources and brrMusic gesture motion. The older vendored optical shader and effect implementations were removed from the app.
 
 - AndroidX Media3 Inspector and Inspector Frame 1.11.1 ([Apache-2.0](https://github.com/androidx/media/blob/1.11.1/LICENSE)): local-only resume-frame extraction through an explicit content data source.
+
+### Round 4 dock
+
+The dock motion and optical capture implementation is adapted from
+[Batmancpu/brrMusic](https://github.com/Batmancpu/brrMusic/tree/869add8bb411b605ddbe9c0a41460cae0b4b5689/app/src/main/java/com/music/zenith/ui/components)
+under GPL-3.0. The selection motion also retains the liquid_glass_easy MIT
+attribution and the vendored Backdrop Apache-2.0 notices. Player adapts page
+capture, settings, navigation and collapse geometry.

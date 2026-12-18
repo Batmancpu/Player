@@ -32,6 +32,7 @@ import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnect
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.data.backup.PortableManualMatch
+import com.mangoloads.player.ui.library.displayAudienceScore
 import com.mangoloads.player.ui.library.TitleWatchProgress
 import com.mangoloads.player.ui.library.selectedEdition
 import com.mangoloads.player.ui.library.rememberConfirmedMovieEditionGroups
@@ -153,9 +154,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = cinemaCanvasColor(amoled = false)
-private val Panel = Color(0xFF2B2B2D)
-private val Muted = Color(0xFFC2C2C5)
+internal val Ink = cinemaCanvasColor(amoled = false)
+internal val Panel = Color(0xFF2B2B2D)
+internal val Muted = Color(0xFFC2C2C5)
 private val Capsule = RoundedCornerShape(50)
 
 private class SearchFieldAnchor {
@@ -458,6 +459,7 @@ internal fun CinemaLibrary(
     artworkRevision: Long = 0,
 ) {
     val context = LocalContext.current
+    val imdbSnapshot = rememberImdbRatings(tree, titles)
     val resolver = remember(context, tree, artworkRevision) { LocalArtworkResolver.create(context, tree) }
     val settingsStore = remember(context) { PlayerUiSettingsStore(context) }
     val scopedContinueResume by produceState<Pair<String, Map<String, PlaybackResumePoint>>?>(null,
@@ -762,6 +764,7 @@ internal fun CinemaLibrary(
 
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     CompositionLocalProvider(
+        LocalImdbSnapshot provides imdbSnapshot,
         LocalProfileDiagnostics provides diagnosticAction,
         LocalProfileMenu provides ProfileMenuController(profileMenu?.token) { request ->
             if (profileMenu == null && !settings && !settingsMounted) profileMenu = request
@@ -1211,9 +1214,7 @@ internal fun CinemaLibrary(
                 }
                 CinemaScrollEdge(backdrop, capture && appearance.progressiveBlur, edgeProgress, pageInk,
                     Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f)
-                CinemaStatusGlyphContrast({
-                    if (tab == CinemaTab.HOME && titles.isNotEmpty()) maxOf(.35f, edgeProgress()) else edgeProgress()
-                }, Modifier.align(Alignment.TopCenter), maxAlpha = if (tab == CinemaTab.HOME) .23f else .52f)
+
             }
             if (tab == CinemaTab.HOME && title == null && !showFiles && titles.isNotEmpty()) {
                 fun displacementDp(): Float = if (browseScroll.firstVisibleItemIndex > 0) 80f
@@ -2194,54 +2195,21 @@ private fun TitlePage(
                                 }
                             }
                             var coordinates by remember(slot) { mutableStateOf<LayoutCoordinates?>(null) }
-                            Column(Modifier.width(catalogueEpisodeWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp)
-                                .clip(RoundedCornerShape(14.dp)).background(Panel)
-                                .semantics { testTag = "cinema-episode-card"; testTagsAsResourceId = true }
-                                .clickable(enabled = local != null, role = Role.Button) {
-                                    local?.let {
-                                        suppressHeroForMovie = true
-                                        onPlayFromControl(it, frame, coordinates.playbackOrigin())
-                                    }
-                                }) {
-                                AsyncImage(if (imageFailed) frame else image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                    .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
-                                    .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop,
-                                    onError = { if (image != null && !imageFailed) imageFailed = true })
-                                val saved = local?.let { resume[it.documentId] }
-                                val progress = saved?.let { catalogueResumeProgress(it.positionMs, it.durationMs) }
-                                if (progress != null && progress > 0f) {
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = Color.White,
-                                        trackColor = Color.White.copy(alpha = .18f),
-                                    )
-                                }
-                                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Episode ${slot.second}", color = Muted, style = MaterialTheme.typography.labelMedium)
-                                        Text(episode?.name?.takeIf(String::isNotBlank) ?: "Episode ${slot.second}",
-                                            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        saved?.durationMs?.takeIf { it > 0L }?.let {
-                                            Text("${it / 60_000L} min", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                    var episodeMenu by remember(slot) { mutableStateOf(false) }
-                                    Box {
-                                        AnchoredLiquidMenu(expanded = episodeMenu, onDismissRequest = { episodeMenu = false },
-                                            anchor = { IconButton(onClick = { episodeMenu = true }) {
-                                                PlayerGlyphIcon(PlayerGlyph.MORE, "Episode actions")
-                                            } },
-                                        ) {
-                                            DropdownMenuItem(text = { Text("Show all episode files") }, onClick = {
-                                                episodeMenu = false
-                                                showEpisodeFiles = true
-                                            })
-                                        }
-                                    }
-                                }
-                            }
+                            val saved = local?.let { resume[it.documentId] }
+                            EpisodeCard(
+                                number = slot.second, episode = episode,
+                                image = if (imageFailed) frame else image ?: frame,
+                                width = catalogueEpisodeWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp,
+                                durationMs = saved?.durationMs,
+                                progress = saved?.let { catalogueResumeProgress(it.positionMs, it.durationMs) },
+                                onImageError = { if (image != null && !imageFailed) imageFailed = true },
+                                onPositioned = { coordinates = it },
+                                onPlay = local?.let { file -> {
+                                    suppressHeroForMovie = true
+                                    onPlayFromControl(file, frame, coordinates.playbackOrigin())
+                                } },
+                                onFiles = { showEpisodeFiles = true },
+                            )
                         }
                     }
                     TextButton(onClick = { showEpisodeFiles = !showEpisodeFiles }, modifier = Modifier.padding(horizontal = 18.dp)) {
@@ -2389,7 +2357,7 @@ private fun TitlePage(
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     listing?.genre?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
-                    listing?.audienceScore?.let {
+                    listing?.displayAudienceScore(LocalImdbSnapshot.current)?.let {
                         Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10", color = Muted)
                     }
                     ExpandableSynopsis(listing?.summary.orEmpty(), { showSynopsis = true }, Modifier.padding(top = 10.dp))
@@ -2404,7 +2372,7 @@ private fun TitlePage(
                 DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
                 DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
                 DetailFact("Rated", listing?.rating?.ifBlank { null })
-                DetailFact("Audience score", listing?.audienceScore?.let {
+                DetailFact("Audience score", listing?.displayAudienceScore(LocalImdbSnapshot.current)?.let {
                     "IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10 · ${it.source}"
                 } ?: "Unavailable")
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
@@ -2432,7 +2400,6 @@ private fun TitlePage(
     }
     if (!detailIme) CinemaScrollEdge(backdrop, edgeEnabled, detailEdgeProgress, pageInk,
         Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f)
-    if (!detailIme) CinemaStatusGlyphContrast(detailEdgeProgress, Modifier.align(Alignment.TopCenter), maxAlpha = .20f)
     }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
@@ -3072,7 +3039,7 @@ private fun LibrarySettings(
             }
             item(key = "settings-library") {
                 CinemaSettingsGroup("Library") {
-                    listOf("Library & Files", "Hidden Titles", "Storage", "Backup & Restore").forEach { name ->
+                    listOf("Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore").forEach { name ->
                         CinemaSettingsAction(name) { section = name }
                     }
                 }
@@ -3089,6 +3056,7 @@ private fun LibrarySettings(
             TextButton(onClick = { section = "root" }) { Text("‹ Settings") }
             Text(section, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
+        if (section == "IMDb ratings") item { ImdbRatingsSettings() }
         if (section == "Playback") item { LibraryPlaybackSettings() }
         if (section == "Appearance") item {
             CinemaSettingsGroup("Appearance") {
