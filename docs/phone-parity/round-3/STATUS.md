@@ -72,3 +72,7 @@ Reviewed actual navigation, menu and profile frames from 1289. The synthetic mis
 ### 2026-12-18 · Compiler correction
 
 [8260eec](https://github.com/Batmancpu/Player/commit/8260eec1224a827df4a381a6de321075852fe02b) failed [ordinary 1291](https://github.com/Batmancpu/Player/actions/runs/50272796391), [optimized 1292](https://github.com/Batmancpu/Player/actions/runs/50272814458) and device compilation. Kotlin reported an unresolved acceptedModel reference in the hero placeholder condition. Replace it with acceptedPainter. No visual profiles, baseline comparison or release were verified on that SHA. Retry all exact-source gates.
+
+### 2026-12-18 · Verification dispatch correction
+
+Source a82ada3 corrected the compiler error. Its one-time dispatcher [skipped](https://github.com/Batmancpu/Player/actions/runs/50279005372) because the predecessor guard still referred to the previous commit. Correct the guard for the next exact head without changing product code. Ordinary [1296](https://github.com/Batmancpu/Player/actions/runs/50279005318) is in progress. All other gates remain pending.

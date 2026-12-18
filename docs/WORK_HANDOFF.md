@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 verification dispatch correction
+
+2026-12-18 — Round 3 verification dispatch correction. The guard on a82ada3 retained the previous predecessor and skipped. Correct the exact parent check for this one-time dispatch. Product sources remain unchanged. Ordinary CI is running. Verify optimized, full-device and focused workflows on the next exact SHA. No release.
+
 ## 2026-12-18 · Round 3 compiler correction
 
 2026-12-18 — Round 3 compiler correction. Source 8260eec failed ordinary, optimized and device compilation because the decoded-painter change left one obsolete acceptedModel reference. Replace it with acceptedPainter. The four visual profiles and matched baseline comparison have not run. Retry exact-source checks before release.
