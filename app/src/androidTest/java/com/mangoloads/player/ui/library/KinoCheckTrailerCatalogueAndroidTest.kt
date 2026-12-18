@@ -13,6 +13,7 @@ class KinoCheckTrailerCatalogueAndroidTest {
 
     private fun entity() = JSONObject().put("imdb_id", movie.imdbId).put("language", "en").put("trailer",
         JSONObject().put("language", "en").put("categories", JSONArray().put("Trailer"))
+            .put("youtube_channel_id", "UCabcdefghijklmnopqrstuv")
             .put("youtube_video_id", "EJJedP2_7_k")
             .put("resource", JSONObject().put("imdb_id", movie.imdbId).put("type", "movie"))
             .put("url", "https://untested.invalid/no-video"))
@@ -24,11 +25,14 @@ class KinoCheckTrailerCatalogueAndroidTest {
         assertNull(KinoCheckTrailerCatalogue.parse(entity(), movie.copy(series = true)))
         assertNull(KinoCheckTrailerCatalogue.parse(entity().put("imdb_id", "tt1234567"), movie))
         assertNull(KinoCheckTrailerCatalogue.requestUrl(OnlineTrailerTitle("tt4154796&path=/library", false)))
+        val noChannel = entity().apply { getJSONObject("trailer").remove("youtube_channel_id") }
+        assertNull(KinoCheckTrailerCatalogue.parse(noChannel, movie))
         val wrongLanguage = entity().apply { getJSONObject("trailer").put("language", "de") }
         assertNull(KinoCheckTrailerCatalogue.parse(wrongLanguage, movie))
         val preview = entity().apply { getJSONObject("trailer").put("categories", JSONArray().put("Teaser")) }
         assertNull(KinoCheckTrailerCatalogue.parse(preview, movie))
-        val badId = entity().apply { getJSONObject("trailer").put("youtube_video_id", "https://a.co") }
+        val badId = entity().apply { getJSONObject("trailer").put("youtube_channel_id", "UCabcdefghijklmnopqrstuv")
+            .put("youtube_video_id", "https://a.co") }
         assertNull(KinoCheckTrailerCatalogue.parse(badId, movie))
         val mismatchedResource = entity().apply {
             getJSONObject("trailer").getJSONObject("resource").put("imdb_id", "tt1234567")
@@ -37,7 +41,8 @@ class KinoCheckTrailerCatalogueAndroidTest {
     }
     @Test fun differentOfficialUploadsRemainExactDedupeAndBounded() {
         fun video(id: String, different: String? = null) = JSONObject()
-            .put("language", "en").put("categories", JSONArray().put("Trailer")).put("youtube_video_id", id)
+            .put("language", "en").put("categories", JSONArray().put("Trailer")).put("youtube_channel_id", "UCabcdefghijklmnopqrstuv")
+            .put("youtube_video_id", id)
             .put("resource", JSONObject().put("imdb_id", different ?: movie.imdbId).put("type", "movie"))
         val entity = entity().put("videos", JSONArray()
             .put(video("EJJedP2_7_k"))

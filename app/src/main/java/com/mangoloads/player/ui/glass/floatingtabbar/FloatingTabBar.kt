@@ -215,6 +215,7 @@ val LocalTabPillGeometry = compositionLocalOf<() -> Offset> { { Offset.Unspecifi
 internal class TabPillMask {
     var rowCoordinates by mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
     var rect: () -> Rect = { Rect.Zero }
+    var active: () -> Boolean = { false }
 }
 internal val LocalTabPillMask = compositionLocalOf<TabPillMask?> { null }
 
@@ -1197,6 +1198,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     pillMask.rect = livePillBounds
     val currentLivePillBounds by rememberUpdatedState(livePillBounds)
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
+    pillMask.active = maskForeground
     val currentMaskForeground by rememberUpdatedState(maskForeground)
 
     LaunchedEffect(selectedTabIndex, reduceAnimation) {

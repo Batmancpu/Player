@@ -299,8 +299,8 @@ class OfflineLibraryAndroidTest {
             assertEquals(listOf("A. Actor"), saved.cast)
             assertEquals("xEQP4VVuyrY", saved.trailerId)
             assertEquals(
-                listOf(EpisodeListing(1, 2, "Voyage", "https://episodes.metahub.space/tt0000002/1/2/w780.jpg"),
-                    EpisodeListing(2, 1, "Home", "")),
+                listOf(EpisodeListing(1, 2, "Voyage", "https://episodes.metahub.space/tt0000002/1/2/w780.jpg", factVideoId = "tt0000002:1:2"),
+                    EpisodeListing(2, 1, "Home", "", factVideoId = "tt0000002:2:1")),
                 saved.episodes,
             )
         } finally {

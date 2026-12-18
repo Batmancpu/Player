@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '4379457846e9cbaf8f6fab3e0411e7df48de21b6' &&
-      github.event.head_commit.message == 'fix(player): verify donor surface and consent-gated preview' }}
+      github.event.before == '4891e49b7464a57dbaf392e13a58a9eadbbc09da' &&
+      github.event.head_commit.message == 'fix(player): repair device evidence and dock contrast' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

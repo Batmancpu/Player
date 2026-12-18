@@ -145,7 +145,7 @@ internal fun PlayerGlassDock(
 private fun DockTinted(selected: Boolean, glass: Boolean, accent: Color, content: @Composable (Color) -> Unit) {
     val mask = LocalTabPillMask.current
     val normal = Color.White.copy(alpha = .88f)
-    if (!glass || mask == null) {
+    if (!glass || mask == null || !mask.active()) {
         content(if (selected) accent else normal)
         return
     }

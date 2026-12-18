@@ -43,3 +43,9 @@ The missing imports are restored and the host contract now verifies
 explicit consent and protection. Added the donor surface factory and
 identity-bound partial episode fact retention. The previous runs do not
 verify these changes. Re-run all gates on the next SHA.
+
+## Device verification repair
+
+[Ordinary 1354 revision](https://github.com/Batmancpu/Player/actions/runs/50322407096) passed on 4891e49b7464a57dbaf392e13a58a9eadbbc09da, including optimized unsigned packaging. The guarded dispatch completed. Focused episode and dock checks passed. [Full suite](https://github.com/Batmancpu/Player/actions/runs/50322447443) failed two shards while offline playback passed. Logs show episode identity expectations missing the new fact ID, catalogue fixtures missing channel evidence, and dock pixel checks detecting absent resting tint and insufficient white-background contrast. [Matched comparison](https://github.com/Batmancpu/Player/actions/runs/50322463103) timed out inside waitForIdleSync during continuous animation.
+
+Updated fixtures to supply verified IDs and explicit missing-channel rejection, corrected flat-state tint and dark-surface contrast, and replaced unbounded idle waits with bounded settling. These changes require fresh device verification and rendered inspection. The new guarded dispatch repeats all gates. No signed release published.

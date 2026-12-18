@@ -106,7 +106,7 @@ class Round4VisualComparisonTest {
                 }
             }
             awaitLabel("Title details")
-            instrumentation.waitForIdleSync()
+            SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
             SystemClock.sleep(1800) // Allow the same local artwork decode to settle on both builds.
             capture("home", SystemClock.uptimeMillis())
             val memoryBefore = android.os.Debug.getPss()
@@ -119,7 +119,7 @@ class Round4VisualComparisonTest {
                     capture("forward-middle", start)
                 }
                 awaitLabel("Back to library")
-                instrumentation.waitForIdleSync()
+                SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
                 if (cycle == 0) capture("details", start)
                 val back = SystemClock.uptimeMillis()
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -128,7 +128,7 @@ class Round4VisualComparisonTest {
                     capture("back-middle", back)
                 }
                 awaitLabel("Title details")
-                instrumentation.waitForIdleSync()
+                SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
                 if (cycle == 0) capture("returned", back)
             }
             fun dockBounds(label: String): Rect {
@@ -165,7 +165,7 @@ class Round4VisualComparisonTest {
                 } finally {
                     inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY())
                 }
-                instrumentation.waitForIdleSync()
+                SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
             }
             val sorted = synchronized(frames) { frames.filter { it > 0 }.sorted() }
             check(sorted.isNotEmpty())
