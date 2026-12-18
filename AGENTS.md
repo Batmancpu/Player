@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Reviewed the timestamped synthetic recording at one-second intervals. Home, profile, settings, Search, Details and anchored menu render; the transition occurs between samples. Extract higher-rate motion sheets around the observed routes for closer review. Product code unchanged.
+
 - 2026-12-18 — The recording archive contains the validated synthetic video and no individual frame files. The first contact-sheet attempt lacked ffmpeg on the runner. Install the same video tooling used by the capture job, then inspect timestamped motion sheets. Product sources unchanged.
 
 - 2026-12-18 — Focused dock passed with measured hues +78 and -84. The uploaded artifact did not contain the individual compositor files, so review the verified synthetic screen recording as timestamped contact sheets. Product sources remain unchanged. Publication awaits this review.

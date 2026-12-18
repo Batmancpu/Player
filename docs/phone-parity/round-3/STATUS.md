@@ -1,5 +1,9 @@
 # Round 3 execution ledger
 
+### 2026-12-18 · Motion review
+
+Reviewed the timestamped synthetic recording at one-second intervals. Home, profile, settings, Search, Details and anchored menu render; the transition occurs between samples. Extract higher-rate motion sheets around the observed routes for closer review. Product code unchanged. [Recording extraction](https://github.com/Batmancpu/Player/actions/runs/50303804535) succeeded.
+
 ### 2026-12-18 · Video review tooling
 
 The recording archive contains the validated synthetic video and no individual frame files. The first contact-sheet attempt lacked ffmpeg on the runner. Install the same video tooling used by the capture job, then inspect timestamped motion sheets. Product sources unchanged. [Extraction failure](https://github.com/Batmancpu/Player/actions/runs/50303559695) was caused by the missing executable.

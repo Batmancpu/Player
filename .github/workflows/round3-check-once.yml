@@ -8,8 +8,8 @@ jobs:
   review:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '2ff4f255b9cb723182f4edd814005400d7e45442' &&
-      github.event.head_commit.message == 'test(round3): install video review tooling' }}
+      github.event.before == '756fc61df7743b7f0cb93e804dcbcae1f4bf5ad7' &&
+      github.event.head_commit.message == 'test(round3): inspect transition motion at frame intervals' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,9 +37,10 @@ jobs:
               assert len(videos) == 1, videos
               video = root / "synthetic.mp4"
               video.write_bytes(archive.read(videos[0]))
-          filters = "fps=1,scale=150:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='%{pts}':x=3:y=3:fontsize=12:fontcolor=white:box=1:boxcolor=black,tile=4x4"
-          subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", filters, "-vsync", "vfr", str(root / "sheet-%03d.png")], check=True)
-          sheets = sorted(root.glob("sheet-*.png"))
+          for start, duration in ((23, 3), (31, 3), (34, 3), (37, 1)):
+              filters = f"fps=12,setpts=PTS+{start}/TB,scale=180:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='%{{pts}}':x=3:y=3:fontsize=13:fontcolor=white:box=1:boxcolor=black,tile=5x4"
+              subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(duration), "-i", str(video), "-vf", filters, "-vsync", "vfr", str(root / f"motion-{start}-%03d.png")], check=True)
+          sheets = sorted(root.glob("motion-*.png"))
           assert sheets
           for sheet in sheets:
               name = sheet.name
