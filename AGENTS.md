@@ -163,6 +163,10 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+### 2026-12-18 · Round 3 implementation handoff
+
+[Round 3](docs/phone-parity/round-3/README.md) and its STATUS.md turn the 1264 visual audit into one integrated engineering batch. Planning only. No product, workflow or release changes. On owner GO start R3.0, then execute through R3.10 without routine review pauses. Prior native cause and live preview availability remain unverified.
+
 ### 2026-12-17 — Device compilation and refresh regression
 Ordinary CI 1226 passed. Device CI 1228/1229 failed compiling existing trailing fetch lambdas after the new Boolean parameter was placed last. Move the optional refresh flag before the fetch callback and add an Android regression for locked identity, retained credits and a concurrent manual selection. No device test has run for this change yet. Recheck exact-head optimized and device runs before publication.
 

@@ -1725,3 +1725,7 @@ CI 1258 reported the lens edge outside the test sampling range and a poster choo
 ### 2026-12-17 · Round 2 release verification
 
 Source d3c350b passed ordinary and optimized CI 1261, full Android and offline playback 1262, and focused Android 1263. The release commit removes the temporary dispatcher and records verification. Signed publication is triggered by this commit. Verify the actual release and APK signature before closing. Native crash cause and physical OPPO behavior remain unconfirmed.
+
+### 2026-12-18 · Round 3 implementation handoff
+
+[Round 3](phone-parity/round-3/README.md) and its STATUS.md turn the 1264 visual audit into one integrated engineering batch. Planning only. No product, workflow or release changes. On owner GO start R3.0, then execute through R3.10 without routine review pauses. Prior native cause and live preview availability remain unverified.
