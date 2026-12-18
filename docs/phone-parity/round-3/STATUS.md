@@ -1,5 +1,9 @@
 # Round 3 execution ledger
 
+### 2026-12-18 · Motion inspection
+
+Reviewed high-rate synthetic navigation frames and the menu handoff. The Search result uses a placeholder, so those frames cannot establish artwork continuity. Retrieve the real read-only SAF portrait and independent artwork-role captures from the full-device artifacts. Product sources remain unchanged. [Timestamped video](https://github.com/Batmancpu/Player/actions/runs/50304243487) was reviewed. Next inspect the owned artwork captures, then publish.
+
 ### 2026-12-18 · Motion review
 
 Reviewed the timestamped synthetic recording at one-second intervals. Home, profile, settings, Search, Details and anchored menu render; the transition occurs between samples. Extract higher-rate motion sheets around the observed routes for closer review. Product code unchanged. [Recording extraction](https://github.com/Batmancpu/Player/actions/runs/50303804535) succeeded.
