@@ -84,3 +84,7 @@ Source 0f06db6 dispatched the intended checks. Device test compilation failed be
 ### 2026-12-18 · Visual matrix correction
 
 Source 4b26bdf passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/50280754169) and [optimized](https://github.com/Batmancpu/Player/actions/runs/50280769221); [full device](https://github.com/Batmancpu/Player/actions/runs/50280773347) offline playback passed. [Visual profile run](https://github.com/Batmancpu/Player/actions/runs/50280777409) found the forced RTL configuration ineffective and a landscape list result missed by the grid-only test selector. One shard lost its emulator connection. Correct the profile locale and selector, then retry. Matched visual comparison and release remain unverified.
+
+### 2026-12-18 · Search snapshot correction
+
+[3f5b02d](https://github.com/Batmancpu/Player/commit/3f5b02dd8387fd86911cbd0181d65b71d70bf950) passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/50282954711) and [optimized](https://github.com/Batmancpu/Player/actions/runs/50282973796). [Visual profiles](https://github.com/Batmancpu/Player/actions/runs/50282981051) reached Search but navigation remained blocked on all profiles. [Full device](https://github.com/Batmancpu/Player/actions/runs/50282977416) passed offline playback and exposed the same Search failure. Compose effect keys use value equality while the projection used reference equality. Align them and add a regression test. Named synthetic captures will be available for direct review on the next run. No release.

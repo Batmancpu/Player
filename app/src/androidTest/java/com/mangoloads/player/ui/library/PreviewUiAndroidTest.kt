@@ -4295,7 +4295,10 @@ class PreviewUiAndroidTest {
                 it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true ||
                     (it.text?.toString() == "Parity Film 1" && it.isClickable)
             }
-            capturePosterTransition("parity-search-details") { click(result) }
+            var resultOwner: AccessibilityNodeInfo? = result
+            while (resultOwner != null && !resultOwner.isClickable) resultOwner = resultOwner.parent
+            val resultBounds = Rect().also { checkNotNull(resultOwner).getBoundsInScreen(it) }
+            capturePosterTransition("parity-search-details") { tapPosterForCapture(resultBounds) }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             captureSyntheticScreenshot("parity-details")

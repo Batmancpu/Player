@@ -587,6 +587,9 @@ jobs:
                 -of json "$RUNNER_TEMP/player-parity-synthetic.mp4" > "$RUNNER_TEMP/player-visual-video.json" || exit 1
               python3 -c 'import json,sys; v=json.load(open(sys.argv[1]))["streams"][0]; assert int(v["width"])>0 and int(v["height"])>0 and int(v["nb_frames"])>30 and float(v["duration"])>2' "$RUNNER_TEMP/player-visual-video.json" || exit 1
               ffmpeg -v error -xerror -i "$RUNNER_TEMP/player-parity-synthetic.mp4" -f null - || exit 1
+              if [[ "${{ matrix.shard }}" == "1" ]]; then
+                python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" parity-home.png parity-details.png parity-detail-menu.png parity-settings.png || exit 1
+              fi
             }
             trap collect_visual_evidence EXIT
             adb shell screenrecord --time-limit 180 /sdcard/Download/player-parity-synthetic.mp4 > "$RUNNER_TEMP/player-screenrecord.log" 2>&1 &
@@ -674,6 +677,8 @@ jobs:
           adb pull /sdcard/Android/data/com.mangoloads.player/files/round3-comparison "$RUNNER_TEMP/player-comparison"
           test -s "$RUNNER_TEMP/player-comparison/round3-comparison/baseline-metrics.json"
           test -s "$RUNNER_TEMP/player-comparison/round3-comparison/candidate-metrics.json"
+          cat "$RUNNER_TEMP/player-comparison/round3-comparison/"*-metrics.json
+          python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-comparison" baseline-home.png baseline-forward-middle.png baseline-details.png baseline-dock-held.png candidate-home.png candidate-forward-middle.png candidate-details.png candidate-dock-held.png
 
       - name: Build and launch R8 optimized app on Android 15
         if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}

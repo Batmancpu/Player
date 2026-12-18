@@ -9,7 +9,7 @@ internal data class CinemaSearchProjection(
     val rows: List<LocalTitle>,
 ) {
     fun isCurrent(input: String, titles: List<LocalTitle>): Boolean =
-        query == input.trim() && source === titles
+        query == input.trim() && source == titles
 }
 
 internal fun retainedSearchRows(
@@ -17,7 +17,7 @@ internal fun retainedSearchRows(
     titles: List<LocalTitle>,
 ): List<LocalTitle>? {
     if (projection == null) return null
-    if (projection.source === titles) return projection.rows
+    if (projection.source == titles) return projection.rows
     // A hidden or deleted title must disappear immediately, even during a new query.
     val current = titles.associateBy { it.key }
     return projection.rows.mapNotNull { current[it.key] }

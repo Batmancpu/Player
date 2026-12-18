@@ -1147,7 +1147,7 @@ internal fun CinemaLibrary(
                                             items(displayed, key = { "search-result:${it.key}" }) { entry ->
                                                 Row(Modifier.animateItem().fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 84.dp),
                                                     verticalAlignment = Alignment.CenterVertically) {
-                                                    Row(Modifier.weight(1f).semantics { contentDescription = "${entry.title}, ${entry.caption()}" }.clickable(role = Role.Button) {
+                                                    Row(Modifier.weight(1f).semantics { contentDescription = "${entry.title}, ${entry.caption()}" }.clickable(enabled = searchReady, role = Role.Button) {
                                                         recentSearches = ArrayList((listOf(entry.key) + recentSearches).distinct().take(10))
                                                         openTitle(entry, "search-result")
                                                     }, verticalAlignment = Alignment.CenterVertically,
