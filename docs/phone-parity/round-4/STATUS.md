@@ -57,3 +57,5 @@ Updated fixtures to supply verified IDs and explicit missing-channel rejection, 
 [Full suite](https://github.com/Batmancpu/Player/actions/runs/50349897828) failed dock pixel tests and a Settings scroll timeout. Focused tests, optimized build and offline playback passed. Restored the donor's translucent tint after a dark contrast adjustment obscured warm page color. Replaced old opaque-material assumptions with a real-frame attachment check, set touchscreen source for drag injection and bounded spring settling, and increased Settings scroll distance. Full and focused gates must reverify these changes. No release published.
 
 The comparison now separates the visual warmup from the 30 navigation cycles and 20 scrubs. Frame deadlines and phase-specific distributions are recorded to investigate the observed regression without screenshot capture inside timed frames. A fresh matched run is required.
+
+The one-time dispatcher on f8b8a35 was skipped because its parent guard still referenced the preceding commit. Corrected the guard in the next CI-only commit. Ordinary CI passed on f8b8a35.

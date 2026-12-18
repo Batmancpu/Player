@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '4891e49b7464a57dbaf392e13a58a9eadbbc09da' &&
-      github.event.head_commit.message == 'fix(player): preserve donor translucency and stabilize device tests' }}
+      github.event.before == 'f8b8a3537d4afcda4d9579713b4beeb93e2a4d77' &&
+      github.event.head_commit.message == 'ci(player): dispatch verified Round 4 checks' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
