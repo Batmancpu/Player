@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'd1c2bc97da90cd3ef2f0bfc34501a2282f28ce2f' &&
-      github.event.head_commit.message == 'fix(round3): target actual search result in visual test' }}
+      github.event.before == 'bbebbf765f541b8bd3a646d4a55b95020792c1be' &&
+      github.event.head_commit.message == 'fix(round3): preserve comparison evidence and scroll landscape' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

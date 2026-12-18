@@ -4293,7 +4293,16 @@ class PreviewUiAndroidTest {
             captureSyntheticScreenshot("parity-search-results")
             // Autocomplete suggestions share the title text. Only the result row
             // carries the caption in its accessibility description.
-            val result = awaitNode { it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
+            fun visibleResult() = find {
+                it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true
+            }
+            repeat(6) {
+                if (visibleResult() == null) {
+                    assertTrue("Scroll the Search catalogue to its result", swipeProductionSearch(upward = true))
+                    awaitCondition(1_500) { visibleResult() != null }
+                }
+            }
+            val result = awaitNode { it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
             var resultOwner: AccessibilityNodeInfo? = result
             while (resultOwner != null && !resultOwner.isClickable) resultOwner = resultOwner.parent
             val resultBounds = Rect().also { checkNotNull(resultOwner).getBoundsInScreen(it) }

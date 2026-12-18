@@ -159,6 +159,18 @@ class Round3VisualComparisonTest {
                 .put("widthPx", context.resources.displayMetrics.widthPixels)
                 .put("heightPx", context.resources.displayMetrics.heightPixels)
             File(output, "$side-metrics.json").writeText(report.toString(2))
+            // The test runner may uninstall the target after instrumentation.
+            // Copy synthetic evidence to the shared Download directory first.
+            fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand(command),
+            ).use { it.readBytes().toString(Charsets.UTF_8) }
+            val shared = "/sdcard/Download/round3-comparison"
+            shell("mkdir -p $shared")
+            val captures = checkNotNull(output.listFiles()).filter { it.name.startsWith("$side-") }
+            check(captures.isNotEmpty())
+            captures.forEach { file -> shell("cp ${file.absolutePath} $shared/${file.name}") }
+            val copied = shell("ls -1 $shared").lineSequence().toSet()
+            check(captures.all { it.name in copied }) { "Synthetic comparison evidence was not copied" }
         } finally {
             instrumentation.runOnMainSync {
                 activity.window.removeOnFrameMetricsAvailableListener(listener)

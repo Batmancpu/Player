@@ -96,3 +96,7 @@ Source 318fcdf passed ordinary CI. All four [visual profiles](https://github.com
 ### 2026-12-18 · Visual selector correction
 
 [Run 1320](https://github.com/Batmancpu/Player/actions/runs/50288163397) supplied the actual synthetic Search screenshot and touch bounds. The test tapped a 48 dp autocomplete suggestion, changing input length from 11 to 13, and never opened a result. The row has a caption-bearing accessibility description. Correct the selector and remove temporary debug logs. The Home and Search captures were inspected directly. Full-device and optimized verification must be current before release.
+
+### 2026-12-18 · Rendered review and evidence retention
+
+[Source bbebbf7](https://github.com/Batmancpu/Player/commit/bbebbf765f541b8bd3a646d4a55b95020792c1be) passed ordinary and optimized CI. [Visual run 1324](https://github.com/Batmancpu/Player/actions/runs/50289991837) passed portrait navigation and captured Home, Details, menu and Settings. Inspecting these images confirmed the synthetic layout and menu placement. Landscape results were below the fold. The matched comparison ran but its app-scoped files were missing after instrumentation cleanup. Scroll to the result and copy synthetic files to shared Download before cleanup. [Full device](https://github.com/Batmancpu/Player/actions/runs/50289988383) passed offline playback. Remaining gates and comparison review are pending.
