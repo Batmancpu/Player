@@ -1145,6 +1145,60 @@ class PreviewUiAndroidTest {
         }
     }
 
+    @Test(timeout = 30_000)
+    fun decodedHeroPersistsAcrossDestinationWhileArtworkIsUnresolved() {
+        val activity = launch()
+        val file = java.io.File(context.cacheDir, "synthetic-hero-handoff-${java.util.UUID.randomUUID()}.png")
+        val bitmap = android.graphics.Bitmap.createBitmap(120, 180, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.rgb(220, 22, 30))
+        try {
+            file.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            bitmap.recycle()
+            val uri = android.net.Uri.fromFile(file)
+            val title = LocalCatalogue.build(listOf(
+                DiscoveredLocalMedia("hero-fixture", "Hero Fixture 2024.mp4", LocalMediaKind.VIDEO),
+            )).single()
+            val source = mutableStateOf(true)
+            val resolved = java.util.concurrent.atomic.AtomicBoolean(false)
+            val continuity = com.mangoloads.player.ui.cinema.HeroArtworkContinuity()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        CompositionLocalProvider(
+                            com.mangoloads.player.ui.cinema.LocalHeroArtworkContinuity provides continuity,
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                if (source.value) {
+                                    com.mangoloads.player.ui.cinema.CinemaHeroArtwork(title, listOf(uri), null,
+                                        onResolved = { if (it == uri) resolved.set(true) })
+                                } else {
+                                    com.mangoloads.player.ui.cinema.CinemaHeroArtwork(title, null, null)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            fun redAtCenter(): Boolean {
+                val shot = automation.takeScreenshot() ?: return false
+                return try {
+                    val color = shot.getPixel(shot.width / 2, shot.height / 2)
+                    android.graphics.Color.red(color) > 170 && android.graphics.Color.green(color) < 70
+                } finally { shot.recycle() }
+            }
+            assertTrue("Source artwork actually decoded", awaitCondition(8_000) { resolved.get() && redAtCenter() })
+            instrumentation.runOnMainSync { source.value = false }
+            instrumentation.waitForIdleSync()
+            assertTrue("Destination retains the decoded painter while its artwork is unresolved",
+                awaitCondition(5_000) { redAtCenter() })
+            captureSyntheticScreenshot("hero-handoff-decoded-retained", settleMs = 0)
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            instrumentation.runOnMainSync { activity.finish() }
+            file.delete()
+        }
+    }
+
     @Test(timeout = 20_000)
     fun dockForegroundMaskSplitsOneCrispGlyphWithoutTintingTheBackground() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -2935,9 +2989,9 @@ class PreviewUiAndroidTest {
             click(awaitNode { it.contentDescription?.toString() == "Title details" })
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             android.util.Log.i("CinemaUiTest", "Series detail displayed")
-            tapPosterForCapture(Rect().also(revealByScrolling("Season 1 ▾")::getBoundsInScreen))
+            click(revealByScrolling("Season 1 ▾"))
             android.util.Log.i("CinemaUiTest", "Season menu displayed")
-            tapPosterForCapture(Rect().also(awaitNode { it.text?.toString() == "Season 2" && it.isVisibleToUser }::getBoundsInScreen))
+            click(awaitNode { it.text?.toString() == "Season 2" && it.isVisibleToUser })
             click(revealByScrolling("Show all episode files"))
             click(revealByScrolling("Episode 2 · Play"))
             assertEquals(second, played.get())
@@ -4203,6 +4257,18 @@ class PreviewUiAndroidTest {
 
     @Test(timeout = 90_000) fun phoneParityNavigationCapturesRenderedFrames() {
         val activity = launch()
+        val profile = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("playerProfile")
+        if (profile != null) {
+            val configuration = activity.resources.configuration
+            val expectedWidth = listOf(320, 360, 412, 760)[profile.toInt()]
+            val expectedScale = listOf(1.3f, 1f, 2f, 1.3f)[profile.toInt()]
+            assertTrue("Visual profile width: ${configuration.screenWidthDp}, expected $expectedWidth",
+                kotlin.math.abs(configuration.screenWidthDp - expectedWidth) <= 40)
+            assertTrue("Visual profile font scale: ${configuration.fontScale}",
+                kotlin.math.abs(configuration.fontScale - expectedScale) < .05f)
+            if (profile == "0") assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
+            if (profile == "3") assertTrue(configuration.screenWidthDp > configuration.screenHeightDp)
+        }
         val files = (1..11).map { index ->
             DiscoveredLocalMedia("parity-$index", "Parity Film $index 2024.mp4", LocalMediaKind.VIDEO)
         }

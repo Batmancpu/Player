@@ -434,11 +434,11 @@ jobs:
       contents: read
     needs: [native, fixtures]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.instrumentation_test != '') && '[0]' || '[0, 1, 2, 3]') }}
+        shard: ${{ fromJSON(inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames' && '[0, 1, 2, 3]' || ((github.event_name == 'workflow_dispatch' && inputs.instrumentation_test != '') && '[0]' || '[0, 1, 2, 3]')) }}
     env:
       PLAYER_NATIVE_SEED: ${{ github.workspace }}/.ci-native-payload
       PLAYER_NATIVE_KEY: ${{ needs.native.outputs.fingerprint }}
@@ -529,6 +529,36 @@ jobs:
           done
           echo "No healthy Android UI boot; instrumentation was not executed" >&2
           exit 1
+      - name: Configure synthetic visual profile
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell wm density 160
+          adb shell settings put global debug.force_rtl 0
+          adb shell setprop debug.force_rtl 0
+          adb shell settings put global animator_duration_scale 1
+          adb shell settings put global transition_animation_scale 1
+          case "${{ matrix.shard }}" in
+            0) adb shell wm size 320x640
+               adb shell settings put system font_scale 1.3
+               adb shell settings put global debug.force_rtl 1
+               adb shell setprop debug.force_rtl 1 ;;
+            1) adb shell wm size 360x760
+               adb shell settings put system font_scale 1.0 ;;
+            2) adb shell wm size 412x870
+               adb shell settings put system font_scale 2.0 ;;
+            3) adb shell wm size 760x360
+               adb shell settings put system font_scale 1.3
+               adb shell settings put global animator_duration_scale 0
+               adb shell settings put global transition_animation_scale 0 ;;
+            *) exit 2 ;;
+          esac
+          adb shell wm size
+          adb shell wm density
+          adb shell settings get system font_scale
+          timeout 120 python3 scripts/wait_for_android_ui.py
+
       - name: Run Room and cursor integration tests
         env:
           PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
@@ -578,9 +608,13 @@ jobs:
               echo "Invalid instrumentation target: use a fully qualified app test class or class#method" >&2
               exit 2
             fi
+            profile_args=()
+            if [[ "$target" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ]]; then
+              profile_args+=("-Pandroid.testInstrumentationRunnerArguments.playerProfile=${{ matrix.shard }}")
+            fi
             bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
               -PplayerNativeAbis=arm64-v8a,x86_64 \
-              "-Pandroid.testInstrumentationRunnerArguments.class=$target" \
+              "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
               :app:connectedDebugAndroidTest
           elif [[ "${{ matrix.shard }}" == "3" ]]; then
             # A fresh emulator isolates the repeatable Home-only device loss.
@@ -605,6 +639,42 @@ jobs:
               "-Pandroid.testInstrumentationRunnerArguments.notClass=com.mangoloads.player.ui.library.OfflinePlaybackAndroidTest,$HOME_DOCK_TEST" \
               :app:connectedDebugAndroidTest
           fi
+      - name: Capture candidate routes and frame metrics
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames' && matrix.shard == 1 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.Round3VisualComparisonTest#captureMatchedRoutes' \
+            -Pandroid.testInstrumentationRunnerArguments.comparisonSide=candidate :app:connectedDebugAndroidTest
+          mkdir -p "$RUNNER_TEMP/player-comparison"
+          adb pull /sdcard/Android/data/com.mangoloads.player/files/round3-comparison "$RUNNER_TEMP/player-comparison"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: 066c8725312c70848d833c30dec696bb7401c586
+          path: round3-baseline
+          persist-credentials: false
+          submodules: recursive
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames' && matrix.shard == 1 }}
+
+      - name: Capture matching baseline routes and frame metrics
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames' && matrix.shard == 1 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp app/src/androidTest/java/com/mangoloads/player/ui/library/Round3VisualComparisonTest.kt \
+            round3-baseline/app/src/androidTest/java/com/mangoloads/player/ui/library/
+          adb uninstall com.mangoloads.player.test || true
+          adb uninstall com.mangoloads.player || true
+          cd round3-baseline
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.Round3VisualComparisonTest#captureMatchedRoutes' \
+            -Pandroid.testInstrumentationRunnerArguments.comparisonSide=baseline :app:connectedDebugAndroidTest
+          adb pull /sdcard/Android/data/com.mangoloads.player/files/round3-comparison "$RUNNER_TEMP/player-comparison"
+          test -s "$RUNNER_TEMP/player-comparison/round3-comparison/baseline-metrics.json"
+          test -s "$RUNNER_TEMP/player-comparison/round3-comparison/candidate-metrics.json"
+
       - name: Build and launch R8 optimized app on Android 15
         if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}
         shell: bash
@@ -691,6 +761,7 @@ jobs:
             ${{ runner.temp }}/player-boot-attempt-*.log
             ${{ runner.temp }}/player-host-crash-summary.log
             ${{ runner.temp }}/player-screens/
+            ${{ runner.temp }}/player-comparison/
             ${{ runner.temp }}/player-parity-synthetic.mp4
             ${{ runner.temp }}/player-screenrecord.log
             ${{ runner.temp }}/player-visual-video.json

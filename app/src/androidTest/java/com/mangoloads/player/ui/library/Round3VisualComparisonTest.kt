@@ -1,0 +1,170 @@
+package com.mangoloads.player.ui.library
+
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.view.FrameMetrics
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mangoloads.player.ui.cinema.CinemaLibrary
+import com.mangoloads.player.ui.theme.PlayerTheme
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.Collections
+
+/** The same synthetic routes run on the pinned baseline and the candidate on one emulator. */
+class Round3VisualComparisonTest {
+    @Test(timeout = 240_000)
+    fun captureMatchedRoutes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val automation = instrumentation.uiAutomation
+        val side = InstrumentationRegistry.getArguments().getString("comparisonSide") ?: "candidate"
+        require(side == "baseline" || side == "candidate")
+        val output = File(checkNotNull(context.getExternalFilesDir(null)), "round3-comparison").apply { mkdirs() }
+        val activity = instrumentation.startActivitySync(
+            android.content.Intent(context, PreviewTestActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ) as PreviewTestActivity
+        val frames = Collections.synchronizedList(mutableListOf<Long>())
+        val thread = HandlerThread("round3-frame-metrics").apply { start() }
+        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            frames.add(metrics.getMetric(FrameMetrics.TOTAL_DURATION))
+        }
+        try {
+            val titles = LocalCatalogue.build((1..8).map {
+                DiscoveredLocalMedia("comparison-$it", "Comparison Film $it 2024.mp4", LocalMediaKind.VIDEO)
+            })
+            instrumentation.runOnMainSync {
+                activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+                activity.setContent {
+                    PlayerTheme {
+                        CinemaLibrary("content://synthetic-comparison/tree/library", "Synthetic comparison",
+                            titles, onPlay = {}, catalogueFetch = { JSONObject() })
+                    }
+                }
+            }
+            fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && (node.contentDescription?.toString() == label || node.text?.toString() == label)) return node
+                for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { find(it, label) }?.let { return it }
+                }
+                return null
+            }
+            fun awaitLabel(label: String): AccessibilityNodeInfo {
+                val deadline = SystemClock.uptimeMillis() + 8_000
+                while (SystemClock.uptimeMillis() < deadline) {
+                    automation.rootInActiveWindow?.let { find(it, label) }?.let { return it }
+                    SystemClock.sleep(40)
+                }
+                error("Visible synthetic route missing: $label")
+            }
+            fun capture(name: String, start: Long) {
+                val bitmap = checkNotNull(automation.takeScreenshot())
+                try {
+                    File(output, "$side-$name.png").outputStream().use {
+                        check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                    android.util.Log.i("Round3Comparison", "$side $name elapsedMs=${SystemClock.uptimeMillis() - start}")
+                } finally { bitmap.recycle() }
+            }
+            fun tapHero() {
+                val bounds = Rect().also(awaitLabel("Title details")::getBoundsInScreen)
+                val x = bounds.exactCenterX()
+                val y = bounds.top + bounds.height() * .25f
+                val down = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+                }
+            }
+            awaitLabel("Title details")
+            instrumentation.waitForIdleSync()
+            capture("home", SystemClock.uptimeMillis())
+            val memoryBefore = android.os.Debug.getPss()
+            val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
+            repeat(30) { cycle ->
+                val start = SystemClock.uptimeMillis()
+                tapHero()
+                if (cycle == 0) {
+                    capture("forward-early", start)
+                    capture("forward-middle", start)
+                }
+                awaitLabel("Back to library")
+                instrumentation.waitForIdleSync()
+                if (cycle == 0) capture("details", start)
+                val back = SystemClock.uptimeMillis()
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                if (cycle == 0) {
+                    capture("back-early", back)
+                    capture("back-middle", back)
+                }
+                awaitLabel("Title details")
+                instrumentation.waitForIdleSync()
+                if (cycle == 0) capture("returned", back)
+            }
+            fun dockBounds(label: String): Rect {
+                val screenHeight = context.resources.displayMetrics.heightPixels
+                fun locate(node: AccessibilityNodeInfo): Rect? {
+                    val bounds = Rect().also(node::getBoundsInScreen)
+                    if (node.isVisibleToUser && bounds.top > screenHeight * 0.72 &&
+                        (node.contentDescription?.toString() == label || node.text?.toString() == label)) return bounds
+                    for (i in 0 until node.childCount) {
+                        node.getChild(i)?.let { locate(it) }?.let { return it }
+                    }
+                    return null
+                }
+                return checkNotNull(automation.rootInActiveWindow?.let(::locate)) { "Missing dock target $label" }
+            }
+            val home = dockBounds("Home")
+            val movies = dockBounds("Movies")
+            repeat(20) { cycle ->
+                val down = SystemClock.uptimeMillis()
+                fun inject(action: Int, x: Float, y: Float) {
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+                }
+                inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
+                try {
+                    for (step in 1..4) {
+                        val fraction = step / 4f
+                        inject(MotionEvent.ACTION_MOVE,
+                            home.exactCenterX() + (movies.exactCenterX() - home.exactCenterX()) * fraction,
+                            home.exactCenterY() - 8f * fraction)
+                    }
+                    if (cycle == 0) capture("dock-held", SystemClock.uptimeMillis())
+                } finally {
+                    inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY())
+                }
+                instrumentation.waitForIdleSync()
+            }
+            val sorted = synchronized(frames) { frames.filter { it > 0 }.sorted() }
+            check(sorted.isNotEmpty())
+            fun percentile(p: Double) = sorted[((sorted.size - 1) * p).toInt()] / 1_000_000.0
+            val report = JSONObject().put("side", side).put("frames", sorted.size)
+                .put("p50Ms", percentile(.50)).put("p95Ms", percentile(.95))
+                .put("p99Ms", percentile(.99)).put("worstMs", percentile(1.0))
+                .put("navigationCycles", 30).put("dockScrubs", 20)
+                .put("pssBeforeKiB", memoryBefore).put("pssAfterKiB", android.os.Debug.getPss())
+                .put("nativeBeforeBytes", nativeBefore).put("nativeAfterBytes", android.os.Debug.getNativeHeapAllocatedSize())
+                .put("widthPx", context.resources.displayMetrics.widthPixels)
+                .put("heightPx", context.resources.displayMetrics.heightPixels)
+            File(output, "$side-metrics.json").writeText(report.toString(2))
+        } finally {
+            instrumentation.runOnMainSync {
+                activity.window.removeOnFrameMetricsAvailableListener(listener)
+                activity.finish()
+            }
+            thread.quitSafely()
+        }
+    }
+}

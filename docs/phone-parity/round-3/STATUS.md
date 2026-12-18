@@ -4,19 +4,19 @@
 
 Baseline main 066c8725312c70848d833c30dec696bb7401c586, production 1264. See dated evidence below for committed source and Actions runs. Partial rendered inspection only. No phone acceptance or release claimed.
 
-| ID | State | Evidence and remaining |
+| ID | State | Implementation and evidence |
 |---|---|---|
-| R3.0 | Partial | Existing synthetic fixtures retained. Need baseline/candidate rendered comparisons and device matrix. |
-| R3.1 | Partial | Explicit launch state, deadline, dark launch background and bounded report v4 timeline. JVM tests added. Native exit trace parsing, full metrics and device races remain. |
-| R3.2 | Partial | Retained Search projection, stale selection guard and item animation. JVM tests added. Device typing and artwork retention checks remain. |
-| R3.3 | Partial | Independent dock and panel finishes with legacy decode and role tokens. JVM tests added. Visual and migration tests remain. |
-| R3.4 | Partial | Shared capsule foreground lift and revised lift geometry. Real gesture and optical verification remain. |
-| R3.5 | Pending | Existing profile host retained. Inventory and migrate other callers, then inspect reversal captures. |
-| R3.6 | Partial | Shared edge contrast fallback, info vector and full-height synopsis sheet. Device timing and accessibility checks remain. |
-| R3.7 | Pending | Hero and poster continuity require further work and rendered checks. |
-| R3.8 | Partial | Explicit local IMDb NFO score bound to matching identity. Further detail and episode rail work remains. Remote score rights unverified. |
-| R3.9 | Partial | Single local preview lease, full-bounds crop and stall fade. Online embed remains contained, unverified and outstanding. Real moving-frame checks remain. |
-| R3.10 | Pending | 161 Python tests passed locally. Android, optimized, full device, visual and release gates remain. |
+| R3.0 | Partial | Four visual profiles and a matched baseline/candidate route harness now await CI. Baseline 066c872, same emulator and synthetic titles. |
+| R3.1 | Partial | Explicit launch state, monotonic 5 s deadline, report v4, bounded native trace parser. Device race and physical crash attribution remain open. |
+| R3.2 | Partial | Retained Search projection, stale-selection guard, document-stamp image keys. Search scroll and IME tests updated. |
+| R3.3 | Partial | Independent dock/panel finishes, migration and role tokens. Device finish persistence and fallback checks remain part of integrated CI. |
+| R3.4 | Partial | Shared mask, bounded API 33 foreground shader and fallback. Focused gesture tests passed on source 50f95a2. Inspect new rendered profiles. |
+| R3.5 | Partial | AnchoredLiquidMenu and migrated callers. Profile and detail frames reviewed; season selector journey needs rerun after using its actual clickable owner. |
+| R3.6 | Partial | Shared edge contrast, info vector and full-height synopsis sheet. Accessibility and visual profiles await integrated evidence. |
+| R3.7 | Partial | Per-title branding/crop and two-entry decoded painter handoff. New rendered handoff test and matched route capture pending. |
+| R3.8 | Partial | Identity-bound local IMDb score, episode rail, local frame fallback after image error. Full-device episode playback passed on 50f95a2. Remote score rights remain unverified. |
+| R3.9 | Partial | Lease-checked local preview state and decoder disposal, full-bounds playback and fallback. Offline playback passed. Online autoplay remains contained and unverified. |
+| R3.10 | Pending | Host tests pass locally. Exact-source optimized, full-device, visual profiles, matched baseline metrics and signed publication remain pending. |
 
 Next verify the exact source SHA in Actions, repair failures, finish pending contracts and inspect rendered artifacts. Preserve the existing signer and package identity. No publication before integrated gates.
 
@@ -61,3 +61,10 @@ Reviewed opening, closing, return, profile and settings frames from the focused 
 Source [dde672e](https://github.com/Batmancpu/Player/commit/dde672ea55cd94417f93a10c257ec967f57ee280) passed [ordinary 1282](https://github.com/Batmancpu/Player/actions/runs/50266529558), [optimized 1283](https://github.com/Batmancpu/Player/actions/runs/50266546209), and [focused navigation 1285](https://github.com/Batmancpu/Player/actions/runs/50266553750). [Full 1284](https://github.com/Batmancpu/Player/actions/runs/50266550085) passed offline playback and shards 1 and 3. Shard 2 failed Search reverse-scroll query text semantics and the real local episode frame after a failed catalogue image. Review shard 0 on completion. The failed image now triggers local frame resolution. Search verifies retained results and selected navigation through visible semantics.
 
 The local preview coordinator now checks state transitions against the current lease and releases the decoder after the poster fade. Unit tests cover invalid transitions and stale callbacks. Next verify all exact-source gates and inspect dock motion captures. Live online playback remains unverified and contained. Provider requirements reviewed at https://developers.google.com/youtube/terms/required-minimum-functionality and https://developers.google.com/youtube/iframe_api_reference . No release published.
+
+
+### 2026-12-18 · Matched visual and lifecycle verification
+
+Source [50f95a2](https://github.com/Batmancpu/Player/commit/50f95a2f6a33cc0a9eb14ede93ba93434d775085) passed [focused navigation 1289](https://github.com/Batmancpu/Player/actions/runs/50269885032), [focused dock 1290](https://github.com/Batmancpu/Player/actions/runs/50269889051), offline playback and full-device shards 0, 1 and 3. [Full 1288](https://github.com/Batmancpu/Player/actions/runs/50269881059) failed the season test after a physical tap missed the menu. Use the actual clickable owner for the season selector and menu item. Ordinary 1286 and optimized 1287 failed one stale source assertion after the mute variable changed. Update that contract while preserving the audio and ownership boundary.
+
+Reviewed actual navigation, menu and profile frames from 1289. The synthetic missing-art fixture cannot prove artwork continuity. The new test checks the actual decoded painter across an unresolved destination. The new visual profiles cover 320 dp RTL/1.3 font scale, 360 dp/1.0, 412 dp/2.0, and 760 dp landscape/1.3 with reduced system animation. A matched baseline/candidate harness records the same routes, 30 navigation cycles, 20 dock scrubs, frame percentiles and before/after memory on the same emulator. These new checks are pending. No release published.

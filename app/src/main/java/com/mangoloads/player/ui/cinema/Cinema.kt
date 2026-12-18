@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -1552,20 +1553,20 @@ internal fun CinemaArt(tree: String, title: LocalTitle, resolver: LocalArtworkRe
 
 private data class CinemaArtworkChoice(val model: Any, val role: LocalArtworkRole, val logoAllowed: Boolean = true)
 
-private data class AcceptedHeroArtwork(val request: Any, val wide: Boolean, val logoAllowed: Boolean, val uri: Uri?)
+internal data class AcceptedHeroArtwork(val painter: Painter, val wide: Boolean, val logoAllowed: Boolean, val uri: Uri?)
 
 /** Bounded in-memory route handoff; never retains media bytes or crosses a folder. */
-private class HeroArtworkContinuity {
+internal class HeroArtworkContinuity {
     private val accepted = LinkedHashMap<Pair<String, List<DiscoveredLocalMedia>>, AcceptedHeroArtwork>()
     fun get(title: LocalTitle): AcceptedHeroArtwork? = accepted[title.key to title.files]
     fun put(title: LocalTitle, value: AcceptedHeroArtwork) {
         val key = title.key to title.files
         accepted.remove(key)
         accepted[key] = value
-        while (accepted.size > 8) accepted.remove(accepted.keys.first())
+        while (accepted.size > 2) accepted.remove(accepted.keys.first())
     }
 }
-private val LocalHeroArtworkContinuity = staticCompositionLocalOf<HeroArtworkContinuity?> { null }
+internal val LocalHeroArtworkContinuity = staticCompositionLocalOf<HeroArtworkContinuity?> { null }
 
 
 @Composable
@@ -1713,7 +1714,7 @@ private fun CinemaArtwork(
         produceState<Uri?>(null) { value = if (useFrame) resolver?.findVideoFrame(title) else null }
     }
     var frameFailed by remember(frame) { mutableStateOf(false) }
-    var acceptedModel by remember(title.key, title.files) { mutableStateOf<Any?>(prior?.request) }
+    var acceptedPainter by remember(title.key, title.files) { mutableStateOf(prior?.painter) }
     var acceptedWide by remember(title.key, title.files) { mutableStateOf(prior?.wide ?: false) }
     LaunchedEffect(prior) {
         if (prior != null) {
@@ -1731,21 +1732,23 @@ private fun CinemaArtwork(
             Text(title.title.take(1).uppercase(), Modifier.clearAndSetSemantics { },
                 style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = .35f))
         }
-        if (acceptedModel != null && acceptedModel != request) {
-            AsyncImage(acceptedModel, null, Modifier.fillMaxSize(),
-                alignment = if (acceptedWide) Alignment.TopCenter else Alignment.Center,
+        val accepted = remember(title.key, images, index, request) { mutableStateOf(false) }
+        if (!accepted.value) acceptedPainter?.let { painter ->
+            // Retain the decoded image across the route handoff until the destination
+            // has actually decoded its replacement, even for the same request.
+            Image(painter, null, Modifier.fillMaxSize(),
+                alignment = if (acceptedWide) Alignment.TopCenter else artworkAlignment,
                 contentScale = if (acceptedWide) ContentScale.Fit else ContentScale.Crop)
         }
         if (image != null) {
             val attempt = index
-            var accepted by remember(title.key, images, index, request) { mutableStateOf(useFrame || (request != null && request == acceptedModel)) }
             // A wide image in a tall hero keeps every face at its original aspect.
             // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
             val wideFallback = false
             AsyncImage(request, null, Modifier.fillMaxSize(),
                 alignment = if (wideFallback) Alignment.TopCenter else artworkAlignment,
                 contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
-                alpha = if (accepted) 1f else 0f,
+                alpha = if (accepted.value) 1f else 0f,
                 onSuccess = { state ->
                     if (attempt == index) {
                         val decoded = state.result.image
@@ -1760,12 +1763,12 @@ private fun CinemaArtwork(
                         if (!matchesRole) {
                             if (useFrame) frameFailed = true else index++
                         } else {
-                            accepted = true
-                            acceptedModel = request
+                            accepted.value = true
+                            acceptedPainter = state.painter
                             acceptedWide = wideFallback
                             val logoAllowed = choice?.logoAllowed ?: true
                             if (portraitOnly) {
-                                if (request != null) continuity?.put(title, AcceptedHeroArtwork(request, wideFallback, logoAllowed, image as? Uri))
+                                if (request != null) continuity?.put(title, AcceptedHeroArtwork(state.painter, wideFallback, logoAllowed, image as? Uri))
                                 onBrandingResolved(logoAllowed)
                             }
                             onResolved(image as? Uri)
