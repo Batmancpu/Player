@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '0ad6736af7294769ae519a471e770825f1b2b527' &&
-      github.event.head_commit.message == 'feat(round3): add artwork overrides and frame diagnostics' }}
+      github.event.before == '8b94fef15ce3a32c24bc745f268a4d0252f6009c' &&
+      github.event.head_commit.message == 'fix(round3): refract dock foreground and verify episode cards' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

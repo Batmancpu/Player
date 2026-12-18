@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.*
@@ -155,7 +156,7 @@ internal fun AppearanceSettings(
                                 GlassFinish.entries.forEach { finish ->
                                     FilterChip((if (dock) appearance.dockFinish else appearance.panelFinish) == finish, {
                                         onChange(if (dock) appearance.copy(dockFinish = finish) else appearance.copy(panelFinish = finish))
-                                    }, { Text(finish.label) })
+                                    }, { Text(finish.label) }, modifier = Modifier.semantics { contentDescription = "$label ${finish.label}" })
                                 }
                             }
                         }

@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Round 3 foreground lens and journey repair. Exact source 8b94fef passed ordinary, optimized and focused checks; full Android failed three shards while offline playback passed. Reviewed focused menu, profile, settings and navigation frames. Add a bounded API 33 foreground sampling shader with fallback, stable episode card/still semantics and finish control descriptions. Repair season, episode, settings and Search accessibility journeys against the new production UI. Verify the next exact SHA in ordinary, optimized, full-device and focused CI. Visual artwork, lens motion, live online playback and physical-device evidence remain open. No release. See docs/phone-parity/round-3/STATUS.md.
+
 ### 2026-12-18 · Round 3 artwork and episode checkpoint
 
 Source ee7cfcf passed [ordinary CI](https://github.com/Batmancpu/Player/actions/runs/50253569202), including Android compilation and JVM tests. Follow-up work retains local artwork by document stamp, adjusts hero crop and branding, adds an episode rail and access to the full file list, and routes remaining menus through LiquidMenu. Updated episode journeys. Host regression suite passed 161 tests before the final menu and cache edits. Android and visual verification of this checkpoint are pending. One-time guarded dispatch requests optimized, full-device and focused visual checks. See [STATUS](docs/phone-parity/round-3/STATUS.md). No release claimed.

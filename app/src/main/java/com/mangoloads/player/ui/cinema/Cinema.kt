@@ -2190,6 +2190,7 @@ private fun TitlePage(
                             var coordinates by remember(slot) { mutableStateOf<LayoutCoordinates?>(null) }
                             Column(Modifier.width(catalogueEpisodeWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp)
                                 .clip(RoundedCornerShape(14.dp)).background(Panel)
+                                .semantics { testTag = "cinema-episode-card"; testTagsAsResourceId = true }
                                 .clickable(enabled = local != null, role = Role.Button) {
                                     local?.let {
                                         suppressHeroForMovie = true
@@ -2197,6 +2198,7 @@ private fun TitlePage(
                                     }
                                 }) {
                                 AsyncImage(image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                    .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
                                     .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop)
                                 val saved = local?.let { resume[it.documentId] }
                                 val progress = saved?.let { catalogueResumeProgress(it.positionMs, it.durationMs) }

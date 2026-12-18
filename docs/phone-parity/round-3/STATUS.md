@@ -2,7 +2,7 @@
 
 [Directive](README.md) · 2026-12-18
 
-Baseline main 066c8725312c70848d833c30dec696bb7401c586, production 1264. This checkpoint has local source changes. Exact committed SHA and Actions evidence are pending. No rendered or phone acceptance and no release claimed.
+Baseline main 066c8725312c70848d833c30dec696bb7401c586, production 1264. See dated evidence below for committed source and Actions runs. Partial rendered inspection only. No phone acceptance or release claimed.
 
 | ID | State | Evidence and remaining |
 |---|---|---|
@@ -48,3 +48,10 @@ Source 0ad6736 passed [ordinary CI 1275](https://github.com/Batmancpu/Player/act
 Add bounded frame deadline percentiles from Android frame metrics, distinguish native and JVM heap observations, and retain sanitized matched exit measurements. Add per-title local branding and crop overrides shared by Home and Details. Native trace parsing follows the Android debuggerd tombstone schema and retains only allowlisted module names, build IDs and relative offsets. See https://android.googlesource.com/platform/system/core/+/6a0266583890fe46838b5e7df4c62cb2fcf3630e/debuggerd/proto/tombstone.proto . No raw trace or source paths are exported.
 
 The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, full-device and focused CI. The visual and live-provider limitations in STATUS remain open. No release published.
+
+
+### 2026-12-18 · Round 3 foreground lens and device journey checkpoint
+
+Source [8b94fef](https://github.com/Batmancpu/Player/commit/8b94fef15ce3a32c24bc745f268a4d0252f6009c) passed [ordinary 1278](https://github.com/Batmancpu/Player/actions/runs/50259711692), [optimized 1279](https://github.com/Batmancpu/Player/actions/runs/50259739468), and [focused 1281](https://github.com/Batmancpu/Player/actions/runs/50259746387). [Full 1280](https://github.com/Batmancpu/Player/actions/runs/50259742610) passed offline playback and shard 3 but failed shards 0, 1, 2. XML showed stale episode navigation and image lookup, obsolete appearance preset labels and a Search field accessibility assertion. Fix the actual card/still semantics and season journey, assert independent finish persistence, and check the visible result and selected dock after IME dismissal.
+
+Reviewed opening, closing, return, profile and settings frames from the focused artifact. Menu labels remained legible in these synthetic frames. The placeholder-only fixture cannot establish real artwork quality. The new bounded Android 33 foreground shader samples the recorded glyph layer inside the moving capsule, with a vector fallback on older devices. Shader compilation and visual displacement require device verification. The next exact SHA needs ordinary, optimized, full-device and focused checks. No release published.

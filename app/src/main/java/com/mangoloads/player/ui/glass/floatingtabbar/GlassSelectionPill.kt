@@ -553,9 +553,8 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
 
 /**
  * One recorded foreground, split by the exact moving capsule into disjoint
- * neutral and accent regions. No glyph is refracted or drawn twice at a pixel.
- * The extra bounded layer is used only while the lens moves; resting text and
- * fallback controls keep their ordinary Compose drawing path.
+ * neutral and accent regions. The inside pass samples the same recording
+ * through a bounded lens, with a vector transform on older devices.
  */
 @Composable
 internal fun Modifier.dockForegroundMask(
@@ -565,6 +564,10 @@ internal fun Modifier.dockForegroundMask(
     lift: () -> Float = { 0f },
 ): Modifier {
     val rowLayer = rememberGraphicsLayer()
+    val lensLayer = rememberGraphicsLayer()
+    val lens = remember {
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { DockForegroundLens() }.getOrNull() else null
+    }
     return drawWithCache {
         val mask = Path()
         val paint = Paint().apply { colorFilter = ColorFilter.tint(accent, BlendMode.SrcIn) }
@@ -582,9 +585,14 @@ internal fun Modifier.dockForegroundMask(
                 clipPath(mask) {
                     val canvas = drawContext.canvas
                     canvas.saveLayer(rowBounds, paint)
-                    // The same measured capsule anchors both tint and foreground lift.
-                    val magnification = 1f + .12f * lift().coerceIn(0f, 1f)
-                    scale(magnification, pivot = capsule.center) { drawLayer(rowLayer) }
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && lens != null) {
+                        lensLayer.record { drawLayer(rowLayer) }
+                        lensLayer.renderEffect = lens.effect(capsule, lift())
+                        drawLayer(lensLayer)
+                    } else {
+                        val magnification = 1f + .12f * lift().coerceIn(0f, 1f)
+                        scale(magnification, pivot = capsule.center) { drawLayer(rowLayer) }
+                    }
                     canvas.restore()
                 }
             }

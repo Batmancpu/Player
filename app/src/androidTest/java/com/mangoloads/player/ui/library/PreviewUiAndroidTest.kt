@@ -1147,6 +1147,10 @@ class PreviewUiAndroidTest {
 
     @Test(timeout = 20_000)
     fun dockForegroundMaskSplitsOneCrispGlyphWithoutTintingTheBackground() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val shader = runCatching { com.mangoloads.player.ui.glass.floatingtabbar.DockForegroundLens() }
+            assertTrue("The supported foreground lens shader must compile: ${shader.exceptionOrNull()}", shader.isSuccess)
+        }
         val activity = launch()
         try {
             instrumentation.runOnMainSync {
@@ -2563,18 +2567,23 @@ class PreviewUiAndroidTest {
             android.util.Log.i("CinemaUiTest", "Appearance opened")
             text("Glass preview")
             val appearanceStore = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
-            click(revealSettingsAction("Clear"))
-            assertTrue("Clear persists zero clarity", awaitCondition(5_000) {
-                appearanceStore.appearance().clarity == 0f
+            val panelBefore = appearanceStore.appearance().panelFinish
+            click(revealSettingsAction("Dock finish Regular"))
+            assertTrue("Dock finish persists independently", awaitCondition(5_000) {
+                appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.REGULAR &&
+                    appearanceStore.appearance().panelFinish == panelBefore
             })
-            click(revealSettingsAction("Balanced"))
-            assertTrue("Balanced persists one clarity", awaitCondition(5_000) {
-                appearanceStore.appearance().clarity == 1f
+            click(revealSettingsAction("Dock finish Clear"))
+            assertTrue("Restoring clear dock persists", awaitCondition(5_000) {
+                appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.CLEAR &&
+                    appearanceStore.appearance().panelFinish == panelBefore
             })
-            click(revealSettingsAction("Clear"))
-            assertTrue("Changing the preset back to Clear persists", awaitCondition(5_000) {
-                appearanceStore.appearance().clarity == 0f
+            click(revealSettingsAction("Menus & panels Tinted"))
+            assertTrue("Panel finish persists without changing dock", awaitCondition(5_000) {
+                appearanceStore.appearance().panelFinish == com.mangoloads.player.ui.glass.GlassFinish.TINTED &&
+                    appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.CLEAR
             })
+            click(revealSettingsAction("Menus & panels ${panelBefore.label}"))
             click(revealSettingsAction("Back to library settings"))
             click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             awaitNode { it.contentDescription?.toString() == "Open profile" }
@@ -2925,19 +2934,12 @@ class PreviewUiAndroidTest {
             }
             click(awaitNode { it.contentDescription?.toString() == "Title details" })
             awaitNode { it.contentDescription?.toString() == "Back to library" }
-            fun scrollTo(label: String): AccessibilityNodeInfo {
-                repeat(6) {
-                    find { it.text?.toString() == label }?.let { return it }
-                    scrollLargestVerticalCatalogueForward()
-                    SystemClock.sleep(200)
-                }
-                return text(label)
-            }
             android.util.Log.i("CinemaUiTest", "Series detail displayed")
-            tapPosterForCapture(Rect().also(scrollTo("Season 1 ▾")::getBoundsInScreen))
+            tapPosterForCapture(Rect().also(revealByScrolling("Season 1 ▾")::getBoundsInScreen))
             android.util.Log.i("CinemaUiTest", "Season menu displayed")
-            tapPosterForCapture(Rect().also(text("Season 2")::getBoundsInScreen))
-            click(scrollTo("Episode 2"))
+            tapPosterForCapture(Rect().also(awaitNode { it.text?.toString() == "Season 2" && it.isVisibleToUser }::getBoundsInScreen))
+            click(revealByScrolling("Show all episode files"))
+            click(revealByScrolling("Episode 2 · Play"))
             assertEquals(second, played.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
@@ -3941,7 +3943,8 @@ class PreviewUiAndroidTest {
             })
             dismissKeyboard(activity)
             val searchDockRestored = awaitCondition(5_000) {
-                find { it.className?.toString()?.contains("EditText") == true && it.text?.toString() == "Film" } != null &&
+                find { it.className?.toString()?.contains("EditText") == true && it.isVisibleToUser } != null &&
+                    find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } != null &&
                     hasCommittedDockSelection(3)
             }
             if (!searchDockRestored) captureSyntheticScreenshot("search-ime-dismissal-failed", settleMs = 0)

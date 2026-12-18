@@ -2989,9 +2989,13 @@ class ResumeFrameDocumentsUiAndroidTest {
                         } else if (tab?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) inputAt = now
                     }
                 } else {
-                    val row = find(root) { it.viewIdResourceName?.endsWith("cinema-episode-row") == true && it.isClickable }
+                    val card = find(root) { it.viewIdResourceName?.endsWith("cinema-episode-card") == true && it.isClickable }
+                    val row = card ?: find(root) { it.viewIdResourceName?.endsWith("cinema-episode-row") == true && it.isClickable }
+                    val still = if (card != null) find(root) {
+                        it.viewIdResourceName?.endsWith("cinema-episode-still") == true && it.isVisibleToUser
+                    } else null
                     val screen = Rect().also(root::getBoundsInScreen)
-                    val bounds = row?.let { Rect().also(it::getBoundsInScreen) }
+                    val bounds = (still ?: row)?.let { Rect().also(it::getBoundsInScreen) }
                     observation = "stage=$stage list=${detailList != null} episodeRow=$bounds"
                     val clearRow = bounds != null && bounds.height() > screen.height() / 15 &&
                         bounds.top > screen.top + screen.height() / 12 &&
