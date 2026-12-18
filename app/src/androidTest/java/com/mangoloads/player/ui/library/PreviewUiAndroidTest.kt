@@ -2106,8 +2106,10 @@ class PreviewUiAndroidTest {
         if (!viewport.intersect(screen)) return false
         val margin = maxOf(8, screen.height() / 40)
         val top = maxOf(viewport.top + margin, field.bottom + margin)
-        val bottom = minOf(viewport.bottom - margin, screen.bottom - screen.height() / 4)
-        if (bottom - top < screen.height() / 5) return false
+        val dockTop = visibleDockTabs().map { Rect().also(it::getBoundsInScreen).top }.minOrNull()
+            ?: screen.bottom - screen.height() / 5
+        val bottom = minOf(viewport.bottom - margin, dockTop - margin, screen.bottom - screen.height() / 4)
+        if (bottom - top < maxOf(32, screen.height() / 10)) return false
         val startY = if (upward) bottom else top
         val endY = if (upward) top else bottom
         // Use real touch input, not ACTION_SCROLL_FORWARD (which is absent at a list boundary).

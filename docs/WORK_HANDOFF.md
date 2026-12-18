@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 integration test corrections
+
+Use the measured dock boundary for landscape Search swipes and explicitly expand the episode file list in its grouping test. Resolve the review script from the workspace after baseline checkout changes directory. Comparison captures and metrics now survive test cleanup. Retry all gates.
+
 ## 2026-12-18 · Round 3 visual evidence correction
 
 Portrait navigation and rendered captures passed and were inspected. Landscape requires a real scroll to the result. Copy synthetic comparison captures to shared Download before the test runner removes app data. Retry the visual matrix and matched comparison. No release.

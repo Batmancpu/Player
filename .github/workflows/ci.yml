@@ -682,7 +682,7 @@ jobs:
           test -s "$RUNNER_TEMP/player-comparison/round3-comparison/baseline-metrics.json"
           test -s "$RUNNER_TEMP/player-comparison/round3-comparison/candidate-metrics.json"
           cat "$RUNNER_TEMP/player-comparison/round3-comparison/"*-metrics.json
-          python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-comparison" baseline-home.png baseline-forward-middle.png baseline-details.png baseline-dock-held.png candidate-home.png candidate-forward-middle.png candidate-details.png candidate-dock-held.png
+          python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-comparison" baseline-home.png baseline-forward-middle.png baseline-details.png baseline-dock-held.png candidate-home.png candidate-forward-middle.png candidate-details.png candidate-dock-held.png
 
       - name: Build and launch R8 optimized app on Android 15
         if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}

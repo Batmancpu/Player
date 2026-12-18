@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'bbebbf765f541b8bd3a646d4a55b95020792c1be' &&
-      github.event.head_commit.message == 'fix(round3): preserve comparison evidence and scroll landscape' }}
+      github.event.before == 'f79d349daf94e98a71274de4981bc64c7ba01ff6' &&
+      github.event.head_commit.message == 'fix(round3): align episode and landscape verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

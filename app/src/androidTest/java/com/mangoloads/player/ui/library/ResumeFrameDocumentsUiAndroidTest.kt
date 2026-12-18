@@ -1344,18 +1344,10 @@ class ResumeFrameDocumentsUiAndroidTest {
             // 320×640 viewport. Search through bounded real touch increments.
             repeat(12) {
                 all(selector).firstOrNull()?.let { return it }
-                all(named("Show all episode files")).firstOrNull()?.let {
-                    tap(it)
-                    SystemClock.sleep(150)
-                }
                 scroll(forward)
             }
             repeat(10) {
                 all(selector).firstOrNull()?.let { return it }
-                all(named("Show all episode files")).firstOrNull()?.let {
-                    tap(it)
-                    SystemClock.sleep(150)
-                }
                 scroll(!forward)
             }
             return waitNode(label, selector)
@@ -1387,6 +1379,10 @@ class ResumeFrameDocumentsUiAndroidTest {
             activate(waitNode("fixture series poster") {
                 it.contentDescription?.toString()?.startsWith("Sunset Fixture, 2024, TV show") == true
             })
+            // The episode rail is the default. Expand the complete local file list
+            // before exercising grouping and version selection.
+            activate(show("Show all episode files"))
+            waitNode("expanded episode file list", named("Hide episode files"))
             show(title.files.first().displayName)
             picture("e07-confirm-episode-controls")
             activate(show("Group episode versions", selector = groupAction))
