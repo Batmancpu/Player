@@ -18,12 +18,18 @@ Product source [75e8268](https://github.com/Batmancpu/Player/commit/75e826851af3
 | R3.7 | Implemented and tested. Role-aware art, stable decoded handoff, crop and poster navigation. [Real SAF artwork inspection](https://github.com/Batmancpu/Player/actions/runs/50305166742) shows independent Home and Details portraits. [Full Android](https://github.com/Batmancpu/Player/actions/runs/50298121859) includes local art and return journeys. | The navigation video used placeholder art; full-resolution motion with real artwork and handset fidelity remain unverified. |
 | R3.8 | Implemented and tested. Typed identity-bound local audience score, facts and episode rail with full list access. Episode and metadata tests in [full Android](https://github.com/Batmancpu/Player/actions/runs/50298121859). | Remote IMDb score rights and coverage were not established, so no unverified remote score is consumed. |
 | R3.9 | Safe local preview path implemented and tested. Lease-checked ownership, muted first frame, release and fallback. [Offline playback](https://github.com/Batmancpu/Player/actions/runs/50298121859) passed. | Online autoplay remains outstanding and contained. External opening is explicit. No live online playback or historical crash resolution claimed. |
-| R3.10 | [Ordinary](https://github.com/Batmancpu/Player/actions/runs/50298093010), [optimized](https://github.com/Batmancpu/Player/actions/runs/50298117643), [full Android and offline](https://github.com/Batmancpu/Player/actions/runs/50298121859), [visual](https://github.com/Batmancpu/Player/actions/runs/50298125248) passed. Benchmark APK 42,103,670 bytes. | Signed publication and public download verification pending this commit's release run. |
+| R3.10 | [Ordinary](https://github.com/Batmancpu/Player/actions/runs/50298093010), [optimized](https://github.com/Batmancpu/Player/actions/runs/50298117643), [full Android and offline](https://github.com/Batmancpu/Player/actions/runs/50298121859), [visual](https://github.com/Batmancpu/Player/actions/runs/50298125248) passed. Benchmark APK 42,103,670 bytes. | Public signed release verified in [run 1348](https://github.com/Batmancpu/Player/actions/runs/50305789459). |
 
 ## Observed performance
 
 Matched emulator comparison at 360 × 760 reported baseline p95 264.49 ms and candidate p95 276.17 ms, p99 312.10 ms and 330.50 ms. PSS after the run was 124,994 and 124,470 KiB respectively. These are emulator observations with instrumentation overhead and do not establish physical FPS. Investigate on hardware when available.
 
-## Release recovery
+## Published release
 
-The push marker on the publishing commit triggers the existing protected signing and publication jobs. Inspect that exact run. If publication partially succeeds, inspect the existing tag and asset before retrying. Preserve the permanent certificate and never overwrite a tag. Update this ledger after public asset verification.
+Published [brrPlayer v0.1.1348](https://github.com/Batmancpu/Player/releases/tag/v0.1.1348) from 5458a91. [Release CI](https://github.com/Batmancpu/Player/actions/runs/50305789459) verified optimized ARM64, manifest, alignment, notices, permanent certificate and public APK download. SHA-256 4df9e845f8998f0971df86e114bff49a0132efe045ae9b2b150ca0e1b84ab763. Online autoplay remains contained and unverified; physical-phone fidelity and performance remain unverified.
+
+- [Production APK](https://github.com/Batmancpu/Player/releases/download/v0.1.1348/brrPlayer-release-1348.apk) · 22,289,441 bytes.
+- Publishing commit [5458a9149b6be5b24dd1e5ad19691bfba3dcee71](https://github.com/Batmancpu/Player/commit/5458a9149b6be5b24dd1e5ad19691bfba3dcee71), versionCode 1348, applicationId `com.mangoloads.player`, ARM64 only.
+- [Signing job](https://github.com/Batmancpu/Player/actions/runs/50305789459/job/155179469716) verified certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`.
+- [Publication job](https://github.com/Batmancpu/Player/actions/runs/50305789459/job/155179652883) verified non-draft, non-prerelease tag target, one APK asset, anonymous download and byte equality.
+- Recovery if needed preserves the existing tag and signing identity. Inspect the published asset before retrying. No scheduled monitor or temporary dispatcher remains.

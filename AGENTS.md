@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Published [brrPlayer v0.1.1348](https://github.com/Batmancpu/Player/releases/tag/v0.1.1348) from 5458a91. [Release CI](https://github.com/Batmancpu/Player/actions/runs/50305789459) verified optimized ARM64, manifest, alignment, notices, permanent certificate and public APK download. SHA-256 4df9e845f8998f0971df86e114bff49a0132efe045ae9b2b150ca0e1b84ab763. Online autoplay remains contained and unverified; physical-phone fidelity and performance remain unverified.
+
 - 2026-12-18 — Round 3 candidate 75e8268 passed ordinary, optimized, full Android/offline and focused visual gates. Reviewed synthetic portrait Home/Details, dock crossing and recorded navigation. Remove the temporary review workflow and publish one integrated permanently signed ARM64 APK. Release verification checks the public asset, tag and checksum. Online autoplay remains contained; handset performance is unverified.
 
 - 2026-12-18 — Reviewed high-rate synthetic navigation frames and the menu handoff. The Search result uses a placeholder, so those frames cannot establish artwork continuity. Retrieve the real read-only SAF portrait and independent artwork-role captures from the full-device artifacts. Product sources remain unchanged.
