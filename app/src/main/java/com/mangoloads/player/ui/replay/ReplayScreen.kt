@@ -394,7 +394,7 @@ private fun ReplayPeriodControl(period: ReplayPeriod, optical: Boolean, backdrop
     var expanded by remember { mutableStateOf(false) }
     Box {
         ReplayChromeButton(period.label(), optical, backdrop) { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        com.mangoloads.player.ui.glass.LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }, source = backdrop) {
             for (candidate in ReplayPeriod.entries) DropdownMenuItem(text = { Text(candidate.label()) },
                 onClick = { expanded = false; onPick(candidate) })
         }

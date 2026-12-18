@@ -2770,21 +2770,10 @@ internal fun PlayerSpeedButton(
         TextButton(onClick = { onMenuExpandedChange(true) }, modifier = Modifier.semantics { contentDescription = description }) {
             Text(currentSpeed, color = Color.White)
         }
-        val menuShape = RoundedCornerShape(18.dp)
-        DropdownMenu(
+        com.mangoloads.player.ui.glass.LiquidMenu(
             expanded = expanded,
-            onDismissRequest = {
-                onMenuExpandedChange(false)
-            },
-            modifier = Modifier.liquidGlassOrFallback(
-                menuShape,
-                surfaceTint = Color.Black.copy(alpha = .30f),
-                fallbackColor = Color(0xF21A1B20),
-            ),
-            shape = menuShape,
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+            onDismissRequest = { onMenuExpandedChange(false) },
+            panelModifier = { Modifier.background(Color(0xF21A1B20), RoundedCornerShape(24.dp)) },
         ) {
             PLAYBACK_SPEED_OPTIONS.forEach { option ->
                 val optionLabel = formatPlayerSpeed(option)

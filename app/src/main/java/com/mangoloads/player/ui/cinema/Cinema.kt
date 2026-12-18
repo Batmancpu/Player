@@ -1162,7 +1162,7 @@ internal fun CinemaLibrary(
                                                     var menu by remember(entry.key) { mutableStateOf(false) }
                                                     Box {
                                                         IconButton(onClick = { menu = true }, enabled = searchReady) { PlayerGlyphIcon(PlayerGlyph.MORE, "Title actions") }
-                                                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                                        LiquidMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                                             DropdownMenuItem(text = { Text("Details") }, onClick = {
                                                                 menu = false
                                                                 openTitle(entry, "search-result")
@@ -1679,7 +1679,7 @@ internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver:
     onBrandingResolved: (Boolean) -> Unit = {}, onResolved: (Uri?) -> Unit) {
     val choices = remember(artwork) { artwork?.map {
         when (it) {
-            is HeroLandscapeArtwork -> CinemaArtworkChoice(it.model, LocalArtworkRole.BACKDROP)
+            is HeroLandscapeArtwork -> CinemaArtworkChoice(it.model, LocalArtworkRole.BACKDROP, false)
             is HeroPortraitArtwork -> CinemaArtworkChoice(it.model, LocalArtworkRole.POSTER, it.logoAllowed)
             else -> CinemaArtworkChoice(it, LocalArtworkRole.POSTER, false)
         }
@@ -1732,7 +1732,7 @@ private fun CinemaArtwork(
             var accepted by remember(title.key, images, index, request) { mutableStateOf(useFrame || (request != null && request == acceptedModel)) }
             // A wide image in a tall hero keeps every face at its original aspect.
             // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
-            val wideFallback = portraitOnly && (choice?.role == LocalArtworkRole.BACKDROP || useFrame)
+            val wideFallback = false
             AsyncImage(request, null, Modifier.fillMaxSize(),
                 alignment = if (wideFallback) Alignment.TopCenter else Alignment.Center,
                 contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
@@ -1907,6 +1907,7 @@ private fun TitlePage(
     }
     var requestedSeason by rememberSaveable(title.key) { mutableStateOf<Int?>(null) }
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
+    var showEpisodeFiles by rememberSaveable(tree, title.key, season) { mutableStateOf(false) }
     val trailer = externalCatalogueTrailer(listing?.id, listing?.trailerId)
     var trailerError by remember(title.key, trailer) { mutableStateOf(false) }
     val ownedTrailer by key(tree, playFile, indexedMedia) {
@@ -2161,7 +2162,54 @@ private fun TitlePage(
                             copies.filterNot { it in record.activeCopies(candidates) }.map { Triple(slot, it, false) }
                     }
                 }
-            items(rows, key = { (slot, local, grouped) ->
+            item(key = "episode-rail:$season") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Episodes", Modifier.padding(horizontal = 18.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge)
+                    LazyRow(contentPadding = PaddingValues(horizontal = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val slots = rows.groupBy { it.first }.entries.toList()
+                        items(slots, key = { "episode-card:${it.key.first}:${it.key.second}" }) { (slot, versions) ->
+                            val local = versions.firstOrNull { it.third }?.second
+                                ?: versions.singleOrNull()?.second
+                            val episode = onlineEpisodes[slot]?.takeUnless { localEpisodes[slot].orEmpty().size > 1 && versions.none { it.third } }
+                            val image = episode?.image?.takeIf(String::isNotBlank)
+                            val frame by key(tree, title.key, slot, local, image) {
+                                produceState<Uri?>(null) {
+                                    if (image == null && local != null) value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+                                }
+                            }
+                            var coordinates by remember(slot) { mutableStateOf<LayoutCoordinates?>(null) }
+                            Column(Modifier.width(rememberCatalogueLayout().resumeWidthDp.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(Panel)
+                                .clickable(enabled = local != null, role = Role.Button) {
+                                    local?.let {
+                                        suppressHeroForMovie = true
+                                        onPlayFromControl(it, frame, coordinates.playbackOrigin())
+                                    }
+                                }) {
+                                AsyncImage(image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                    .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop)
+                                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Episode ${slot.second}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                                        Text(episode?.name?.takeIf(String::isNotBlank) ?: "Episode ${slot.second}",
+                                            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    IconButton(onClick = { showEpisodeFiles = true }) {
+                                        PlayerGlyphIcon(PlayerGlyph.MORE, "Show episode files")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { showEpisodeFiles = !showEpisodeFiles }, modifier = Modifier.padding(horizontal = 18.dp)) {
+                        Text(if (showEpisodeFiles) "Hide episode files" else "Show all episode files")
+                    }
+                }
+            }
+            if (showEpisodeFiles) items(rows, key = { (slot, local, grouped) ->
                 "episode:${slot.first}:${slot.second}:${if (grouped) "confirmed" else local?.let { "file:${it.documentId}" } ?: "listing"}"
             }) { (episodeKey, local, grouped) ->
                 val candidates = episodeVersions?.provenCandidates?.get(episodeKey)
@@ -3074,7 +3122,7 @@ private fun <T> LibraryChoice(label: String, current: String, options: List<T>, 
     var expanded by remember { mutableStateOf(false) }
     Box {
         CinemaSettingsAction("$label · $current") { if (enabled) expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(text = { Text(option.toString()) }, onClick = {
                     expanded = false

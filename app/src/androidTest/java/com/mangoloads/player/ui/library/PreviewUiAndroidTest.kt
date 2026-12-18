@@ -3232,12 +3232,14 @@ class PreviewUiAndroidTest {
             })
             clickTitleCard("North Star")
             revealByScrolling("Season 1 ▾")
-            // The full-height production detail hero puts episodes below the first viewport.
+            // The episode rail precedes the complete, independently accessible file list.
+            click(revealByScrolling("Show all episode files"))
             revealByScrolling("Episode 1 · Play")
             revealByScrolling("Episode 2 · Play")
             click(revealByScrolling("Season 1 ▾", forward = false))
             click(text("Season 2"))
             text("Season 2 ▾")
+            click(revealByScrolling("Show all episode files"))
             click(revealByScrolling("Episode 1 · Play"))
             assertTrue(
                 "Episode button must play its indexed document",
@@ -3262,6 +3264,7 @@ class PreviewUiAndroidTest {
             assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(2) })
             clickTitleCard("North Star")
             revealByScrolling("Season 1 ▾")
+            click(revealByScrolling("Show all episode files"))
             val firstCopy = revealByScrolling(cutA.displayName)
             assertTrue("Ambiguous local files are explicitly labelled", find {
                 it.isVisibleToUser && it.text?.toString() ==

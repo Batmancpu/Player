@@ -19,3 +19,7 @@ Baseline main 066c8725312c70848d833c30dec696bb7401c586, production 1264. This ch
 | R3.10 | Pending | 161 Python tests passed locally. Android, optimized, full device, visual and release gates remain. |
 
 Next verify the exact source SHA in Actions, repair failures, finish pending contracts and inspect rendered artifacts. Preserve the existing signer and package identity. No publication before integrated gates.
+
+### Artwork and episode checkpoint
+
+[Source ee7cfcf](https://github.com/Batmancpu/Player/commit/ee7cfcfcd76a444030d3359d957e1cf0351a4083) passed [ordinary CI 1265](https://github.com/Batmancpu/Player/actions/runs/50253569202), including Android compilation and JVM tests. Follow-up changes add document-stamp artwork keys, full-bounds hero crop and a horizontal episode rail with the complete file list behind an explicit action. Remaining standard dropdowns use the shared menu renderer. Episode interaction tests were updated. The exact follow-up SHA needs optimized, full-device and focused visual evidence. Online autoplay and physical-device acceptance remain unverified. No release published.
