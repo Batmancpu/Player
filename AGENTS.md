@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — The recording archive contains the validated synthetic video and no individual frame files. The first contact-sheet attempt lacked ffmpeg on the runner. Install the same video tooling used by the capture job, then inspect timestamped motion sheets. Product sources unchanged.
+
 - 2026-12-18 — Focused dock passed with measured hues +78 and -84. The uploaded artifact did not contain the individual compositor files, so review the verified synthetic screen recording as timestamped contact sheets. Product sources remain unchanged. Publication awaits this review.
 
 - 2026-12-18 — Round 3 integrated source 75e8268 passed ordinary 1337, optimized 1338, full Android and offline 1339, four-profile visual and matched comparison 1340, Home dock 1341 and compound dock 1342. Reviewed Home, Details, navigation, and actual held dock captures. The dock crossing measured red-minus-blue +78 / -84 across the artwork boundary. Retrieve the recorded synthetic transition frames for final visual inspection. No release yet. Online autoplay remains contained and physical-phone behavior unverified.

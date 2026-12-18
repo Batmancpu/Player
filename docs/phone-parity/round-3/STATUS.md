@@ -1,5 +1,9 @@
 # Round 3 execution ledger
 
+### 2026-12-18 · Video review tooling
+
+The recording archive contains the validated synthetic video and no individual frame files. The first contact-sheet attempt lacked ffmpeg on the runner. Install the same video tooling used by the capture job, then inspect timestamped motion sheets. Product sources unchanged. [Extraction failure](https://github.com/Batmancpu/Player/actions/runs/50303559695) was caused by the missing executable.
+
 ### 2026-12-18 · Recording review recovery
 
 Focused dock passed with measured hues +78 and -84. The uploaded artifact did not contain the individual compositor files, so review the verified synthetic screen recording as timestamped contact sheets. Product sources remain unchanged. Publication awaits this review. The first extraction [failed](https://github.com/Batmancpu/Player/actions/runs/50303155001) because the individual frames were absent from the artifact. The archive digest matched the GitHub artifact metadata. Read the screen recording from that same archive instead.
