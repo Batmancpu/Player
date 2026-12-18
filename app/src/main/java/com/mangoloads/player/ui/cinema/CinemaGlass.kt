@@ -24,5 +24,5 @@ internal fun Modifier.cinemaGlass(
     if (!enabled || !isGlassSupported() || LocalReduceDynamicBlur.current) {
         return background(Color(0xFF29292C), shape).border(.5.dp, Color(0x33FFFFFF), shape)
     }
-    return liquidSurface(shape, source, tint, exported = LocalGlassExport.current, foregroundContrast = .65f)
+    return liquidSurface(shape, source, tint, exported = LocalGlassExport.current, foregroundContrast = .65f, role = com.mangoloads.player.ui.glass.GlassRole.ROUND_CONTROL)
 }

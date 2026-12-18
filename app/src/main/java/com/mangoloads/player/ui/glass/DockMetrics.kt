@@ -8,13 +8,13 @@ internal object DockMetrics {
     val glyph = 25.dp
     val compact = 50.dp
     val horizontalInset = 11.dp
-    val bottomInset = 12.dp
+    val bottomInset = 14.dp
     val wrapperHeight = 88.dp
     val corner = 32.dp
     val innerPadding = 3.dp
     val contentVertical = 8.dp
     val labelSize = 11.sp
     val labelLine = 13.sp
-    const val raisedWidthFraction = .12f
-    const val raisedHeightFraction = .20f
+    const val raisedWidthFraction = .32f
+    const val raisedHeightFraction = .48f
 }

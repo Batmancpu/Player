@@ -4230,3 +4230,8 @@ Source d3c350b passed ordinary and optimized CI 1261, full Android and offline p
 [Round 3](docs/phone-parity/round-3/README.md) and its STATUS.md turn the 1264 visual audit into one integrated engineering batch. Planning only. No product, workflow or release changes. On owner GO start R3.0, then execute through R3.10 without routine review pauses. Prior native cause and live preview availability remain unverified.
 
 Scope covers deterministic comparison fixtures, restore and sanitized diagnostics, Search retention, independent materials, moving foreground optics, anchored menus, scroll protection, reading sheets, artwork transitions, metadata, episodes, previews and final signed delivery. Added routing entries to AGENTS, project context, chat and work handoffs. Checked directive sequencing and relative links locally. No app tests for documentation alone.
+
+
+### 2026-12-18 · Round 3 implementation checkpoint
+
+Added explicit launch surfaces and a monotonic diagnostic deadline, retained Search projections, independent glass finishes, dock foreground lift, a reading sheet, local audience scores and a single preview owner. Python regression suite passed 161 tests. Android compilation, rendered evidence and publication remain unverified. Continue Round 3 from [STATUS](/docs/phone-parity/round-3/STATUS.md); no release claimed.

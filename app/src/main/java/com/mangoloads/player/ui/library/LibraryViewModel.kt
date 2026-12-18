@@ -70,6 +70,7 @@ internal data class FolderUiState(
     val error: Boolean = false,
     val unsupported: Boolean = false,
     val forgetFailed: Boolean = false,
+    val reconnectRequired: Boolean = false,
 )
 internal data class ResumeCatalogueSnapshot(
     val tree: String? = null,
@@ -91,6 +92,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private val enableCatalogueEnrichment: Boolean = true,
     subtitleQueue: AndroidSubtitleQueueRuntime? = null,
 ) : AndroidViewModel(application) {
+    val launchStartedElapsedMs = android.os.SystemClock.elapsedRealtime()
     private val access = FolderAccessManager(AndroidFolderAccessStore(application))
     private val mutableFolder = MutableStateFlow(initialFolder)
     val folder = mutableFolder.asStateFlow()
@@ -925,6 +927,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 if (ticket == folderGeneration) {
                     mutableFolder.value = FolderUiState(
                         busy = false, error = true, unsupported = failure is UnsupportedFolderException,
+                        reconnectRequired = failure is SecurityException || failure is UnsupportedFolderException,
                     )
                 }
             }

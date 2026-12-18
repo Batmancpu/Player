@@ -1298,6 +1298,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                             accent = colors.selectedContentColor,
                             active = maskForeground,
                             bounds = livePillBounds,
+                            lift = { pill.material },
                         ) else Modifier)
                         // One pointer owner handles press, two-axis drag, commit and
                         // cancellation. Ordinary taps on other tabs remain selectable.
@@ -1458,7 +1459,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     }).graphicsLayer {
                                         val coverage = visualCoverage()
                                         val scale = if (glassPill) {
-                                            if (morph != null) 1f + .035f * glassIndicator.iconLift * pill.material * coverage
+                                            if (morph != null) 1f
                                             else 1f + .08f * coverage + .20f * glassIndicator.iconLift * pill.material * coverage
                                         } else iconScale
                                         val frame = morphFrame.value
@@ -1492,7 +1493,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         animatedVisibilityScope = animatedVisibilityScope
                                     ).graphicsLayer {
                                         val scale = if (glassPill) {
-                                            1f + (if (morph != null) .025f else .16f) * glassIndicator.iconLift * pill.material * visualCoverage()
+                                            1f + (if (morph != null) 0f else .16f) * glassIndicator.iconLift * pill.material * visualCoverage()
                                         } else 1f
                                         val frame = morphFrame.value
                                         if (frame != null) {

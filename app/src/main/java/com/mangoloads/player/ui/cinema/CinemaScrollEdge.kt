@@ -59,16 +59,15 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
                 shadow = null,
             ),
         ) {}
-    } else {
-        if (enabled) return
-        Canvas(band) {
-            val alpha = opacity().coerceIn(0f, 1f)
-            drawRect(Brush.verticalGradient(
-                0f to base.copy(alpha = alpha * .95f),
-                .52f to base.copy(alpha = alpha * .76f),
-                1f to Color.Transparent,
-            ))
-        }
+    }
+    // Text contrast remains available when optical blur is disabled or unsupported.
+    Canvas(band) {
+        val alpha = opacity().coerceIn(0f, 1f)
+        drawRect(Brush.verticalGradient(
+            0f to base.copy(alpha = alpha * .82f),
+            .55f to base.copy(alpha = alpha * .42f),
+            1f to Color.Transparent,
+        ))
     }
 }
 

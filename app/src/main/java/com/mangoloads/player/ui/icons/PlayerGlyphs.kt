@@ -14,6 +14,7 @@ import com.mangoloads.player.R
 
 /** The deliberately small, consistent symbol vocabulary used by Player navigation. */
 internal enum class PlayerGlyph(@DrawableRes val drawableRes: Int) {
+    INFO(R.drawable.ic_player_info),
     HOME(R.drawable.ic_player_home),
     MOVIES(R.drawable.ic_player_movies),
     SHOWS(R.drawable.ic_player_shows),

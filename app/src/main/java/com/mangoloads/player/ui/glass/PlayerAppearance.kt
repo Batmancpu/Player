@@ -18,6 +18,8 @@ internal data class PlayerAppearance(
     val settingsTheme: SettingsTheme = SettingsTheme.SYSTEM,
     val accent: AppearanceAccent = AppearanceAccent.BLUE,
     val amoledBackgrounds: Boolean = false,
+    val dockFinish: GlassFinish = GlassFinish.CLEAR,
+    val panelFinish: GlassFinish = GlassFinish.REGULAR,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default
     fun with(field: GlassAdjustment, value: Float) =
@@ -71,6 +73,8 @@ internal data class PlayerAppearance(
         put("settingsTheme", settingsTheme.name)
         put("accent", accent.name)
         put("amoledBackgrounds", amoledBackgrounds)
+        put("dockFinish", dockFinish.name)
+        put("panelFinish", panelFinish.name)
         GlassAdjustment.entries.forEach { put(it.name, this@PlayerAppearance[it].toDouble()) }
     }.toString()
 
@@ -102,6 +106,13 @@ internal data class PlayerAppearance(
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
                 accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.CYAN,
                 amoledBackgrounds = json.opt("amoledBackgrounds") as? Boolean ?: false,
+                dockFinish = GlassFinish.entries.firstOrNull { it.name == json.opt("dockFinish") }
+                    ?: when ((optics[GlassAdjustment.CLARITY] ?: 0f).toInt()) {
+                        1 -> GlassFinish.REGULAR
+                        2 -> GlassFinish.TINTED
+                        else -> GlassFinish.CLEAR
+                    },
+                panelFinish = GlassFinish.entries.firstOrNull { it.name == json.opt("panelFinish") } ?: GlassFinish.REGULAR,
             )
         }.getOrNull()
     }

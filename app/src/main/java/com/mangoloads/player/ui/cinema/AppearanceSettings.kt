@@ -149,10 +149,14 @@ internal fun AppearanceSettings(
                 if (query.isBlank()) {
                     item {
                         Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Clear", "Balanced", "Frosted").forEachIndexed { index, label ->
-                                FilterChip(appearance.clarity == index.toFloat(),
-                                    { onChange(appearance.with(GlassAdjustment.CLARITY, index.toFloat())) }, { Text(label) })
+                        listOf("Dock finish" to true, "Menus & panels" to false).forEach { (label, dock) ->
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassFinish.entries.forEach { finish ->
+                                    FilterChip((if (dock) appearance.dockFinish else appearance.panelFinish) == finish, {
+                                        onChange(if (dock) appearance.copy(dockFinish = finish) else appearance.copy(panelFinish = finish))
+                                    }, { Text(finish.label) })
+                                }
                             }
                         }
                     }

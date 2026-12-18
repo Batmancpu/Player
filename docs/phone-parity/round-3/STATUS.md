@@ -1,23 +1,21 @@
 # Round 3 execution ledger
 
-[Directive](README.md) · 2026-12-18 · Planning only. No Round 3 app changes or verification yet.
+[Directive](README.md) · 2026-12-18
 
-Baseline d9e79f7, versionCode 1264. On GO, reconcile current main and active runs, then start R3.0. Maintain the evidence below with each change. Do not reset previously recorded observations.
+Baseline main 066c8725312c70848d833c30dec696bb7401c586, production 1264. This checkpoint has local source changes. Exact committed SHA and Actions evidence are pending. No rendered or phone acceptance and no release claimed.
 
-| ID | Work | State | Evidence / remaining |
-|---|---|---|---|
-| R3.0 | Establish reproducible comparisons | Pending | — |
-| R3.1 | One launch surface, recoverable diagnostics and exit attribution | Pending | — |
-| R3.2 | Stable Search and image identity | Pending | — |
-| R3.3 | Glass engine decision and independent materials | Pending | — |
-| R3.4 | Dock lens, motion and collapse | Pending | — |
-| R3.5 | One anchored menu system | Pending | — |
-| R3.6 | Continuous headers, controls and reading sheets | Pending | — |
-| R3.7 | Artwork, Home and poster continuity | Pending | — |
-| R3.8 | Ratings, richer detail, people and episodes | Pending | — |
-| R3.9 | Trailer recovery with a real playback test | Pending | — |
-| R3.10 | Integrated acceptance, Actions and delivery | Pending | — |
+| ID | State | Evidence and remaining |
+|---|---|---|
+| R3.0 | Partial | Existing synthetic fixtures retained. Need baseline/candidate rendered comparisons and device matrix. |
+| R3.1 | Partial | Explicit launch state, deadline, dark launch background and bounded report v4 timeline. JVM tests added. Native exit trace parsing, full metrics and device races remain. |
+| R3.2 | Partial | Retained Search projection, stale selection guard and item animation. JVM tests added. Device typing and artwork retention checks remain. |
+| R3.3 | Partial | Independent dock and panel finishes with legacy decode and role tokens. JVM tests added. Visual and migration tests remain. |
+| R3.4 | Partial | Shared capsule foreground lift and revised lift geometry. Real gesture and optical verification remain. |
+| R3.5 | Pending | Existing profile host retained. Inventory and migrate other callers, then inspect reversal captures. |
+| R3.6 | Partial | Shared edge contrast fallback, info vector and full-height synopsis sheet. Device timing and accessibility checks remain. |
+| R3.7 | Pending | Hero and poster continuity require further work and rendered checks. |
+| R3.8 | Partial | Explicit local IMDb NFO score bound to matching identity. Further detail and episode rail work remains. Remote score rights unverified. |
+| R3.9 | Partial | Single local preview lease, full-bounds crop and stall fade. Online embed remains contained, unverified and outstanding. Real moving-frame checks remain. |
+| R3.10 | Pending | 161 Python tests passed locally. Android, optimized, full device, visual and release gates remain. |
 
-## Checkpoint record format
-
-For each ID append dated source SHA, affected files and behavior, reproduction, assertions and results, CI run links and attempts, visual artifact names and measured observations, missing proof, next exact action. Track online playback separately from local and external. For delivery include tag target, URL, asset, hash, version, signer and upgrade evidence. Keep all inputs synthetic or redacted.
+Next verify the exact source SHA in Actions, repair failures, finish pending contracts and inspect rendered artifacts. Preserve the existing signer and package identity. No publication before integrated gates.

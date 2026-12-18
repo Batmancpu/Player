@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -561,6 +562,7 @@ internal fun Modifier.dockForegroundMask(
     accent: Color,
     active: () -> Boolean,
     bounds: () -> Rect,
+    lift: () -> Float = { 0f },
 ): Modifier {
     val rowLayer = rememberGraphicsLayer()
     return drawWithCache {
@@ -580,7 +582,9 @@ internal fun Modifier.dockForegroundMask(
                 clipPath(mask) {
                     val canvas = drawContext.canvas
                     canvas.saveLayer(rowBounds, paint)
-                    drawLayer(rowLayer)
+                    // The same measured capsule anchors both tint and foreground lift.
+                    val magnification = 1f + .12f * lift().coerceIn(0f, 1f)
+                    scale(magnification, pivot = capsule.center) { drawLayer(rowLayer) }
                     canvas.restore()
                 }
             }

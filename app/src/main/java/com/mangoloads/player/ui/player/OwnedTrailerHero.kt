@@ -50,6 +50,9 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.mangoloads.player.BuildConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
+import com.mangoloads.player.ui.privacy.DiagnosticStage
+import com.mangoloads.player.ui.privacy.DiagnosticTimeline
 
 internal data class TrailerHeroWindow(val beginMs: Long, val endMs: Long)
 
@@ -107,7 +110,27 @@ internal fun rememberTrailerHeroForeground(): Boolean {
 /** Purely decorative. The poster stays underneath until the centered clip actually plays. */
 @Composable
 @OptIn(UnstableApi::class)
-internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLiveRunout: Boolean = false) {
+internal fun OwnedTrailerHero(
+    uri: Uri, owner: PreviewOwnerKey, modifier: Modifier = Modifier, allowLiveRunout: Boolean = false,
+) {
+    val coordinator = PreviewCoordinator.shared
+    var lease by remember(owner, uri) { mutableStateOf<PreviewLease?>(null) }
+    LaunchedEffect(owner, uri) {
+        while (isActive && lease == null) {
+            coordinator.owner.first { it == null }
+            lease = coordinator.acquire(owner)
+        }
+    }
+    val active = lease ?: return
+    DisposableEffect(active) {
+        onDispose { coordinator.release(active) }
+    }
+    OwnedTrailerContent(uri, active, modifier, allowLiveRunout)
+}
+
+@Composable
+@OptIn(UnstableApi::class)
+private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifier, allowLiveRunout: Boolean) {
     val context = LocalContext.current.applicationContext
     val player = remember(uri, context) {
         val selector = DefaultTrackSelector(context)
@@ -142,6 +165,7 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
                 hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             }
         }
+        DiagnosticTimeline.record(DiagnosticStage.PREVIEW_ELIGIBLE)
         player.addListener(listener)
         player.setMediaSource(ownedTrailerMediaSource(context, uri))
         player.prepare()
@@ -149,6 +173,8 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
             player.volume = 0f
             player.removeListener(listener)
             player.release()
+            PreviewCoordinator.shared.release(lease)
+            DiagnosticTimeline.record(DiagnosticStage.PREVIEW_RELEASED)
         }
     }
     LaunchedEffect(player) {
@@ -180,14 +206,16 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
                     if (!playingMiddle && revealed) recoveries++
                     if (recoveries > 1) break
                     playingMiddle = true
+                    if (!revealed) DiagnosticTimeline.record(DiagnosticStage.PREVIEW_FIRST_FRAME)
                     revealed = true
                 }
                 previousPosition = position
                 if (position >= window.endMs - 240L || player.playbackState == Player.STATE_ENDED) break
             }
             if (now - lastProgressAt > 4_000L) break
-            if (playingMiddle && now - lastProgressAt > 400L) {
+            if (playingMiddle && now - lastProgressAt > 750L) {
                 playingMiddle = false
+                DiagnosticTimeline.record(DiagnosticStage.PREVIEW_BUFFERING)
                 muted = true
                 player.volume = 0f
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -213,7 +241,8 @@ internal fun OwnedTrailerHero(uri: Uri, modifier: Modifier = Modifier, allowLive
     val ratio = measuredRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
     Box(modifier.then(visibleTag)) {
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().graphicsLayer { alpha = revealAlpha }) {
-            val framing = heroVideoFraming(maxWidth.value, maxHeight.value, ratio, allowLiveRunout)
+            // A single uniformly covered surface fills the hero throughout reveal.
+            val framing = HeroVideoFraming(maxHeight.value, false)
             val blend = if (framing.feather) Modifier.graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
             }.drawWithContent {

@@ -43,6 +43,7 @@ internal data class StoreListing(
     val wikidataCredits: Boolean,
     val id: String,
     val manualMatchLocked: Boolean,
+    val audienceScore: AudienceScore? = null,
 )
 
 private val TrailerId = Regex("[A-Za-z0-9_-]{11}")
@@ -73,6 +74,7 @@ internal fun readListing(row: JSONObject): StoreListing {
             row.optJSONArray("credits")?.length()?.let { it > 0 } == true,
         wikidataCredits = row.optString("creditsSource") == "wikidata" && (row.optJSONArray("credits")?.length() ?: 0) > 0,
         id = row.optString("id"),
+        audienceScore = localAudienceScore(row.optString("id"), row.optString("localImdbScore")),
         manualMatchLocked = row.opt("manual") == true && ListingId.matches(row.optString("id")),
         credits = buildList {
             val rows = row.optJSONArray("credits")
@@ -411,9 +413,18 @@ private suspend fun readCachedReplayEpisode(
 private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): StoreListing? = runCatching {
         val remote = prefs.getString(title.key, null)?.let(::JSONObject)
         val sidecar = prefs.getString(sidecarKey(title), null)?.let(::JSONObject)
-        if (sidecar == null || remote?.optBoolean("manual") == true) return@runCatching remote?.let(::readListing)
+        if (sidecar == null) return@runCatching remote?.let(::readListing)
+        if (remote?.optBoolean("manual") == true) {
+            if (sidecar.optString("id") == remote.optString("id") && sidecar.has("localImdbScore")) {
+                remote.put("localImdbScore", sidecar.opt("localImdbScore"))
+            }
+            return@runCatching readListing(remote)
+        }
         if (remote == null) return@runCatching readListing(sidecar.put("creditsSource", "local"))
         if (sidecar.has("id") && sidecar.optString("id") != remote.optString("id")) return@runCatching readListing(remote)
+        if (sidecar.has("id") && sidecar.optString("id") == remote.optString("id") && sidecar.has("localImdbScore")) {
+            remote.put("localImdbScore", sidecar.opt("localImdbScore"))
+        }
         for (key in listOf("summary", "genre", "released", "studio", "mpaa")) {
             if (sidecar.has(key)) remote.put(key, sidecar.opt(key))
         }

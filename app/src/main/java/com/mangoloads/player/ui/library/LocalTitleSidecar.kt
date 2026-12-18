@@ -57,6 +57,8 @@ internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JS
     var actorRole = ""
     var rootSeen = false
     var field: String? = null
+    var inRatings = false
+    var imdbRating = false
     var actor = false
     var text = StringBuilder()
     val imdbId = Regex("tt[0-9]{5,12}")
@@ -81,7 +83,13 @@ internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JS
                     actorName = ""
                     actorRole = ""
                 }
+                if (parser.depth == 2 && name == "ratings") inRatings = true
+                if (parser.depth == 3 && inRatings && name == "rating") {
+                    imdbRating = parser.getAttributeValue(null, "name").equals("imdb", true) &&
+                        (parser.getAttributeValue(null, "max") ?: "10") == "10"
+                }
                 field = when {
+                    parser.depth == 4 && imdbRating && name == "value" -> "localImdbScore"
                     parser.depth == 3 && actor && name in setOf("name", "role") -> name
                     parser.depth != 2 -> null
                     name == "uniqueid" && parser.getAttributeValue(null, "type").equals("imdb", true) -> "imdb"
@@ -104,6 +112,8 @@ internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JS
                     else -> result.put(key, value.take(250))
                 }
                 field = null
+                if (parser.depth == 3 && parser.name == "rating") imdbRating = false
+                if (parser.depth == 2 && parser.name == "ratings") inRatings = false
                 if (parser.depth == 2 && parser.name == "actor") {
                     if (actorName.isNotBlank() && credits.length() < 80) {
                         credits.put(JSONObject().put("name", actorName).put("role", actorRole))
@@ -115,6 +125,8 @@ internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JS
     }
     require(rootSeen)
     idCandidates.singleOrNull()?.let { result.put("id", it) }
+        ?: result.remove("localImdbScore")
+    if (localAudienceScore(result.optString("id"), result.optString("localImdbScore")) == null) result.remove("localImdbScore")
     if (genres.isNotEmpty()) result.put("genre", genres.joinToString(" · "))
     if (credits.length() > 0) result.put("credits", credits)
     result.takeIf { it.length() > 0 }

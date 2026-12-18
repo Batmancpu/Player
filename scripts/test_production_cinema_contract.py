@@ -128,10 +128,13 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("it.isClickable", action_lookup)
 
     def test_search_result_computation_preserves_scroll_on_route_reentry(self):
-        matches = CINEMA.split("val localMatches by produceState", 1)[1].split("val route =", 1)[0]
-        self.assertIn("(null, titles, query)", matches)
-        self.assertNotIn("tab", matches)
-        self.assertIn("findCinemaTitles(titles, query) { context.ensureActive() }", matches)
+        matches = CINEMA.split("var searchProjection by remember(tree)", 1)[1].split("val route =", 1)[0]
+        self.assertNotIn("CinemaTab", matches)
+        self.assertIn("LaunchedEffect(tree, titles, query)", matches)
+        self.assertIn("findCinemaTitles(titles, input) { work.ensureActive() }", matches)
+        self.assertNotIn("searchProjection = null", matches)
+        self.assertIn("retainedSearchRows(searchProjection, titles)", matches)
+        self.assertIn("searchProjection?.isCurrent(query, titles)", matches)
         self.assertIn("Returning to the destination retains its actual list position", ANDROID_TEST)
 
     def test_production_dock_expands_only_at_authoritative_list_boundary(self):

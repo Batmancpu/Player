@@ -23,7 +23,11 @@ class Batch8PresentationContractTest(unittest.TestCase):
         self.assertIn("hasVisualOverflow", detail)
         self.assertIn("ExpandableSynopsis", c)
         self.assertIn("clickable(role = Role.Button, onClick = onOpen)", detail)
-        self.assertIn('CinemaActionSheet("About ${title.title}"', c)
+        self.assertIn('CinemaSynopsisSheet(title.title, listing?.summary.orEmpty())', c)
+        sheet = (ROOT / "ui/cinema/CinemaSynopsisSheet.kt").read_text()
+        self.assertIn("fillMaxHeight(.92f)", sheet)
+        self.assertIn("verticalScroll(rememberScrollState())", sheet)
+        self.assertNotIn("heightIn(max = 560.dp)", sheet)
         self.assertIn('item(key = "hidden-empty")', c)
         self.assertLess(c.index('item(key = "hidden-header")'), c.index('Text("Updates"'))
 

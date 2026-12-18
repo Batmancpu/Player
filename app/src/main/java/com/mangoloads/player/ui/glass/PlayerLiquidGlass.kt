@@ -125,11 +125,12 @@ internal fun Modifier.liquidSurface(
     exported: LayerBackdrop? = null,
     dockMaterial: Boolean = false,
     foregroundContrast: Float = 1f,
+    role: GlassRole = GlassRole.MENU,
 ): Modifier {
     val engineExport = if (exported != null) rememberEngineExport(exported.graphicsLayer) else null
     val coordinates = if (exported != null) Modifier.onGloballyPositioned { exported.layerCoordinates = it } else Modifier
     val appearance = LocalPlayerAppearance.current
-    val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR] * appearance.qualityBudget.blurRadiusScale
+    val material = appearance.material(if (dockMaterial) GlassRole.DOCK else role)
     val width = appearance[GlassAdjustment.WIDTH] * appearance.lensScale
     val strength = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
     val saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION]
@@ -143,6 +144,9 @@ internal fun Modifier.liquidSurface(
     } else {
         lerp(surfaceColor, Color.White, .16f).copy(alpha = (.10f + .24f * tintMultiplier).coerceIn(0f, 1f))
     }
+    val resolvedFill = if (dockMaterial) fill else Color(0xFF222226).copy(
+        alpha = (material.veil * appearance[GlassAdjustment.TINT]).coerceIn(material.veil, 1f)
+    )
     val shadowAlpha = .16f * appearance[GlassAdjustment.SHADOW]
     return this.then(coordinates).drawBackdrop(
         backdrop = source,
@@ -158,7 +162,7 @@ internal fun Modifier.liquidSurface(
                     contrast = contrast,
                     saturation = saturation,
                 )
-                if (blurScale > 0f) blur((if (refract) 10.dp else 18.dp).toPx() * blurScale)
+                if (material.blurDp > 0f) blur(material.blurDp.dp.toPx())
             }
             if (refract && width > 0f && strength > 0f) lens(
                 refractionHeight = (19.dp.toPx() * width).coerceAtMost(size.minDimension * .36f),
@@ -172,7 +176,7 @@ internal fun Modifier.liquidSurface(
         ) },
         shadow = { if (shadowAlpha > 0f) Shadow.Default.copy(alpha = shadowAlpha) else null },
         exportedBackdrop = engineExport,
-        onDrawSurface = { drawRect(fill) },
+        onDrawSurface = { drawRect(resolvedFill) },
     )
 }
 

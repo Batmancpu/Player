@@ -34,8 +34,9 @@ internal class ScanDiagnostics {
         glassDeadline: GlassDeadlineDiagnostic? = null,
     ): String = buildString {
         if (device != null || cache != null) {
-            appendLine("brrPlayer diagnostic report v3")
+            appendLine("brrPlayer diagnostic report v4")
             append(PreviewEvidence.report())
+            append(DiagnosticTimeline.report())
             appendLine("Build commit: ${com.mangoloads.player.BuildConfig.SOURCE_COMMIT}")
         } else appendLine("brrPlayer diagnostic report v1")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")

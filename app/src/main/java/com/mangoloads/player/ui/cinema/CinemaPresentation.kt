@@ -343,7 +343,7 @@ internal fun FeaturedPager(
                         CinemaHeroArtwork(title, artwork, resolver, onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
                     }
                     if (ambient) heroTrailer?.let {
-                        OwnedTrailerHero(it, Modifier.matchParentSize(), allowLiveRunout = allowRunout)
+                        OwnedTrailerHero(it, com.mangoloads.player.ui.player.PreviewOwnerKey(tree, "home", title.key), Modifier.matchParentSize(), allowLiveRunout = allowRunout)
                     }
                 }
                 Column(
@@ -374,8 +374,7 @@ internal fun FeaturedPager(
 
                         IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp).glassJelly()
                             .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {
-                            Text("i", color = Color.White, style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { contentDescription = "Title information" })
+                            PlayerGlyphIcon(PlayerGlyph.INFO, "Title information", size = 22.dp, tint = Color.White)
                         }
                     }
                 }
