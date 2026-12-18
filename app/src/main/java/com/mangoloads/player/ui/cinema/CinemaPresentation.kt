@@ -413,7 +413,11 @@ internal fun CinemaTitleMark(title: String, candidates: List<Any>, showLogo: Boo
     LaunchedEffect(title, candidates, loaded) { onLoaded(loaded) }
     val markHeight = catalogueTitleMarkHeight(LocalDensity.current.fontScale).dp
     Box(Modifier.fillMaxWidth().heightIn(min = markHeight), contentAlignment = Alignment.Center) {
-        if (showLogo && !loaded) Text(title, Modifier.padding(horizontal = 4.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
+        if (!showLogo || !loaded) Text(title, Modifier
+            .then(if (!showLogo) Modifier.background(Brush.radialGradient(
+                listOf(Color.Black.copy(alpha = .55f), Color.Transparent),
+            )) else Modifier)
+            .padding(horizontal = 8.dp), style = cinemaHeroForegroundStyle(MaterialTheme.typography.displaySmall),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (logo != null) {
             val attempt = index

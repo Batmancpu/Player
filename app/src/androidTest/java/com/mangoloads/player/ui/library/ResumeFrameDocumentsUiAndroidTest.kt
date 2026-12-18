@@ -1344,10 +1344,18 @@ class ResumeFrameDocumentsUiAndroidTest {
             // 320×640 viewport. Search through bounded real touch increments.
             repeat(12) {
                 all(selector).firstOrNull()?.let { return it }
+                all(named("Show all episode files")).firstOrNull()?.let {
+                    tap(it)
+                    SystemClock.sleep(150)
+                }
                 scroll(forward)
             }
             repeat(10) {
                 all(selector).firstOrNull()?.let { return it }
+                all(named("Show all episode files")).firstOrNull()?.let {
+                    tap(it)
+                    SystemClock.sleep(150)
+                }
                 scroll(!forward)
             }
             return waitNode(label, selector)
@@ -2726,7 +2734,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             val report = com.mangoloads.player.ui.privacy.ScanDiagnostics().report(
                 com.mangoloads.player.BuildConfig.VERSION_CODE, android.os.Build.VERSION.SDK_INT, device = runtime,
             )
-            assertTrue(report.startsWith("brrPlayer diagnostic report v3"))
+            assertTrue(report.startsWith("brrPlayer diagnostic report v4"))
             assertTrue(report.contains("Display refresh (not rendered FPS):"))
             assertFalse(report.contains(fileName))
             assertFalse(report.contains(tree))

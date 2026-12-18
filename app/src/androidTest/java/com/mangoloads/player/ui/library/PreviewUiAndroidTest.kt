@@ -2934,9 +2934,9 @@ class PreviewUiAndroidTest {
                 return text(label)
             }
             android.util.Log.i("CinemaUiTest", "Series detail displayed")
-            click(scrollTo("Season 1 ▾"))
+            tapPosterForCapture(Rect().also(scrollTo("Season 1 ▾")::getBoundsInScreen))
             android.util.Log.i("CinemaUiTest", "Season menu displayed")
-            click(text("Season 2"))
+            tapPosterForCapture(Rect().also(text("Season 2")::getBoundsInScreen))
             click(scrollTo("Episode 2"))
             assertEquals(second, played.get())
         } finally {

@@ -32,3 +32,10 @@ Source c80c94b passed ordinary CI [1266](https://github.com/Batmancpu/Player/act
 Replace the scaled detached menu with a window-coordinate surface and a single source owner. Migrate detail, search, episode, season, settings, player, replay and file actions. Add a detail menu capture and improve episode card sizing and saved progress. Verify the new exact SHA on Android and optimized CI. Remove the one-time dispatcher after use. No release published.
 
 R3.5 remains unverified until the new anchored surface is rendered and inspected. R3.8 has no verified per-episode synopsis from the current catalogue schema, and no season-specific poster field. Use neutral series art instead of an episode still as a season poster. Live online autoplay, physical-device checks and complete artwork transition evidence remain outstanding. No release gate has been waived.
+
+
+### 2026-12-18 · Round 3 rendered and device findings
+
+Source ae73e59 passed [ordinary CI 1270](https://github.com/Batmancpu/Player/actions/runs/50256490114) and [focused Android 1273](https://github.com/Batmancpu/Player/actions/runs/50256517823). Reviewed actual detail menu frames. Delay row visibility until the animated surface fits the rows. The earlier full-device run [1268](https://github.com/Batmancpu/Player/actions/runs/50254840825) failed on artwork/title visibility, episode navigation and a report version assertion. Restore a bounded title fallback, explicitly open the full episode file list in tests and update the report assertion. Add a bounded, allowlisted Android native tombstone summary and parser tests, with no raw trace export. The historical crash remains unattributed.
+
+The exact new SHA requires ordinary, optimized, full-device and focused checks. No release has been published. Remove the one-time dispatcher after verification.

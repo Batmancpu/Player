@@ -164,8 +164,12 @@ internal fun AnchoredLiquidMenu(
                                 .heightIn(max = with(density) { maxHeight.toDp() })
                                 .onSizeChanged { measured = it.height }
                                 .verticalScroll(scroll)
-                                .graphicsLayer { alpha = ((p - .2f) / .55f).coerceIn(0f, 1f) }
-                                .then(if (p < .65f) Modifier.clearAndSetSemantics {} else Modifier)
+                                // Reveal rows only once their full width and height fit.
+                                .graphicsLayer {
+                                    alpha = minOf((w / width - .90f) / .10f,
+                                        (h / height - .90f) / .10f).coerceIn(0f, 1f)
+                                }
+                                .then(if (p < .97f) Modifier.clearAndSetSemantics {} else Modifier)
                                 .padding(vertical = 8.dp), content = content)
                             if (p < .4f) {
                                 Box(Modifier.absoluteOffset {

@@ -53,6 +53,7 @@ internal data class PreviewProtection(
 /** Process-scoped, bounded local evidence. Only enum values and numeric measurements enter the file. */
 internal object PreviewEvidence {
     private val writer = Executors.newSingleThreadExecutor { task -> Thread(task, "preview-evidence").apply { isDaemon = true } }
+    private val traceReader = Executors.newSingleThreadExecutor { task -> Thread(task, "exit-trace-reader").apply { isDaemon = true } }
     private val mutableState = MutableStateFlow(PreviewProtection())
     val state = mutableState.asStateFlow()
     private var initialized = false
@@ -69,6 +70,7 @@ internal object PreviewEvidence {
     @Volatile private var trail: List<Pair<String, Long>> = emptyList()
     @Volatile private var previousVersion: Int? = null
     @Volatile private var previousTrail: List<Pair<String, Long>> = emptyList()
+    @Volatile private var nativeExit: NativeExitSummary? = null
     private var incidentEvents = JSONArray()
     private var incidentAt = 0L
     private var runStart = System.currentTimeMillis()
@@ -108,6 +110,7 @@ internal object PreviewEvidence {
                         if (now - incidentAt in 0..604_800_000L) {
                             previousVersion = old.optInt("incidentVersion").takeIf { it > 0 }
                             incidentEvents = safeEvents(old.optJSONArray("incidentEvents") ?: JSONArray())
+                            nativeExit = storedNativeExitSummary(old.optJSONObject("nativeExit"))
                         } else {
                             incident = PreviewIncident.NONE
                             incidentAt = 0L
@@ -124,6 +127,7 @@ internal object PreviewEvidence {
                         if (interrupted || observed in setOf(PreviewIncident.CRASH, PreviewIncident.NATIVE_CRASH,
                                 PreviewIncident.ANR, PreviewIncident.LOW_MEMORY, PreviewIncident.SIGNALED)) {
                             incident = observed
+                            if (observed != PreviewIncident.NATIVE_CRASH) nativeExit = null
                             // A general app exit is not proof that a preview was involved.
                             if (interrupted) {
                                 suspended = suspended || observed !in setOf(PreviewIncident.USER_STOP, PreviewIncident.UPDATE)
@@ -162,9 +166,9 @@ internal object PreviewEvidence {
     private fun exitReason(context: Context, pid: Int, since: Long): PreviewIncident {
         if (Build.VERSION.SDK_INT < 30) return PreviewIncident.UNKNOWN
         return try {
-            val records = context.getSystemService(ActivityManager::class.java)
+            val exits = context.getSystemService(ActivityManager::class.java)
                 .getHistoricalProcessExitReasons(context.packageName, 0, 8)
-                .map {
+            val records = exits.map {
                     val kind = when (it.reason) {
                         ApplicationExitInfo.REASON_CRASH -> PreviewIncident.CRASH
                         ApplicationExitInfo.REASON_CRASH_NATIVE -> PreviewIncident.NATIVE_CRASH
@@ -177,7 +181,20 @@ internal object PreviewEvidence {
                     }
                     PreviewExitRecord(it.processName == context.packageName, it.pid, it.timestamp, kind)
                 }
-            classifyPreviewExit(records, pid, since, System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val result = classifyPreviewExit(records, pid, since, now)
+            if (pid > 0 && result == PreviewIncident.NATIVE_CRASH && Build.VERSION.SDK_INT >= 31) {
+                val matched = exits.singleOrNull { it.processName == context.packageName &&
+                    it.pid == pid && it.timestamp in since..now }
+                if (matched != null) {
+                    val task = traceReader.submit<NativeExitSummary?> {
+                        matched.traceInputStream?.use(::parseNativeExitSummary)
+                    }
+                    nativeExit = try { task.get(400, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                    catch (_: Exception) { task.cancel(true); null }
+                }
+            }
+            result
         } catch (_: Exception) { PreviewIncident.UNKNOWN }
     }
 
@@ -230,7 +247,8 @@ internal object PreviewEvidence {
                 .put("version", runVersion).put("armed", armed).put("suspended", suspended)
                 .put("incident", incident.name).put("events", events)
                 .put("incidentVersion", previousVersion ?: 0).put("incidentAt", incidentAt)
-                .put("incidentEvents", incidentEvents).toString().toByteArray(Charsets.UTF_8)
+                .put("incidentEvents", incidentEvents).put("nativeExit", nativeExit?.toStoredJson())
+                .toString().toByteArray(Charsets.UTF_8)
             if (data.size > 65_536) return false
             stream = file.startWrite()
             stream.write(data)
@@ -360,6 +378,7 @@ internal object PreviewEvidence {
             incidentEvents = JSONArray()
             previousTrail = emptyList()
             previousVersion = null
+            nativeExit = null
             incidentAt = 0L
             refreshTrail()
             if (!suspended) incident = PreviewIncident.NONE
@@ -373,6 +392,11 @@ internal object PreviewEvidence {
         return "Preview protection: ${if (!s.ready) "checking" else if (s.suspended) "poster only" else "available"}\n" +
             "Previous incident: ${s.incident.name}\n" +
             "Previous build: ${previousVersion ?: "unknown"}\n" +
+            "Native exit: ${nativeExit?.let { summary ->
+                "signal=${summary.signal ?: "unknown"}; " + summary.frames.joinToString { frame ->
+                    "${frame.module} build=${frame.buildId} rel_pc=0x${frame.relativePc.toString(16)}"
+                }
+            } ?: "unavailable or unmatched"}\n" +
             "Previous incident transitions: ${previousTrail.joinToString(" → ") { if (it.second < 0L) "unknown elapsed:${it.first}" else "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
             "Current attempt transitions: ${trail.joinToString(" → ") { "${it.second}ms:${it.first}" }.ifEmpty { "none observed" }}\n" +
             "Cause: ${if (s.incident == PreviewIncident.NONE) "no incident observed" else "see incident classification; timing does not establish cause"}\n" +
