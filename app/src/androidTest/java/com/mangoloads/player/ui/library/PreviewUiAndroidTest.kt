@@ -1172,7 +1172,7 @@ class PreviewUiAndroidTest {
                                     com.mangoloads.player.ui.cinema.CinemaHeroArtwork(title, listOf(uri), null,
                                         onResolved = { if (it == uri) resolved.set(true) })
                                 } else {
-                                    com.mangoloads.player.ui.cinema.CinemaHeroArtwork(title, null, null)
+                                    com.mangoloads.player.ui.cinema.CinemaHeroArtwork(title, null, null, onResolved = {})
                                 }
                             }
                         }

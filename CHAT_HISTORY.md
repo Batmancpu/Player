@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 test compilation correction
+
+The handoff test omitted the required onResolved callback. Supply an empty callback and rerun all exact-head gates. The product source is unchanged. No release published.
+
 ## 2026-12-18 · Round 3 verification dispatch correction
 
 2026-12-18 — Round 3 verification dispatch correction. The guard on a82ada3 retained the previous predecessor and skipped. Correct the exact parent check for this one-time dispatch. Product sources remain unchanged. Ordinary CI is running. Verify optimized, full-device and focused workflows on the next exact SHA. No release.

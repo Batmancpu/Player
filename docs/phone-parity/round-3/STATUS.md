@@ -76,3 +76,7 @@ Reviewed actual navigation, menu and profile frames from 1289. The synthetic mis
 ### 2026-12-18 · Verification dispatch correction
 
 Source a82ada3 corrected the compiler error. Its one-time dispatcher [skipped](https://github.com/Batmancpu/Player/actions/runs/50279005372) because the predecessor guard still referred to the previous commit. Correct the guard for the next exact head without changing product code. Ordinary [1296](https://github.com/Batmancpu/Player/actions/runs/50279005318) is in progress. All other gates remain pending.
+
+### 2026-12-18 · Handoff test compilation
+
+Source 0f06db6 dispatched the intended checks. Device test compilation failed because CinemaHeroArtwork requires onResolved. Correct the test invocation and retry exact-head verification. Visual gates and release remain pending.

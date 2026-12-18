@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Round 3 test compilation correction. The handoff test omitted the required onResolved callback. Supply an empty callback and rerun all exact-head gates. The product source is unchanged. No release published.
+
 - 2026-12-18 — Round 3 verification dispatch correction. The guard on a82ada3 retained the previous predecessor and skipped. Correct the exact parent check for this one-time dispatch. Product sources remain unchanged. Ordinary CI is running. Verify optimized, full-device and focused workflows on the next exact SHA. No release.
 
 - 2026-12-18 — Round 3 compiler correction. Source 8260eec failed ordinary, optimized and device compilation because the decoded-painter change left one obsolete acceptedModel reference. Replace it with acceptedPainter. The four visual profiles and matched baseline comparison have not run. Retry exact-source checks before release.
