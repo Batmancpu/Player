@@ -488,6 +488,7 @@ jobs:
           (cd "$fixtures" && sha256sum --check --strict SHA256SUMS)
           mkdir -p app/src/androidTest/assets
           cp "$fixtures/synthetic-video.mp4" "$fixtures/synthetic-xvid.avi" "$fixtures/synthetic-glass-colors.mp4" app/src/androidTest/assets/
+          python3 scripts/generate_round4_art.py app/src/androidTest/assets
       - name: Start synthetic Android 15 test device
         shell: bash
         run: |

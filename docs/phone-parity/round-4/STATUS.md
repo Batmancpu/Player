@@ -16,3 +16,19 @@
 
 Next action: push this implementation checkpoint and inspect ordinary CI.
 No Round 4 release has been published.
+
+## Repair checkpoint
+
+[CI 1349](https://github.com/Batmancpu/Player/actions/runs/50318464640) on
+7f5703c failed at compileDebugKotlin. The port removed the shared
+dockPillBounds helper. Restored it with matching rounded placement and added
+geometry tests. Replaced obsolete optical tests with donor geometry checks.
+Host contracts passed 160 tests.
+
+Added a deterministic synthetic artwork generator, a rendered episode/hero
+test, capsule foreground masking and explicit manual online preview consent.
+See [preview investigation](PREVIEW_INVESTIGATION.md). The first build has
+not verified these repairs. The guarded one-time dispatcher runs optimized,
+full-device and focused checks on the repair commit. Next inspect its dispatch
+and each job, then inspect the rendered captures. Remove the dispatcher after
+validation. No release published.

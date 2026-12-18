@@ -349,7 +349,7 @@
     <string name="player_trailer_youtube_credit">Trailer on YouTube · KinoCheck</string>
     <string name="player_trailer_settings_title">Trailers</string>
     <string name="player_trailer_settings_toggle">Autoplay online trailers (experimental)</string>
-    <string name="player_trailer_settings_privacy">Local trailer companions can automatically play muted when eligible. Online trailers open only when you choose an external trailer link. The external service may receive connection and playback information; your local files, names and watch history stay on your device.</string>
+    <string name="player_trailer_settings_privacy">Local trailer companions can automatically play muted when eligible. Online previews require an explicit action in Details. KinoCheck receives the public IMDb identifier and YouTube receives connection and playback information. Local files and watch history stay on your device.</string>
     <string name="player_trailer_google_privacy">Google privacy policy</string>
     <string name="player_trailer_kinocheck_privacy">KinoCheck privacy policy</string>
     <string name="nav_expand_navigation">Expand navigation</string>

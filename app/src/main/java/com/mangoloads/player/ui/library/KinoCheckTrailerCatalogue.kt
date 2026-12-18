@@ -42,7 +42,8 @@ internal object KinoCheckTrailerCatalogue {
             if (trailer == null || trailer.opt("language") != "en") return null
             val categories = trailer.optJSONArray("categories") ?: return null
             if (categories.length() != 1 || categories.opt(0) != "Trailer") return null
-            if (trailer.has("resource") && !trailer.isNull("resource")) {
+            if (!Regex("UC[A-Za-z0-9_-]{22}").matches(trailer.optString("youtube_channel_id"))) return null
+            run {
                 val resource = trailer.optJSONObject("resource") ?: return null
                 if (resource.opt("imdb_id") != title.imdbId ||
                     resource.opt("type") != (if (title.series) "show" else "movie")) return null

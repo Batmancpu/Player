@@ -74,3 +74,30 @@ internal fun ImdbRatingsSettings() {
         }) { Text("Download") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
+
+@Composable
+internal fun ImdbDetailFact(listing: StoreListing?) {
+    val snapshot = LocalImdbSnapshot.current
+    val score = listing?.displayAudienceScore(snapshot)
+    var settings by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("IMDb rating", style = MaterialTheme.typography.labelLarge)
+        if (score != null) {
+            Text("${String.format(java.util.Locale.US, "%.1f", score.value)}/10 · ${score.source}",
+                style = MaterialTheme.typography.bodyMedium)
+            if (snapshot != null && listing?.audienceScore == null) {
+                Text("Snapshot: ${DateFormat.getDateInstance().format(Date(snapshot.importedAt))}",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            Text(if (listing == null || !listing.id.startsWith("tt")) "No confirmed IMDb match"
+                else if (snapshot == null) "Import a personal ratings snapshot to check"
+                else "No rating in this snapshot", style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(onClick = { settings = true }) { Text("IMDb ratings settings") }
+    }
+    if (settings) AlertDialog(onDismissRequest = { settings = false },
+        title = { Text("IMDb ratings") },
+        text = { androidx.compose.foundation.layout.Box(Modifier.heightIn(max = 480.dp)) { ImdbRatingsSettings() } },
+        confirmButton = { TextButton(onClick = { settings = false }) { Text("Done") } })
+}

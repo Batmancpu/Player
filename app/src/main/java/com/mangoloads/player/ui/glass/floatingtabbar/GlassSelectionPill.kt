@@ -121,6 +121,7 @@ internal class GlassPillMotion(
     private var liftJob: Job? = null
     private var dropJob: Job? = null
     private var settleJob: Job? = null
+    private var overJob: Job? = null
     private var lastDragPos = 0f
     private var lastDragNs = 0L
     private var pointerPosition by mutableStateOf<Float?>(null)
@@ -150,7 +151,8 @@ internal class GlassPillMotion(
 
     private fun releaseOver() {
         val start = pointerOver
-        scope.launch {
+        overJob?.cancel()
+        overJob = scope.launch {
             overAnim.snapTo(start)
             overAnim.animateTo(0f, overSpec) { pointerOver = this.value }
         }
@@ -249,6 +251,7 @@ internal class GlassPillMotion(
     /** A finger has picked the pill up where it stands. */
     fun startDrag() {
         held = true
+        overJob?.cancel()
         settleJob?.cancel()
         val current = position
         pointerPosition = current
@@ -797,4 +800,12 @@ private fun rememberPlayerPage(): Backdrop {
             }
         }
     }
+}
+
+internal fun dockPillBounds(center: Offset, size: Size): Rect {
+    val w = size.width.roundToInt().coerceAtLeast(1)
+    val h = size.height.roundToInt().coerceAtLeast(1)
+    val left = (center.x - w / 2f).roundToInt().toFloat()
+    val top = (center.y - h / 2f).roundToInt().toFloat()
+    return Rect(left, top, left + w, top + h)
 }

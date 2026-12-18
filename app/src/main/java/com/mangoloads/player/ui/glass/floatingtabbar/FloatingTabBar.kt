@@ -116,6 +116,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.customActions
@@ -209,6 +210,13 @@ val LocalTabPillCoverage = compositionLocalOf<() -> Float> { { Float.NaN } }
  * [Offset.Unspecified] where no pill is involved (the inline bar).
  */
 val LocalTabPillGeometry = compositionLocalOf<() -> Offset> { { Offset.Unspecified } }
+
+/** Live capsule bounds shared by the lens and foreground glyphs. */
+internal class TabPillMask {
+    var rowCoordinates by mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+    var rect: () -> Rect = { Rect.Zero }
+}
+internal val LocalTabPillMask = compositionLocalOf<TabPillMask?> { null }
 
 private val DefaultTabBarContentModifier: @Composable () -> Modifier = { Modifier }
 
@@ -1185,6 +1193,8 @@ private fun SharedTransitionScope.ExpandedTabs(
                 body.right - padLeftPx - lens.left, body.bottom - padTopPx - lens.top)
         }
     }
+    val pillMask = remember { TabPillMask() }
+    pillMask.rect = livePillBounds
     val currentLivePillBounds by rememberUpdatedState(livePillBounds)
     val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
     val currentMaskForeground by rememberUpdatedState(maskForeground)
@@ -1293,6 +1303,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .animateContentSize()
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
+                        .onGloballyPositioned { pillMask.rowCoordinates = it }
                         .layerBackdrop(tabRow)
                         // One pointer owner handles press, two-axis drag, commit and
                         // cancellation. Ordinary taps on other tabs remain selectable.
@@ -1473,6 +1484,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     }
                                 ) {
                                     CompositionLocalProvider(
+                                        LocalTabPillMask provides pillMask,
                                         LocalTabPillCoverage provides tabCoverage,
                                         LocalTabPillGeometry provides tabPillGeometry,
                                     ) {
@@ -1503,6 +1515,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     }
                                 ) {
                                     CompositionLocalProvider(
+                                        LocalTabPillMask provides pillMask,
                                         LocalTabPillCoverage provides tabCoverage,
                                         LocalTabPillGeometry provides tabPillGeometry,
                                     ) {

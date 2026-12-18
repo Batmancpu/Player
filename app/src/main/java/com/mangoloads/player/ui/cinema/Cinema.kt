@@ -2290,7 +2290,7 @@ private fun TitlePage(
             }
         }
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
-        if (ownedTrailer != null || trailer != null) item(key = "trailers") {
+        if (ownedTrailer != null || trailer != null || listing?.id?.startsWith("tt") == true) item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (ownedTrailer != null) {
@@ -2328,6 +2328,7 @@ private fun TitlePage(
                     }
                     if (trailerError) Text("No app can open YouTube.", color = Muted)
                 } else if (ownedTrailer == null) Text("No public trailer is linked to this title.", color = Muted)
+                listing?.id?.let { OnlinePreviewAction(it, title.isSeries, active && !detailMenu && !detailIme) }
             }
         }
         val credits = listing?.credits.orEmpty()
@@ -2372,9 +2373,7 @@ private fun TitlePage(
                 DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
                 DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
                 DetailFact("Rated", listing?.rating?.ifBlank { null })
-                DetailFact("Audience score", listing?.displayAudienceScore(LocalImdbSnapshot.current)?.let {
-                    "IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10 · ${it.source}"
-                } ?: "Unavailable")
+                ImdbDetailFact(listing)
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
@@ -2873,10 +2872,11 @@ private fun DetailHeader(
     val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
         heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
     var resolvedArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
-    var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(true) }
+    var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(false) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(heroBounds.clipToBounds().fillMaxWidth().heightIn(min = 600.dp).reserveArtworkPull(pull)) {
-        CinemaHeroBackground(Modifier.matchParentSize()) {
+        CinemaHeroBackground(Modifier.matchParentSize(),
+            cleanFooter = !separateLogoAllowed && heroPresentation.branding != HeroBranding.PRINTED_TITLE) {
             Box(Modifier.matchParentSize().cinemaPosterBounds("hero:$navigationAnchorKey")
                 .semantics { contentDescription = "Title artwork for ${title.title}" }
                 .graphicsLayer {

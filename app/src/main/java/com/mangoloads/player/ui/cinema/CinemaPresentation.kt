@@ -50,6 +50,8 @@ import com.mangoloads.player.ui.glass.lightweightLiquidGlass
 import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
+import com.mangoloads.player.ui.library.displayAudienceScore
+import com.mangoloads.player.ui.library.HeroBranding
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.glassJelly
@@ -314,7 +316,7 @@ internal fun FeaturedPager(
             val heroBackdrop = rememberLayerBackdrop()
             val heroGlass = LocalLiquidGlassEnabled.current
             var resolvedArtwork by remember(tree, title.key) { mutableStateOf<android.net.Uri?>(null) }
-            var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(true) }
+            var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(false) }
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             val preferred = selectedLocalCopies[title.key]
             val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
@@ -339,7 +341,8 @@ internal fun FeaturedPager(
                 onOpen(title)
             }
             Box(Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
-                CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}")) {
+                CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}"),
+                    cleanFooter = !separateLogoAllowed && heroPresentation.branding != HeroBranding.PRINTED_TITLE) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
                     Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
                         .cinemaArtworkRunout(allowRunout)) {
@@ -357,7 +360,9 @@ internal fun FeaturedPager(
                 ) {
                     CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,
                         branding = heroPresentation.branding) { logoReady = it }
-                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
+                    val score = listing?.displayAudienceScore(LocalImdbSnapshot.current)
+                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString(),
+                        score?.let { "IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10" }).joinToString(" · "),
                         style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
                         else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L

@@ -24,15 +24,19 @@ internal fun cinemaCanvasColor(amoled: Boolean): Color = if (amoled) Color.Black
 @Composable
 internal fun CinemaHeroBackground(
     modifier: Modifier = Modifier,
+    cleanFooter: Boolean = false,
     artwork: @Composable BoxScope.() -> Unit,
 ) {
     val appearance = LocalPlayerAppearance.current
     val canvas = cinemaCanvasColor(appearance.amoledBackgrounds)
     val softening = !appearance.reduceBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val runoutFade = remember(softening, canvas) {
+    val runoutFade = remember(softening, canvas, cleanFooter) {
         // Preserve the upper source; system chrome and titles have their own local
         // contrast. Match the actual page color, including optional true black.
-        Brush.verticalGradient(
+        if (cleanFooter) Brush.verticalGradient(
+            0f to Color.Transparent, .40f to Color.Transparent,
+            .52f to canvas.copy(alpha = .45f), .64f to canvas, 1f to canvas,
+        ) else Brush.verticalGradient(
             0f to canvas.copy(alpha = 0f),
             .52f to canvas.copy(alpha = 0f),
             .76f to canvas.copy(alpha = if (softening) .14f else .32f),

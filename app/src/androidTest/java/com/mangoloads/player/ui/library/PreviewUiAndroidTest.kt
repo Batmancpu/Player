@@ -17,13 +17,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.mangoloads.player.ui.glass.floatingtabbar.dockForegroundMask
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1097,10 +1097,10 @@ class PreviewUiAndroidTest {
             }
             inject(MotionEvent.ACTION_DOWN, x, y)
             stationary = awaitStableScreenshot(listOf(bounds))
-            inject(MotionEvent.ACTION_MOVE, x + 2f, y - 26f)
+            inject(MotionEvent.ACTION_MOVE, x + 20f, y - 26f)
             held = awaitStableScreenshot(listOf(bounds))
             assertTrue("Vertical dock pull keeps Home as the only committed destination", hasSelectedSemanticsOnLabelOrParent("Home"))
-            inject(MotionEvent.ACTION_UP, x + 2f, y - 26f)
+            inject(MotionEvent.ACTION_UP, x + 20f, y - 26f)
             settled = awaitStableScreenshot(listOf(bounds))
 
             // A framework cancellation must settle the exact same lens without committing
@@ -1108,9 +1108,9 @@ class PreviewUiAndroidTest {
             downTime = SystemClock.uptimeMillis()
             inject(MotionEvent.ACTION_DOWN, x, y)
             awaitStableScreenshot(listOf(bounds)).also { it.recycle() }
-            inject(MotionEvent.ACTION_MOVE, x - 3f, y - 30f)
+            inject(MotionEvent.ACTION_MOVE, x - 20f, y - 30f)
             cancelledHeld = awaitStableScreenshot(listOf(bounds))
-            inject(MotionEvent.ACTION_CANCEL, x - 3f, y - 30f)
+            inject(MotionEvent.ACTION_CANCEL, x - 20f, y - 30f)
             cancelledSettled = awaitStableScreenshot(listOf(bounds))
             assertTrue("Pointer cancellation preserves the single committed Home destination", hasSelectedSemanticsOnLabelOrParent("Home"))
 
@@ -1146,8 +1146,8 @@ class PreviewUiAndroidTest {
                     kotlin.math.abs(android.graphics.Color.blue(cancelBefore) - android.graphics.Color.blue(cancelAfter)) > 8
                 ) returnedAfterCancel++
             }
-            assertTrue("Engagement and finger-linked haze visibly alter the lens; changed=$changedWhileHeld", changedWhileHeld >= 8)
-            assertTrue("Moving the pointer updates the engaged lens; changed=$changedWithFingerMove", changedWithFingerMove >= 4)
+            assertTrue("Engagement visibly alters the lens; changed=$changedWhileHeld", changedWhileHeld >= 8)
+            assertTrue("Diagonal movement updates the engaged lens; changed=$changedWithFingerMove", changedWithFingerMove >= 4)
             assertTrue("The moved contact light and lifted geometry settle after release; changed=$returnedAfterRelease", returnedAfterRelease >= 8)
             assertTrue("Cancelling the pointer settles the contact light and lifted geometry; changed=$returnedAfterCancel", returnedAfterCancel >= 8)
         } finally {
@@ -1212,70 +1212,6 @@ class PreviewUiAndroidTest {
             if (!bitmap.isRecycled) bitmap.recycle()
             instrumentation.runOnMainSync { activity.finish() }
             file.delete()
-        }
-    }
-
-    @Test(timeout = 20_000)
-    fun dockForegroundMaskSplitsOneCrispGlyphWithoutTintingTheBackground() {
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            val shader = runCatching { com.mangoloads.player.ui.glass.floatingtabbar.DockForegroundLens() }
-            assertTrue("The supported foreground lens shader must compile: ${shader.exceptionOrNull()}", shader.isSuccess)
-        }
-        val activity = launch()
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        val density = androidx.compose.ui.platform.LocalDensity.current
-                        val lensWidth = with(density) { 60.dp.toPx() }
-                        val lensHeight = with(density) { 56.dp.toPx() }
-                        Box(Modifier.fillMaxSize().background(Color(0xFF17212B)), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(120.dp, 56.dp)
-                                .semantics { contentDescription = "Foreground mask fixture" }
-                                .dockForegroundMask(
-                                    accent = Color(0xFF33BBF7),
-                                    active = { true },
-                                    bounds = { androidx.compose.ui.geometry.Rect(0f, 0f, lensWidth, lensHeight) },
-                                )
-                                .drawBehind {
-                                    // A single continuous, high-contrast synthetic glyph stroke
-                                    // crosses the capsule edge at its center.
-                                    drawRect(Color.White,
-                                        topLeft = androidx.compose.ui.geometry.Offset(size.width * .2f, size.height * .43f),
-                                        size = androidx.compose.ui.geometry.Size(size.width * .6f, size.height * .14f))
-                                })
-                        }
-                    }
-                }
-            }
-            val region = Rect().also(text("Foreground mask fixture")::getBoundsInScreen)
-            val screenshot = awaitStableScreenshot(listOf(region))
-            try {
-                fun pixel(x: Float, y: Float): Int = screenshot.getPixel(
-                    region.left + (region.width() * x).toInt(),
-                    region.top + (region.height() * y).toInt(),
-                )
-                val inside = pixel(.35f, .5f)
-                val outside = pixel(.65f, .5f)
-                val background = pixel(.35f, .25f)
-                assertTrue("Inside the lens the glyph acquires the accent",
-                    android.graphics.Color.red(inside) < 100 &&
-                        android.graphics.Color.green(inside) > 150 &&
-                        android.graphics.Color.blue(inside) > 200)
-                assertTrue("The same glyph outside the lens stays white",
-                    android.graphics.Color.red(outside) > 230 &&
-                        android.graphics.Color.green(outside) > 230 &&
-                        android.graphics.Color.blue(outside) > 230)
-                assertTrue("The foreground tint cannot paint over transparent pixels",
-                    android.graphics.Color.red(background) < 60 &&
-                        android.graphics.Color.green(background) < 60 &&
-                        android.graphics.Color.blue(background) < 80)
-                captureSyntheticScreenshot("dock-foreground-mask-split", settleMs = 0)
-            } finally {
-                screenshot.recycle()
-            }
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 
@@ -1444,124 +1380,6 @@ class PreviewUiAndroidTest {
             assertEquals("Recovery cannot commit again", 1, commits.get())
             captureSyntheticScreenshot("dock-committed-after-recovery", settleMs = 0)
         } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 40_000)
-    fun dockContactHazeFollowsDifferentTouchOffsetsAtTheSameHeldGeometry() {
-        val activity = launch()
-        val frames = mutableListOf<android.graphics.Bitmap>()
-        try {
-            enableAutomationViewIds()
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    PlayerTheme {
-                        val source = rememberLayerBackdrop()
-                        val appearance = com.mangoloads.player.ui.glass.PlayerAppearance()
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides source,
-                            com.mangoloads.player.ui.glass.LocalPlayerAppearance provides appearance,
-                            com.mangoloads.player.ui.glass.LocalGlassIndicator provides appearance.indicator,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color(0xFF181818)))
-                                PlayerGlassDock(selected = 0, onSelected = {},
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            val home = Rect().also(awaitNode {
-                it.viewIdResourceName == dockTabId(0) && it.isVisibleToUser
-            }::getBoundsInScreen)
-            val region = Rect(home.left - 12, home.top - 20, home.right + 12, home.bottom + 20)
-            fun stable() = awaitStableScreenshot(listOf(region)).also { frames.add(it) }
-            val rest = stable()
-            val y = home.exactCenterY()
-            val leftX = home.exactCenterX() - home.width() * .28f
-            val rightX = home.exactCenterX() + home.width() * .28f
-            var downTime = 0L
-            fun inject(action: Int, x: Float) {
-                if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
-                try {
-                    assertTrue("Contact reaches the production dock", automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            inject(MotionEvent.ACTION_DOWN, leftX)
-            val leftHeld = stable()
-            captureSyntheticScreenshot("dock-haze-left-stationary", settleMs = 0)
-            assertTrue(hasCommittedDockSelection(0))
-            inject(MotionEvent.ACTION_CANCEL, leftX)
-            val recoveredLeft = stable()
-            inject(MotionEvent.ACTION_DOWN, rightX)
-            val rightHeld = stable()
-            captureSyntheticScreenshot("dock-haze-right-stationary", settleMs = 0)
-            assertTrue(hasCommittedDockSelection(0))
-            inject(MotionEvent.ACTION_CANCEL, rightX)
-            val recoveredRight = stable()
-            captureSyntheticScreenshot("dock-haze-recovered", settleMs = 0)
-
-            // Same selected destination, same material, same geometry, different
-            // contact offsets. A uniform press flash or a highlight stuck at Home's
-            // center cannot satisfy both opposite-sign spatial differences.
-            fun meanRedDelta(a: android.graphics.Bitmap, b: android.graphics.Bitmap, x: Float): Double {
-                var sum = 0L
-                var count = 0
-                for (py in (y.toInt() - 5)..(y.toInt() + 5)) {
-                    for (px in (x.toInt() - 3)..(x.toInt() + 3)) {
-                        sum += android.graphics.Color.red(a.getPixel(px, py)) -
-                            android.graphics.Color.red(b.getPixel(px, py))
-                        count++
-                    }
-                }
-                return sum.toDouble() / count
-            }
-            val leftDelta = meanRedDelta(leftHeld, rightHeld, leftX)
-            val rightDelta = meanRedDelta(rightHeld, leftHeld, rightX)
-            assertTrue("The stationary contact light moves to the actual finger; left=$leftDelta right=$rightDelta",
-                leftDelta > 1.0 && rightDelta > 1.0)
-            fun meanRecoveryError(frame: android.graphics.Bitmap): Double {
-                var sum = 0L
-                var count = 0
-                for (py in region.top.coerceAtLeast(0) until region.bottom.coerceAtMost(rest.height)) {
-                    for (px in region.left.coerceAtLeast(0) until region.right.coerceAtMost(rest.width)) {
-                        sum += kotlin.math.abs(android.graphics.Color.red(frame.getPixel(px, py)) -
-                            android.graphics.Color.red(rest.getPixel(px, py)))
-                        count++
-                    }
-                }
-                return sum.toDouble() / count
-            }
-            assertTrue("Cancelling either contact clears the light and restores the material",
-                meanRecoveryError(recoveredLeft) < 2.0 && meanRecoveryError(recoveredRight) < 2.0)
-            fun cyanWidth(frame: android.graphics.Bitmap, top: Int, bottom: Int): Int {
-                var minX = Int.MAX_VALUE
-                var maxX = Int.MIN_VALUE
-                for (py in top until bottom) for (px in home.left until home.right) {
-                    val c = frame.getPixel(px, py)
-                    if (android.graphics.Color.green(c) - android.graphics.Color.red(c) > 35 &&
-                        android.graphics.Color.blue(c) - android.graphics.Color.red(c) > 40) {
-                        minX = minOf(minX, px)
-                        maxX = maxOf(maxX, px)
-                    }
-                }
-                return if (minX <= maxX) maxX - minX + 1 else 0
-            }
-            val middle = home.centerY()
-            val restIcon = cyanWidth(rest, home.top, middle)
-            val heldIcon = cyanWidth(leftHeld, home.top, middle)
-            val restLabel = cyanWidth(rest, middle, home.bottom)
-            val heldLabel = cyanWidth(leftHeld, middle, home.bottom)
-            assertTrue("Stationary hold enlarges both icon and label; icon=$restIcon->$heldIcon label=$restLabel->$heldLabel",
-                restIcon > 0 && restLabel > 0 && heldIcon > restIcon && heldLabel > restLabel)
-        } finally {
-            frames.forEach(android.graphics.Bitmap::recycle)
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
@@ -4268,6 +4086,58 @@ class PreviewUiAndroidTest {
             assertTrue("The poster returns to the same horizontal shelf position",
                 returnedBounds.left in (sourceBounds.left - 12)..(sourceBounds.left + 12))
             captureSyntheticScreenshot("navigation-poster-return")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 45_000)
+    fun round4EpisodeAndHeroSurfacesRenderTogether() {
+        val activity = launch()
+        try {
+            enableAutomationViewIds()
+            val printed = instrumentation.context.assets.open("round4-printed.png").use {
+                android.graphics.BitmapFactory.decodeStream(it)
+            }
+            val still = instrumentation.context.assets.open("round4-grid.png").use {
+                android.graphics.BitmapFactory.decodeStream(it)
+            }
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    PlayerTheme {
+                        Column(Modifier.fillMaxSize().background(Color(0xFF19181B))) {
+                            com.mangoloads.player.ui.cinema.CinemaHeroBackground(
+                                Modifier.fillMaxWidth().height(250.dp), cleanFooter = true
+                            ) {
+                                androidx.compose.foundation.Image(printed.asImageBitmap(), null,
+                                    Modifier.matchParentSize().cinemaArtworkRunout(true),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Text("Orbit", Modifier.align(Alignment.BottomCenter), color = Color.White)
+                            }
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp)
+                            ) {
+                                items(2) { index ->
+                                    com.mangoloads.player.ui.cinema.EpisodeCard(
+                                        number = index + 1,
+                                        episode = EpisodeListing(1, index + 1,
+                                            if (index == 0) "Arrival" else "A considerably longer episode title",
+                                            "", if (index == 0) null else "A synthetic plot for visual verification.", 42),
+                                        image = still, width = 230.dp, durationMs = null, progress = if (index == 0) null else .5f,
+                                        onImageError = {}, onPositioned = {}, onPlay = null, onFiles = {},
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val cards = findAll { it.viewIdResourceName == "cinema-episode-card" && it.isVisibleToUser }
+            assertTrue("Both synthetic cards are visible", cards.size >= 2)
+            val bounds = cards.map { Rect().also(it::getBoundsInScreen) }
+            assertTrue("Episode bottoms share a pixel", bounds.maxOf { it.bottom } - bounds.minOf { it.bottom } <= 1)
+            captureSyntheticScreenshot("round4-hero-episodes", settleMs = 0)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

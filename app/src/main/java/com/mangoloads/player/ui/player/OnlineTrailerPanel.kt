@@ -280,6 +280,8 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_trailer_youtube_credit), Modifier.weight(1f), color = Color.White,
                 style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val links = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.material3.TextButton(onClick = { links.openUri("https://kinocheck.com/") }) { Text("KinoCheck") }
             if (view != null && view.status in 0..3) TrailerSoundControl(muted, {
                 view.changeMuted(!muted)
             })

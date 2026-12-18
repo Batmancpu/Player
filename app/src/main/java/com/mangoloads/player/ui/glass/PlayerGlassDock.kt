@@ -21,7 +21,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.glass.floatingtabbar.LocalRaisedDockLens
+import com.mangoloads.player.ui.glass.floatingtabbar.LocalTabPillMask
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.layout.LayoutCoordinates
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBar
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
 import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarInlineBehavior
@@ -69,7 +79,7 @@ internal fun PlayerGlassDock(
     val morph = remember(collapseProgress, labelTexts) {
         collapseProgress?.let { DockMorphState(it, labelTexts, DockMetrics.glyph) { currentHomeActions.value() } }
     }
-    CompositionLocalProvider(LocalRaisedDockLens provides false, LocalDockMorph provides morph) {
+    CompositionLocalProvider(LocalDockMorph provides morph) {
         FloatingTabBar(
             selectedTabKey = selected,
             scrollConnection = scrollConnection ?: staticRail,
@@ -104,27 +114,59 @@ internal fun PlayerGlassDock(
                     key = index,
                     inlineLabel = label,
                     title = {
-                        val coverage = if (glass) LocalTabPillCoverage.current().takeIf { it.isFinite() } else null
-                        val tint = coverage?.let { lerp(Color.White.copy(alpha = .88f), selectedColorState.value, it.coerceIn(0f, 1f)) }
-                            ?: if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
-                        Text(label, color = tint,
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = DockMetrics.labelSize, lineHeight = DockMetrics.labelLine), maxLines = 1)
+                        DockTinted(selectedState.value == index, glass, selectedColorState.value) { tint ->
+                            Text(label, color = tint, style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = DockMetrics.labelSize, lineHeight = DockMetrics.labelLine), maxLines = 1)
+                        }
                     },
                     icon = {
-                        val coverage = if (glass) LocalTabPillCoverage.current().takeIf { it.isFinite() } else null
-                        val tint = coverage?.let { lerp(Color.White.copy(alpha = .88f), selectedColorState.value, it.coerceIn(0f, 1f)) }
-                            ?: if (selectedState.value == index) selectedColorState.value else Color.White.copy(alpha = .88f)
-                        Box(Modifier.onGloballyPositioned {
-                            if (endpoint && measureAnchors.value && it.isAttached) {
-                                reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
+                        DockTinted(selectedState.value == index, glass, selectedColorState.value) { tint ->
+                            Box(Modifier.onGloballyPositioned {
+                                if (endpoint && measureAnchors.value && it.isAttached) {
+                                    reportAnchor.value(index, it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f))
+                                }
+                            }.graphicsLayer { if (endpoint) alpha = currentEndpointAlpha.value() }) {
+                                PlayerGlyphIcon(icons[index], null, size = DockMetrics.glyph, tint = tint)
                             }
-                        }.graphicsLayer { if (endpoint) alpha = currentEndpointAlpha.value() }) {
-                            PlayerGlyphIcon(icons[index], null, size = DockMetrics.glyph, tint = tint)
                         }
                     },
                     onClick = { if (canSelect.value) currentSelect.value(index) },
                 )
             }
         }
+    }
+}
+
+/** Recolour only the part of each glyph covered by the moving capsule. */
+@Composable
+private fun DockTinted(selected: Boolean, glass: Boolean, accent: Color, content: @Composable (Color) -> Unit) {
+    val mask = LocalTabPillMask.current
+    val normal = Color.White.copy(alpha = .88f)
+    if (!glass || mask == null) {
+        content(if (selected) accent else normal)
+        return
+    }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Box(Modifier.onGloballyPositioned { coordinates = it }) {
+        content(normal)
+        Box(Modifier.matchParentSize().clearAndSetSemantics {}
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                val row = mask.rowCoordinates
+                val me = coordinates
+                if (row == null || me == null || !row.isAttached || !me.isAttached) return@drawWithContent
+                val r = mask.rect()
+                if (r.width <= 0f || r.height <= 0f) return@drawWithContent
+                val tl = me.localPositionOf(row, r.topLeft)
+                val br = me.localPositionOf(row, r.bottomRight)
+                if (br.x <= 0f || tl.x >= size.width || br.y <= 0f || tl.y >= size.height) return@drawWithContent
+                drawContent()
+                val outside = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    addRect(Rect(0f, 0f, size.width, size.height))
+                    addRoundRect(RoundRect(tl.x, tl.y, br.x, br.y, CornerRadius(minOf(br.x - tl.x, br.y - tl.y) / 2f)))
+                }
+                drawPath(outside, Color.Black, blendMode = BlendMode.DstOut)
+            }) { content(accent) }
     }
 }
