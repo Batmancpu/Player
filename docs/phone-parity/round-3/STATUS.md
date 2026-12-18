@@ -23,3 +23,12 @@ Next verify the exact source SHA in Actions, repair failures, finish pending con
 ### Artwork and episode checkpoint
 
 [Source ee7cfcf](https://github.com/Batmancpu/Player/commit/ee7cfcfcd76a444030d3359d957e1cf0351a4083) passed [ordinary CI 1265](https://github.com/Batmancpu/Player/actions/runs/50253569202), including Android compilation and JVM tests. Follow-up changes add document-stamp artwork keys, full-bounds hero crop and a horizontal episode rail with the complete file list behind an explicit action. Remaining standard dropdowns use the shared menu renderer. Episode interaction tests were updated. The exact follow-up SHA needs optimized, full-device and focused visual evidence. Online autoplay and physical-device acceptance remain unverified. No release published.
+
+
+### 2026-12-18 · Round 3 anchored menu checkpoint
+
+Source c80c94b passed ordinary CI [1266](https://github.com/Batmancpu/Player/actions/runs/50254817146) and focused Android [1269](https://github.com/Batmancpu/Player/actions/runs/50254845137). Reviewed the focused artifact's Home, Details, Search, profile and settings images and opening frames. Synthetic artwork was absent, so this does not establish artwork fidelity. Full-device [1268](https://github.com/Batmancpu/Player/actions/runs/50254840825) and optimized [1267](https://github.com/Batmancpu/Player/actions/runs/50254836981) were still running when this checkpoint was prepared.
+
+Replace the scaled detached menu with a window-coordinate surface and a single source owner. Migrate detail, search, episode, season, settings, player, replay and file actions. Add a detail menu capture and improve episode card sizing and saved progress. Verify the new exact SHA on Android and optimized CI. Remove the one-time dispatcher after use. No release published.
+
+R3.5 remains unverified until the new anchored surface is rendered and inspected. R3.8 has no verified per-episode synopsis from the current catalogue schema, and no season-specific poster field. Use neutral series art instead of an episode still as a season poster. Live online autoplay, physical-device checks and complete artwork transition evidence remain outstanding. No release gate has been waived.

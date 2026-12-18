@@ -2767,11 +2767,14 @@ internal fun PlayerSpeedButton(
     val currentSpeed = formatPlayerSpeed(speed)
     val description = stringResource(R.string.player_speed_accessibility, currentSpeed)
     Box {
-        TextButton(onClick = { onMenuExpandedChange(true) }, modifier = Modifier.semantics { contentDescription = description }) {
-            Text(currentSpeed, color = Color.White)
-        }
-        com.mangoloads.player.ui.glass.LiquidMenu(
+        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(
             expanded = expanded,
+            menuWidth = 184.dp,
+            anchor = {
+                TextButton(onClick = { onMenuExpandedChange(true) }, modifier = Modifier.semantics { contentDescription = description }) {
+                    Text(currentSpeed, color = Color.White)
+                }
+            },
             onDismissRequest = { onMenuExpandedChange(false) },
             panelModifier = { Modifier.background(Color(0xF21A1B20), RoundedCornerShape(24.dp)) },
         ) {

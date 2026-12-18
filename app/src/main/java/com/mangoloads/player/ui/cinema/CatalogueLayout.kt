@@ -43,3 +43,7 @@ internal fun catalogueResumeProgress(positionMs: Long, durationMs: Long): Float?
 /** A long title and an asynchronously loaded logo reserve the same vertical slot. */
 internal fun catalogueTitleMarkHeight(fontScale: Float): Int =
     (76f * (fontScale.takeIf { it.isFinite() } ?: 1f).coerceAtLeast(1f)).toInt()
+
+/** Episode cards occupy roughly two thirds of the inset content area. */
+internal fun catalogueEpisodeWidth(widthDp: Int): Int =
+    ((widthDp - 36).coerceAtLeast(1) * .65f).toInt().coerceIn(144, 440)

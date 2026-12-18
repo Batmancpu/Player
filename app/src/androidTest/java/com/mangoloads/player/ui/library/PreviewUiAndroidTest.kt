@@ -4226,6 +4226,13 @@ class PreviewUiAndroidTest {
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             captureSyntheticScreenshot("parity-details")
+            val more = awaitNode { it.contentDescription?.toString() == "More" && it.isVisibleToUser }
+            capturePosterTransition("parity-detail-menu-opening") { click(more) }
+            awaitNode { it.text?.toString() == "Hide from library" && it.isVisibleToUser }
+            captureSyntheticScreenshot("parity-detail-menu")
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            capturePosterTransition("parity-detail-menu-closing") { }
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             capturePosterTransition("parity-details-return") { }
             captureSyntheticScreenshot("parity-search-return")

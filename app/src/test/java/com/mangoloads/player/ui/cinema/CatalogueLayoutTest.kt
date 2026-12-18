@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatalogueLayoutTest {
+    @Test fun episodeCardsUseTwoThirdsOfInsetWidthAndCapOnTablets() {
+        assertEquals(232, catalogueEpisodeWidth(393))
+        assertEquals(184, catalogueEpisodeWidth(320))
+        assertEquals(440, catalogueEpisodeWidth(1200))
+        assertEquals(144, catalogueEpisodeWidth(100))
+    }
     @Test fun phoneAndWideWindowsKeepReadableCards() {
         val phone = CatalogueLayout.resolve(393, 850, 1f)
         assertEquals(2, phone.gridColumns)

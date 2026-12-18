@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'ee7cfcfcd76a444030d3359d957e1cf0351a4083' &&
-      github.event.head_commit.message == 'fix(round3): preserve artwork and unify episode and menu surfaces' }}
+      github.event.before == 'c80c94b387decffefd7880aa1961d06b3d9d05c1' &&
+      github.event.head_commit.message == 'fix(round3): anchor menu geometry and refine episode cards' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -161,17 +161,31 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
     val protection by com.mangoloads.player.ui.privacy.PreviewEvidence.state.collectAsState()
     val copyDiagnostics = LocalProfileDiagnostics.current
     val controller = LocalProfileMenu.current
+    if (controller == null) {
+        var expanded by remember { mutableStateOf(false) }
+        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(
+            expanded = expanded, onDismissRequest = { expanded = false },
+            anchor = {
+                Box(Modifier.glassJelly().size(52.dp).clickable(enabled = enabled) { expanded = true }
+                    .semantics { contentDescription = "Open profile" }, contentAlignment = Alignment.Center) {
+                    ProfileAvatar(profile, Modifier.size(41.dp))
+                }
+            },
+        ) {
+            DropdownMenuItem(text = { Text("Account Settings") }, onClick = { expanded = false; onOpen() })
+        }
+        return
+    }
     val token = remember { Any() }
     var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    var standaloneRequest by remember { mutableStateOf<ProfileMenuRequest?>(null) }
-    val ownsPresentation = controller?.activeToken == token || standaloneRequest != null
+    val ownsPresentation = controller.activeToken == token
     Box(
         Modifier.glassJelly().size(52.dp).clickable(enabled = enabled && !ownsPresentation,
             onClickLabel = "Open profile", onClick = {
                 if (anchor.width > 0 && anchor.height > 0) {
                     val request = ProfileMenuRequest(token, anchor, profile, onOpen,
                         copyDiagnostics.takeIf { protection.suspended })
-                    if (controller != null) controller.open(request) else standaloneRequest = request
+                    controller.open(request)
                 }
             }).semantics { contentDescription = "Open profile" },
         contentAlignment = Alignment.Center,
@@ -179,18 +193,6 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
         ProfileAvatar(profile, Modifier.size(41.dp)
             .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInRoot() }
             .graphicsLayer { alpha = if (ownsPresentation) 0f else 1f })
-        // The production route hosts its overlay outside the page backdrop.
-        // Standalone component fixtures retain an accessible local fallback.
-        if (controller == null) {
-            val request = standaloneRequest
-            com.mangoloads.player.ui.glass.LiquidMenu(
-                expanded = request != null, onDismissRequest = { standaloneRequest = null },
-            ) {
-                DropdownMenuItem(text = { Text("Account Settings") }, onClick = {
-                    standaloneRequest = null; onOpen()
-                })
-            }
-        }
     }
 }
 

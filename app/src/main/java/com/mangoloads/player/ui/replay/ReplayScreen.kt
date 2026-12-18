@@ -393,8 +393,10 @@ private fun ReplayEmpty(
 private fun ReplayPeriodControl(period: ReplayPeriod, optical: Boolean, backdrop: Backdrop, onPick: (ReplayPeriod) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        ReplayChromeButton(period.label(), optical, backdrop) { expanded = true }
-        com.mangoloads.player.ui.glass.LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }, source = backdrop) {
+        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(expanded = expanded,
+            onDismissRequest = { expanded = false }, source = backdrop,
+            anchor = { ReplayChromeButton(period.label(), optical, backdrop) { expanded = true } },
+        ) {
             for (candidate in ReplayPeriod.entries) DropdownMenuItem(text = { Text(candidate.label()) },
                 onClick = { expanded = false; onPick(candidate) })
         }

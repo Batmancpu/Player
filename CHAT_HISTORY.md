@@ -1637,3 +1637,10 @@ Added explicit launch surfaces and a monotonic diagnostic deadline, retained Sea
 ### 2026-12-18 · Round 3 artwork and episode checkpoint
 
 Source ee7cfcf passed [ordinary CI](https://github.com/Batmancpu/Player/actions/runs/50253569202), including Android compilation and JVM tests. Follow-up work retains local artwork by document stamp, adjusts hero crop and branding, adds an episode rail and access to the full file list, and routes remaining menus through LiquidMenu. Updated episode journeys. Host regression suite passed 161 tests before the final menu and cache edits. Android and visual verification of this checkpoint are pending. One-time guarded dispatch requests optimized, full-device and focused visual checks. See [STATUS](docs/phone-parity/round-3/STATUS.md). No release claimed.
+
+
+### 2026-12-18 · Round 3 anchored menu checkpoint
+
+Source c80c94b passed ordinary CI [1266](https://github.com/Batmancpu/Player/actions/runs/50254817146) and focused Android [1269](https://github.com/Batmancpu/Player/actions/runs/50254845137). Reviewed the focused artifact's Home, Details, Search, profile and settings images and opening frames. Synthetic artwork was absent, so this does not establish artwork fidelity. Full-device [1268](https://github.com/Batmancpu/Player/actions/runs/50254840825) and optimized [1267](https://github.com/Batmancpu/Player/actions/runs/50254836981) were still running when this checkpoint was prepared.
+
+Replace the scaled detached menu with a window-coordinate surface and a single source owner. Migrate detail, search, episode, season, settings, player, replay and file actions. Add a detail menu capture and improve episode card sizing and saved progress. Verify the new exact SHA on Android and optimized CI. Remove the one-time dispatcher after use. No release published.

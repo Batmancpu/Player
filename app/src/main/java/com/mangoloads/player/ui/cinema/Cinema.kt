@@ -1100,16 +1100,16 @@ internal fun CinemaLibrary(
                                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                                     Text(entry.title.title, Modifier.weight(1f).padding(top = 7.dp),
                                                                         style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                                    if (remove != null) Box {
-                                                                        IconButton(onClick = { continueMenu = true }) {
+                                                                    if (remove != null) AnchoredLiquidMenu(
+                                                                        expanded = continueMenu, onDismissRequest = { continueMenu = false },
+                                                                        anchor = { IconButton(onClick = { continueMenu = true }) {
                                                                             PlayerGlyphIcon(PlayerGlyph.MORE, stringResource(R.string.player_continue_watching_options))
-                                                                        }
-                                                                        LiquidMenu(expanded = continueMenu, onDismissRequest = { continueMenu = false }) {
+                                                                        } },
+                                                                    ) {
                                                                             DropdownMenuItem(text = { Text(removeLabel) }, onClick = {
                                                                                 continueMenu = false
                                                                                 remove(entry.media)
                                                                             })
-                                                                        }
                                                                     }
                                                                 }
                                                                 val episode = remember(entry.media.displayName) { MediaNameParser.parse(entry.media.displayName) as? ParsedMediaName.Episode }
@@ -1160,9 +1160,11 @@ internal fun CinemaLibrary(
                                                         }
                                                     }
                                                     var menu by remember(entry.key) { mutableStateOf(false) }
-                                                    Box {
-                                                        IconButton(onClick = { menu = true }, enabled = searchReady) { PlayerGlyphIcon(PlayerGlyph.MORE, "Title actions") }
-                                                        LiquidMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                                    AnchoredLiquidMenu(expanded = menu, onDismissRequest = { menu = false },
+                                                        anchor = { IconButton(onClick = { menu = true }, enabled = searchReady) {
+                                                            PlayerGlyphIcon(PlayerGlyph.MORE, "Title actions")
+                                                        } },
+                                                    ) {
                                                             DropdownMenuItem(text = { Text("Details") }, onClick = {
                                                                 menu = false
                                                                 openTitle(entry, "search-result")
@@ -1170,7 +1172,6 @@ internal fun CinemaLibrary(
                                                             entry.files.firstOrNull()?.let { file ->
                                                                 DropdownMenuItem(text = { Text("Play") }, onClick = { menu = false; if (searchReady) onPlay(file) })
                                                             }
-                                                        }
                                                     }
                                                 }
                                             }
@@ -2142,10 +2143,8 @@ private fun TitlePage(
             item(key = "season-menu") {
                 SeasonSelector(
                     seasons, season,
-                    artwork = { number ->
-                        listing?.episodes.orEmpty().firstOrNull { it.season == number && it.image.isNotBlank() }?.image
-                            ?: listing?.poster
-                    },
+                    // The catalogue supplies episode stills, not verified season posters.
+                    artwork = { listing?.poster },
                     onChange = { requestedSeason = it },
                 )
             }
@@ -2180,7 +2179,7 @@ private fun TitlePage(
                                 }
                             }
                             var coordinates by remember(slot) { mutableStateOf<LayoutCoordinates?>(null) }
-                            Column(Modifier.width(rememberCatalogueLayout().resumeWidthDp.dp)
+                            Column(Modifier.width(catalogueEpisodeWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp)
                                 .clip(RoundedCornerShape(14.dp)).background(Panel)
                                 .clickable(enabled = local != null, role = Role.Button) {
                                     local?.let {
@@ -2190,15 +2189,38 @@ private fun TitlePage(
                                 }) {
                                 AsyncImage(image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                     .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop)
+                                val saved = local?.let { resume[it.documentId] }
+                                val progress = saved?.let { catalogueResumeProgress(it.positionMs, it.durationMs) }
+                                if (progress != null && progress > 0f) {
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color.White,
+                                        trackColor = Color.White.copy(alpha = .18f),
+                                    )
+                                }
                                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Episode ${slot.second}", color = Muted, style = MaterialTheme.typography.labelMedium)
                                         Text(episode?.name?.takeIf(String::isNotBlank) ?: "Episode ${slot.second}",
                                             style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        saved?.durationMs?.takeIf { it > 0L }?.let {
+                                            Text("${it / 60_000L} min", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
-                                    IconButton(onClick = { showEpisodeFiles = true }) {
-                                        PlayerGlyphIcon(PlayerGlyph.MORE, "Show episode files")
+                                    var episodeMenu by remember(slot) { mutableStateOf(false) }
+                                    Box {
+                                        AnchoredLiquidMenu(expanded = episodeMenu, onDismissRequest = { episodeMenu = false },
+                                            anchor = { IconButton(onClick = { episodeMenu = true }) {
+                                                PlayerGlyphIcon(PlayerGlyph.MORE, "Episode actions")
+                                            } },
+                                        ) {
+                                            DropdownMenuItem(text = { Text("Show all episode files") }, onClick = {
+                                                episodeMenu = false
+                                                showEpisodeFiles = true
+                                            })
+                                        }
                                     }
                                 }
                             }
@@ -2405,11 +2427,14 @@ private fun TitlePage(
         Text(title.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         Box {
-            IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
-                .semantics { contentDescription = "More" }) {
-                PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
-            }
-            LiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false }) {
+            AnchoredLiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false },
+                anchor = {
+                    IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
+                        .semantics { contentDescription = "More" }) {
+                        PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
+                    }
+                },
+            ) {
                 if (onMarkTitleWatched != null && watchProgress != null && watchProgress.canMarkWholeTitle) {
                     DropdownMenuItem(
                         text = { Text(stringResource(if (watchProgress.allWatched) R.string.player_mark_unwatched else R.string.player_mark_watched)) },
@@ -2880,12 +2905,14 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
     var expanded by remember { mutableStateOf(false) }
     val label: (Int) -> String = { if (it == 0) "Specials" else "Season $it" }
     Box {
-        TextButton(
-            onClick = { expanded = true },
-            modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
-        ) { Text("${label(season)} ▾", color = Color.White) }
-        LiquidMenu(
+        AnchoredLiquidMenu(
             expanded = expanded,
+            menuWidth = 208.dp,
+            anchor = {
+                TextButton(onClick = { expanded = true },
+                    modifier = Modifier.glassJelly().lightweightLiquidGlass(Capsule, Panel),
+                ) { Text("${label(season)} ▾", color = Color.White) }
+            },
             onDismissRequest = { expanded = false },
             panelModifier = {
                 Modifier.lightweightLiquidGlass(RoundedCornerShape(24.dp), Panel)
@@ -3121,8 +3148,9 @@ private fun LibraryPlaybackSettings() {
 private fun <T> LibraryChoice(label: String, current: String, options: List<T>, enabled: Boolean, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        CinemaSettingsAction("$label · $current") { if (enabled) expanded = true }
-        LiquidMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        AnchoredLiquidMenu(expanded = expanded, onDismissRequest = { expanded = false },
+            anchor = { CinemaSettingsAction("$label · $current") { if (enabled) expanded = true } },
+        ) {
             options.forEach { option ->
                 DropdownMenuItem(text = { Text(option.toString()) }, onClick = {
                     expanded = false
