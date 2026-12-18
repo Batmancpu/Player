@@ -4298,6 +4298,7 @@ class PreviewUiAndroidTest {
             var resultOwner: AccessibilityNodeInfo? = result
             while (resultOwner != null && !resultOwner.isClickable) resultOwner = resultOwner.parent
             val resultBounds = Rect().also { checkNotNull(resultOwner).getBoundsInScreen(it) }
+            android.util.Log.i("CinemaUiTest", "searchTap bounds=$resultBounds enabled=${resultOwner?.isEnabled}")
             capturePosterTransition("parity-search-details") { tapPosterForCapture(resultBounds) }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }

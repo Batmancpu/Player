@@ -581,6 +581,9 @@ jobs:
               sleep 2
               timeout 30 adb pull /sdcard/Download/player-parity-synthetic.mp4 "$RUNNER_TEMP/player-parity-synthetic.mp4" || true
               timeout 45 adb pull /sdcard/Download/player-preview-screens "$RUNNER_TEMP/player-screens" || true
+              if [[ "${{ matrix.shard }}" == "1" && "$initial_status" != 0 && -d "$RUNNER_TEMP/player-screens" ]]; then
+                python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" parity-home.png parity-search-results.png || true
+              fi
               if [[ "$initial_status" != 0 ]]; then exit "$initial_status"; fi
               test -s "$RUNNER_TEMP/player-parity-synthetic.mp4" || exit 1
               ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,duration \

@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 Search navigation diagnostics
+
+Search navigation still failed across all visual profiles after aligning snapshot equality. Add debug-only readiness counters without query text and capture synthetic failure frames. Inspect the actual guard and touch bounds before closing the issue.
+
 ## 2026-12-18 · Round 3 search snapshot correction
 
 Visual runs exposed Search navigation blocked after an equal catalogue rebuild. Align projection equality with Compose effect keys, disable stale row clicks, add an equal-snapshot regression test and use a real touch in visual capture. Emit explicitly named synthetic captures for visual review. Retry all gates. No release.

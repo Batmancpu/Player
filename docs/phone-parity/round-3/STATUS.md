@@ -88,3 +88,7 @@ Source 4b26bdf passed [ordinary](https://github.com/Batmancpu/Player/actions/run
 ### 2026-12-18 · Search snapshot correction
 
 [3f5b02d](https://github.com/Batmancpu/Player/commit/3f5b02dd8387fd86911cbd0181d65b71d70bf950) passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/50282954711) and [optimized](https://github.com/Batmancpu/Player/actions/runs/50282973796). [Visual profiles](https://github.com/Batmancpu/Player/actions/runs/50282981051) reached Search but navigation remained blocked on all profiles. [Full device](https://github.com/Batmancpu/Player/actions/runs/50282977416) passed offline playback and exposed the same Search failure. Compose effect keys use value equality while the projection used reference equality. Align them and add a regression test. Named synthetic captures will be available for direct review on the next run. No release.
+
+### 2026-12-18 · Search navigation still open
+
+Source 318fcdf passed ordinary CI. All four [visual profiles](https://github.com/Batmancpu/Player/actions/runs/50286380845) still failed to reach Details after a real tap. The [full device run](https://github.com/Batmancpu/Player/actions/runs/50286377650) also failed the same test and passed offline playback. The equality correction alone is insufficient. Add debug-only numeric readiness and tap-bound evidence plus failure captures to determine the remaining cause. No release.

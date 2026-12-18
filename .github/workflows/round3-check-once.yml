@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '3f5b02dd8387fd86911cbd0181d65b71d70bf950' &&
-      github.event.head_commit.message == 'fix(round3): reconcile equal search snapshots' }}
+      github.event.before == '318fcdf905464b004730a56b0a641510d2773630' &&
+      github.event.head_commit.message == 'fix(round3): trace search navigation readiness' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

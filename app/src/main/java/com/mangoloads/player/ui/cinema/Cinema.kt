@@ -539,6 +539,9 @@ internal fun CinemaLibrary(
         DiagnosticTimeline.record(DiagnosticStage.SEARCH_COMMITTED,
             (oldKeys intersect newKeys).size, (newKeys - oldKeys).size, (oldKeys - newKeys).size)
         searchProjection = CinemaSearchProjection(input, titles, rows)
+        if (com.mangoloads.player.BuildConfig.DEBUG) {
+            android.util.Log.i("CinemaUiTest", "searchCommitted inputLength=${input.length} rows=${rows.size}")
+        }
     }
     val localMatches = remember(searchProjection, titles) { retainedSearchRows(searchProjection, titles) }
     val searchReady = query.isBlank() || searchProjection?.isCurrent(query, titles) == true
@@ -548,6 +551,11 @@ internal fun CinemaLibrary(
     )) { mutableStateOf(PosterLinkStack()) }
     var activePosterLink by remember(tree) { mutableStateOf<PosterLink?>(null) }
     fun openTitle(item: LocalTitle, slot: String) {
+        if (com.mangoloads.player.BuildConfig.DEBUG && tab == CinemaTab.SEARCH) {
+            android.util.Log.i("CinemaUiTest", "searchOpen ready=$searchReady present=${titles.any { it.key == item.key }} " +
+                "inputLength=${query.length} acceptedLength=${searchProjection?.query?.length} " +
+                "sameSource=${searchProjection?.source == titles}")
+        }
         if (tab == CinemaTab.SEARCH && (!searchReady || titles.none { it.key == item.key })) return
         if (tab == CinemaTab.SEARCH) {
             searchAutoFocus = false
