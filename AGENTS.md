@@ -163,6 +163,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+- 2026-12-18 — Round 3 candidate 75e8268 passed ordinary, optimized, full Android/offline and focused visual gates. Reviewed synthetic portrait Home/Details, dock crossing and recorded navigation. Remove the temporary review workflow and publish one integrated permanently signed ARM64 APK. Release verification checks the public asset, tag and checksum. Online autoplay remains contained; handset performance is unverified.
+
 - 2026-12-18 — Reviewed high-rate synthetic navigation frames and the menu handoff. The Search result uses a placeholder, so those frames cannot establish artwork continuity. Retrieve the real read-only SAF portrait and independent artwork-role captures from the full-device artifacts. Product sources remain unchanged.
 
 - 2026-12-18 — Reviewed the timestamped synthetic recording at one-second intervals. Home, profile, settings, Search, Details and anchored menu render; the transition occurs between samples. Extract higher-rate motion sheets around the observed routes for closer review. Product code unchanged.

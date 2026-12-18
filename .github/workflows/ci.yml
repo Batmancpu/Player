@@ -404,7 +404,8 @@ jobs:
           cp "$apk" "$release_apk"
           hash="$(sha256sum "$release_apk" | cut -d ' ' -f1)"
           {
-            echo "Home and Details play compatible local companion trailers muted. Online-only trailers open on request in the external player. Automatic embedded web playback is disabled while the reported native crash remains under investigation."
+            echo "Round 3 integrates launch recovery, stable Search and artwork, coordinated glass and dock motion, anchored menus, reading sheets, detail and episode presentation, and local trailer lifecycle."
+            echo "Home and Details play compatible local companion trailers muted. Online-only trailers open on request externally. Online autoplay remains outstanding and contained pending safe provider verification; the historical native crash remains unattributed."
             echo
             echo "Android package: com.mangoloads.player"
             echo "Version: 0.1.${GITHUB_RUN_NUMBER} (versionCode ${GITHUB_RUN_NUMBER})"
@@ -418,7 +419,7 @@ jobs:
             echo
             echo "Phone check: select your folder, confirm the movies and titles, open Details, play and seek a video, test subtitles if available, restart in airplane mode, then switch folders and restore one hidden title. Do not delete any media file."
             echo "Full checklist: https://github.com/Batmancpu/Player/blob/main/docs/PHASE1_PHONE_TEST.md"
-            echo "Release CI verifies compilation, unit tests, APK identity and permanent signature. Emulator and handset acceptance are separate; no FPS or device acceptance claim is made."
+            echo "Android 15 emulator, offline playback, visual profiles, optimized launch and permanent signature were checked. Physical-phone fidelity, thermal behavior and online autoplay remain unverified."
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
             --repo "$GITHUB_REPOSITORY" \
@@ -426,6 +427,18 @@ jobs:
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --latest \
             --target "${GITHUB_SHA}"
+
+          # Verify the published public asset and tag independently of the upload.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/published.json"
+          filename="$(basename "$release_apk")"
+          jq -e --arg name "$filename" '.draft == false and .prerelease == false and (.assets | length == 1) and .assets[0].name == $name' "$RUNNER_TEMP/published.json" >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          url="$(jq -r --arg name "$filename" '.assets[] | select(.name == $name) | .browser_download_url' "$RUNNER_TEMP/published.json")"
+          test -n "$url"
+          curl --fail --location --retry 4 --retry-all-errors --output "$RUNNER_TEMP/public.apk" "$url"
+          cmp "$release_apk" "$RUNNER_TEMP/public.apk"
+          test "$(sha256sum "$RUNNER_TEMP/public.apk" | cut -d ' ' -f1)" = "$hash"
+          echo "Verified public release $tag at $GITHUB_SHA, asset $url, SHA256 $hash"
 
   instrumentation:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release != true && (inputs.run_device_tests == true || inputs.instrumentation_test != '') }}
