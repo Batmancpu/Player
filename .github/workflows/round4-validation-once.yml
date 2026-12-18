@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
       github.event.before == '4891e49b7464a57dbaf392e13a58a9eadbbc09da' &&
-      github.event.head_commit.message == 'fix(player): repair device evidence and dock contrast' }}
+      github.event.head_commit.message == 'fix(player): preserve donor translucency and stabilize device tests' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

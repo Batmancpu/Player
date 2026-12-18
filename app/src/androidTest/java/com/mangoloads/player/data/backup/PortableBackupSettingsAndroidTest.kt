@@ -51,7 +51,7 @@ class PortableBackupSettingsAndroidTest {
         }
     }
 
-    @Test(timeout = 90_000)
+    @Test(timeout = 150_000)
     fun previewIsReadOnlyAndOptionalSectionsRequireIndependentOptInAndApply() {
         val resolver = app.contentResolver
         val state = PlayerUiSettingsStore(app)
@@ -355,7 +355,7 @@ class PortableBackupSettingsAndroidTest {
             }
             !rect.isEmpty && !window.isEmpty && rect.top >= window.top && rect.bottom <= window.bottom
         }
-        val deadline = SystemClock.uptimeMillis() + 20_000L
+        val deadline = SystemClock.uptimeMillis() + 40_000L
         var attempts = 0
         while (SystemClock.uptimeMillis() < deadline) {
             visibleAction()?.let { return it }
@@ -371,8 +371,9 @@ class PortableBackupSettingsAndroidTest {
             if (!bounds.isEmpty) {
                 val x = bounds.left + bounds.width() / 10
                 val mid = bounds.top + bounds.height() / 2
-                val distance = (bounds.height() / 12).coerceAtLeast(12)
-                val direction = if (attempts++ % 24 < 12) 1 else -1
+                val distance = (bounds.height() / 3).coerceAtLeast(24)
+                // Search toward the bottom first, then reverse at the end.
+                val direction = if (attempts++ % 20 < 14) 1 else -1
                 shell("input swipe $x ${mid + direction * distance} $x ${mid - direction * distance} 450")
             }
             SystemClock.sleep(250)

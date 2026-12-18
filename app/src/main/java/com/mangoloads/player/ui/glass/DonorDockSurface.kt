@@ -35,7 +35,7 @@ internal fun Modifier.donorDockSurface(shape: CornerBasedShape): Modifier {
     val strength = appearance[GlassAdjustment.REFRACTION] * appearance.lensScale
     val blurScale = appearance.blurScale * appearance[GlassAdjustment.BLUR] * appearance.qualityBudget.blurRadiusScale
     val tint = if (light) Color(0xFFF2F2F7).copy(alpha = .60f)
-        else lerp(surface, Color.Black, .35f).copy(alpha = (.48f + .36f * appearance.tintScale).coerceIn(0f, 1f))
+        else lerp(surface, Color.White, .16f).copy(alpha = (.10f + .24f * appearance.tintScale).coerceIn(0f, 1f))
     val rim = remember(light) {
         val peak = if (light) .9f else .55f
         Brush.linearGradient(0f to Color.White.copy(alpha = peak), .20f to Color.Transparent,

@@ -21,6 +21,7 @@ import java.util.Collections
 
 /** The same synthetic routes run on the pinned baseline and the candidate on one emulator. */
 class Round4VisualComparisonTest {
+    private data class FrameSample(val phase: String, val duration: Long, val deadline: Long)
     @Test(timeout = 900_000)
     fun captureMatchedRoutes() {
         repeat(3) { trial -> captureTrial(trial) }
@@ -38,10 +39,15 @@ class Round4VisualComparisonTest {
             android.content.Intent(context, PreviewTestActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
         ) as PreviewTestActivity
-        val frames = Collections.synchronizedList(mutableListOf<Long>())
+        val phase = java.util.concurrent.atomic.AtomicReference("setup")
+        val frames = Collections.synchronizedList(mutableListOf<FrameSample>())
         val thread = HandlerThread("round4-frame-metrics").apply { start() }
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            frames.add(metrics.getMetric(FrameMetrics.TOTAL_DURATION))
+            val current = phase.get()
+            if (current == "navigation" || current == "scrub") {
+                frames.add(FrameSample(current, metrics.getMetric(FrameMetrics.TOTAL_DURATION),
+                    if (android.os.Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else -1L))
+            }
         }
         try {
             val titles = LocalCatalogue.build((1..8).map {
@@ -111,7 +117,9 @@ class Round4VisualComparisonTest {
             capture("home", SystemClock.uptimeMillis())
             val memoryBefore = android.os.Debug.getPss()
             val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
-            repeat(30) { cycle ->
+            // The first pass captures visual evidence outside the timed trials.
+            repeat(31) { cycle ->
+                phase.set(if (cycle == 0) "visual" else "navigation")
                 val start = SystemClock.uptimeMillis()
                 tapHero()
                 if (cycle == 0) {
@@ -146,7 +154,8 @@ class Round4VisualComparisonTest {
             }
             val home = dockBounds("Home")
             val movies = dockBounds("Movies")
-            repeat(20) { cycle ->
+            repeat(21) { cycle ->
+                phase.set(if (cycle == 0) "visual" else "scrub")
                 val down = SystemClock.uptimeMillis()
                 fun inject(action: Int, x: Float, y: Float) {
                     val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
@@ -167,10 +176,21 @@ class Round4VisualComparisonTest {
                 }
                 SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
             }
-            val sorted = synchronized(frames) { frames.filter { it > 0 }.sorted() }
+            phase.set("done")
+            SystemClock.sleep(350)
+            val samples = synchronized(frames) { frames.filter { it.duration > 0 }.toList() }
+            val sorted = samples.map { it.duration }.sorted()
             check(sorted.isNotEmpty())
             fun percentile(p: Double) = sorted[((sorted.size - 1) * p).toInt()] / 1_000_000.0
-            val report = JSONObject().put("side", side).put("frames", sorted.size)
+            fun phaseReport(name: String): JSONObject {
+                val selected = samples.filter { it.phase == name }
+                val times = selected.map { it.duration }.sorted()
+                fun p(q: Double) = if (times.isEmpty()) JSONObject.NULL else times[((times.size - 1) * q).toInt()] / 1_000_000.0
+                return JSONObject().put("frames", times.size).put("p50Ms", p(.50)).put("p95Ms", p(.95))
+                    .put("p99Ms", p(.99)).put("missedDeadlines", selected.count { it.deadline > 0 && it.duration > it.deadline })
+            }
+            val report = JSONObject().put("side", side)
+                .put("navigation", phaseReport("navigation")).put("scrub", phaseReport("scrub")).put("frames", sorted.size)
                 .put("p50Ms", percentile(.50)).put("p95Ms", percentile(.95))
                 .put("p99Ms", percentile(.99)).put("worstMs", percentile(1.0))
                 .put("navigationCycles", 30).put("dockScrubs", 20)
