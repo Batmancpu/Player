@@ -17,4 +17,25 @@ class PreviewCoordinatorTest {
         coordinator.release(next)
         assertNull(coordinator.owner.value)
     }
+    @Test fun presentationRequiresCurrentLeaseAndValidPlaybackOrder() {
+        val coordinator = PreviewCoordinator()
+        val key = PreviewOwnerKey("tree", "home", "title")
+        val first = coordinator.acquire(key)!!
+        assertEquals(PreviewPresentation.Resolving, coordinator.session.value.presentation)
+        assertFalse(coordinator.present(first, PreviewPresentation.VisibleAudible))
+        assertTrue(coordinator.present(first, PreviewPresentation.Preparing))
+        assertTrue(coordinator.present(first, PreviewPresentation.VisibleMuted))
+        assertTrue(coordinator.present(first, PreviewPresentation.VisibleAudible))
+        assertTrue(coordinator.present(first, PreviewPresentation.Buffering))
+        assertFalse(coordinator.present(first, PreviewPresentation.VisibleAudible))
+        assertTrue(coordinator.present(first, PreviewPresentation.VisibleMuted))
+        assertTrue(coordinator.present(first, PreviewPresentation.Failed))
+        assertFalse(coordinator.present(first, PreviewPresentation.VisibleMuted))
+        coordinator.release(first)
+        val second = coordinator.acquire(key.copy(route = "details"))!!
+        assertFalse(coordinator.present(first, PreviewPresentation.Failed))
+        assertEquals(second, coordinator.session.value.lease)
+        coordinator.release(second)
+        assertEquals(PreviewPresentation.Released, coordinator.session.value.presentation)
+    }
 }

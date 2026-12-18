@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '8b94fef15ce3a32c24bc745f268a4d0252f6009c' &&
-      github.event.head_commit.message == 'fix(round3): refract dock foreground and verify episode cards' }}
+      github.event.before == 'dde672ea55cd94417f93a10c257ec967f57ee280' &&
+      github.event.head_commit.message == 'fix(round3): recover failed episode artwork and release previews' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -28,3 +28,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted'

@@ -4010,7 +4010,8 @@ class PreviewUiAndroidTest {
             assertTrue("Reverse scroll restores both field and results; resting=$resting returned=${searchFieldBounds()}; ${activeWindowSummary()}",
                 returned)
             assertTrue("Reverse scroll preserves the query and selected Search destination", awaitCondition(3_000) {
-                find { it.viewIdResourceName == "Search your library" && it.text?.toString() == "Film" } != null &&
+                find { it.contentDescription?.toString()?.startsWith("Film 1,") == true && it.isVisibleToUser } != null &&
+                    find { it.viewIdResourceName == "Search your library" && it.isVisibleToUser } != null &&
                     hasCommittedDockSelection(3)
             })
             captureSyntheticScreenshot("search-restored")

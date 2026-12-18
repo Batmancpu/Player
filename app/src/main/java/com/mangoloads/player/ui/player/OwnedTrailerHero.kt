@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -115,8 +116,9 @@ internal fun OwnedTrailerHero(
 ) {
     val coordinator = PreviewCoordinator.shared
     var lease by remember(owner, uri) { mutableStateOf<PreviewLease?>(null) }
+    var finished by remember(owner, uri) { mutableStateOf(false) }
     LaunchedEffect(owner, uri) {
-        while (isActive && lease == null) {
+        while (isActive && lease == null && !finished) {
             coordinator.owner.first { it == null }
             lease = coordinator.acquire(owner)
         }
@@ -125,12 +127,12 @@ internal fun OwnedTrailerHero(
     DisposableEffect(active) {
         onDispose { coordinator.release(active) }
     }
-    OwnedTrailerContent(uri, active, modifier, allowLiveRunout)
+    if (!finished) OwnedTrailerContent(uri, active, modifier, allowLiveRunout) { finished = true }
 }
 
 @Composable
 @OptIn(UnstableApi::class)
-private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifier, allowLiveRunout: Boolean) {
+private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifier, allowLiveRunout: Boolean, onFinished: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val player = remember(uri, context) {
         val selector = DefaultTrackSelector(context)
@@ -145,12 +147,14 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
             volume = 0f
         }
     }
-    var muted by remember(player) { mutableStateOf(true) }
+    val session by PreviewCoordinator.shared.session.collectAsState()
+    val presentation = session.presentation.takeIf { session.lease == lease }
+    val muted = presentation != PreviewPresentation.VisibleAudible
+    val playingMiddle = presentation == PreviewPresentation.VisibleMuted || presentation == PreviewPresentation.VisibleAudible
     var hasAudio by remember(player) { mutableStateOf(false) }
     var rendered by remember(player) { mutableStateOf(false) }
     var size by remember(player) { mutableStateOf(VideoSize.UNKNOWN) }
     var failed by remember(player) { mutableStateOf(false) }
-    var playingMiddle by remember(player) { mutableStateOf(false) }
     val revealAlpha by animateFloatAsState(
         if (playingMiddle && !failed) 1f else 0f,
         tween(if (playingMiddle && !failed) 240 else 180),
@@ -165,6 +169,7 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
                 hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             }
         }
+        PreviewCoordinator.shared.present(lease, PreviewPresentation.Preparing)
         DiagnosticTimeline.record(DiagnosticStage.PREVIEW_ELIGIBLE)
         player.addListener(listener)
         player.setMediaSource(ownedTrailerMediaSource(context, uri))
@@ -184,6 +189,8 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
         var advancingSamples = 0
         var recoveries = 0
         var revealed = false
+        var completed = false
+        var playing = false
         while (isActive && !failed) {
             // Deliberately do not compose HDR through the decorative SDR texture.
             if (ColorInfo.isTransferHdr(player.videoFormat?.colorInfo) || size.width.toLong() * size.height > 1280L * 720) break
@@ -203,20 +210,24 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
                 advancingSamples = if (moving) advancingSamples + 1 else 0
                 if (moving) lastProgressAt = now
                 if (advancingSamples >= 2) {
-                    if (!playingMiddle && revealed) recoveries++
+                    if (!playing && revealed) recoveries++
                     if (recoveries > 1) break
-                    playingMiddle = true
+                    if (!playing) PreviewCoordinator.shared.present(lease, PreviewPresentation.VisibleMuted)
+                    playing = true
                     if (!revealed) DiagnosticTimeline.record(DiagnosticStage.PREVIEW_FIRST_FRAME)
                     revealed = true
                 }
                 previousPosition = position
-                if (position >= window.endMs - 240L || player.playbackState == Player.STATE_ENDED) break
+                if (position >= window.endMs - 240L || player.playbackState == Player.STATE_ENDED) {
+                    completed = true
+                    break
+                }
             }
             if (now - lastProgressAt > 4_000L) break
-            if (playingMiddle && now - lastProgressAt > 750L) {
-                playingMiddle = false
+            if (playing && now - lastProgressAt > 750L) {
+                playing = false
+                PreviewCoordinator.shared.present(lease, PreviewPresentation.Buffering)
                 DiagnosticTimeline.record(DiagnosticStage.PREVIEW_BUFFERING)
-                muted = true
                 player.volume = 0f
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
@@ -224,12 +235,14 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
             delay(100)
         }
         player.volume = 0f
-        playingMiddle = false
+        PreviewCoordinator.shared.present(lease, if (completed) PreviewPresentation.Poster(PreviewPosterReason.FINISHED) else PreviewPresentation.Failed)
         player.pause()
         // Keep the last frame while the short poster reveal reverses, then stop.
         delay(180L)
         player.stop()
         failed = true
+        // Remove the content after the fade so disposal releases the decoder and lease.
+        onFinished()
     }
     val visibleTag = if (BuildConfig.DEBUG && playingMiddle && !failed) {
         Modifier.semantics(mergeDescendants = true) {
@@ -266,12 +279,13 @@ private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifie
         }
         if (playingMiddle && !failed && hasAudio) {
             TrailerSoundControl(muted, {
-                muted = !muted
+                val nextMuted = !muted
+                PreviewCoordinator.shared.present(lease, if (nextMuted) PreviewPresentation.VisibleMuted else PreviewPresentation.VisibleAudible)
                 // Start with the audio renderer disabled; only this deliberate tap can enable it.
-                player.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, !muted)
-                player.volume = if (muted) 0f else 1f
+                player.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, !nextMuted)
+                player.volume = if (nextMuted) 0f else 1f
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted).build()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, nextMuted).build()
             }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 68.dp), sampleBackdrop = false)
         }
     }

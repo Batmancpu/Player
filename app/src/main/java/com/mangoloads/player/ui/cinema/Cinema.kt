@@ -2182,9 +2182,12 @@ private fun TitlePage(
                                 ?: versions.singleOrNull()?.second
                             val episode = onlineEpisodes[slot]?.takeUnless { localEpisodes[slot].orEmpty().size > 1 && versions.none { it.third } }
                             val image = episode?.image?.takeIf(String::isNotBlank)
-                            val frame by key(tree, title.key, slot, local, image) {
+                            var imageFailed by remember(tree, title.key, slot, local, image) { mutableStateOf(false) }
+                            val frame by key(tree, title.key, slot, local, image, imageFailed) {
                                 produceState<Uri?>(null) {
-                                    if (image == null && local != null) value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+                                    if ((image == null || imageFailed) && local != null) {
+                                        value = resolver?.findVideoFrame(title.copy(files = listOf(local)))
+                                    }
                                 }
                             }
                             var coordinates by remember(slot) { mutableStateOf<LayoutCoordinates?>(null) }
@@ -2197,9 +2200,10 @@ private fun TitlePage(
                                         onPlayFromControl(it, frame, coordinates.playbackOrigin())
                                     }
                                 }) {
-                                AsyncImage(image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                AsyncImage(if (imageFailed) frame else image ?: frame, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                     .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
-                                    .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop)
+                                    .onGloballyPositioned { coordinates = it }.background(Ink), contentScale = ContentScale.Crop,
+                                    onError = { if (image != null && !imageFailed) imageFailed = true })
                                 val saved = local?.let { resume[it.documentId] }
                                 val progress = saved?.let { catalogueResumeProgress(it.positionMs, it.durationMs) }
                                 if (progress != null && progress > 0f) {
