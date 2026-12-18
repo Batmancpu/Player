@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
       github.event.before == '50f95a2f6a33cc0a9eb14ede93ba93434d775085' &&
-      github.event.head_commit.message == 'fix(round3): compare decoded artwork and navigation profiles' }}
+      github.event.head_commit.message == 'fix(round3): compile decoded painter continuity' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

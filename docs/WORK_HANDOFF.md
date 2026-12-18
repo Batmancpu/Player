@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 compiler correction
+
+2026-12-18 — Round 3 compiler correction. Source 8260eec failed ordinary, optimized and device compilation because the decoded-painter change left one obsolete acceptedModel reference. Replace it with acceptedPainter. The four visual profiles and matched baseline comparison have not run. Retry exact-source checks before release.
+
 ## 2026-12-18 · Round 3 matched visual verification
 
 2026-12-18 — Round 3 matched visual verification. Source 50f95a2 passed focused navigation, dock and offline playback; full Android failed a season tap and ordinary/optimized checks found one stale mute contract. Repair those tests, retain decoded hero painters during handoff, and add real rendered handoff, four visual profiles and a pinned baseline comparison with 30 navigation cycles and 20 dock scrubs. Reviewed navigation frames. Verify the new exact SHA in all gates and inspect its artifacts. Online autoplay and physical-device evidence remain unverified. No release. See docs/phone-parity/round-3/STATUS.md.

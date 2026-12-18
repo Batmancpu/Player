@@ -1726,7 +1726,7 @@ private fun CinemaArtwork(
     val image = choice?.model ?: frame.takeUnless { frameFailed }
     val request = catalogueArtworkRequest(image)
     Box(Modifier.fillMaxSize().background(Panel), contentAlignment = Alignment.Center) {
-        if (portraitOnly && acceptedModel == null) {
+        if (portraitOnly && acceptedPainter == null) {
             HeroArtworkPlaceholder(title.title)
         } else if (!portraitOnly) {
             Text(title.title.take(1).uppercase(), Modifier.clearAndSetSemantics { },
