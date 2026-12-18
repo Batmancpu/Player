@@ -55,6 +55,7 @@ internal fun captureDeviceRuntimeDiagnostic(
         Build.MANUFACTURER, Build.MODEL,
         if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else null,
         if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
+        android.os.Debug.getNativeHeapAllocatedSize(),
     )
 }
 

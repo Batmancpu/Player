@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'ae73e59d9d31d736c3ff3320172cbb2e520d585a' &&
-      github.event.head_commit.message == 'fix(round3): address rendered and device findings' }}
+      github.event.before == '0ad6736af7294769ae519a471e770825f1b2b527' &&
+      github.event.head_commit.message == 'feat(round3): add artwork overrides and frame diagnostics' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

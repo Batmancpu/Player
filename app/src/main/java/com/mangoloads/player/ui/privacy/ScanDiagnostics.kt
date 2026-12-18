@@ -37,6 +37,11 @@ internal class ScanDiagnostics {
             appendLine("brrPlayer diagnostic report v4")
             append(PreviewEvidence.report())
             append(DiagnosticTimeline.report())
+            val frames = uiFrameDeadlineSamples.summary()
+            if (frames == null) appendLine("Android UI frame deadlines: unavailable")
+            else appendLine("Android UI frame deadlines (last ${frames.samples}): missed=${frames.missed}, " +
+                "dropped reports=${frames.droppedReports}, p50/p95/p99/worst ns=" +
+                "${frames.p50Ns}/${frames.p95Ns}/${frames.p99Ns}/${frames.worstNs}")
             appendLine("Build commit: ${com.mangoloads.player.BuildConfig.SOURCE_COMMIT}")
         } else appendLine("brrPlayer diagnostic report v1")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")

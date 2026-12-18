@@ -29,6 +29,16 @@ internal data class PreviewExitRecord(
     val incident: PreviewIncident,
 )
 
+private data class ExitMeasurements(val status: Int, val importance: Int, val pssKb: Long?, val rssKb: Long?) {
+    fun json() = JSONObject().put("status", status).put("importance", importance)
+        .put("pss", pssKb ?: 0).put("rss", rssKb ?: 0)
+}
+
+private fun exitMeasurements(status: Int, importance: Int, pss: Long, rss: Long) = ExitMeasurements(
+    status.coerceIn(0, 255), importance.coerceIn(0, 1000),
+    pss.takeIf { it in 1..1_099_511_627_776L }, rss.takeIf { it in 1..1_099_511_627_776L },
+)
+
 /** A unique process exit inside the actual recorded wall-clock window only. */
 internal fun classifyPreviewExit(records: List<PreviewExitRecord>, pid: Int, since: Long, now: Long): PreviewIncident {
     if (since <= 0L || now < since || pid < 0) return PreviewIncident.UNKNOWN
@@ -71,6 +81,7 @@ internal object PreviewEvidence {
     @Volatile private var previousVersion: Int? = null
     @Volatile private var previousTrail: List<Pair<String, Long>> = emptyList()
     @Volatile private var nativeExit: NativeExitSummary? = null
+    @Volatile private var exitMetrics: ExitMeasurements? = null
     private var incidentEvents = JSONArray()
     private var incidentAt = 0L
     private var runStart = System.currentTimeMillis()
@@ -111,6 +122,10 @@ internal object PreviewEvidence {
                             previousVersion = old.optInt("incidentVersion").takeIf { it > 0 }
                             incidentEvents = safeEvents(old.optJSONArray("incidentEvents") ?: JSONArray())
                             nativeExit = storedNativeExitSummary(old.optJSONObject("nativeExit"))
+                            old.optJSONObject("exitMetrics")?.let {
+                                exitMetrics = exitMeasurements(it.optInt("status"), it.optInt("importance"),
+                                    it.optLong("pss"), it.optLong("rss"))
+                            }
                         } else {
                             incident = PreviewIncident.NONE
                             incidentAt = 0L
@@ -127,6 +142,7 @@ internal object PreviewEvidence {
                         if (interrupted || observed in setOf(PreviewIncident.CRASH, PreviewIncident.NATIVE_CRASH,
                                 PreviewIncident.ANR, PreviewIncident.LOW_MEMORY, PreviewIncident.SIGNALED)) {
                             incident = observed
+                            if (observed == PreviewIncident.UNKNOWN) exitMetrics = null
                             if (observed != PreviewIncident.NATIVE_CRASH) nativeExit = null
                             // A general app exit is not proof that a preview was involved.
                             if (interrupted) {
@@ -183,6 +199,10 @@ internal object PreviewEvidence {
                 }
             val now = System.currentTimeMillis()
             val result = classifyPreviewExit(records, pid, since, now)
+            if (pid > 0) {
+                exits.singleOrNull { it.processName == context.packageName && it.pid == pid && it.timestamp in since..now }
+                    ?.let { exitMetrics = exitMeasurements(it.status, it.importance, it.pss, it.rss) }
+            }
             if (pid > 0 && result == PreviewIncident.NATIVE_CRASH && Build.VERSION.SDK_INT >= 31) {
                 val matched = exits.singleOrNull { it.processName == context.packageName &&
                     it.pid == pid && it.timestamp in since..now }
@@ -248,6 +268,7 @@ internal object PreviewEvidence {
                 .put("incident", incident.name).put("events", events)
                 .put("incidentVersion", previousVersion ?: 0).put("incidentAt", incidentAt)
                 .put("incidentEvents", incidentEvents).put("nativeExit", nativeExit?.toStoredJson())
+                .put("exitMetrics", exitMetrics?.json())
                 .toString().toByteArray(Charsets.UTF_8)
             if (data.size > 65_536) return false
             stream = file.startWrite()
@@ -347,6 +368,8 @@ internal object PreviewEvidence {
             event(if (failure == null) "RELEASED" else failure.name, elapsed)
             if (failure != null) {
                 previousVersion = runVersion
+                nativeExit = null
+                exitMetrics = null
                 incidentAt = System.currentTimeMillis()
                 incidentEvents = latestAttempt(events)
                 previousTrail = sanitizedTrail(incidentEvents)
@@ -379,6 +402,7 @@ internal object PreviewEvidence {
             previousTrail = emptyList()
             previousVersion = null
             nativeExit = null
+            exitMetrics = null
             incidentAt = 0L
             refreshTrail()
             if (!suspended) incident = PreviewIncident.NONE
@@ -392,6 +416,7 @@ internal object PreviewEvidence {
         return "Preview protection: ${if (!s.ready) "checking" else if (s.suspended) "poster only" else "available"}\n" +
             "Previous incident: ${s.incident.name}\n" +
             "Previous build: ${previousVersion ?: "unknown"}\n" +
+            "Matched exit metrics: ${exitMetrics?.let { "status=${it.status}, importance=${it.importance}, sampled PSS/RSS kB=${it.pssKb ?: "unknown"}/${it.rssKb ?: "unknown"}" } ?: "unavailable"}\n" +
             "Native exit: ${nativeExit?.let { summary ->
                 "signal=${summary.signal ?: "unknown"}; " + summary.frames.joinToString { frame ->
                     "${frame.module} build=${frame.buildId} rel_pc=0x${frame.relativePc.toString(16)}"

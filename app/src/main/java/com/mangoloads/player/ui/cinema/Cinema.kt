@@ -1677,6 +1677,7 @@ private data class HeroPortraitArtwork(val model: Any, val logoAllowed: Boolean)
 
 @Composable
 internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver: LocalArtworkResolver?,
+    crop: HeroCrop = HeroCrop.CENTER,
     onBrandingResolved: (Boolean) -> Unit = {}, onResolved: (Uri?) -> Unit) {
     val choices = remember(artwork) { artwork?.map {
         when (it) {
@@ -1685,7 +1686,13 @@ internal fun CinemaHeroArtwork(title: LocalTitle, artwork: List<Any>?, resolver:
             else -> CinemaArtworkChoice(it, LocalArtworkRole.POSTER, false)
         }
     } }
-    CinemaArtwork(title, choices, resolver, portraitOnly = true, onResolved = onResolved, onBrandingResolved = onBrandingResolved)
+    val alignment = when (crop) {
+        HeroCrop.CENTER -> Alignment.Center
+        HeroCrop.TOP -> Alignment.TopCenter
+        HeroCrop.BOTTOM -> Alignment.BottomCenter
+    }
+    CinemaArtwork(title, choices, resolver, portraitOnly = true, artworkAlignment = alignment,
+        onResolved = onResolved, onBrandingResolved = onBrandingResolved)
 }
 
 @Composable
@@ -1694,6 +1701,7 @@ private fun CinemaArtwork(
     images: List<CinemaArtworkChoice>?,
     resolver: LocalArtworkResolver?,
     portraitOnly: Boolean = false,
+    artworkAlignment: Alignment = Alignment.Center,
     onResolved: (Uri?) -> Unit = {},
     onBrandingResolved: (Boolean) -> Unit = {},
 ) {
@@ -1735,7 +1743,7 @@ private fun CinemaArtwork(
             // The surrounding hero treatment/gradient, rather than the image, fills the spare height.
             val wideFallback = false
             AsyncImage(request, null, Modifier.fillMaxSize(),
-                alignment = if (wideFallback) Alignment.TopCenter else Alignment.Center,
+                alignment = if (wideFallback) Alignment.TopCenter else artworkAlignment,
                 contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
                 alpha = if (accepted) 1f else 0f,
                 onSuccess = { state ->
@@ -1845,6 +1853,7 @@ private fun TitlePage(
     var confirmHide by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     var matchReset by remember(tree, title.key) { mutableStateOf<ManualMatchResetTarget?>(null) }
     var showPosterChoices by remember(tree, title.key) { mutableStateOf(false) }
+    var showHeroPresentation by rememberSaveable(tree, title.key) { mutableStateOf(false) }
     fun request(action: suspend () -> Unit) {
         searching = true
         feedback = ""
@@ -2455,6 +2464,10 @@ private fun TitlePage(
                     detailMenu = false
                     showPosterChoices = true
                 })
+                DropdownMenuItem(text = { Text("Artwork presentation") }, onClick = {
+                    detailMenu = false
+                    showHeroPresentation = true
+                })
                 if (listing?.manualMatchLocked == true) {
                     DropdownMenuItem(text = { Text("Reset manual match") }, enabled = !searching, onClick = {
                         detailMenu = false
@@ -2475,6 +2488,11 @@ private fun TitlePage(
     }
     if (active) localTrailerUri?.let { uri ->
         LocalTrailerDialog(uri, reduceMotion = LocalReduceMotion.current) { localTrailerUri = null }
+    }
+    if (showHeroPresentation) {
+        HeroPresentationSheet(tree, title.key, rememberHeroPresentationOverride(tree, title.key)) {
+            showHeroPresentation = false
+        }
     }
     if (showPosterChoices && resolver != null) {
         LocalPosterChoiceSheet(tree, title, resolver) { showPosterChoices = false }
@@ -2695,6 +2713,47 @@ private fun TitlePage(
 }
 
 @Composable
+private fun HeroPresentationSheet(tree: String, titleKey: String, current: HeroPresentationOverride, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var draft by remember(tree, titleKey, current) { mutableStateOf(current) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    CinemaActionSheet("Artwork presentation", onClose, body = {
+        Text("Title display", style = MaterialTheme.typography.titleMedium)
+        for ((option, label) in listOf(
+            HeroBranding.AUTOMATIC to "Automatic",
+            HeroBranding.SYSTEM_TITLE to "Show app title",
+            HeroBranding.PRINTED_TITLE to "Use printed artwork title",
+        )) {
+            Row(Modifier.fillMaxWidth().clickable { draft = draft.copy(branding = option) },
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = draft.branding == option, onClick = { draft = draft.copy(branding = option) })
+                Text(label, Modifier.padding(start = 12.dp))
+            }
+        }
+        Text("Crop position", style = MaterialTheme.typography.titleMedium)
+        for ((option, label) in listOf(HeroCrop.TOP to "Top", HeroCrop.CENTER to "Center", HeroCrop.BOTTOM to "Bottom")) {
+            Row(Modifier.fillMaxWidth().clickable { draft = draft.copy(crop = option) },
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = draft.crop == option, onClick = { draft = draft.copy(crop = option) })
+                Text(label, Modifier.padding(start = 12.dp))
+            }
+        }
+        if (failed) Text("The selected library is no longer available.", color = Muted)
+    }) {
+        TextButton(onClick = onClose, enabled = !saving) { Text("Cancel") }
+        TextButton(enabled = !saving, onClick = {
+            saving = true
+            scope.launch {
+                if (saveHeroPresentationOverride(context, tree, titleKey, draft)) onClose()
+                else { failed = true; saving = false }
+            }
+        }) { Text("Save") }
+    }
+}
+
+@Composable
 private fun DetailFact(label: String, value: String?) {
     if (value.isNullOrBlank()) return
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2833,6 +2892,7 @@ private fun DetailHeader(
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
     val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+    val heroPresentation = rememberHeroPresentationOverride(tree, title.key)
     var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
     val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
         heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
@@ -2849,7 +2909,8 @@ private fun DetailHeader(
                 }
             }) {
                 Box(Modifier.matchParentSize().cinemaArtworkRunout(!appearance.reduceBlur)) {
-                    CinemaHeroArtwork(title, artwork, resolver, onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
+                    CinemaHeroArtwork(title, artwork, resolver, heroPresentation.crop,
+                        onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
                 }
                 ambientTrailer?.let {
                     OwnedTrailerHero(it, com.mangoloads.player.ui.player.PreviewOwnerKey(tree, "details", title.key), Modifier.matchParentSize(), allowLiveRunout = !appearance.reduceBlur)
@@ -2873,7 +2934,8 @@ private fun DetailHeader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed) { logoReady = it }
+                CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,
+                    branding = heroPresentation.branding) { logoReady = it }
                 Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
             }
             Button(

@@ -24,6 +24,7 @@ internal data class DeviceRuntimeDiagnostic(
     val deviceModel: String? = null,
     val chipsetVendor: String? = null,
     val chipsetModel: String? = null,
+    val nativeHeapBytes: Long? = null,
 ) {
     fun appendTo(output: StringBuilder) = with(output) {
         appendLine("Observed runtime:")
@@ -43,6 +44,7 @@ internal data class DeviceRuntimeDiagnostic(
         val maximum = heapLimitBytes?.takeIf { it > 0 }
         val used = heapUsedBytes?.takeIf { maximum != null && it in 0..maximum }
         appendLine("  JVM heap used / limit: ${used?.let { "${it / MIB} MiB" } ?: UNKNOWN} / ${maximum?.let { "${it / MIB} MiB" } ?: UNKNOWN}")
+        appendLine("  Native heap allocated: ${nativeHeapBytes?.takeIf { it >= 0 }?.let { "${it / MIB} MiB" } ?: UNKNOWN}")
     }
 
     private companion object {

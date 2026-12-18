@@ -19,9 +19,10 @@ class Batch7CatalogueContractTest(unittest.TestCase):
         self.assertIn("catalogueArtworkRequest(logo)", p)
         self.assertIn("catalogueTitleMarkHeight(LocalDensity.current.fontScale)", p)
         self.assertIn("onError = { if (attempt == index) index++ }", p)
-        self.assertIn("if (!showLogo || !loaded) Text(title", p)
-        self.assertIn("if (loaded && showLogo) 1f else 0f", p)
-        self.assertIn("logoRequest, if (loaded && showLogo) title else null", p)
+        self.assertIn("branding == HeroBranding.PRINTED_TITLE", p)
+        self.assertIn("branding == HeroBranding.SYSTEM_TITLE || !showLogo || !loaded", p)
+        self.assertIn("if (loaded && showLogo && branding == HeroBranding.AUTOMATIC) 1f else 0f", p)
+        self.assertIn("logoRequest, if (loaded && showLogo && branding == HeroBranding.AUTOMATIC) title else null", p)
         self.assertIn("isTitleLogoArtwork(decoded.width, decoded.height)", p)
 
     def test_grid_and_filter_empty_use_actual_results(self):

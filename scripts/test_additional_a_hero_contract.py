@@ -21,7 +21,9 @@ class AdditionalAHeroContract(unittest.TestCase):
         self.assertIn("val wideEnough = decoded.width > decoded.height", cinema)
         for surface in (home, detail):
             self.assertIn("rememberTitleLogoCandidates(title, resolver, listing?.logo)", surface)
-            self.assertIn("CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed) { logoReady = it }", surface)
+            self.assertIn("CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,", surface)
+            self.assertIn("branding = heroPresentation.branding", surface)
+            self.assertIn("heroPresentation.crop", surface)
         self.assertIn("isPortraitArtwork(decoded.width, decoded.height)", cinema)
         self.assertNotIn("ContentScale.FillBounds", cinema + home)
         self.assertIn("rememberCinemaArtwork(tree, entry.title, resolver, wide = true)", cinema)

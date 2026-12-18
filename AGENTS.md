@@ -1182,3 +1182,12 @@ Replace the scaled detached menu with a window-coordinate surface and a single s
 Source ae73e59 passed [ordinary CI 1270](https://github.com/Batmancpu/Player/actions/runs/50256490114) and [focused Android 1273](https://github.com/Batmancpu/Player/actions/runs/50256517823). Reviewed actual detail menu frames. Delay row visibility until the animated surface fits the rows. The earlier full-device run [1268](https://github.com/Batmancpu/Player/actions/runs/50254840825) failed on artwork/title visibility, episode navigation and a report version assertion. Restore a bounded title fallback, explicitly open the full episode file list in tests and update the report assertion. Add a bounded, allowlisted Android native tombstone summary and parser tests, with no raw trace export. The historical crash remains unattributed.
 
 The exact new SHA requires ordinary, optimized, full-device and focused checks. No release has been published. Remove the one-time dispatcher after verification.
+
+
+### 2026-12-18 · Round 3 diagnostics and presentation checkpoint
+
+Source 0ad6736 passed [ordinary CI 1275](https://github.com/Batmancpu/Player/actions/runs/50258026600) and [focused Android 1278](https://github.com/Batmancpu/Player/actions/runs/50258048272). The [optimized](https://github.com/Batmancpu/Player/actions/runs/50258040809) and [full-device](https://github.com/Batmancpu/Player/actions/runs/50258044819) runs were in progress at this checkpoint.
+
+Add bounded frame deadline percentiles from Android frame metrics, distinguish native and JVM heap observations, and retain sanitized matched exit measurements. Add per-title local branding and crop overrides shared by Home and Details. Native trace parsing follows the Android debuggerd tombstone schema and retains only allowlisted module names, build IDs and relative offsets. See https://android.googlesource.com/platform/system/core/+/6a0266583890fe46838b5e7df4c62cb2fcf3630e/debuggerd/proto/tombstone.proto . No raw trace or source paths are exported.
+
+The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, full-device and focused CI. The visual and live-provider limitations in STATUS remain open. No release published.
