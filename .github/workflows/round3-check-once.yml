@@ -8,8 +8,8 @@ jobs:
   review:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '75e826851af3c77740b948c241ea6ba8e1af9c00' &&
-      github.event.head_commit.message == 'test(round3): expose recorded synthetic transition frames' }}
+      github.event.before == '6090c3546704d1a47b6ddcafb2f6f57fb7d853b5' &&
+      github.event.head_commit.message == 'test(round3): review recorded synthetic navigation video' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -24,23 +24,27 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17228926398/zip" > "$RUNNER_TEMP/frames.zip"
           echo "Archive SHA256: $(sha256sum "$RUNNER_TEMP/frames.zip")"
-          python3 - "$RUNNER_TEMP/frames.zip" <<'PY'
-          import base64, pathlib, struct, sys, zipfile
+          python3 - "$RUNNER_TEMP/frames.zip" "$RUNNER_TEMP" <<'PY'
+          import base64, pathlib, subprocess, sys, zipfile
+          root = pathlib.Path(sys.argv[2])
           with zipfile.ZipFile(sys.argv[1]) as archive:
               names = archive.namelist()
-              for route in ("parity-search-details", "parity-details-return", "parity-detail-menu-opening", "parity-profile-opening"):
-                  for frame in ("00", "03", "06", "09", "11"):
-                      matches = [n for n in names if pathlib.PurePosixPath(n).name.startswith(f"navigation-poster-{route}-{frame}-") and n.endswith(".png")]
-                      if len(matches) != 1:
-                          print(f"Missing or ambiguous {route} {frame}. Available: {[n for n in names if 'navigation-poster-parity-search-details' in n][:15]}")
-                          raise SystemExit(1)
-                      data = archive.read(matches[0])
-                      assert data[:8] == b"\x89PNG\r\n\x1a\n"
-                      print("Geometry", struct.unpack(">II", data[16:24]), matches[0])
-                      name = pathlib.PurePosixPath(matches[0]).name
-                      print("ROUND3_IMAGE_BEGIN", name)
-                      encoded = base64.b64encode(data).decode()
-                      for offset in range(0, len(encoded), 120):
-                          print(encoded[offset:offset+120])
-                      print("ROUND3_IMAGE_END", name)
+              print("Archive entries:", len(names))
+              print("Synthetic recording entries:", [n for n in names if n.endswith(".mp4")])
+              print("Transition frame entries:", [n for n in names if "navigation-poster" in n][:12])
+              videos = [n for n in names if pathlib.PurePosixPath(n).name == "player-parity-synthetic.mp4"]
+              assert len(videos) == 1, videos
+              video = root / "synthetic.mp4"
+              video.write_bytes(archive.read(videos[0]))
+          filters = "fps=1,scale=150:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='%{pts}':x=3:y=3:fontsize=12:fontcolor=white:box=1:boxcolor=black,tile=4x4"
+          subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", filters, "-vsync", "vfr", str(root / "sheet-%03d.png")], check=True)
+          sheets = sorted(root.glob("sheet-*.png"))
+          assert sheets
+          for sheet in sheets:
+              name = sheet.name
+              print("ROUND3_IMAGE_BEGIN", name)
+              encoded = base64.b64encode(sheet.read_bytes()).decode()
+              for offset in range(0, len(encoded), 120):
+                  print(encoded[offset:offset+120])
+              print("ROUND3_IMAGE_END", name)
           PY
