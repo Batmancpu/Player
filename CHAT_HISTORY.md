@@ -1,3 +1,7 @@
+## 2026-12-18 · Round 3 dock capture synchronization
+
+Episode grouping passed after expanding the file list. The compound-dock pixel check sampled before the held frame was known to be rendered. Require touchscreen input and a changed frame, log measured hues and export synthetic dock captures for review. Retry the focused and integrated gates.
+
 ## 2026-12-18 · Round 3 integration test corrections
 
 Use the measured dock boundary for landscape Search swipes and explicitly expand the episode file list in its grouping test. Resolve the review script from the workspace after baseline checkout changes directory. Comparison captures and metrics now survive test cleanup. Retry all gates.

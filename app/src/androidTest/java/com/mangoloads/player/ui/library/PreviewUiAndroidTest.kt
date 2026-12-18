@@ -985,6 +985,7 @@ class PreviewUiAndroidTest {
             fun inject(action: Int, x: Float) {
                 val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
                 try {
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
                     assertTrue(automation.injectInputEvent(event, true))
                 } finally {
                     event.recycle()
@@ -992,6 +993,19 @@ class PreviewUiAndroidTest {
             }
             inject(MotionEvent.ACTION_DOWN, home.exactCenterX())
             inject(MotionEvent.ACTION_MOVE, split)
+            val resting = checkNotNull(rest)
+            assertTrue("The held lens must render before its pixels are sampled", awaitCondition(8_000) {
+                val frame = checkNotNull(automation.takeScreenshot())
+                try {
+                    var changed = 0
+                    var samples = 0
+                    for (sy in region.top until region.bottom step 4) for (sx in region.left until region.right step 4) {
+                        if (frame.getPixel(sx, sy) != resting.getPixel(sx, sy)) changed++
+                        samples++
+                    }
+                    changed > samples / 50
+                } finally { frame.recycle() }
+            })
             held = awaitStableScreenshot(listOf(region))
             captureSyntheticScreenshot("compound-dock-split-crossing", settleMs = 0)
             assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
@@ -1017,9 +1031,11 @@ class PreviewUiAndroidTest {
                 redMinusBlue(checkNotNull(rest), right) < -20)
             val leftOfSplit = split.toInt() - 10
             val rightOfSplit = split.toInt() + 10
-            assertTrue("Held lens samples warm and cool regions separately across the artwork boundary",
-                redMinusBlue(checkNotNull(held), leftOfSplit) > 10 &&
-                    redMinusBlue(checkNotNull(held), rightOfSplit) < -10)
+            val heldLeft = redMinusBlue(checkNotNull(held), leftOfSplit)
+            val heldRight = redMinusBlue(checkNotNull(held), rightOfSplit)
+            android.util.Log.i("CinemaUiTest", "compoundDock heldLeft=$heldLeft heldRight=$heldRight split=$split y=$y")
+            assertTrue("Held lens samples warm and cool regions separately across the artwork boundary; left=$heldLeft right=$heldRight",
+                heldLeft > 10 && heldRight < -10)
         } finally {
             listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
             instrumentation.runOnMainSync { activity.finish() }

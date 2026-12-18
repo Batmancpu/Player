@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'f79d349daf94e98a71274de4981bc64c7ba01ff6' &&
-      github.event.head_commit.message == 'fix(round3): align episode and landscape verification' }}
+      github.event.before == '7ee783748334ce7888e85d82afb9906a767e8adf' &&
+      github.event.head_commit.message == 'test(round3): capture held dock evidence reliably' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -29,3 +29,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#decodedHeroPersistsAcrossDestinationWhileArtworkIsUnresolved'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#compoundDockPreservesSpatialHueAcrossSharpArtworkBoundaries'
