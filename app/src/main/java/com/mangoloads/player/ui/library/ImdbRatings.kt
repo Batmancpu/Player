@@ -113,6 +113,8 @@ internal object ImdbRatings {
                     connection.readTimeout = 30000
                     connection.useCaches = false
                     connection.setRequestProperty("Accept-Encoding", "identity")
+                    connection.setRequestProperty("User-Agent", "brrPlayer")
+                    connection.setRequestProperty("Cookie", "")
                     if (connection.responseCode != 200) throw IOException("Download unavailable")
                     length = connection.contentLengthLong
                     if (length > COMPRESSED) throw IOException("Download exceeds limit")

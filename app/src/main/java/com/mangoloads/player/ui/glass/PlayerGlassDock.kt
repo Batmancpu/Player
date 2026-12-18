@@ -3,6 +3,9 @@ package com.mangoloads.player.ui.glass
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -87,7 +90,7 @@ internal fun PlayerGlassDock(
             contentKey = labelTexts,
             modifier = modifier,
             tabBarContentModifier = {
-                if (glass) Modifier.liquidSurface(shape, LocalAppBackdrop.current, tint = null, dockMaterial = true) else Modifier
+                if (glass) Modifier.donorDockSurface(shape) else Modifier
             },
             colors = FloatingTabBarDefaults.colors(
                 // The recorded page and the lens provide the background, as in brrMusic.

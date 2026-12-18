@@ -2373,7 +2373,10 @@ private fun TitlePage(
                 DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
                 DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
                 DetailFact("Rated", listing?.rating?.ifBlank { null })
-                ImdbDetailFact(listing)
+                ImdbDetailFact(listing) {
+                    showLookup = true
+                    scope.launch { revealLookup() }
+                }
                 DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode

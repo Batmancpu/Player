@@ -107,7 +107,7 @@ internal fun readLocalTitleSidecar(input: InputStream, expectedRoot: String): JS
                     "genre" -> if (genres.size < 20) genres += value.take(80)
                     "name" -> actorName = value.take(160)
                     "role" -> actorRole = value.take(160)
-                    "plot" -> result.put("summary", value)
+                    "plot" -> if (value.length > result.optString("summary").length) result.put("summary", value)
                     null -> Unit
                     else -> result.put(key, value.take(250))
                 }

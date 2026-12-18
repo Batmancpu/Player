@@ -4133,6 +4133,7 @@ class PreviewUiAndroidTest {
                     }
                 }
             }
+            awaitNode { it.viewIdResourceName == "cinema-episode-card" && it.isVisibleToUser }
             val cards = findAll { it.viewIdResourceName == "cinema-episode-card" && it.isVisibleToUser }
             assertTrue("Both synthetic cards are visible", cards.size >= 2)
             val bounds = cards.map { Rect().also(it::getBoundsInScreen) }

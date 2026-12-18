@@ -41,19 +41,20 @@ internal fun EpisodeCard(
     val titleHeight = with(density) { 24.sp.toDp() } * 2
     val plotHeight = with(density) { 18.sp.toDp() } * 3
     val runtimeHeight = with(density) { 18.sp.toDp() }
+    val imageHeight = width * (9f / 16f)
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.width(width).clip(RoundedCornerShape(14.dp)).background(Panel)
         .semantics { testTag = "cinema-episode-card"; testTagsAsResourceId = true }
         .then(if (onPlay != null) Modifier.clickable(role = Role.Button, onClick = onPlay) else Modifier)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        Box(Modifier.fillMaxWidth().height(imageHeight + 24.dp)
             .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
             .onGloballyPositioned(onPositioned).background(Ink)) {
             AsyncImage(image, null, Modifier.matchParentSize().cinemaArtworkRunout(true),
                 contentScale = ContentScale.Crop, onError = { onImageError() })
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                0f to Color.Transparent, .75f to Color.Transparent, 1f to Panel)))
+                0f to Color.Transparent, .70f to Color.Transparent, 1f to Panel)))
             if (progress != null && progress > 0f) LinearProgressIndicator(
-                progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).height(2.dp),
+                progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).offset(y = (-24).dp).height(2.dp),
                 color = Color.White, trackColor = Color.White.copy(alpha = .18f))
         }
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {

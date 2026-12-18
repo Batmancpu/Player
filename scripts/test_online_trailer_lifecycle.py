@@ -111,11 +111,18 @@ for (const state of [1, 3]) {
 
 
 class OnlineTrailerLifecycleTest(unittest.TestCase):
-    def test_round2_automatic_online_host_is_not_reachable_from_production(self):
+    def test_online_host_requires_explicit_consent_and_protection(self):
         ui = PANEL.parents[1]
+        action = ui / "cinema/OnlinePreviewAction.kt"
+        source = action.read_text()
+        self.assertIn("onClick = { confirm = true }", source)
+        self.assertIn("if (confirm) AlertDialog", source)
+        self.assertIn("protection.ready && !protection.suspended", source)
+        self.assertLess(source.index("confirmButton"), source.index("KinoCheckTrailerCatalogue.find("))
+        self.assertIn("OnlineTrailerPanel(trailer!!", source)
         for file in ui.rglob("*.kt"):
-            if file == PANEL:
-                continue  # Isolated provider harness and its existing regression tests.
+            if file in (PANEL, action):
+                continue  # The explicit, consent-gated action is the sole production caller.
             with self.subTest(path=file.name):
                 source = file.read_text()
                 for token in ("OnlineTrailerPanel(", "rememberOnlineTrailer(", "OnlineTrailerSlotHeight"):

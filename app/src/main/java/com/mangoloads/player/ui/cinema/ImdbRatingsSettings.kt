@@ -76,7 +76,7 @@ internal fun ImdbRatingsSettings() {
 }
 
 @Composable
-internal fun ImdbDetailFact(listing: StoreListing?) {
+internal fun ImdbDetailFact(listing: StoreListing?, onMatch: () -> Unit) {
     val snapshot = LocalImdbSnapshot.current
     val score = listing?.displayAudienceScore(snapshot)
     var settings by remember { mutableStateOf(false) }
@@ -93,6 +93,9 @@ internal fun ImdbDetailFact(listing: StoreListing?) {
             Text(if (listing == null || !listing.id.startsWith("tt")) "No confirmed IMDb match"
                 else if (snapshot == null) "Import a personal ratings snapshot to check"
                 else "No rating in this snapshot", style = MaterialTheme.typography.bodyMedium)
+        }
+        if (listing == null || !listing.id.startsWith("tt")) {
+            TextButton(onClick = onMatch) { Text("Correct title match") }
         }
         TextButton(onClick = { settings = true }) { Text("IMDb ratings settings") }
     }

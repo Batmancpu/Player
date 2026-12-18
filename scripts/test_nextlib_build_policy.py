@@ -72,7 +72,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIsNotNone(routine_assembly)
         self.assertNotIn(":app:assembleRelease", routine_assembly.group(0))
         self.assertIn("scripts/verify_apk_abis.py", workflow)
-        self.assertEqual(workflow.count("submodules: recursive"), 5)
+        self.assertEqual(workflow.count("submodules: recursive"), 6)
         self.assertIn("ref: 066c8725312c70848d833c30dec696bb7401c586", workflow)
         toolchain = (ROOT / ".github/actions/android-toolchain/action.yml").read_text()
         native = (ROOT / ".github/actions/native-payload/action.yml").read_text()
@@ -93,7 +93,7 @@ class NextLibBuildPolicyTest(unittest.TestCase):
         self.assertIn("build.gradle.kts", workflow)
         checkout_steps = re.findall(
             r"(?ms)^      - (?:name: Checkout source\n        )?uses: actions/checkout@v6\n"
-            r"        with:\n(.*?)(?=^      - |\Z)",
+            r"(?:        if: [^\n]*\n)?        with:\n(.*?)(?=^      - |\Z)",
             workflow,
         )
         self.assertGreater(len(checkout_steps), 0)

@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '7f5703cc0480fef1dfb2f0211499488e1d5276c3' &&
-      github.event.head_commit.message == 'fix(player): repair Round 4 dock build and add visual validation' }}
+      github.event.before == '4379457846e9cbaf8f6fab3e0411e7df48de21b6' &&
+      github.event.head_commit.message == 'fix(player): verify donor surface and consent-gated preview' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -29,3 +29,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#round4EpisodeAndHeroSurfacesRenderTogether
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=com.mangoloads.player.ui.library.PreviewUiAndroidTest#dockDiagonalReversalCancellationAndInterruptedRecoveryCommitOnlyOnRelease
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes

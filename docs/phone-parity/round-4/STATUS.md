@@ -32,3 +32,14 @@ not verified these repairs. The guarded one-time dispatcher runs optimized,
 full-device and focused checks on the repair commit. Next inspect its dispatch
 and each job, then inspect the rendered captures. Remove the dispatcher after
 validation. No release published.
+
+## Second repair
+
+[CI 1350](https://github.com/Batmancpu/Player/actions/runs/50319999137)
+failed the obsolete host prohibition on any online panel.
+[Full device 1352](https://github.com/Batmancpu/Player/actions/runs/50320033130)
+failed compilation because PlayerGlassDock lacked Compose state imports.
+The missing imports are restored and the host contract now verifies
+explicit consent and protection. Added the donor surface factory and
+identity-bound partial episode fact retention. The previous runs do not
+verify these changes. Re-run all gates on the next SHA.

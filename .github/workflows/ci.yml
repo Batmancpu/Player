@@ -632,10 +632,12 @@ jobs:
             if [[ "$target" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ]]; then
               profile_args+=("-Pandroid.testInstrumentationRunnerArguments.playerProfile=${{ matrix.shard }}")
             fi
-            bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
-              -PplayerNativeAbis=arm64-v8a,x86_64 \
-              "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
-              :app:connectedDebugAndroidTest
+            if [[ "$target" != "com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes" ]]; then
+              bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
+                -PplayerNativeAbis=arm64-v8a,x86_64 \
+                "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
+                :app:connectedDebugAndroidTest
+            fi
           elif [[ "${{ matrix.shard }}" == "3" ]]; then
             # A fresh emulator isolates the repeatable Home-only device loss.
             # This is a required matrix member, not an optional retry.
@@ -697,6 +699,60 @@ jobs:
           test -s "$RUNNER_TEMP/player-comparison/round3-comparison/candidate-metrics.json"
           cat "$RUNNER_TEMP/player-comparison/round3-comparison/"*-metrics.json
           python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-comparison" baseline-home.png baseline-forward-middle.png baseline-details.png baseline-dock-held.png candidate-home.png candidate-forward-middle.png candidate-details.png candidate-dock-held.png
+
+      - name: Capture Round 4 candidate on matched device
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell wm density 480
+          adb shell wm size 1080x2280
+          adb shell settings put system font_scale 1.0
+          adb shell rm -rf /sdcard/Download/round4-comparison
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' \
+            -Pandroid.testInstrumentationRunnerArguments.comparisonSide=candidate :app:connectedDebugAndroidTest
+          mkdir -p "$RUNNER_TEMP/player-round4"
+          adb pull /sdcard/Download/round4-comparison "$RUNNER_TEMP/player-round4"
+
+      - uses: actions/checkout@v6
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' }}
+        with:
+          ref: 3279b4c60361c68e770d39afbcc969f51aa15f69
+          path: round4-baseline
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Capture Round 4 baseline and review frames
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp app/src/androidTest/java/com/mangoloads/player/ui/library/Round4VisualComparisonTest.kt \
+            round4-baseline/app/src/androidTest/java/com/mangoloads/player/ui/library/
+          mkdir -p round4-baseline/app/src/androidTest/assets
+          cp app/src/androidTest/assets/round4-*.png round4-baseline/app/src/androidTest/assets/
+          adb uninstall com.mangoloads.player.test || true
+          adb uninstall com.mangoloads.player || true
+          cd round4-baseline
+          bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' \
+            -Pandroid.testInstrumentationRunnerArguments.comparisonSide=baseline :app:connectedDebugAndroidTest
+          adb pull /sdcard/Download/round4-comparison "$RUNNER_TEMP/player-round4"
+          cat "$RUNNER_TEMP/player-round4/round4-comparison/"*-metrics.json
+          python3 ../scripts/summarize_round4_trials.py "$RUNNER_TEMP/player-round4/round4-comparison" \
+            | tee "$RUNNER_TEMP/player-round4/round4-comparison/summary.json"
+          python3 ../scripts/emit_round3_review.py "$RUNNER_TEMP/player-round4" \
+            baseline-0-home.png candidate-0-home.png baseline-0-details.png candidate-0-details.png \
+            baseline-0-dock-held.png candidate-0-dock-held.png
+
+      - name: Upload Round 4 comparison
+        if: ${{ always() && inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-round4-comparison-${{ github.sha }}
+          path: ${{ runner.temp }}/player-round4
+          if-no-files-found: error
 
       - name: Build and launch R8 optimized app on Android 15
         if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}

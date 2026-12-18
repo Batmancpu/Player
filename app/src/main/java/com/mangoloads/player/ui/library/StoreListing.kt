@@ -432,7 +432,9 @@ private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): Stor
             remote.put("localImdbScore", sidecar.opt("localImdbScore"))
         }
         for (key in listOf("summary", "genre", "released", "studio", "mpaa")) {
-            if (sidecar.has(key)) remote.put(key, sidecar.opt(key))
+            if (sidecar.has(key) && (key != "summary" ||
+                (sidecar.optString("id") == remote.optString("id") &&
+                    sidecar.optString(key).length > remote.optString(key).length))) remote.put(key, sidecar.opt(key))
         }
         if ((remote.optJSONArray("credits")?.length() ?: 0) == 0 && sidecar.has("credits")) {
             remote.put("credits", sidecar.optJSONArray("credits")).put("creditsSource", "local")
@@ -575,6 +577,7 @@ internal suspend fun saveListing(
         // must not let a duplicate endpoint entry choose which thumbnail gets shown.
         val episodeSlotCounts = boundedEpisodeThumbnailSlots(videos)
         val previousArtwork = provenEpisodeThumbnails(replacingCached, match.id)
+        val previousFacts = provenEpisodeFacts(replacingCached, match.id)
         for (index in 0 until minOf(videos.length(), 5_000)) {
             val video = videos.optJSONObject(index) ?: continue
             val season = video.optInt("season", -1)
@@ -602,8 +605,14 @@ internal suspend fun saveListing(
             ) {
                 episode.put("watchVideoId", videoId)
                 episode.put("factsVideoId", videoId)
-                episodeSynopsis(video.optString("overview").ifBlank { video.optString("description") })?.let { episode.put("synopsis", it) }
-                episodeRuntimeMinutes(video.optString("runtime"))?.let { episode.put("durationMinutes", it) }
+                val previous = previousFacts[videoId]
+                val summary = if (video.has("overview") || video.has("description"))
+                    episodeSynopsis(video.optString("overview").ifBlank { video.optString("description") })
+                    else previous?.optString("synopsis")?.takeIf(String::isNotBlank)
+                summary?.let { episode.put("synopsis", it) }
+                val minutes = if (video.has("runtime")) episodeRuntimeMinutes(video.optString("runtime"))
+                    else previous?.optInt("durationMinutes")?.takeIf { it in 1..1440 }
+                minutes?.let { episode.put("durationMinutes", it) }
             }
             episodes.put(episode)
         }
@@ -635,6 +644,9 @@ internal suspend fun saveListing(
         // Retain verified credits while their independent provider is rechecked.
         val previous = runCatching { JSONObject(replacingCached) }.getOrNull()
         if (previous != null && previous.opt("id") == match.id) {
+            if (previous.optString("summary").length > result.optString("summary").length) {
+                result.put("summary", previous.optString("summary"))
+            }
             previous.optJSONArray("credits")?.let { result.put("credits", it) }
             previous.optString("creditsSource").takeIf(String::isNotBlank)?.let { result.put("creditsSource", it) }
         }
@@ -1001,6 +1013,24 @@ private fun validatedEpisodeThumbnail(address: String?): String {
             (uri.rawAuthority == "episodes.metahub.space" || uri.rawAuthority == "episodes.metahub.space:443") &&
             !uri.rawPath.isNullOrBlank() && uri.rawFragment == null
     }.orEmpty()
+}
+
+private fun provenEpisodeFacts(previous: String?, parentId: String): Map<String, JSONObject> {
+    if (previous == null || previous.length > GeneratedMetadataBudget.MAX_RECORD_BYTES) return emptyMap()
+    val row = runCatching { JSONObject(previous) }.getOrNull() ?: return emptyMap()
+    if (row.opt("id") != parentId) return emptyMap()
+    val videos = row.optJSONArray("episodes") ?: return emptyMap()
+    if (videos.length() !in 1..5_000) return emptyMap()
+    val counts = boundedEpisodeThumbnailSlots(videos)
+    return buildMap {
+        for (index in 0 until videos.length()) {
+            val video = videos.optJSONObject(index) ?: continue
+            val season = video.strictEpisodeNumber("season") ?: continue
+            val episode = video.strictEpisodeNumber("number") ?: continue
+            val id = "$parentId:$season:$episode"
+            if (counts[season to episode] == 1 && video.opt("factsVideoId") == id) put(id, video)
+        }
+    }
 }
 
 private fun provenEpisodeThumbnails(previous: String?, parentId: String): Map<String, String> {

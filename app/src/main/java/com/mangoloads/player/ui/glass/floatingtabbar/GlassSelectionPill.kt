@@ -787,7 +787,7 @@ private fun DrawScope.drawTinted(tint: Color, block: DrawScope.() -> Unit) {
 
 /** Bridge the page capture to the donor renderer without recapturing the page. */
 @Composable
-private fun rememberPlayerPage(): Backdrop {
+internal fun rememberPlayerPage(): Backdrop {
     val page = LocalAppBackdrop.current
     return remember(page) {
         object : Backdrop {
