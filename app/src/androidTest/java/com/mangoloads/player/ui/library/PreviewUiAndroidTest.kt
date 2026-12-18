@@ -4291,14 +4291,12 @@ class PreviewUiAndroidTest {
             }))
             dismissKeyboard(activity)
             captureSyntheticScreenshot("parity-search-results")
-            val result = awaitNode {
-                it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true ||
-                    (it.text?.toString() == "Parity Film 1" && it.isClickable)
-            }
+            // Autocomplete suggestions share the title text. Only the result row
+            // carries the caption in its accessibility description.
+            val result = awaitNode { it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
             var resultOwner: AccessibilityNodeInfo? = result
             while (resultOwner != null && !resultOwner.isClickable) resultOwner = resultOwner.parent
             val resultBounds = Rect().also { checkNotNull(resultOwner).getBoundsInScreen(it) }
-            android.util.Log.i("CinemaUiTest", "searchTap bounds=$resultBounds enabled=${resultOwner?.isEnabled}")
             capturePosterTransition("parity-search-details") { tapPosterForCapture(resultBounds) }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }

@@ -92,3 +92,7 @@ Source 4b26bdf passed [ordinary](https://github.com/Batmancpu/Player/actions/run
 ### 2026-12-18 · Search navigation still open
 
 Source 318fcdf passed ordinary CI. All four [visual profiles](https://github.com/Batmancpu/Player/actions/runs/50286380845) still failed to reach Details after a real tap. The [full device run](https://github.com/Batmancpu/Player/actions/runs/50286377650) also failed the same test and passed offline playback. The equality correction alone is insufficient. Add debug-only numeric readiness and tap-bound evidence plus failure captures to determine the remaining cause. No release.
+
+### 2026-12-18 · Visual selector correction
+
+[Run 1320](https://github.com/Batmancpu/Player/actions/runs/50288163397) supplied the actual synthetic Search screenshot and touch bounds. The test tapped a 48 dp autocomplete suggestion, changing input length from 11 to 13, and never opened a result. The row has a caption-bearing accessibility description. Correct the selector and remove temporary debug logs. The Home and Search captures were inspected directly. Full-device and optimized verification must be current before release.

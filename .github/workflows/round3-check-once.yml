@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '318fcdf905464b004730a56b0a641510d2773630' &&
-      github.event.head_commit.message == 'fix(round3): trace search navigation readiness' }}
+      github.event.before == 'd1c2bc97da90cd3ef2f0bfc34501a2282f28ce2f' &&
+      github.event.head_commit.message == 'fix(round3): target actual search result in visual test' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
