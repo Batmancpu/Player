@@ -1265,3 +1265,7 @@ CI 1431 passed. Focused 1429 exposed a nested main-thread test dispatch. Correct
 ### 2026-12-19 · Round 5 dispatch guard correction
 
 Corrected the one-shot expected parent after the previous dispatcher was skipped. Verify all four exact-head runs. Product verification remains pending.
+
+### 2026-12-19 · Round 5 workflow contract correction
+
+Update the host assertion for the additional pinned benchmark checkout. Host suite passes. Retain the running paired benchmark on identical application code and verify the new source gates.

@@ -31,3 +31,5 @@ Source 487015e1 passed [ordinary 1431](https://github.com/Batmancpu/Player/actio
 ## Verification dispatch recovery
 
 Source 3852aac4 did not dispatch checks because the one-shot workflow retained the preceding SHA in its guard. Correct the guard to the actual parent and exact commit message. The product source remains unchanged. Monitor the new dispatch and verify its four requested runs.
+
+The new baseline checkout increased the pinned-submodule workflow count from six to seven. The host contract still expected six. Update the assertion and require the exact Round 5 baseline ref and benchmark selector. All 161 host tests pass locally. The prior benchmark uses identical application code; the new source changes only the host contract and dispatch records.

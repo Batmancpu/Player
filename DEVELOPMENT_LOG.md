@@ -4340,3 +4340,7 @@ Ordinary CI 1431 passed. Focused 1429 failed before capture due to a nested main
 ### 2026-12-19 · Round 5 dispatch guard correction
 
 The one-shot dispatcher on 3852aac4 was skipped because its expected parent was stale. Correct the guard against the actual parent. Product source is unchanged. Verify that all four requested runs start.
+
+### 2026-12-19 · Round 5 workflow contract correction
+
+The paired benchmark adds a pinned baseline checkout. The host contract still counted six recursive checkouts. Require seven and assert the baseline SHA and benchmark selector. All 161 host tests pass. Recheck ordinary and device gates; retain the in-progress paired benchmark on identical application code.

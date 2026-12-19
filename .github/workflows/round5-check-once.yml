@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '3852aac4a81ea87ec31a00db2ecb5ebe7233de29' &&
-      github.event.head_commit.message == 'ci(player): correct Round 5 verification dispatch guard' }}
+      github.event.before == '5ea49dc96d4262b74cf4d6aa2a4be91773015dac' &&
+      github.event.head_commit.message == 'test(player): update pinned workflow contract' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -28,4 +28,3 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'
