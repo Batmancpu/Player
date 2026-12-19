@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && 'focused-device' || 'device-tests')) || 'release' }}
+  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && ((inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && 'focused-device' || 'device-tests')) || 'release' }}
   cancel-in-progress: false
   queue: max
 
@@ -446,7 +446,7 @@ jobs:
       contents: read
     needs: [native, fixtures]
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' && 135 || 50 }}
+    timeout-minutes: ${{ (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 135 || 50 }}
     strategy:
       fail-fast: false
       matrix:
@@ -573,7 +573,7 @@ jobs:
           timeout 120 python3 scripts/wait_for_android_ui.py
 
       - name: Configure Round 5 landscape device
-        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' || (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -655,7 +655,8 @@ jobs:
               profile_args+=("-Pandroid.testInstrumentationRunnerArguments.playerProfile=${{ matrix.shard }}")
             fi
             if [[ "$target" != "com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes" &&
-                  "$target" != "com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial" ]]; then
+                  "$target" != "com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial" &&
+                  "$target" != "com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile" ]]; then
               bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
                 -PplayerNativeAbis=arm64-v8a,x86_64 \
                 "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
@@ -838,7 +839,7 @@ jobs:
             round5-skip-forward-0.png round5-skip-forward-67.png round5-skip-forward-150.png
 
       - uses: actions/checkout@v6
-        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        if: ${{ (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') }}
         with:
           ref: 582a5863e5c836ddb19ed0c47840a2894802e4f4
           path: round5-baseline
@@ -846,7 +847,9 @@ jobs:
           submodules: recursive
 
       - name: Run three alternating paired playback trials
-        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        if: ${{ (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') }}
+        env:
+          PLAYER_PERFORMANCE_TARGET: ${{ inputs.instrumentation_test }}
         shell: bash
         run: |
           set -euo pipefail
@@ -868,7 +871,7 @@ jobs:
             adb install -r -t "$RUNNER_TEMP/r5-apks/$side/app.apk"
             adb install -r -t "$RUNNER_TEMP/r5-apks/$side/test.apk"
             adb shell rm -rf /sdcard/Android/data/com.mangoloads.player/files/round5-performance
-            adb shell am instrument -w -r -e class 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' \
+            adb shell am instrument -w -r -e class "$PLAYER_PERFORMANCE_TARGET" \
               -e comparisonSide "$side" -e trial "$trial" \
               com.mangoloads.player.test/androidx.test.runner.AndroidJUnitRunner \
               | tee "$RUNNER_TEMP/r5-performance/$side-$trial.log"
@@ -879,11 +882,16 @@ jobs:
             if (( trial % 2 == 0 )); then order="candidate baseline"; else order="baseline candidate"; fi
             for side in $order; do run_trial "$side" "$trial"; done
           done
-          python3 scripts/summarize_round5_trials.py "$RUNNER_TEMP/r5-performance" \
-            | tee "$RUNNER_TEMP/r5-performance/summary.json"
+          if [[ "$PLAYER_PERFORMANCE_TARGET" == *"#captureDragProfile" ]]; then
+            python3 scripts/summarize_round5_drag_profile.py "$RUNNER_TEMP/r5-performance" \
+              | tee "$RUNNER_TEMP/r5-performance/summary.json"
+          else
+            python3 scripts/summarize_round5_trials.py "$RUNNER_TEMP/r5-performance" \
+              | tee "$RUNNER_TEMP/r5-performance/summary.json"
+          fi
 
       - name: Upload paired playback metrics
-        if: ${{ always() && inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        if: ${{ always() && (inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') }}
         uses: actions/upload-artifact@v7
         with:
           name: brrPlayer-round5-performance-${{ github.sha }}

@@ -56,7 +56,12 @@ class Round5PerformanceAndroidTest {
     }
 
     @Test(timeout = 1_200_000)
-    fun captureTrial() {
+    fun captureTrial() = runTrial(profileOnly = false)
+
+    @Test(timeout = 300_000)
+    fun captureDragProfile() = runTrial(profileOnly = true)
+
+    private fun runTrial(profileOnly: Boolean) {
         val args = InstrumentationRegistry.getArguments()
         val side = args.getString("comparisonSide")
         assumeTrue(side in setOf("candidate", "baseline"))
@@ -79,10 +84,25 @@ class Round5PerformanceAndroidTest {
         val samples = mutableListOf<JSONObject>()
         // Frame callbacks run on the dedicated thread; the active bucket is atomically published.
         val bucket = java.util.concurrent.atomic.AtomicReference<Frames?>()
+        val stageIds = if (profileOnly) buildMap {
+            put("input", FrameMetrics.INPUT_HANDLING_DURATION)
+            put("animation", FrameMetrics.ANIMATION_DURATION)
+            put("layout", FrameMetrics.LAYOUT_MEASURE_DURATION)
+            put("draw", FrameMetrics.DRAW_DURATION)
+            put("sync", FrameMetrics.SYNC_DURATION)
+            put("commands", FrameMetrics.COMMAND_ISSUE_DURATION)
+            put("swap", FrameMetrics.SWAP_BUFFERS_DURATION)
+            if (android.os.Build.VERSION.SDK_INT >= 31) put("gpu", FrameMetrics.GPU_DURATION)
+        } else emptyMap()
+        val stageBucket = java.util.concurrent.atomic.AtomicReference<Map<String, Frames>?>(null)
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, dropped ->
             if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
                 val deadline = if (android.os.Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.DEADLINE) else -1L
                 bucket.get()?.add(m.getMetric(FrameMetrics.TOTAL_DURATION), deadline, dropped)
+                stageBucket.get()?.forEach { (name, frames) ->
+                    val id = stageIds[name] ?: return@forEach
+                    frames.add(m.getMetric(id), Long.MAX_VALUE, dropped)
+                }
             }
         }
         val analytics = object : AnalyticsListener {
@@ -131,12 +151,15 @@ class Round5PerformanceAndroidTest {
             val frames = Frames()
             val before = droppedVideo.get()
             val start = SystemClock.elapsedRealtime()
+            val stages = if (profileOnly) stageIds.keys.associateWith { Frames() } else emptyMap()
+            if (profileOnly) stageBucket.set(stages)
             bucket.set(frames)
-            try { action() } finally { bucket.set(null) }
+            try { action() } finally { bucket.set(null); stageBucket.set(null) }
             val memory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
             samples += JSONObject().put("phase", name).put("elapsedMs", SystemClock.elapsedRealtime() - start)
                 .put("frames", frames.summary()).put("videoDrops", droppedVideo.get() - before)
                 .put("pssKb", memory.totalPss).put("nativeHeapBytes", Debug.getNativeHeapAllocatedSize())
+                .put("stages", JSONObject().apply { stages.forEach { (name, values) -> put(name, values.summary()) } })
             println("Round 5 $side trial $trial completed $name")
         }
         fun node(label: String): AccessibilityNodeInfo? {
@@ -200,6 +223,7 @@ class Round5PerformanceAndroidTest {
             var p = ready()
             attach(p)
             SystemClock.sleep(2_000) // Separate shader and decoder warmup from measured playback.
+            if (!profileOnly) {
             phase("clean-30s") { SystemClock.sleep(30_000) }
             phase("20-toggles") {
                 repeat(20) {
@@ -212,6 +236,7 @@ class Round5PerformanceAndroidTest {
                     main { p.seekTo(if (it % 2 == 0) 67_000 else 77_000) }
                     SystemClock.sleep(250)
                 }
+            }
             }
             main { p.pause() }
             phase("10-long-drags") {
@@ -230,6 +255,7 @@ class Round5PerformanceAndroidTest {
                     SystemClock.sleep(100)
                 }
             }
+            if (!profileOnly) {
             phase("20-menu-cycles") {
                 repeat(20) {
                     tap("Playback speed")
@@ -262,6 +288,7 @@ class Round5PerformanceAndroidTest {
             }
             main { p.play() }
             phase("playback-10min") { SystemClock.sleep(600_000) }
+            }
             val report = JSONObject().put("side", side).put("trial", trial).put("phases", JSONArray(samples))
             val output = File(checkNotNull(context.getExternalFilesDir(null)), "round5-performance").apply { mkdirs() }
             File(output, "${side}-${trial}.json").writeText(report.toString(2))
