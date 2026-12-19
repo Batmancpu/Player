@@ -76,6 +76,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -1523,7 +1525,12 @@ internal fun LocalPlayerScreen(
                         modifier = Modifier.align(
                             if (side.kind.sliderOnLeft) androidx.compose.ui.AbsoluteAlignment.CenterLeft
                             else androidx.compose.ui.AbsoluteAlignment.CenterRight,
-                        ).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp),
+                        ).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp)
+                            // The full-width chrome observes presses in its bounds. Keep this
+                            // independently interactive control above it and clear of the
+                            // bottom action row on short landscape displays.
+                            .offset(y = if (configuration.screenHeightDp < 360) (-32).dp else 0.dp)
+                            .zIndex(1f),
                         enter = fadeIn(tween(if (reduceMotion) 0 else 120)),
                         exit = fadeOut(tween(if (reduceMotion) 0 else 130)),
                     ) {

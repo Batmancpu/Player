@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '1e773079903686b5d1ea99d3df1acda984626fb4' &&
-      github.event.head_commit.message == 'test(player): inspect system pointer coordinates' }}
+      github.event.before == '9d56558713d1fb30e733fd16ad273b55b4cede6b' &&
+      github.event.head_commit.message == 'fix(player): keep side sliders above chrome hit regions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -35,3 +35,4 @@ jobs:
             fi
           done
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#oppositeSideSlidersSurviveLandscapeReversalAndCancellation'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=

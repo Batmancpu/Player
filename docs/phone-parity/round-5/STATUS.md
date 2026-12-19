@@ -94,3 +94,5 @@ Source ff1319f passed focused motion and optimized build; tagged Play action pas
 Focused landscape test still fails after initial-pass ownership. Temporarily trace synthetic pointer delivery and accepted system-volume requests to identify the actual failure. Remove temporary tracing after diagnosis.
 
 Trace showed the synthetic Activity received the down but the slider did not. Compare system-injected coordinates with the Compose root and measured slider bounds.
+
+System trace confirmed the slider was laid out at the correct coordinates while a higher full-width chrome observer won hit testing. Raise the side control above chrome and move it clear of the bottom row in short landscape. Remove temporary tracing.

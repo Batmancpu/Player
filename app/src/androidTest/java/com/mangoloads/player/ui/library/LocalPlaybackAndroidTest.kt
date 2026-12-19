@@ -1657,7 +1657,6 @@ class LocalPlaybackAndroidTest {
             event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
             try {
                 val delivered = automation.injectInputEvent(event, true)
-                android.util.Log.i("PlaybackSideProbe", "system action=$action x=$x y=$y delivered=$delivered")
                 assertTrue("Landscape touch was delivered by Android", delivered)
             } finally { event.recycle() }
         }

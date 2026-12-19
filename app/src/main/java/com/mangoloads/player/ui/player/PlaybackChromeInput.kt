@@ -32,7 +32,6 @@ internal fun Modifier.observePlaybackChromePress(onChanged: (Boolean) -> Unit): 
 internal fun Modifier.singlePlaybackPointer(vararg ownerKeys: Any?): Modifier = pointerInput(*ownerKeys) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        android.util.Log.i("PlaybackSideProbe", "root down=${down.position} size=$size")
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             event.changes.filter { it.id != down.id && it.pressed }.forEach { it.consume() }

@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -96,11 +95,9 @@ internal fun PlaybackSideSlider(
                     accepted
                 } else disabled()
             }
-            .onGloballyPositioned { android.util.Log.i("PlaybackSideProbe", "layout kind=$kind pos=${it.localToWindow(androidx.compose.ui.geometry.Offset.Zero)} size=${it.size}") }
             .pointerInput(kind, enabled, height) {
                 awaitEachGesture {
                     val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    android.util.Log.i("PlaybackSideProbe", "down kind=$kind enabled=$enabled y=${first.position.y} height=${size.height}")
                     first.consume()
                     // Even a fixed system route must not pass a left-slider touch
                     // through to the underlying brightness gesture.
@@ -111,8 +108,7 @@ internal fun PlaybackSideSlider(
                     activity(true)
                     try {
                         pulling = initial
-                        val accepted = requested(initial.fraction)
-                        android.util.Log.i("PlaybackSideProbe", "request kind=$kind fraction=${initial.fraction} accepted=$accepted")
+                        requested(initial.fraction)
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == first.id } ?: break
