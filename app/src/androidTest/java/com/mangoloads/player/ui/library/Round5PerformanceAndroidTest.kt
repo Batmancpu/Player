@@ -64,6 +64,10 @@ class Round5PerformanceAndroidTest {
         require(trial in 0..2)
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext
+        val originalFlags = instrument.uiAutomation.serviceInfo.flags
+        instrument.uiAutomation.serviceInfo = instrument.uiAutomation.serviceInfo.apply {
+            flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        }
         val file = File.createTempFile("owned-r5-perf-", ".mp4", context.cacheDir)
         instrument.context.assets.open("round5-transport-grid.mp4").use { input -> file.outputStream().use { input.copyTo(it) } }
         SyntheticSafProvider.reset()
@@ -135,7 +139,8 @@ class Round5PerformanceAndroidTest {
         }
         fun node(label: String): AccessibilityNodeInfo? {
             fun find(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                if (n.isVisibleToUser && (n.contentDescription?.toString() == label || n.text?.toString() == label)) return n
+                if (n.isVisibleToUser && (n.contentDescription?.toString() == label || n.text?.toString() == label ||
+                    n.viewIdResourceName == label)) return n
                 for (i in 0 until n.childCount) {
                     val child = try { n.getChild(i) } catch (_: IndexOutOfBoundsException) { null }
                     if (child != null) find(child)?.let { return it }
@@ -165,10 +170,11 @@ class Round5PerformanceAndroidTest {
                 }
                 n != null
             }
-            val r = android.graphics.Rect().also { checkNotNull(n).getBoundsInScreen(it) }
-            val start = SystemClock.uptimeMillis()
-            touch(MotionEvent.ACTION_DOWN, start, r.exactCenterX(), r.exactCenterY())
-            touch(MotionEvent.ACTION_UP, start, r.exactCenterX(), r.exactCenterY())
+            var action: AccessibilityNodeInfo? = checkNotNull(n)
+            repeat(4) {
+                if (action?.isClickable != true) action = action?.parent
+            }
+            check(checkNotNull(action).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
         }
         try {
             main {
@@ -221,9 +227,9 @@ class Round5PerformanceAndroidTest {
             phase("20-menu-cycles") {
                 repeat(20) {
                     tap("Playback speed")
-                    SystemClock.sleep(350)
+                    waitFor { node("player-playback-menu") != null }
                     check(instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-                    SystemClock.sleep(280)
+                    waitFor { node("player-playback-menu") == null && node("Playback speed") != null }
                 }
             }
             main { p.play() }
@@ -251,6 +257,7 @@ class Round5PerformanceAndroidTest {
         } finally {
             main { host.window.removeOnFrameMetricsAvailableListener(listener); host.setContent {}; host.finish() }
             thread.quitSafely()
+            instrument.uiAutomation.serviceInfo = instrument.uiAutomation.serviceInfo.apply { flags = originalFlags }
             SyntheticSafProvider.playbackFile = null
             file.delete()
         }

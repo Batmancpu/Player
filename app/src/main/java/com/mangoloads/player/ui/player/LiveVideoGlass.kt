@@ -109,8 +109,14 @@ internal class LiveVideoGlassView(
 
     private fun attachDecoderInput(input: Surface) {
         if (ended.get() || input !== renderer.input || !input.isValid) return
+        val replacing = attachedInput != null && attachedInput !== input
         player.setVideoSurface(input)
         attachedInput = input
+        // A paused decoder may retain its last frame on the retired surface.
+        // Seek to the same position only when replacing an established input.
+        if (replacing && !player.playWhenReady && player.playbackState == Player.STATE_READY &&
+            player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+        ) player.seekTo(player.currentPosition.coerceAtLeast(0L))
     }
     private var patches = emptyList<VideoGlassRegion>()
     private var opticalRegionsVisible = false
@@ -286,9 +292,14 @@ private class VideoGlassRenderer(
                 pending.set(false)
                 hasFrame = false
                 val next = SurfaceTexture(texture).also { surface ->
-                    surface.setOnFrameAvailableListener {
-                        pending.set(true)
-                        redraw()
+                    surface.setOnFrameAvailableListener { arrived ->
+                        val current = synchronized(textureLock) {
+                            if (closed || frames !== arrived) false else {
+                                pending.set(true)
+                                true
+                            }
+                        }
+                        if (current) redraw()
                     }
                 }
                 val nextInput = Surface(next)

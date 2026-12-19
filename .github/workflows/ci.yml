@@ -797,7 +797,11 @@ jobs:
           fi
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
             round5-surface.png round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
-            round5-speed-open-100.png round5-speed-open-200.png round5-speed-close-100.png
+            round5-speed-open-0.png round5-speed-open-67.png round5-speed-open-150.png \
+            round5-speed-open-200.png round5-speed-open-270.png round5-speed-open-350.png \
+            round5-speed-close-0.png round5-speed-close-67.png round5-speed-close-150.png \
+            round5-speed-close-200.png round5-speed-close-270.png round5-speed-close-350.png \
+            round5-skip-forward-0.png round5-skip-forward-67.png round5-skip-forward-150.png
 
       - uses: actions/checkout@v6
         if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}

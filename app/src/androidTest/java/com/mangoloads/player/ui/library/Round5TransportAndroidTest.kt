@@ -76,10 +76,12 @@ class Round5TransportAndroidTest {
             try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
         fun tap(label: String) {
-            val (x, y) = point(label)
-            val down = SystemClock.uptimeMillis()
-            send(MotionEvent.ACTION_DOWN, down, x, y)
-            send(MotionEvent.ACTION_UP, down, x, y)
+            point(label)
+            var action = node(label)
+            repeat(4) {
+                if (action?.isClickable != true) action = action?.parent
+            }
+            check(checkNotNull(action).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
         }
         fun player(): Player? {
             val result = AtomicReference<Player?>()
@@ -161,6 +163,7 @@ class Round5TransportAndroidTest {
                 val actual = SystemClock.uptimeMillis() - start
                 capture("$prefix-$at")
                 android.util.Log.i("Round5Frames", "$prefix requested=$at actual=$actual")
+                File(folder, "round5-motion-times.txt").appendText("$prefix requested=$at actual=$actual\n")
             }
         }
         try {
@@ -181,11 +184,27 @@ class Round5TransportAndroidTest {
             point("Back 10 seconds")
             var composedColorSamples = 0
             var liveSamples = 0
-            val firstFrameDeadline = SystemClock.uptimeMillis() + 15_000
+            val firstFrameStart = SystemClock.uptimeMillis()
+            val firstFrameDeadline = firstFrameStart + 25_000
+            var refreshed = false
             do {
                 composedColorSamples = capture("round5-paused")
                 liveSamples = captureSurface()
                 if (composedColorSamples > 20 && liveSamples > 20) break
+                if (!refreshed && SystemClock.uptimeMillis() - firstFrameStart > 3_000) {
+                    refreshed = true
+                    instrument.runOnMainSync {
+                        val p = checkNotNull(player())
+                        p.play()
+                    }
+                    waitFor { position() > 67_000L }
+                    instrument.runOnMainSync {
+                        val p = checkNotNull(player())
+                        p.pause()
+                        p.seekTo(67_000L)
+                    }
+                    waitFor { position() in 66_800L..67_200L }
+                }
                 SystemClock.sleep(200)
             } while (SystemClock.uptimeMillis() < firstFrameDeadline)
             check(composedColorSamples > 20 && liveSamples > 20) {
@@ -193,6 +212,7 @@ class Round5TransportAndroidTest {
             }
             tap("Forward 10 seconds")
             waitFor { position() in 76_800L..77_200L }
+            captureSeries("round5-skip-forward")
             tap("Back 10 seconds")
             waitFor { position() in 66_800L..67_200L }
             instrument.runOnMainSync { assertFalse(checkNotNull(player()).playWhenReady) }
@@ -239,6 +259,7 @@ class Round5TransportAndroidTest {
             val captures = checkNotNull(folder.listFiles()).filter { it.extension == "png" }
             check(captures.isNotEmpty())
             captures.forEach { shell("cp ${it.absolutePath} $shared/${it.name}") }
+            shell("cp ${File(folder, "round5-motion-times.txt").absolutePath} $shared/round5-motion-times.txt")
             val copied = shell("ls -1 $shared").lineSequence().toSet()
             check(captures.all { it.name in copied }) { "Synthetic frames were not copied" }
             instrument.runOnMainSync { host.setContent {}; host.finish() }

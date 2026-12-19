@@ -900,7 +900,14 @@ class LocalPlaybackAndroidTest {
                     for (i in 0 until n.childCount) n.getChild(i)?.let { if (containsRate(it)) return true }
                     return false
                 }
-                if (node.isVisibleToUser && node.isSelected && containsRate(node)) return true
+                fun hasCheck(n: AccessibilityNodeInfo): Boolean {
+                    if (n.text?.toString()?.contains("✓") == true) return true
+                    for (i in 0 until n.childCount) if (n.getChild(i)?.let(::hasCheck) == true) return true
+                    return false
+                }
+                val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                if (node.isVisibleToUser && node.isClickable && bounds.height() <= 120 &&
+                    (node.isSelected || hasCheck(node)) && containsRate(node)) return true
                 for (i in 0 until node.childCount) {
                     val child = try { node.getChild(i) } catch (_: IndexOutOfBoundsException) { null }
                     if (child != null && find(child)) return true
@@ -1709,8 +1716,13 @@ class LocalPlaybackAndroidTest {
             instrumentation.runOnMainSync { originalBrightness.set(activity.window.attributes.screenBrightness) }
             captureSyntheticScreenshot("side-slider-landscape-volume")
 
+            // Reopen after the screenshot, which may outlast the readout timeout.
+            val freshSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
+            assertTrue(freshSurface.performAction(freshSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
+            val freshVolume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
+            val freshLeft = android.graphics.Rect().also(freshVolume::getBoundsInScreen)
             val started = SystemClock.uptimeMillis()
-            val x = left.exactCenterX()
+            val x = freshLeft.exactCenterX()
             val middle = left.exactCenterY()
             val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
             assertTrue("Room remains for bounded overdrag", beyondBottom > left.bottom.toFloat())

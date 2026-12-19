@@ -1,5 +1,7 @@
 # brrPlayer Round 5 status
 
+Integrated c24b69f7 passed the optimized build, host contracts and offline playback. Device runs exposed paused-surface recovery, menu-cycle synchronization and legacy accessibility assertions. This checkpoint addresses those failures and expands motion-frame review. Release remains gated on fresh full verification and paired measurements.
+
 Focused transport verification passed on 76c31912, including synthetic composed frames and menu transitions. Offline playback and the focused landscape gesture check passed. The optimized gate found an obsolete physical-side source assertion, and the benchmark timed out while reopening menus. The next checkpoint corrects these and adds reducer-backed visibility and pointer capture. Integrated validation and release remain pending.
 
 Latest verification found reversed side gestures, obsolete title-based test selectors and insufficient caption clearance in short landscape viewports. Corrections are in this checkpoint. Full verification and release remain pending.

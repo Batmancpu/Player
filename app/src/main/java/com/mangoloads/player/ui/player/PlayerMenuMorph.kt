@@ -10,6 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
@@ -47,6 +51,7 @@ internal fun playerMenuShell(source: Rect, target: Rect, progress: Float): Rect 
 }
 
 /** A single shell owns the optical patch. Text keeps its measured size throughout. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun PlayerMenuMorphSurface(
     anchor: PlayerMenuAnchor,
@@ -102,6 +107,8 @@ internal fun PlayerMenuMorphSurface(
         }
         Column(
             Modifier.align(Alignment.BottomEnd)
+                .semantics { testTagsAsResourceId = true }
+                .testTag("player-playback-menu")
                 .padding(start = margin, top = margin, end = margin, bottom = margin + bottomClearance)
                 .width(width).heightIn(max = heightLimit)
                 .onSizeChanged { contentSize = it }
