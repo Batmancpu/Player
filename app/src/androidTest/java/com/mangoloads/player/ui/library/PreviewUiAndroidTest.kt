@@ -3760,9 +3760,15 @@ class PreviewUiAndroidTest {
             milestone("repeated reversal")
 
             // A short, fast upward-content fling must stop short of the real top.
-            swipe(tag, true, 650)
+            swipe(tag, true, 650, homeGutter = index == 0)
+            assertTrue("Forward movement precedes the short return", awaitCondition(3_000) {
+                position(tag)?.let { it != secondPartial } == true
+            })
             val flingStart = stablePosition(tag)
-            swipe(tag, false, 110, partial = true)
+            swipe(tag, false, 110, partial = true, homeGutter = index == 0)
+            assertTrue("The short return moves the actual list", awaitCondition(3_000) {
+                position(tag)?.let { it != flingStart } == true
+            })
             val flingEnd = stablePosition(tag)
             assertTrue("Short return fling must move content and stop before top; start=$flingStart end=$flingEnd",
                 flingEnd != flingStart && flingEnd != atTop)

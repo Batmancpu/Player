@@ -1717,13 +1717,17 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("side-slider-landscape-volume")
 
             // Reopen after the screenshot, which may outlast the readout timeout.
+            audio.setStreamVolume(stream, min, 0)
+            awaitChange("Volume returns to the lower bound before the direct drag") { audio.getStreamVolume(stream) == min }
             val reopenedSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
             assertTrue(reopenedSurface.performAction(reopenedSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
             val freshVolume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
-            val freshLeft = android.graphics.Rect().also(freshVolume::getBoundsInScreen)
+            SystemClock.sleep(250)
+            val settledVolume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
+            val freshLeft = android.graphics.Rect().also(settledVolume::getBoundsInScreen)
             val started = SystemClock.uptimeMillis()
             val x = freshLeft.exactCenterX()
-            val middle = left.exactCenterY()
+            val middle = freshLeft.exactCenterY()
             val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
             assertTrue("Room remains for bounded overdrag", beyondBottom > left.bottom.toFloat())
             val beforeTouch = audio.getStreamVolume(stream)

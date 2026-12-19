@@ -1465,9 +1465,16 @@ class ResumeFrameDocumentsUiAndroidTest {
                 if (stableReads < 3) SystemClock.sleep(100)
             }
             assertEquals("The modal choices settle before the first touch", 3, stableReads)
-            tap(checkbox(firstName, checked = false))
+            fun select(label: String) {
+                val labelNode = checkbox(label, checked = false)
+                val action = checkNotNull(generateSequence(labelNode) { it.parent }.take(4)
+                    .firstOrNull { it.isCheckable && it.isEnabled && it.isClickable })
+                assertTrue("The episode choice accepts its accessibility action",
+                    action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            select(firstName)
             checkbox(firstName, checked = true)
-            tap(checkbox(chosenName, checked = false))
+            select(chosenName)
             checkbox(chosenName, checked = true)
             checkbox(unknownName, checked = false)
             val submit = waitNode("enabled confirmation button") { node ->

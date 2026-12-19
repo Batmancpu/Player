@@ -227,9 +227,11 @@ class Round5PerformanceAndroidTest {
             phase("20-menu-cycles") {
                 repeat(20) {
                     tap("Playback speed")
-                    waitFor { node("player-playback-menu") != null }
+                    fun menuVisible(): Boolean = if (side == "candidate") node("player-playback-menu") != null
+                        else node("Speed") != null
+                    waitFor { menuVisible() }
                     check(instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-                    waitFor { node("player-playback-menu") == null && node("Playback speed") != null }
+                    waitFor { !menuVisible() && node("Playback speed") != null }
                 }
             }
             main { p.play() }

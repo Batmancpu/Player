@@ -1,5 +1,7 @@
 # brrPlayer Round 5 status
 
+The paired benchmark on 71382549 completed candidate trial 0, then timed out because the baseline uses a different menu landmark. The harness now recognizes both implementations. Full verification and a complete paired run remain required.
+
 71382549 passed optimized host checks and offline playback. Device runs found an unnecessary orientation request that disrupted paused-frame capture, plus stale accessibility nodes and slider injection timing. This checkpoint corrects the test handoffs. The paired benchmark remains in progress.
 
 fa60b14e passed optimized host verification. Android test compilation failed on a duplicate local fixture variable, preventing device execution. The next checkpoint removes that compilation error. No release has been published.
@@ -75,3 +77,6 @@ Full 1457 exposed legacy tests that still expect a persistent title and unbounde
 ## First-frame capture race
 
 Focused 1476 captured before the first colored frame reached the composed surface. Retain the direct-surface comparison on failure and wait for both the composed and GL captures to contain the owned fixture color. The earlier test edit accidentally dropped the direct comparison; restore it. Re-run verification.
+
+
+Verification follow-up: optimized build and focused landscape motion capture passed at a422b9b. Full suite exposed intermittent dock reversal, modal choice and slider input tests. Synchronize actual list movement, use the checkbox accessibility action, and settle slider bounds before direct touch. Correct baseline menu detection for paired trials.
