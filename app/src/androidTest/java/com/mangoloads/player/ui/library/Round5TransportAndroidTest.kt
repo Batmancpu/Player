@@ -101,10 +101,46 @@ class Round5TransportAndroidTest {
             instrument.runOnMainSync { p.set(player()?.currentPosition ?: 0L) }
             return p.get()
         }
-        fun capture(name: String) {
+        fun colorCount(bitmap: android.graphics.Bitmap): Int {
+            var count = 0
+            for (y in 0 until bitmap.height step 8) for (x in 0 until bitmap.width step 8) {
+                val pixel = bitmap.getPixel(x, y)
+                if (android.graphics.Color.green(pixel) > android.graphics.Color.red(pixel) + 10 &&
+                    android.graphics.Color.blue(pixel) > android.graphics.Color.red(pixel) + 10) count++
+            }
+            return count
+        }
+        fun captureSurface() {
+            val surface = AtomicReference<com.mangoloads.player.ui.player.LiveVideoGlassView?>()
+            instrument.runOnMainSync {
+                fun visit(v: View) {
+                    if (v is com.mangoloads.player.ui.player.LiveVideoGlassView) surface.set(v)
+                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
+                }
+                visit(host.window.decorView)
+            }
+            val view = checkNotNull(surface.get())
+            check(view.width > 0 && view.height > 0)
+            val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val result = java.util.concurrent.atomic.AtomicInteger(-1)
+            android.view.PixelCopy.request(view, bitmap, { result.set(it); latch.countDown() },
+                android.os.Handler(android.os.Looper.getMainLooper()))
+            check(latch.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            try {
+                check(result.get() == android.view.PixelCopy.SUCCESS) { "Surface copy failed: ${result.get()}" }
+                File(folder, "round5-surface.png").outputStream().use {
+                    check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                android.util.Log.i("Round5Frames", "surfaceColorSamples=${colorCount(bitmap)}")
+            } finally { bitmap.recycle() }
+        }
+        fun capture(name: String): Int {
             val bitmap = checkNotNull(automation.takeScreenshot())
             try { File(folder, "$name.png").outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) } }
             finally { bitmap.recycle() }
+            val checkBitmap = android.graphics.BitmapFactory.decodeFile(File(folder, "$name.png").absolutePath)
+            return try { colorCount(checkNotNull(checkBitmap)) } finally { checkBitmap?.recycle() }
         }
         fun captureSeries(prefix: String) {
             val start = SystemClock.uptimeMillis()
@@ -132,7 +168,10 @@ class Round5TransportAndroidTest {
             waitFor { position() in 66_800L..67_200L }
             waitFor { liveFrame() }
             point("Back 10 seconds")
-            capture("round5-paused")
+            val composedColorSamples = capture("round5-paused")
+            captureSurface()
+            android.util.Log.i("Round5Frames", "composedColorSamples=$composedColorSamples")
+            check(composedColorSamples > 20) { "Composed screenshot contains no synthetic video color patch" }
             tap("Forward 10 seconds")
             waitFor { position() in 76_800L..77_200L }
             tap("Back 10 seconds")
@@ -162,6 +201,8 @@ class Round5TransportAndroidTest {
             SystemClock.sleep(350)
             capture("round5-more")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+
+        } finally {
             // Connected instrumentation may uninstall the target after the test.
             // Preserve only the owned synthetic screenshots in shared storage.
             fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
@@ -170,11 +211,10 @@ class Round5TransportAndroidTest {
             val shared = "/sdcard/Download/round5-visual"
             shell("mkdir -p $shared")
             val captures = checkNotNull(folder.listFiles()).filter { it.extension == "png" }
-            check(captures.size >= 20)
+            check(captures.isNotEmpty())
             captures.forEach { shell("cp ${it.absolutePath} $shared/${it.name}") }
             val copied = shell("ls -1 $shared").lineSequence().toSet()
             check(captures.all { it.name in copied }) { "Synthetic frames were not copied" }
-        } finally {
             instrument.runOnMainSync { host.setContent {}; host.finish() }
             SyntheticSafProvider.playbackFile = null
             video.delete()

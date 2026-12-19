@@ -45,3 +45,7 @@ The long paired benchmark shared the focused-device concurrency group. Give it a
 ## Capture and benchmark recovery
 
 Focused 1451 passed its Android test and copied the synthetic frames, but the collector hit a transient ADB offline state. Retry the bounded pull. Benchmark 1440 completed the ten-minute playback phase, then timed out seeking the hidden Back control. Reveal chrome before the enter/exit phase. Re-run paired measurements on this revision. No release is verified.
+
+## Rendered frame inspection
+
+The successful focused test's composed screenshots show black video behind the controls and captions. These cannot validate glass. Add a landscape profile, PixelCopy surface evidence and a synthetic color check on the composed capture. Preserve diagnostics even on failure. The next run must establish the cause and verify the actual video and optics before release.
