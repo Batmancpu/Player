@@ -1730,6 +1730,10 @@ class LocalPlaybackAndroidTest {
             val middle = freshLeft.exactCenterY()
             val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
             assertTrue("Room remains for bounded overdrag", beyondBottom > left.bottom.toFloat())
+            // Accessibility tree traversal may take longer than the readout timeout on
+            // a loaded emulator. Renew it immediately before sending the real touch.
+            val touchSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
+            assertTrue(touchSurface.performAction(touchSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
             val beforeTouch = audio.getStreamVolume(stream)
             inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
             awaitChange("The direct slider owns the initial down") {

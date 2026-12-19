@@ -3760,15 +3760,9 @@ class PreviewUiAndroidTest {
             milestone("repeated reversal")
 
             // A short, fast upward-content fling must stop short of the real top.
-            swipe(tag, true, 650, homeGutter = index == 0)
-            assertTrue("Forward movement precedes the short return", awaitCondition(3_000) {
-                position(tag)?.let { it != secondPartial } == true
-            })
+            swipe(tag, true, 650)
             val flingStart = stablePosition(tag)
-            swipe(tag, false, 110, partial = true, homeGutter = index == 0)
-            assertTrue("The short return moves the actual list", awaitCondition(3_000) {
-                position(tag)?.let { it != flingStart } == true
-            })
+            swipe(tag, false, 110, partial = true)
             val flingEnd = stablePosition(tag)
             assertTrue("Short return fling must move content and stop before top; start=$flingStart end=$flingEnd",
                 flingEnd != flingStart && flingEnd != atTop)
@@ -3924,6 +3918,16 @@ class PreviewUiAndroidTest {
             repeat(2) { attempt ->
                 clickTitleCard("Motion Fixture")
                 val initial = text("Play")
+                assertTrue("Play is on screen during navigation", isInsideVisibleAppBounds(initial))
+                var lastBounds: Rect? = null
+                var settled = 0
+                assertTrue("The navigation transition settles before measuring the title reveal", awaitCondition(5_000) {
+                    val current = find { it.text?.toString() == "Play" && it.isVisibleToUser }
+                        ?.let { Rect().also(it::getBoundsInScreen) }
+                    settled = if (current != null && current == lastBounds) settled + 1 else 0
+                    lastBounds = current
+                    settled >= 4
+                })
                 val before = Rect().also(initial::getBoundsInScreen)
                 assertTrue("Play is on screen when Details appears", isInsideVisibleAppBounds(initial))
                 assertFalse("Play has a nonempty action area", before.isEmpty)

@@ -365,7 +365,19 @@ class GeneratedCaptionMenuAndroidTest {
                 if (choices.size < 2) SystemClock.sleep(60L)
             }
             assertEquals("Both identical labels are real, actionable choices", 2, choices.size)
-            activate(choices[nativeOptionIndex])
+            // Identical labels must retain their native order. Re-querying by label alone
+            // would always activate the first row.
+            val matching = buildList {
+                fun collect(node: AccessibilityNodeInfo?) {
+                    node ?: return
+                    if (node.isVisibleToUser && node.isClickable && text(node)?.startsWith(label) == true) add(node)
+                    for (index in 0 until node.childCount) collect(node.getChild(index))
+                }
+                collect(automation.rootInActiveWindow)
+            }
+            assertEquals(2, matching.size)
+            assertTrue("The exact native-order caption row accepts the action",
+                matching[nativeOptionIndex].performAction(AccessibilityNodeInfo.ACTION_CLICK))
             observe("Option B applies its exact native ID") { selectedId(it)?.endsWith(b) == true }
             runBlocking { store.settleExplicitEditionPreferences() }
             val saved = PlayerUiSettingsStore(app).editionTrackPreference(edition, StoredTrackType.SUBTITLES)

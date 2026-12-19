@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'a422b9bfd9c1f815459b81c76dee75335e097b7d' &&
-      github.event.head_commit.message == 'fix(test): stabilize input journeys and baseline comparison' }}
+      github.event.before == 'acb5fca849547bfcb550aa49e82c3f79449764c7' &&
+      github.event.head_commit.message == 'fix(test): preserve caption row identity and synchronize input' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -34,7 +34,4 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
             fi
           done
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

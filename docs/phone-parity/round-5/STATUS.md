@@ -80,3 +80,5 @@ Focused 1476 captured before the first colored frame reached the composed surfac
 
 
 Verification follow-up: optimized build and focused landscape motion capture passed at a422b9b. Full suite exposed intermittent dock reversal, modal choice and slider input tests. Synchronize actual list movement, use the checkbox accessibility action, and settle slider bounds before direct touch. Correct baseline menu detection for paired trials.
+
+Full-suite follow-up: preserve duplicate caption row identity, wait for navigation to settle before measuring Play, and renew side-control visibility immediately before touch. Source  acb5fca paired benchmark remains active against unchanged product code.
