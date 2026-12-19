@@ -2336,7 +2336,7 @@ class LocalPlaybackAndroidTest {
             val sharpRed = checkNotNull(unpatchedRed())
             assertTrue("The comparison must sample actual decoded red: $sharpRed",
                 android.graphics.Color.red(sharpRed) > android.graphics.Color.blue(sharpRed) + 70)
-            assertEquals("Full quality keeps nine optical taps", 9, optics.patchBlurTaps ?: -1)
+            assertEquals("Full quality submits five optical taps", 5, optics.patchBlurTaps ?: -1)
             val steadyPosition = longArrayOf(-1L)
             instrumentation.runOnMainSync { steadyPosition[0] = checkNotNull(engineRef).player.currentPosition }
             val qualityLevels = listOf(

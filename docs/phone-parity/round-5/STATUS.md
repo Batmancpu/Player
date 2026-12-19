@@ -100,3 +100,5 @@ System trace confirmed the slider was laid out at the correct coordinates while 
 P6 comparison on 33d4ae8 completed all six trials. Remaining emulator regressions include drag p95 +112%, menu p95 +48%, clean-window p50 +143% with 12–16 reports, and 10-minute video drops 50 vs 0. Specialize clean video shader, reduce optical sample count and move diagnostic callbacks to a worker. Repeat paired trials and inspect optical frames. Full run passed slider and all but one subtitle-off input assertion; use the accessible row action and retain native track assertions.
 
 Host source-contract test still expected the previous nine-tap coefficients. Update it to verify normalized five-tap weights and the separate clean-video program. Product remains unchanged from 440ec58; its Android checks and paired benchmark are running.
+
+Focused motion passed with the specialized shader. Full suite passed slider and subtitle interaction, with one stale nine-tap assertion. Update it to the measured five-tap budget while retaining real pixel, playback and quality-tier checks.

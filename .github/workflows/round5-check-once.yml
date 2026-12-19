@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '440ec5815bdbd98a92b9988aea02fe4213bbc937' &&
-      github.event.head_commit.message == 'test(glass): verify specialized video and optical sampling' }}
+      github.event.before == 'ce566aaff852005d9c4a88a5af11ab1bf72563e0' &&
+      github.event.head_commit.message == 'test(glass): verify submitted five-tap quality budget' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -35,3 +35,4 @@ jobs:
             fi
           done
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
