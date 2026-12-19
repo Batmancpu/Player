@@ -9,7 +9,7 @@ class Batch6PlaybackContractTest(unittest.TestCase):
         player = (ROOT / "ui/player/LocalPlayerScreen.kt").read_text()
         self.assertNotIn("artworkExpired", player)
         self.assertIn("keepOpeningArtwork(firstFrame && entryComplete", player)
-        self.assertIn("onRenderedFirstFrame() { firstFrame = true }", player)
+        self.assertIn("onRenderedFirstFrame() { firstFrame = true; presentationMetrics.firstFrame() }", player)
 
     def test_back_and_episode_switch_checkpoint_before_disposal(self):
         player = (ROOT / "ui/player/LocalPlayerScreen.kt").read_text()

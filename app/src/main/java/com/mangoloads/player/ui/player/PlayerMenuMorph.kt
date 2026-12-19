@@ -1,7 +1,10 @@
 package com.mangoloads.player.ui.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -48,12 +51,18 @@ internal fun PlayerMenuMorphSurface(
     anchor: PlayerMenuAnchor,
     progress: Float,
     patches: VideoGlassPatches?,
+    pageKey: Any,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
     DisposableEffect(anchor) { onDispose { anchor.captionExclusion = null } }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
+    val pageScrolls = remember(anchor) { mutableMapOf<Any, ScrollState>() }
+    val scroll = remember(pageKey, anchor) { pageScrolls.getOrPut(pageKey) { ScrollState(0) } }
+    val shellHeight by animateFloatAsState(
+        contentSize.height.toFloat(), tween(if (progress >= 1f) 180 else 0), label = "menu height",
+    )
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned {
         origin = it.boundsInWindow().topLeft
     }) {
@@ -62,7 +71,7 @@ internal fun PlayerMenuMorphSurface(
         val heightLimit = (maxHeight - margin * 2).coerceAtLeast(48.dp)
         val w = with(density) { width.roundToPx() }
         val m = with(density) { margin.roundToPx() }
-        val h = contentSize.height
+        val h = shellHeight.roundToInt()
         if (h > 0) {
             val right = constraints.maxWidth - m.toFloat()
             val bottom = constraints.maxHeight - m.toFloat()
@@ -84,7 +93,7 @@ internal fun PlayerMenuMorphSurface(
             Modifier.align(Alignment.BottomEnd).padding(margin).width(width).heightIn(max = heightLimit)
                 .onSizeChanged { contentSize = it }
                 .graphicsLayer { alpha = ((progress - .52f) / .40f).coerceIn(0f, 1f) }
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(vertical = 4.dp),
             content = content,
         )

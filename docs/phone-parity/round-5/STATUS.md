@@ -19,3 +19,7 @@ Next: inspect exact-source CI, focused Android frames, full Android and private 
 ## Compilation correction
 
 Source c95bcfff: [ordinary 1423](https://github.com/Batmancpu/Player/actions/runs/50466258063), [focused 1425](https://github.com/Batmancpu/Player/actions/runs/50466268133) and [full device 1426](https://github.com/Batmancpu/Player/actions/runs/50466269975) failed during Kotlin compilation because the local trailer adapter lacked the new chrome arguments. Private optimized 1424 was requested on the same source. No device evidence was produced. The correction supplies compatible defaults for the trailer adapter, adds caption menu clearance, and records bounded per-phase presentation metrics. Recheck all gates on the correction.
+
+## Presentation and test correction
+
+Source 6c202ed3: ordinary 1427 and optimized 1428 stopped at the stale first-frame source contract after adding metrics. The correction updates that contract and adds Info, accessible selected speed markers, per-page menu scrolling, bounded seek feedback and revised device assertions for the new chrome. Focused 1429 and full 1430 results still require inspection. Host suite passed 161 tests locally. New exact-head gates are required.

@@ -4328,3 +4328,7 @@ GO received. Baseline cbc1e2b host suite passed 161 tests after initializing Nex
 ### 2026-12-19 · Round 5 compilation correction
 
 CI 1423, 1425 and 1426 failed at compileDebugKotlin because LocalTrailerDialog lacked the new shared chrome parameters. Supply defaults for the optional menu, volume and interaction inputs. Add measured caption menu exclusion, phase diagnostics, shared input ownership and separate menu frosting. Full Android, optimized and visual checks remain pending. See Round 5 STATUS.
+
+### 2026-12-19 · Round 5 navigation and evidence correction
+
+CI 1427/1428 reported a stale first-frame source assertion after the diagnostic callback changed. Update the contract and device tests for the new accessible chrome. Add local Info, selected speed semantics, per-page menu scroll retention and bounded seek feedback. The host suite passes 161 tests. Inspect focused and full-device results, then verify this exact source.

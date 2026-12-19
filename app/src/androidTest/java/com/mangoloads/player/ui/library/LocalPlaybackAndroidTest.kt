@@ -861,6 +861,7 @@ class LocalPlaybackAndroidTest {
         val activity = instrumentation.startActivitySync(
             Intent(context, PreviewTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         ) as PreviewTestActivity
+        val mountedSession = java.util.concurrent.atomic.AtomicInteger()
         val lateEdition = mutableStateOf<com.mangoloads.player.ui.player.WatchEditionIdentity?>(null)
         fun mount(
             id: Int, edition: com.mangoloads.player.ui.player.WatchEditionIdentity? = null, loadEditionLater: Boolean = false,
@@ -878,10 +879,32 @@ class LocalPlaybackAndroidTest {
                             ),
                             activity.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
                             isFullScreen = false, onToggleFullScreen = {},
+                            onControlsVisibilityChanged = { if (it) mountedSession.set(id) },
                         )
                     }
                 }
             }
+        }
+        fun awaitMounted(id: Int): Boolean {
+            val end = SystemClock.uptimeMillis() + 6_000
+            while (SystemClock.uptimeMillis() < end && mountedSession.get() != id) SystemClock.sleep(40)
+            return mountedSession.get() == id
+        }
+        fun selectedRate(rate: String): Boolean {
+            val end = SystemClock.uptimeMillis() + 6_000
+            fun find(node: AccessibilityNodeInfo): Boolean {
+                if (node.isVisibleToUser && node.isSelected && node.text?.toString()?.contains(rate) == true) return true
+                for (i in 0 until node.childCount) {
+                    val child = try { node.getChild(i) } catch (_: IndexOutOfBoundsException) { null }
+                    if (child != null && find(child)) return true
+                }
+                return false
+            }
+            while (SystemClock.uptimeMillis() < end) {
+                if (automation.rootInActiveWindow?.let(::find) == true) return true
+                SystemClock.sleep(40)
+            }
+            return false
         }
         fun activate(label: String) {
             val deadline = SystemClock.uptimeMillis() + 6_000
@@ -915,7 +938,7 @@ class LocalPlaybackAndroidTest {
 
         try {
             mount(1)
-            assertTrue(awaitText("Owned speed fixture 1", true))
+            assertTrue(awaitMounted(1))
             openSpeed()
             assertTrue(awaitText(currentDefault("1×"), true))
             activate("1.25×")
@@ -927,19 +950,19 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("e05-speed-default-saved")
 
             mount(2)
-            assertTrue(awaitText("Owned speed fixture 2", true))
+            assertTrue(awaitMounted(2))
             openSpeed()
-            assertTrue("A fresh video applies the explicit default", awaitText("✓  1.25×", true))
+            assertTrue("A fresh video applies the explicit default", selectedRate("1.25×"))
             activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_default))
             assertTrue(awaitText(currentDefault("1×"), true))
-            assertTrue("Reset is for new videos, not an unsolicited change to the current speed", awaitText("✓  1.25×", true))
+            assertTrue("Reset is for new videos, not an unsolicited change to the current speed", selectedRate("1.25×"))
             assertEquals(1f, store.defaultPlaybackSpeed(), 0f)
             captureSyntheticScreenshot("e05-speed-default-reset")
 
             mount(3)
-            assertTrue(awaitText("Owned speed fixture 3", true))
+            assertTrue(awaitMounted(3))
             openSpeed()
-            assertTrue(awaitText("✓  1×", true))
+            assertTrue(selectedRate("1×"))
             if (includeEdition) {
                 val edition = checkNotNull(com.mangoloads.player.ui.player.WatchEditionIdentity.fromVerifiedDocument(
                     "owned-speed", "same-opaque-document", 200, 100,
@@ -949,9 +972,9 @@ class LocalPlaybackAndroidTest {
                 ))
                 assertTrue(runBlocking { store.saveDefaultPlaybackSpeed(1.25f) })
                 mount(4, edition)
-                assertTrue(awaitText("Owned speed fixture 4", true))
+                assertTrue(awaitMounted(4))
                 openSpeed()
-                assertTrue(awaitText("✓  1.25×", true))
+                assertTrue(selectedRate("1.25×"))
                 activate("1×")
                 openSpeed()
                 activate(context.getString(com.mangoloads.player.R.string.player_speed_save_edition, "1×"))
@@ -962,40 +985,40 @@ class LocalPlaybackAndroidTest {
                 captureSyntheticScreenshot("e05-speed-this-file-saved")
 
                 mount(5, changed)
-                assertTrue(awaitText("Owned speed fixture 5", true))
+                assertTrue(awaitMounted(5))
                 openSpeed()
-                assertTrue("A changed file revision must inherit the app default", awaitText("✓  1.25×", true))
+                assertTrue("A changed file revision must inherit the app default", selectedRate("1.25×"))
                 mount(6, edition)
-                assertTrue(awaitText("Owned speed fixture 6", true))
+                assertTrue(awaitMounted(6))
                 openSpeed()
-                assertTrue("This exact file's explicit 1× survives reopening", awaitText("✓  1×", true))
+                assertTrue("This exact file's explicit 1× survives reopening", selectedRate("1×"))
                 activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_edition))
                 assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_edition_inherits), true))
                 assertNull(store.editionPlaybackSpeed(edition))
-                assertTrue("Reset must not change the current session", awaitText("✓  1×", true))
+                assertTrue("Reset must not change the current session", selectedRate("1×"))
                 captureSyntheticScreenshot("e05-speed-this-file-reset")
                 mount(7, edition)
-                assertTrue(awaitText("Owned speed fixture 7", true))
+                assertTrue(awaitMounted(7))
                 openSpeed()
-                assertTrue(awaitText("✓  1.25×", true))
+                assertTrue(selectedRate("1.25×"))
 
                 assertTrue(runBlocking { store.saveEditionPlaybackSpeed(edition, .75f) })
                 mount(8, loadEditionLater = true)
-                assertTrue(awaitText("Owned speed fixture 8", true))
+                assertTrue(awaitMounted(8))
                 openSpeed()
                 activate("1.5×")
                 instrumentation.runOnMainSync { lateEdition.value = edition }
                 openSpeed()
                 assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_edition_current, "0.75×"), true))
-                assertTrue("A late verified identity must not override a session choice", awaitText("✓  1.5×", true))
+                assertTrue("A late verified identity must not override a session choice", selectedRate("1.5×"))
 
                 instrumentation.runOnMainSync { lateEdition.value = null }
                 mount(9, loadEditionLater = true)
-                assertTrue(awaitText("Owned speed fixture 9", true))
+                assertTrue(awaitMounted(9))
                 openSpeed()
-                assertTrue(awaitText("✓  1.25×", true))
+                assertTrue(selectedRate("1.25×"))
                 instrumentation.runOnMainSync { lateEdition.value = edition }
-                assertTrue("An untouched session may receive its verified file speed without restart", awaitText("✓  0.75×", true))
+                assertTrue("An untouched session may receive its verified file speed without restart", selectedRate("0.75×"))
             }
             if (includeGroup) {
                 fun series(id: String, episode: Int): com.mangoloads.player.ui.player.PlaybackTitleScope = checkNotNull(
@@ -1012,7 +1035,7 @@ class LocalPlaybackAndroidTest {
                 val seriesLabel = context.getString(com.mangoloads.player.R.string.player_speed_scope_series)
                 assertTrue(runBlocking { store.saveDefaultPlaybackSpeed(1.25f) })
                 mount(10, title = episodeOne)
-                assertTrue(awaitText("Owned speed fixture 10", true))
+                assertTrue(awaitMounted(10))
                 openSpeed()
                 activate("1.5×")
                 openSpeed()
@@ -1024,25 +1047,25 @@ class LocalPlaybackAndroidTest {
 
                 assertTrue(runBlocking { store.saveEditionPlaybackSpeed(exactFile, 1f) })
                 mount(11, edition = exactFile, title = episodeTwo)
-                assertTrue(awaitText("Owned speed fixture 11", true))
+                assertTrue(awaitMounted(11))
                 openSpeed()
-                assertTrue("The exact file overrides the series rate", awaitText("✓  1×", true))
+                assertTrue("The exact file overrides the series rate", selectedRate("1×"))
                 activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_edition_title))
                 assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_edition_inherits_title), true))
 
                 mount(12, edition = exactFile, title = episodeTwo)
-                assertTrue(awaitText("Owned speed fixture 12", true))
+                assertTrue(awaitMounted(12))
                 openSpeed()
-                assertTrue("Another episode inherits the series rate before the app default", awaitText("✓  1.5×", true))
+                assertTrue("Another episode inherits the series rate before the app default", selectedRate("1.5×"))
                 activate(context.getString(com.mangoloads.player.R.string.player_speed_reset_title, seriesLabel))
                 assertTrue(awaitText(context.getString(com.mangoloads.player.R.string.player_speed_title_inherits, seriesLabel, "1.25×"), true))
-                assertTrue("Reset is prospective", awaitText("✓  1.5×", true))
+                assertTrue("Reset is prospective", selectedRate("1.5×"))
                 captureSyntheticScreenshot("e05-speed-series-reset")
 
                 mount(13, title = episodeOne)
-                assertTrue(awaitText("Owned speed fixture 13", true))
+                assertTrue(awaitMounted(13))
                 openSpeed()
-                assertTrue(awaitText("✓  1.25×", true))
+                assertTrue(selectedRate("1.25×"))
             }
         } finally {
             instrumentation.runOnMainSync { activity.setContent {}; activity.finish() }
@@ -1233,7 +1256,7 @@ class LocalPlaybackAndroidTest {
                     }
                 }
             }
-            assertTrue("Player header should appear with transport controls", awaitText("Synthetic feature", true))
+            assertTrue("Player header should appear with transport controls", awaitText("Back to library", true))
             assertTrue("Compose transport should expose play/pause", awaitText("Pause", true))
             assertTrue("Compose transport should expose a seek slider", awaitText("Playback position", true))
             assertTrue("Compose transport exposes the lock", awaitText("Lock playback", true))
@@ -1330,12 +1353,13 @@ class LocalPlaybackAndroidTest {
                 clipboard?.clearPrimaryClip()
             }
             assertTrue("Copy keeps playback options open", awaitText("Next episode", true))
-            clickPlayerOption("Close playback menu", description = true)
+            assertTrue("Back dismisses the root playback menu", automation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
             assertTrue("The menu must close before testing its idle timer", awaitText("Next episode", false))
             assertTrue("Playback must remain active before its idle timer starts", awaitText("Pause", true))
             assertTrue("Synthetic video should begin before the auto-hide check", playbackStarted.await(15, TimeUnit.SECONDS))
             captureSyntheticScreenshot("player-controls")
-            assertTrue("Header should auto-hide during active playback", awaitText("Synthetic feature", false, 8_000))
+            assertTrue("Header should auto-hide during active playback", awaitText("Back to library", false, 8_000))
             assertTrue("The live controller reports its hidden state", awaitControlsState(false))
             val videoSurface = awaitNode {
                 it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_video_surface)
@@ -1349,7 +1373,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("player-speed-menu-glass")
             SystemClock.sleep(3_000)
             assertTrue("Open speed menu remains visible while being used", awaitText("1.25×", true, 1_000))
-            assertTrue("Transport hides while the glass menu is open", awaitText("Playback position", false, 2_000))
+            assertTrue("Background transport is inaccessible while the menu is open", awaitText("Playback position", false, 2_000))
             captureSyntheticScreenshot("player-speed-menu-after-idle-glass")
             assertEquals("Open speed menu suspends the transport auto-hide timer", true, controlsVisible.get())
             clickPlayerOption("1.25×")

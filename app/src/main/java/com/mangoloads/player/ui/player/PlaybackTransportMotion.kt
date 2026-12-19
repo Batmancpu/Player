@@ -60,6 +60,7 @@ internal class RelativeSeekSequence(private val direction: Int) {
     }
 
     fun accepted(position: Long) { target = position }
+    fun positionOr(observed: Long): Long = target ?: observed
 }
 
 internal fun fixedSkipTarget(snapshot: PlaybackSnapshot, direction: Int): Long? {
@@ -175,6 +176,24 @@ internal fun PlaybackTransportCluster(
                 var sequence by remember(transport, direction) { mutableStateOf(RelativeSeekSequence(direction)) }
                 var lastRepeat by remember(transport, direction) { mutableLongStateOf(0L) }
                 var pulse by remember { mutableIntStateOf(0) }
+                var feedback by remember { mutableLongStateOf(0L) }
+                var lastAccepted by remember { mutableLongStateOf(0L) }
+                var scanning by remember { mutableStateOf(false) }
+                fun reportSeek(delta: Long, repeat: Boolean) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    feedback = if (repeat && scanning && now - lastAccepted < 650L) feedback + delta else delta
+                    scanning = repeat
+                    lastAccepted = now
+                    pulse++
+                    onInteraction()
+                }
+                LaunchedEffect(pulse) {
+                    if (pulse > 0) {
+                        delay(650)
+                        feedback = 0L
+                        scanning = false
+                    }
+                }
                 val angle = remember { Animatable(0f) }
                 LaunchedEffect(pulse, reduceMotion) {
                     if (pulse == 0) return@LaunchedEffect
@@ -197,28 +216,43 @@ internal fun PlaybackTransportCluster(
                     TransportCell(
                         label = skipLabel, enabled = enabled, reduceMotion = reduceMotion,
                         onActivate = {
-                            val target = transport.snapshot()?.let { fixedSkipTarget(it, direction) }
-                            if (target != null && transport.seekTo(target)) { pulse++; onInteraction() }
+                            val fresh = transport.snapshot()
+                            val target = fresh?.let { fixedSkipTarget(it, direction) }
+                            if (fresh != null && target != null && transport.seekTo(target)) {
+                                reportSeek(target - fresh.positionMs, false)
+                            }
                         },
                         onRepeat = { held ->
                             val now = android.os.SystemClock.uptimeMillis()
                             if (now - lastRepeat > 600L) sequence = RelativeSeekSequence(direction)
                             lastRepeat = now
-                            val target = transport.snapshot()?.let { sequence.next(it, held) }
-                            if (target != null && transport.seekTo(target)) {
-                                sequence.accepted(target); pulse++; onInteraction(); true
+                            val fresh = transport.snapshot()
+                            val target = fresh?.let { sequence.next(it, held) }
+                            if (fresh != null && target != null) {
+                                val previous = sequence.positionOr(fresh.positionMs)
+                                if (transport.seekTo(target)) {
+                                    sequence.accepted(target)
+                                    reportSeek(target - previous, true)
+                                    true
+                                } else false
                             } else false
                         },
                     ) { pressed ->
                         LensFace(46, patches, reduceMotion, pressed, enabled) {
                             Box(contentAlignment = Alignment.Center) {
                                 SkipSymbol(direction, angle.value)
-                                androidx.compose.material3.Text("10", color = Color.White,
+                                val seconds = if (feedback == 0L) 10 else ((kotlin.math.abs(feedback) + 500) / 1000).coerceAtLeast(1)
+                                androidx.compose.material3.Text(seconds.toString(), color = Color.White,
                                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
                         }
                     }
+                    if (scanning && feedback != 0L) androidx.compose.material3.Text(
+                        (if (feedback < 0) "−" else "+") + ((kotlin.math.abs(feedback) + 500) / 1000).coerceAtLeast(1) + " s",
+                        Modifier.align(Alignment.BottomCenter).offset(y = 14.dp),
+                        color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
             TransportCell(

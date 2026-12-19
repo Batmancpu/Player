@@ -1253,3 +1253,7 @@ Round 5 GO. Transport, phone chrome, shared lens geometry and anchored menu work
 ### 2026-12-19 · Round 5 compile correction
 
 CI 1423/1425/1426 failed because the shared trailer adapter lacked new chrome arguments. Added optional defaults, caption clearance and bounded presentation metrics. Recheck exact-head CI and visual evidence per Round 5 STATUS.
+
+### 2026-12-19 · Round 5 navigation correction
+
+CI 1427/1428 stopped at a stale first-frame contract. Updated that contract, device assertions, menu navigation and seek feedback. Host tests pass; exact-head Android and release checks remain pending. See Round 5 STATUS.

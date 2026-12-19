@@ -1059,7 +1059,7 @@ internal fun LocalPlayerScreen(
             PlayerMenuPage.FRAMING_DEFAULTS, PlayerMenuPage.DECODER_RECOVERY -> PlayerMenuPage.VIDEO
             PlayerMenuPage.SEEK_BACK, PlayerMenuPage.SEEK_FORWARD -> PlayerMenuPage.SEEK
             PlayerMenuPage.AUDIO, PlayerMenuPage.SUBTITLES, PlayerMenuPage.VIDEO, PlayerMenuPage.SEEK,
-            PlayerMenuPage.CHAPTERS -> PlayerMenuPage.MORE
+            PlayerMenuPage.CHAPTERS, PlayerMenuPage.INFO -> PlayerMenuPage.MORE
             else -> null
         }
         chromeInteractionEpoch++
@@ -1643,7 +1643,7 @@ internal fun LocalPlayerScreen(
                             interactionSource = remember { MutableInteractionSource() }) {
                             if (menu != null) { menu = null; chromeInteractionEpoch++ }
                         })
-                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches) {
+                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches, page) {
                             if (page != PlayerMenuPage.SPEED) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (page != PlayerMenuPage.MORE) {
                                     val backLabel = if (page == PlayerMenuPage.SEEK_BACK || page == PlayerMenuPage.SEEK_FORWARD)
@@ -1652,6 +1652,7 @@ internal fun LocalPlayerScreen(
                                 }
                                 Text(when (page) {
                                     PlayerMenuPage.MORE -> "Playback options"
+                                    PlayerMenuPage.INFO -> "Info"
                                     PlayerMenuPage.CHAPTERS -> stringResource(R.string.player_embedded_chapters)
                                     PlayerMenuPage.SPEED -> "Speed"
                                     PlayerMenuPage.SEEK -> seekGestureLabel
@@ -1670,7 +1671,20 @@ internal fun LocalPlayerScreen(
                                 if (page != PlayerMenuPage.MORE) IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
                             }
                             when (page) {
+                                PlayerMenuPage.INFO -> {
+                                    Text(target.displayTitle, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                    transportState.durationMs?.takeIf { it > 0 }?.let {
+                                        Text(formatPlaybackTime(it), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                            color = Color.White.copy(alpha = .82f), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    if (videoSize.width > 0 && videoSize.height > 0) Text(
+                                        "${videoSize.width} × ${videoSize.height}",
+                                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White,
+                                    )
+                                }
                                 PlayerMenuPage.MORE -> {
+                                    DropdownMenuItem(text = { Text("Info") }, onClick = { menu = PlayerMenuPage.INFO })
                                     if (hasAudioTracks && transportState.capabilities.trackSelection) DropdownMenuItem(text = { Text(audioTitle) }, onClick = { menu = PlayerMenuPage.AUDIO })
                                     DropdownMenuItem(text = { Text(subtitleTitle) }, onClick = { menu = PlayerMenuPage.SUBTITLES })
                                     DropdownMenuItem(text = { Text("Video") }, onClick = { menu = PlayerMenuPage.VIDEO })
@@ -1964,6 +1978,7 @@ internal fun LocalPlayerScreen(
                                         val selectedSpeed = transportState.speed == speed
                                         DropdownMenuItem(
                                             text = { Text(formatPlayerSpeed(speed), color = Color.White) },
+                                            modifier = Modifier.semantics { selected = selectedSpeed },
                                             leadingIcon = { Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                                                 if (selectedSpeed) Text("✓", color = Color.White)
                                             } },
@@ -2694,7 +2709,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
 }
 
 
-private enum class PlayerMenuPage { MORE, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED, SEEK, SEEK_BACK, SEEK_FORWARD, CHAPTERS }
+private enum class PlayerMenuPage { MORE, INFO, AUDIO, AUDIO_LANGUAGE, SUBTITLES, SUBTITLE_LANGUAGE, CAPTIONS, CAPTION_DEFAULTS, VIDEO, FRAMING_DEFAULTS, DECODER_RECOVERY, SPEED, SEEK, SEEK_BACK, SEEK_FORWARD, CHAPTERS }
 
 private fun PreferredTrackLanguage.displayName(): String =
     java.util.Locale.forLanguageTag(tag).getDisplayName(java.util.Locale.getDefault())

@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'c95bcfffcc84527df2025665e35adb3c84797d8f' &&
-      github.event.head_commit.message == 'fix(player): restore shared trailer compatibility and caption clearance' }}
+      github.event.before == '6c202ed35da752f56fdf8cced0b3c4fbe6057bf5' &&
+      github.event.head_commit.message == 'fix(player): refine menu navigation and transport evidence' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
