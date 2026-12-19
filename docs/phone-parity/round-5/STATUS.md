@@ -27,3 +27,7 @@ Source 6c202ed3: ordinary 1427 and optimized 1428 stopped at the stale first-fra
 ## Focused test recovery and performance evidence
 
 Source 487015e1 passed [ordinary 1431](https://github.com/Batmancpu/Player/actions/runs/50467344279). Focused 1429 on the preceding revision failed before capture because the test called runOnMainSync recursively. Correct the helper, tag the synthetic video as BT.709, and require the live surface. Add adjacent-frame capture and a paired benchmark with three alternating trials, 30 s and 10 min playback, toggles, seeks, drags, menus and enter/exit cycles. This benchmark requires a separate opt-in dispatch and is pending verification. No release is claimed.
+
+## Verification dispatch recovery
+
+Source 3852aac4 did not dispatch checks because the one-shot workflow retained the preceding SHA in its guard. Correct the guard to the actual parent and exact commit message. The product source remains unchanged. Monitor the new dispatch and verify its four requested runs.

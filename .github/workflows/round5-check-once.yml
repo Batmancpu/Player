@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '6c202ed35da752f56fdf8cced0b3c4fbe6057bf5' &&
-      github.event.head_commit.message == 'test(player): verify Round 5 motion and paired performance' }}
+      github.event.before == '3852aac4a81ea87ec31a00db2ecb5ebe7233de29' &&
+      github.event.head_commit.message == 'ci(player): correct Round 5 verification dispatch guard' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -1261,3 +1261,7 @@ CI 1427/1428 stopped at a stale first-frame contract. Updated that contract, dev
 ### 2026-12-19 · Round 5 visual test recovery
 
 CI 1431 passed. Focused 1429 exposed a nested main-thread test dispatch. Correct the helper, add tagged SDR fixture and paired performance evidence. Verify exact-head gates and inspect captured frames before release.
+
+### 2026-12-19 · Round 5 dispatch guard correction
+
+Corrected the one-shot expected parent after the previous dispatcher was skipped. Verify all four exact-head runs. Product verification remains pending.

@@ -4336,3 +4336,7 @@ CI 1427/1428 reported a stale first-frame source assertion after the diagnostic 
 ### 2026-12-19 · Round 5 visual test recovery
 
 Ordinary CI 1431 passed. Focused 1429 failed before capture due to a nested main-thread dispatch. Fix the test helper and tag the synthetic grid as BT.709. Add real compositor capture and a paired benchmark on the pinned baseline and candidate. Performance and full-device outcomes remain pending.
+
+### 2026-12-19 · Round 5 dispatch guard correction
+
+The one-shot dispatcher on 3852aac4 was skipped because its expected parent was stale. Correct the guard against the actual parent. Product source is unchanged. Verify that all four requested runs start.
