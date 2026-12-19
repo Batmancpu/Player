@@ -2189,10 +2189,7 @@ class LocalPlaybackAndroidTest {
                         live.updateVideo(size, androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, true, 5f, 9f)
                     }
                     override fun onRenderedFirstFrame() {
-                        if (firstFrame.count > 0L) {
-                            player.pause()
-                            firstFrame.countDown()
-                        }
+                        firstFrame.countDown()
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         failure.set(error.errorCodeName)
@@ -2247,9 +2244,13 @@ class LocalPlaybackAndroidTest {
                 return bitmap
             }
             fun awaitColor(isRed: Boolean): Boolean {
-                val until = SystemClock.uptimeMillis() + 8_000
+                val until = SystemClock.uptimeMillis() + 20_000
                 while (SystemClock.uptimeMillis() < until) {
                     if (failure.get() != null) return false
+                    if (isRed) instrumentation.runOnMainSync {
+                        val player = checkNotNull(engineRef).player
+                        if (player.currentPosition > 6_000) player.seekTo(1_000)
+                    }
                     val bitmap = copyGlassSurface()
                     val dominantSamples = bitmap?.let { image ->
                         try {

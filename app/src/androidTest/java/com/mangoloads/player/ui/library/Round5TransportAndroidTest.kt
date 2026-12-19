@@ -158,9 +158,27 @@ class Round5TransportAndroidTest {
                 check(target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
             }
         }
+        // Test-only optical markers synchronize the recording's frame timestamps
+        // with the action. Emulator screenrecord startup has variable latency.
+        val marker = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+        marker.setBounds(12, 40, 36, 64)
+        instrument.runOnMainSync { host.window.decorView.overlay.add(marker) }
         fun captureSeries(prefix: String, action: () -> Unit) {
-            // Begin sampling before dispatch. Accessibility actions can block while
-            // the main thread is busy, so the action runs independently of capture.
+            val color = when (prefix) {
+                "round5-skip-forward" -> android.graphics.Color.RED
+                "round5-speed-open" -> android.graphics.Color.MAGENTA
+                "round5-speed-close" -> android.graphics.Color.YELLOW
+                else -> error("Unknown motion marker")
+            }
+            val drawn = java.util.concurrent.CountDownLatch(1)
+            instrument.runOnMainSync {
+                marker.color = color
+                host.window.decorView.postOnAnimation {
+                    host.window.decorView.postOnAnimation { drawn.countDown() }
+                }
+            }
+            check(drawn.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            // Accessibility actions can block while the main thread is busy.
             val start = SystemClock.uptimeMillis()
             File(folder, "round5-motion-times.txt").appendText("$prefix bootMs=${SystemClock.elapsedRealtime()}\n")
             val task = java.util.concurrent.FutureTask<Unit> { action() }

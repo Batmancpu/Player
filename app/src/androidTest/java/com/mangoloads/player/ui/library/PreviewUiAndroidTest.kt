@@ -1810,7 +1810,7 @@ class PreviewUiAndroidTest {
         }
         visit(root)
         // Prefer the innermost list/sheet so test scrolling cannot move the background catalogue.
-        return scrollableNodes.minByOrNull { it.first }?.second
+        return scrollableNodes.maxByOrNull { it.first }?.second
             ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 

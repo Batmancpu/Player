@@ -2184,8 +2184,20 @@ class ResumeFrameDocumentsUiAndroidTest {
                         val targetBounds = Rect().also(heading::getBoundsInScreen)
                         val dockNowBounds = Rect().also(dockNow::getBoundsInScreen)
                         if (!targetBounds.isEmpty && targetBounds.bottom <= dockNowBounds.top - 8) {
-                            tap(heading)
-                            lastTap = SystemClock.uptimeMillis()
+                            val stableTarget = awaitStableTouchNode("local preview play row") {
+                                automation.rootInActiveWindow
+                                    ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
+                                    ?.let { find(it) { node ->
+                                        node.viewIdResourceName?.endsWith("cinema-local-preview-play") == true &&
+                                            node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK &&
+                                                it.label?.toString() == "Play local video" }
+                                    } }
+                            }
+                            val stableBounds = Rect().also(stableTarget::getBoundsInScreen)
+                            if (stableBounds.bottom <= dockNowBounds.top - 8) {
+                                tap(stableTarget)
+                                lastTap = SystemClock.uptimeMillis()
+                            }
                         }
                     }
                     SystemClock.sleep(120L)

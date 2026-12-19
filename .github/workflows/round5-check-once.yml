@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '658958cccd4c57ee13a2d05427c4c1ae5ff40936' &&
-      github.event.head_commit.message == 'test(round5): stabilize motion and benchmark actions' }}
+      github.event.before == '3c50e5e19d0f2997434d510a9249d6b9a148100b' &&
+      github.event.head_commit.message == 'test(round5): synchronize recorded motion and stabilize fixture navigation' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -26,4 +26,4 @@ jobs:
           query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
           test "$(gh api "$query" --jq .total_count)" = 0
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
