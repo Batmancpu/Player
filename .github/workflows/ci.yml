@@ -660,6 +660,16 @@ jobs:
                 -PplayerNativeAbis=arm64-v8a,x86_64 \
                 "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
                 :app:connectedDebugAndroidTest
+              python3 - "$target" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          cls, _, method = sys.argv[1].partition("#")
+          root = pathlib.Path("app/build/outputs/androidTest-results/connected")
+          cases = [c for p in root.rglob("TEST-*.xml") for c in ET.parse(p).iter("testcase")]
+          matching = [c for c in cases if c.get("classname") == cls and
+                      (not method or c.get("name") == method)]
+          assert matching, f"No results for {sys.argv[1]}"
+          assert all(not any(c.find(t) is not None for t in ("failure", "error", "skipped")) for c in matching)
+          PY
             fi
           elif [[ "${{ matrix.shard }}" == "3" ]]; then
             # A fresh emulator isolates the repeatable Home-only device loss.
@@ -793,6 +803,19 @@ jobs:
             sleep 3
           done
           [[ "$copied" == true ]]
+          # A transient ADB disconnect can prevent the EXIT trap from stopping
+          # screenrecord. Stop and pull again after the device reconnects.
+          if [[ ! -s "$RUNNER_TEMP/player-round5-motion.mp4" ]]; then
+            for attempt in 1 2 3 4 5 6; do
+              timeout 15 adb shell pkill -INT screenrecord || true
+              sleep 2
+              if timeout 30 adb pull /sdcard/Download/round5-motion.mp4 "$RUNNER_TEMP/player-round5-motion.mp4"; then
+                break
+              fi
+              sleep 3
+            done
+          fi
+          test -s "$RUNNER_TEMP/player-round5-motion.mp4"
           if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name round5-direct.png -print -quit)" ]]; then
             python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" round5-direct-surface.png round5-direct.png
           fi
