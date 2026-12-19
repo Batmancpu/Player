@@ -1058,22 +1058,27 @@ class GeneratedCaptionMenuAndroidTest {
     }
 
     private fun activate(candidate: AccessibilityNodeInfo) {
-        val root = automation.rootInActiveWindow ?: error("No active player")
-        val rootBounds = Rect().also(root::getBoundsInScreen)
-        val labelBounds = Rect().also(candidate::getBoundsInScreen)
-        var parent: AccessibilityNodeInfo? = candidate
-        while (parent != null) {
-            val node = parent
-            val bounds = Rect().also(node::getBoundsInScreen)
-            if (bounds == rootBounds || !bounds.contains(labelBounds)) break
-            if (node.isEnabled && node.isVisibleToUser &&
-                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            ) return
-            parent = node.parent
+        val label = text(candidate) ?: error("Missing control label")
+        val deadline = SystemClock.uptimeMillis() + 5_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+            val rootBounds = Rect().also { root?.getBoundsInScreen(it) }
+            var parent = findVisible { text(it) == label }
+            while (parent != null) {
+                val node = parent
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (bounds == rootBounds) break
+                if (node.isEnabled && node.isVisibleToUser &&
+                    node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                ) return
+                parent = node.parent
+            }
+            PlayerTestMenuScroll.step()
+            SystemClock.sleep(60)
         }
         capture("e04-generated-menu-click-failed.png")
-        error("The expected player control was not actionable")
+        error("The expected player control was not actionable: $label")
     }
 
     private fun capture(name: String) {

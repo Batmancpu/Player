@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'fa60b14e610f6bcb90a28600419d370f333caf02' &&
-      github.event.head_commit.message == 'fix(test): remove duplicate slider fixture binding' }}
+      github.event.before == '71382549a2f251c1cd3572a92568fbf0071d2479' &&
+      github.event.head_commit.message == 'fix(test): stabilize orientation and input handoffs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,4 +37,3 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

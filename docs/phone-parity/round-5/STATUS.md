@@ -1,5 +1,7 @@
 # brrPlayer Round 5 status
 
+71382549 passed optimized host checks and offline playback. Device runs found an unnecessary orientation request that disrupted paused-frame capture, plus stale accessibility nodes and slider injection timing. This checkpoint corrects the test handoffs. The paired benchmark remains in progress.
+
 fa60b14e passed optimized host verification. Android test compilation failed on a duplicate local fixture variable, preventing device execution. The next checkpoint removes that compilation error. No release has been published.
 
 Integrated c24b69f7 passed the optimized build, host contracts and offline playback. Device runs exposed paused-surface recovery, menu-cycle synchronization and legacy accessibility assertions. This checkpoint addresses those failures and expands motion-frame review. Release remains gated on fresh full verification and paired measurements.

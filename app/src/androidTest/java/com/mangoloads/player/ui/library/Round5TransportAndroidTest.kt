@@ -33,12 +33,6 @@ class Round5TransportAndroidTest {
         SyntheticSafProvider.playbackFile = video
         val host = instrument.startActivitySync(Intent(context, PreviewTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
-        instrument.runOnMainSync { host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-        waitForOrientation@ run {
-            val end = SystemClock.uptimeMillis() + 10_000
-            while (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE && SystemClock.uptimeMillis() < end) SystemClock.sleep(40)
-            check(host.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) { "Synthetic transport requires landscape" }
-        }
         val automation = instrument.uiAutomation
         val folder = File(checkNotNull(context.getExternalFilesDir(null)), "round5-visual").apply { mkdirs() }
         fun waitFor(condition: () -> Boolean) {

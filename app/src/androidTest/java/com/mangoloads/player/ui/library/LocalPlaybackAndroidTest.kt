@@ -1726,7 +1726,11 @@ class LocalPlaybackAndroidTest {
             val middle = left.exactCenterY()
             val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
             assertTrue("Room remains for bounded overdrag", beyondBottom > left.bottom.toFloat())
+            val beforeTouch = audio.getStreamVolume(stream)
             inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
+            awaitChange("The direct slider owns the initial down") {
+                audio.getStreamVolume(stream) != beforeTouch
+            }
             inject(android.view.MotionEvent.ACTION_MOVE, started, x, beyondBottom)
             awaitChange("A bottom overdrag clamps the OS media index at its actual minimum") {
                 audio.getStreamVolume(stream) == min
