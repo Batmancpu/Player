@@ -98,6 +98,7 @@ internal fun PlaybackSideSlider(
             .pointerInput(kind, enabled, height) {
                 awaitEachGesture {
                     val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    android.util.Log.i("PlaybackSideProbe", "down kind=$kind enabled=$enabled y=${first.position.y} height=${size.height}")
                     first.consume()
                     // Even a fixed system route must not pass a left-slider touch
                     // through to the underlying brightness gesture.
@@ -108,7 +109,8 @@ internal fun PlaybackSideSlider(
                     activity(true)
                     try {
                         pulling = initial
-                        requested(initial.fraction)
+                        val accepted = requested(initial.fraction)
+                        android.util.Log.i("PlaybackSideProbe", "request kind=$kind fraction=${initial.fraction} accepted=$accepted")
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == first.id } ?: break

@@ -90,3 +90,5 @@ P6: six alternating paired trials completed on acb5fca against 582a586. The comp
 Source 33d4ae8 optimized the optical filter and redundant redraws. Optimized build passed. Full-suite test identified ambiguous Play text bounds and delayed slider rendering; target the actual tagged action and wait for pre-draw. Focused capture had a black synthetic frame; rerun while the paired benchmark continues.
 
 Source ff1319f passed focused motion and optimized build; tagged Play action passed its full-suite test. The landscape slider still failed. Claim direct slider events on the initial pointer pass and start the injected gesture clock at actual down; verify focused and full paths.
+
+Focused landscape test still fails after initial-pass ownership. Temporarily trace synthetic pointer delivery and accepted system-volume requests to identify the actual failure. Remove temporary tracing after diagnosis.

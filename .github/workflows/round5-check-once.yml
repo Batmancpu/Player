@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'ff1319f2d128c84311746d6d7ac273ae19749111' &&
-      github.event.head_commit.message == 'fix(player): claim direct slider input on initial pass' }}
+      github.event.before == '7754a619547e7e9f978dc014ba32dca7833c2855' &&
+      github.event.head_commit.message == 'test(player): trace landscape slider pointer delivery' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -35,4 +35,3 @@ jobs:
             fi
           done
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#oppositeSideSlidersSurviveLandscapeReversalAndCancellation'
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=

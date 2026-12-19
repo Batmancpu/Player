@@ -1662,7 +1662,9 @@ class LocalPlaybackAndroidTest {
                     x - location[0], y - location[1], 0)
                 event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
                 try {
-                    activity.dispatchTouchEvent(event)
+                    val delivered = activity.dispatchTouchEvent(event)
+                    android.util.Log.i("PlaybackSideProbe", "test action=$action x=$x y=$y delivered=$delivered location=${location.toList()}")
+                    if (action == android.view.MotionEvent.ACTION_DOWN) assertTrue("Activity accepts the slider down", delivered)
                 } finally {
                     event.recycle()
                 }
