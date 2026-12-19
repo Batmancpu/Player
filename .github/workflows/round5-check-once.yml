@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '5dbaf882e82d9fbfb5310d3bd04231eed971bf54' &&
-      github.event.head_commit.message == 'test(player): recover benchmark and capture handoff' }}
+      github.event.before == '2f64ddce19898ad8366405514bd8fd2d7c45b6f0' &&
+      github.event.head_commit.message == 'ci(player): correct verification dispatch parent' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
