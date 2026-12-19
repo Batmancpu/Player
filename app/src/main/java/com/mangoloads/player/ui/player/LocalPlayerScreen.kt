@@ -1345,12 +1345,22 @@ internal fun LocalPlayerScreen(
                                     (180 * resources.displayMetrics.density).roundToInt(),
                                     (8 * resources.displayMetrics.density).roundToInt(),
                                 )
+                                val transportInsets = if (centerTransportVisible) captionTransportExclusion(
+                                    width, height, maxOf(captionChromeClearancePx, menuInsets.bottom),
+                                    height / 2f + captionCenterClearancePx,
+                                    (140 * resources.displayMetrics.density).roundToInt(),
+                                    (180 * resources.displayMetrics.density).roundToInt(),
+                                    (captionTextSize * height * 2.5f).roundToInt(),
+                                    (8 * resources.displayMetrics.density).roundToInt(),
+                                ) else CaptionExclusionInsets()
                                 val viewport = captionViewportLayout(
-                                    captionBottomPadding, letterbox, maxOf(captionChromeClearancePx, menuInsets.bottom),
+                                    captionBottomPadding, letterbox,
+                                    maxOf(captionChromeClearancePx, menuInsets.bottom, transportInsets.bottom),
                                     captionViewportHeightPx,
                                 )
-                                if (paddingBottom != viewport.bottomInsetPx || paddingRight != menuInsets.right) {
-                                    setPadding(paddingLeft, paddingTop, menuInsets.right, viewport.bottomInsetPx)
+                                val rightInset = maxOf(menuInsets.right, transportInsets.right)
+                                if (paddingBottom != viewport.bottomInsetPx || paddingRight != rightInset) {
+                                    setPadding(paddingLeft, paddingTop, rightInset, viewport.bottomInsetPx)
                                 }
                                 if (captionViewportHeightPx > 0) {
                                     setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, captionTextSize * captionViewportHeightPx)
@@ -1643,7 +1653,15 @@ internal fun LocalPlayerScreen(
                             interactionSource = remember { MutableInteractionSource() }) {
                             if (menu != null) { menu = null; chromeInteractionEpoch++ }
                         })
-                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches, page) {
+                        val safeBottom = with(LocalDensity.current) { WindowInsets.safeDrawing.getBottom(this) }
+                        val menuBottomClearance = (captionChromeClearancePx - safeBottom).coerceAtLeast(0)
+                        val speedIndex = if (page == PlayerMenuPage.SPEED) {
+                            (PLAYBACK_SPEED_OPTIONS + listOf(2f, 1.5f, 1.25f, 1f, .5f, transportState.speed))
+                                .filter { it.isFinite() && it > 0f }.distinct().sortedDescending()
+                                .indexOf(transportState.speed).takeIf { it >= 0 }
+                        } else null
+                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches, page,
+                            menuBottomClearance, speedIndex) {
                             if (page != PlayerMenuPage.SPEED) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (page != PlayerMenuPage.MORE) {
                                     val backLabel = if (page == PlayerMenuPage.SEEK_BACK || page == PlayerMenuPage.SEEK_FORWARD)

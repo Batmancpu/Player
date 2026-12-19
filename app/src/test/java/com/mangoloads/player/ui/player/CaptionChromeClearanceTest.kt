@@ -25,4 +25,13 @@ class CaptionChromeClearanceTest {
         assertEquals(.28f, limitCaptionLetterboxLift(.08f, .28f, 0, 36f, .0533f), .0001f)
         assertEquals(0f, limitCaptionLetterboxLift(.08f, 0f, 600, 336f, .0533f), .0001f)
     }
+
+    @Test fun transportUsesSideLaneOnlyWhenBelowSpaceIsInsufficient() {
+        assertEquals(CaptionExclusionInsets(right = 550),
+            captionTransportExclusion(804, 312, 104, 196f, 140, 180, 40, 8))
+        assertEquals(CaptionExclusionInsets(),
+            captionTransportExclusion(400, 640, 104, 360f, 140, 180, 64, 8))
+        assertEquals(CaptionExclusionInsets(bottom = 149),
+            captionTransportExclusion(360, 312, 104, 196f, 140, 180, 40, 8))
+    }
 }

@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '01729a1a7ab5328c30e3fbc605af2642c5512dd0' &&
-      github.event.head_commit.message == 'fix(player): validate video texture sampling' }}
+      github.event.before == '2b1701b3b74da69e9143cbc66037431d6542cfaf' &&
+      github.event.head_commit.message == 'fix(player): clear captions and anchor menus' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

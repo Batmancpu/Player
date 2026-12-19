@@ -46,3 +46,15 @@ internal fun captionMenuExclusion(
     }
     return CaptionExclusionInsets(bottom = (height - menuTop + gap).coerceIn(0, (height * .48f).toInt()))
 }
+
+/** Reserve a side lane when a two-line cue cannot fit below the transport. */
+internal fun captionTransportExclusion(
+    width: Int, height: Int, bottomClearance: Int, centerBottom: Float,
+    transportHalfWidth: Int, minimumLane: Int, cueHeight: Int, gap: Int,
+): CaptionExclusionInsets {
+    if (width <= 0 || height <= 0 || centerBottom <= 0f ||
+        height - bottomClearance - centerBottom >= cueHeight + gap) return CaptionExclusionInsets()
+    val leftLane = (width / 2 - transportHalfWidth - gap).coerceAtLeast(0)
+    return if (leftLane >= minimumLane) CaptionExclusionInsets(right = width - leftLane)
+    else CaptionExclusionInsets(bottom = (centerBottom + gap).toInt().coerceAtMost((height * .48f).toInt()))
+}

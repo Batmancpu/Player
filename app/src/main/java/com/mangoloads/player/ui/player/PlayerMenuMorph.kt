@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.flow.first
 
 /** Window coordinates keep the source aligned when the player has nonzero safe insets. */
 internal class PlayerMenuAnchor {
@@ -52,6 +53,8 @@ internal fun PlayerMenuMorphSurface(
     progress: Float,
     patches: VideoGlassPatches?,
     pageKey: Any,
+    bottomClearancePx: Int,
+    selectedIndex: Int?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -60,6 +63,13 @@ internal fun PlayerMenuMorphSurface(
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
     val pageScrolls = remember(anchor) { mutableMapOf<Any, ScrollState>() }
     val scroll = remember(pageKey, anchor) { pageScrolls.getOrPut(pageKey) { ScrollState(0) } }
+    LaunchedEffect(pageKey, scroll, selectedIndex) {
+        if (selectedIndex != null) {
+            val maxScroll = snapshotFlow { scroll.maxValue }.first { it != Int.MAX_VALUE }
+            val row = with(density) { 48.dp.roundToPx() }
+            scroll.scrollTo((selectedIndex * row - row).coerceIn(0, maxScroll))
+        }
+    }
     val shellHeight by animateFloatAsState(
         contentSize.height.toFloat(), tween(if (progress >= 1f) 180 else 0), label = "menu height",
     )
@@ -68,13 +78,14 @@ internal fun PlayerMenuMorphSurface(
     }) {
         val margin = 8.dp
         val width = minOf(260.dp, (maxWidth - margin * 2).coerceAtLeast(48.dp))
-        val heightLimit = (maxHeight - margin * 2).coerceAtLeast(48.dp)
+        val bottomClearance = with(density) { bottomClearancePx.coerceAtLeast(0).toDp() }
+        val heightLimit = (maxHeight - margin * 2 - bottomClearance).coerceAtLeast(48.dp)
         val w = with(density) { width.roundToPx() }
         val m = with(density) { margin.roundToPx() }
         val h = shellHeight.roundToInt()
         if (h > 0) {
             val right = constraints.maxWidth - m.toFloat()
-            val bottom = constraints.maxHeight - m.toFloat()
+            val bottom = constraints.maxHeight - m.toFloat() - bottomClearancePx
             val target = Rect(right - w, bottom - h, right, bottom)
             SideEffect { anchor.captionExclusion = target.translate(origin) }
             val source = anchor.bounds?.translate(-origin) ?: Rect(right - w, bottom - 48f * density.density, right, bottom)
@@ -90,7 +101,9 @@ internal fun PlayerMenuMorphSurface(
                 .videoControlGlass(patches, RoundedCornerShape(radius), frosted = true))
         }
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(margin).width(width).heightIn(max = heightLimit)
+            Modifier.align(Alignment.BottomEnd)
+                .padding(start = margin, top = margin, end = margin, bottom = margin + bottomClearance)
+                .width(width).heightIn(max = heightLimit)
                 .onSizeChanged { contentSize = it }
                 .graphicsLayer { alpha = ((progress - .52f) / .40f).coerceIn(0f, 1f) }
                 .verticalScroll(scroll)

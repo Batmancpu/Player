@@ -149,7 +149,17 @@ class Round5PerformanceAndroidTest {
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             try { check(instrument.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
+        fun ensureChrome() {
+            if (node("Playback speed") != null || node("Play") != null || node("Pause") != null) return
+            val size = context.resources.displayMetrics
+            val down = SystemClock.uptimeMillis()
+            val x = size.widthPixels * .38f
+            val y = size.heightPixels * .35f
+            touch(MotionEvent.ACTION_DOWN, down, x, y)
+            touch(MotionEvent.ACTION_UP, down, x, y)
+        }
         fun tap(label: String) {
+            ensureChrome()
             var n: AccessibilityNodeInfo? = null
             waitFor { n = node(label); n != null }
             val r = android.graphics.Rect().also { checkNotNull(n).getBoundsInScreen(it) }
@@ -191,6 +201,7 @@ class Round5PerformanceAndroidTest {
             main { p.pause() }
             phase("10-long-drags") {
                 repeat(10) {
+                    ensureChrome()
                     waitFor { node("Play") != null }
                     val r = android.graphics.Rect().also { checkNotNull(node("Play")).getBoundsInScreen(it) }
                     val down = SystemClock.uptimeMillis()

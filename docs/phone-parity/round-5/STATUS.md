@@ -53,3 +53,7 @@ The successful focused test's composed screenshots show black video behind the c
 ## Surface capture diagnosis
 
 The landscape capture failed the synthetic color check. PixelCopy also shows no video, with only optical outlines visible. The compositor alone cannot explain this. Explicitly bind the external sampler, check the first GL draw for errors and use the existing direct fallback on GL errors. Capture the direct surface for comparison if the live color check fails. Reverify before release.
+
+## Landscape visual review
+
+Focused 1466 passed with visible synthetic video and live optics after explicit sampler binding. Inspected paused, hold, drag, speed and transition frames. Captions cross the central controls and the menu covers the timeline. Reserve a side lane for captions when needed and constrain the menu above bottom chrome. Keep the selected speed visible in the scrolling menu. Benchmark 1458 timed out on a hidden Play control before the long-drag phase; reveal chrome before benchmark interactions. Recheck all gates and paired trials.
