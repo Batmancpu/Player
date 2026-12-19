@@ -15,6 +15,14 @@ class SustainedGlassBudgetTest {
         assertEquals(GlassQualityBudget.FULL, p.budget)
     }
 
+    @Test fun severeFramesAndDroppedReportsStillLowerTheBudget() {
+        val p = SustainedGlassBudget()
+        val lowered = (0 until 96).mapNotNull {
+            p.record(2_000_000_000L, target, 1_000L + it * 100L, dropped = 2)
+        }
+        assertEquals(listOf(GlassQualityBudget.BALANCED, GlassQualityBudget.LIGHT), lowered)
+    }
+
     @Test fun sustainedMissesDropOneTierAtATimeAndCoolingRecoversWithHysteresis() {
         val p = SustainedGlassBudget()
         val lowered = (0 until 96).mapNotNull { p.record(25_000_000, target, 1_000L + it * 25L) }

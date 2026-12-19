@@ -48,11 +48,11 @@ private fun observeSustainedGlassBudget(window: Window, enabled: Boolean): Glass
                     metrics.getMetric(FrameMetrics.DEADLINE), dropped,
                 )
             }
-            if (listening && dropped == 0 && metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
+            if (listening && metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
                 policy.record(
                     metrics.getMetric(FrameMetrics.TOTAL_DURATION),
                     metrics.getMetric(FrameMetrics.DEADLINE),
-                    SystemClock.uptimeMillis(),
+                    SystemClock.uptimeMillis(), dropped,
                 )?.let { cap ->
                     // Retain only the last coarse change for the explicit local diagnostic copy.
                     latestGlassDeadlineAdjustment = GlassDeadlineDiagnostic(cap, cap.ordinal > budget.ordinal)

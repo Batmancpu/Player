@@ -11,11 +11,11 @@ internal class SustainedGlassBudget {
     private var lastChangeMs = 0L
 
     /** Returns a new cap only on a real tier transition, so raw measurements never recompose UI. */
-    fun record(durationNs: Long, deadlineNs: Long, nowMs: Long): GlassQualityBudget? {
-        if (deadlineNs !in 4_000_000L..100_000_000L || durationNs !in 1L..1_000_000_000L ||
+    fun record(durationNs: Long, deadlineNs: Long, nowMs: Long, dropped: Int = 0): GlassQualityBudget? {
+        if (deadlineNs !in 4_000_000L..100_000_000L || durationNs !in 1L..10_000_000_000L ||
             nowMs < lastChangeMs) return null
         frames++
-        if (durationNs > deadlineNs + deadlineNs / 12L) missed++
+        if (dropped > 0 || durationNs > deadlineNs + deadlineNs / 12L) missed++
         if (frames < WINDOW) return null
 
         when {

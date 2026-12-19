@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'c41caf95f87ddccf26ef7232ffc8352926390819' &&
-      github.event.head_commit.message == 'fix(player): verify ratings and reduce moving lens cost' }}
+      github.event.before == '372bf7b9bad41d858eeb1c8c74d1821f06f89dc7' &&
+      github.event.head_commit.message == 'fix(player): respond to severe glass frame misses' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

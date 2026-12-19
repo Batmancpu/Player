@@ -448,7 +448,7 @@ internal fun FlatSelectionPill(
                     brightness = INDICATOR_BRIGHTNESS * ind.brightness,
                     saturation = INDICATOR_SATURATION * ind.saturation,
                 )
-                blur(blurPx)
+                if (blurPx > 0f) blur(blurPx)
                 // Lengkung lensa tetap ada saat indikator diam, tidak hanya saat digeser.
                 if (ind.restLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     lens(

@@ -776,7 +776,10 @@ internal fun CinemaLibrary(
         LocalLiquidGlassEnabled provides glass,
         LocalReduceMotion provides reduceMotion,
         LocalPlayerAppearance provides effectiveAppearance,
-        LocalGlassIndicator provides appearance.indicator,
+        LocalGlassIndicator provides appearance.indicator.copy(
+            blur = appearance.indicator.blur * effectiveAppearance.qualityBudget.blurRadiusScale,
+            depth = if (effectiveAppearance.qualityBudget.depth) appearance.indicator.depth else 0f,
+        ),
         LocalReduceDynamicBlur provides effectiveAppearance.reduceBlur,
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
