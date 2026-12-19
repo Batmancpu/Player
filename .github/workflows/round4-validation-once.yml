@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '8661bd55cbbf2cd5c94f4f2dd9b2e32a5384e2c4' &&
-      github.event.head_commit.message == 'test(player): reduce repeated comparison accessibility walks' }}
+      github.event.before == '8152edfc03a69a7ba56ef83a08f494160a4a4edb' &&
+      github.event.head_commit.message == 'test(player): isolate paired benchmark and tolerate changing nodes' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

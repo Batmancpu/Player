@@ -24,6 +24,10 @@ class Round4VisualComparisonTest {
     private data class FrameSample(val phase: String, val duration: Long, val deadline: Long)
     @Test(timeout = 1_200_000)
     fun captureMatchedRoutes() {
+        // This benchmark needs paired candidate/baseline workflow setup.
+        org.junit.Assume.assumeTrue(
+            InstrumentationRegistry.getArguments().getString("comparisonSide") in setOf("candidate", "baseline"),
+        )
         repeat(3) { trial -> captureTrial(trial) }
     }
 
@@ -78,13 +82,19 @@ class Round4VisualComparisonTest {
             }
             // Reuse the accessibility path for repeated identical routes. Walking
             // the entire Compose tree on every cycle dominates software emulators.
+            fun child(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? = try {
+                node.getChild(index)
+            } catch (_: IndexOutOfBoundsException) {
+                // The virtual tree may be replaced between childCount and getChild.
+                null
+            }
             val labelPaths = mutableMapOf<String, List<Int>>()
             fun find(root: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
                 fun matches(node: AccessibilityNodeInfo) = node.isVisibleToUser &&
                     (node.contentDescription?.toString() == label || node.text?.toString() == label)
                 labelPaths[label]?.let { path ->
                     var node: AccessibilityNodeInfo? = root
-                    for (index in path) node = node?.getChild(index)
+                    for (index in path) node = node?.let { child(it, index) }
                     if (node != null && matches(node)) return node
                 }
                 fun search(node: AccessibilityNodeInfo, path: List<Int>): AccessibilityNodeInfo? {
@@ -93,7 +103,7 @@ class Round4VisualComparisonTest {
                         return node
                     }
                     for (i in 0 until node.childCount) {
-                        node.getChild(i)?.let { search(it, path + i) }?.let { return it }
+                        child(node, i)?.let { search(it, path + i) }?.let { return it }
                     }
                     return null
                 }
@@ -179,7 +189,7 @@ class Round4VisualComparisonTest {
                     if (node.isVisibleToUser && bounds.top > screenHeight * 0.72 &&
                         (node.contentDescription?.toString() == label || node.text?.toString() == label)) return bounds
                     for (i in 0 until node.childCount) {
-                        node.getChild(i)?.let { locate(it) }?.let { return it }
+                        child(node, i)?.let { locate(it) }?.let { return it }
                     }
                     return null
                 }
