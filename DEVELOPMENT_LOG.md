@@ -1,3 +1,5 @@
+2026-12-19 · [Round 5 fullscreen playback directive](docs/phone-parity/round-5/README.md) and STATUS.md prepared from 1422 playback review. Transport, lens alignment and morphing menu work pending. Planning only, no app changes or runtime verification. After owner GO start P0 on current main with host contracts.
+
 2026-12-18 · [Round 4 implementation directive](docs/phone-parity/round-4/README.md) and companion STATUS.md prepared for next owner GO. Start F0. Preserve 1348 dock geometry and icons, replace active engine with pinned brrMusic 869add8. Prioritize personal IMDb import, episode cards, overlay and blur defects, title composition, outstanding previews and crash evidence. Docs only, relative links checked. No product changes or new tests run.
 
 Reviewed released Player sources and brrMusic row-centered gesture path. Recorded reproduction fixtures, data provenance, performance comparisons and release gates. Updated AGENTS, project context, history and work handoff. All F0–F8 pending.
