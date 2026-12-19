@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '172540fd25f9bdd608cf9f94ee582a52ffdef6df' &&
-      github.event.head_commit.message == 'perf(player): interpolate optical texture coordinates' }}
+      github.event.before == '367f86f0b58425b9eba02efd99cbe4647c2f146c' &&
+      github.event.head_commit.message == 'test(player): synchronize benchmark session disposal' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -25,13 +25,4 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
           test "$(gh api "$query" --jq .total_count)" = 0
-          # The prior paired run is redundant after the optical shader revision.
-          old=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/50524724142")
-          test "$(jq -r .head_sha <<< "$old")" = "3c50e5e19d0f2997434d510a9249d6b9a148100b"
-          state=$(jq -r .status <<< "$old")
-          if [[ "$state" == in_progress || "$state" == pending || "$state" == queued || "$state" == waiting ]]; then
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/50524724142/cancel" || true
-          fi
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

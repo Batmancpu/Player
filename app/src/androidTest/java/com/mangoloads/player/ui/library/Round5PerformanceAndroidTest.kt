@@ -92,6 +92,7 @@ class Round5PerformanceAndroidTest {
         }
         var open by mutableStateOf(true)
         var session by mutableStateOf(0)
+        val disposedSession = java.util.concurrent.atomic.AtomicInteger(-1)
         fun <T> main(block: () -> T): T {
             val result = java.util.concurrent.atomic.AtomicReference<T>()
             instrument.runOnMainSync { result.set(block()) }
@@ -136,6 +137,7 @@ class Round5PerformanceAndroidTest {
             samples += JSONObject().put("phase", name).put("elapsedMs", SystemClock.elapsedRealtime() - start)
                 .put("frames", frames.summary()).put("videoDrops", droppedVideo.get() - before)
                 .put("pssKb", memory.totalPss).put("nativeHeapBytes", Debug.getNativeHeapAllocatedSize())
+            println("Round 5 $side trial $trial completed $name")
         }
         fun node(label: String): AccessibilityNodeInfo? {
             fun find(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -160,27 +162,31 @@ class Round5PerformanceAndroidTest {
             surface?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
         fun tap(label: String) {
+            var n: AccessibilityNodeInfo? = null
             var nextAttempt = 0L
             waitFor {
-                var action = node(label)
-                repeat(4) {
-                    if (action?.isClickable != true) action = action?.parent
-                }
-                // Chrome may expire between the accessibility query and the action.
-                // Resolve again after a rejected action and stop after one acceptance.
-                val accepted = action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                if (!accepted && SystemClock.uptimeMillis() >= nextAttempt) {
+                n = node(label)
+                if (n == null && SystemClock.uptimeMillis() >= nextAttempt) {
                     ensureChrome()
                     nextAttempt = SystemClock.uptimeMillis() + 750
                 }
-                accepted
+                n != null
             }
+            var action: AccessibilityNodeInfo? = checkNotNull(n)
+            repeat(4) {
+                if (action?.isClickable != true) action = action?.parent
+            }
+            check(checkNotNull(action).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
         }
         try {
             main {
                 host.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
                 host.setContent {
                     if (open) androidx.compose.runtime.key(session) {
+                        val currentSession = session
+                        androidx.compose.runtime.DisposableEffect(currentSession) {
+                            onDispose { disposedSession.set(currentSession) }
+                        }
                         PlayerTheme {
                             LocalPlayerScreen(LocalPlaybackTarget("owned-r5-perf", "grid",
                                 "content://com.mangoloads.player.synthetic/video", "Synthetic benchmark",
@@ -191,7 +197,7 @@ class Round5PerformanceAndroidTest {
                     }
                 }
             }
-            val p = ready()
+            var p = ready()
             attach(p)
             SystemClock.sleep(2_000) // Separate shader and decoder warmup from measured playback.
             phase("clean-30s") { SystemClock.sleep(30_000) }
@@ -234,8 +240,6 @@ class Round5PerformanceAndroidTest {
                     waitFor { !menuVisible() && node("Playback speed") != null }
                 }
             }
-            main { p.play() }
-            phase("playback-10min") { SystemClock.sleep(600_000) }
             phase("20-enter-exit") {
                 repeat(20) {
                     // Chrome hides during the ten-minute clean playback phase.
@@ -247,12 +251,17 @@ class Round5PerformanceAndroidTest {
                         touch(MotionEvent.ACTION_DOWN, down, x, y)
                         touch(MotionEvent.ACTION_UP, down, x, y)
                     }
+                    val closingSession = main { session }
                     tap("Back to library")
-                    waitFor { player() == null }
+                    waitFor { disposedSession.get() == closingSession && player() == null }
+                    instrument.waitForIdleSync()
                     main { session++; open = true }
-                    attach(ready())
+                    p = ready()
+                    attach(p)
                 }
             }
+            main { p.play() }
+            phase("playback-10min") { SystemClock.sleep(600_000) }
             val report = JSONObject().put("side", side).put("trial", trial).put("phases", JSONArray(samples))
             val output = File(checkNotNull(context.getExternalFilesDir(null)), "round5-performance").apply { mkdirs() }
             File(output, "${side}-${trial}.json").writeText(report.toString(2))
