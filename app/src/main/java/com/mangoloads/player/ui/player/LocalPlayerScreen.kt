@@ -72,6 +72,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
@@ -197,6 +198,15 @@ internal fun LocalPlayerScreen(
     }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
+    val menuAnchor = remember(target.uri, target.sessionId) { PlayerMenuAnchor() }
+    val menuMotion = remember(target.uri, target.sessionId) { Animatable(0f) }
+    var retainedMenu by remember(target.uri, target.sessionId) { mutableStateOf<PlayerMenuPage?>(null) }
+    SideEffect { if (menu != null) retainedMenu = menu }
+    LaunchedEffect(menu != null, reduceMotion) {
+        val destination = if (menu != null) 1f else 0f
+        if (reduceMotion) menuMotion.snapTo(destination)
+        else menuMotion.animateTo(destination, tween(if (destination > 0f) 300 else 230, easing = FastOutSlowInEasing))
+    }
     val videoSurfaceDescription = stringResource(R.string.player_video_surface)
     val checkpoint by rememberUpdatedState(onCheckpoint)
     val playingChanged by rememberUpdatedState(onIsPlayingChanged)
@@ -1186,6 +1196,8 @@ internal fun LocalPlayerScreen(
             state = transportState,
             chrome = PlaybackChromeState(playerChromeVisible, locked, playerMenuExpanded, reduceMotion, error),
             controlPatches = controlPatches,
+            menuAnchor = menuAnchor,
+            menuProgress = menuMotion.value,
             onBottomChromeHeight = { bottomChromeHeightPx = it },
             onClose = ::closePlayer,
             onOpenOptions = { openPlayerMenu(PlayerMenuPage.MORE) },
@@ -1193,6 +1205,8 @@ internal fun LocalPlayerScreen(
                 availableTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.sumOf { it.length } > 1) {
                 { openPlayerMenu(PlayerMenuPage.AUDIO) }
             } else null,
+            onOpenSubtitles = { openPlayerMenu(PlayerMenuPage.SUBTITLES) },
+            mediaVolume = mediaVolume,
             onOpenSpeed = { speedDefaultNotice = null; openPlayerMenu(PlayerMenuPage.SPEED) },
             onLock = { releaseBoost(); locked = true; controlsVisible = false; gestureLabel = null },
             onUnlock = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
@@ -1571,32 +1585,19 @@ internal fun LocalPlayerScreen(
                 }
             },
             menuContent = {
-                menu?.let { page ->
+                (menu ?: retainedMenu)?.takeIf { menu != null || menuMotion.value > 0f }?.let { page ->
                     val chapters = remember(page, player, availableTracks, transportState.durationMs, transportState.capabilities.seek) {
                         if ((page == PlayerMenuPage.MORE || page == PlayerMenuPage.CHAPTERS) && transportState.capabilities.seek)
                             currentEmbeddedChapters(player) else emptyList()
                     }
                     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        val menuTop = if (page == PlayerMenuPage.SPEED) 60.dp else 54.dp
-                        val menuBottom = if (page == PlayerMenuPage.SPEED) 58.dp else 6.dp
-                        val maxMenuHeight = (maxHeight - menuTop - menuBottom).coerceAtLeast(48.dp)
                         Box(Modifier.matchParentSize().clickable(indication = null,
                             interactionSource = remember { MutableInteractionSource() }) {
-                            menu = null
-                            chromeInteractionEpoch++
+                            if (menu != null) { menu = null; chromeInteractionEpoch++ }
                         })
-                        Column(
-                            Modifier.align(if (page == PlayerMenuPage.SPEED) Alignment.BottomEnd else Alignment.TopEnd)
-                                .padding(top = menuTop, end = 14.dp, bottom = menuBottom)
-                                .widthIn(max = 300.dp).heightIn(max = maxMenuHeight)
-                                .glassJelly(trackChildDrag = true)
-                                .then(if (reduceMotion) Modifier else Modifier.animateContentSize())
-                                .videoControlGlass(controlPatches, RoundedCornerShape(24.dp), Color.White.copy(alpha = .12f))
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 4.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (page != PlayerMenuPage.MORE && page != PlayerMenuPage.SPEED) {
+                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches) {
+                            if (page != PlayerMenuPage.SPEED) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (page != PlayerMenuPage.MORE) {
                                     val backLabel = if (page == PlayerMenuPage.SEEK_BACK || page == PlayerMenuPage.SEEK_FORWARD)
                                         stringResource(R.string.player_back_to_double_tap_seek) else "Back to playback options"
                                     IconButton(onClick = ::backInMenu) { PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, backLabel, tint = Color.White) }
@@ -1618,7 +1619,7 @@ internal fun LocalPlayerScreen(
                                     PlayerMenuPage.CAPTIONS -> menuLabels
                                     PlayerMenuPage.CAPTION_DEFAULTS -> stringResource(R.string.player_caption_defaults)
                                 }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                                IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
+                                if (page != PlayerMenuPage.MORE) IconButton(onClick = { menu = null; chromeInteractionEpoch++ }) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close playback menu", tint = Color.White) }
                             }
                             when (page) {
                                 PlayerMenuPage.MORE -> {
@@ -1908,40 +1909,24 @@ internal fun LocalPlayerScreen(
                                     }
                                     fun saveSpeedDefault(next: Float) = saveSpeed(R.string.player_speed_default_saved,
                                         { uiSettings.saveDefaultPlaybackSpeed(next) }, { defaultSpeed = next })
-                                    // Use two rows of full-sized touch targets rather than
-                                    // extending the panel into the player header.
-                                    for (rates in PLAYBACK_SPEED_OPTIONS.chunked(3)) {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                                            for (speed in rates) {
-                                                val selectedSpeed = transportState.speed == speed
-                                                val selectedState = stringResource(
-                                                    if (selectedSpeed) R.string.nav_item_selected else R.string.nav_item_not_selected,
-                                                )
-                                                val shape = RoundedCornerShape(12.dp)
-                                                TextButton(
-                                                    onClick = {
-                                                        if (transport.setSpeed(speed)) {
-                                                            userChoseSpeed = true
-                                                            menu = null
-                                                            chromeInteractionEpoch++
-                                                        }
-                                                    },
-                                                    enabled = transportState.capabilities.speed,
-                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                                        .then(if (selectedSpeed) Modifier.background(Color.White.copy(alpha = .13f), shape) else Modifier)
-                                                        .semantics {
-                                                            selected = selectedSpeed
-                                                            stateDescription = selectedState
-                                                        },
-                                                    shape = shape,
-                                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                                ) {
-                                                    Text((if (selectedSpeed) "✓  " else "") + formatPlayerSpeed(speed),
-                                                        color = Color.White, maxLines = 1)
-                                                }
-                                            }
-                                            repeat(3 - rates.size) { Spacer(Modifier.weight(1f)) }
-                                        }
+                                    val rates = (PLAYBACK_SPEED_OPTIONS + listOf(2f, 1.5f, 1.25f, 1f, .5f, transportState.speed))
+                                        .filter { it.isFinite() && it > 0f }.distinct().sortedDescending()
+                                    rates.forEach { speed ->
+                                        val selectedSpeed = transportState.speed == speed
+                                        DropdownMenuItem(
+                                            text = { Text(formatPlayerSpeed(speed), color = Color.White) },
+                                            leadingIcon = { Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                                if (selectedSpeed) Text("✓", color = Color.White)
+                                            } },
+                                            enabled = transportState.capabilities.speed,
+                                            onClick = {
+                                                if (transport.setSpeed(speed)) {
+                                                    userChoseSpeed = true
+                                                    menu = null
+                                                    chromeInteractionEpoch++
+                                                } else speedDefaultNotice = R.string.player_speed_default_failed
+                                            },
+                                        )
                                     }
                                     Text(stringResource(R.string.player_speed_default_current, formatPlayerSpeed(defaultSpeed)),
                                         Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -2315,6 +2300,9 @@ internal fun LocalPlayerScreen(
                                 }
                             }
                         }
+                        if (menu == null) Box(Modifier.matchParentSize().pointerInput(Unit) {
+                            awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } }
+                        })
                     }
                 }
             },
@@ -2331,11 +2319,15 @@ internal fun UniversalPlaybackPresentation(
     state: PlaybackSnapshot,
     chrome: PlaybackChromeState,
     controlPatches: VideoGlassPatches?,
+    menuAnchor: PlayerMenuAnchor,
+    menuProgress: Float,
     onBottomChromeHeight: (Int) -> Unit = {},
     onClose: () -> Unit,
     onOpenOptions: (() -> Unit)?,
     onOpenAudio: (() -> Unit)?,
     onOpenSpeed: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    mediaVolume: SystemMediaVolume?,
     onLock: () -> Unit,
     onUnlock: () -> Unit,
     onScrubbingChanged: (Boolean) -> Unit,
@@ -2358,99 +2350,85 @@ internal fun UniversalPlaybackPresentation(
                     .padding(14.dp).size(48.dp).videoControlGlass(controlPatches, CircleShape)
                     .semantics { contentDescription = "Unlock playback" },
             ) { PlayerGlyphIcon(PlayerGlyph.UNLOCK, null, tint = Color.White) }
-            val audioTitle = stringResource(R.string.player_audio_tracks)
+            val modalSemantics = if (playerMenuExpanded) Modifier.clearAndSetSemantics {} else Modifier
+            val chromeEnter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(190)) + scaleIn(tween(190), initialScale = .94f)
+            val chromeExit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(170)) + scaleOut(tween(170), targetScale = .94f)
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                enter = fadeIn(tween(if (reduceMotion) 0 else 180)),
-                exit = fadeOut(tween(if (reduceMotion) 0 else 140)),
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().then(modalSemantics),
+                enter = chromeEnter, exit = chromeExit,
             ) {
                 Row(
-                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerBackButton(
-                        onClick = onClose,
-                        patches = controlPatches,
-                    )
-                    Text(state.identity.displayTitle, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
-                        ))
-                    if (onOpenOptions != null) Box {
-                        IconButton(
-                            onClick = onOpenOptions,
-                            modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(controlPatches)
-                                .semantics { contentDescription = "Playback options" },
-                        ) { PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White) }
-                    }
-                }
-            }
-            AnimatedVisibility(visible = playerChromeVisible && !locked && !error && !playerMenuExpanded && state.capabilities.playPause,
-                modifier = Modifier.align(Alignment.Center),
-                enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(180), initialScale = .94f),
-                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(140)) + scaleOut(tween(140), targetScale = .97f)) {
-                val ended = state.readiness == PlaybackReadiness.ENDED
-                val active = state.playRequested && !ended
-                val playLabel = stringResource(when {
-                    ended -> R.string.player_replay
-                    active -> R.string.player_pause
-                    else -> R.string.player_play
-                })
-                IconButton(
-                    onClick = { if (transport.toggle()) onInteraction() },
-                    enabled = !ended || state.capabilities.seek,
-                    modifier = Modifier.size(CENTER_TRANSPORT_DIAMETER).glassJelly()
-                        .videoControlGlass(controlPatches, CircleShape, tint = Color.White.copy(alpha = .24f), prominent = true)
-                        .semantics { contentDescription = playLabel },
-                ) {
-                    val glyph = when {
-                        ended -> PlayerGlyph.REPLAY
-                        active -> PlayerGlyph.PAUSE
-                        else -> PlayerGlyph.PLAY
-                    }
-                    PlayerGlyphIcon(glyph, null, size = 23.dp, tint = Color.White)
+                    PlayerBackButton(onClick = onClose, patches = controlPatches)
+                    Spacer(Modifier.weight(1f))
+                    if (mediaVolume != null) PlaybackVolumeControl(mediaVolume, controlPatches, reduceMotion, onInteraction)
                 }
             }
             AnimatedVisibility(
-                visible = playerChromeVisible && !locked && !playerMenuExpanded,
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 6 },
-                exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(BOTTOM_CHROME_EXIT_MS)) +
-                    slideOutVertically(tween(BOTTOM_CHROME_EXIT_MS)) { it / 6 },
+                visible = playerChromeVisible && !locked && !error && state.capabilities.playPause,
+                modifier = Modifier.align(Alignment.Center).then(modalSemantics),
+                enter = chromeEnter, exit = chromeExit,
             ) {
-                Row(
-                    Modifier.widthIn(max = 680.dp).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
+                PlaybackTransportCluster(transport, state, controlPatches, reduceMotion, onInteraction)
+            }
+            AnimatedVisibility(
+                visible = playerChromeVisible && !locked,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(modalSemantics),
+                enter = chromeEnter, exit = chromeExit,
+            ) {
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
                         .onSizeChanged { onBottomChromeHeight(it.height) }
-                        .padding(horizontal = 14.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
-                    IconButton(
-                        onClick = onLock,
-                        modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
-                            .semantics { contentDescription = "Lock playback" },
-                    ) { PlayerGlyphIcon(PlayerGlyph.LOCK, null, tint = Color.White) }
-                    if (onOpenAudio != null) {
-                        IconButton(
-                            onClick = onOpenAudio,
-                            modifier = Modifier.size(48.dp).glassJelly().videoControlGlass(controlPatches, CircleShape)
-                                .semantics { contentDescription = audioTitle },
-                        ) { PlayerGlyphIcon(PlayerGlyph.AUDIO, null, tint = Color.White) }
+                    val wide = maxWidth >= 480.dp
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onLock, modifier = Modifier.size(48.dp)
+                                .videoControlGlass(controlPatches, CircleShape)
+                                .semantics { contentDescription = "Lock playback" }) {
+                                PlayerGlyphIcon(PlayerGlyph.LOCK, null, tint = Color.White)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (wide) {
+                                IconButton(onClick = onOpenSubtitles, modifier = Modifier.size(48.dp)
+                                    .videoControlGlass(controlPatches, CircleShape)
+                                    .semantics { contentDescription = "Subtitles" }) {
+                                    PlayerGlyphIcon(PlayerGlyph.CAPTIONS, null, tint = Color.White)
+                                }
+                                if (onOpenAudio != null) IconButton(onClick = onOpenAudio, modifier = Modifier.size(48.dp)
+                                    .videoControlGlass(controlPatches, CircleShape)
+                                    .semantics { contentDescription = "Audio tracks" }) {
+                                    PlayerGlyphIcon(PlayerGlyph.AUDIO, null, tint = Color.White)
+                                }
+                            }
+                            Row(Modifier.capturePlayerMenuAnchor(menuAnchor)
+                                .then(if (playerMenuExpanded || menuProgress > .12f) Modifier.clearAndSetSemantics {} else Modifier)
+                                .graphicsLayer { alpha = if (playerMenuExpanded) 0f else (1f - menuProgress / .12f).coerceIn(0f, 1f) }
+                                .videoControlGlass(if (playerMenuExpanded || menuProgress > .12f) null else controlPatches, RoundedCornerShape(50)),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                if (state.capabilities.speed) TextButton(onClick = onOpenSpeed,
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .semantics { contentDescription = "Playback speed" }) {
+                                    Text(formatPlayerSpeed(state.speed), color = Color.White)
+                                }
+                                if (onOpenOptions != null) IconButton(onClick = onOpenOptions,
+                                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Playback options" }) {
+                                    PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
+                                }
+                            }
+                        }
+                        PlayerTransportControls(
+                            modifier = Modifier.fillMaxWidth(), transport = transport, state = state,
+                            controlsVisible = playerChromeVisible, patches = controlPatches,
+                            onScrubbingChanged = onScrubbingChanged,
+                        )
                     }
-                    PlayerTransportControls(
-                        modifier = Modifier.weight(1f),
-                        transport = transport,
-                        state = state,
-                        controlsVisible = playerChromeVisible,
-                        patches = controlPatches,
-                        onScrubbingChanged = onScrubbingChanged,
-                    )
-                    if (state.capabilities.speed) TextButton(
-                        onClick = onOpenSpeed,
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).glassJelly()
-                            .videoControlGlass(controlPatches, CircleShape).semantics { contentDescription = "Playback speed" },
-                    ) { Text(formatPlayerSpeed(state.speed), color = Color.White) }
                 }
             }
             if (!error && state.playRequested && state.readiness == PlaybackReadiness.BUFFERING) {
@@ -2502,6 +2480,7 @@ private fun PlayerTransportControls(
     val duration = durationMs.coerceAtLeast(0L)
     val seekEnabled = state.capabilities.seek && duration > 0L
     val displayedPositionMs = playbackSliderPositionMs(positionMs, scrubPositionMs, isScrubbing, duration)
+    var showTotal by remember(transport) { mutableStateOf(false) }
     val positionLabel = stringResource(R.string.player_position)
     val positionValue = stringResource(
         R.string.player_position_value,
@@ -2556,7 +2535,13 @@ private fun PlayerTransportControls(
                 stateDescription = positionValue
             },
         )
-        Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        val remaining = (duration - displayedPositionMs).coerceAtLeast(0L)
+        Text(
+            if (duration <= 0L) "—" else if (showTotal || remaining == 0L) formatPlaybackTime(if (showTotal) duration else 0L)
+            else "−" + formatPlaybackTime(remaining),
+            Modifier.clickable { showTotal = !showTotal }.padding(4.dp),
+            color = Color.White, style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
@@ -2646,7 +2631,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
         onClick = onClick,
         modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(patches).semantics { contentDescription = label },
     ) {
-        PlayerGlyphIcon(PlayerGlyph.ARROW_BACK, null, tint = Color.White)
+        PlayerGlyphIcon(PlayerGlyph.CLOSE, null, tint = Color.White)
     }
 }
 
@@ -2810,7 +2795,7 @@ internal fun formatPlayerSpeed(speed: Float): String =
 private val PLAYBACK_SPEED_OPTIONS = PlaybackSpeedDefaults.options
 
 @Composable
-private fun Modifier.videoControlGlass(
+internal fun Modifier.videoControlGlass(
     patches: VideoGlassPatches?,
     shape: CornerBasedShape = RoundedCornerShape(50),
     tint: Color = Color.White.copy(alpha = .16f),

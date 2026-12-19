@@ -1,17 +1,17 @@
 # Round 5 · Fullscreen player execution ledger
 
-2026-12-19 · [Directive](README.md) prepared. No runtime changes, tests or release in planning. Reference build 1422 at 582a586. Start P0 after owner GO. Fetch main and run `python -m unittest discover -s scripts -p 'test_*.py'`.
+2026-12-19 · GO received. Baseline main `cbc1e2b5d4c4e5cda142baa5e993d1aad27a19af`; reference release source `582a5863`. Initialized the pinned NextLib submodule. Baseline host suite passed 161 tests. Initial checkout lacked the submodule.
 
-| Checkpoint | State | Evidence to record |
+| Checkpoint | State | Evidence |
 |---|---|---|
-| P0 Baseline | Pending | HEAD, source diff, fixtures, timings |
-| P1 State | Pending | Command counts, focus and cancellations |
-| P2 Layout | Pending | Bounds, rotations, controls and collisions |
-| P3 Transport | Pending | Symbol frames, seek and optimized run |
-| P4 Optics | Pending | Moving/paused grid, mode and failure recovery |
-| P5 Menus | Pending | Transition strips, route matrix, optimized run |
-| P6 Reliability | Pending | Captions, diagnostics and paired metrics |
-| P7 Integrated | Pending | V01–V12, artifacts, visual deviations, CI |
-| P8 Delivery | Pending | Tag, asset, hash, signature, update and links |
+| P0 | In progress | Baseline host suite passed. Added owned 100 s moving-grid, clock, dual audio, captions and chapters fixture. Device layout and timing evidence pending. |
+| P1 | In progress | Transport cells capture one pointer and cancel on disposal or leaving the cell. Existing session controller and idle policy retained. Full reducer and lifecycle verification pending. |
+| P2 | In progress | Close and system volume at top; central transport; context above timeline; remaining time toggle. Rotation, collision and accessibility verification pending. |
+| P3 | In progress | Fixed 10 s skips, bounded hold scan, symbol interpolation and separate arrow rotation. Tests added; device and optimized verification pending. |
+| P4 | In progress | Shared transport pose drives the rotated GL patch and glyph travel. Optical tuning and rendered verification pending. |
+| P5 | In progress | Anchored single menu shell and descending speed list. Nested pages retained. Transition and route verification pending. |
+| P6 | Pending | Caption exclusion geometry, route metrics and paired performance evidence remain. |
+| P7 | In progress | Added transport unit tests and synthetic paused transport/menu instrumentation. Full V01–V12 and rendered review pending. |
+| P8 | Pending | Signed release requires all gates. |
 
-For each update include date, exact SHA, run/attempt, selector, observations, failures and next command. Separate implementation, automated verification, inspected rendering and physical evidence.
+Next: inspect exact-source CI, focused Android frames, full Android and private optimized results. No release or physical-device acceptance claimed.

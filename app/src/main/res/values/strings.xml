@@ -355,5 +355,7 @@
     <string name="nav_expand_navigation">Expand navigation</string>
     <string name="nav_scroll_to_top">Scroll to top</string>
     <string name="nav_refresh_library">Refresh library</string>
+    <string name="player_skip_back_ten">Back 10 seconds</string>
+    <string name="player_skip_forward_ten">Forward 10 seconds</string>
 </resources>
 

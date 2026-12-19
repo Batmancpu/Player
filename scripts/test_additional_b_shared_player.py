@@ -7,7 +7,11 @@ class SharedPlayerContractTest(unittest.TestCase):
         screen = (ROOT/"ui/player/LocalPlayerScreen.kt").read_text()
         shared = screen.split("internal fun UniversalPlaybackPresentation(",1)[1].split("internal fun formatPlaybackTime",1)[0]
         self.assertIn("state.capabilities.customControls",shared)
-        self.assertIn("transport.toggle()",shared)
+        motion = (ROOT/"ui/player/PlaybackTransportMotion.kt").read_text()
+        self.assertIn("PlaybackTransportCluster(", shared)
+        self.assertIn("transport.toggle()", motion)
+        self.assertIn("fixedSkipTarget", motion)
+        self.assertIn("transport.seekTo(target)", motion)
         self.assertIn("transport.seekTo(finalPosition)",shared)
         self.assertIn("state.capabilities.seek",shared)
         self.assertIn("state.capabilities.speed",shared)

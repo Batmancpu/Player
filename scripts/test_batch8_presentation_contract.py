@@ -34,7 +34,10 @@ class Batch8PresentationContractTest(unittest.TestCase):
     def test_player_menu_close_and_caption_live_values(self):
         p = (ROOT / "ui/player/LocalPlayerScreen.kt").read_text()
         self.assertIn('"Close playback menu"', p)
-        self.assertIn("maxHeight - menuTop - menuBottom", p)
+        morph = (ROOT / "ui/player/PlayerMenuMorph.kt").read_text()
+        self.assertIn("PlayerMenuMorphSurface(menuAnchor", p)
+        self.assertIn("heightIn(max = heightLimit)", morph)
+        self.assertIn("playerMenuShell(source, target, progress)", morph)
         cap = (ROOT / "ui/player/PlayerCaptionSettingsSheet.kt").read_text()
         self.assertIn("(currentTextSize * 100).roundToInt()", cap)
         self.assertIn("(currentBottomPadding * 100).roundToInt()", cap)

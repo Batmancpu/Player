@@ -40,6 +40,7 @@ internal data class VideoGlassRegion(
     val bounds: Rect,
     val radius: Float,
     val prominent: Boolean = false,
+    val angleDegrees: Float = 0f,
 )
 
 internal class VideoGlassPatches {
@@ -241,6 +242,7 @@ private class VideoGlassRenderer(
     private var opticsLocation = -1
     private var sampleBandLocation = -1
     private var materialLocation = -1
+    private var angleLocation = -1
     private var width = 0
     private var height = 0
     @Volatile var hasFrame = false
@@ -263,6 +265,7 @@ private class VideoGlassRenderer(
                 opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
                 sampleBandLocation = GLES20.glGetUniformLocation(videoProgram, "sampleBand")
                 materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
+                angleLocation = GLES20.glGetUniformLocation(videoProgram, "angle")
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
                 val external = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
@@ -353,10 +356,15 @@ private class VideoGlassRenderer(
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
                 for (region in visiblePatches) {
                     val rect = region.bounds
-                    val left = rect.left.roundToInt().coerceIn(0, width)
-                    val right = rect.right.roundToInt().coerceIn(0, width)
-                    val top = rect.top.roundToInt().coerceIn(0, height)
-                    val bottom = rect.bottom.roundToInt().coerceIn(0, height)
+                    val radians = Math.toRadians(-region.angleDegrees.toDouble()).toFloat()
+                    val c = kotlin.math.abs(kotlin.math.cos(radians))
+                    val s = kotlin.math.abs(kotlin.math.sin(radians))
+                    val extentX = (rect.width * c + rect.height * s) * .5f
+                    val extentY = (rect.width * s + rect.height * c) * .5f
+                    val left = kotlin.math.floor(rect.center.x - extentX - 1f).toInt().coerceIn(0, width)
+                    val right = kotlin.math.ceil(rect.center.x + extentX + 1f).toInt().coerceIn(0, width)
+                    val top = kotlin.math.floor(rect.center.y - extentY - 1f).toInt().coerceIn(0, height)
+                    val bottom = kotlin.math.ceil(rect.center.y + extentY + 1f).toInt().coerceIn(0, height)
                     if (left >= right || top >= bottom) continue
                     val blur = (current.blur * if (region.prominent) 1.25f else 1f).coerceIn(.001f, 24f)
                     val lens = (current.lens * if (region.prominent) 1.35f else 1f).coerceIn(0f, 96f)
@@ -367,6 +375,7 @@ private class VideoGlassRenderer(
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
                     GLES20.glUniform4f(materialLocation, region.radius, saturation, rim, edge)
+                    GLES20.glUniform1f(angleLocation, radians)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                     sample?.record(
                         blur, lens, region.radius, saturation, rim, edge, right - left, bottom - top,
@@ -438,6 +447,7 @@ private val fragmentSource = """
     uniform vec2 optics;
     uniform float sampleBand;
     uniform vec4 material;
+    uniform float angle;
 
     vec3 sampleVideo(vec2 position) {
         vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
@@ -453,7 +463,10 @@ private val fragmentSource = """
             return;
         }
         vec2 halfSize = patch.zw * 0.5;
-        vec2 centered = p - patch.xy - halfSize;
+        vec2 world = p - patch.xy - halfSize;
+        float ca = cos(angle);
+        float sa = sin(angle);
+        vec2 centered = vec2(ca * world.x + sa * world.y, -sa * world.x + ca * world.y);
         float radius = clamp(material.x, 0.0, min(halfSize.x, halfSize.y));
         vec2 edge = abs(centered) - halfSize + radius;
         float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
@@ -464,7 +477,8 @@ private val fragmentSource = """
         vec2 local = centered - clamp(centered, -core, core);
         float thickness = max(min(min(halfSize.x, halfSize.y), radius), 1.0);
         // Keep the direction ramp within the low-slope part of the optical band.
-        vec2 direction = local / max(length(local), max(radius * 0.20, 0.001));
+        vec2 normalLocal = local / max(length(local), max(radius * 0.20, 0.001));
+        vec2 direction = vec2(ca * normalLocal.x - sa * normalLocal.y, sa * normalLocal.x + ca * normalLocal.y);
         float band = clamp(thickness * (0.55 + 0.45 * material.w / max(thickness * 0.5, 1.0)), 1.0, thickness);
         // Smoothstep's peak derivative is 1.5: this cap bounds normal
         // compression and avoids folding the source map near the boundary.

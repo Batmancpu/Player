@@ -4320,3 +4320,7 @@ Product source c3928f7 passed ordinary, optimized, full Android, offline, focuse
 ### 2026-12-19 — Round 4 delivery verified
 
 Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.
+
+### 2026-12-19 · Round 5 transport and menu checkpoint
+
+GO received. Baseline cbc1e2b host suite passed 161 tests after initializing NextLib. Added phone-oriented chrome, fixed skips and bounded scan, play/pause paths, shared transport lens geometry with rotated GL patches, and an anchored menu shell. Added synthetic grid fixture, motion unit tests and focused Android capture. Local Android SDK and Gradle are unavailable. Runtime, visual and performance checks remain pending. See docs/phone-parity/round-5/STATUS.md for checkpoint status and next action.
