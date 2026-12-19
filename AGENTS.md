@@ -162,6 +162,10 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes
+### 2026-12-19 — Round 4 release checkpoint
+
+Product source c3928f7 passed ordinary, optimized, full Android, offline, focused and paired visual checks. The software-emulator p95 remains 8.12% above baseline after adaptive glass and harness repairs. Online autoplay remains contained pending provider verification. The release commit removes the temporary dispatcher and triggers permanent ARM64 signing. Verify the public release and certificate before closing. See docs/phone-parity/round-4/STATUS.md for exact runs and limitations.
+
 
 - 2026-12-18 · [Round 4 implementation directive](docs/phone-parity/round-4/README.md) and companion STATUS.md prepared for next owner GO. Start F0. Preserve 1348 dock geometry and icons, replace active engine with pinned brrMusic 869add8. Prioritize personal IMDb import, episode cards, overlay and blur defects, title composition, outstanding previews and crash evidence. Docs only, relative links checked. No product changes or new tests run.
 

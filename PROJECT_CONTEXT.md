@@ -1113,3 +1113,7 @@ The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, f
 ### 2026-12-18 · Round 4 implementation checkpoint
 
 Round 4 work is in progress. See [the execution ledger](https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/round-4/STATUS.md) for verification and remaining work.
+
+### Round 4 delivery checkpoint
+
+The integrated product source c3928f7 passed the Android, optimized, offline, focused and paired checks. The signed ARM64 release is being published. See docs/phone-parity/round-4/STATUS.md for run IDs and the remaining online autoplay and software-emulator performance limitations.

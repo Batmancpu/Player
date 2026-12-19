@@ -1894,3 +1894,7 @@ The integrated source at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordi
 The integrated code at `e7a50a19a3d0ec662609e6749b8d7ca9a1a48681` passed [ordinary](https://github.com/Batmancpu/Player/actions/runs/49823300302), [optimized](https://github.com/Batmancpu/Player/actions/runs/49823336504), [focused visual](https://github.com/Batmancpu/Player/actions/runs/49823342227) and [full Android 15 and offline playback](https://github.com/Batmancpu/Player/actions/runs/49823349501) checks. The four device shards completed 229 tests and offline playback completed one test. Captured navigation frames and motion evidence were reviewed. The release commit changed documentation and removed the temporary dispatcher only.
 
 Physical OPPO behavior and live external provider availability remain unverified in this environment. Retain the owner’s private recordings and diagnostics locally. No device data was uploaded for this verification.
+
+### Round 4 software-emulator frame cost and preview limits
+
+The paired comparison on c3928f7 reported p95 +8.12% and p99 +7.71% after adaptive budget and rendering changes. Software frame timings remain unsuitable for physical GPU conclusions. The full donor path remains available under normal budgets, with a solid fallback under severe sustained stalls. Online autoplay remains contained pending provider verification. See docs/phone-parity/round-4/STATUS.md and PREVIEW_INVESTIGATION.md for evidence and follow-up.

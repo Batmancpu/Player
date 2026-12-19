@@ -4310,3 +4310,7 @@ The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, f
 ### 2026-12-18 · Round 4 implementation checkpoint
 
 Round 4 work is in progress. See [the execution ledger](https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/round-4/STATUS.md) for verification and remaining work.
+
+### 2026-12-19 — Round 4 release checkpoint
+
+Product source c3928f7 passed ordinary, optimized, full Android, offline, focused and paired visual checks. The software-emulator p95 remains 8.12% above baseline after adaptive glass and harness repairs. Online autoplay remains contained pending provider verification. The release commit removes the temporary dispatcher and triggers permanent ARM64 signing. Verify the public release and certificate before closing. See docs/phone-parity/round-4/STATUS.md for exact runs and limitations.

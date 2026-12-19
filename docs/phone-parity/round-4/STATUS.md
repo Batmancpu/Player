@@ -2,20 +2,28 @@
 
 18 December 2026. Base 3279b4c / production v0.1.1348.
 
-| Checkpoint | State | Evidence and next action |
+| Checkpoint | State | Evidence and limits |
 |---|---|---|
-| F0 | Open | Baseline code inspected. Direct paired captures and performance trials still required. |
-| F1 | In progress | Private bounded importer, settings and score binding added. JVM parser tests added. Verify CI, lifecycle and device integration. |
-| F2 | In progress | Fixed typography slots and episode fact ingestion added. Verify cards and async layout on Android. |
-| F3 | In progress | Pinned donor motion and backdrop source ported with Player navigation adapter. Verify gesture rendering and mask behavior. |
-| F4 | In progress | Removed duplicate broad status veil, replaced sparse shader with layered platform blur. Inspect captures. |
-| F5 | Open | Existing title overrides retained. Verify title and detail facts in rendered fixtures. |
-| F6 | Open | Local preview retained. Reassess provider and crash evidence. |
-| F7 | Open | Run paired device regression and performance checks. |
-| F8 | Open | Run gated CI and publish one verified signed ARM64 APK. |
+| F0 | Verified on emulator | Synthetic visual fixtures and paired routes reviewed. Physical appearance remains unverified. |
+| F1 | Implemented | Private bounded IMDb import, exact identity binding, settings and Android persistence test. Official personal-use terms reviewed. |
+| F2 | Implemented | Episode sizing, facts and rendered tests passed. |
+| F3 | Implemented | Pinned brrMusic dock port, geometry and gesture tests passed. Runtime fallback bounds sustained severe stalls. |
+| F4 | Implemented | Underlap and layered runout changes tested with synthetic color fixtures. |
+| F5 | Implemented | Identity-bound artwork/title presentation and details tested with synthetic artwork. |
+| F6 | Partially complete | Local and explicit external previews available. Online autoplay remains contained pending provider rights and safe advancing playback. Historical native crash remains unattributed. See [investigation](PREVIEW_INVESTIGATION.md). |
+| F7 | Verified with limitation | Full Android and offline playback passed. Software-emulator paired p95 remains 8.12% higher and p99 7.71% higher. Adaptive budget and harness overhead were investigated and repaired, then rerun. Physical GPU and thermal behavior remain unknown. |
+| F8 | Publishing | Exact product source c3928f7 passed the gates below. Release commit changes documentation and removes the temporary dispatcher. Verify signing and public asset after publication. |
 
-Next action: push this implementation checkpoint and inspect ordinary CI.
-No Round 4 release has been published.
+## Final integrated evidence
+
+- Source `c3928f73201b2c330a81094ca11656b5abcaae11`.
+- [Ordinary CI](https://github.com/Batmancpu/Player/actions/runs/50449298032) and [optimized unsigned validation](https://github.com/Batmancpu/Player/actions/runs/50449307491) passed.
+- [Full Android and offline playback](https://github.com/Batmancpu/Player/actions/runs/50449309558) passed. [Focused episode](https://github.com/Batmancpu/Player/actions/runs/50449311622) and [dock](https://github.com/Batmancpu/Player/actions/runs/50449313508) passed.
+- [Matched comparison](https://github.com/Batmancpu/Player/actions/runs/50449315518) passed on attempt 2, job 155672787855, 06:04–06:42 UTC. Attempt 1 failed during adb transfer after successful candidate tests. Reviewed Home and Details captures and earlier held-dock frames.
+- Three paired trials measured p95 2966.26 to 3207.19 ms and p99 3069.40 to 3306.06 ms. Both builds missed deadlines on the software emulator. Median PSS before was 123400 to 88888 KiB. These values do not establish phone frame performance.
+- IMDb personal-use conditions and dataset format were checked at https://developer.imdb.com/non-commercial-datasets/ and https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX . No IMDb records are bundled.
+
+Next action is to verify the signed release, its public APK and tag target. The product source is frozen for publication.
 
 ## Repair checkpoint
 
