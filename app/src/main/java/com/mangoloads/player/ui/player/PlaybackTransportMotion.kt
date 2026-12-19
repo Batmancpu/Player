@@ -39,6 +39,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -298,26 +299,28 @@ private fun LensFace(
     val radius = with(density) { diameter.dp.toPx() / 2f }
     val target = transportLensPose(radius, pressed.takeIf { enabled })
     val spec = if (reduceMotion) tween<Float>(0) else spring(dampingRatio = .82f, stiffness = 850f)
-    val x by animateFloatAsState(target.travel.x, spec, label = "lens x")
-    val y by animateFloatAsState(target.travel.y, spec, label = "lens y")
-    val parallel by animateFloatAsState(target.parallel, spec, label = "lens width")
-    val perpendicular by animateFloatAsState(target.perpendicular, spec, label = "lens height")
+    val x = animateFloatAsState(target.travel.x, spec, label = "lens x")
+    val y = animateFloatAsState(target.travel.y, spec, label = "lens y")
+    val parallel = animateFloatAsState(target.parallel, spec, label = "lens width")
+    val perpendicular = animateFloatAsState(target.perpendicular, spec, label = "lens height")
     // Rotate the stretch axis only during displacement. A circle has no orientation.
     val angle = target.angle
     val key = remember { Any() }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     DisposableEffect(patches, key) { onDispose { patches?.put(key, null) } }
-    val rect = bounds
-    val poseX = x
-    val poseY = y
-    val poseWidth = parallel
-    val poseHeight = perpendicular
-    SideEffect {
-        if (rect != null && patches != null) {
-            val centre = rect.center + Offset(poseX, poseY)
-            val half = Offset(radius * poseWidth, radius * poseHeight)
-            patches.put(key, VideoGlassRegion(Rect(centre - half, centre + half),
-                minOf(half.x, half.y), diameter > 50, angle))
+    val currentAngle by rememberUpdatedState(angle)
+    LaunchedEffect(patches, key, radius, diameter) {
+        if (patches != null) {
+            // Read animation values outside composition. The layer and optical
+            // geometry still follow every animation frame.
+            snapshotFlow {
+                bounds?.let { rect ->
+                    val centre = rect.center + Offset(x.value, y.value)
+                    val half = Offset(radius * parallel.value, radius * perpendicular.value)
+                    VideoGlassRegion(Rect(centre - half, centre + half),
+                        minOf(half.x, half.y), diameter > 50, currentAngle)
+                }
+            }.collect { region -> patches.put(key, region) }
         }
     }
     Box(Modifier.size(diameter.dp).onGloballyPositioned {
@@ -326,12 +329,12 @@ private fun LensFace(
         bounds = Rect(tl, br)
     }, contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer {
-            translationX = x; translationY = y
+            translationX = x.value; translationY = y.value
             rotationZ = angle
-            scaleX = parallel; scaleY = perpendicular
+            scaleX = parallel.value; scaleY = perpendicular.value
         }.then(if (patches == null) Modifier.videoControlGlass(null, androidx.compose.foundation.shape.CircleShape)
             else Modifier), contentAlignment = Alignment.Center) {}
-        Box(Modifier.graphicsLayer { translationX = x * .7f; translationY = y * .7f },
+        Box(Modifier.graphicsLayer { translationX = x.value * .7f; translationY = y.value * .7f },
             contentAlignment = Alignment.Center) { content() }
     }
 }
