@@ -2573,17 +2573,19 @@ class ResumeFrameDocumentsUiAndroidTest {
         var nudges = 0
         while (first == null && SystemClock.uptimeMillis() < startDeadline) {
             first = observe("before")
-            if (first == null && nudges < 2) {
+            if (first == null && nudges < 6) {
                 val root = automation.rootInActiveWindow
                 val home = root?.let { collect(it, "cinema-catalogue-HOME").firstOrNull() }
                 val display = root?.let { Rect().also(it::getBoundsInScreen) }
                 if (home != null && display != null && !display.isEmpty) {
-                    val x = display.left + display.width() / 4
-                    val start = display.top + display.height() * (if (nudges == 0) 3 else 4) / 5
-                    val end = start - display.height() / (if (nudges == 0) 4 else 8)
-                    shellOutput("input swipe $x $start $x $end 430")
+                    // Use the catalogue gutter so the artwork pager cannot own
+                    // the vertical gesture. Move in small steps to keep the
+                    // circular marker clear of the system navigation area.
+                    val x = display.left + maxOf(8, display.width() / 32)
+                    val start = display.top + display.height() * 7 / 10
+                    val end = start - display.height() / 4
+                    check(shellOutput("input swipe $x $start $x $end 550").isBlank())
                     nudges++
-                    SystemClock.sleep(750)
                 }
             }
             if (first == null) SystemClock.sleep(180)

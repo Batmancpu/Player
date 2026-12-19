@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '6b6e2cc13253513780fcbf5effa486522067d4b6' &&
-      github.event.head_commit.message == 'test(glass): extract recorded motion contact sheets' }}
+      github.event.before == '78078cee553255699c1984603284dd3fc38582c4' &&
+      github.event.head_commit.message == 'test(catalogue): scroll the resume fixture through the gutter' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -34,4 +34,4 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
             fi
           done
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=

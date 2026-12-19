@@ -108,3 +108,5 @@ Coalesce pose updates from multiple controls into one immutable snapshot per dis
 Visual review exposed capture latency after synchronous accessibility actions. Start the capture clock before dispatch and record actual capture times alongside requested times.
 
 Sequential screenshots took hundreds of milliseconds per capture. Extract chronological contact sheets from the synthetic screen recording using device uptime markers to inspect the actual transition frames.
+
+The coalesced-renderer full suite passed playback checks but one catalogue fixture could not bring its circular marker clear of the navigation area. Scroll via the catalogue gutter in bounded steps and repeat the full suite.
