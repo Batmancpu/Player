@@ -92,3 +92,5 @@ Source 33d4ae8 optimized the optical filter and redundant redraws. Optimized bui
 Source ff1319f passed focused motion and optimized build; tagged Play action passed its full-suite test. The landscape slider still failed. Claim direct slider events on the initial pointer pass and start the injected gesture clock at actual down; verify focused and full paths.
 
 Focused landscape test still fails after initial-pass ownership. Temporarily trace synthetic pointer delivery and accepted system-volume requests to identify the actual failure. Remove temporary tracing after diagnosis.
+
+Trace showed the synthetic Activity received the down but the slider did not. Compare system-injected coordinates with the Compose root and measured slider bounds.

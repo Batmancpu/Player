@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -95,6 +96,7 @@ internal fun PlaybackSideSlider(
                     accepted
                 } else disabled()
             }
+            .onGloballyPositioned { android.util.Log.i("PlaybackSideProbe", "layout kind=$kind pos=${it.localToWindow(androidx.compose.ui.geometry.Offset.Zero)} size=${it.size}") }
             .pointerInput(kind, enabled, height) {
                 awaitEachGesture {
                     val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

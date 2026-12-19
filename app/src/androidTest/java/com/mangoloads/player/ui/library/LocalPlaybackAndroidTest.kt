@@ -1653,22 +1653,13 @@ class LocalPlaybackAndroidTest {
             assertTrue(label, condition())
         }
         fun inject(action: Int, down: Long, x: Float, y: Float) {
-            // Bounds from accessibility are screen coordinates. Dispatch to the real
-            // Activity view tree in window coordinates, including after rotation.
-            instrumentation.runOnMainSync {
-                val location = IntArray(2)
-                activity.window.decorView.getLocationOnScreen(location)
-                val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
-                    x - location[0], y - location[1], 0)
-                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-                try {
-                    val delivered = activity.dispatchTouchEvent(event)
-                    android.util.Log.i("PlaybackSideProbe", "test action=$action x=$x y=$y delivered=$delivered location=${location.toList()}")
-                    if (action == android.view.MotionEvent.ACTION_DOWN) assertTrue("Activity accepts the slider down", delivered)
-                } finally {
-                    event.recycle()
-                }
-            }
+            val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                val delivered = automation.injectInputEvent(event, true)
+                android.util.Log.i("PlaybackSideProbe", "system action=$action x=$x y=$y delivered=$delivered")
+                assertTrue("Landscape touch was delivered by Android", delivered)
+            } finally { event.recycle() }
         }
 
         try {

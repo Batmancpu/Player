@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '7754a619547e7e9f978dc014ba32dca7833c2855' &&
-      github.event.head_commit.message == 'test(player): trace landscape slider pointer delivery' }}
+      github.event.before == '1e773079903686b5d1ea99d3df1acda984626fb4' &&
+      github.event.head_commit.message == 'test(player): inspect system pointer coordinates' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
