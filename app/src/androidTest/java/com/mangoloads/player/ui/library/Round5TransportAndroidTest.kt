@@ -162,6 +162,7 @@ class Round5TransportAndroidTest {
             // Begin sampling before dispatch. Accessibility actions can block while
             // the main thread is busy, so the action runs independently of capture.
             val start = SystemClock.uptimeMillis()
+            File(folder, "round5-motion-times.txt").appendText("$prefix bootMs=${SystemClock.elapsedRealtime()}\n")
             val task = java.util.concurrent.FutureTask<Unit> { action() }
             Thread(task, "round5-motion-action").start()
             for (at in listOf(0L, 33L, 67L, 100L, 150L, 200L, 270L, 350L)) {

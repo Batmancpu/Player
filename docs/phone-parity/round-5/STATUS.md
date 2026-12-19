@@ -106,3 +106,5 @@ Focused motion passed with the specialized shader. Full suite passed slider and 
 Coalesce pose updates from multiple controls into one immutable snapshot per display tick. This removes repeated list copies and GL requests during simultaneous pose updates. Repeat the visual, full, optimized and paired checks on the integrated revision.
 
 Visual review exposed capture latency after synchronous accessibility actions. Start the capture clock before dispatch and record actual capture times alongside requested times.
+
+Sequential screenshots took hundreds of milliseconds per capture. Extract chronological contact sheets from the synthetic screen recording using device uptime markers to inspect the actual transition frames.

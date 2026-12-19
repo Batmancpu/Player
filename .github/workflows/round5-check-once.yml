@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'd9c6aaf02864b72527066a76378be6cde9755e1a' &&
-      github.event.head_commit.message == 'test(glass): capture motion during action dispatch' }}
+      github.event.before == '6b6e2cc13253513780fcbf5effa486522067d4b6' &&
+      github.event.head_commit.message == 'test(glass): extract recorded motion contact sheets' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

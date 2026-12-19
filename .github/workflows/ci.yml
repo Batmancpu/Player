@@ -597,6 +597,7 @@ jobs:
               exit "$status"
             }
             trap collect_round5_recording EXIT
+            adb shell cat /proc/uptime | cut -d' ' -f1 > "$RUNNER_TEMP/round5-record-start"
             adb shell screenrecord --time-limit 120 /sdcard/Download/round5-motion.mp4 > "$RUNNER_TEMP/player-round5-record.log" 2>&1 &
           fi
           if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ||
@@ -796,6 +797,10 @@ jobs:
             python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" round5-direct-surface.png round5-direct.png
           fi
           find "$RUNNER_TEMP/player-screens" -name round5-motion-times.txt -exec cat {} \;
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          python3 scripts/extract_round5_motion.py "$RUNNER_TEMP"
+          python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
+            round5-frames-speed-open.png round5-frames-speed-close.png round5-frames-skip-forward.png
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
             round5-surface.png round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
             round5-speed-open-0.png round5-speed-open-67.png round5-speed-open-150.png \
