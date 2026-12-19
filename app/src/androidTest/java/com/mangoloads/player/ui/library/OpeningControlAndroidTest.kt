@@ -118,16 +118,17 @@ class OpeningControlAndroidTest {
             val bounds = Rect().also { checkNotNull(labeledPill()).getBoundsInScreen(it) }
             val timeline = Rect().also { checkNotNull(timeline()).getBoundsInScreen(it) }
             assertTrue("Pill must sit above the actual timeline in $suffix", bounds.bottom <= timeline.top)
-            val captionBottom = IntArray(1)
-            assertTrue("Real caption viewport leaves room for pill in $suffix", waitFor {
+            assertTrue("Caption viewport and opening pill do not overlap in $suffix", waitFor {
+                val viewport = Rect()
                 instrument.runOnMainSync {
                     val view = activity.findViewById<SubtitleView>(androidx.media3.ui.R.id.exo_subtitles)
-                    captionBottom[0] = if (view != null && view.isShown) {
+                    if (view != null && view.isShown) {
                         val xy = IntArray(2); view.getLocationOnScreen(xy)
-                        xy[1] + view.height - view.paddingBottom
-                    } else Int.MAX_VALUE
+                        viewport.set(xy[0] + view.paddingLeft, xy[1] + view.paddingTop,
+                            xy[0] + view.width - view.paddingRight, xy[1] + view.height - view.paddingBottom)
+                    }
                 }
-                captionBottom[0] <= bounds.top
+                !viewport.isEmpty && !Rect.intersects(viewport, bounds)
             })
             capture("g03-opening-$suffix-before")
             val semanticBefore = accessibleAction() != null

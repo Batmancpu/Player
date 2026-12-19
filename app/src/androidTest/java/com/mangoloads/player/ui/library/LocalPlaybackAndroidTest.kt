@@ -80,6 +80,7 @@ class LocalPlaybackAndroidTest {
                 return null
             }
             automation.rootInActiveWindow?.let(::visit)?.let { return it }
+            PlayerTestMenuScroll.step()
             SystemClock.sleep(100)
         }
         error("Expected accessibility node was not visible")
@@ -102,6 +103,7 @@ class LocalPlaybackAndroidTest {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
             if (containsText(value) == expected) return true
+            if (expected) PlayerTestMenuScroll.step()
             SystemClock.sleep(50)
         }
         return containsText(value) == expected
@@ -767,7 +769,7 @@ class LocalPlaybackAndroidTest {
                     }
                 }
             }
-            assertTrue(awaitText("Owned framing proof $id", true))
+            assertTrue(awaitText("Back to library", true))
         }
         fun assertNativeMode(expected: Int) {
             var actual: Int? = null
@@ -893,7 +895,12 @@ class LocalPlaybackAndroidTest {
         fun selectedRate(rate: String): Boolean {
             val end = SystemClock.uptimeMillis() + 6_000
             fun find(node: AccessibilityNodeInfo): Boolean {
-                if (node.isVisibleToUser && node.isSelected && node.text?.toString()?.contains(rate) == true) return true
+                fun containsRate(n: AccessibilityNodeInfo): Boolean {
+                    if (n.text?.toString()?.contains(rate) == true || n.contentDescription?.toString()?.contains(rate) == true) return true
+                    for (i in 0 until n.childCount) n.getChild(i)?.let { if (containsRate(it)) return true }
+                    return false
+                }
+                if (node.isVisibleToUser && node.isSelected && containsRate(node)) return true
                 for (i in 0 until node.childCount) {
                     val child = try { node.getChild(i) } catch (_: IndexOutOfBoundsException) { null }
                     if (child != null && find(child)) return true
@@ -902,7 +909,8 @@ class LocalPlaybackAndroidTest {
             }
             while (SystemClock.uptimeMillis() < end) {
                 if (automation.rootInActiveWindow?.let(::find) == true) return true
-                SystemClock.sleep(40)
+                PlayerTestMenuScroll.step()
+                SystemClock.sleep(60)
             }
             return false
         }
@@ -927,6 +935,7 @@ class LocalPlaybackAndroidTest {
                     ) return
                     candidate = node.parent
                 }
+                PlayerTestMenuScroll.step()
                 SystemClock.sleep(60)
             }
             captureSyntheticScreenshot("e05-speed-default-unreachable")
@@ -1162,7 +1171,7 @@ class LocalPlaybackAndroidTest {
                     }
                 }
             }
-            assertTrue(awaitText("Owned seek sample", true))
+            assertTrue(awaitText("Back to library", true))
             awaitPosition(9_000L)
             var duration = 0L
             instrumentation.runOnMainSync { duration = native()?.duration ?: 0L }
@@ -1312,6 +1321,7 @@ class LocalPlaybackAndroidTest {
                             actionNode = node.parent
                         }
                     }
+                    PlayerTestMenuScroll.step()
                     SystemClock.sleep(50)
                 }
                 captureSyntheticScreenshot("player-option-${label.lowercase().replace(Regex("[^a-z0-9]+"), "-")}-failed")
@@ -1366,7 +1376,7 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("Video surface exposes an accessible tap action", videoSurface.isClickable)
             assertTrue("Activating the video surface restores player controls", videoSurface.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            assertTrue("Touching the video restores the header", awaitText("Synthetic feature", true, 4_000))
+            assertTrue("Touching the video restores the header", awaitText("Back to library", true, 4_000))
             assertTrue("The live controller reports its restored state", awaitControlsState(true))
             clickPlayerOption("Playback speed", description = true)
             assertTrue("Speed options are visible", awaitText("1.25×", true, 2_000))
@@ -1450,7 +1460,7 @@ class LocalPlaybackAndroidTest {
                     }
                 }
             }
-            assertTrue(awaitText(checkpoint, true))
+            assertTrue(awaitText("Back to library", true))
             val surface = awaitNode {
                 it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_video_surface)
             }
@@ -1652,7 +1662,7 @@ class LocalPlaybackAndroidTest {
                     }
                 }
             }
-            assertTrue(awaitText(checkpoint, true))
+            assertTrue(awaitText("Back to library", true))
             assertFalse("Rotation keeps the owning playback Activity", activity.isDestroyed)
             awaitChange("Artwork and controls are laid out in actual landscape") {
                 val root = automation.rootInActiveWindow ?: return@awaitChange false

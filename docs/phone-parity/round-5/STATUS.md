@@ -57,3 +57,7 @@ The landscape capture failed the synthetic color check. PixelCopy also shows no 
 ## Landscape visual review
 
 Focused 1466 passed with visible synthetic video and live optics after explicit sampler binding. Inspected paused, hold, drag, speed and transition frames. Captions cross the central controls and the menu covers the timeline. Reserve a side lane for captions when needed and constrain the menu above bottom chrome. Keep the selected speed visible in the scrolling menu. Benchmark 1458 timed out on a hidden Play control before the long-drag phase; reveal chrome before benchmark interactions. Recheck all gates and paired trials.
+
+## Test navigation recovery
+
+Full 1457 exposed legacy tests that still expect a persistent title and unbounded menus. Update tests to verify actual controls and scroll the real menu, including the focused speed selection. Opening clearance now checks rectangle intersection. Focused 1471 reached the speed menu but timed out on an offscreen row. Cancel superseded queued checks only, preserving active runs.

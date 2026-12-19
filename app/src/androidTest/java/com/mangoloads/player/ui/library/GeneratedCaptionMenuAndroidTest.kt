@@ -328,7 +328,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Playback header $id") { text(it) == "Owned caption preference $id" }
+            await("Playback controls $id") { it.contentDescription?.toString() == "Back to library" }
             observe("Player $id prepares on the same owned source") { it.playbackState == androidx.media3.common.Player.STATE_READY }
         }
         try {
@@ -1045,6 +1045,7 @@ class GeneratedCaptionMenuAndroidTest {
         val stop = SystemClock.uptimeMillis() + 8_000
         while (SystemClock.uptimeMillis() < stop) {
             findVisible(matches)?.let { return it }
+            PlayerTestMenuScroll.step()
             SystemClock.sleep(60)
         }
         capture("e04-generated-menu-failed.png")

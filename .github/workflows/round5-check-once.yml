@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '2b1701b3b74da69e9143cbc66037431d6542cfaf' &&
-      github.event.head_commit.message == 'fix(player): clear captions and anchor menus' }}
+      github.event.before == 'e23383af3868fa4ce8fcb49c6cde54172d693321' &&
+      github.event.head_commit.message == 'test(player): update scrolling player contracts' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -25,6 +25,15 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
           test "$(gh api "$query" --jq .total_count)" = 0
+          # Superseded queued checks cannot validate this revision. Leave active runs alone.
+          for id in 50474501417 50475897636 50475899245; do
+            data=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+            state=$(jq -r .status <<< "$data")
+            sha=$(jq -r .head_sha <<< "$data")
+            if [[ "$sha" != "$GITHUB_SHA" && ( "$state" == pending || "$state" == queued || "$state" == waiting ) ]]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+            fi
+          done
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
