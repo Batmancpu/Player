@@ -615,7 +615,9 @@ internal fun CinemaLibrary(
         appearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
             .withSustainedGlassBudget(windowBudget)
     }
-    val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur
+    // Retain the readable fallback during sustained runtime stalls.
+    val adaptiveFallback = windowBudget == com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT
+    val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur && !adaptiveFallback
     val homeScroll = rememberLazyListState()
     val movieScroll = rememberLazyListState()
     val showScroll = rememberLazyListState()
@@ -780,7 +782,7 @@ internal fun CinemaLibrary(
             blur = appearance.indicator.blur * effectiveAppearance.qualityBudget.blurRadiusScale,
             depth = if (effectiveAppearance.qualityBudget.depth) appearance.indicator.depth else 0f,
         ),
-        LocalReduceDynamicBlur provides effectiveAppearance.reduceBlur,
+        LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
             SharedTransitionLayout(Modifier.fillMaxSize().then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier)) {

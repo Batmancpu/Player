@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '372bf7b9bad41d858eeb1c8c74d1821f06f89dc7' &&
-      github.event.head_commit.message == 'fix(player): respond to severe glass frame misses' }}
+      github.event.before == 'b5c101705b936d619069a8bf98d9c8cd5be9f0f0' &&
+      github.event.head_commit.message == 'fix(player): bound severe stalls and extend hero test fixture' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

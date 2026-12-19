@@ -574,6 +574,65 @@ class ResumeFrameDocumentsUiAndroidTest {
         assertEquals("Android Battery Saver failed to change", enabled, power.isPowerSaveMode)
     }
 
+    /**
+     * Repeat the owned color clip so slow emulators can observe both real
+     * rendered colors before the one-shot decorative hero finishes.
+     */
+    private fun writeExtendedHeroFixture(output: java.io.OutputStream) {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val cache = instrument.targetContext.cacheDir
+        val input = java.io.File.createTempFile("hero-source-", ".mp4", cache)
+        val result = java.io.File.createTempFile("hero-long-", ".mp4", cache)
+        try {
+            instrument.context.assets.open("synthetic-glass-colors.mp4").use { source ->
+                input.outputStream().use { source.copyTo(it) }
+            }
+            val muxer = android.media.MediaMuxer(result.absolutePath,
+                android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var started = false
+            try {
+                var offsetUs = 0L
+                val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
+                val info = android.media.MediaCodec.BufferInfo()
+                var tracks = IntArray(0)
+                repeat(12) {
+                    val extractor = android.media.MediaExtractor()
+                    try {
+                        extractor.setDataSource(input.absolutePath)
+                        if (!started) {
+                            tracks = IntArray(extractor.trackCount) { index -> muxer.addTrack(extractor.getTrackFormat(index)) }
+                            check(tracks.isNotEmpty())
+                            muxer.start()
+                            started = true
+                        }
+                        tracks.indices.forEach(extractor::selectTrack)
+                        var lastUs = 0L
+                        while (extractor.sampleTrackIndex >= 0) {
+                            buffer.clear()
+                            val size = extractor.readSampleData(buffer, 0)
+                            if (size < 0) break
+                            val timeUs = extractor.sampleTime
+                            val flags = if (extractor.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0)
+                                android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                            info.set(0, size, offsetUs + timeUs, flags)
+                            muxer.writeSampleData(tracks[extractor.sampleTrackIndex], buffer, info)
+                            lastUs = maxOf(lastUs, timeUs)
+                            extractor.advance()
+                        }
+                        check(lastUs > 0)
+                        offsetUs += lastUs + 100_000L
+                    } finally { extractor.release() }
+                }
+            } finally {
+                try { if (started) muxer.stop() } finally { muxer.release() }
+            }
+            result.inputStream().use { it.copyTo(output) }
+        } finally {
+            input.delete()
+            result.delete()
+        }
+    }
+
     private fun assertReadOnlyHeroWithOptionalLogo(
         independentLogo: Boolean, posterAlternates: Boolean = false, manualReset: Boolean = false,
         manualPoster: Boolean = false, manualChoice: Boolean = false, verifyCaptionScope: Boolean = false,
@@ -661,7 +720,8 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (ownedTrailerClip) {
                 val sidecarName = fileName.substringBeforeLast('.') + ".brr-trailer.mp4"
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), sidecarName, "video/mp4") { out ->
-                    instrument.context.assets.open("synthetic-glass-colors.mp4").use { it.copyTo(out) }
+                    if (ownedTrailerHeroClip) writeExtendedHeroFixture(out)
+                    else instrument.context.assets.open("synthetic-glass-colors.mp4").use { it.copyTo(out) }
                 }
             }
             if (multipleEditions || episodeEditionSubset) {

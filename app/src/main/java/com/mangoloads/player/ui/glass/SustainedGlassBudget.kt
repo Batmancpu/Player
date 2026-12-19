@@ -9,11 +9,24 @@ internal class SustainedGlassBudget {
     private var badWindows = 0
     private var goodWindows = 0
     private var lastChangeMs = 0L
+    private var severeFrames = 0
 
     /** Returns a new cap only on a real tier transition, so raw measurements never recompose UI. */
     fun record(durationNs: Long, deadlineNs: Long, nowMs: Long, dropped: Int = 0): GlassQualityBudget? {
         if (deadlineNs !in 4_000_000L..100_000_000L || durationNs !in 1L..10_000_000_000L ||
             nowMs < lastChangeMs) return null
+        // A multi-second frame makes a normal 24-frame window take minutes.
+        severeFrames = if (durationNs >= 1_000_000_000L) severeFrames + 1 else 0
+        if (severeFrames >= 4 && budget != GlassQualityBudget.LIGHT) {
+            budget = GlassQualityBudget.LIGHT
+            lastChangeMs = nowMs
+            frames = 0
+            missed = 0
+            badWindows = 0
+            goodWindows = 0
+            severeFrames = 0
+            return budget
+        }
         frames++
         if (dropped > 0 || durationNs > deadlineNs + deadlineNs / 12L) missed++
         if (frames < WINDOW) return null

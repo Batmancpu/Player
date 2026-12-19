@@ -17,10 +17,11 @@ class SustainedGlassBudgetTest {
 
     @Test fun severeFramesAndDroppedReportsStillLowerTheBudget() {
         val p = SustainedGlassBudget()
-        val lowered = (0 until 96).mapNotNull {
-            p.record(2_000_000_000L, target, 1_000L + it * 100L, dropped = 2)
+        val lowered = (0 until 4).mapNotNull {
+            p.record(2_000_000_000L, target, 1_000L + it * 2_000L, dropped = 2)
         }
-        assertEquals(listOf(GlassQualityBudget.BALANCED, GlassQualityBudget.LIGHT), lowered)
+        assertEquals(listOf(GlassQualityBudget.LIGHT), lowered)
+        assertEquals(GlassQualityBudget.LIGHT, p.budget)
     }
 
     @Test fun sustainedMissesDropOneTierAtATimeAndCoolingRecoversWithHysteresis() {
