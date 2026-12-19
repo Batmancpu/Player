@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '78078cee553255699c1984603284dd3fc38582c4' &&
-      github.event.head_commit.message == 'test(catalogue): scroll the resume fixture through the gutter' }}
+      github.event.before == '77ff0c715941c1c4300b4fcf679350c1f973eb90' &&
+      github.event.head_commit.message == 'test(player): hold the first decoded color for optical checks' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

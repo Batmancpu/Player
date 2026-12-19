@@ -2189,7 +2189,10 @@ class LocalPlaybackAndroidTest {
                         live.updateVideo(size, androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, true, 5f, 9f)
                     }
                     override fun onRenderedFirstFrame() {
-                        firstFrame.countDown()
+                        if (firstFrame.count > 0L) {
+                            player.pause()
+                            firstFrame.countDown()
+                        }
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         failure.set(error.errorCodeName)

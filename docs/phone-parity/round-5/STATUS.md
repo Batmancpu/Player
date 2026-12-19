@@ -110,3 +110,5 @@ Visual review exposed capture latency after synchronous accessibility actions. S
 Sequential screenshots took hundreds of milliseconds per capture. Extract chronological contact sheets from the synthetic screen recording using device uptime markers to inspect the actual transition frames.
 
 The coalesced-renderer full suite passed playback checks but one catalogue fixture could not bring its circular marker clear of the navigation area. Scroll via the catalogue gutter in bounded steps and repeat the full suite.
+
+- Stabilized the optical playback test by pausing immediately on its first decoded frame before measuring red, then resuming after the blue seek. Full-device verification requested.
