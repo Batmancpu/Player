@@ -1743,7 +1743,7 @@ class LocalPlaybackAndroidTest {
             assertTrue(touchSurface.performAction(touchSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
             val beforeTouch = audio.getStreamVolume(stream)
             inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
-            awaitChange("The direct slider owns the initial down") {
+            awaitChange("The direct slider owns the initial down; bounds=$freshLeft viewport=$viewport x=$x y=$middle before=$beforeTouch") {
                 audio.getStreamVolume(stream) != beforeTouch
             }
             inject(android.view.MotionEvent.ACTION_MOVE, started, x, beyondBottom)

@@ -136,6 +136,7 @@ internal class LiveVideoGlassView(
         setRegions(updated.map { VideoGlassRegion(it, minOf(it.width, it.height) * .5f) })
 
     fun setRegions(updated: List<VideoGlassRegion>) {
+        if (patches == updated) return
         patches = updated
         publishPatches()
     }
@@ -180,8 +181,11 @@ internal class LiveVideoGlassView(
         getLocationOnScreen(position)
         lastOriginX = position[0]
         lastOriginY = position[1]
-        renderer.patches = patches.map { it.copy(bounds = it.bounds.translate(Offset(-lastOriginX.toFloat(), -lastOriginY.toFloat()))) }
-        requestRender()
+        val translated = patches.map { it.copy(bounds = it.bounds.translate(Offset(-lastOriginX.toFloat(), -lastOriginY.toFloat()))) }
+        if (renderer.patches != translated) {
+            renderer.patches = translated
+            requestRender()
+        }
     }
 
     /** Sample only an existing live context, not an extra decoder, readback, or background poll. */
@@ -252,7 +256,7 @@ private class VideoGlassRenderer(
     private var opticsLocation = -1
     private var sampleBandLocation = -1
     private var materialLocation = -1
-    private var angleLocation = -1
+    private var rotationLocation = -1
     private var frostLocation = -1
     private var width = 0
     private var height = 0
@@ -279,7 +283,7 @@ private class VideoGlassRenderer(
                 opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
                 sampleBandLocation = GLES20.glGetUniformLocation(videoProgram, "sampleBand")
                 materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
-                angleLocation = GLES20.glGetUniformLocation(videoProgram, "angle")
+                rotationLocation = GLES20.glGetUniformLocation(videoProgram, "rotation")
                 frostLocation = GLES20.glGetUniformLocation(videoProgram, "frost")
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
@@ -385,8 +389,10 @@ private class VideoGlassRenderer(
                 for (region in visiblePatches) {
                     val rect = region.bounds
                     val radians = Math.toRadians(-region.angleDegrees.toDouble()).toFloat()
-                    val c = kotlin.math.abs(kotlin.math.cos(radians))
-                    val s = kotlin.math.abs(kotlin.math.sin(radians))
+                    val cosAngle = kotlin.math.cos(radians)
+                    val sinAngle = kotlin.math.sin(radians)
+                    val c = kotlin.math.abs(cosAngle)
+                    val s = kotlin.math.abs(sinAngle)
                     val extentX = (rect.width * c + rect.height * s) * .5f
                     val extentY = (rect.width * s + rect.height * c) * .5f
                     val left = kotlin.math.floor(rect.center.x - extentX - 1f).toInt().coerceIn(0, width)
@@ -403,7 +409,7 @@ private class VideoGlassRenderer(
                     GLES20.glScissor(left, height - bottom, right - left, bottom - top)
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
                     GLES20.glUniform4f(materialLocation, region.radius, saturation, rim, edge)
-                    GLES20.glUniform1f(angleLocation, radians)
+                    GLES20.glUniform2f(rotationLocation, cosAngle, sinAngle)
                     GLES20.glUniform1f(frostLocation, if (region.frosted) (current.blur * 2f).coerceIn(8f, 48f) else 0f)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                     sample?.record(
@@ -476,7 +482,7 @@ private val fragmentSource = """
     uniform vec2 optics;
     uniform float sampleBand;
     uniform vec4 material;
-    uniform float angle;
+    uniform vec2 rotation;
     uniform float frost;
 
     vec3 sampleVideo(vec2 position) {
@@ -494,8 +500,8 @@ private val fragmentSource = """
         }
         vec2 halfSize = patch.zw * 0.5;
         vec2 world = p - patch.xy - halfSize;
-        float ca = cos(angle);
-        float sa = sin(angle);
+        float ca = rotation.x;
+        float sa = rotation.y;
         vec2 centered = vec2(ca * world.x + sa * world.y, -sa * world.x + ca * world.y);
         float radius = clamp(material.x, 0.0, min(halfSize.x, halfSize.y));
         vec2 edge = abs(centered) - halfSize + radius;
@@ -519,7 +525,19 @@ private val fragmentSource = """
         float spread = min(optics.x * 0.55, thickness * 0.30);
         vec2 delta = vec2(spread, 0.0);
         vec3 base;
-        if (sampleBand >= 1.5) {
+        if (frost > 0.0) {
+            // A single distributed ring retains the softness of the two-ring
+            // filter while avoiding a second set of external texture fetches.
+            vec2 axis = vec2(frost * 0.78, 0.0);
+            vec2 diagonal = vec2(frost * 0.5515433);
+            base = sampleVideo(p) * 0.10;
+            base += (sampleVideo(p + axis) + sampleVideo(p - axis) +
+                     sampleVideo(p + axis.yx) + sampleVideo(p - axis.yx) +
+                     sampleVideo(p + diagonal) + sampleVideo(p - diagonal) +
+                     sampleVideo(p + vec2(diagonal.x, -diagonal.y)) +
+                     sampleVideo(p + vec2(-diagonal.x, diagonal.y))) * 0.1125;
+            base = mix(base, vec3(0.18, 0.18, 0.20), 0.48);
+        } else if (sampleBand >= 1.5) {
             vec2 diag = vec2(spread * 0.70710678);
             base = sampleVideo(refracted) * 0.28;
             base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
@@ -534,17 +552,6 @@ private val fragmentSource = """
         } else {
             base = sampleVideo(refracted);
         }
-        if (frost > 0.0) {
-            // Two distributed rings soften the menu backdrop independently of transport.
-            vec3 soft = sampleVideo(p) * 0.10;
-            for (int i = 0; i < 8; i++) {
-                float a = float(i) * 0.78539816;
-                vec2 axis = vec2(cos(a), sin(a));
-                soft += sampleVideo(p + axis * frost * 0.48) * 0.065;
-                soft += sampleVideo(p + axis * frost) * 0.0475;
-            }
-            base = mix(soft, vec3(0.18, 0.18, 0.20), 0.48);
-        }
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);
         // Preserve dark and mid-tone decoded colors. Only compress bright material
@@ -553,8 +560,13 @@ private val fragmentSource = """
         base *= mix(1.0, 0.74 / max(luminance, 0.74), shoulder);
         float directionalLight = max(0.0, dot(direction, vec2(-0.35, 0.94)));
         float rim = smoothstep(-2.8, 0.0, distance) * directionalLight * material.z;
-        vec3 reflected = sampleVideo(refracted - direction * amount * 0.24);
-        base = mix(base, mix(reflected, vec3(1.0), 0.6), rim);
-        gl_FragColor = vec4(clamp(mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance)), 0.0, 1.0), 1.0);
+        if (rim > 0.0) {
+            vec3 reflected = sampleVideo(refracted - direction * amount * 0.24);
+            base = mix(base, mix(reflected, vec3(1.0), 0.6), rim);
+        }
+        if (distance > -1.0) {
+            base = mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance));
+        }
+        gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
     }
 """.trimIndent()

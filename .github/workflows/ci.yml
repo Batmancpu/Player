@@ -907,6 +907,9 @@ jobs:
           if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name compound-dock-split-crossing.png -print -quit 2>/dev/null)" ]]; then
             python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-screens" compound-dock-split-rest.png compound-dock-split-crossing.png compound-dock-split-raw.png || true
           fi
+          if [[ -f "$RUNNER_TEMP/player-screens/side-slider-landscape-failed.png" ]]; then
+            python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-screens" side-slider-landscape-volume.png side-slider-landscape-failed.png || true
+          fi
           timeout 10 adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-anr-events.log" || true
