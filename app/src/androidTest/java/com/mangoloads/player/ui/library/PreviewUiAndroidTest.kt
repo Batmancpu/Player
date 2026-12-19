@@ -3919,6 +3919,10 @@ class PreviewUiAndroidTest {
                 clickTitleCard("Motion Fixture")
                 val initial = text("Play")
                 assertTrue("Play is on screen during navigation", isInsideVisibleAppBounds(initial))
+                // The route's shared-artwork transition can retain stationary bounds
+                // before its first animated frame. Measure the title reveal in the
+                // settled destination, after the route transition's 320 ms window.
+                SystemClock.sleep(600)
                 var lastBounds: Rect? = null
                 var settled = 0
                 assertTrue("The navigation transition settles before measuring the title reveal", awaitCondition(5_000) {

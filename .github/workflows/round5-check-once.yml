@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'acb5fca849547bfcb550aa49e82c3f79449764c7' &&
-      github.event.head_commit.message == 'fix(test): preserve caption row identity and synchronize input' }}
+      github.event.before == '752287f9aa0d09162710752dc9bb5d1126857a70' &&
+      github.event.head_commit.message == 'fix(test): route landscape gestures through the activity' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
