@@ -136,8 +136,8 @@ class GeneratedCaptionMenuAndroidTest {
             await("Pause state before hiding controls") { text(it) == "Play" }
             SystemClock.sleep(700)
             val viewport = Rect().also(checkNotNull(automation.rootInActiveWindow)::getBoundsInScreen)
-            val x = viewport.left + viewport.width() / 4
-            val y = viewport.centerY()
+            val x = viewport.left + viewport.width() / 10
+            val y = viewport.top + viewport.height() * 3 / 10
             ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input tap $x $y"))
                 .use { it.readBytes() }
             // Test all menu actions first; the final touch can leave the chrome hidden.
@@ -239,22 +239,27 @@ class GeneratedCaptionMenuAndroidTest {
             await("The same track survives reordering") { text(it)?.startsWith(desired) == true && selected(it) }
             assertFalse("The track now occupying the earlier list position wasn't selected",
                 selected(await(alternate) { text(it)?.startsWith(alternate) == true }))
-            fun awaitCaptionOverlay(expected: Int) {
-                val deadline = SystemClock.uptimeMillis() + 4_000L
-                var actual: Int? = null
-                while (actual != expected && SystemClock.uptimeMillis() < deadline) {
-                    instrument.runOnMainSync {
-                        actual = activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles)?.visibility
-                    }
-                    if (actual != expected) SystemClock.sleep(40L)
+            fun captionGeometry(): Pair<Int, Int> {
+                val result = java.util.concurrent.atomic.AtomicReference<Pair<Int, Int>?>()
+                instrument.runOnMainSync {
+                    val view = checkNotNull(activity.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_subtitles))
+                    assertEquals("Captions remain visible with the picker", android.view.View.VISIBLE, view.visibility)
+                    result.set(view.paddingRight to view.paddingBottom)
                 }
-                assertEquals("Only the caption presentation should change when a track picker is open", expected, actual)
+                return checkNotNull(result.get())
             }
-            awaitCaptionOverlay(android.view.View.INVISIBLE)
+            val pickerClearance = captionGeometry()
+            assertTrue("The picker reserves caption space", pickerClearance.first > 0 || pickerClearance.second > 0)
             SystemClock.sleep(180L)
             capture("e05-track-reordered.png")
             activate(await("Close track picker") { it.contentDescription?.toString() == "Close playback menu" })
-            awaitCaptionOverlay(android.view.View.VISIBLE)
+            val clearanceDeadline = SystemClock.uptimeMillis() + 4_000L
+            var restored = captionGeometry()
+            while (restored == pickerClearance && SystemClock.uptimeMillis() < clearanceDeadline) {
+                SystemClock.sleep(40)
+                restored = captionGeometry()
+            }
+            assertNotEquals("Caption clearance returns after the picker closes", pickerClearance, restored)
             SystemClock.sleep(200L)
             capture("e05-track-cue-restored.png")
         } finally {

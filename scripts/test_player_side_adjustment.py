@@ -9,8 +9,8 @@ class PlayerSideAdjustmentContract(unittest.TestCase):
         screen = (BASE / "LocalPlayerScreen.kt").read_text()
         model = (BASE / "PlaybackSideAdjustment.kt").read_text()
         gesture = screen.split("var zone: PlaybackAdjustmentKind?", 1)[1].split("errorContent = {", 1)[0]
-        self.assertIn("xFraction < .25f -> WINDOW_BRIGHTNESS", model)
-        self.assertIn("xFraction > .75f -> MEDIA_VOLUME", model)
+        self.assertIn("xFraction < .25f -> MEDIA_VOLUME", model)
+        self.assertIn("xFraction > .75f -> WINDOW_BRIGHTNESS", model)
         self.assertIn("MEDIA_VOLUME(true)", model)
         self.assertIn("WINDOW_BRIGHTNESS(false)", model)
         self.assertIn("AbsoluteAlignment.CenterLeft", gesture)

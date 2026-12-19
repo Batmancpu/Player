@@ -103,7 +103,7 @@ private fun TransportCell(
                 if (!enabled) return@pointerInput
                 coroutineScope {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown()
                         down.consume()
                         displacement = Offset.Zero
                         val capture = PlaybackPointerCapture(down.id.value, size.width.toFloat(), size.height.toFloat(),
@@ -218,7 +218,7 @@ internal fun PlaybackTransportCluster(
                         onActivate = {
                             val fresh = transport.snapshot()
                             val target = fresh?.let { fixedSkipTarget(it, direction) }
-                            if (fresh != null && target != null && transport.seekTo(target)) {
+                            if (fresh != null && target != null && transport.seekRelative(direction * 10_000L)) {
                                 reportSeek(target - fresh.positionMs, false)
                             }
                         },

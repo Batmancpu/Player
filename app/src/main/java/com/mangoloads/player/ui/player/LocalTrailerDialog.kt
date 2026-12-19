@@ -99,7 +99,7 @@ internal fun LocalTrailerDialog(uri: Uri, reduceMotion: Boolean, onClose: () -> 
         }
 
         val failed = state.readiness == PlaybackReadiness.ERROR
-        UniversalPlaybackPresentation(
+        PlaybackChromeHost(
             transport = transport,
             state = state.copy(capabilities = state.capabilities.copy(speed = false, trackSelection = false)),
             chrome = PlaybackChromeState(visible = true, locked = locked, menuExpanded = false,

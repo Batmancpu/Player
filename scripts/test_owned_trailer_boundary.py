@@ -10,7 +10,7 @@ class OwnedTrailerBoundaryTest(unittest.TestCase):
         self.assertIn('uri.authority == "com.android.externalstorage.documents"', p)
         self.assertIn('ProgressiveMediaSource.Factory(contentOnly)', p)
         self.assertIn('ContentDataSource(context)', p)
-        self.assertIn('UniversalPlaybackPresentation(', p)
+        self.assertIn('PlaybackChromeHost(', p)
         self.assertIn('transport.release()', p)
         self.assertIn('Lifecycle.Event.ON_PAUSE', p)
         for unrelated in ("ResumePositions", "WatchArchive", "PlaybackPreference", "HttpDataSource", "WebView"):

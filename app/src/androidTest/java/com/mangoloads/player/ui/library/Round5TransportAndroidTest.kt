@@ -33,6 +33,12 @@ class Round5TransportAndroidTest {
         SyntheticSafProvider.playbackFile = video
         val host = instrument.startActivitySync(Intent(context, PreviewTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as PreviewTestActivity
+        instrument.runOnMainSync { host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        waitForOrientation@ run {
+            val end = SystemClock.uptimeMillis() + 10_000
+            while (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE && SystemClock.uptimeMillis() < end) SystemClock.sleep(40)
+            check(host.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) { "Synthetic transport requires landscape" }
+        }
         val automation = instrument.uiAutomation
         val folder = File(checkNotNull(context.getExternalFilesDir(null)), "round5-visual").apply { mkdirs() }
         fun waitFor(condition: () -> Boolean) {
@@ -182,34 +188,8 @@ class Round5TransportAndroidTest {
                 if (composedColorSamples > 20 && liveSamples > 20) break
                 SystemClock.sleep(200)
             } while (SystemClock.uptimeMillis() < firstFrameDeadline)
-            if (composedColorSamples <= 20 || liveSamples <= 20) {
-                // A direct decoder surface distinguishes GL sampling from a
-                // compositor capture limitation. Preserve both for review.
-                val prefs = context.getSharedPreferences("player_interface_settings", android.content.Context.MODE_PRIVATE)
-                val previous = prefs.getBoolean("glass_enabled", true)
-                try {
-                    check(prefs.edit().putBoolean("glass_enabled", false).commit())
-                    instrument.runOnMainSync {
-                        host.setContent {
-                            androidx.compose.runtime.key("direct") {
-                                PlayerTheme {
-                                    LocalPlayerScreen(
-                                        LocalPlaybackTarget("owned-round5-direct", "grid",
-                                            "content://com.mangoloads.player.synthetic/video", "Synthetic grid",
-                                            positionMs = 67_000, playWhenReady = false),
-                                        host.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
-                                        isFullScreen = false, onToggleFullScreen = {},
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    waitFor { !liveFrame() && position() in 66_800L..67_200L }
-                    SystemClock.sleep(1_000)
-                    val directComposed = capture("round5-direct")
-                    val directSamples = captureSurface(direct = true)
-                    error("Synthetic color samples composed=$composedColorSamples live=$liveSamples direct=$directSamples directComposed=$directComposed")
-                } finally { prefs.edit().putBoolean("glass_enabled", previous).commit() }
+            check(composedColorSamples > 20 && liveSamples > 20) {
+                "Synthetic grid missing from composed=$composedColorSamples or live=$liveSamples frame"
             }
             tap("Forward 10 seconds")
             waitFor { position() in 76_800L..77_200L }
@@ -244,7 +224,7 @@ class Round5TransportAndroidTest {
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             waitFor { val p = player(); var speed = 0f; instrument.runOnMainSync { speed = p?.playbackParameters?.speed ?: 0f }; speed == 1.5f }
             tap("Playback options")
-            SystemClock.sleep(350)
+            waitFor { node("Info") != null }
             capture("round5-more")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
 

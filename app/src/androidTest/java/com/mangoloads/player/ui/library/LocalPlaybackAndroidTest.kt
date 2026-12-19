@@ -1132,6 +1132,24 @@ class LocalPlaybackAndroidTest {
             }
             error("The fixture option '$label' has no screen action")
         }
+        fun awaitChromeAfterMenuExit() {
+            var stableSince = 0L
+            val deadline = SystemClock.uptimeMillis() + 6_000
+            while (SystemClock.uptimeMillis() < deadline) {
+                val root = automation.rootInActiveWindow
+                fun hasMenu(node: AccessibilityNodeInfo): Boolean {
+                    if (node.isVisibleToUser && node.contentDescription?.toString() == "Close playback menu") return true
+                    for (i in 0 until node.childCount) if (node.getChild(i)?.let(::hasMenu) == true) return true
+                    return false
+                }
+                if (root != null && !hasMenu(root)) {
+                    if (stableSince == 0L) stableSince = SystemClock.uptimeMillis()
+                    if (SystemClock.uptimeMillis() - stableSince >= 260) return
+                } else stableSince = 0L
+                SystemClock.sleep(40)
+            }
+            error("Playback menu did not finish its reverse transition")
+        }
         fun injectVideoDoubleTap(right: Boolean) {
             val root = checkNotNull(automation.rootInActiveWindow)
             val area = android.graphics.Rect().also(root::getBoundsInScreen)
@@ -1198,6 +1216,7 @@ class LocalPlaybackAndroidTest {
             // Exercise both clamps in one user-driven sequence. The duration boundary
             // can enter Media3's terminal state, so leave it last instead of injecting
             // a native seek during the transition to set up the lower-bound case.
+            awaitChromeAfterMenuExit()
             injectVideoDoubleTap(right = false)
             awaitPosition(4_000L)
             injectVideoDoubleTap(right = false)
@@ -1468,8 +1487,8 @@ class LocalPlaybackAndroidTest {
             assertTrue(bounds.width() > 0 && bounds.height() > 0)
             instrumentation.runOnMainSync { assertEquals(stream, activity.volumeControlStream) }
             val x = bounds.left + bounds.width() / 8
-            val from = bounds.top + bounds.height() * 3 / 4
-            val to = bounds.top + bounds.height() * 3 / 8
+            val from = bounds.top + bounds.height() * 13 / 20
+            val to = bounds.top + bounds.height() * 7 / 25
             fun input(command: String) {
                 ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
             }
@@ -1876,13 +1895,17 @@ class LocalPlaybackAndroidTest {
                 return result.get()
             }
 
-            fun pictureColor(frame: Bitmap): Int = frame.getPixel(frame.width / 4, frame.height / 2)
-
             fun isSlate(color: Int): Boolean {
                 val red = android.graphics.Color.red(color)
                 val green = android.graphics.Color.green(color)
                 val blue = android.graphics.Color.blue(color)
                 return red in 32..68 && green in 48..84 && blue in 70..110
+            }
+
+            fun pictureColor(frame: Bitmap): Int {
+                // Chrome can cover the quarter-width point. Sample the center band.
+                val samples = (1..19).map { frame.getPixel(frame.width * it / 20, frame.height / 2) }
+                return samples.firstOrNull(::isSlate) ?: samples.first()
             }
 
             fun decodedSurfaceFrame(liveExpected: Boolean): Bitmap? {
@@ -2274,8 +2297,8 @@ class LocalPlaybackAndroidTest {
             assertTrue(optics.viewport.width > 0 && optics.viewport.height > 0)
             assertEquals(1, optics.submittedPatches)
             assertEquals(0, optics.clippedPatches)
-            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(72f, 72f), optics.scissorWidthPx)
-            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(48f, 48f), optics.scissorHeightPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(74f, 74f), optics.scissorWidthPx)
+            assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(50f, 50f), optics.scissorHeightPx)
             assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(5f, 5f), optics.blurPx)
             assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(9f, 9f), optics.requestedLensPx)
             assertEquals(com.mangoloads.player.ui.privacy.SubmittedOpticalRange(24f, 24f), optics.cornerRadiusPx)

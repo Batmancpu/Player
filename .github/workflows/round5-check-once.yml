@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'd19208c5e0ac4689deb4226dc1fd0a4569a9c862' &&
-      github.event.head_commit.message == 'fix(player): reconcile gestures and verification' }}
+      github.event.before == '76c3191232933e74674b1a93b682cf37b47cb139' &&
+      github.event.head_commit.message == 'fix(player): centralize chrome ownership and repair contracts' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -111,7 +111,7 @@ internal fun PlaybackSideSlider(
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == first.id } ?: break
-                            if (!change.pressed || change.isConsumed) break
+                            if (!change.pressed) break
                             val position = PlaybackSidePosition.fromY(change.position.y, top, bottom) ?: break
                             change.consume()
                             pulling = position

@@ -150,18 +150,21 @@ class Round5PerformanceAndroidTest {
             try { check(instrument.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
         fun ensureChrome() {
-            if (node("Playback speed") != null || node("Play") != null || node("Pause") != null) return
-            val size = context.resources.displayMetrics
-            val down = SystemClock.uptimeMillis()
-            val x = size.widthPixels * .38f
-            val y = size.heightPixels * .35f
-            touch(MotionEvent.ACTION_DOWN, down, x, y)
-            touch(MotionEvent.ACTION_UP, down, x, y)
+            if (node("Playback speed") != null) return
+            val surface = node(context.getString(com.mangoloads.player.R.string.player_video_surface))
+            surface?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
         fun tap(label: String) {
-            ensureChrome()
             var n: AccessibilityNodeInfo? = null
-            waitFor { n = node(label); n != null }
+            var nextAttempt = 0L
+            waitFor {
+                n = node(label)
+                if (n == null && SystemClock.uptimeMillis() >= nextAttempt) {
+                    ensureChrome()
+                    nextAttempt = SystemClock.uptimeMillis() + 750
+                }
+                n != null
+            }
             val r = android.graphics.Rect().also { checkNotNull(n).getBoundsInScreen(it) }
             val start = SystemClock.uptimeMillis()
             touch(MotionEvent.ACTION_DOWN, start, r.exactCenterX(), r.exactCenterY())

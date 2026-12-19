@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/mangoloads/p
 class SharedPlayerContractTest(unittest.TestCase):
     def test_common_chrome_has_no_media3_engine_or_local_source(self):
         screen = (ROOT/"ui/player/LocalPlayerScreen.kt").read_text()
-        shared = screen.split("internal fun UniversalPlaybackPresentation(",1)[1].split("internal fun formatPlaybackTime",1)[0]
+        shared = screen.split("internal fun PlaybackChromeHost(",1)[1].split("internal fun formatPlaybackTime",1)[0]
         self.assertIn("state.capabilities.customControls",shared)
         motion = (ROOT/"ui/player/PlaybackTransportMotion.kt").read_text()
         self.assertIn("PlaybackTransportCluster(", shared)
@@ -21,7 +21,7 @@ class SharedPlayerContractTest(unittest.TestCase):
         self.assertIn("videoContent()",shared)
         self.assertIn("menuContent()",shared)
         self.assertIn("errorContent()",shared)
-        self.assertEqual(screen.count("UniversalPlaybackPresentation("),2)
+        self.assertEqual(screen.count("PlaybackChromeHost("),2)
 
     def test_local_adapter_preserves_existing_engine_session_and_release(self):
         screen = (ROOT/"ui/player/LocalPlayerScreen.kt").read_text()

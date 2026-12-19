@@ -180,7 +180,12 @@ internal fun LocalPlayerScreen(
     val seekGestureLabel = stringResource(R.string.player_double_tap_seek)
     val seekBackValue = stringResource(R.string.player_seek_seconds_option, seekSteps.backSeconds)
     val seekForwardValue = stringResource(R.string.player_seek_seconds_option, seekSteps.forwardSeconds)
-    var controlsVisible by remember(target.uri) { mutableStateOf(true) }
+    var chromeModel by remember(target.uri, target.sessionId) { mutableStateOf(PlaybackChromeReduction()) }
+    fun dispatchChrome(event: ChromeEvent) {
+        chromeModel = PlaybackChromeReducer.reduce(chromeModel, event).state
+    }
+    fun setChromeVisible(show: Boolean) = dispatchChrome(ChromeEvent.Visibility(show))
+    val controlsVisible by remember(target.uri, target.sessionId) { derivedStateOf { chromeModel.visible } }
     var menu by remember(target.uri) { mutableStateOf<PlayerMenuPage?>(null) }
     val playerMenuExpanded = menu != null
     val saver = rememberSystemPowerSaver()
@@ -198,6 +203,16 @@ internal fun LocalPlayerScreen(
     }
     val systemReduceMotion = rememberSystemReduceMotion()
     val reduceMotion = systemReduceMotion || appearance.reduceMotion
+    LaunchedEffect(chromeModel.transition, chromeModel.visibility, reduceMotion) {
+        val transition = chromeModel.transition
+        when (chromeModel.visibility) {
+            ChromeVisibility.REVEALING, ChromeVisibility.HIDING -> {
+                if (!reduceMotion) delay(if (chromeModel.visible) 190L else 170L)
+                dispatchChrome(ChromeEvent.Settled(transition))
+            }
+            else -> Unit
+        }
+    }
     val menuAnchor = remember(target.uri, target.sessionId) { PlayerMenuAnchor() }
     val menuMotion = remember(target.uri, target.sessionId) { Animatable(0f) }
     var retainedMenu by remember(target.uri, target.sessionId) { mutableStateOf<PlayerMenuPage?>(null) }
@@ -262,7 +277,7 @@ internal fun LocalPlayerScreen(
     val liveGlassActive by rememberUpdatedState(useLiveGlass)
     var chromeInteractionEpoch by remember(target.uri) { mutableIntStateOf(0) }
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
-    var locked by remember(target.uri) { mutableStateOf(false) }
+    val locked by remember(target.uri, target.sessionId) { derivedStateOf { chromeModel.interaction == ChromeInteraction.Locked } }
     var surfacePressed by remember(target.uri) { mutableStateOf(false) }
     var chromePressCount by remember(target.uri) { mutableIntStateOf(0) }
     val accessibility = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
@@ -369,7 +384,7 @@ internal fun LocalPlayerScreen(
     var trackPreferenceNotice by remember(menu) { mutableStateOf<Int?>(null) }
     var speedDefaultSaving by remember { mutableStateOf(false) }
     var speedDefaultNotice by remember { mutableStateOf<Int?>(null) }
-    val playbackEngine = remember(target.uri) {
+    val playbackEngine = remember(target.uri, target.sessionId, target.documentId) {
         createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles).also { engine ->
             try {
                 engine.player.apply {
@@ -604,7 +619,7 @@ internal fun LocalPlayerScreen(
         releaseBoost()
         // Opening a selector is an explicit interaction. Restore the chrome and
         // invalidate any idle timeout that may have been queued before this tap.
-        controlsVisible = true
+        setChromeVisible(true)
         menu = page
         chromeInteractionEpoch++
     }
@@ -727,7 +742,7 @@ internal fun LocalPlayerScreen(
                     // A completed item should start from the beginning when opened again.
                     savedPlayIntent = false
                     checkpoint(0L, false, player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L)
-                    controlsVisible = true
+                    setChromeVisible(true)
                     chromeInteractionEpoch++
                 }
             }
@@ -737,7 +752,7 @@ internal fun LocalPlayerScreen(
             override fun onIsPlayingChanged(value: Boolean) {
                 isPlaying = value
                 if (!value && !player.playWhenReady && playbackState == Player.STATE_READY &&
-                    !locked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controlsVisible = true
+                    !locked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) setChromeVisible(true)
                 playingChanged(value)
                 watchPlaying(value)
             }
@@ -901,7 +916,7 @@ internal fun LocalPlayerScreen(
         val epoch = chromeInteractionEpoch
         delay(scheduledDelay)
         // Read the actual current gesture, menu and player state, even before the next recomposition.
-        if (chromeIdleDelayNow() == scheduledDelay && epoch == chromeInteractionEpoch) controlsVisible = false
+        if (chromeIdleDelayNow() == scheduledDelay && epoch == chromeInteractionEpoch) setChromeVisible(false)
     }
     LaunchedEffect(controlsVisible) {
         controlsVisibilityChanged(controlsVisible)
@@ -974,6 +989,18 @@ internal fun LocalPlayerScreen(
     var sideDirectEpoch by remember(player) { mutableIntStateOf(0) }
     var surfaceStretch by remember(player) { mutableStateOf(0f) }
     var sideEpoch by remember(player) { mutableIntStateOf(0) }
+    val menuInMotion = menuMotion.value > 0f
+    LaunchedEffect(menu, menuInMotion, isScrubbing, sideTouch, locked) {
+        if (!locked) {
+            val interaction = when {
+                menu != null || menuInMotion -> ChromeInteraction.Menu
+                isScrubbing -> ChromeInteraction.Scrub
+                sideTouch -> ChromeInteraction.SideAdjust
+                else -> ChromeInteraction.Idle
+            }
+            dispatchChrome(ChromeEvent.Mode(interaction))
+        }
+    }
     fun markSideInteraction(active: Boolean) {
         val changed = sideTouch != active
         sideTouch = active
@@ -1087,7 +1114,7 @@ internal fun LocalPlayerScreen(
             }
         }
     }
-    BackHandler(locked) { locked = false; controlsVisible = true; chromeInteractionEpoch++ }
+    BackHandler(locked) { dispatchChrome(ChromeEvent.Unlock); chromeInteractionEpoch++ }
     val audioTitle = stringResource(R.string.player_audio_tracks)
     val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
     val menuLabels = stringResource(R.string.player_caption_appearance)
@@ -1224,7 +1251,7 @@ internal fun LocalPlayerScreen(
         LocalReduceDynamicBlur provides appearance.reduceBlur,
         LocalPlayerAppearance provides appearance,
     ) {
-        UniversalPlaybackPresentation(
+        PlaybackChromeHost(
             transport = transport,
             state = transportState,
             chrome = PlaybackChromeState(playerChromeVisible, locked, playerMenuExpanded, reduceMotion, error),
@@ -1241,8 +1268,8 @@ internal fun LocalPlayerScreen(
             onOpenSubtitles = { openPlayerMenu(PlayerMenuPage.SUBTITLES) },
             mediaVolume = mediaVolume,
             onOpenSpeed = { speedDefaultNotice = null; openPlayerMenu(PlayerMenuPage.SPEED) },
-            onLock = { releaseBoost(); locked = true; controlsVisible = false; gestureLabel = null },
-            onUnlock = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
+            onLock = { releaseBoost(); dispatchChrome(ChromeEvent.Lock); gestureLabel = null },
+            onUnlock = { dispatchChrome(ChromeEvent.Unlock); chromeInteractionEpoch++ },
             onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
             onInteraction = { chromeInteractionEpoch++ },
             onChromePressChanged = { down ->
@@ -1400,7 +1427,7 @@ internal fun LocalPlayerScreen(
                                         chromeInteractionEpoch++
                                     }
                                 },
-                                onTap = { controlsVisible = !controlsVisible; chromeInteractionEpoch++ },
+                                onTap = { setChromeVisible(!controlsVisible); chromeInteractionEpoch++ },
                                 onDoubleTap = { jump(if (it.x < size.width / 2f) DoubleTapSeekDirection.BACK else DoubleTapSeekDirection.FORWARD) },
                                 onLongPress = {
                                     if (canBoost && boostRestore == null) {
@@ -1478,7 +1505,7 @@ internal fun LocalPlayerScreen(
                         }
                         .semantics {
                             contentDescription = videoSurfaceDescription
-                            onClick(videoSurfaceDescription) { controlsVisible = !controlsVisible; chromeInteractionEpoch++; true }
+                            onClick(videoSurfaceDescription) { setChromeVisible(!controlsVisible); chromeInteractionEpoch++; true }
                             customActions = buildList {
                                 if (transportState.capabilities.seek) {
                                     add(CustomAccessibilityAction(seekBackLabel) { jump(DoubleTapSeekDirection.BACK) })
@@ -2397,7 +2424,7 @@ internal fun LocalPlayerScreen(
  * video/gesture layer and specialized menu/error contents, not another chrome.
  * Platform-owned surfaces must keep their required controls unobscured. */
 @Composable
-internal fun UniversalPlaybackPresentation(
+internal fun PlaybackChromeHost(
     transport: PlaybackController,
     state: PlaybackSnapshot,
     chrome: PlaybackChromeState,
@@ -2420,7 +2447,9 @@ internal fun UniversalPlaybackPresentation(
     errorContent: @Composable BoxScope.() -> Unit = {},
     menuContent: @Composable BoxScope.() -> Unit = {},
 ) {
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val orientation = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+    Box(Modifier.fillMaxSize().background(Color.Black)
+        .singlePlaybackPointer(state.identity, chrome.locked, chrome.menuExpanded, orientation)) {
         videoContent()
         val shade by androidx.compose.animation.core.animateFloatAsState(
             if (state.capabilities.customControls && chrome.visible && !chrome.locked && !chrome.error) .14f else 0f,
@@ -2897,7 +2926,7 @@ internal fun Modifier.videoControlGlass(
     val appearance = LocalPlayerAppearance.current
     val accessibleSolid = !LocalLiquidGlassEnabled.current || appearance.reduceBlur
     val fill = when {
-        patches != null && frosted -> Color(0x70252529)
+        patches != null && frosted -> Color(0xB8252529)
         patches != null -> tint.copy(
             alpha = (tint.alpha * .38f * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .12f),
         )
