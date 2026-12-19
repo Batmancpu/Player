@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
       github.event.before == '5dbaf882e82d9fbfb5310d3bd04231eed971bf54' &&
-      github.event.head_commit.message == 'ci(player): isolate paired performance runs' }}
+      github.event.head_commit.message == 'test(player): recover benchmark and capture handoff' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -28,3 +28,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

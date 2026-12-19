@@ -772,7 +772,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/player-screens"
-          adb pull /sdcard/Download/round5-visual "$RUNNER_TEMP/player-screens"
+          # UTP can briefly reconnect the device after instrumentation.
+          copied=false
+          for attempt in 1 2 3 4 5 6; do
+            if timeout 20 adb pull /sdcard/Download/round5-visual "$RUNNER_TEMP/player-screens"; then
+              copied=true
+              break
+            fi
+            sleep 3
+          done
+          [[ "$copied" == true ]]
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
             round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
             round5-speed-open-100.png round5-speed-open-200.png round5-speed-close-100.png

@@ -216,6 +216,15 @@ class Round5PerformanceAndroidTest {
             phase("playback-10min") { SystemClock.sleep(600_000) }
             phase("20-enter-exit") {
                 repeat(20) {
+                    // Chrome hides during the ten-minute clean playback phase.
+                    if (node("Back to library") == null) {
+                        val size = context.resources.displayMetrics
+                        val down = SystemClock.uptimeMillis()
+                        val x = size.widthPixels * .38f
+                        val y = size.heightPixels * .35f
+                        touch(MotionEvent.ACTION_DOWN, down, x, y)
+                        touch(MotionEvent.ACTION_UP, down, x, y)
+                    }
                     tap("Back to library")
                     waitFor { player() == null }
                     main { session++; open = true }

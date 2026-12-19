@@ -41,3 +41,7 @@ Focused 1438 on 5ea49dc9 passed its single Android transport test, including pau
 ## Verification scheduling
 
 The long paired benchmark shared the focused-device concurrency group. Give it a separate group so motion review can run while the benchmark continues. The application code is unchanged. Recheck the focused capture and full device suite on the new source.
+
+## Capture and benchmark recovery
+
+Focused 1451 passed its Android test and copied the synthetic frames, but the collector hit a transient ADB offline state. Retry the bounded pull. Benchmark 1440 completed the ten-minute playback phase, then timed out seeking the hidden Back control. Reveal chrome before the enter/exit phase. Re-run paired measurements on this revision. No release is verified.
