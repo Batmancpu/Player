@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '49115c26d6bdf5d35e2034d36cb92201ecfafc9a' &&
-      github.event.head_commit.message == 'test(round5): synchronize recorded motion and stabilize fixture navigation' }}
+      github.event.before == '050db327d1c746627a15383b9836133021523fdf' &&
+      github.event.head_commit.message == 'ci(round5): request synchronized motion verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
