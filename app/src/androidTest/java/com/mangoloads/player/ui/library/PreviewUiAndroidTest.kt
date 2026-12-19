@@ -3917,29 +3917,18 @@ class PreviewUiAndroidTest {
             clickDockTab(1)
             repeat(2) { attempt ->
                 clickTitleCard("Motion Fixture")
-                val initial = text("Play")
-                assertTrue("Play is on screen during navigation", isInsideVisibleAppBounds(initial))
-                // The route's shared-artwork transition can retain stationary bounds
-                // before its first animated frame. Measure the title reveal in the
-                // settled destination, after the route transition's 320 ms window.
-                SystemClock.sleep(600)
-                var lastBounds: Rect? = null
-                var settled = 0
-                assertTrue("The navigation transition settles before measuring the title reveal", awaitCondition(5_000) {
-                    val current = find { it.text?.toString() == "Play" && it.isVisibleToUser }
-                        ?.let { Rect().also(it::getBoundsInScreen) }
-                    settled = if (current != null && current == lastBounds) settled + 1 else 0
-                    lastBounds = current
-                    settled >= 4
-                })
+                fun playButton() = awaitNode {
+                    it.viewIdResourceName == "cinema-detail-play" && it.isVisibleToUser && it.isClickable
+                }
+                val initial = playButton()
                 val before = Rect().also(initial::getBoundsInScreen)
                 assertTrue("Play is on screen when Details appears", isInsideVisibleAppBounds(initial))
                 assertFalse("Play has a nonempty action area", before.isEmpty)
                 captureSyntheticScreenshot("detail-action-visible-" + attempt, settleMs = 0)
                 awaitStableScreenshot(listOf(before)).recycle()
-                val after = Rect().also(text("Play")::getBoundsInScreen)
-                assertEquals("The title reveal does not move Play", before, after)
-                click(text("Play"))
+                val after = Rect().also(playButton()::getBoundsInScreen)
+                assertEquals("The title reveal does not move the Play action", before, after)
+                click(playButton())
                 assertTrue("Play reaches the actual Details selection callback",
                     awaitCondition(2_000) { plays.get() == attempt + 1 })
                 assertEquals(fixture.documentId, selected.get())

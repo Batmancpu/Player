@@ -1741,6 +1741,22 @@ class LocalPlaybackAndroidTest {
             // a loaded emulator. Renew it immediately before sending the real touch.
             val touchSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
             assertTrue(touchSurface.performAction(touchSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
+            val drawn = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                val decor = activity.window.decorView
+                decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    var frames = 0
+                    override fun onPreDraw(): Boolean {
+                        if (++frames >= 3) {
+                            if (decor.viewTreeObserver.isAlive) decor.viewTreeObserver.removeOnPreDrawListener(this)
+                            drawn.countDown()
+                        } else decor.postInvalidateOnAnimation()
+                        return true
+                    }
+                })
+                decor.postInvalidateOnAnimation()
+            }
+            assertTrue("The reopened slider has been drawn", drawn.await(3, java.util.concurrent.TimeUnit.SECONDS))
             val beforeTouch = audio.getStreamVolume(stream)
             inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
             awaitChange("The direct slider owns the initial down; bounds=$freshLeft viewport=$viewport x=$x y=$middle before=$beforeTouch") {

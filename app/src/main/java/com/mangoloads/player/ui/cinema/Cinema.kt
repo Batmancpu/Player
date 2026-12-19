@@ -2934,7 +2934,9 @@ private fun DetailHeader(
                     }
                     onPlay(origin, resolvedArtwork)
                 },
-                modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { controlCoordinates = it }.glassJelly(),
+                modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp)
+                    .semantics { testTag = "cinema-detail-play"; testTagsAsResourceId = true }
+                    .onGloballyPositioned { controlCoordinates = it }.glassJelly(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Ink),
             ) {
                 PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)

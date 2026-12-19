@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '9ab8260ce84c6f7715282256326c0bff6b5df473' &&
-      github.event.head_commit.message == 'perf(glass): reduce optical sampling and redundant redraws' }}
+      github.event.before == '33d4ae8a5a2b26195e34a842474e213fd53953f3' &&
+      github.event.head_commit.message == 'fix(test): identify the details action and await slider drawing' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -35,6 +35,4 @@ jobs:
             fi
           done
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

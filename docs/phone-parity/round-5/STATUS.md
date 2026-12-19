@@ -86,3 +86,5 @@ Full-suite follow-up: preserve duplicate caption row identity, wait for navigati
 Source 752287f fixed duplicate caption selection; full-suite retry still exposed route transition timing and landscape injection issues. Measure the settled route and dispatch screen-corrected touch events through the Activity view hierarchy.
 
 P6: six alternating paired trials completed on acb5fca against 582a586. The comparison flagged clean UI p95 +82%, long-drag p95 +68%, menu p95 +25%, and 10-minute UI p95 +74%. These are emulator measurements with sparse clean-window frame reports. Optimize the external texture filter and redundant redraws, then repeat all paired trials and inspect motion. No release authorized while verification remains outstanding.
+
+Source 33d4ae8 optimized the optical filter and redundant redraws. Optimized build passed. Full-suite test identified ambiguous Play text bounds and delayed slider rendering; target the actual tagged action and wait for pre-draw. Focused capture had a black synthetic frame; rerun while the paired benchmark continues.
