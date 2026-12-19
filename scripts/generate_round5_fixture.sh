@@ -17,4 +17,5 @@ ffmpeg -nostdin -hide_banner -loglevel error -y \
 ffmpeg -nostdin -hide_banner -loglevel error -y -i "$temporary" \
   -f srt -i scripts/round5-fixture-captions.srt -f ffmetadata -i scripts/round5-fixture-chapters.txt \
   -map 0:v -map 0:a -map 1:s -map_metadata 2 -map_chapters 2 -c copy -c:s mov_text \
-  -metadata:s:s:0 language=eng -movflags +faststart "$output"
+  -metadata:s:s:0 language=eng -bsf:v 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1' \
+  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart "$output"

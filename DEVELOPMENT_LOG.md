@@ -4332,3 +4332,7 @@ CI 1423, 1425 and 1426 failed at compileDebugKotlin because LocalTrailerDialog l
 ### 2026-12-19 · Round 5 navigation and evidence correction
 
 CI 1427/1428 reported a stale first-frame source assertion after the diagnostic callback changed. Update the contract and device tests for the new accessible chrome. Add local Info, selected speed semantics, per-page menu scroll retention and bounded seek feedback. The host suite passes 161 tests. Inspect focused and full-device results, then verify this exact source.
+
+### 2026-12-19 · Round 5 visual test recovery
+
+Ordinary CI 1431 passed. Focused 1429 failed before capture due to a nested main-thread dispatch. Fix the test helper and tag the synthetic grid as BT.709. Add real compositor capture and a paired benchmark on the pinned baseline and candidate. Performance and full-device outcomes remain pending.

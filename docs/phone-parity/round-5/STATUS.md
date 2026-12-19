@@ -23,3 +23,7 @@ Source c95bcfff: [ordinary 1423](https://github.com/Batmancpu/Player/actions/run
 ## Presentation and test correction
 
 Source 6c202ed3: ordinary 1427 and optimized 1428 stopped at the stale first-frame source contract after adding metrics. The correction updates that contract and adds Info, accessible selected speed markers, per-page menu scrolling, bounded seek feedback and revised device assertions for the new chrome. Focused 1429 and full 1430 results still require inspection. Host suite passed 161 tests locally. New exact-head gates are required.
+
+## Focused test recovery and performance evidence
+
+Source 487015e1 passed [ordinary 1431](https://github.com/Batmancpu/Player/actions/runs/50467344279). Focused 1429 on the preceding revision failed before capture because the test called runOnMainSync recursively. Correct the helper, tag the synthetic video as BT.709, and require the live surface. Add adjacent-frame capture and a paired benchmark with three alternating trials, 30 s and 10 min playback, toggles, seeks, drags, menus and enter/exit cycles. This benchmark requires a separate opt-in dispatch and is pending verification. No release is claimed.

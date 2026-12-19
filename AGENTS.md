@@ -1257,3 +1257,7 @@ CI 1423/1425/1426 failed because the shared trailer adapter lacked new chrome ar
 ### 2026-12-19 · Round 5 navigation correction
 
 CI 1427/1428 stopped at a stale first-frame contract. Updated that contract, device assertions, menu navigation and seek feedback. Host tests pass; exact-head Android and release checks remain pending. See Round 5 STATUS.
+
+### 2026-12-19 · Round 5 visual test recovery
+
+CI 1431 passed. Focused 1429 exposed a nested main-thread test dispatch. Correct the helper, add tagged SDR fixture and paired performance evidence. Verify exact-head gates and inspect captured frames before release.

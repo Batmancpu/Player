@@ -73,7 +73,7 @@ class Round5TransportAndroidTest {
         }
         fun player(): Player? {
             val result = AtomicReference<Player?>()
-            instrument.runOnMainSync {
+            fun read() {
                 fun find(v: View): Player? {
                     if (v is PlayerView) return v.player
                     if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
@@ -81,7 +81,20 @@ class Round5TransportAndroidTest {
                 }
                 result.set(find(host.window.decorView))
             }
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) read()
+            else instrument.runOnMainSync { read() }
             return result.get()
+        }
+        fun liveFrame(): Boolean {
+            val ready = java.util.concurrent.atomic.AtomicBoolean(false)
+            instrument.runOnMainSync {
+                fun visit(v: View) {
+                    if (v is com.mangoloads.player.ui.player.LiveVideoGlassView && v.videoFrameAvailable) ready.set(true)
+                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
+                }
+                visit(host.window.decorView)
+            }
+            return ready.get()
         }
         fun position(): Long {
             val p = AtomicReference(0L)
@@ -92,6 +105,16 @@ class Round5TransportAndroidTest {
             val bitmap = checkNotNull(automation.takeScreenshot())
             try { File(folder, "$name.png").outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) } }
             finally { bitmap.recycle() }
+        }
+        fun captureSeries(prefix: String) {
+            val start = SystemClock.uptimeMillis()
+            for (at in listOf(0L, 33L, 67L, 100L, 150L, 200L, 270L, 350L)) {
+                val wait = at - (SystemClock.uptimeMillis() - start)
+                if (wait > 0) SystemClock.sleep(wait)
+                val actual = SystemClock.uptimeMillis() - start
+                capture("$prefix-$at")
+                android.util.Log.i("Round5Frames", "$prefix requested=$at actual=$actual")
+            }
         }
         try {
             instrument.runOnMainSync {
@@ -107,6 +130,7 @@ class Round5TransportAndroidTest {
                 }
             }
             waitFor { position() in 66_800L..67_200L }
+            waitFor { liveFrame() }
             point("Back 10 seconds")
             capture("round5-paused")
             tap("Forward 10 seconds")
@@ -126,8 +150,11 @@ class Round5TransportAndroidTest {
             } finally { send(MotionEvent.ACTION_CANCEL, down, x + 12, y - 8) }
             instrument.runOnMainSync { assertFalse(checkNotNull(player()).playWhenReady) }
             tap("Playback speed")
-            SystemClock.sleep(350)
+            captureSeries("round5-speed-open")
             capture("round5-speed")
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            captureSeries("round5-speed-close")
+            tap("Playback speed")
             point("1.5×")
             tap("1.5×")
             waitFor { val p = player(); var speed = 0f; instrument.runOnMainSync { speed = p?.playbackParameters?.speed ?: 0f }; speed == 1.5f }

@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
       github.event.before == '6c202ed35da752f56fdf8cced0b3c4fbe6057bf5' &&
-      github.event.head_commit.message == 'fix(player): refine menu navigation and transport evidence' }}
+      github.event.head_commit.message == 'test(player): verify Round 5 motion and paired performance' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -28,3 +28,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

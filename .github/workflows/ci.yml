@@ -446,7 +446,7 @@ jobs:
       contents: read
     needs: [native, fixtures]
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' && 135 || 50 }}
     strategy:
       fail-fast: false
       matrix:
@@ -577,6 +577,18 @@ jobs:
           PLAYER_TEST_TARGET: ${{ inputs.instrumentation_test }}
           HOME_DOCK_TEST: com.mangoloads.player.ui.library.PreviewUiAndroidTest#productionDockHomeExpandsOnlyAtActualTop
         run: |
+          if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames" ]]; then
+            collect_round5_recording() {
+              local status=$?
+              trap - EXIT
+              timeout 15 adb shell pkill -INT screenrecord || true
+              sleep 2
+              timeout 45 adb pull /sdcard/Download/round5-motion.mp4 "$RUNNER_TEMP/player-round5-motion.mp4" || true
+              exit "$status"
+            }
+            trap collect_round5_recording EXIT
+            adb shell screenrecord --time-limit 120 /sdcard/Download/round5-motion.mp4 > "$RUNNER_TEMP/player-round5-record.log" 2>&1 &
+          fi
           if [[ "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#selectedHomeActivationExpandsThenReturnsThenRefreshesExactlyOnce" ||
                 "$PLAYER_TEST_TARGET" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#continuousDockRendererRetainsCommittedIdentityAndReverses" ||
@@ -631,7 +643,8 @@ jobs:
             if [[ "$target" == "com.mangoloads.player.ui.library.PreviewUiAndroidTest#phoneParityNavigationCapturesRenderedFrames" ]]; then
               profile_args+=("-Pandroid.testInstrumentationRunnerArguments.playerProfile=${{ matrix.shard }}")
             fi
-            if [[ "$target" != "com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes" ]]; then
+            if [[ "$target" != "com.mangoloads.player.ui.library.Round4VisualComparisonTest#captureMatchedRoutes" &&
+                  "$target" != "com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial" ]]; then
               bash scripts/ci_gradle.sh --max-workers=3 --stacktrace \
                 -PplayerNativeAbis=arm64-v8a,x86_64 \
                 "-Pandroid.testInstrumentationRunnerArguments.class=$target" "${profile_args[@]}" \
@@ -761,7 +774,61 @@ jobs:
           mkdir -p "$RUNNER_TEMP/player-screens"
           adb pull /sdcard/Android/data/com.mangoloads.player/files/round5-visual "$RUNNER_TEMP/player-screens"
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
-            round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png
+            round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
+            round5-speed-open-100.png round5-speed-open-200.png round5-speed-close-100.png
+
+      - uses: actions/checkout@v6
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        with:
+          ref: 582a5863e5c836ddb19ed0c47840a2894802e4f4
+          path: round5-baseline
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Run three alternating paired playback trials
+        if: ${{ inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/r5-performance" "$RUNNER_TEMP/r5-apks/candidate" "$RUNNER_TEMP/r5-apks/baseline"
+          build_apks() {
+            local side="$1"
+            bash scripts/ci_gradle.sh --max-workers=3 --stacktrace -PplayerNativeAbis=arm64-v8a,x86_64 \
+              :app:assembleDebug :app:assembleDebugAndroidTest
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/r5-apks/$side/app.apk"
+            cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/r5-apks/$side/test.apk"
+          }
+          build_apks candidate
+          cp app/src/androidTest/java/com/mangoloads/player/ui/library/Round5PerformanceAndroidTest.kt \
+            round5-baseline/app/src/androidTest/java/com/mangoloads/player/ui/library/
+          cp app/src/androidTest/assets/round5-transport-grid.mp4 round5-baseline/app/src/androidTest/assets/
+          (cd round5-baseline && build_apks baseline)
+          run_trial() {
+            local side="$1" trial="$2"
+            adb install -r -t "$RUNNER_TEMP/r5-apks/$side/app.apk"
+            adb install -r -t "$RUNNER_TEMP/r5-apks/$side/test.apk"
+            adb shell rm -rf /sdcard/Android/data/com.mangoloads.player/files/round5-performance
+            adb shell am instrument -w -r -e class 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' \
+              -e comparisonSide "$side" -e trial "$trial" \
+              com.mangoloads.player.test/androidx.test.runner.AndroidJUnitRunner \
+              | tee "$RUNNER_TEMP/r5-performance/$side-$trial.log"
+            grep -q 'OK (1 test)' "$RUNNER_TEMP/r5-performance/$side-$trial.log"
+            adb pull "/sdcard/Android/data/com.mangoloads.player/files/round5-performance/$side-$trial.json" "$RUNNER_TEMP/r5-performance/"
+          }
+          for trial in 0 1 2; do
+            if (( trial % 2 == 0 )); then order="candidate baseline"; else order="baseline candidate"; fi
+            for side in $order; do run_trial "$side" "$trial"; done
+          done
+          python3 scripts/summarize_round5_trials.py "$RUNNER_TEMP/r5-performance" \
+            | tee "$RUNNER_TEMP/r5-performance/summary.json"
+
+      - name: Upload paired playback metrics
+        if: ${{ always() && inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: brrPlayer-round5-performance-${{ github.sha }}
+          path: ${{ runner.temp }}/r5-performance
+          if-no-files-found: error
 
       - name: Build and launch R8 optimized app on Android 15
         if: ${{ matrix.shard == 0 && inputs.instrumentation_test == '' }}
@@ -856,6 +923,8 @@ jobs:
             ${{ runner.temp }}/player-parity-synthetic.mp4
             ${{ runner.temp }}/player-screenrecord.log
             ${{ runner.temp }}/player-visual-video.json
+            ${{ runner.temp }}/player-round5-motion.mp4
+            ${{ runner.temp }}/player-round5-record.log
           if-no-files-found: warn
           retention-days: 14
 
