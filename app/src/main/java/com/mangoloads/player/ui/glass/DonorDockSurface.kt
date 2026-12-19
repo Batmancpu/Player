@@ -27,6 +27,8 @@ import com.mangoloads.player.ui.glass.floatingtabbar.rememberPlayerPage
 
 @Composable
 internal fun Modifier.donorDockSurface(shape: CornerBasedShape): Modifier {
+    // The donor blur hides this reduced sampling resolution on the dock surface.
+    val sampleScale = .7f
     val appearance = LocalPlayerAppearance.current
     val page = rememberPlayerPage()
     val light = MaterialTheme.colorScheme.surface.luminance() > .5f
@@ -45,10 +47,10 @@ internal fun Modifier.donorDockSurface(shape: CornerBasedShape): Modifier {
         backdrop = page, shape = { shape },
         effects = {
             colorControls(saturation = appearance.saturation * appearance[GlassAdjustment.SATURATION])
-            if (blurScale > 0f) blur(10.dp.toPx() * blurScale)
+            if (blurScale > 0f) blur(10.dp.toPx() * blurScale * sampleScale)
             if (width > 0f && strength > 0f) lens(
-                refractionHeight = 19.dp.toPx() * width,
-                refractionAmount = 30.dp.toPx() * strength,
+                refractionHeight = 19.dp.toPx() * width * sampleScale,
+                refractionAmount = 30.dp.toPx() * strength * sampleScale,
                 depthEffect = appearance.depth && appearance.qualityBudget.depth,
             )
         },
@@ -58,6 +60,7 @@ internal fun Modifier.donorDockSurface(shape: CornerBasedShape): Modifier {
             ((if (light) .18f else .10f) * appearance[GlassAdjustment.SHADOW]).coerceIn(0f, 1f))) },
         innerShadow = { InnerShadow(radius = 5.dp, offset = DpOffset(2.dp, 2.dp),
             color = Color.White.copy(alpha = if (light) .30f else .16f)) },
+        backdropScale = sampleScale,
         onDrawSurface = {
             drawRect(tint)
             drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (light) .16f else .07f), Color.Transparent)))

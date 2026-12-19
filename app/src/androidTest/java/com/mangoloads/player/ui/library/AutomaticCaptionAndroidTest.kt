@@ -125,12 +125,20 @@ class AutomaticCaptionAndroidTest {
                 player.addListener(object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { transitions.incrementAndGet() }
                 })
+                player.seekTo(750L)
                 player.play()
             }
+            var cueRetries = 0
             awaitPlayer("The owned full ASS must draw a bitmap cue in the real renderer") { candidate ->
-                (selectedLabel(candidate) == "Owned full English" && candidate.currentCues.cues.any { cue ->
+                val hasBitmap = candidate.currentCues.cues.any { cue ->
                     cue.bitmap?.let { it.width > 1 && it.height > 1 } == true
-                }).also {
+                }
+                // A slow emulator can pass the short cue window before the test samples it.
+                if (!hasBitmap && candidate.currentPosition > 2600L && cueRetries < 2) {
+                    cueRetries++
+                    candidate.seekTo(750L)
+                }
+                (selectedLabel(candidate) == "Owned full English" && hasBitmap).also {
                     if (it) candidate.pause()
                 }
             }

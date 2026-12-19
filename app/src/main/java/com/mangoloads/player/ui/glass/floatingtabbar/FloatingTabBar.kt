@@ -1197,7 +1197,11 @@ private fun SharedTransitionScope.ExpandedTabs(
     val pillMask = remember { TabPillMask() }
     pillMask.rect = livePillBounds
     val currentLivePillBounds by rememberUpdatedState(livePillBounds)
-    val maskForeground = { glassPill && showPill && (raisedAtRest || !pill.isFlat) }
+    val maskForeground = {
+        val position = pill.position
+        showPill && (raisedAtRest || !pill.isFlat || pill.isHeld ||
+            kotlin.math.abs(position - currentSelectedTabIndex) > .001f)
+    }
     pillMask.active = maskForeground
     val currentMaskForeground by rememberUpdatedState(maskForeground)
 

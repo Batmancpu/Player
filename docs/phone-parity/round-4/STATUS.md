@@ -65,3 +65,9 @@ The one-time dispatcher on f8b8a35 was skipped because its parent guard still re
 [CI on 6bf91ca](https://github.com/Batmancpu/Player/actions/runs/50389645471) passed offline playback and three device shards. The remaining shard caught a stationary Home tint during a drag and a preview touch failure. Focused and optimized checks passed. The comparison passed after a transient checkout SSL timeout was retried. Phase-separated measurements still show a consistent emulator regression, with all measured frames missing deadlines. Physical GPU performance remains unknown.
 
 The glass row now owns pointer input even without a collapse adapter. The preview has a separately named, directly tappable play row and image. Its device test targets the actual play control. Fresh full, focused and matched checks are required. No release published.
+
+## Rendering cost and input repair
+
+[Full suite](https://github.com/Batmancpu/Player/actions/runs/50418871168) passed offline playback and three shards' unaffected checks. Shard 1 missed a bitmap subtitle cue and failed the dock tint test. Shard 2 missed a local trailer frame. Focused, ordinary and optimized gates passed. The local executor failed to reconnect, so subsequent changes use the GitHub connector and Actions.
+
+The previous matched runs showed consistent software-emulator frame regressions and missed deadlines on every frame on both builds. The dock's blurred surface and flat indicator now sample at 70% resolution, with effect radii scaled consistently. The moving foreground mask now also follows direct gestures on the solid fallback and reduced-motion paths. The drag test no longer pauses for a screenshot mid-gesture. The subtitle test seeks back into its owned fixture at most twice if sampling misses the cue. The next matched run and full suite must verify these changes. No release published.

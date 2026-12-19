@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '6bf91ca5709eca7ec7dbadf9ced9722bce1cd3e9' &&
-      github.event.head_commit.message == 'fix(player): own glass pointer and expose preview play target' }}
+      github.event.before == '455ed1c7a61778b309f412270a8922eb1e989872' &&
+      github.event.head_commit.message == 'fix(player): reduce dock sampling and preserve gesture tint' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

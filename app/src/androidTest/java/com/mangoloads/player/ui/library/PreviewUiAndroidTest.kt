@@ -1240,8 +1240,7 @@ class PreviewUiAndroidTest {
             inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
             val partialX = home.exactCenterX() + (movies.exactCenterX() - home.exactCenterX()) * .40f
             inject(MotionEvent.ACTION_MOVE, partialX, home.exactCenterY())
-            awaitStableScreenshot(dockRegions).recycle()
-            captureSyntheticScreenshot("dock-partial-glyph-mask", settleMs = 0)
+            SystemClock.sleep(50)
             inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
             SystemClock.sleep(750) // Let the donor spring reach the held pointer.
             moving = awaitStableScreenshot(dockRegions)

@@ -432,13 +432,15 @@ internal fun FlatSelectionPill(
         return
     }
     val page = rememberPlayerPage()
-    val blurPx = with(LocalDensity.current) { INDICATOR_BLUR.toPx() * ind.blur }
+    val sampleScale = .7f
+    val blurPx = with(LocalDensity.current) { INDICATOR_BLUR.toPx() * ind.blur * sampleScale }
     val backdrop = remember(page, barGlass) { PageAndBarBackdrop(page, barGlass) }
     // Frosted: halaman dan kaca bar di bawah indikator di-blur, lalu diberi
     // warna fill indikator di atasnya. Tab digambar di atas pill ini, jadi
     // ikon dan labelnya tetap tajam.
     Box(
         modifier.drawBackdrop(
+            backdropScale = sampleScale,
             backdrop = backdrop,
             shape = { shape },
             effects = {
@@ -450,8 +452,8 @@ internal fun FlatSelectionPill(
                 // Lengkung lensa tetap ada saat indikator diam, tidak hanya saat digeser.
                 if (ind.restLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     lens(
-                        refractionHeight = PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth,
-                        refractionAmount = PILL_LENS_AMOUNT.toPx() * ind.restRefraction,
+                        refractionHeight = PILL_LENS_HEIGHT.toPx() * ind.restRefractionWidth * sampleScale,
+                        refractionAmount = PILL_LENS_AMOUNT.toPx() * ind.restRefraction * sampleScale,
                         depthEffect = ind.depth > 0f,
                         chromaticAberration = false,
                     )
