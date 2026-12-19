@@ -234,7 +234,14 @@ class Round5TransportAndroidTest {
             captureSeries("round5-speed-close")
             tap("Playback speed")
             point("1.5×")
-            tap("1.5×")
+            val speedNode = checkNotNull(node("1.5×"))
+            var speedAction: AccessibilityNodeInfo? = speedNode
+            repeat(3) {
+                if (speedAction?.actionList?.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK) != true)
+                    speedAction = speedAction?.parent
+            }
+            assertTrue("Select the visible speed row", checkNotNull(speedAction)
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             waitFor { val p = player(); var speed = 0f; instrument.runOnMainSync { speed = p?.playbackParameters?.speed ?: 0f }; speed == 1.5f }
             tap("Playback options")
             SystemClock.sleep(350)

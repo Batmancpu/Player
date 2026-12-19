@@ -11,8 +11,8 @@ internal enum class PlaybackAdjustmentKind(val sliderOnLeft: Boolean) {
     companion object {
         fun forSurfaceStart(xFraction: Float): PlaybackAdjustmentKind? = when {
             !xFraction.isFinite() || xFraction !in 0f..1f -> null
-            xFraction < .25f -> WINDOW_BRIGHTNESS
-            xFraction > .75f -> MEDIA_VOLUME
+            xFraction < .25f -> MEDIA_VOLUME
+            xFraction > .75f -> WINDOW_BRIGHTNESS
             else -> null
         }
     }

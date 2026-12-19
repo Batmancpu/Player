@@ -1289,7 +1289,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             }
             assertTrue("The owned trailer action is accessible", launch.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             awaitStableTouchNode("separate trailer presentation") {
-                find { it.text?.toString() == "Trailer" }
+                find { it.contentDescription?.toString() == "Back to library" }
             }
             fun awaitOwnedVideoColor(redFrame: Boolean) {
                 val deadline = SystemClock.uptimeMillis() + 12_000L

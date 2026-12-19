@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '4a8b436ec28b7c545b4ce47aebc103104936cfd6' &&
-      github.event.head_commit.message == 'test(player): wait for rendered synthetic frames' }}
+      github.event.before == 'd19208c5e0ac4689deb4226dc1fd0a4569a9c862' &&
+      github.event.head_commit.message == 'fix(player): reconcile gestures and verification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

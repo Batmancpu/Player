@@ -8,10 +8,11 @@ internal fun captionViewportLayout(
     letterbox: Float,
     chromeClearancePx: Int,
     viewportHeightPx: Int,
+    maxInsetFraction: Float = .48f,
 ): CaptionViewportLayout {
     val original = (preferred + letterbox).coerceIn(0f, .48f)
     if (viewportHeightPx <= 0 || chromeClearancePx <= 0) return CaptionViewportLayout(0, original)
-    val inset = chromeClearancePx.coerceAtMost((viewportHeightPx * .48f).toInt())
+    val inset = chromeClearancePx.coerceAtMost((viewportHeightPx * maxInsetFraction.coerceIn(0f, .75f)).toInt())
     val visibleHeight = viewportHeightPx - inset
     val remaining = ((original * viewportHeightPx - inset).coerceAtLeast(0f) / visibleHeight)
     return CaptionViewportLayout(inset, remaining)

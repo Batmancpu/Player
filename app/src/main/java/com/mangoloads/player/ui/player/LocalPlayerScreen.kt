@@ -1357,6 +1357,7 @@ internal fun LocalPlayerScreen(
                                     captionBottomPadding, letterbox,
                                     maxOf(captionChromeClearancePx, menuInsets.bottom, transportInsets.bottom),
                                     captionViewportHeightPx,
+                                    maxInsetFraction = if (openingVisible || openingExitClearance) .75f else .48f,
                                 )
                                 val rightInset = maxOf(menuInsets.right, transportInsets.right)
                                 if (paddingBottom != viewport.bottomInsetPx || paddingRight != rightInset) {

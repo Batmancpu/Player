@@ -17,6 +17,10 @@ class CaptionChromeClearanceTest {
         assertEquals(CaptionViewportLayout(43, 0f), captionViewportLayout(.10f, 0f, 80, 90))
     }
 
+    @Test fun openingPillCanReserveMoreSpaceInLandscape() {
+        assertEquals(CaptionViewportLayout(60, 0f), captionViewportLayout(.10f, 0f, 60, 90, .75f))
+    }
+
     @Test fun capsOnlyAutomaticLiftBelowCenterTransport() {
         val lift = limitCaptionLetterboxLift(.08f, .28f, 600, 336f, .0533f)
         assertEquals(.2001f, lift, .0001f)

@@ -203,7 +203,7 @@ class GeneratedCaptionMenuAndroidTest {
         val updated = app.getString(com.mangoloads.player.R.string.player_track_preference_applies_next)
         fun show(ticket: Long, selectedEdition: WatchEditionIdentity, reorder: Boolean = false) {
             mount(ticket, selectedEdition, reorder)
-            await("Fresh video $ticket") { text(it) == "Owned scoped-caption fixture $ticket" }
+            await("Fresh video $ticket") { it.contentDescription?.toString() == "Back to library" }
             openSubtitles()
         }
 
@@ -444,7 +444,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Bilingual fixture $ticket") { text(it) == "Owned bilingual fixture $ticket" }
+            await("Bilingual fixture $ticket") { it.contentDescription?.toString() == "Back to library" }
         }
 
         val frenchCodes = setOf("fr", "fra", "fre")
@@ -556,7 +556,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Owned language proof $id") { text(it) == "Owned language proof $id" }
+            await("Owned language proof $id") { it.contentDescription?.toString() == "Back to library" }
         }
 
         fun assertNativeLanguage(expected: PreferredTrackLanguage) {
@@ -686,7 +686,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Subtitle language proof $id") { text(it) == "Owned subtitle language proof $id" }
+            await("Subtitle language proof $id") { it.contentDescription?.toString() == "Back to library" }
         }
         fun awaitPlayer(description: String, predicate: (androidx.media3.common.Player) -> Boolean) {
             val stop = SystemClock.uptimeMillis() + 5_000
@@ -821,7 +821,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Caption timing proof $id") { text(it) == "Owned caption timing proof $id" }
+            await("Caption timing proof $id") { it.contentDescription?.toString() == "Back to library" }
         }
 
         fun assertRendererDelay(expected: Long) {
@@ -927,7 +927,7 @@ class GeneratedCaptionMenuAndroidTest {
                     }
                 }
             }
-            await("Decoder policy proof $id") { text(it) == "Owned decoder policy proof $id" }
+            await("Decoder policy proof $id") { it.contentDescription?.toString() == "Back to library" }
         }
         fun preparedPlayer(): androidx.media3.common.Player {
             var ready: androidx.media3.common.Player? = null

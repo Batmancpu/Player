@@ -6,8 +6,8 @@ import org.junit.Test
 
 class PlaybackSideAdjustmentTest {
     @Test fun oppositePhysicalSidesKeepTheCentreUnclaimed() {
-        val brightness = PlaybackAdjustmentKind.forSurfaceStart(.1f)
-        val volume = PlaybackAdjustmentKind.forSurfaceStart(.9f)
+        val brightness = PlaybackAdjustmentKind.forSurfaceStart(.9f)
+        val volume = PlaybackAdjustmentKind.forSurfaceStart(.1f)
         assertEquals(PlaybackAdjustmentKind.WINDOW_BRIGHTNESS, brightness)
         assertEquals(PlaybackAdjustmentKind.MEDIA_VOLUME, volume)
         assertFalse(brightness!!.sliderOnLeft)

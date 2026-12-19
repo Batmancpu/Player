@@ -1416,7 +1416,7 @@ class LocalPlaybackAndroidTest {
     }
 
     @Test(timeout = 75_000)
-    fun rightSwipeChangesAndroidMediaStreamAndVolumeKeyUsesTheSameStream() {
+    fun leftSwipeChangesAndroidMediaStreamAndVolumeKeyUsesTheSameStream() {
         val audio = checkNotNull(context.getSystemService(android.media.AudioManager::class.java))
         val stream = android.media.AudioManager.STREAM_MUSIC
         val original = audio.getStreamVolume(stream)
@@ -1467,7 +1467,7 @@ class LocalPlaybackAndroidTest {
             val bounds = android.graphics.Rect().also(surface::getBoundsInScreen)
             assertTrue(bounds.width() > 0 && bounds.height() > 0)
             instrumentation.runOnMainSync { assertEquals(stream, activity.volumeControlStream) }
-            val x = bounds.left + bounds.width() * 7 / 8
+            val x = bounds.left + bounds.width() / 8
             val from = bounds.top + bounds.height() * 3 / 4
             val to = bounds.top + bounds.height() * 3 / 8
             fun input(command: String) {
@@ -1475,7 +1475,7 @@ class LocalPlaybackAndroidTest {
             }
             input("input swipe $x $from $x $to 380")
             val afterSwipe = audio.getStreamVolume(stream)
-            assertTrue("Right swipe must change actual Android STREAM_MUSIC, not just player gain", afterSwipe > initial)
+            assertTrue("Left swipe must change actual Android STREAM_MUSIC, not just player gain", afterSwipe > initial)
             val level = MediaVolumeLevel(min, max, afterSwipe, false)
             val expectedReading = context.getString(com.mangoloads.player.R.string.player_media_volume_percent, level.percent)
             captureSyntheticScreenshot("side-slider-volume-raw", settleMs = 0)
@@ -1492,14 +1492,14 @@ class LocalPlaybackAndroidTest {
                 (afterSwipe - min).toFloat() / (max - min), checkNotNull(volumeReading.rangeInfo).current, .001f)
             val priorBrightness = AtomicReference<Float>()
             instrumentation.runOnMainSync { priorBrightness.set(activity.window.attributes.screenBrightness) }
-            val left = bounds.left + bounds.width() / 8
-            input("input swipe $left $from $left $to 380")
+            val right = bounds.left + bounds.width() * 7 / 8
+            input("input swipe $right $from $right $to 380")
             instrumentation.runOnMainSync {
                 val changed = activity.window.attributes.screenBrightness
-                assertTrue("Left swipe adjusts the player's window brightness",
+                assertTrue("Right swipe adjusts the player's window brightness",
                     changed in 0.02f..1f && changed > priorBrightness.get())
             }
-            assertEquals("Left swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
+            assertEquals("Right swipe must not change Android media volume", afterSwipe, audio.getStreamVolume(stream))
             // Exercise direct touch left for volume, right for brightness after the raw gestures.
             // A prior side control can overlap the next video gesture. Wait for
             // its exit so each raw gesture begins on the video surface.
@@ -1540,7 +1540,7 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("side-slider-volume-left")
 
             awaitSideControlsHidden()
-            input("input swipe $left $from $left $to 380")
+            input("input swipe $right $from $right $to 380")
             val rightSlider = awaitNode { it.viewIdResourceName == "player-side-slider-brightness" && it.isVisibleToUser }
             val brightnessBounds = android.graphics.Rect().also(rightSlider::getBoundsInScreen)
             assertTrue("Brightness is shown at the physical right", brightnessBounds.centerX() > bounds.centerX())
