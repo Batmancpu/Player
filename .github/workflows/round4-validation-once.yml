@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '455ed1c7a61778b309f412270a8922eb1e989872' &&
-      github.event.head_commit.message == 'fix(player): reduce dock sampling and preserve gesture tint' }}
+      github.event.before == 'c41caf95f87ddccf26ef7232ffc8352926390819' &&
+      github.event.head_commit.message == 'fix(player): verify ratings and reduce moving lens cost' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

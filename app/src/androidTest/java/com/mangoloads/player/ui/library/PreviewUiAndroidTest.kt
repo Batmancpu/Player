@@ -3562,10 +3562,17 @@ class PreviewUiAndroidTest {
             assertTrue(awaitCondition(5_000) { visibleDockTabs().size == 4 && position() == "Dock scroll 0:0" })
             repeat(2) { assertTrue(swipeProductionHome(upward = true)) }
             assertTrue(awaitCondition(5_000) { visibleDockTabs().size == 2 && position() != "Dock scroll 0:0" })
-            SystemClock.sleep(600)
-            val retained = checkNotNull(position())
+            var previous: String? = null
+            var stableSamples = 0
+            assertTrue("Home scroll settles before activation", awaitCondition(10_000) {
+                val current = position()
+                stableSamples = if (current != null && current == previous) stableSamples + 1 else 0
+                previous = current
+                stableSamples >= 16
+            })
+            val retained = checkNotNull(previous)
             tapHome()
-            assertTrue("Selected compact Home expands without resetting content",
+            assertTrue("Selected compact Home expands without resetting content at $retained; current=${position()}",
                 awaitCondition(5_000) { visibleDockTabs().size == 4 && position() == retained })
             assertEquals(0, scans.get())
             captureSyntheticScreenshot("round2-home-expanded-in-place", settleMs = 0)

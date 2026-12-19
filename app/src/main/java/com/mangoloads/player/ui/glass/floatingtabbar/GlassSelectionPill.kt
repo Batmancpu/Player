@@ -564,6 +564,9 @@ internal fun GlassSelectionPill(
     val tabsBackdrop = remember(tabRow, iconTint, motion, iconLiftMul) {
         PillTabsBackdrop(tabRow, iconTint) { 1f + PILL_ICON_LIFT_SCALE * iconLiftMul * motion.material }
     }
+    // The moving lens is low-pass glass. Render its optical backdrop at the
+    // same reduced resolution as the resting indicator.
+    val sampleScale = .7f
     val backdrop = remember(page, barGlass, tabsBackdrop, fillColor, edge, fillMul) {
         SelectionPillBackdrop(page, barGlass, tabsBackdrop, Color.Unspecified, edge) {
             fillColor.copy(alpha = (fillColor.alpha * fillMul * (1f - motion.material)).coerceIn(0f, 1f))
@@ -573,6 +576,7 @@ internal fun GlassSelectionPill(
         // Cross-fades into the blurred flat pill underneath as the blur returns.
         modifier.graphicsLayer { alpha = 1f - motion.blurMix }.drawBackdrop(
             backdrop = backdrop,
+            backdropScale = sampleScale,
             shape = { shape },
             effects = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -583,8 +587,8 @@ internal fun GlassSelectionPill(
                     val liftAmount = PILL_LENS_AMOUNT.toPx() * ind.liftRefraction
                     val liftHeight = PILL_LENS_HEIGHT.toPx() * ind.liftRefractionWidth
                     lens(
-                        refractionHeight = restHeight + (liftHeight - restHeight) * motion.glassPresence,
-                        refractionAmount = restAmount + (liftAmount - restAmount) * motion.material,
+                        refractionHeight = (restHeight + (liftHeight - restHeight) * motion.glassPresence) * sampleScale,
+                        refractionAmount = (restAmount + (liftAmount - restAmount) * motion.material) * sampleScale,
                         depthEffect = ind.depth > 0f,
                         chromaticAberration = false,
                         chromaticStrength = PILL_CHROMATIC_STRENGTH * 0f * motion.material,
