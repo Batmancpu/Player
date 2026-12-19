@@ -264,6 +264,7 @@ internal fun LocalPlayerScreen(
     var isScrubbing by remember(target.uri) { mutableStateOf(false) }
     var locked by remember(target.uri) { mutableStateOf(false) }
     var surfacePressed by remember(target.uri) { mutableStateOf(false) }
+    var chromePressCount by remember(target.uri) { mutableIntStateOf(0) }
     val accessibility = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
     var touchExploration by remember(accessibility) { mutableStateOf(accessibility?.isTouchExplorationEnabled == true) }
     DisposableEffect(accessibility) {
@@ -277,7 +278,8 @@ internal fun LocalPlayerScreen(
         visible = controlsVisible && firstFrame,
         playing = isPlaying,
         pausedReady = !playRequested && playbackState == Player.STATE_READY,
-        blocked = isScrubbing || locked || surfacePressed || touchExploration || menu != null || error ||
+        blocked = isScrubbing || locked || surfacePressed || chromePressCount > 0 || touchExploration ||
+            menu != null || menuMotion.value > 0f || error ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
     )
     var importedSubtitle by remember(target.uri) { mutableStateOf(savedPlayerSubtitle(context, target)) }
@@ -583,6 +585,9 @@ internal fun LocalPlayerScreen(
             }
         }
     }
+    val presentationMetrics = remember(player) {
+        com.mangoloads.player.ui.privacy.PlaybackPresentationMetrics { android.os.SystemClock.elapsedRealtime() }
+    }
     val transport = remember(player, target.sessionId) {
         PlaybackController(Media3PlaybackBackend(
             PlaybackIdentity(target.sessionId, target.documentId, target.displayTitle),
@@ -672,7 +677,7 @@ internal fun LocalPlayerScreen(
             }
         }
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrame = true }
+            override fun onRenderedFirstFrame() { firstFrame = true; presentationMetrics.firstFrame() }
             override fun onPlayerError(failure: PlaybackException) {
                 releaseBoost()
                 generatedAttach?.let { prior ->
@@ -715,6 +720,7 @@ internal fun LocalPlayerScreen(
                 error = true
             }
             override fun onPlaybackStateChanged(state: Int) {
+                presentationMetrics.playbackChange()
                 playbackState = state
                 if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) releaseBoost()
                 if (state == Player.STATE_ENDED) {
@@ -905,6 +911,33 @@ internal fun LocalPlayerScreen(
             .filterIsInstance<Activity>().firstOrNull()
     }
     val window = hostActivity?.window
+    val metricPhase = when {
+        error -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.ERROR
+        menu != null || menuMotion.value > 0f -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.MENU
+        isScrubbing -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.SCRUB
+        chromePressCount > 0 -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.PRESS
+        playerChromeVisible && !locked -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.CHROME
+        else -> com.mangoloads.player.ui.privacy.PlaybackPresentationPhase.HIDDEN
+    }
+    SideEffect { presentationMetrics.phase(metricPhase) }
+    if (window != null && android.os.Build.VERSION.SDK_INT >= 31) {
+        DisposableEffect(window, presentationMetrics, lifecycleStage) {
+            var registered = false
+            val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
+                if (metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
+                    presentationMetrics.frame(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION),
+                        metrics.getMetric(android.view.FrameMetrics.DEADLINE), dropped)
+                }
+            }
+            if (lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) {
+                registered = try {
+                    window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+                    true
+                } catch (_: IllegalStateException) { false } catch (_: IllegalArgumentException) { false }
+            }
+            onDispose { if (registered) window.removeOnFrameMetricsAvailableListener(listener) }
+        }
+    }
     val mediaVolume = remember(context) {
         context.getSystemService(AudioManager::class.java)?.let(::SystemMediaVolume)
     }
@@ -1058,7 +1091,7 @@ internal fun LocalPlayerScreen(
     val audioTitle = stringResource(R.string.player_audio_tracks)
     val subtitleTitle = stringResource(R.string.player_subtitle_tracks)
     val menuLabels = stringResource(R.string.player_caption_appearance)
-    val bottomChromeVisible = playerChromeVisible && !locked && !playerMenuExpanded
+    val bottomChromeVisible = playerChromeVisible && !locked
     var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
     var captionViewportHeightPx by remember { mutableIntStateOf(0) }
     var retainingBottomChrome by remember { mutableStateOf(bottomChromeVisible) }
@@ -1212,10 +1245,17 @@ internal fun LocalPlayerScreen(
             onUnlock = { locked = false; controlsVisible = true; chromeInteractionEpoch++ },
             onScrubbingChanged = { isScrubbing = it; chromeInteractionEpoch++ },
             onInteraction = { chromeInteractionEpoch++ },
+            onChromePressChanged = { down ->
+                chromePressCount = (chromePressCount + if (down) 1 else -1).coerceAtLeast(0)
+                chromeInteractionEpoch++
+            },
             videoContent = {
                 if (useLiveGlass) {
                     AndroidView(
-                        factory = { LiveVideoGlassView(it, player) { liveGlassFailed = true } },
+                        factory = {
+                            presentationMetrics.attach()
+                            LiveVideoGlassView(it, player) { presentationMetrics.shaderFailure(); liveGlassFailed = true }
+                        },
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
                             surface.updateVideo(
@@ -1235,6 +1275,7 @@ internal fun LocalPlayerScreen(
                             )
                         },
                         onRelease = { surface ->
+                            presentationMetrics.detach()
                             if (livePatches.view === surface) livePatches.view = null
                             surface.close()
                         },
@@ -1244,6 +1285,7 @@ internal fun LocalPlayerScreen(
                 key(useLiveGlass) {
                     AndroidView(
                         factory = { viewContext ->
+                            if (!useLiveGlass) presentationMetrics.attach()
                             val view = if (useLiveGlass) {
                                 LayoutInflater.from(viewContext).inflate(R.layout.player_overlay_view, null) as PlayerView
                             } else PlayerView(viewContext)
@@ -1252,6 +1294,7 @@ internal fun LocalPlayerScreen(
                             view
                         },
                         onRelease = {
+                            if (!useLiveGlass) presentationMetrics.detach()
                             if (directVideoView === it.videoSurfaceView) directVideoView = null
                             it.player = null
                         },
@@ -1261,13 +1304,9 @@ internal fun LocalPlayerScreen(
                             it.keepScreenOn = isPlaying
                             it.setResizeMode(resizeMode)
                             it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
-                                // The track picker may occupy the entire caption landing area.
-                                // Hide only the view, never the selected track or current cue.
-                                val showCue = menu != PlayerMenuPage.SUBTITLES && menu != PlayerMenuPage.AUDIO &&
-                                    menu != PlayerMenuPage.AUDIO_LANGUAGE && menu != PlayerMenuPage.SUBTITLE_LANGUAGE &&
-                                    menu != PlayerMenuPage.CAPTION_DEFAULTS && menu != PlayerMenuPage.DECODER_RECOVERY
-                                val desiredVisibility = if (showCue) android.view.View.VISIBLE else android.view.View.INVISIBLE
-                                if (visibility != desiredVisibility) visibility = desiredVisibility
+                                // Keep cues visible through menus. The measured menu reserves a
+                                // side lane or a lower inset in this subtitle view.
+                                if (visibility != android.view.View.VISIBLE) visibility = android.view.View.VISIBLE
                                 val customStyle = captionStyle != "System"
                                 setApplyEmbeddedStyles(!customStyle)
                                 setApplyEmbeddedFontSizes(false)
@@ -1296,13 +1335,22 @@ internal fun LocalPlayerScreen(
                                         captionViewportHeightPx / 2f + captionCenterClearancePx, captionTextSize,
                                     )
                                 } else fitLift
-                                val viewport = captionViewportLayout(
-                                    captionBottomPadding, letterbox, captionChromeClearancePx, captionViewportHeightPx,
+                                val menuRect = menuAnchor.captionExclusion
+                                val location = IntArray(2)
+                                getLocationInWindow(location)
+                                val menuInsets = if (menuRect == null) CaptionExclusionInsets() else captionMenuExclusion(
+                                    width, height, (menuRect.left - location[0]).roundToInt(),
+                                    (menuRect.top - location[1]).roundToInt(), (menuRect.right - location[0]).roundToInt(),
+                                    (menuRect.bottom - location[1]).roundToInt(),
+                                    (180 * resources.displayMetrics.density).roundToInt(),
+                                    (8 * resources.displayMetrics.density).roundToInt(),
                                 )
-                                // WebVTT's implicit negative line ignores the fractional bottom
-                                // margin. Adjust the actual caption viewport, not the video.
-                                if (paddingBottom != viewport.bottomInsetPx) {
-                                    setPadding(paddingLeft, paddingTop, paddingRight, viewport.bottomInsetPx)
+                                val viewport = captionViewportLayout(
+                                    captionBottomPadding, letterbox, maxOf(captionChromeClearancePx, menuInsets.bottom),
+                                    captionViewportHeightPx,
+                                )
+                                if (paddingBottom != viewport.bottomInsetPx || paddingRight != menuInsets.right) {
+                                    setPadding(paddingLeft, paddingTop, menuInsets.right, viewport.bottomInsetPx)
                                 }
                                 if (captionViewportHeightPx > 0) {
                                     setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, captionTextSize * captionViewportHeightPx)
@@ -1673,6 +1721,7 @@ internal fun LocalPlayerScreen(
                                                 systemVolume = mediaVolume?.snapshot(),
                                                 playerGain = player.volume,
                                                 recentRoutes = recentRoutes?.snapshot(),
+                                                presentation = presentationMetrics.snapshot(),
                                                 mediaRuntime = capturePlaybackMediaRuntimeFacts(
                                                     player, playbackEngine.decoderManager.activeVideoMode?.name, captionDelayMs,
                                                 ),
@@ -2319,25 +2368,31 @@ internal fun UniversalPlaybackPresentation(
     state: PlaybackSnapshot,
     chrome: PlaybackChromeState,
     controlPatches: VideoGlassPatches?,
-    menuAnchor: PlayerMenuAnchor,
-    menuProgress: Float,
+    menuAnchor: PlayerMenuAnchor = remember { PlayerMenuAnchor() },
+    menuProgress: Float = 0f,
     onBottomChromeHeight: (Int) -> Unit = {},
     onClose: () -> Unit,
     onOpenOptions: (() -> Unit)?,
     onOpenAudio: (() -> Unit)?,
     onOpenSpeed: () -> Unit,
-    onOpenSubtitles: () -> Unit,
-    mediaVolume: SystemMediaVolume?,
+    onOpenSubtitles: (() -> Unit)? = null,
+    mediaVolume: SystemMediaVolume? = null,
     onLock: () -> Unit,
     onUnlock: () -> Unit,
     onScrubbingChanged: (Boolean) -> Unit,
     onInteraction: () -> Unit,
+    onChromePressChanged: (Boolean) -> Unit = {},
     videoContent: @Composable BoxScope.() -> Unit,
     errorContent: @Composable BoxScope.() -> Unit = {},
     menuContent: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         videoContent()
+        val shade by androidx.compose.animation.core.animateFloatAsState(
+            if (state.capabilities.customControls && chrome.visible && !chrome.locked && !chrome.error) .14f else 0f,
+            tween(if (chrome.reduceMotion) 0 else 180), label = "playback chrome shade",
+        )
+        if (shade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = shade)))
         if (state.capabilities.customControls) {
             val locked = chrome.locked
             val playerChromeVisible = chrome.visible
@@ -2355,7 +2410,8 @@ internal fun UniversalPlaybackPresentation(
             val chromeExit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(170)) + scaleOut(tween(170), targetScale = .94f)
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().then(modalSemantics),
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().then(modalSemantics)
+                    .observePlaybackChromePress(onChromePressChanged),
                 enter = chromeEnter, exit = chromeExit,
             ) {
                 Row(
@@ -2370,14 +2426,16 @@ internal fun UniversalPlaybackPresentation(
             }
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked && !error && state.capabilities.playPause,
-                modifier = Modifier.align(Alignment.Center).then(modalSemantics),
+                modifier = Modifier.align(Alignment.Center).then(modalSemantics)
+                    .observePlaybackChromePress(onChromePressChanged),
                 enter = chromeEnter, exit = chromeExit,
             ) {
                 PlaybackTransportCluster(transport, state, controlPatches, reduceMotion, onInteraction)
             }
             AnimatedVisibility(
                 visible = playerChromeVisible && !locked,
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(modalSemantics),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(modalSemantics)
+                    .observePlaybackChromePress(onChromePressChanged),
                 enter = chromeEnter, exit = chromeExit,
             ) {
                 BoxWithConstraints(
@@ -2396,7 +2454,7 @@ internal fun UniversalPlaybackPresentation(
                             }
                             Spacer(Modifier.weight(1f))
                             if (wide) {
-                                IconButton(onClick = onOpenSubtitles, modifier = Modifier.size(48.dp)
+                                if (onOpenSubtitles != null) IconButton(onClick = onOpenSubtitles, modifier = Modifier.size(48.dp)
                                     .videoControlGlass(controlPatches, CircleShape)
                                     .semantics { contentDescription = "Subtitles" }) {
                                     PlayerGlyphIcon(PlayerGlyph.CAPTIONS, null, tint = Color.White)
@@ -2800,10 +2858,12 @@ internal fun Modifier.videoControlGlass(
     shape: CornerBasedShape = RoundedCornerShape(50),
     tint: Color = Color.White.copy(alpha = .16f),
     prominent: Boolean = false,
+    frosted: Boolean = false,
 ): Modifier {
     val appearance = LocalPlayerAppearance.current
     val accessibleSolid = !LocalLiquidGlassEnabled.current || appearance.reduceBlur
     val fill = when {
+        patches != null && frosted -> Color(0x70252529)
         patches != null -> tint.copy(
             alpha = (tint.alpha * .38f * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .12f),
         )
@@ -2812,6 +2872,6 @@ internal fun Modifier.videoControlGlass(
         // neutral contrast layer is honest compatibility material, not refraction.
         else -> Color(0x99252529)
     }
-    return videoGlassPatch(patches, shape, prominent).background(fill, shape)
+    return videoGlassPatch(patches, shape, prominent, frosted).background(fill, shape)
         .border(.65.dp, Color.White.copy(alpha = (.19f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .4f)), shape)
 }

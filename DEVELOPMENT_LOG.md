@@ -4324,3 +4324,7 @@ Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422
 ### 2026-12-19 · Round 5 transport and menu checkpoint
 
 GO received. Baseline cbc1e2b host suite passed 161 tests after initializing NextLib. Added phone-oriented chrome, fixed skips and bounded scan, play/pause paths, shared transport lens geometry with rotated GL patches, and an anchored menu shell. Added synthetic grid fixture, motion unit tests and focused Android capture. Local Android SDK and Gradle are unavailable. Runtime, visual and performance checks remain pending. See docs/phone-parity/round-5/STATUS.md for checkpoint status and next action.
+
+### 2026-12-19 · Round 5 compilation correction
+
+CI 1423, 1425 and 1426 failed at compileDebugKotlin because LocalTrailerDialog lacked the new shared chrome parameters. Supply defaults for the optional menu, volume and interaction inputs. Add measured caption menu exclusion, phase diagnostics, shared input ownership and separate menu frosting. Full Android, optimized and visual checks remain pending. See Round 5 STATUS.

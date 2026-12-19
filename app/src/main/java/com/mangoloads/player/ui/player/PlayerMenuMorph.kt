@@ -23,6 +23,7 @@ import kotlin.math.sin
 /** Window coordinates keep the source aligned when the player has nonzero safe insets. */
 internal class PlayerMenuAnchor {
     var bounds by mutableStateOf<Rect?>(null)
+    var captionExclusion by mutableStateOf<Rect?>(null)
 }
 
 @Composable
@@ -50,6 +51,7 @@ internal fun PlayerMenuMorphSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    DisposableEffect(anchor) { onDispose { anchor.captionExclusion = null } }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned {
@@ -65,6 +67,7 @@ internal fun PlayerMenuMorphSurface(
             val right = constraints.maxWidth - m.toFloat()
             val bottom = constraints.maxHeight - m.toFloat()
             val target = Rect(right - w, bottom - h, right, bottom)
+            SideEffect { anchor.captionExclusion = target.translate(origin) }
             val source = anchor.bounds?.translate(-origin) ?: Rect(right - w, bottom - 48f * density.density, right, bottom)
             val shell = playerMenuShell(source, target, progress)
             val radius = with(density) {
@@ -75,7 +78,7 @@ internal fun PlayerMenuMorphSurface(
             Box(Modifier.absoluteOffset { IntOffset(shell.left.roundToInt(), shell.top.roundToInt()) }
                 .size(with(density) { shell.width.coerceAtLeast(1f).toDp() },
                     with(density) { shell.height.coerceAtLeast(1f).toDp() })
-                .videoControlGlass(patches, RoundedCornerShape(radius)))
+                .videoControlGlass(patches, RoundedCornerShape(radius), frosted = true))
         }
         Column(
             Modifier.align(Alignment.BottomEnd).padding(margin).width(width).heightIn(max = heightLimit)

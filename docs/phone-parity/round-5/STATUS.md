@@ -15,3 +15,7 @@
 | P8 | Pending | Signed release requires all gates. |
 
 Next: inspect exact-source CI, focused Android frames, full Android and private optimized results. No release or physical-device acceptance claimed.
+
+## Compilation correction
+
+Source c95bcfff: [ordinary 1423](https://github.com/Batmancpu/Player/actions/runs/50466258063), [focused 1425](https://github.com/Batmancpu/Player/actions/runs/50466268133) and [full device 1426](https://github.com/Batmancpu/Player/actions/runs/50466269975) failed during Kotlin compilation because the local trailer adapter lacked the new chrome arguments. Private optimized 1424 was requested on the same source. No device evidence was produced. The correction supplies compatible defaults for the trailer adapter, adds caption menu clearance, and records bounded per-phase presentation metrics. Recheck all gates on the correction.

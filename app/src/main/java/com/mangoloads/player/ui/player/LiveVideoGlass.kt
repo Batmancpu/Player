@@ -41,6 +41,7 @@ internal data class VideoGlassRegion(
     val radius: Float,
     val prominent: Boolean = false,
     val angleDegrees: Float = 0f,
+    val frosted: Boolean = false,
 )
 
 internal class VideoGlassPatches {
@@ -64,6 +65,7 @@ internal fun Modifier.videoGlassPatch(
     patches: VideoGlassPatches?,
     shape: CornerBasedShape = CircleShape,
     prominent: Boolean = false,
+    frosted: Boolean = false,
 ): Modifier {
     if (patches == null) return this
     val key = remember { Any() }
@@ -78,7 +80,7 @@ internal fun Modifier.videoGlassPatch(
         if (topLeft.x.isFinite() && topLeft.y.isFinite() && bottomRight.x.isFinite() && bottomRight.y.isFinite()) {
             val bounds = Rect(topLeft, bottomRight)
             val radius = shape.topStart.toPx(Size(bounds.width, bounds.height), density)
-            patches.put(key, VideoGlassRegion(bounds, radius, prominent))
+            patches.put(key, VideoGlassRegion(bounds, radius, prominent, frosted = frosted))
         }
     }
 }
@@ -243,6 +245,7 @@ private class VideoGlassRenderer(
     private var sampleBandLocation = -1
     private var materialLocation = -1
     private var angleLocation = -1
+    private var frostLocation = -1
     private var width = 0
     private var height = 0
     @Volatile var hasFrame = false
@@ -266,6 +269,7 @@ private class VideoGlassRenderer(
                 sampleBandLocation = GLES20.glGetUniformLocation(videoProgram, "sampleBand")
                 materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
                 angleLocation = GLES20.glGetUniformLocation(videoProgram, "angle")
+                frostLocation = GLES20.glGetUniformLocation(videoProgram, "frost")
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
                 val external = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
@@ -376,6 +380,7 @@ private class VideoGlassRenderer(
                     GLES20.glUniform4f(patchLocation, rect.left, height - rect.bottom, rect.width, rect.height)
                     GLES20.glUniform4f(materialLocation, region.radius, saturation, rim, edge)
                     GLES20.glUniform1f(angleLocation, radians)
+                    GLES20.glUniform1f(frostLocation, if (region.frosted) (current.blur * 2f).coerceIn(8f, 48f) else 0f)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                     sample?.record(
                         blur, lens, region.radius, saturation, rim, edge, right - left, bottom - top,
@@ -448,6 +453,7 @@ private val fragmentSource = """
     uniform float sampleBand;
     uniform vec4 material;
     uniform float angle;
+    uniform float frost;
 
     vec3 sampleVideo(vec2 position) {
         vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
@@ -503,6 +509,17 @@ private val fragmentSource = """
                      sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.15;
         } else {
             base = sampleVideo(refracted);
+        }
+        if (frost > 0.0) {
+            // Two distributed rings soften the menu backdrop independently of transport.
+            vec3 soft = sampleVideo(p) * 0.10;
+            for (int i = 0; i < 8; i++) {
+                float a = float(i) * 0.78539816;
+                vec2 axis = vec2(cos(a), sin(a));
+                soft += sampleVideo(p + axis * frost * 0.48) * 0.065;
+                soft += sampleVideo(p + axis * frost) * 0.0475;
+            }
+            base = mix(soft, vec3(0.18, 0.18, 0.20), 0.48);
         }
         float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
         base = mix(vec3(luminance), base, material.y);

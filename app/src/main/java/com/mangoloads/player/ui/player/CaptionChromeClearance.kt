@@ -30,3 +30,19 @@ internal fun limitCaptionLetterboxLift(
     val automaticHeadroom = 1f - centerTransportBottomPx / viewportHeightPx - 3f * textSizeFraction - preferred
     return letterbox.coerceAtMost(automaticHeadroom.coerceAtLeast(0f))
 }
+
+/** Insets in the subtitle view's own coordinates. Prefer a side lane when it remains readable. */
+internal data class CaptionExclusionInsets(val right: Int = 0, val bottom: Int = 0)
+
+internal fun captionMenuExclusion(
+    width: Int, height: Int, menuLeft: Int, menuTop: Int, menuRight: Int, menuBottom: Int,
+    minimumLaneWidth: Int, gap: Int,
+): CaptionExclusionInsets {
+    if (width <= 0 || height <= 0 || menuRight <= 0 || menuLeft >= width ||
+        menuBottom <= 0 || menuTop >= height) return CaptionExclusionInsets()
+    val leftLane = (menuLeft - gap).coerceIn(0, width)
+    if (leftLane >= minimumLaneWidth && menuRight >= width - gap) {
+        return CaptionExclusionInsets(right = width - leftLane)
+    }
+    return CaptionExclusionInsets(bottom = (height - menuTop + gap).coerceIn(0, (height * .48f).toInt()))
+}

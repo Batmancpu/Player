@@ -1249,3 +1249,7 @@ The host suite passed 161 tests. Verify this exact SHA in ordinary, optimized, f
 ### 2026-12-19 · Round 5 in progress
 
 Round 5 GO. Transport, phone chrome, shared lens geometry and anchored menu work are in progress. Baseline host suite passed 161 tests with NextLib initialized. Android and visual verification pending. See docs/phone-parity/round-5/STATUS.md for remaining work and next action.
+
+### 2026-12-19 · Round 5 compile correction
+
+CI 1423/1425/1426 failed because the shared trailer adapter lacked new chrome arguments. Added optional defaults, caption clearance and bounded presentation metrics. Recheck exact-head CI and visual evidence per Round 5 STATUS.

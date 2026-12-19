@@ -105,14 +105,13 @@ private fun TransportCell(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
                         displacement = Offset.Zero
-                        var armed = true
-                        var repeating = false
+                        val capture = PlaybackPointerCapture(down.id.value, size.width.toFloat(), size.height.toFloat(),
+                            viewConfiguration.touchSlop)
                         val start = down.uptimeMillis
                         val job: Job? = if (repeat != null) launch {
                             delay(viewConfiguration.longPressTimeoutMillis)
-                            if (armed) {
-                                repeating = true
-                                while (armed) {
+                            if (capture.startRepeat()) {
+                                while (capture.armed) {
                                     val elapsed = android.os.SystemClock.uptimeMillis() - start
                                     if (repeat?.invoke(elapsed) != true) break
                                     delay(250)
@@ -123,23 +122,21 @@ private fun TransportCell(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.isConsumed) { armed = false; break }
                                 val p = change.position
-                                val slop = viewConfiguration.touchSlop
-                                if (p.x < -slop || p.y < -slop || p.x > size.width + slop || p.y > size.height + slop) {
-                                    armed = false
+                                capture.update(change.id.value, p.x, p.y, change.isConsumed)
+                                if (!capture.armed) {
                                     displacement = null
                                     job?.cancel()
-                                }
-                                if (armed) displacement = change.position - down.position
+                                } else displacement = change.position - down.position
+                                if (change.isConsumed) break
                                 change.consume()
                                 if (!change.pressed) {
-                                    if (armed && !repeating) activate()
+                                    if (capture.shouldActivate()) activate()
                                     break
                                 }
                             }
                         } finally {
-                            armed = false
+                            capture.cancel()
                             job?.cancel()
                             displacement = null
                         }
