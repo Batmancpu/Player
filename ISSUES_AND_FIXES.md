@@ -1898,3 +1898,7 @@ Physical OPPO behavior and live external provider availability remain unverified
 ### Round 4 software-emulator frame cost and preview limits
 
 The paired comparison on c3928f7 reported p95 +8.12% and p99 +7.71% after adaptive budget and rendering changes. Software frame timings remain unsuitable for physical GPU conclusions. The full donor path remains available under normal budgets, with a solid fallback under severe sustained stalls. Online autoplay remains contained pending provider verification. See docs/phone-parity/round-4/STATUS.md and PREVIEW_INVESTIGATION.md for evidence and follow-up.
+
+### 2026-12-19 — Round 4 delivery verified
+
+Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.

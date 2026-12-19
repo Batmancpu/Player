@@ -1736,3 +1736,7 @@ Round 4 work is in progress. See [the execution ledger](https://github.com/Batma
 ### 2026-12-19 Round 4
 
 Integrated the brrMusic dock, private IMDb ratings and presentation repairs. Functional gates passed on c3928f7. Release signing is in progress. Online autoplay and physical performance remain unverified. See docs/phone-parity/round-4/STATUS.md.
+
+### 2026-12-19 — Round 4 delivery verified
+
+Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.

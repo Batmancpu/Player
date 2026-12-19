@@ -12,7 +12,7 @@
 | F5 | Implemented | Identity-bound artwork/title presentation and details tested with synthetic artwork. |
 | F6 | Partially complete | Local and explicit external previews available. Online autoplay remains contained pending provider rights and safe advancing playback. Historical native crash remains unattributed. See [investigation](PREVIEW_INVESTIGATION.md). |
 | F7 | Verified with limitation | Full Android and offline playback passed. Software-emulator paired p95 remains 8.12% higher and p99 7.71% higher. Adaptive budget and harness overhead were investigated and repaired, then rerun. Physical GPU and thermal behavior remain unknown. |
-| F8 | Publishing | Exact product source c3928f7 passed the gates below. Release commit changes documentation and removes the temporary dispatcher. Verify signing and public asset after publication. |
+| F8 | Released | [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) published and independently verified by the release workflow. |
 
 ## Final integrated evidence
 
@@ -23,7 +23,7 @@
 - Three paired trials measured p95 2966.26 to 3207.19 ms and p99 3069.40 to 3306.06 ms. Both builds missed deadlines on the software emulator. Median PSS before was 123400 to 88888 KiB. These values do not establish phone frame performance.
 - IMDb personal-use conditions and dataset format were checked at https://developer.imdb.com/non-commercial-datasets/ and https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX . No IMDb records are bundled.
 
-Next action is to verify the signed release, its public APK and tag target. The product source is frozen for publication.
+Release verification completed. See the delivery record below.
 
 ## Repair checkpoint
 
@@ -103,3 +103,9 @@ The adaptive budget discarded durations over one second and dropped reports, pre
 [Latest full suite](https://github.com/Batmancpu/Player/actions/runs/50443924325), optimized build and focused tests passed. The [matched comparison](https://github.com/Batmancpu/Player/actions/runs/50443929654) timed out while repeatedly traversing the accessibility tree during navigation. The harness now caches and validates the node path for repeated routes, with a larger bounded timeout. Both sides retain the same three trials and navigation assertions. Re-run comparison and inspect the actual artwork captures.
 
 [Full suite](https://github.com/Batmancpu/Player/actions/runs/50447451728) failed because the paired comparison also ran in the ordinary suite and its accessibility tree changed during traversal. The benchmark now requires an explicit comparison side, and transient child-index races are handled during lookup. Focused paired execution remains mandatory. The other full shards, focused tests and optimized build passed.
+
+### 2026-12-19 — Round 4 signed release verified
+
+[v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) is public and stable at `582a5863e5c836ddb19ed0c47840a2894802e4f4`. [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.1422/brrPlayer-release-1422.apk) is 22,354,977 bytes, package `com.mangoloads.player`, versionCode 1422, ARM64 only. APK SHA-256 `df7838f77decaabbf50642d1da219d9c1263cb45fd45f7abfe473b160eaf26ea`. Permanent certificate SHA-256 `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`. The [release workflow](https://github.com/Batmancpu/Player/actions/runs/50456077920) passed R8, native alignment, license and manifest checks, signed with the pinned certificate, downloaded the public asset and compared its bytes and hash. The stable tag resolves to the release commit. No owner-device installation was performed.
+
+Remaining work is explicit. Online autoplay is contained pending safe provider verification. The historical native crash remains unattributed. Software-emulator p95 and p99 remained 8.12% and 7.71% above baseline after repairs. Physical GPU and thermal performance remain unknown. Preserve the released artifact and resume investigation from PREVIEW_INVESTIGATION.md and the paired evidence when prerequisites become available.

@@ -4314,3 +4314,7 @@ Round 4 work is in progress. See [the execution ledger](https://github.com/Batma
 ### 2026-12-19 — Round 4 release checkpoint
 
 Product source c3928f7 passed ordinary, optimized, full Android, offline, focused and paired visual checks. The software-emulator p95 remains 8.12% above baseline after adaptive glass and harness repairs. Online autoplay remains contained pending provider verification. The release commit removes the temporary dispatcher and triggers permanent ARM64 signing. Verify the public release and certificate before closing. See docs/phone-parity/round-4/STATUS.md for exact runs and limitations.
+
+### 2026-12-19 — Round 4 delivery verified
+
+Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.
