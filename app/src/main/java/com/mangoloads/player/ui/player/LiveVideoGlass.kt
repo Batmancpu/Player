@@ -245,6 +245,11 @@ private class VideoGlassRenderer(
         position(0)
     }
     private var videoProgram = 0
+    private var baseProgram = 0
+    private var baseMovie = -1
+    private var baseVideoRect = -1
+    private var baseSourceRect = -1
+    private var baseTransform = -1
     private var texture = 0
     private var movieLocation = -1
     private var drawChecked = false
@@ -272,6 +277,12 @@ private class VideoGlassRenderer(
                 oldTexture?.release()
                 oldSurface?.release()
                 videoProgram = createProgram()
+                baseProgram = createProgram(baseFragmentSource, baseVertexSource)
+                baseMovie = GLES20.glGetUniformLocation(baseProgram, "movie")
+                baseVideoRect = GLES20.glGetUniformLocation(baseProgram, "videoRect")
+                baseSourceRect = GLES20.glGetUniformLocation(baseProgram, "sourceRect")
+                baseTransform = GLES20.glGetUniformLocation(baseProgram, "textureMatrix")
+                check(baseMovie >= 0 && baseVideoRect >= 0 && baseSourceRect >= 0 && baseTransform >= 0)
                 movieLocation = GLES20.glGetUniformLocation(videoProgram, "movie")
                 check(movieLocation >= 0)
                 drawChecked = false
@@ -361,18 +372,18 @@ private class VideoGlassRenderer(
                 else -> minOf(1f, 1f / ratio)
             }
 
-            GLES20.glUseProgram(videoProgram)
-            GLES20.glUniform1i(movieLocation, 0)
+            // Clean playback uses a small shader with no optical branches. The
+            // vertex stage maps the video and letterbox once for the whole quad.
+            val viewport = current.sourceViewport
+            GLES20.glUseProgram(baseProgram)
+            GLES20.glUniform1i(baseMovie, 0)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
             GLES20.glEnableVertexAttribArray(0)
             GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, quad)
-            GLES20.glUniformMatrix4fv(transformLocation, 1, false, transform, 0)
-            GLES20.glUniform2f(resolutionLocation, width.toFloat(), height.toFloat())
-            GLES20.glUniform4f(videoRectLocation, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
-            val viewport = current.sourceViewport
-            GLES20.glUniform4f(sourceRectLocation, viewport.left, viewport.bottom, viewport.width, viewport.height)
-            GLES20.glUniform2f(opticsLocation, 0f, 0f)
+            GLES20.glUniformMatrix4fv(baseTransform, 1, false, transform, 0)
+            GLES20.glUniform4f(baseVideoRect, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
+            GLES20.glUniform4f(baseSourceRect, viewport.left, viewport.bottom, viewport.width, viewport.height)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             if (!drawChecked) {
                 // Check once per EGL context. A failed base draw must use the
@@ -384,6 +395,12 @@ private class VideoGlassRenderer(
             val visiblePatches = patches
             val sample = diagnostic?.let { LiveOpticalDrawSample(DiagnosticPixels(width, height)) }
             if (current.visible && visiblePatches.isNotEmpty()) {
+                GLES20.glUseProgram(videoProgram)
+                GLES20.glUniform1i(movieLocation, 0)
+                GLES20.glUniformMatrix4fv(transformLocation, 1, false, transform, 0)
+                GLES20.glUniform2f(resolutionLocation, width.toFloat(), height.toFloat())
+                GLES20.glUniform4f(videoRectLocation, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
+                GLES20.glUniform4f(sourceRectLocation, viewport.left, viewport.bottom, viewport.width, viewport.height)
                 GLES20.glUniform1f(sampleBandLocation, current.qualityBudget.patchBand)
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
                 for (region in visiblePatches) {
@@ -423,7 +440,7 @@ private class VideoGlassRenderer(
                 // A label from the active GL context only. A diagnostic-only query must not fail playback.
                 val graphics = runCatching { GLES20.glGetString(GLES20.GL_RENDERER) }.getOrNull()
                 val submitted = sample.finish(graphics)
-                snapshot = submitted.copy(patchBlurTaps = current.qualityBudget.patchBlurTaps.takeIf { submitted.submittedPatches > 0 })
+                snapshot = submitted.copy(patchBlurTaps = (if (visiblePatches.any { it.frosted }) 9 else current.qualityBudget.patchBlurTaps).takeIf { submitted.submittedPatches > 0 })
             }
         } catch (_: RuntimeException) {
             failure()
@@ -443,9 +460,12 @@ private class VideoGlassRenderer(
         diagnosticRequest.getAndSet(null)?.invoke(null)
     }
 
-    private fun createProgram(): Int {
+    private fun createProgram(
+        fragmentSource: String = comFragmentSource,
+        vertexSource: String = "attribute vec2 point; void main() { gl_Position = vec4(point, 0., 1.); }",
+    ): Int {
         val program = GLES20.glCreateProgram()
-        val vertex = shader(GLES20.GL_VERTEX_SHADER, "attribute vec2 point; void main() { gl_Position = vec4(point, 0., 1.); }")
+        val vertex = shader(GLES20.GL_VERTEX_SHADER, vertexSource)
         val fragment = shader(GLES20.GL_FRAGMENT_SHADER, fragmentSource)
         GLES20.glAttachShader(program, vertex)
         GLES20.glAttachShader(program, fragment)
@@ -470,7 +490,7 @@ private class VideoGlassRenderer(
     }
 }
 
-private val fragmentSource = """
+private val comFragmentSource = """
     #extension GL_OES_EGL_image_external : require
     precision highp float;
     uniform samplerExternalOES movie;
@@ -538,13 +558,13 @@ private val fragmentSource = """
                      sampleVideo(p + vec2(-diagonal.x, diagonal.y))) * 0.1125;
             base = mix(base, vec3(0.18, 0.18, 0.20), 0.48);
         } else if (sampleBand >= 1.5) {
+            // Four diagonal samples preserve a symmetric optical footprint
+            // without the additional axial fetches on every transport pixel.
             vec2 diag = vec2(spread * 0.70710678);
-            base = sampleVideo(refracted) * 0.28;
-            base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
-                     sampleVideo(refracted + delta.yx) + sampleVideo(refracted - delta.yx)) * 0.12;
+            base = sampleVideo(refracted) * 0.40;
             base += (sampleVideo(refracted + diag) + sampleVideo(refracted - diag) +
                      sampleVideo(refracted + vec2(diag.x, -diag.y)) +
-                     sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.06;
+                     sampleVideo(refracted + vec2(-diag.x, diag.y))) * 0.15;
         } else if (sampleBand >= 0.5) {
             base = sampleVideo(refracted) * 0.40;
             base += (sampleVideo(refracted + delta.xy) + sampleVideo(refracted - delta.xy) +
@@ -568,5 +588,35 @@ private val fragmentSource = """
             base = mix(sampleVideo(p), base, 1.0 - smoothstep(-1.0, 0.0, distance));
         }
         gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
+    }
+""".trimIndent()
+
+private val baseVertexSource = """
+    attribute vec2 point;
+    uniform mat4 textureMatrix;
+    uniform vec4 videoRect;
+    uniform vec4 sourceRect;
+    varying highp vec2 videoPosition;
+    varying highp vec2 texturePosition;
+    void main() {
+        gl_Position = vec4(point, 0.0, 1.0);
+        videoPosition = (point * 0.5 + 0.5 - videoRect.xy) / videoRect.zw;
+        vec2 source = sourceRect.xy + videoPosition * sourceRect.zw;
+        texturePosition = (textureMatrix * vec4(source, 0.0, 1.0)).xy;
+    }
+""".trimIndent()
+
+private val baseFragmentSource = """
+    #extension GL_OES_EGL_image_external : require
+    precision highp float;
+    uniform samplerExternalOES movie;
+    varying highp vec2 videoPosition;
+    varying highp vec2 texturePosition;
+    void main() {
+        if (any(lessThan(videoPosition, vec2(0.0))) || any(greaterThan(videoPosition, vec2(1.0)))) {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        } else {
+            gl_FragColor = vec4(texture2D(movie, texturePosition).rgb, 1.0);
+        }
     }
 """.trimIndent()

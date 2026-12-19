@@ -940,19 +940,25 @@ internal fun LocalPlayerScreen(
     if (window != null && android.os.Build.VERSION.SDK_INT >= 31) {
         DisposableEffect(window, presentationMetrics, lifecycleStage) {
             var registered = false
+            val worker = if (lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) {
+                android.os.HandlerThread("playback-frame-metrics", android.os.Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+            } else null
             val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
                 if (metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
                     presentationMetrics.frame(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION),
                         metrics.getMetric(android.view.FrameMetrics.DEADLINE), dropped)
                 }
             }
-            if (lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (worker != null) {
                 registered = try {
-                    window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+                    window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(worker.looper))
                     true
                 } catch (_: IllegalStateException) { false } catch (_: IllegalArgumentException) { false }
             }
-            onDispose { if (registered) window.removeOnFrameMetricsAvailableListener(listener) }
+            onDispose {
+                if (registered) window.removeOnFrameMetricsAvailableListener(listener)
+                worker?.quitSafely()
+            }
         }
     }
     val mediaVolume = remember(context) {

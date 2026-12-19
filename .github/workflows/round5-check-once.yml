@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '9d56558713d1fb30e733fd16ad273b55b4cede6b' &&
-      github.event.head_commit.message == 'fix(player): keep side sliders above chrome hit regions' }}
+      github.event.before == '33eb0e72d12c139c12080ec77710ba3887970e67' &&
+      github.event.head_commit.message == 'perf(player): specialize clean video and move frame diagnostics off main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -34,5 +34,7 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
             fi
           done
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.LocalPlaybackAndroidTest#oppositeSideSlidersSurviveLandscapeReversalAndCancellation'
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

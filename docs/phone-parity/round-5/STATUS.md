@@ -96,3 +96,5 @@ Focused landscape test still fails after initial-pass ownership. Temporarily tra
 Trace showed the synthetic Activity received the down but the slider did not. Compare system-injected coordinates with the Compose root and measured slider bounds.
 
 System trace confirmed the slider was laid out at the correct coordinates while a higher full-width chrome observer won hit testing. Raise the side control above chrome and move it clear of the bottom row in short landscape. Remove temporary tracing.
+
+P6 comparison on 33d4ae8 completed all six trials. Remaining emulator regressions include drag p95 +112%, menu p95 +48%, clean-window p50 +143% with 12–16 reports, and 10-minute video drops 50 vs 0. Specialize clean video shader, reduce optical sample count and move diagnostic callbacks to a worker. Repeat paired trials and inspect optical frames. Full run passed slider and all but one subtitle-off input assertion; use the accessible row action and retain native track assertions.
