@@ -114,11 +114,12 @@ class Round5TransportAndroidTest {
             }
             return count
         }
-        fun captureSurface() {
-            val surface = AtomicReference<com.mangoloads.player.ui.player.LiveVideoGlassView?>()
+        fun captureSurface(direct: Boolean = false): Int {
+            val surface = AtomicReference<android.view.SurfaceView?>()
             instrument.runOnMainSync {
                 fun visit(v: View) {
-                    if (v is com.mangoloads.player.ui.player.LiveVideoGlassView) surface.set(v)
+                    if (v is android.view.SurfaceView &&
+                        (v is com.mangoloads.player.ui.player.LiveVideoGlassView) != direct) surface.set(v)
                     if (v is android.view.ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
                 }
                 visit(host.window.decorView)
@@ -133,10 +134,10 @@ class Round5TransportAndroidTest {
             check(latch.await(10, java.util.concurrent.TimeUnit.SECONDS))
             try {
                 check(result.get() == android.view.PixelCopy.SUCCESS) { "Surface copy failed: ${result.get()}" }
-                File(folder, "round5-surface.png").outputStream().use {
+                File(folder, if (direct) "round5-direct-surface.png" else "round5-surface.png").outputStream().use {
                     check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
                 }
-                android.util.Log.i("Round5Frames", "surfaceColorSamples=${colorCount(bitmap)}")
+                return colorCount(bitmap)
             } finally { bitmap.recycle() }
         }
         fun capture(name: String): Int {
@@ -172,10 +173,44 @@ class Round5TransportAndroidTest {
             waitFor { position() in 66_800L..67_200L }
             waitFor { liveFrame() }
             point("Back 10 seconds")
-            val composedColorSamples = capture("round5-paused")
-            captureSurface()
-            android.util.Log.i("Round5Frames", "composedColorSamples=$composedColorSamples")
-            check(composedColorSamples > 20) { "Composed screenshot contains no synthetic video color patch" }
+            var composedColorSamples = 0
+            var liveSamples = 0
+            val firstFrameDeadline = SystemClock.uptimeMillis() + 15_000
+            do {
+                composedColorSamples = capture("round5-paused")
+                liveSamples = captureSurface()
+                if (composedColorSamples > 20 && liveSamples > 20) break
+                SystemClock.sleep(200)
+            } while (SystemClock.uptimeMillis() < firstFrameDeadline)
+            if (composedColorSamples <= 20 || liveSamples <= 20) {
+                // A direct decoder surface distinguishes GL sampling from a
+                // compositor capture limitation. Preserve both for review.
+                val prefs = context.getSharedPreferences("player_interface_settings", android.content.Context.MODE_PRIVATE)
+                val previous = prefs.getBoolean("glass_enabled", true)
+                try {
+                    check(prefs.edit().putBoolean("glass_enabled", false).commit())
+                    instrument.runOnMainSync {
+                        host.setContent {
+                            androidx.compose.runtime.key("direct") {
+                                PlayerTheme {
+                                    LocalPlayerScreen(
+                                        LocalPlaybackTarget("owned-round5-direct", "grid",
+                                            "content://com.mangoloads.player.synthetic/video", "Synthetic grid",
+                                            positionMs = 67_000, playWhenReady = false),
+                                        host.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
+                                        isFullScreen = false, onToggleFullScreen = {},
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    waitFor { !liveFrame() && position() in 66_800L..67_200L }
+                    SystemClock.sleep(1_000)
+                    val directComposed = capture("round5-direct")
+                    val directSamples = captureSurface(direct = true)
+                    error("Synthetic color samples composed=$composedColorSamples live=$liveSamples direct=$directSamples directComposed=$directComposed")
+                } finally { prefs.edit().putBoolean("glass_enabled", previous).commit() }
+            }
             tap("Forward 10 seconds")
             waitFor { position() in 76_800L..77_200L }
             tap("Back 10 seconds")

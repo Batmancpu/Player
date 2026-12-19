@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'e23383af3868fa4ce8fcb49c6cde54172d693321' &&
-      github.event.head_commit.message == 'test(player): update scrolling player contracts' }}
+      github.event.before == '4a8b436ec28b7c545b4ce47aebc103104936cfd6' &&
+      github.event.head_commit.message == 'test(player): wait for rendered synthetic frames' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -26,7 +26,7 @@ jobs:
           query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA"
           test "$(gh api "$query" --jq .total_count)" = 0
           # Superseded queued checks cannot validate this revision. Leave active runs alone.
-          for id in 50474501417 50475897636 50475899245; do
+          for id in 50477344188; do
             data=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
             state=$(jq -r .status <<< "$data")
             sha=$(jq -r .head_sha <<< "$data")

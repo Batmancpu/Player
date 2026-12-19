@@ -61,3 +61,7 @@ Focused 1466 passed with visible synthetic video and live optics after explicit 
 ## Test navigation recovery
 
 Full 1457 exposed legacy tests that still expect a persistent title and unbounded menus. Update tests to verify actual controls and scroll the real menu, including the focused speed selection. Opening clearance now checks rectangle intersection. Focused 1471 reached the speed menu but timed out on an offscreen row. Cancel superseded queued checks only, preserving active runs.
+
+## First-frame capture race
+
+Focused 1476 captured before the first colored frame reached the composed surface. Retain the direct-surface comparison on failure and wait for both the composed and GL captures to contain the owned fixture color. The earlier test edit accidentally dropped the direct comparison; restore it. Re-run verification.
