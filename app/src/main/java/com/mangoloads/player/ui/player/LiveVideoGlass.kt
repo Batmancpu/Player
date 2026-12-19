@@ -263,7 +263,9 @@ private class VideoGlassRenderer(
     private var drawChecked = false
     private var videoRectLocation = -1
     private var sourceRectLocation = -1
-    private var resolutionLocation = -1
+    private var pixelToVideoLocation = -1
+    private var textureStepXLocation = -1
+    private var textureStepYLocation = -1
     private var transformLocation = -1
     private var patchLocation = -1
     private var opticsLocation = -1
@@ -284,7 +286,7 @@ private class VideoGlassRenderer(
                 val oldSurface = input
                 oldTexture?.release()
                 oldSurface?.release()
-                videoProgram = createProgram()
+                videoProgram = createProgram(comFragmentSource, baseVertexSource)
                 baseProgram = createProgram(baseFragmentSource, baseVertexSource)
                 baseMovie = GLES20.glGetUniformLocation(baseProgram, "movie")
                 baseVideoRect = GLES20.glGetUniformLocation(baseProgram, "videoRect")
@@ -296,7 +298,9 @@ private class VideoGlassRenderer(
                 drawChecked = false
                 videoRectLocation = GLES20.glGetUniformLocation(videoProgram, "videoRect")
                 sourceRectLocation = GLES20.glGetUniformLocation(videoProgram, "sourceRect")
-                resolutionLocation = GLES20.glGetUniformLocation(videoProgram, "resolution")
+                pixelToVideoLocation = GLES20.glGetUniformLocation(videoProgram, "pixelToVideo")
+                textureStepXLocation = GLES20.glGetUniformLocation(videoProgram, "textureStepX")
+                textureStepYLocation = GLES20.glGetUniformLocation(videoProgram, "textureStepY")
                 transformLocation = GLES20.glGetUniformLocation(videoProgram, "textureMatrix")
                 patchLocation = GLES20.glGetUniformLocation(videoProgram, "patch")
                 opticsLocation = GLES20.glGetUniformLocation(videoProgram, "optics")
@@ -304,6 +308,9 @@ private class VideoGlassRenderer(
                 materialLocation = GLES20.glGetUniformLocation(videoProgram, "material")
                 rotationLocation = GLES20.glGetUniformLocation(videoProgram, "rotation")
                 frostLocation = GLES20.glGetUniformLocation(videoProgram, "frost")
+                check(listOf(videoRectLocation, sourceRectLocation, pixelToVideoLocation, textureStepXLocation,
+                    textureStepYLocation, transformLocation, patchLocation, opticsLocation,
+                    sampleBandLocation, materialLocation, rotationLocation, frostLocation).all { it >= 0 })
                 texture = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
                 check(texture != 0)
                 val external = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
@@ -355,8 +362,6 @@ private class VideoGlassRenderer(
         val diagnostic = diagnosticRequest.get()?.let { diagnosticRequest.getAndSet(null) }
         var snapshot: LiveOpticalDiagnostic? = null
         try {
-            GLES20.glClearColor(0f, 0f, 0f, 1f)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             synchronized(textureLock) {
                 val frame = frames ?: return
                 if (pending.getAndSet(false)) {
@@ -365,7 +370,11 @@ private class VideoGlassRenderer(
                     hasFrame = true
                 }
             }
-            if (!hasFrame || width == 0 || height == 0) return
+            if (!hasFrame || width == 0 || height == 0) {
+                GLES20.glClearColor(0f, 0f, 0f, 1f)
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+                return
+            }
             val current = state
             val screenAspect = width.toFloat() / height
             val ratio = if (current.aspect > 0f) current.aspect / screenAspect else 1f
@@ -406,7 +415,15 @@ private class VideoGlassRenderer(
                 GLES20.glUseProgram(videoProgram)
                 GLES20.glUniform1i(movieLocation, 0)
                 GLES20.glUniformMatrix4fv(transformLocation, 1, false, transform, 0)
-                GLES20.glUniform2f(resolutionLocation, width.toFloat(), height.toFloat())
+                // The SurfaceTexture transform is affine. Map pixel offsets once
+                // per draw so each optical tap can interpolate texture coordinates.
+                val pixelToVideoX = 1f / (width * videoWidth)
+                val pixelToVideoY = 1f / (height * videoHeight)
+                val sourceStepX = viewport.width * pixelToVideoX
+                val sourceStepY = viewport.height * pixelToVideoY
+                GLES20.glUniform2f(pixelToVideoLocation, pixelToVideoX, pixelToVideoY)
+                GLES20.glUniform2f(textureStepXLocation, transform[0] * sourceStepX, transform[1] * sourceStepX)
+                GLES20.glUniform2f(textureStepYLocation, transform[4] * sourceStepY, transform[5] * sourceStepY)
                 GLES20.glUniform4f(videoRectLocation, (1f - videoWidth) / 2, (1f - videoHeight) / 2, videoWidth, videoHeight)
                 GLES20.glUniform4f(sourceRectLocation, viewport.left, viewport.bottom, viewport.width, viewport.height)
                 GLES20.glUniform1f(sampleBandLocation, current.qualityBudget.patchBand)
@@ -502,10 +519,11 @@ private val comFragmentSource = """
     #extension GL_OES_EGL_image_external : require
     precision highp float;
     uniform samplerExternalOES movie;
-    uniform mat4 textureMatrix;
-    uniform vec2 resolution;
-    uniform vec4 videoRect;
-    uniform vec4 sourceRect;
+    varying highp vec2 videoPosition;
+    varying highp vec2 texturePosition;
+    uniform vec2 pixelToVideo;
+    uniform vec2 textureStepX;
+    uniform vec2 textureStepY;
     uniform vec4 patch;
     uniform vec2 optics;
     uniform float sampleBand;
@@ -514,10 +532,11 @@ private val comFragmentSource = """
     uniform float frost;
 
     vec3 sampleVideo(vec2 position) {
-        vec2 v = (position / resolution - videoRect.xy) / videoRect.zw;
+        vec2 offset = position - gl_FragCoord.xy;
+        vec2 v = videoPosition + offset * pixelToVideo;
         if (any(lessThan(v, vec2(0.0))) || any(greaterThan(v, vec2(1.0)))) return vec3(0.0);
-        vec2 source = sourceRect.xy + v * sourceRect.zw;
-        return texture2D(movie, (textureMatrix * vec4(source, 0.0, 1.0)).xy).rgb;
+        vec2 uv = texturePosition + textureStepX * offset.x + textureStepY * offset.y;
+        return texture2D(movie, uv).rgb;
     }
 
     void main() {
