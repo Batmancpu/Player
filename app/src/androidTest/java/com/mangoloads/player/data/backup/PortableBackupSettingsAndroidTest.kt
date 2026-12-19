@@ -130,7 +130,7 @@ class PortableBackupSettingsAndroidTest {
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "synthetic settings backup phrase")
             }))
-            click(waitForText(app.getString(R.string.portable_preview_button)))
+            clickReadyText(app.getString(R.string.portable_preview_button))
             // Keep the same authentication/consent assertions. The platform KDF
             // runs off-main and may need longer than an ordinary accessibility update.
             val reviewTitle = app.getString(R.string.portable_review_title)
@@ -409,6 +409,16 @@ class PortableBackupSettingsAndroidTest {
 
     private fun clickTarget(node: AccessibilityNodeInfo) =
         generateSequence(node) { it.parent }.firstOrNull { it.isClickable } ?: node
+
+    private fun clickReadyText(label: String) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val node = find { it.text?.toString() == label && actionState(it).isEnabled }
+            if (node != null && clickTarget(node).performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            SystemClock.sleep(120)
+        }
+        error("Enabled action could not be activated: $label")
+    }
 
     private fun click(node: AccessibilityNodeInfo) {
         assertTrue(clickTarget(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))

@@ -113,7 +113,24 @@ class Round4VisualComparisonTest {
             }
             awaitLabel("Title details")
             SystemClock.sleep(350) // Bounded settling; the animated dock may never report idle.
-            SystemClock.sleep(1800) // Allow the same local artwork decode to settle on both builds.
+            // Wait for the actual owned blue artwork on both builds. A time-only
+            // delay can capture the loading monogram on a slow software GPU.
+            val artworkDeadline = SystemClock.uptimeMillis() + 45_000
+            var artworkVisible = false
+            while (!artworkVisible && SystemClock.uptimeMillis() < artworkDeadline) {
+                automation.takeScreenshot()?.let { shot ->
+                    try {
+                        val pixel = shot.getPixel(shot.width / 2, shot.height / 3)
+                        val red = android.graphics.Color.red(pixel)
+                        val green = android.graphics.Color.green(pixel)
+                        val blue = android.graphics.Color.blue(pixel)
+                        artworkVisible = blue > red + 30 && blue > green + 12
+                    } finally { shot.recycle() }
+                }
+                if (!artworkVisible) SystemClock.sleep(150)
+            }
+            assertTrue("The actual synthetic artwork must render before paired timing", artworkVisible)
+            SystemClock.sleep(350)
             capture("home", SystemClock.uptimeMillis())
             val memoryBefore = android.os.Debug.getPss()
             val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()

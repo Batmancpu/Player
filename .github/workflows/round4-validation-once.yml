@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'b5c101705b936d619069a8bf98d9c8cd5be9f0f0' &&
-      github.event.head_commit.message == 'fix(player): bound severe stalls and extend hero test fixture' }}
+      github.event.before == 'fd1cde479026654acbfeea62f9cb01ba365d6fc6' &&
+      github.event.head_commit.message == 'test(player): wait for artwork and backup actions' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
