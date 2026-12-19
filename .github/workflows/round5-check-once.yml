@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '5ea49dc96d4262b74cf4d6aa2a4be91773015dac' &&
-      github.event.head_commit.message == 'test(player): update pinned workflow contract' }}
+      github.event.before == '40f0ca9c2f343f73baf9d503062ee8090ae1c675' &&
+      github.event.head_commit.message == 'test(player): preserve synthetic motion evidence' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

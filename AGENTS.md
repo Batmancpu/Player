@@ -1269,3 +1269,7 @@ Corrected the one-shot expected parent after the previous dispatcher was skipped
 ### 2026-12-19 · Round 5 workflow contract correction
 
 Update the host assertion for the additional pinned benchmark checkout. Host suite passes. Retain the running paired benchmark on identical application code and verify the new source gates.
+
+### 2026-12-19 · Synthetic evidence retention
+
+Focused transport assertions passed. Preserve frames in shared Download before the test runner removes app data. Re-run capture and inspect the resulting images.

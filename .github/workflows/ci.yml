@@ -772,7 +772,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/player-screens"
-          adb pull /sdcard/Android/data/com.mangoloads.player/files/round5-visual "$RUNNER_TEMP/player-screens"
+          adb pull /sdcard/Download/round5-visual "$RUNNER_TEMP/player-screens"
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
             round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
             round5-speed-open-100.png round5-speed-open-200.png round5-speed-close-100.png

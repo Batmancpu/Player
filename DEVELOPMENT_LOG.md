@@ -4344,3 +4344,7 @@ The one-shot dispatcher on 3852aac4 was skipped because its expected parent was 
 ### 2026-12-19 · Round 5 workflow contract correction
 
 The paired benchmark adds a pinned baseline checkout. The host contract still counted six recursive checkouts. Require seven and assert the baseline SHA and benchmark selector. All 161 host tests pass. Recheck ordinary and device gates; retain the in-progress paired benchmark on identical application code.
+
+### 2026-12-19 · Synthetic evidence retention
+
+Copy Round 5 capture images to shared Download before connected instrumentation uninstalls the app. The earlier recording contained only the launcher; use the actual composed PNGs for review.

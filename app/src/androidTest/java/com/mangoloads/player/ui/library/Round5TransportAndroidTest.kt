@@ -162,6 +162,18 @@ class Round5TransportAndroidTest {
             SystemClock.sleep(350)
             capture("round5-more")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            // Connected instrumentation may uninstall the target after the test.
+            // Preserve only the owned synthetic screenshots in shared storage.
+            fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand(command),
+            ).use { it.readBytes().toString(Charsets.UTF_8) }
+            val shared = "/sdcard/Download/round5-visual"
+            shell("mkdir -p $shared")
+            val captures = checkNotNull(folder.listFiles()).filter { it.extension == "png" }
+            check(captures.size >= 20)
+            captures.forEach { shell("cp ${it.absolutePath} $shared/${it.name}") }
+            val copied = shell("ls -1 $shared").lineSequence().toSet()
+            check(captures.all { it.name in copied }) { "Synthetic frames were not copied" }
         } finally {
             instrument.runOnMainSync { host.setContent {}; host.finish() }
             SyntheticSafProvider.playbackFile = null

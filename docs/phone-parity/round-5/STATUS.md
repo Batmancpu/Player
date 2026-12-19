@@ -33,3 +33,7 @@ Source 487015e1 passed [ordinary 1431](https://github.com/Batmancpu/Player/actio
 Source 3852aac4 did not dispatch checks because the one-shot workflow retained the preceding SHA in its guard. Correct the guard to the actual parent and exact commit message. The product source remains unchanged. Monitor the new dispatch and verify its four requested runs.
 
 The new baseline checkout increased the pinned-submodule workflow count from six to seven. The host contract still expected six. Update the assertion and require the exact Round 5 baseline ref and benchmark selector. All 161 host tests pass locally. The prior benchmark uses identical application code; the new source changes only the host contract and dispatch records.
+
+## Synthetic capture recovery
+
+Focused 1438 on 5ea49dc9 passed its single Android transport test, including paused seeks, hold cancellation and menu selection. Its evidence collector failed because connected instrumentation removes the app's external files on uninstall. Copy synthetic frames to Download before the test ends and collect from there. The recorded screen was launcher-only, so it cannot establish optical fidelity. Re-run the focused capture and inspect the actual PNGs. Paired benchmark 1440 and full-device 1439 remain separate exact-source runs with identical application code.
