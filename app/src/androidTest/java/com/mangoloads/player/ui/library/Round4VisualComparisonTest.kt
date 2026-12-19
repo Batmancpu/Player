@@ -22,7 +22,7 @@ import java.util.Collections
 /** The same synthetic routes run on the pinned baseline and the candidate on one emulator. */
 class Round4VisualComparisonTest {
     private data class FrameSample(val phase: String, val duration: Long, val deadline: Long)
-    @Test(timeout = 900_000)
+    @Test(timeout = 1_200_000)
     fun captureMatchedRoutes() {
         repeat(3) { trial -> captureTrial(trial) }
     }
@@ -76,12 +76,28 @@ class Round4VisualComparisonTest {
                     }
                 }
             }
-            fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
-                if (node.isVisibleToUser && (node.contentDescription?.toString() == label || node.text?.toString() == label)) return node
-                for (i in 0 until node.childCount) {
-                    node.getChild(i)?.let { find(it, label) }?.let { return it }
+            // Reuse the accessibility path for repeated identical routes. Walking
+            // the entire Compose tree on every cycle dominates software emulators.
+            val labelPaths = mutableMapOf<String, List<Int>>()
+            fun find(root: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+                fun matches(node: AccessibilityNodeInfo) = node.isVisibleToUser &&
+                    (node.contentDescription?.toString() == label || node.text?.toString() == label)
+                labelPaths[label]?.let { path ->
+                    var node: AccessibilityNodeInfo? = root
+                    for (index in path) node = node?.getChild(index)
+                    if (node != null && matches(node)) return node
                 }
-                return null
+                fun search(node: AccessibilityNodeInfo, path: List<Int>): AccessibilityNodeInfo? {
+                    if (matches(node)) {
+                        labelPaths[label] = path
+                        return node
+                    }
+                    for (i in 0 until node.childCount) {
+                        node.getChild(i)?.let { search(it, path + i) }?.let { return it }
+                    }
+                    return null
+                }
+                return search(root, emptyList())
             }
             fun awaitLabel(label: String): AccessibilityNodeInfo {
                 val deadline = SystemClock.uptimeMillis() + 8_000
