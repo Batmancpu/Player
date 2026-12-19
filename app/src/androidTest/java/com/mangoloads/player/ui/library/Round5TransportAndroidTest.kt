@@ -181,44 +181,37 @@ class Round5TransportAndroidTest {
                     PlayerTheme {
                         LocalPlayerScreen(
                             LocalPlaybackTarget("owned-round5", "grid", "content://com.mangoloads.player.synthetic/video",
-                                "Synthetic grid", positionMs = 67_000, playWhenReady = false),
+                                "Synthetic grid", positionMs = 67_000, playWhenReady = true),
                             host.lifecycle, onCheckpoint = { _, _, _ -> }, onClose = {},
                             isFullScreen = false, onToggleFullScreen = {},
                         )
                     }
                 }
             }
-            waitFor { position() in 66_800L..67_200L }
-            waitFor { liveFrame() }
+            // A first-frame notification can refer to the pre-seek frame. Keep
+            // playback running until both actual surfaces contain the fixture.
             point("Back 10 seconds")
+            val firstFrameDeadline = SystemClock.uptimeMillis() + 25_000
             var composedColorSamples = 0
             var liveSamples = 0
-            val firstFrameStart = SystemClock.uptimeMillis()
-            val firstFrameDeadline = firstFrameStart + 25_000
-            var refreshed = false
             do {
-                composedColorSamples = capture("round5-paused")
-                liveSamples = captureSurface()
-                if (composedColorSamples > 20 && liveSamples > 20) break
-                if (!refreshed && SystemClock.uptimeMillis() - firstFrameStart > 3_000) {
-                    refreshed = true
-                    instrument.runOnMainSync {
-                        val p = checkNotNull(player())
-                        p.play()
-                    }
-                    waitFor { position() > 67_000L }
-                    instrument.runOnMainSync {
-                        val p = checkNotNull(player())
-                        p.pause()
-                        p.seekTo(67_000L)
-                    }
-                    waitFor { position() in 66_800L..67_200L }
+                if (liveFrame()) {
+                    composedColorSamples = capture("round5-paused")
+                    liveSamples = captureSurface()
                 }
-                SystemClock.sleep(200)
+                if (composedColorSamples > 20 && liveSamples > 20) break
+                SystemClock.sleep(100)
             } while (SystemClock.uptimeMillis() < firstFrameDeadline)
             check(composedColorSamples > 20 && liveSamples > 20) {
                 "Synthetic grid missing from composed=$composedColorSamples or live=$liveSamples frame"
             }
+            instrument.runOnMainSync {
+                val p = checkNotNull(player())
+                p.pause()
+                p.seekTo(67_000L)
+            }
+            waitFor { position() in 66_800L..67_200L }
+            instrument.runOnMainSync { assertFalse(checkNotNull(player()).playWhenReady) }
             captureSeries("round5-skip-forward", prepareTap("Forward 10 seconds"))
             waitFor { position() in 76_800L..77_200L }
             tap("Back 10 seconds")

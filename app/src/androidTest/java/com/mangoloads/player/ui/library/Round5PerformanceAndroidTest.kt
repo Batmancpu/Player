@@ -160,21 +160,21 @@ class Round5PerformanceAndroidTest {
             surface?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
         fun tap(label: String) {
-            var n: AccessibilityNodeInfo? = null
             var nextAttempt = 0L
             waitFor {
-                n = node(label)
-                if (n == null && SystemClock.uptimeMillis() >= nextAttempt) {
+                var action = node(label)
+                repeat(4) {
+                    if (action?.isClickable != true) action = action?.parent
+                }
+                // Chrome may expire between the accessibility query and the action.
+                // Resolve again after a rejected action and stop after one acceptance.
+                val accepted = action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                if (!accepted && SystemClock.uptimeMillis() >= nextAttempt) {
                     ensureChrome()
                     nextAttempt = SystemClock.uptimeMillis() + 750
                 }
-                n != null
+                accepted
             }
-            var action: AccessibilityNodeInfo? = checkNotNull(n)
-            repeat(4) {
-                if (action?.isClickable != true) action = action?.parent
-            }
-            check(checkNotNull(action).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
         }
         try {
             main {

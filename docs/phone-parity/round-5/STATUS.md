@@ -112,3 +112,5 @@ Sequential screenshots took hundreds of milliseconds per capture. Extract chrono
 The coalesced-renderer full suite passed playback checks but one catalogue fixture could not bring its circular marker clear of the navigation area. Scroll via the catalogue gutter in bounded steps and repeat the full suite.
 
 - Stabilized the optical playback test by pausing immediately on its first decoded frame before measuring red, then resuming after the blue seek. Full-device verification requested.
+
+The full 77ff0c7 suite passed on all four shards and offline playback. The focused recording exposed a pre-seek frame readiness race. Keep playback active until real surfaces show the synthetic grid, then pause and seek. A previous paired run failed at the final navigation phase after a chrome action expired. Retry rejected accessibility actions with fresh nodes and request the paired measurements again.

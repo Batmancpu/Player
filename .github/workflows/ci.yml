@@ -796,6 +796,11 @@ jobs:
           if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name round5-direct.png -print -quit)" ]]; then
             python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" round5-direct-surface.png round5-direct.png
           fi
+          if [[ ! -n "$(find "$RUNNER_TEMP/player-screens" -name round5-motion-times.txt -print -quit)" ]]; then
+            python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" round5-surface.png round5-paused.png || true
+            echo "Motion action did not start; inspect the captured setup frames." >&2
+            exit 1
+          fi
           find "$RUNNER_TEMP/player-screens" -name round5-motion-times.txt -exec cat {} \;
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
           python3 scripts/extract_round5_motion.py "$RUNNER_TEMP"
