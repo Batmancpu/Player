@@ -1322,7 +1322,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 val x = if (currentIsRtl) size.width - down.position.x else down.position.x
                                 val tapped = (x / step).toInt().coerceIn(0, scope.tabs.lastIndex)
                                 val pickingUpMovingLens = !pill.isFlat && currentLivePillBounds().contains(down.position)
-                                val ownTap = morph != null
+                                val ownTap = morph != null || glassPill
                                 if (down.isConsumed || (!ownTap && tapped != committed && !pickingUpMovingLens)) {
                                     if (pill.isHeld) pill.release(committed)
                                     return@awaitEachGesture

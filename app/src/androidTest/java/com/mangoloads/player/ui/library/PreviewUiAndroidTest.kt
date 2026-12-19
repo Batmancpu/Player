@@ -1214,7 +1214,7 @@ class PreviewUiAndroidTest {
                             LocalAppBackdrop provides emptyBackdrop(),
                         ) {
                             Box(Modifier.fillMaxSize().background(Color(0xFF17212B)), contentAlignment = Alignment.Center) {
-                                PlayerGlassDock(selected = 0, onSelected = {}, modifier = Modifier.fillMaxWidth())
+                                PlayerGlassDock(selected = 0, onSelected = {}, collapseProgress = { 0f }, modifier = Modifier.fillMaxWidth())
                             }
                         }
                     }

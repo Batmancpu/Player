@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'f8b8a3537d4afcda4d9579713b4beeb93e2a4d77' &&
-      github.event.head_commit.message == 'ci(player): dispatch verified Round 4 checks' }}
+      github.event.before == '6bf91ca5709eca7ec7dbadf9ced9722bce1cd3e9' &&
+      github.event.head_commit.message == 'fix(player): own glass pointer and expose preview play target' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

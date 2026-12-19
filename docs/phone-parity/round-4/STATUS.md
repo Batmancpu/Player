@@ -59,3 +59,9 @@ Updated fixtures to supply verified IDs and explicit missing-channel rejection, 
 The comparison now separates the visual warmup from the 30 navigation cycles and 20 scrubs. Frame deadlines and phase-specific distributions are recorded to investigate the observed regression without screenshot capture inside timed frames. A fresh matched run is required.
 
 The one-time dispatcher on f8b8a35 was skipped because its parent guard still referenced the preceding commit. Corrected the guard in the next CI-only commit. Ordinary CI passed on f8b8a35.
+
+## Pointer and preview repair
+
+[CI on 6bf91ca](https://github.com/Batmancpu/Player/actions/runs/50389645471) passed offline playback and three device shards. The remaining shard caught a stationary Home tint during a drag and a preview touch failure. Focused and optimized checks passed. The comparison passed after a transient checkout SSL timeout was retried. Phase-separated measurements still show a consistent emulator regression, with all measured frames missing deadlines. Physical GPU performance remains unknown.
+
+The glass row now owns pointer input even without a collapse adapter. The preview has a separately named, directly tappable play row and image. Its device test targets the actual play control. Fresh full, focused and matched checks are required. No release published.

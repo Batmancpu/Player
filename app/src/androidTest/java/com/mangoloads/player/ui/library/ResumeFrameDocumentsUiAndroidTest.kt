@@ -2108,7 +2108,10 @@ class ResumeFrameDocumentsUiAndroidTest {
                 while (played.get() == null && SystemClock.uptimeMillis() < playDeadline) {
                     val active = automation.rootInActiveWindow
                         ?.takeIf { it.packageName?.toString() == instrument.targetContext.packageName }
-                    val heading = active?.let { find(it) { node -> node.text?.toString() == "Play from local still" } }
+                    val heading = active?.let { find(it) { node ->
+                        node.viewIdResourceName?.endsWith("cinema-local-preview-play") == true &&
+                            node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == "Play local video" }
+                    } }
                     val dockNow = active?.let { find(it) { node -> node.viewIdResourceName?.endsWith("player-dock-tab-3") == true } }
                     if (heading != null && dockNow != null && SystemClock.uptimeMillis() - lastTap > 2_000L) {
                         val targetBounds = Rect().also(heading::getBoundsInScreen)

@@ -2129,15 +2129,17 @@ private fun TitlePage(
         item(key = "video-preview") {
             preview?.let { image ->
                 var coordinates by remember(playFile.documentId) { mutableStateOf<LayoutCoordinates?>(null) }
-                Column(Modifier.padding(horizontal = 18.dp)
-                    .semantics { testTag = "cinema-local-preview-play"; testTagsAsResourceId = true }
-                    .clickable(role = Role.Button, onClickLabel = "Play local video") {
-                        suppressHeroForMovie = true
-                        onPlayFromControl(playFile, image, coordinates.playbackOrigin())
-                    }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val playPreview: () -> Unit = {
+                    suppressHeroForMovie = true
+                    onPlayFromControl(playFile, image, coordinates.playbackOrigin())
+                }
+                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Keep the play affordance above the image so the floating dock does not
                     // cover it on compact screens. The preview still remains tappable.
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .semantics { testTag = "cinema-local-preview-play"; testTagsAsResourceId = true }
+                        .clickable(role = Role.Button, onClickLabel = "Play local video", onClick = playPreview),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Text("Play from local still", Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge)
                         Box(Modifier.size(32.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
@@ -2145,7 +2147,8 @@ private fun TitlePage(
                         }
                     }
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coordinates = it }
-                        .clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
+                        .clip(RoundedCornerShape(16.dp)).background(Color.Black)
+                        .clickable(role = Role.Button, onClickLabel = "Play local video", onClick = playPreview)) {
                         AsyncImage(image, "Frame from ${title.title}", Modifier.matchParentSize(), contentScale = ContentScale.Fit)
                     }
                     Text("Still frame from your local video", color = Muted, style = MaterialTheme.typography.bodySmall)
