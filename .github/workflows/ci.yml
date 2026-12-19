@@ -792,6 +792,9 @@ jobs:
             sleep 3
           done
           [[ "$copied" == true ]]
+          if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name round5-direct.png -print -quit)" ]]; then
+            python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" round5-direct-surface.png round5-direct.png
+          fi
           python3 scripts/emit_round3_review.py "$RUNNER_TEMP/player-screens" \
             round5-surface.png round5-paused.png round5-hold.png round5-drag.png round5-speed.png round5-more.png \
             round5-speed-open-100.png round5-speed-open-200.png round5-speed-close-100.png

@@ -236,6 +236,8 @@ private class VideoGlassRenderer(
     }
     private var videoProgram = 0
     private var texture = 0
+    private var movieLocation = -1
+    private var drawChecked = false
     private var videoRectLocation = -1
     private var sourceRectLocation = -1
     private var resolutionLocation = -1
@@ -260,6 +262,9 @@ private class VideoGlassRenderer(
                 oldTexture?.release()
                 oldSurface?.release()
                 videoProgram = createProgram()
+                movieLocation = GLES20.glGetUniformLocation(videoProgram, "movie")
+                check(movieLocation >= 0)
+                drawChecked = false
                 videoRectLocation = GLES20.glGetUniformLocation(videoProgram, "videoRect")
                 sourceRectLocation = GLES20.glGetUniformLocation(videoProgram, "sourceRect")
                 resolutionLocation = GLES20.glGetUniformLocation(videoProgram, "resolution")
@@ -342,6 +347,7 @@ private class VideoGlassRenderer(
             }
 
             GLES20.glUseProgram(videoProgram)
+            GLES20.glUniform1i(movieLocation, 0)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
             GLES20.glEnableVertexAttribArray(0)
@@ -353,6 +359,13 @@ private class VideoGlassRenderer(
             GLES20.glUniform4f(sourceRectLocation, viewport.left, viewport.bottom, viewport.width, viewport.height)
             GLES20.glUniform2f(opticsLocation, 0f, 0f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            if (!drawChecked) {
+                // Check once per EGL context. A failed base draw must use the
+                // existing direct-surface recovery path.
+                val error = GLES20.glGetError()
+                check(error == GLES20.GL_NO_ERROR) { "Video GL draw failed: $error" }
+                drawChecked = true
+            }
             val visiblePatches = patches
             val sample = diagnostic?.let { LiveOpticalDrawSample(DiagnosticPixels(width, height)) }
             if (current.visible && visiblePatches.isNotEmpty()) {

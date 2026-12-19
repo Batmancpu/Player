@@ -49,3 +49,7 @@ Focused 1451 passed its Android test and copied the synthetic frames, but the co
 ## Rendered frame inspection
 
 The successful focused test's composed screenshots show black video behind the controls and captions. These cannot validate glass. Add a landscape profile, PixelCopy surface evidence and a synthetic color check on the composed capture. Preserve diagnostics even on failure. The next run must establish the cause and verify the actual video and optics before release.
+
+## Surface capture diagnosis
+
+The landscape capture failed the synthetic color check. PixelCopy also shows no video, with only optical outlines visible. The compositor alone cannot explain this. Explicitly bind the external sampler, check the first GL draw for errors and use the existing direct fallback on GL errors. Capture the direct surface for comparison if the live color check fails. Reverify before release.

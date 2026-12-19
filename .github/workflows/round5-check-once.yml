@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'a963b64fc0f2ec8910d0dc9a7b4e678d571966ea' &&
-      github.event.head_commit.message == 'test(player): verify composed video capture' }}
+      github.event.before == '01729a1a7ab5328c30e3fbc605af2642c5512dd0' &&
+      github.event.head_commit.message == 'fix(player): validate video texture sampling' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
