@@ -102,3 +102,5 @@ P6 comparison on 33d4ae8 completed all six trials. Remaining emulator regression
 Host source-contract test still expected the previous nine-tap coefficients. Update it to verify normalized five-tap weights and the separate clean-video program. Product remains unchanged from 440ec58; its Android checks and paired benchmark are running.
 
 Focused motion passed with the specialized shader. Full suite passed slider and subtitle interaction, with one stale nine-tap assertion. Update it to the measured five-tap budget while retaining real pixel, playback and quality-tier checks.
+
+Coalesce pose updates from multiple controls into one immutable snapshot per display tick. This removes repeated list copies and GL requests during simultaneous pose updates. Repeat the visual, full, optimized and paired checks on the integrated revision.

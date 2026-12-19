@@ -46,6 +46,7 @@ internal data class VideoGlassRegion(
 
 internal class VideoGlassPatches {
     private val bounds = linkedMapOf<Any, VideoGlassRegion>()
+    private var publicationPending = false
     val registeredCount: Int get() = bounds.size
     var view: LiveVideoGlassView? = null
         set(value) {
@@ -56,7 +57,14 @@ internal class VideoGlassPatches {
     fun put(key: Any, rect: VideoGlassRegion?) {
         if (bounds[key] == rect) return
         if (rect == null) bounds.remove(key) else bounds[key] = rect
-        view?.setRegions(bounds.values.toList())
+        if (view == null || publicationPending) return
+        publicationPending = true
+        // Several controls can update their poses during one Compose frame.
+        // Publish a single immutable region list on the next display tick.
+        android.view.Choreographer.getInstance().postFrameCallback {
+            publicationPending = false
+            view?.setRegions(bounds.values.toList())
+        }
     }
 }
 
