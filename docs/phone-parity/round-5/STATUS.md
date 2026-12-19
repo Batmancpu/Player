@@ -104,3 +104,5 @@ Host source-contract test still expected the previous nine-tap coefficients. Upd
 Focused motion passed with the specialized shader. Full suite passed slider and subtitle interaction, with one stale nine-tap assertion. Update it to the measured five-tap budget while retaining real pixel, playback and quality-tier checks.
 
 Coalesce pose updates from multiple controls into one immutable snapshot per display tick. This removes repeated list copies and GL requests during simultaneous pose updates. Repeat the visual, full, optimized and paired checks on the integrated revision.
+
+Visual review exposed capture latency after synchronous accessibility actions. Start the capture clock before dispatch and record actual capture times alongside requested times.

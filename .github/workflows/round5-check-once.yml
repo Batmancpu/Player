@@ -8,8 +8,8 @@ jobs:
   dispatch:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'b11cf008b97ec3971b76d3df3cf914fcf94736a2' &&
-      github.event.head_commit.message == 'perf(glass): coalesce optical poses per display frame' }}
+      github.event.before == 'd9c6aaf02864b72527066a76378be6cde9755e1a' &&
+      github.event.head_commit.message == 'test(glass): capture motion during action dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -34,7 +34,4 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
             fi
           done
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames'
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f 'instrumentation_test=com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial'

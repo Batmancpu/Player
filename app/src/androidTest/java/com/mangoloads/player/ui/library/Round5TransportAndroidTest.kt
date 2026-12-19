@@ -149,17 +149,31 @@ class Round5TransportAndroidTest {
             val checkBitmap = android.graphics.BitmapFactory.decodeFile(File(folder, "$name.png").absolutePath)
             return try { colorCount(checkNotNull(checkBitmap)) } finally { checkBitmap?.recycle() }
         }
-        fun captureSeries(prefix: String) {
+        fun prepareTap(label: String): () -> Unit {
+            point(label)
+            var action = node(label)
+            repeat(4) { if (action?.isClickable != true) action = action?.parent }
+            val target = checkNotNull(action)
+            return {
+                check(target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot activate $label" }
+            }
+        }
+        fun captureSeries(prefix: String, action: () -> Unit) {
+            // Begin sampling before dispatch. Accessibility actions can block while
+            // the main thread is busy, so the action runs independently of capture.
             val start = SystemClock.uptimeMillis()
+            val task = java.util.concurrent.FutureTask<Unit> { action() }
+            Thread(task, "round5-motion-action").start()
             for (at in listOf(0L, 33L, 67L, 100L, 150L, 200L, 270L, 350L)) {
                 val wait = at - (SystemClock.uptimeMillis() - start)
                 if (wait > 0) SystemClock.sleep(wait)
                 val actual = SystemClock.uptimeMillis() - start
                 capture("$prefix-$at")
-                android.util.Log.i("Round5Frames", "$prefix requested=$at actual=$actual")
                 File(folder, "round5-motion-times.txt").appendText("$prefix requested=$at actual=$actual\n")
             }
+            task.get(10, java.util.concurrent.TimeUnit.SECONDS)
         }
+
         try {
             instrument.runOnMainSync {
                 host.setContent {
@@ -204,9 +218,8 @@ class Round5TransportAndroidTest {
             check(composedColorSamples > 20 && liveSamples > 20) {
                 "Synthetic grid missing from composed=$composedColorSamples or live=$liveSamples frame"
             }
-            tap("Forward 10 seconds")
+            captureSeries("round5-skip-forward", prepareTap("Forward 10 seconds"))
             waitFor { position() in 76_800L..77_200L }
-            captureSeries("round5-skip-forward")
             tap("Back 10 seconds")
             waitFor { position() in 66_800L..67_200L }
             instrument.runOnMainSync { assertFalse(checkNotNull(player()).playWhenReady) }
@@ -221,11 +234,11 @@ class Round5TransportAndroidTest {
                 capture("round5-drag")
             } finally { send(MotionEvent.ACTION_CANCEL, down, x + 12, y - 8) }
             instrument.runOnMainSync { assertFalse(checkNotNull(player()).playWhenReady) }
-            tap("Playback speed")
-            captureSeries("round5-speed-open")
+            captureSeries("round5-speed-open", prepareTap("Playback speed"))
             capture("round5-speed")
-            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-            captureSeries("round5-speed-close")
+            captureSeries("round5-speed-close") {
+                check(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            }
             tap("Playback speed")
             point("1.5×")
             val speedNode = checkNotNull(node("1.5×"))
