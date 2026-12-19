@@ -1717,8 +1717,8 @@ class LocalPlaybackAndroidTest {
             captureSyntheticScreenshot("side-slider-landscape-volume")
 
             // Reopen after the screenshot, which may outlast the readout timeout.
-            val freshSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
-            assertTrue(freshSurface.performAction(freshSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
+            val reopenedSurface = awaitNode { it.contentDescription?.toString() == surfaceLabel }
+            assertTrue(reopenedSurface.performAction(reopenedSurface.actionList.single { it.label?.toString() == volumeLabel }.id))
             val freshVolume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
             val freshLeft = android.graphics.Rect().also(freshVolume::getBoundsInScreen)
             val started = SystemClock.uptimeMillis()
