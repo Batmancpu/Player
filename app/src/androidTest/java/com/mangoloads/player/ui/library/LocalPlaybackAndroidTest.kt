@@ -1732,7 +1732,6 @@ class LocalPlaybackAndroidTest {
             SystemClock.sleep(250)
             val settledVolume = awaitNode { it.viewIdResourceName == "player-side-slider-volume" && it.isVisibleToUser }
             val freshLeft = android.graphics.Rect().also(settledVolume::getBoundsInScreen)
-            val started = SystemClock.uptimeMillis()
             val x = freshLeft.exactCenterX()
             val middle = freshLeft.exactCenterY()
             val beyondBottom = (left.bottom + 25).coerceAtMost(viewport.bottom - 10).toFloat()
@@ -1758,6 +1757,7 @@ class LocalPlaybackAndroidTest {
             }
             assertTrue("The reopened slider has been drawn", drawn.await(3, java.util.concurrent.TimeUnit.SECONDS))
             val beforeTouch = audio.getStreamVolume(stream)
+            val started = SystemClock.uptimeMillis()
             inject(android.view.MotionEvent.ACTION_DOWN, started, x, middle)
             awaitChange("The direct slider owns the initial down; bounds=$freshLeft viewport=$viewport x=$x y=$middle before=$beforeTouch") {
                 audio.getStreamVolume(stream) != beforeTouch

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -96,7 +97,7 @@ internal fun PlaybackSideSlider(
             }
             .pointerInput(kind, enabled, height) {
                 awaitEachGesture {
-                    val first = awaitFirstDown()
+                    val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     first.consume()
                     // Even a fixed system route must not pass a left-slider touch
                     // through to the underlying brightness gesture.
@@ -109,9 +110,9 @@ internal fun PlaybackSideSlider(
                         pulling = initial
                         requested(initial.fraction)
                         while (true) {
-                            val event = awaitPointerEvent()
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == first.id } ?: break
-                            if (!change.pressed) break
+                            if (!change.pressed) { change.consume(); break }
                             val position = PlaybackSidePosition.fromY(change.position.y, top, bottom) ?: break
                             change.consume()
                             pulling = position

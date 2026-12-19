@@ -88,3 +88,5 @@ Source 752287f fixed duplicate caption selection; full-suite retry still exposed
 P6: six alternating paired trials completed on acb5fca against 582a586. The comparison flagged clean UI p95 +82%, long-drag p95 +68%, menu p95 +25%, and 10-minute UI p95 +74%. These are emulator measurements with sparse clean-window frame reports. Optimize the external texture filter and redundant redraws, then repeat all paired trials and inspect motion. No release authorized while verification remains outstanding.
 
 Source 33d4ae8 optimized the optical filter and redundant redraws. Optimized build passed. Full-suite test identified ambiguous Play text bounds and delayed slider rendering; target the actual tagged action and wait for pre-draw. Focused capture had a black synthetic frame; rerun while the paired benchmark continues.
+
+Source ff1319f passed focused motion and optimized build; tagged Play action passed its full-suite test. The landscape slider still failed. Claim direct slider events on the initial pointer pass and start the injected gesture clock at actual down; verify focused and full paths.
