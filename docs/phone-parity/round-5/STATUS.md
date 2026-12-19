@@ -37,3 +37,7 @@ The new baseline checkout increased the pinned-submodule workflow count from six
 ## Synthetic capture recovery
 
 Focused 1438 on 5ea49dc9 passed its single Android transport test, including paused seeks, hold cancellation and menu selection. Its evidence collector failed because connected instrumentation removes the app's external files on uninstall. Copy synthetic frames to Download before the test ends and collect from there. The recorded screen was launcher-only, so it cannot establish optical fidelity. Re-run the focused capture and inspect the actual PNGs. Paired benchmark 1440 and full-device 1439 remain separate exact-source runs with identical application code.
+
+## Verification scheduling
+
+The long paired benchmark shared the focused-device concurrency group. Give it a separate group so motion review can run while the benchmark continues. The application code is unchanged. Recheck the focused capture and full device suite on the new source.
