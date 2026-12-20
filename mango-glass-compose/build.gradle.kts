@@ -11,7 +11,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets["main"].java.srcDir(rootProject.file("vendor/mango-glass/glass-compose/src/main/java"))
 }
 dependencies {
     api(project(":mango-glass"))
@@ -19,4 +18,10 @@ dependencies {
     api("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.13.0")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.java?.addStaticSourceDirectory("../vendor/mango-glass/glass-compose/src/main/java")
+    }
 }

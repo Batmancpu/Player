@@ -23,3 +23,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassB2ProfileMenuPairedAndRendered'
+# Retry after replacing the legacy AGP source-set cast with variant sources.
