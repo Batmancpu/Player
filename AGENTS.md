@@ -163,6 +163,11 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+### 2026-12-20 · Glass Experience B2
+
+Pinned Mango 3b41f39 and integrated root-owned profile, title and episode menus. Corrected AGP source registration and prevalidated poster action availability. See glass-experience/STATUS.md for exact tests and release evidence. Continue E3/B3 after signed B2 verification.
+
+
 ### 2026-12-20 · Glass experience B1 checkpoint
 
 Ordinary Android CI 50606326767 passed c92e4e7. Added paired decoder timing and public APK upgrade smoke; recheck exact-head gates. See glass-experience/STATUS.md.

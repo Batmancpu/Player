@@ -1750,3 +1750,7 @@ Integrated the brrMusic dock, private IMDb ratings and presentation repairs. Fun
 ### 2026-12-19 — Round 4 delivery verified
 
 Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.
+
+### 2026-12-20 · Glass Experience B2 checkpoint
+
+Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile, title and episode menu shells with a legacy window fallback. See docs/phone-parity/glass-experience/STATUS.md for CI, measurements and release evidence. B3 follows the verified B2 release.

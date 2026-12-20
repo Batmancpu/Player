@@ -42,6 +42,7 @@ import com.mangoloads.player.ui.player.rememberTrailerHeroForeground
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -176,6 +177,39 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
             },
         ) {
             DropdownMenuItem(text = { Text("Account Settings") }, onClick = { expanded = false; onOpen() })
+        }
+        return
+    }
+    val scene = com.mangoloads.player.ui.glass.LocalConsumerGlass.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (scene != null && scene.view.rootView === view.rootView) {
+        val token=remember { Any() }
+        val currentProfile by rememberUpdatedState(profile)
+        val click by rememberUpdatedState {
+            val b=scene.button?.takeIf { it.token == token }?.bounds
+            if (b != null) {
+                val ratio=41f/52f
+                val dx=b.width*(1f-ratio)/2; val dy=b.height*(1f-ratio)/2
+                val avatar=androidx.compose.ui.geometry.Rect(b.left+dx,b.top+dy,b.right-dx,b.bottom-dy)
+                controller.open(ProfileMenuRequest(token,avatar,profile,onOpen,copyDiagnostics.takeIf { protection.suspended }))
+            }
+        }
+        DisposableEffect(scene,token) {
+            onDispose { if (scene.button?.token == token) scene.button=null }
+        }
+        Box(Modifier.size(52.dp).onGloballyPositioned {
+            if (it.isAttached) {
+                val b=it.boundsInWindow()
+                if (b.width > 0 && b.height > 0 && (scene.button?.token != token || scene.button?.bounds != b)) {
+                    scene.button=com.mangoloads.player.ui.glass.ConsumerButtonRequest(token,b,enabled,"Open profile",
+                        { click() }) { ProfileAvatar(currentProfile,Modifier.size(41.dp)) }
+                }
+            }
+        }.clearAndSetSemantics {})
+        // Refresh host callbacks and enabled state without changing the measured anchor.
+        SideEffect {
+            val current=scene.button
+            if (current?.token == token && current.enabled != enabled) scene.button=current.copy(enabled=enabled)
         }
         return
     }

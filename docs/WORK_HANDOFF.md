@@ -1859,3 +1859,7 @@ Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422
 ### 2026-12-20 · Glass Experience B1
 
 B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.
+
+### 2026-12-20 · Glass Experience B2 checkpoint
+
+Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile, title and episode menu shells with a legacy window fallback. See docs/phone-parity/glass-experience/STATUS.md for CI, measurements and release evidence. B3 follows the verified B2 release.

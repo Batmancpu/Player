@@ -9,6 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
+import io.github.batmancpu.mangoglass.compose.glassPress
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +37,11 @@ internal data class ConsumerMenuRequest(
     val content: @Composable ColumnScope.() -> Unit,
 )
 
+internal data class ConsumerButtonRequest(
+    val token: Any, val bounds: Rect, val enabled: Boolean, val label: String,
+    val click: () -> Unit, val content: @Composable BoxScope.() -> Unit,
+)
+
 @Stable
 internal class ConsumerGlassScene(
     val engine: GlassSceneState, val view: View, val enabled: Boolean, val reduced: Boolean,
@@ -38,6 +49,7 @@ internal class ConsumerGlassScene(
     val source = SourceKey(1, 1)
     var bounds by mutableStateOf(Rect.Zero)
     var menu by mutableStateOf<ConsumerMenuRequest?>(null)
+    var button by mutableStateOf<ConsumerButtonRequest?>(null)
     var expanded by mutableStateOf(false)
     fun open(request: ConsumerMenuRequest) {
         if (menu == null || menu?.token == request.token) {
@@ -131,4 +143,24 @@ internal fun ConsumerMenuLayer(scene: ConsumerGlassScene) {
             .onGloballyPositioned { measured = it.size.height.toFloat().coerceAtLeast(1f) }
             .verticalScroll(rememberScrollState()), content = request.content)
     }
+}
+
+/** Draw a floating button outside the recorded base so it can never sample itself. */
+@Composable
+internal fun ConsumerButtonLayer(scene: ConsumerGlassScene, hidden: Boolean) {
+    val request=scene.button ?: return
+    val window=scene.bounds
+    if (window.width <= 0f || window.height <= 0f || request.bounds.width <= 0f) return
+    val b=request.bounds
+    val density=LocalDensity.current
+    Box(Modifier.absoluteOffset {
+        androidx.compose.ui.unit.IntOffset((b.left-window.left).toInt(),(b.top-window.top).toInt())
+    }.size(with(density) { b.width.toDp() },with(density) { b.height.toDp() })
+        .graphicsLayer { alpha=if (hidden) 0f else 1f }
+        .then(if (scene.enabled && !hidden) Modifier.glassPress(scene.engine,
+            System.identityHashCode(request.token).toLong(),scene.source,26.dp) else Modifier)
+        .then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier
+            .semantics { contentDescription=request.label }
+            .clickable(enabled=request.enabled, role=Role.Button, onClick=request.click)),
+        contentAlignment=Alignment.Center, content=request.content)
 }

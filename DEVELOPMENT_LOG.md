@@ -4364,3 +4364,9 @@ Copy Round 5 capture images to shared Download before connected instrumentation 
 ### 2026-12-20 · Glass Experience B1
 
 B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.
+
+### 2026-12-20 · Glass Experience B2
+
+Added pinned Mango source modules and a root-owned menu adapter for profile, title and episode actions. Kept window-local fallback and settings diagnostics. Corrected AGP source registration and fixed clipped text in the paired Mango pin. The focused Android 15 run 50618146963 passed live-source sampling, settings handoff and paired accessibility timing. Optimized 50618142809 passed. Reviewed the rendered frames. The full suite exposed intermittent caption and poster timing failures; the latest source enables already-validated poster choices without waiting for thumbnail decode and retains save-time validation. Host suite passed 161 tests. See glass-experience/STATUS.md for final exact-head gates and delivery.
+
+2026-12-20 · Glass B2 — root-owned profile press rendering and final menu verification.

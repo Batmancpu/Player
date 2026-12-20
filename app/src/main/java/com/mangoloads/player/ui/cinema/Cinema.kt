@@ -1370,7 +1370,10 @@ internal fun CinemaLibrary(
                 )
             }
             }
-            if (mangoMenus) ConsumerMenuLayer(consumerGlass)
+            if (mangoMenus) {
+                ConsumerButtonLayer(consumerGlass, hidden = profileMenu != null)
+                ConsumerMenuLayer(consumerGlass)
+            }
             profileMenu?.let { request ->
                 key(request.token) {
                     ProfileMenuHost(request, backdrop, capture, onClosed = { profileMenu = null })
