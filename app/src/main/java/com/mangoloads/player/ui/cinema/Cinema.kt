@@ -3173,9 +3173,16 @@ private fun LibrarySettings(
     val section = embeddedSection ?: localSection
     val setSection: (String) -> Unit = { if (embeddedSection == null) localSection = it else onEmbeddedSection(it) }
     BackHandler(section != "root") { setSection("root") }
+    // Keep the root position when returning, and start each legacy page at its heading.
+    val rootList = rememberLazyListState()
+    val pageList = rememberLazyListState()
+    val visibleList = if (embeddedSection != null) listState else if (section == "root") rootList else pageList
+    LaunchedEffect(section, embeddedSection) {
+        if (embeddedSection == null && section != "root") pageList.scrollToItem(0)
+    }
     LazyColumn(
         Modifier.fillMaxSize().then(listModifier).navigationBarsPadding(),
-        state = listState,
+        state = visibleList,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp + topInset, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -60,3 +60,5 @@ jobs:
 # Verify actual settled route touch targets [verify-glass-b4]
 
 # Require unobscured route targets [verify-glass-b4]
+
+# Verify legacy settings page scroll restoration [verify-glass-b4]
