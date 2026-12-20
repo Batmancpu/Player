@@ -1160,3 +1160,5 @@ jobs:
             AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt" APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner" bash scripts/verify_release_upgrade.sh old/*.apk new/*.apk
 
 # B2 release after exact-source gates and fixed sheet footer verification.
+
+# B3 signed release verification.

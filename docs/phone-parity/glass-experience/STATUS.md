@@ -102,3 +102,12 @@ Full B3 found delayed IME/dock restoration and unreliable result bounds on the e
 A full-device test rejected a visible viewport because Android refused to refresh a virtual node. Read a fresh accessibility tree and wait for the actual viewport before injecting swipes. Reverify.
 
 The same virtual-node refresh issue also affects the Continue Watching geometry helper. Removed its stale refresh and read a fresh tree before measuring. Reverify.
+
+B3 passed [focused visual and paired performance](https://github.com/Batmancpu/Player/actions/runs/50677551373), [four device shards and offline playback](https://github.com/Batmancpu/Player/actions/runs/50677549126), and [ordinary checks](https://github.com/Batmancpu/Player/actions/runs/50677743505). Engine pin 58063ee4156666e13d2b948da2bd4fcad20bc693. Reviewed the Search transition frames. Three alternating emulator trials, median of per-trial frame percentiles in ms, legacy / Mango
+
+| Scenario | p50 | p95 |
+| --- | --- | --- |
+| Scroll | 529.96 / 460.79 | 758.80 / 667.37 |
+| Reversed drag | 437.02 / 238.21 | 498.56 / 267.19 |
+
+Selection ready medians 2173 / 1863 ms. Software-emulator results are highly variable and do not establish physical-device performance. Signed release and public upgrade verification follow.
