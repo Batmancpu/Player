@@ -163,6 +163,9 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+2026-12-19 · Published [brrPlayer v0.1.1580](https://github.com/Batmancpu/Player/releases/tag/v0.1.1580) from 1e1a3a3. [Release CI](https://github.com/Batmancpu/Player/actions/runs/50557627680) verified the public ARM64 APK, permanent certificate and SHA-256. [Upgrade smoke](https://github.com/Batmancpu/Player/actions/runs/50561118284) installed 1422, updated to 1580 in place and launched successfully. Remove the temporary upgrade workflow. Physical GPU, thermal and HDR/Dolby Vision behavior remain unverified. See [Round 5 STATUS](docs/phone-parity/round-5/STATUS.md).
+
+
 2026-12-19 · Round 5 P0–P8 integrated. Playback transport, optical sampling and menu motion passed full Android, focused visual, optimized and paired checks on 6891684. Profile e960693 measured the residual emulator drag median cost. See [STATUS](docs/phone-parity/round-5/STATUS.md). Next verify the signed public ARM64 release.
 
 2026-12-19 · [Round 5 fullscreen playback directive](docs/phone-parity/round-5/README.md) and STATUS.md prepared from 1422 playback review. Transport, lens alignment and morphing menu work pending. Planning only, no app changes or runtime verification. After owner GO start P0 on current main with host contracts.
