@@ -53,6 +53,7 @@ internal fun AppearanceSettings(
     listModifier: Modifier = Modifier,
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
+    embedded: Boolean = false,
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -111,7 +112,7 @@ internal fun AppearanceSettings(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp + topInset, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item {
+                if (!embedded) item {
                     TextButton(onClick = onBack) { Text("Back to library settings") }
                     Text("Appearance", style = MaterialTheme.typography.displaySmall)
                 }

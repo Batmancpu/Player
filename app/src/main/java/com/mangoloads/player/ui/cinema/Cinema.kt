@@ -535,6 +535,7 @@ internal fun CinemaLibrary(
     var showFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var appearanceSettings by rememberSaveable { mutableStateOf(false) }
+    var glassSettingsSection by rememberSaveable { mutableStateOf("root") }
     val initialGlass = remember(settingsStore) { settingsStore.glassEnabled() }
     val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
     val glass = confirmedGlass ?: initialGlass
@@ -543,6 +544,7 @@ internal fun CinemaLibrary(
     var selection by rememberSaveable(tree) { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var settingsMounted by remember { mutableStateOf(settings) }
+    LaunchedEffect(settings) { if (!settings) glassSettingsSection = "root" }
     var profileMenu by remember(tree) { mutableStateOf<ProfileMenuRequest?>(null) }
     var replayOpen by rememberSaveable { mutableStateOf(false) }
     val title = titles.firstOrNull { it.key == selection }
@@ -840,7 +842,8 @@ internal fun CinemaLibrary(
         ),
         LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
     ) {
-        Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
+        Box(Modifier.fillMaxSize().background(pageInk)
+                .then(if ((settings && mangoMenus && consumerGlass.enabled) || consumerGlass.sheet != null) Modifier.clearAndSetSemantics {} else Modifier).semantics { paneTitle = "Library" }) {
             Box(Modifier.fillMaxSize().background(pageInk)
                 .then(if (profileMenu != null || consumerGlass.menu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             SharedTransitionLayout(Modifier.fillMaxSize().then(if (mangoMenus) Modifier.consumerBase(consumerGlass) else Modifier)
@@ -1386,7 +1389,7 @@ internal fun CinemaLibrary(
                     ProfileMenuHost(request, backdrop, capture, onClosed = { profileMenu = null })
                 }
             }
-            if (settings || settingsMounted) {
+            if ((settings || settingsMounted) && !(mangoMenus && consumerGlass.enabled)) {
                 androidx.compose.ui.window.Dialog(
                     onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
                     properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1471,6 +1474,60 @@ internal fun CinemaLibrary(
                                     }
                                 }
 
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        com.mangoloads.player.ui.glass.ConsumerSheetLayer(consumerGlass)
+        if (settings && mangoMenus && consumerGlass.enabled) {
+            val rootSettingsList = rememberLazyListState()
+            val pageSettingsList = rememberLazyListState()
+            val appearanceList = rememberLazyListState()
+            val settingsList = if (glassSettingsSection == "root") rootSettingsList else pageSettingsList
+            LaunchedEffect(glassSettingsSection) { if (glassSettingsSection != "root") pageSettingsList.scrollToItem(0) }
+            val edge = rememberMangoScrollEdge(if (appearanceSettings) appearanceList else settingsList)
+            io.github.batmancpu.mangoglass.compose.GlassSheet(
+                consumerGlass.engine, consumerGlass.source, 90, "Settings",
+                onDismiss = { if (appearanceSettings) appearanceSettings = false else settings = false },
+                childCanScrollBackward = {
+                    val state = if (appearanceSettings) appearanceList else settingsList
+                    state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0
+                },
+                reducedMotion = reduceMotion,
+            ) {
+                CompositionLocalProvider(LocalSettingsGlass provides consumerGlass) {
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        val listModifier = Modifier.padding(top = 64.dp).nestedScroll(edge.connection)
+                        if (appearanceSettings) {
+                            BackHandler { appearanceSettings = false }
+                            AppearanceSettings(appearance, settingsStore, {
+                                appearance = it
+                                settingsStore.setAppearance(it)
+                            }, onBack = { appearanceSettings = false }, listModifier = listModifier,
+                                topInset = 0.dp, listState = appearanceList, embedded = true)
+                        } else LibrarySettings(
+                            folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
+                            { PortableBackupRuntime.saveGlassEdit(context, it) }, { appearanceSettings = true },
+                            { settings = false; showFiles = true }, { settings = false }, hiddenLoading, hiddenFailed,
+                            onRetryHidden, onCopyDiagnostics, tree, tree.takeIf { manageGeneratedCache },
+                            onReplay = { replayOpen = true }, listModifier = listModifier, topInset = 0.dp, listState = settingsList,
+                            embeddedSection = glassSettingsSection, onEmbeddedSection = { glassSettingsSection = it },
+                        )
+                        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(min = 60.dp)
+                            .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (appearanceSettings || glassSettingsSection != "root") IconButton(onClick = {
+                                if (appearanceSettings) appearanceSettings = false else glassSettingsSection = "root"
+                            }) {
+                                PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, "Back to settings",
+                                    modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                            } else PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(if (appearanceSettings) "Appearance" else if (glassSettingsSection == "root") "Settings" else glassSettingsSection,
+                                Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                            IconButton(onClick = { settings = false; appearanceSettings = false }, modifier = Modifier.size(48.dp)) {
+                                PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close settings")
                             }
                         }
                     }
@@ -2632,12 +2689,11 @@ private fun TitlePage(
                 if (creditFromRail) { creditFromRail = false; showCredits = false }
             } else showCredits = false
         }
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { person = null; showCredits = false; creditFromRail = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFF19181B)) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val useGlassRoster = com.mangoloads.player.ui.glass.canUseConsumerSheet()
+        val personScroll = rememberScrollState()
+        val rosterContent: @Composable () -> Unit = {
+            Surface(Modifier.fillMaxSize(), color = if (useGlassRoster) Color.Transparent else Color(0xFF19181B)) {
+                Column(Modifier.fillMaxSize().then(if (useGlassRoster) Modifier.navigationBarsPadding() else Modifier.safeDrawingPadding())) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = ::backFromRoster, modifier = Modifier.size(48.dp)
@@ -2647,14 +2703,16 @@ private fun TitlePage(
                         }
                         Text(person?.name ?: "Cast & Crew", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (useGlassRoster) IconButton(onClick = { person = null; showCredits = false; creditFromRail = false }) {
+                            PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close cast")
+                        }
                     }
                     BackHandler { backFromRoster() }
                     val selected = person
                     if (selected != null) {
-                        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                        Column(Modifier.verticalScroll(personScroll).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             CreditImage(selected)
-                            Text(selected.name, style = MaterialTheme.typography.headlineSmall)
                             Text(selected.role.ifBlank { "Cast" }, color = Muted)
                             if (listing?.tvMazeCredits == true) TvMazeCreditSource()
                             if (listing?.wikidataCredits == true) Text("Credits from Wikidata", color = Muted)
@@ -2683,21 +2741,27 @@ private fun TitlePage(
                 }
             }
         }
+        if (useGlassRoster) {
+            com.mangoloads.player.ui.glass.ConsumerSheet(
+                person?.name ?: "Cast & Crew",
+                { person = null; showCredits = false; creditFromRail = false },
+                { if (person != null) personScroll.value > 0 else rosterScroll.canScrollBackward },
+                rosterContent,
+            )
+        } else androidx.compose.ui.window.Dialog(
+            onDismissRequest = { person = null; showCredits = false; creditFromRail = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) { rosterContent() }
     }
     if (showLanguages) {
         val closeDetails: () -> Unit = { person = null; showCredits = false; showLanguages = false }
-        ModalBottomSheet(
-            onDismissRequest = closeDetails,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = Ink,
-            contentColor = Color.White,
-        ) {
+        val useGlassTracks = com.mangoloads.player.ui.glass.canUseConsumerSheet()
+        val subtitleScroll = rememberLazyListState()
+        val trackContent: @Composable () -> Unit = {
             val reduceCreditMotion = LocalReduceMotion.current
             val travel = with(LocalDensity.current) { 10.dp.roundToPx() }
-            val subtitleScroll = rememberLazyListState()
             BackHandler(person != null) { person = null }
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxWidth().then(if (useGlassTracks) Modifier.fillMaxHeight() else Modifier.heightIn(max = 560.dp)).padding(horizontal = 20.dp)) {
                 CinemaSheetHeader(if (showCredits) "Cast & Crew" else if (audioLanguages) "Audio tracks" else "Subtitle tracks", closeDetails)
                 AnimatedContent(
                     targetState = person,
@@ -2770,6 +2834,17 @@ private fun TitlePage(
                 }
             }
         }
+        if (useGlassTracks) {
+            com.mangoloads.player.ui.glass.ConsumerSheet(
+                if (audioLanguages) "Audio tracks" else "Subtitle tracks", closeDetails,
+                { subtitleScroll.canScrollBackward }, trackContent,
+            )
+        } else ModalBottomSheet(
+            onDismissRequest = closeDetails,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = Ink, contentColor = Color.White,
+        ) { trackContent() }
     }
 }
 
@@ -3086,14 +3161,18 @@ private fun LibrarySettings(
     listModifier: Modifier = Modifier,
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
+    embeddedSection: String? = null,
+    onEmbeddedSection: (String) -> Unit = {},
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val protection by PreviewEvidence.state.collectAsState()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val backupActions = portableBackupActions(selectedLibraryTree)
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
-    var section by rememberSaveable { mutableStateOf("root") }
-    BackHandler(section != "root") { section = "root" }
+    var localSection by rememberSaveable { mutableStateOf("root") }
+    val section = embeddedSection ?: localSection
+    val setSection: (String) -> Unit = { if (embeddedSection == null) localSection = it else onEmbeddedSection(it) }
+    BackHandler(section != "root") { setSection("root") }
     LazyColumn(
         Modifier.fillMaxSize().then(listModifier).navigationBarsPadding(),
         state = listState,
@@ -3104,7 +3183,7 @@ private fun LibrarySettings(
             item(key = "settings-identity") {
                 CinemaSettingsGroup("My library") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                        .clickable(role = Role.Button) { section = "Profile" }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        .clickable(role = Role.Button) { setSection("Profile") }.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(profile, Modifier.size(40.dp))
                         Spacer(Modifier.width(12.dp))
@@ -3120,14 +3199,14 @@ private fun LibrarySettings(
             item(key = "settings-general") {
                 CinemaSettingsGroup("Preferences") {
                     listOf("Appearance", "Playback", "Trailers", "Audio & Subtitles").forEach { name ->
-                        CinemaSettingsAction(name) { section = name }
+                        CinemaSettingsAction(name) { setSection(name) }
                     }
                 }
             }
             item(key = "settings-library") {
                 CinemaSettingsGroup("Library") {
                     listOf("Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore").forEach { name ->
-                        CinemaSettingsAction(name) { section = name }
+                        CinemaSettingsAction(name) { setSection(name) }
                     }
                 }
             }
@@ -3135,12 +3214,12 @@ private fun LibrarySettings(
                 CinemaSettingsGroup("Support") {
                     val reduced = LocalReduceMotion.current
                     if (onCopyDiagnostics != null) CinemaSettingsAction("Copy Diagnostic Report") { onCopyDiagnostics(reduced) }
-                    CinemaSettingsAction("Diagnostics & Privacy") { section = "Diagnostics & Privacy" }
-                    CinemaSettingsAction("About & Updates") { section = "About & Updates" }
+                    CinemaSettingsAction("Diagnostics & Privacy") { setSection("Diagnostics & Privacy") }
+                    CinemaSettingsAction("About & Updates") { setSection("About & Updates") }
                 }
             }
-        } else item {
-            TextButton(onClick = { section = "root" }) { Text("‹ Settings") }
+        } else if (embeddedSection == null) item {
+            TextButton(onClick = { setSection("root") }) { Text("‹ Settings") }
             Text(section, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         if (section == "IMDb ratings") item { ImdbRatingsSettings() }
@@ -3335,6 +3414,18 @@ internal fun CinemaActionSheet(
     body: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
+    if (com.mangoloads.player.ui.glass.canUseConsumerSheet()) {
+        val scroll = rememberScrollState()
+        com.mangoloads.player.ui.glass.ConsumerSheet(title, onDismissRequest, { scroll.value > 0 }) {
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
+                CinemaSheetHeader(title, onDismissRequest)
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) { body() }
+                Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.End, content = actions)
+            }
+        }
+        return
+    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -23,6 +23,25 @@ import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemaSynopsisSheet(title: String, synopsis: String, onDismiss: () -> Unit) {
+    if (com.mangoloads.player.ui.glass.canUseConsumerSheet()) {
+        val scroll = rememberScrollState()
+        com.mangoloads.player.ui.glass.ConsumerSheet(title, onDismiss, { scroll.value > 0 }) {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = onDismiss) { PlayerGlyphIcon(PlayerGlyph.CLOSE, "Close synopsis") }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)
+                    .padding(horizontal = 24.dp, vertical = 16.dp)) {
+                    Text(synopsis.ifBlank { "Synopsis unavailable." }, color = Color(0xFFE0E0E4),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 23.sp))
+                }
+            }
+        }
+        return
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

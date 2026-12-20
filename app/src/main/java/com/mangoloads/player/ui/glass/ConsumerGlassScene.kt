@@ -51,6 +51,7 @@ internal class ConsumerGlassScene(
     var menu by mutableStateOf<ConsumerMenuRequest?>(null)
     var button by mutableStateOf<ConsumerButtonRequest?>(null)
     var expanded by mutableStateOf(false)
+    var sheet by mutableStateOf<ConsumerSheetRequest?>(null)
     fun open(request: ConsumerMenuRequest) {
         if (menu == null || menu?.token == request.token) {
             menu = request
@@ -163,4 +164,50 @@ internal fun ConsumerButtonLayer(scene: ConsumerGlassScene, hidden: Boolean) {
             .semantics { contentDescription=request.label }
             .clickable(enabled=request.enabled, role=Role.Button, onClick=request.click)),
         contentAlignment=Alignment.Center, content=request.content)
+}
+
+internal data class ConsumerSheetRequest(
+    val token: Any, val title: () -> String, val dismiss: () -> Unit,
+    val canScrollBack: () -> Boolean, val content: @Composable () -> Unit,
+)
+
+@Composable
+internal fun canUseConsumerSheet(): Boolean {
+    val scene = LocalConsumerGlass.current
+    val view = LocalView.current
+    return scene != null && scene.enabled && view.rootView === scene.view.rootView
+}
+
+/** Register content with the root window so the sheet never samples itself. */
+@Composable
+internal fun ConsumerSheet(
+    title: String, onDismiss: () -> Unit, canScrollBack: () -> Boolean, content: @Composable () -> Unit,
+) {
+    val scene = checkNotNull(LocalConsumerGlass.current)
+    val token = remember { Any() }
+    val latestTitle by rememberUpdatedState(title)
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val latestScroll by rememberUpdatedState(canScrollBack)
+    val latestContent by rememberUpdatedState(content)
+    DisposableEffect(scene, token) {
+        val request = ConsumerSheetRequest(token, { latestTitle }, { latestDismiss() },
+            { latestScroll() }, { latestContent() })
+        scene.sheet = request
+        onDispose { if (scene.sheet?.token === token) scene.sheet = null }
+    }
+}
+
+@Composable
+internal fun ConsumerSheetLayer(scene: ConsumerGlassScene) {
+    val request = scene.sheet ?: return
+    androidx.compose.runtime.key(request.token) {
+        io.github.batmancpu.mangoglass.compose.GlassSheet(
+            scene.engine, scene.source, System.identityHashCode(request.token).toLong(), request.title(),
+            onDismiss = request.dismiss, childCanScrollBackward = request.canScrollBack, reducedMotion = scene.reduced,
+        ) {
+            CompositionLocalProvider(LocalConsumerGlass provides scene) {
+                Box(Modifier.fillMaxWidth().weight(1f)) { request.content() }
+            }
+        }
+    }
 }

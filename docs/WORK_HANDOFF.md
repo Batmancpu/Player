@@ -1869,3 +1869,5 @@ B2 sheet footer fix awaits exact-head verification.
 B2 verified on all gates. Next sign and verify the public upgrade, then B3.
 
 2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.
+
+Glass B4 implementation is in verification. See [glass experience status](docs/phone-parity/glass-experience/STATUS.md) for evidence and the current engine pin.

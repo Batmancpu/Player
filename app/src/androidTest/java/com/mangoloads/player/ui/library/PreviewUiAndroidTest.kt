@@ -4506,4 +4506,106 @@ class PreviewUiAndroidTest {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
+    @Test(timeout = 900_000)
+    fun glassB4SettingsRoutesAndReturn() {
+        val activity = launch()
+        val mango = mutableStateOf(false)
+        try {
+            setProductionCinema(activity, "glass-b4", listOf(
+                DiscoveredLocalMedia("b4-film", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
+            ), mangoMenus = mango)
+            val frameThread=android.os.HandlerThread("glass-b4-frames").apply { start() }
+            val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
+            val listener=android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION))
+            }
+            instrumentation.runOnMainSync {
+                activity.window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(frameThread.looper))
+            }
+            try {
+                for (enabled in listOf(false,true,true,false,false,true)) {
+                    instrumentation.runOnMainSync { mango.value=enabled }
+                    click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+                    frames.clear()
+                    val start=SystemClock.uptimeMillis()
+                    click(text("Account Settings"))
+                    awaitNode { it.contentDescription?.toString() == "Close settings" }
+                    val elapsed=SystemClock.uptimeMillis()-start
+                    SystemClock.sleep(250)
+                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                    assertTrue("Sheet frames recorded", ordered.isNotEmpty())
+                    android.util.Log.i("GlassB4Perf", "mango=$enabled ready_ms=$elapsed frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                    click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+                    awaitNode { it.contentDescription?.toString() == "Open profile" }
+                }
+            } finally {
+                instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+                frameThread.quitSafely()
+            }
+            for (enabled in listOf(false, true)) {
+                instrumentation.runOnMainSync { mango.value = enabled }
+                click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+                if (enabled) capturePosterTransition("glass-b4-settings-open") { click(text("Account Settings")) }
+                else click(text("Account Settings"))
+                awaitNode { it.contentDescription?.toString() == "Close settings" }
+                if (enabled) {
+                    val closeBounds=Rect().also { awaitNode { it.contentDescription?.toString() == "Close settings" }.getBoundsInScreen(it) }
+                    val x=activeScreenBounds().exactCenterX()
+                    val y=(closeBounds.top-24).toFloat()
+                    val down=SystemClock.uptimeMillis()
+                    fun cancelTouch(action: Int, atY: Float) {
+                        val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,atY,0)
+                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+                    }
+                    cancelTouch(MotionEvent.ACTION_DOWN,y)
+                    cancelTouch(MotionEvent.ACTION_MOVE,y+40)
+                    cancelTouch(MotionEvent.ACTION_CANCEL,y+40)
+                    awaitNode { it.contentDescription?.toString() == "Close settings" }
+                }
+                for (route in listOf("Profile", "Appearance", "Playback", "Trailers", "Audio & Subtitles",
+                    "Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore",
+                    "Diagnostics & Privacy", "About & Updates")) {
+                    click(revealSettingsAction(if (route == "Profile") "Edit Profile" else route))
+                    if (enabled) awaitNode { it.contentDescription?.toString() == "Back to settings" }
+                    else awaitNode { it.text?.toString() == "‹ Settings" }
+                    if (route == "Appearance") {
+                        click(revealSettingsAction("Appearance and Liquid Glass"))
+                        awaitNode { it.text?.toString() == "Find an appearance setting" ||
+                            it.className?.toString()?.contains("EditText") == true }
+                        click(text("Find an appearance setting"))
+                        awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+                        assertTrue("Appearance keyboard appears", awaitCondition(8_000) {
+                            var visible=false
+                            instrumentation.runOnMainSync {
+                                visible=ViewCompat.getRootWindowInsets(activity.window.decorView)
+                                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                            }
+                            visible
+                        })
+                        instrumentation.runOnMainSync {
+                            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                                .hide(WindowInsetsCompat.Type.ime())
+                        }
+                        assertTrue("Appearance keyboard closes", awaitCondition(8_000) {
+                            var hidden=false
+                            instrumentation.runOnMainSync {
+                                hidden=ViewCompat.getRootWindowInsets(activity.window.decorView)
+                                    ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                            }
+                            hidden
+                        })
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                        awaitNode { it.contentDescription?.toString() == "Close settings" }
+                        if (!enabled) continue
+                    }
+                    if (enabled) click(awaitNode { it.contentDescription?.toString() == "Back to settings" })
+                    else click(text("‹ Settings"))
+                }
+                click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+                awaitNode { it.contentDescription?.toString() == "Open profile" }
+            }
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
 }

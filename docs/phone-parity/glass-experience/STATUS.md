@@ -111,3 +111,6 @@ B3 passed [focused visual and paired performance](https://github.com/Batmancpu/P
 | Reversed drag | 437.02 / 238.21 | 498.56 / 267.19 |
 
 Selection ready medians 2173 / 1863 ms. Software-emulator results are highly variable and do not establish physical-device performance. Signed release and public upgrade verification follow.
+
+B3 [v0.1.1751](https://github.com/Batmancpu/Player/releases/download/v0.1.1751/brrPlayer-release-1751.apk) published from 467fe470a3e9eca95e43b99f5532ec4ea7fbb5e9. [Public upgrade verification](https://github.com/Batmancpu/Player/actions/runs/50679526367) downloaded 1622 and 1751, verified the permanent signer and installed 1622 → 1751 in place. APK SHA-256 b61b05e34f131075d99af10c5ea004b2bf4ab098a1170f947896f18bb2a208d4. Signer SHA-256 4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf.
+B4 pins E4 131dd4e610a0caff8f3999dac6fc5a3b18b8f6ef. Settings, synopsis, cast and track sheets are migrated to the root-hosted material; legacy paths remain available. Route, canceled-drag, keyboard, paired frame and device verification are pending.

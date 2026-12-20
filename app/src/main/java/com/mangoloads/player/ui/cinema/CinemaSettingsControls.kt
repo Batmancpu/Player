@@ -58,6 +58,8 @@ internal fun CinemaSettingsAction(title: String, onClick: () -> Unit) {
 
 @Composable
 internal fun CinemaSettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val scene = LocalSettingsGlass.current
+    if (scene != null && androidx.compose.ui.platform.LocalView.current.rootView === scene.view.rootView) { MangoSettingsSwitch(scene, label, checked, onChange); return }
     val reduced = LocalReduceMotion.current
     val thumb by animateDpAsState(if (checked) 23.dp else 2.dp,
         if (reduced) snap() else spring(dampingRatio = .62f, stiffness = 430f), label = "Settings switch")
