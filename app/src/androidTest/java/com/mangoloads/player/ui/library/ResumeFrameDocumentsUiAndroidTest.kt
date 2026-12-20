@@ -1946,6 +1946,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         fun await(label: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
             val deadline = SystemClock.uptimeMillis() + 5_000L
             while (SystemClock.uptimeMillis() < deadline) {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
                 automation.rootInActiveWindow?.let { find(it, match) }?.let { return it }
                 SystemClock.sleep(120L)
             }
@@ -1957,8 +1958,9 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
         }
         fun openChoices() {
-            click("More")
-            click("Choose local poster")
+            tap(await("More") { it.contentDescription?.toString() == "More" || it.text?.toString() == "More" })
+            tap(await("Choose local poster") { it.text?.toString() == "Choose local poster" })
+            await("Poster 1") { it.text?.toString() == "Poster 1" }
         }
         openChoices()
         // The chooser uses a bounded LazyColumn. Reveal the actual row and wait
@@ -1967,6 +1969,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             val deadline = SystemClock.uptimeMillis() + 15_000L
             var lastScroll = 0L
             while (SystemClock.uptimeMillis() < deadline) {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
                 val root = automation.rootInActiveWindow
                 if (root?.packageName?.toString() == app.packageName) {
                     val row = find(root) { it.text?.toString() == "Poster 2" }

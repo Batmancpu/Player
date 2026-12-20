@@ -92,3 +92,5 @@ B3 touch-onset review at 82846e5 showed a brief dark interval during route repla
 B3 ordinary CI found a source-contract assertion tied to the previous transition spelling. Updated it to check the expanded route transition condition. Reverify.
 
 B3 focused test sent two Back events before the IME or route could settle. Wait for the first result and only send a second if Search remains. Reverify.
+
+B3 full device shard found an intermittent poster-reset test failure after reopening the chooser. The test now touches the visible actions, waits for a real poster row and refreshes virtual nodes. Reverify full coverage.
