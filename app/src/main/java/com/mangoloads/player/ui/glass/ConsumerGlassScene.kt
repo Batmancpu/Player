@@ -51,6 +51,8 @@ internal class ConsumerGlassScene(
     }
 }
 
+internal val LocalConsumerGlassObserver = staticCompositionLocalOf<((ConsumerGlassScene) -> Unit)?> { null }
+
 internal val LocalMangoMenusEnabled = staticCompositionLocalOf { true }
 
 internal val LocalConsumerGlass = staticCompositionLocalOf<ConsumerGlassScene?> { null }

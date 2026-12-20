@@ -121,6 +121,7 @@ class PreviewUiAndroidTest {
         treeId: String,
         files: List<DiscoveredLocalMedia>,
         mangoMenus: androidx.compose.runtime.State<Boolean>? = null,
+        glassObserver: ((com.mangoloads.player.ui.glass.ConsumerGlassScene) -> Unit)? = null,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
         enableAutomationViewIds()
@@ -151,7 +152,8 @@ class PreviewUiAndroidTest {
             activity.setContent {
                 PlayerTheme {
                     CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides
-                        (mangoMenus?.value ?: true)) {
+                        (mangoMenus?.value ?: true),
+                        com.mangoloads.player.ui.glass.LocalConsumerGlassObserver provides glassObserver) {
                         com.mangoloads.player.ui.cinema.Cinema(
                             activityScopedModel,
                             onSelectMediaToPlay = onPlay,
@@ -4148,10 +4150,11 @@ class PreviewUiAndroidTest {
     fun glassB2ProfileMenuPairedAndRendered() {
         val activity = launch()
         val mango = mutableStateOf(false)
+        val scene = AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene?>()
         try {
             setProductionCinema(activity, "glass-b2", listOf(
                 DiscoveredLocalMedia("owned-glass", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
-            ), mangoMenus = mango)
+            ), mangoMenus = mango, glassObserver = { scene.set(it) })
             val samples = mutableListOf<Pair<Boolean, Long>>()
             // Alternate the same production window and source. Time includes accessibility polling.
             for (enabled in listOf(false, true, true, false, false, true)) {
@@ -4163,6 +4166,11 @@ class PreviewUiAndroidTest {
                 val ready = awaitNode { it.text?.toString() == "Account Settings" }
                 samples += enabled to (SystemClock.uptimeMillis() - started)
                 assertTrue("Settings action is visible", ready.isVisibleToUser)
+                if (enabled && android.os.Build.VERSION.SDK_INT >= 33) {
+                    assertTrue("The enabled menu must sample a live source on hardware", awaitCondition(5_000) {
+                        scene.get()?.let { it.enabled && it.engine.lastRenderLive } == true
+                    })
+                }
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 awaitNode { it.contentDescription?.toString() == "Open profile" }
             }

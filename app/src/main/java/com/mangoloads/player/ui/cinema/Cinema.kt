@@ -816,6 +816,8 @@ internal fun CinemaLibrary(
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     val consumerGlass = rememberConsumerGlass(capture, reduceMotion)
     val mangoMenus = LocalMangoMenusEnabled.current
+    val glassObserver = LocalConsumerGlassObserver.current
+    SideEffect { glassObserver?.invoke(consumerGlass) }
     CompositionLocalProvider(
         LocalConsumerGlass provides (if (mangoMenus) consumerGlass else null),
         LocalImdbSnapshot provides imdbSnapshot,
