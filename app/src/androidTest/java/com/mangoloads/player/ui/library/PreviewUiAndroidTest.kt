@@ -4568,17 +4568,7 @@ class PreviewUiAndroidTest {
                     "Diagnostics & Privacy", "About & Updates")) {
                     android.util.Log.i("GlassB4Route", "opening mango=$enabled route=$route")
                     val label = if (route == "Profile") "Edit Profile" else route
-                    var previous: Rect? = null
-                    var stable = 0
-                    var bounds = Rect()
-                    assertTrue("Visible settings action $label", awaitCondition(12_000) {
-                        val node = revealSettingsAction(label)
-                        bounds = Rect().also(node::getBoundsInScreen)
-                        stable = if (bounds == previous && isInsideVisibleAppBounds(node)) stable + 1 else 0
-                        previous = bounds
-                        stable >= 3
-                    })
-                    tapPosterForCapture(bounds)
+                    tapSettledSettingsAction(label)
                     if (enabled) awaitNode { it.contentDescription?.toString() == "Back to settings" }
                     else awaitNode { it.text?.toString() == "‹ Settings" }
                     if (route == "Appearance") {
@@ -4619,6 +4609,39 @@ class PreviewUiAndroidTest {
                 awaitNode { it.contentDescription?.toString() == "Open profile" }
             }
         } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    private fun tapSettledSettingsAction(label: String) {
+        val screen = activeScreenBounds()
+        val top = screen.top + screen.height() / 6
+        val bottom = screen.bottom - screen.height() / 12
+        fun swipe(up: Boolean) {
+            val x = screen.left + screen.width() / 8
+            val a = screen.top + screen.height() * 2 / 5
+            val b = screen.top + screen.height() * 3 / 5
+            val command = if (up) "input swipe $x $b $x $a 400" else "input swipe $x $a $x $b 400"
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+            SystemClock.sleep(300)
+        }
+        fun settled(): Rect? {
+            var previous: Rect? = null
+            repeat(5) {
+                val node = findAll { it.isVisibleToUser && it.text?.toString() == label }.lastOrNull()
+                val bounds = node?.let { Rect().also(it::getBoundsInScreen) }
+                val valid = bounds != null && !bounds.isEmpty && bounds.top >= top && bounds.bottom <= bottom
+                if (valid && bounds == previous) return bounds
+                previous = if (valid) bounds else null
+                SystemClock.sleep(150)
+            }
+            return null
+        }
+        settled()?.let { tapPosterForCapture(it); return }
+        repeat(12) { swipe(false) }
+        repeat(20) {
+            settled()?.let { tapPosterForCapture(it); return }
+            swipe(true)
+        }
+        error("Settings action $label was not in the unobscured viewport; ${activeWindowSummary()}")
     }
 
 }

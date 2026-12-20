@@ -58,3 +58,5 @@ jobs:
 # Verify IME dismissal through platform back [verify-glass-b4]
 
 # Verify actual settled route touch targets [verify-glass-b4]
+
+# Require unobscured route targets [verify-glass-b4]
