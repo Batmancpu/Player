@@ -947,7 +947,7 @@ jobs:
           set -euo pipefail
           root=app/build/outputs/androidTest-results/connected
           find "$root" -name 'logcat-*.txt' -exec grep -h 'GlassB3Perf:' {} + || true
-          mapfile -t frames < <(find "$root" -name 'navigation-poster-glass-b3-search-open-*.png' | sort)
+          mapfile -t frames < <(find app/build/outputs/connected_android_test_additional_output -name 'navigation-poster-glass-b3-search-open-*.png' | sort)
           test "${#frames[@]}" -ge 4
           montage "${frames[@]}" -tile 4x -geometry 120x240+2+2 -quality 75 /tmp/glass-b3-review.jpg
           python3 - <<'PYTHON'

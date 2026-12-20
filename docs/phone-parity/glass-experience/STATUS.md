@@ -80,3 +80,5 @@ The route committed Movies while UIAutomation continued returning the previous v
 B3 [focused 50640238561](https://github.com/Batmancpu/Player/actions/runs/50640238561) and [ordinary 50640234380](https://github.com/Batmancpu/Player/actions/runs/50640234380) passed at e1f76d6. Full device run is queued behind obsolete heads. Isolate full-device concurrency by commit SHA, preserving release serialization and all tests. Reverify the new exact head.
 
 B3 full verification found Search hides the dock after opening its editor. The navigation test now accepts the actual Search route as completion. Emit paired frame metrics and a rendered Search sequence for direct review. Focused and ordinary gates passed at 7a022c9; reverify this correction.
+
+B3 focused interaction passed, but review emission searched the UTP results directory instead of its additional-output directory. Corrected the path; the emitted frame review remains required.
