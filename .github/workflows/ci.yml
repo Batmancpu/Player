@@ -404,7 +404,7 @@ jobs:
           cp "$apk" "$release_apk"
           hash="$(sha256sum "$release_apk" | cut -d ' ' -f1)"
           {
-            echo "Round 4 integrates the brrMusic-derived floating dock, local IMDb ratings import, episode presentation, artwork handling and privacy and recovery improvements."
+            echo "Glass Experience updates library restoration, cumulative seeking and the playback opening viewport and caption sizing."
             echo "Online trailer autoplay remains contained pending verified provider rights and safe advancing playback. Local companion previews and explicit external playback remain available."
             echo
             echo "Android package: com.mangoloads.player"
@@ -418,7 +418,7 @@ jobs:
             echo "Certificate SHA-256: 4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF"
             echo
             echo "Android 15 emulator, offline playback, optimized launch, native packaging and permanent signature were checked. Physical GPU, thermal behavior and online autoplay remain unverified."
-            echo "Round 4 evidence and limitations: https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/round-4/STATUS.md"
+            echo "Glass Experience evidence and limitations: https://github.com/Batmancpu/Player/blob/main/docs/phone-parity/glass-experience/STATUS.md"
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$tag" "$release_apk" \
             --repo "$GITHUB_REPOSITORY" \
@@ -950,6 +950,11 @@ jobs:
             python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-screens" compound-dock-split-rest.png compound-dock-split-crossing.png compound-dock-split-raw.png || true
           fi
           timeout 15 adb logcat -d -s GlassSeekBench:I '*:S' > "$RUNNER_TEMP/player-glass-seek-bench.log" || true
+          # UTP may clear logcat between tests. Preserve the per-test captured records too.
+          if [[ -d app/build/outputs/androidTest-results/connected ]]; then
+            find app/build/outputs/androidTest-results/connected -name 'logcat-*GlassSeekPerformanceAndroidTest*.txt' \
+              -exec grep 'GlassSeekBench:' {} + >> "$RUNNER_TEMP/player-glass-seek-bench.log" || true
+          fi
           timeout 10 adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-anr-events.log" || true

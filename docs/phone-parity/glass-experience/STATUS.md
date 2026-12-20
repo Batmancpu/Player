@@ -4,7 +4,7 @@
 
 | Batch | Player tasks | Mango | Status | Required artifact |
 |---|---|---|---|---|
-| B1 | W10–15 | E0 | Pending | Signed launch/seek build + lab |
+| B1 | W10–15 | E0 | Verified, publishing | Signed launch/seek build + lab |
 | B2 | W20–23 | E1–E2 | Pending | Signed menu build + lab |
 | B3 | W30–33 | E3 | Pending | Signed dock/Search build + lab |
 | B4 | W40–43 | E4 | Pending | Signed sheets/navigation build + lab |
@@ -26,3 +26,10 @@ Android compilation, actual launch/seek frames, negative controls, paired perfor
 The first exact-head Android run 50605921235 stopped at two stale Python source assertions after the seek and viewport changes. Updated the assertions to check the new controller and viewport gates. All 161 host tests pass locally. Rerun full and optimized checks on the corrected source.
 
 Corrected source c92e4e7 passed ordinary Android CI 50606326767. Full device and optimized gates remain in progress. Added a paired synthetic decoder test comparing the previous direct-seek path with the coordinator, with three trials per path and bounded timing logs. Added public signed APK install/upgrade verification after publication. Re-run the exact-head gates after this test and workflow change. Mango device run 50606414375 passed PreviewHostTest; capture failed after the test runner removed the app. Mango d9c3d91 reinstalls it before capture.
+
+## 2026-12-20 · B1 gate evidence
+
+Product head b7e5e39311f81323ffc930801eb4f705b3302f6c; no Mango dependency. E0 lab [APK](https://github.com/Batmancpu/expmango/actions/runs/50607543173/artifacts/17358008119) and [recording](https://github.com/Batmancpu/expmango/actions/runs/50607543173/artifacts/17358662274) inspected independently. E0 is debug signed. E1 and E2 are for B2.
+Host suite 161 passed. Ordinary CI [50607461427](https://github.com/Batmancpu/Player/actions/runs/50607461427), optimized candidate [50607476373](https://github.com/Batmancpu/Player/actions/runs/50607476373), full Android 15 and offline [50607478199](https://github.com/Batmancpu/Player/actions/runs/50607478199) passed. Earlier c92e4e7 full run 50606343163 failed two screenshot-sensitive artwork tests. The captured failure showed a black trailer hero after its transient window, and the shelf capture showed adjacent round cards. The same tests passed on the final head without weakening assertions. Intermittent emulator timing remains a risk.
+Three alternating synthetic seek trials, baseline 151/142/138 ms and candidate 130/154/116 ms to frame metadata near 80 s. Median 142 to 130 ms, maximum 151 to 154 ms. These are decoder metadata timings on an emulator, not physical display presentation or OPPO measurements. Both paths reached 80 s. Per-test logcat in shard 0 [artifact](https://github.com/Batmancpu/Player/actions/runs/50607478199/artifacts/17358754711) contains the records. Added collection from UTP logs because logcat was cleared before the old collection step.
+Reviewed portrait/landscape opening screenshots in shard 0. Negative checks cover stale seek snapshots, boundary and viewport readiness. No physical device or HDR/DV validation. Release commit changes only notes, log collection and ledgers. Next: verify public APK and in-place upgrade, then B2 after E2 verification.
