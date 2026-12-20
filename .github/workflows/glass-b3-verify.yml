@@ -62,3 +62,5 @@ jobs:
 # Verify Search keyboard dismissal through the rendered dock.
 
 # Hide Search IME without navigation and wait for the actual dock.
+
+# Run independent device gates on their immutable source heads.
