@@ -1700,9 +1700,15 @@ class PreviewUiAndroidTest {
             previousBottom = bottom
             shownSamples >= 3
         })
-        // A real Back is consumed by the visibly settled IME. Wait for the
-        // app's dock as well as platform insets, which can settle earlier.
-        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        // Hide the IME without changing navigation. The platform can report
+        // hidden before Compose has drawn the dock, so observe both.
+        instrumentation.runOnMainSync {
+            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+            val input = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                as android.view.inputmethod.InputMethodManager
+            input.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         var hiddenSamples = 0
         assertTrue("The Search IME closes and the dock is rendered again", awaitCondition(12_000) {
             var imeHidden = false

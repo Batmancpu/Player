@@ -60,3 +60,5 @@ jobs:
 # Measure reversed drag against the always-visible Search destination.
 
 # Verify Search keyboard dismissal through the rendered dock.
+
+# Hide Search IME without navigation and wait for the actual dock.
