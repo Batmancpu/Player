@@ -8,8 +8,8 @@ jobs:
   upgrade:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == '82f5e38f75fa82e060472fe2e41598e56c6e675b' &&
-      github.event.head_commit.message == 'ci(release): use installed Android SDK for upgrade smoke' }}
+      github.event.before == 'a397ccd57b3aa682e69162b9a9836020f45d3746' &&
+      github.event.head_commit.message == 'ci(release): locate installed sdkmanager' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -24,7 +24,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;37.0.0"
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$sdkmanager"
+          "$sdkmanager" "build-tools;37.0.0"
           gh release download v0.1.1422 --pattern brrPlayer-release-1422.apk
           gh release download v0.1.1580 --pattern brrPlayer-release-1580.apk
           echo "b072f53236a17caa3e37b52efcc74550f09cb4bb477ed76ff3b1f6f7e9f61cae  brrPlayer-release-1580.apk" | sha256sum -c -
