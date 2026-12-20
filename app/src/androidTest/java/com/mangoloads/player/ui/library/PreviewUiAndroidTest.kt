@@ -1651,29 +1651,27 @@ class PreviewUiAndroidTest {
     private fun hasCommittedDockSelection(index: Int): Boolean {
         val selectedState = context.getString(com.mangoloads.player.R.string.nav_item_selected)
         val selectedTabs = visibleDockTabs().filter {
-            it.isSelected || it.stateDescription?.toString() == selectedState
+            val description = it.stateDescription?.toString()
+            if (description != null) description == selectedState else it.isSelected
         }
         return selectedTabs.size == 1 && selectedTabs.single().viewIdResourceName == dockTabId(index)
     }
 
     private fun clickDockTab(index: Int) {
-        var attempted = false
-        assertTrue("The visible selectable dock tab $index accepts click; ${activeWindowSummary()}", awaitCondition(5_000) {
-            if (attempted && hasCommittedDockSelection(index)) true
-            else {
-                val node = visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) }
-                if (node == null) false
-                else if (node.isClickable) {
-                    attempted = true
-                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK) || hasCommittedDockSelection(index)
-                } else if (hasCommittedDockSelection(index)) {
-                    // Android may suppress the click action on a selected tab.
-                    // Re-activation still has a real touch target for scroll-to-top.
-                    tapPosterForCapture(Rect().also(node::getBoundsInScreen))
-                    true
-                } else false
-            }
-        })
+        val node = awaitNode { it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser }
+        val bounds = Rect().also(node::getBoundsInScreen)
+        if (hasCommittedDockSelection(index)) {
+            // Selected tabs can still reactivate scroll-to-top.
+            tapPosterForCapture(bounds)
+            return
+        }
+        if (node.isClickable) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!awaitCondition(1_500) { hasCommittedDockSelection(index) }) {
+            val fresh = awaitNode { it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser }
+            tapPosterForCapture(Rect().also(fresh::getBoundsInScreen))
+        }
+        assertTrue("Dock tab $index commits selection; ${activeWindowSummary()}",
+            awaitCondition(5_000) { hasCommittedDockSelection(index) })
     }
 
     private fun dismissKeyboard(activity: PreviewTestActivity) {

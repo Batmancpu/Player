@@ -85,8 +85,8 @@ internal fun MangoCinemaDock(
                             stateDescription=if (index==selected) selectedLabel else unselectedLabel
                         }
                     },
-                    // Keep selected tabs actionable for scroll-to-top and refresh.
-                    isSelected={ false }
+                    // Expose committed selection to accessibility. Physical reactivation remains available.
+                    isSelected={ key -> (if (key==RailPose.SEARCH_KEY) 3 else key.toInt()) == selected }
                 ) { key, active ->
                     val index=if (key==RailPose.SEARCH_KEY) 3 else key.toInt()
                     val tint=if (active || selected==index) Color.White else Color.White.copy(alpha=.86f)
