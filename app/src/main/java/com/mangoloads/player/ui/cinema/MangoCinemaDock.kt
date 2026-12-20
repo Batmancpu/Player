@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +48,8 @@ internal fun MangoCinemaDock(
     val rtl=LocalLayoutDirection.current == LayoutDirection.Rtl
     val labels=listOf(stringResource(R.string.nav_home),stringResource(R.string.nav_movies),
         stringResource(R.string.nav_shows),stringResource(R.string.nav_search))
+    val selectedLabel=stringResource(R.string.nav_item_selected)
+    val unselectedLabel=stringResource(R.string.nav_item_not_selected)
     val icons=listOf(PlayerGlyph.DOCK_HOME,PlayerGlyph.DOCK_MOVIES,PlayerGlyph.DOCK_SHOWS,PlayerGlyph.DOCK_SEARCH)
     Box(modifier.fillMaxWidth().heightIn(min=DockMetrics.wrapperHeight)) {
         Box(Modifier.align(Alignment.BottomCenter)
@@ -77,9 +80,13 @@ internal fun MangoCinemaDock(
                     onPreview={ preview=it },
                     cellModifier={ key ->
                         val index=if (key==RailPose.SEARCH_KEY) 3 else key.toInt()
-                        Modifier.semantics { testTagsAsResourceId=true; testTag="player-dock-tab-$index" }
+                        Modifier.semantics {
+                            testTagsAsResourceId=true; testTag="player-dock-tab-$index"
+                            stateDescription=if (index==selected) selectedLabel else unselectedLabel
+                        }
                     },
-                    isSelected={ key -> (if (key==RailPose.SEARCH_KEY) 3 else key.toInt()) == selected }
+                    // Keep selected tabs actionable for scroll-to-top and refresh.
+                    isSelected={ false }
                 ) { key, active ->
                     val index=if (key==RailPose.SEARCH_KEY) 3 else key.toInt()
                     val tint=if (active || selected==index) Color.White else Color.White.copy(alpha=.86f)

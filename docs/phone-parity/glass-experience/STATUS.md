@@ -62,3 +62,5 @@ B3 pins Mango 58063ee4156666e13d2b948da2bd4fcad20bc693, with [lab](https://githu
 B3 integrates root-owned rail, residual edge and single-editor Search. Paired Android frame metrics and accessibility timing, cancel and Back tests await exact-head CI. No physical phone measurements.
 
 B3 initial CI 50629950608 failed compilation on an existing trailing Search callback and a missing edge-controller return. Corrected both; rerun all gates.
+
+B3 focused 50631080063 exposed selected tab accessibility click suppression. Match the previous dock's localized state description so selected Home actions remain available. Reverify.
