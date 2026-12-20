@@ -58,3 +58,5 @@ jobs:
 # Wait for a settled Search route before a second Back.
 
 # Measure reversed drag against the always-visible Search destination.
+
+# Verify Search keyboard dismissal through the rendered dock.

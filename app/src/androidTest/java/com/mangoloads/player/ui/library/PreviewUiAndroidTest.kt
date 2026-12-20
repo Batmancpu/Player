@@ -1700,21 +1700,20 @@ class PreviewUiAndroidTest {
             previousBottom = bottom
             shownSamples >= 3
         })
-        // Hide only the IME. Back can also navigate away from Search.
-        instrumentation.runOnMainSync {
-            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                .hide(WindowInsetsCompat.Type.ime())
-        }
+        // A real Back is consumed by the visibly settled IME. Wait for the
+        // app's dock as well as platform insets, which can settle earlier.
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         var hiddenSamples = 0
-        assertTrue("The activity window reports that the IME is hidden", awaitCondition(5_000) {
+        assertTrue("The Search IME closes and the dock is rendered again", awaitCondition(12_000) {
             var imeHidden = false
             instrumentation.runOnMainSync {
                 val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
                 imeHidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
                     insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
             }
-            hiddenSamples = if (imeHidden) hiddenSamples + 1 else 0
-            hiddenSamples >= 3
+            val dockReady = hasCommittedDockSelection(3)
+            hiddenSamples = if (imeHidden && dockReady) hiddenSamples + 1 else 0
+            hiddenSamples >= 4
         })
     }
 
