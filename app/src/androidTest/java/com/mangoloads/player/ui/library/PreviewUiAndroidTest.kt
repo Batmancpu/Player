@@ -4328,21 +4328,31 @@ class PreviewUiAndroidTest {
                 assertNotNull(awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused })
             }
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            // Back can dismiss the IME or the route, depending on whether the
-            // keyboard finished opening. Wait for that result before sending
-            // another Back so the second event cannot exit Home.
-            var imeHidden = false
-            awaitCondition(5_000) {
+            // Insets can report hidden before the Back event reaches the app.
+            // Require a stable Search destination with a hidden IME before
+            // sending a second Back. A pending route change must finish first.
+            var hiddenSince: Long? = null
+            var searchReady = false
+            val firstBackSettled = awaitCondition(15_000) {
                 if (hasCommittedDockSelection(0)) true else {
+                    var hidden = false
                     instrumentation.runOnMainSync {
-                        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
-                        imeHidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                        hidden = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == false
                     }
-                    imeHidden
+                    val search = hasCommittedDockSelection(3)
+                    if (hidden && search) {
+                        val since = hiddenSince ?: SystemClock.uptimeMillis().also { hiddenSince = it }
+                        searchReady = SystemClock.uptimeMillis() - since >= 1000
+                    } else { hiddenSince = null; searchReady = false }
+                    searchReady
                 }
             }
-            if (!hasCommittedDockSelection(0)) instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            assertTrue("Back returns to Home",awaitCondition(8_000) { hasCommittedDockSelection(0) })
+            assertTrue("First Back settles on Home or Search with IME hidden", firstBackSettled)
+            if (!hasCommittedDockSelection(0) && searchReady) {
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            }
+            assertTrue("Back returns to Home", awaitCondition(15_000) { hasCommittedDockSelection(0) })
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
