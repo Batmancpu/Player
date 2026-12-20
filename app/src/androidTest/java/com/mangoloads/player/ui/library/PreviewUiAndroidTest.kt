@@ -1907,8 +1907,13 @@ class PreviewUiAndroidTest {
         // Compose virtual nodes may reject refresh even while visible. Read
         // a fresh tree instead of refreshing the old virtual node.
         if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
-        val node = find { it.viewIdResourceName == resourceId && it.isVisibleToUser } ?: return null
-        return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+        val screen = activeScreenBounds()
+        // Compose can report a clipped lazy container as invisible while its
+        // on-screen bounds and scroll semantics remain valid. Require real
+        // intersecting screen geometry before injecting any gesture.
+        return findAll { it.viewIdResourceName == resourceId }.mapNotNull { node ->
+            Rect().also(node::getBoundsInScreen).takeIf { !it.isEmpty && Rect.intersects(it, screen) }
+        }.maxByOrNull { it.width().toLong() * it.height() }
     }
 
     /** Use the actual Home LazyColumn, not its nested horizontally scrollable spotlight. */
