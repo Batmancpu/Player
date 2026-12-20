@@ -56,3 +56,5 @@ jobs:
 # Verify intersecting viewport bounds on the exact head.
 
 # Verify IME dismissal through platform back [verify-glass-b4]
+
+# Verify actual settled route touch targets [verify-glass-b4]

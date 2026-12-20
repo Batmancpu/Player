@@ -4566,7 +4566,19 @@ class PreviewUiAndroidTest {
                 for (route in listOf("Profile", "Appearance", "Playback", "Trailers", "Audio & Subtitles",
                     "Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore",
                     "Diagnostics & Privacy", "About & Updates")) {
-                    click(revealSettingsAction(if (route == "Profile") "Edit Profile" else route))
+                    android.util.Log.i("GlassB4Route", "opening mango=$enabled route=$route")
+                    val label = if (route == "Profile") "Edit Profile" else route
+                    var previous: Rect? = null
+                    var stable = 0
+                    var bounds = Rect()
+                    assertTrue("Visible settings action $label", awaitCondition(12_000) {
+                        val node = revealSettingsAction(label)
+                        bounds = Rect().also(node::getBoundsInScreen)
+                        stable = if (bounds == previous && isInsideVisibleAppBounds(node)) stable + 1 else 0
+                        previous = bounds
+                        stable >= 3
+                    })
+                    tapPosterForCapture(bounds)
                     if (enabled) awaitNode { it.contentDescription?.toString() == "Back to settings" }
                     else awaitNode { it.text?.toString() == "‹ Settings" }
                     if (route == "Appearance") {
