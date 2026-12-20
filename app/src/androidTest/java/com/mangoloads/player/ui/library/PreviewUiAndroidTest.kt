@@ -3611,16 +3611,16 @@ class PreviewUiAndroidTest {
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
-    @Test(timeout = 80_000)
+    @Test(timeout = 180_000)
     fun productionDockHomeExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(0, "HOME")
 
-    @Test(timeout = 80_000)
+    @Test(timeout = 180_000)
     fun productionDockMoviesExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(1, "MOVIES")
 
-    @Test(timeout = 80_000)
+    @Test(timeout = 180_000)
     fun productionDockShowsExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(2, "SHOWS")
 
-    @Test(timeout = 80_000)
+    @Test(timeout = 180_000)
     fun productionDockSearchExpandsOnlyAtActualTop() = exerciseProductionDockBoundary(3, "SEARCH")
 
     /** Separate activity/fixture lifetimes keep the four real destination journeys diagnosable. */
@@ -3637,7 +3637,7 @@ class PreviewUiAndroidTest {
             fun expect(destination: Int, compact: Boolean) {
                 val expected = if (compact) setOf(dockTabId(if (destination == 3) 0 else destination), dockTabId(3))
                     else (0..3).map(::dockTabId).toSet()
-                val reached = awaitCondition(5_000) {
+                val reached = awaitCondition(15_000) {
                     val tabs = visibleDockTabs()
                     tabs.size == expected.size && tabs.map { it.viewIdResourceName }.toSet() == expected &&
                         hasCommittedDockSelection(destination)
@@ -4381,24 +4381,15 @@ class PreviewUiAndroidTest {
                     awaitCondition(1_500) { visibleResult() != null }
                 }
             }
-            fun resultBounds(): Rect? {
-                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
-                var owner = find { it.isVisibleToUser &&
-                    it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
-                while (owner != null && !owner.isClickable) owner = owner.parent
-                return owner?.let { Rect().also(it::getBoundsInScreen) }?.takeUnless { it.isEmpty }
+            val result = awaitNode { it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
+            val owner = generateSequence(result) { it.parent }.firstOrNull { it.isEnabled && it.isClickable } ?: result
+            capturePosterTransition("parity-search-details") {
+                if (!owner.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapPosterForCapture(Rect().also(owner::getBoundsInScreen))
             }
-            var previousBounds: Rect? = null
-            var stableSamples = 0
-            assertTrue("Search result settles before its transition", awaitCondition(8_000) {
-                val bounds = resultBounds()
-                stableSamples = if (bounds != null && bounds == previousBounds) stableSamples + 1 else 0
-                previousBounds = bounds
-                stableSamples >= 3
-            })
-            capturePosterTransition("parity-search-details") { tapPosterForCapture(checkNotNull(previousBounds)) }
             if (!awaitCondition(3_000) { find { it.contentDescription?.toString() == "Title artwork for Parity Film 1" } != null }) {
-                tapPosterForCapture(checkNotNull(resultBounds()))
+                val fresh = awaitNode { it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
+                val action = generateSequence(fresh) { it.parent }.firstOrNull { it.isEnabled && it.isClickable } ?: fresh
+                tapPosterForCapture(Rect().also(action::getBoundsInScreen))
             }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }

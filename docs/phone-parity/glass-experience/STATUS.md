@@ -96,3 +96,5 @@ B3 focused test sent two Back events before the IME or route could settle. Wait 
 B3 full device shard found an intermittent poster-reset test failure after reopening the chooser. The test now touches the visible actions, waits for a real poster row and refreshes virtual nodes. Reverify full coverage.
 
 The full B3 run passed three shards and found a transient Search result hit after IME dismissal in the fourth. The visual test now waits for stable, fresh result bounds and retries the actual touch if the route has not opened. Reverify.
+
+Full B3 found delayed IME/dock restoration and unreliable result bounds on the emulator. Retain destination assertions with a longer settlement budget and use the accessible result action with physical fallback. Reverify.
