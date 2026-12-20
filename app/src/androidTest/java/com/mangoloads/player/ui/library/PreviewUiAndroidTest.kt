@@ -1645,14 +1645,13 @@ class PreviewUiAndroidTest {
     // Inspect selection independently of clickability; only the action lookup below
     // requires a clickable node.
     private fun visibleDockTabs(): List<AccessibilityNodeInfo> = findAll {
-        it.viewIdResourceName?.startsWith("player-dock-tab-") == true &&
-            it.isVisibleToUser && it.isEnabled
+        it.viewIdResourceName?.startsWith("player-dock-tab-") == true && it.isVisibleToUser
     }
 
     private fun hasCommittedDockSelection(index: Int): Boolean {
         val selectedState = context.getString(com.mangoloads.player.R.string.nav_item_selected)
         val selectedTabs = visibleDockTabs().filter {
-            it.refresh() && (it.isSelected || it.stateDescription?.toString() == selectedState)
+            it.isSelected || it.stateDescription?.toString() == selectedState
         }
         return selectedTabs.size == 1 && selectedTabs.single().viewIdResourceName == dockTabId(index)
     }

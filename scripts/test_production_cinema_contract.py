@@ -125,7 +125,9 @@ class ProductionCinemaContractTest(unittest.TestCase):
         state_lookup = ANDROID_TEST.split("private fun visibleDockTabs()", 1)[1].split("private fun hasCommittedDockSelection", 1)[0]
         self.assertNotIn("isClickable", state_lookup, "Selected Role.Tab nodes need not expose ACTION_CLICK")
         action_lookup = ANDROID_TEST.split("private fun clickDockTab(", 1)[1].split("private fun dismissKeyboard", 1)[0]
-        self.assertIn("it.isClickable", action_lookup)
+        self.assertIn("node.isClickable", action_lookup)
+        self.assertIn("hasCommittedDockSelection(index)", action_lookup)
+        self.assertIn("tapPosterForCapture", action_lookup)
 
     def test_search_result_computation_preserves_scroll_on_route_reentry(self):
         matches = CINEMA.split("var searchProjection by remember(tree)", 1)[1].split("val route =", 1)[0]
