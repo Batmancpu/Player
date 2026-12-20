@@ -2857,7 +2857,7 @@ private fun LocalPosterChoiceSheet(
             }
         }
     }
-    CinemaActionSheet("Choose local poster", onDismiss, body = {
+    CinemaPosterActionSheet("Choose local poster", onDismiss, body = {
         val options = choices
         when {
             options == null -> ScanIndicator("Checking local posters…")
@@ -3306,6 +3306,26 @@ private fun CinemaSheetHeader(title: String, onClose: () -> Unit) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** Keep the poster list as the only vertical scroll owner in its sheet. */
+@Composable
+private fun CinemaPosterActionSheet(
+    title: String, onDismissRequest: () -> Unit,
+    body: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = Ink, contentColor = Color.White,
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).imePadding().padding(horizontal = 20.dp)) {
+            CinemaSheetHeader(title, onDismissRequest)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false)) { body() }
+            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.End, content = actions)
+        }
+    }
+}
+
 @Composable
 internal fun CinemaActionSheet(
     title: String,

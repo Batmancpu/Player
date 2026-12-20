@@ -64,3 +64,5 @@ B3 integrates root-owned rail, residual edge and single-editor Search. Paired An
 B3 initial CI 50629950608 failed compilation on an existing trailing Search callback and a missing edge-controller return. Corrected both; rerun all gates.
 
 B3 focused 50631080063 exposed selected tab accessibility click suppression. Match the previous dock's localized state description so selected Home actions remain available. Reverify.
+
+Full 50631077142 also exposed the nested poster list intermittently hiding its second choice. The poster sheet now owns one scrollable list with a fixed reset footer. Reverify full coverage.

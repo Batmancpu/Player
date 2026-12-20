@@ -27,3 +27,5 @@ jobs:
 # Reverify compiler fixes for the Search callback and edge controller.
 
 # Verify selected navigation remains actionable for accessibility.
+
+# Verify the poster sheet with a single scroll owner.
