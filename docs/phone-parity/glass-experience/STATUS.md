@@ -66,3 +66,5 @@ B3 initial CI 50629950608 failed compilation on an existing trailing Search call
 B3 focused 50631080063 exposed selected tab accessibility click suppression. Match the previous dock's localized state description so selected Home actions remain available. Reverify.
 
 Full 50631077142 also exposed the nested poster list intermittently hiding its second choice. The poster sheet now owns one scrollable list with a fixed reset footer. Reverify full coverage.
+
+B3 compile correction: restore the Material opt-in on the generic sheet after extracting the poster sheet.

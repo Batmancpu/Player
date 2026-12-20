@@ -29,3 +29,5 @@ jobs:
 # Verify selected navigation remains actionable for accessibility.
 
 # Verify the poster sheet with a single scroll owner.
+
+# Recheck the experimental Material sheet opt-in.

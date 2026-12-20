@@ -3305,8 +3305,8 @@ private fun CinemaSheetHeader(title: String, onClose: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 /** Keep the poster list as the only vertical scroll owner in its sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CinemaPosterActionSheet(
     title: String, onDismissRequest: () -> Unit,
@@ -3326,6 +3326,7 @@ private fun CinemaPosterActionSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemaActionSheet(
     title: String,
