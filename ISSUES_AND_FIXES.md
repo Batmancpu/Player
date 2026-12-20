@@ -1,3 +1,5 @@
+2026-12-20 · [Glass experience plan](docs/phone-parity/glass-experience/README.md) links the Mango engine plan. Reviewed launch handoff, seek intents, caption geometry, menu clipping and catalogue evidence. Documentation only. No runtime changes or Android validation. After separate GO start W10 by fetching both main heads and running host contracts.
+
 2026-12-19 · [Round 5 fullscreen playback directive](docs/phone-parity/round-5/README.md) and STATUS.md prepared from 1422 playback review. Transport, lens alignment and morphing menu work pending. Planning only, no app changes or runtime verification. After owner GO start P0 on current main with host contracts.
 
 ## 2026-12-17 — Round 2 K4/K5 engineering checkpoint
