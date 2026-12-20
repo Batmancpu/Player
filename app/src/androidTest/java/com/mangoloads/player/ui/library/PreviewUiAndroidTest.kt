@@ -4583,17 +4583,18 @@ class PreviewUiAndroidTest {
                             }
                             visible
                         })
-                        instrumentation.runOnMainSync {
-                            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                                .hide(WindowInsetsCompat.Type.ime())
-                        }
-                        assertTrue("Appearance keyboard closes", awaitCondition(8_000) {
+                        // Exercise the platform back gesture before navigating away from the field.
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                        var hiddenSamples = 0
+                        assertTrue("Appearance keyboard closes", awaitCondition(12_000) {
                             var hidden=false
                             instrumentation.runOnMainSync {
-                                hidden=ViewCompat.getRootWindowInsets(activity.window.decorView)
-                                    ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                                val insets=ViewCompat.getRootWindowInsets(activity.window.decorView)
+                                hidden=insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
+                                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
                             }
-                            hidden
+                            hiddenSamples=if (hidden) hiddenSamples+1 else 0
+                            hiddenSamples >= 4
                         })
                         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                         awaitNode { it.contentDescription?.toString() == "Close settings" }

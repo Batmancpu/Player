@@ -54,3 +54,5 @@ jobs:
 # Apply the same virtual-node handling to artwork pull geometry.
 
 # Verify intersecting viewport bounds on the exact head.
+
+# Verify IME dismissal through platform back [verify-glass-b4]
