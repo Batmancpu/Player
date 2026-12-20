@@ -38,3 +38,4 @@ jobs:
 # Verify fresh accessibility snapshots without refreshing virtual nodes.
 # Recheck committed accessibility selection and touch reactivation.
 # Rebind selected key inside the animated legacy dock content.
+# Clear the accessibility cache before observing virtual dock nodes.

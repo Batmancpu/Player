@@ -1644,8 +1644,13 @@ class PreviewUiAndroidTest {
     // Compose intentionally removes ACTION_CLICK from an already-selected Role.Tab.
     // Inspect selection independently of clickability; only the action lookup below
     // requires a clickable node.
-    private fun visibleDockTabs(): List<AccessibilityNodeInfo> = findAll {
-        it.viewIdResourceName?.startsWith("player-dock-tab-") == true && it.isVisibleToUser
+    private fun visibleDockTabs(): List<AccessibilityNodeInfo> {
+        // Compose virtual nodes can retain the previous selected state in the
+        // accessibility interaction cache after a route change.
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+        return findAll {
+            it.viewIdResourceName?.startsWith("player-dock-tab-") == true && it.isVisibleToUser
+        }
     }
 
     private fun hasCommittedDockSelection(index: Int): Boolean {
