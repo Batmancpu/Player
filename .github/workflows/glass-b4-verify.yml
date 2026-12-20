@@ -64,3 +64,5 @@ jobs:
 # Verify legacy settings page scroll restoration [verify-glass-b4]
 
 # Scroll the settings list through accessibility without dragging its sheet [verify-glass-b4]
+
+# Verify accessible switches and Search IME dismissal [verify-glass-b4]

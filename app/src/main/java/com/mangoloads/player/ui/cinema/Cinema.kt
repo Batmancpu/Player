@@ -570,6 +570,19 @@ internal fun CinemaLibrary(
     var genre by rememberSaveable(tree) { mutableStateOf<String?>(null) }
     var searchAutoFocus by remember(tree) { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    var searchImeWasVisible by remember(tree) { mutableStateOf(false) }
+    LaunchedEffect(ime, tab) {
+        if (tab != CinemaTab.SEARCH) {
+            searchImeWasVisible = false
+        } else if (ime) {
+            searchImeWasVisible = true
+            searchAutoFocus = false
+        } else if (searchImeWasVisible) {
+            searchImeWasVisible = false
+            searchAutoFocus = false
+            focusManager.clearFocus(force = true)
+        }
+    }
     val searchFieldAnchor = remember(tree) { SearchFieldAnchor() }
     var searchRestingTop by remember(tree) { mutableIntStateOf(-1) }
     var searchRestingWidth by remember(tree) { mutableIntStateOf(-1) }

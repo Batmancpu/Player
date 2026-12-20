@@ -2472,7 +2472,7 @@ class PreviewUiAndroidTest {
             click(checkNotNull(settingsAction))
             click(text("Account Settings"))
             click(text("Appearance"))
-            fun glassSwitch() = awaitNode { it.isCheckable && (it.text?.toString() == "Liquid Glass" ||
+            fun glassSwitch() = awaitNode { it.isCheckable && (it.contentDescription?.toString() == "Liquid Glass" || it.text?.toString() == "Liquid Glass" ||
                 (0 until it.childCount).any { i -> it.getChild(i)?.text?.toString() == "Liquid Glass" }) }
             val initiallyChecked = glassSwitch().isChecked
             click(glassSwitch())

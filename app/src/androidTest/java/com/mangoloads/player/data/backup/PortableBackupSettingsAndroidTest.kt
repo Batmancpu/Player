@@ -157,7 +157,8 @@ class PortableBackupSettingsAndroidTest {
             }
             screenshot("portable-restore-review-opted-in")
             click(confirmed)
-            waitForText(app.getString(R.string.portable_restore_saved))
+            waitFor(35_000) { it.text?.toString() == app.getString(R.string.portable_restore_saved) ||
+                it.contentDescription?.toString() == app.getString(R.string.portable_restore_saved) }
             assertEquals(incoming, state.portableCaptionSnapshot())
             assertEquals(incomingGlass, PlayerUiSettingsStore(app).readPortableGeneral())
             assertEquals(incomingGlass.glassEnabled, PortableBackupRuntime.confirmedGlass.value)
