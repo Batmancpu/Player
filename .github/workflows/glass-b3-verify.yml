@@ -46,3 +46,4 @@ jobs:
 # Capture Search from the actual touch rather than after selection settles.
 # Exclude floating controls from the recorded scene and retain the outgoing page during navigation.
 # Check the updated route transition contract.
+# Wait for the first Back result before sending a second.

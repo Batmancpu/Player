@@ -4316,7 +4316,20 @@ class PreviewUiAndroidTest {
                 assertNotNull(awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused })
             }
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            // Back can dismiss the IME or the route, depending on whether the
+            // keyboard finished opening. Wait for that result before sending
+            // another Back so the second event cannot exit Home.
+            var imeHidden = false
+            awaitCondition(5_000) {
+                if (hasCommittedDockSelection(0)) true else {
+                    instrumentation.runOnMainSync {
+                        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                        imeHidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                    }
+                    imeHidden
+                }
+            }
+            if (!hasCommittedDockSelection(0)) instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             assertTrue("Back returns to Home",awaitCondition(8_000) { hasCommittedDockSelection(0) })
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
