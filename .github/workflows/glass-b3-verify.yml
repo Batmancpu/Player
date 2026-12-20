@@ -31,3 +31,5 @@ jobs:
 # Verify the poster sheet with a single scroll owner.
 
 # Recheck the experimental Material sheet opt-in.
+
+# Verify navigation action completion on the actual selected tab.

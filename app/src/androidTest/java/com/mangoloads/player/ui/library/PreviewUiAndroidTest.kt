@@ -1658,9 +1658,22 @@ class PreviewUiAndroidTest {
     }
 
     private fun clickDockTab(index: Int) {
+        var attempted = false
         assertTrue("The visible selectable dock tab $index accepts click; ${activeWindowSummary()}", awaitCondition(5_000) {
-            visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) && it.isClickable }
-                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            if (attempted && hasCommittedDockSelection(index)) true
+            else {
+                val node = visibleDockTabs().firstOrNull { it.viewIdResourceName == dockTabId(index) }
+                if (node == null) false
+                else if (node.isClickable) {
+                    attempted = true
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK) || hasCommittedDockSelection(index)
+                } else if (hasCommittedDockSelection(index)) {
+                    // Android may suppress the click action on a selected tab.
+                    // Re-activation still has a real touch target for scroll-to-top.
+                    tapPosterForCapture(Rect().also(node::getBoundsInScreen))
+                    true
+                } else false
+            }
         })
     }
 
