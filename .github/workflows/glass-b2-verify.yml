@@ -26,3 +26,5 @@ jobs:
 # Retry after replacing the legacy AGP source-set cast with variant sources.
 # Reverify the corrected text handoff and live-source assertion.
 # Verify prevalidated local poster actions without waiting on image rendering.
+
+# Verify the root-owned profile press layer and menu interaction.
