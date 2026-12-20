@@ -72,3 +72,4 @@ B3 compile correction: restore the Material opt-in on the generic sheet after ex
 B3 accessibility test now recognizes a navigation action that commits before Android reports the action result, and uses the real target for selected-tab reactivation.
 
 B3 paired instrumentation now samples scroll and reversed dock drag frame durations alongside selection latency.
+B3 exact-head CI found a stale virtual-node refresh and a source-contract assertion tied to the previous helper spelling. Corrected both; all 161 host tests pass locally. Reverify Android and performance.

@@ -35,3 +35,4 @@ jobs:
 # Verify navigation action completion on the actual selected tab.
 
 # Collect paired scroll and reversed-drag frame metrics.
+# Verify fresh accessibility snapshots without refreshing virtual nodes.
