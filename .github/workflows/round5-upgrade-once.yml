@@ -8,8 +8,8 @@ jobs:
   upgrade:
     if: >-
       ${{ github.repository == 'Batmancpu/Player' &&
-      github.event.before == 'c75f7dce4713745847b03ae19ee4889d8e1f293c' &&
-      github.event.head_commit.message == 'ci(release): wait for a responsive upgrade test device' }}
+      github.event.before == 'e0278c7ebfbba49bc57251cc0b7e4a593aa0c471' &&
+      github.event.head_commit.message == 'ci(release): pass upgrade tool paths to the test process' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -44,6 +44,4 @@ jobs:
           disable-animations: false
           script: |
             python3 scripts/wait_for_android_ui.py
-            export AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
-            export APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
-            bash scripts/verify_release_upgrade.sh brrPlayer-release-1422.apk brrPlayer-release-1580.apk
+            AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt" APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner" bash scripts/verify_release_upgrade.sh brrPlayer-release-1422.apk brrPlayer-release-1580.apk
