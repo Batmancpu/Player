@@ -1904,8 +1904,10 @@ class PreviewUiAndroidTest {
 
     /** Read a fresh accessibility snapshot: a selected or end-of-list node need not offer forward scroll. */
     private fun freshVisibleBounds(resourceId: String): Rect? {
-        val node = find { it.viewIdResourceName == resourceId } ?: return null
-        if (!node.refresh() || !node.isVisibleToUser) return null
+        // Compose virtual nodes may reject refresh even while visible. Read
+        // a fresh tree instead of refreshing the old virtual node.
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+        val node = find { it.viewIdResourceName == resourceId && it.isVisibleToUser } ?: return null
         return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
     }
 
@@ -3675,7 +3677,12 @@ class PreviewUiAndroidTest {
                 route: String, upward: Boolean, duration: Int, partial: Boolean = false,
                 homeGutter: Boolean = false,
             ) {
-                val viewport = checkNotNull(freshVisibleBounds("cinema-catalogue-$route"))
+                var measured: Rect? = null
+                assertTrue("The $route viewport is visible", awaitCondition(8_000) {
+                    measured = freshVisibleBounds("cinema-catalogue-$route")
+                    measured != null
+                })
+                val viewport = checkNotNull(measured)
                 val screen = activeScreenBounds()
                 val margin = maxOf(12, screen.height() / 30)
                 val fieldBottom = if (route == "SEARCH") searchFieldBounds()?.bottom ?: viewport.top else viewport.top
