@@ -1855,3 +1855,7 @@ Product source c3928f7 passed the required functional gates. Publication is trig
 ### 2026-12-19 — Round 4 delivery verified
 
 Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.
+
+### 2026-12-20 · Glass Experience B1
+
+B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.

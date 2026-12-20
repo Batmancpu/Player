@@ -4360,3 +4360,7 @@ The paired benchmark adds a pinned baseline checkout. The host contract still co
 ### 2026-12-19 · Synthetic evidence retention
 
 Copy Round 5 capture images to shared Download before connected instrumentation uninstalls the app. The earlier recording contained only the launcher; use the actual composed PNGs for review.
+
+### 2026-12-20 · Glass Experience B1
+
+B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.

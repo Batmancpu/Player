@@ -4,7 +4,7 @@
 
 | Batch | Player tasks | Mango | Status | Required artifact |
 |---|---|---|---|---|
-| B1 | W10–15 | E0 | Verified, publishing | Signed launch/seek build + lab |
+| B1 | W10–15 | E0 | Released and upgraded | Signed launch/seek build + lab |
 | B2 | W20–23 | E1–E2 | Pending | Signed menu build + lab |
 | B3 | W30–33 | E3 | Pending | Signed dock/Search build + lab |
 | B4 | W40–43 | E4 | Pending | Signed sheets/navigation build + lab |
@@ -33,3 +33,5 @@ Product head b7e5e39311f81323ffc930801eb4f705b3302f6c; no Mango dependency. E0 l
 Host suite 161 passed. Ordinary CI [50607461427](https://github.com/Batmancpu/Player/actions/runs/50607461427), optimized candidate [50607476373](https://github.com/Batmancpu/Player/actions/runs/50607476373), full Android 15 and offline [50607478199](https://github.com/Batmancpu/Player/actions/runs/50607478199) passed. Earlier c92e4e7 full run 50606343163 failed two screenshot-sensitive artwork tests. The captured failure showed a black trailer hero after its transient window, and the shelf capture showed adjacent round cards. The same tests passed on the final head without weakening assertions. Intermittent emulator timing remains a risk.
 Three alternating synthetic seek trials, baseline 151/142/138 ms and candidate 130/154/116 ms to frame metadata near 80 s. Median 142 to 130 ms, maximum 151 to 154 ms. These are decoder metadata timings on an emulator, not physical display presentation or OPPO measurements. Both paths reached 80 s. Per-test logcat in shard 0 [artifact](https://github.com/Batmancpu/Player/actions/runs/50607478199/artifacts/17358754711) contains the records. Added collection from UTP logs because logcat was cleared before the old collection step.
 Reviewed portrait/landscape opening screenshots in shard 0. Negative checks cover stale seek snapshots, boundary and viewport readiness. No physical device or HDR/DV validation. Release commit changes only notes, log collection and ledgers. Next: verify public APK and in-place upgrade, then B2 after E2 verification.
+
+B1 [v0.1.1596](https://github.com/Batmancpu/Player/releases/tag/v0.1.1596), source 93b0fcc1674d7476d0db2c23bc373a3cc8142995, public [APK](https://github.com/Batmancpu/Player/releases/download/v0.1.1596/brrPlayer-release-1596.apk), 22,420,513 bytes, SHA-256 a4025cd24117a4433d471a72eb88f0d7988ff5b5e32adf460558ff9ed87bd869. Permanent certificate SHA-256 4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf. [Release CI](https://github.com/Batmancpu/Player/actions/runs/50610755814) signed, downloaded and compared public bytes. The public in-place upgrade job passed on Android 15. The upgrade smoke checks package, version, certificate, ABI and launch; a user-selected folder grant and populated database were not seeded. B2 waits for E2 device evidence and immutable pin.

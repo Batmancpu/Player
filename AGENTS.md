@@ -1290,3 +1290,7 @@ Update the host assertion for the additional pinned benchmark checkout. Host sui
 ### 2026-12-19 · Synthetic evidence retention
 
 Focused transport assertions passed. Preserve frames in shared Download before the test runner removes app data. Re-run capture and inspect the resulting images.
+
+### 2026-12-20 · Glass Experience B1
+
+B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.
