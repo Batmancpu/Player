@@ -48,4 +48,5 @@ internal fun rememberMangoScrollEdge(key: Any): MangoScrollEdge {
             }
         }
     }
+    return edge
 }

@@ -2121,7 +2121,7 @@ private fun TitlePage(
                     Text("Manual match locked. Library refreshes keep your choice.", color = Muted,
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop()) { 0f }
+                CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop(), floating = { 0f })
                 Button(
                     enabled = onlineQuery.isNotBlank() && !searching,
                     onClick = {
