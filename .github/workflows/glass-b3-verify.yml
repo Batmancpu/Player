@@ -56,3 +56,5 @@ jobs:
 # Verify intersecting viewport bounds on the exact head.
 
 # Wait for a settled Search route before a second Back.
+
+# Measure reversed drag against the always-visible Search destination.

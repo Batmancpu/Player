@@ -4286,10 +4286,12 @@ class PreviewUiAndroidTest {
                     assertTrue("Home restored",awaitCondition(5_000) { hasCommittedDockSelection(0) })
                     SystemClock.sleep(500)
                     val home=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(0) }.getBoundsInScreen(it) }
-                    val movie=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(1) }.getBoundsInScreen(it) }
+                    // Scrolling can leave the dock compact after returning
+                    // Home. Search remains visible in both dock states.
+                    val search=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(3) }.getBoundsInScreen(it) }
                     frames.clear()
                     gesture(listOf(.25f,.5f,.75f,.5f,.25f,0f).map {
-                        (home.exactCenterX()+(movie.exactCenterX()-home.exactCenterX())*it) to home.exactCenterY()
+                        (home.exactCenterX()+(search.exactCenterX()-home.exactCenterX())*it) to home.exactCenterY()
                     })
                     SystemClock.sleep(250)
                     reportFrames("drag_reverse",enabled)
