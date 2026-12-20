@@ -1,0 +1,47 @@
+name: Round 5 published upgrade smoke
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/round5-upgrade-once.yml]
+permissions: {}
+jobs:
+  upgrade:
+    if: >-
+      ${{ github.repository == 'Batmancpu/Player' &&
+      github.event.before == '1e1a3a3f8647c7189cdc288268f29737ce07c72e' &&
+      github.event.head_commit.message == 'test(release): verify published in-place upgrade' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+      - name: Prepare published APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;37.0.0"
+          gh release download v0.1.1422 --pattern brrPlayer-release-1422.apk
+          gh release download v0.1.1580 --pattern brrPlayer-release-1580.apk
+          echo "b072f53236a17caa3e37b52efcc74550f09cb4bb477ed76ff3b1f6f7e9f61cae  brrPlayer-release-1580.apk" | sha256sum -c -
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and upgrade the signed package
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            export AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
+            export APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+            bash scripts/verify_release_upgrade.sh brrPlayer-release-1422.apk brrPlayer-release-1580.apk
