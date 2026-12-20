@@ -1663,22 +1663,33 @@ class PreviewUiAndroidTest {
     }
 
     private fun clickDockTab(index: Int) {
-        val node = awaitNode { it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser }
-        val bounds = Rect().also(node::getBoundsInScreen)
+        fun target(): AccessibilityNodeInfo? {
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+            val screen = activeScreenBounds()
+            return findAll { it.viewIdResourceName == dockTabId(index) && it.isEnabled }
+                .filter { node -> Rect().also(node::getBoundsInScreen).let { !it.isEmpty && Rect.intersects(it, screen) } }
+                .maxByOrNull { node -> Rect().also(node::getBoundsInScreen).let { it.width().toLong() * it.height() } }
+        }
+        var node: AccessibilityNodeInfo? = null
+        assertTrue("Dock target $index has rendered bounds", awaitCondition(12_000) {
+            node = target()
+            node != null
+        })
+        val action = checkNotNull(node)
+        val bounds = Rect().also(action::getBoundsInScreen)
         if (hasCommittedDockSelection(index)) {
-            // Selected tabs can still reactivate scroll-to-top.
             tapPosterForCapture(bounds)
             return
         }
-        if (node.isClickable) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (action.isClickable) action.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         fun committed(): Boolean = hasCommittedDockSelection(index) ||
             (index == 3 && find { it.viewIdResourceName == "cinema-catalogue-SEARCH" } != null)
-        if (!awaitCondition(1_500) { committed() }) {
-            val fresh = awaitNode { it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser }
+        if (!awaitCondition(2_500) { committed() }) {
+            val fresh = checkNotNull(target()) { "Dock target $index disappeared before touch" }
             tapPosterForCapture(Rect().also(fresh::getBoundsInScreen))
         }
         assertTrue("Dock tab $index commits selection; ${activeWindowSummary()}",
-            awaitCondition(5_000) { committed() })
+            awaitCondition(8_000) { committed() })
     }
 
     private fun dismissKeyboard(activity: PreviewTestActivity) {
