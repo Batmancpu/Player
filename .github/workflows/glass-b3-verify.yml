@@ -52,3 +52,5 @@ jobs:
 # Allow real IME/dock settlement and activate the accessible result action.
 # Read fresh Compose bounds without refreshing stale virtual nodes.
 # Apply the same virtual-node handling to artwork pull geometry.
+
+# Verify intersecting viewport bounds on the exact head.
