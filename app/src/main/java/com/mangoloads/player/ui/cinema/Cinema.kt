@@ -813,6 +813,8 @@ internal fun CinemaLibrary(
         }
     }
 
+    val browseEdge = rememberMangoScrollEdge(browseScroll)
+
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     val consumerGlass = rememberConsumerGlass(capture, reduceMotion)
     val mangoMenus = LocalMangoMenusEnabled.current
@@ -1004,7 +1006,7 @@ internal fun CinemaLibrary(
                                         }
                                     } else Box(Modifier.fillMaxSize()) {
                                     LazyColumn(
-                                        modifier = Modifier.fillMaxSize().nestedScroll(catalogueDockObserver).semantics {
+                                        modifier = Modifier.fillMaxSize().nestedScroll(browseEdge.connection).nestedScroll(catalogueDockObserver).semantics {
                                             testTagsAsResourceId = true
                                             testTag = "cinema-catalogue-${tab.name}"
                                             if (BuildConfig.DEBUG) stateDescription =
@@ -1275,7 +1277,7 @@ internal fun CinemaLibrary(
                     else (browseScroll.firstVisibleItemScrollOffset / ramp).coerceIn(0f, 1f)
                 }
                 CinemaScrollEdge(backdrop, capture && appearance.progressiveBlur, edgeProgress, pageInk,
-                    Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f)
+                    Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (mangoMenus && capture) browseEdge.pose else null)
 
             }
             if (tab == CinemaTab.HOME && title == null && !showFiles && titles.isNotEmpty()) {
@@ -1303,9 +1305,14 @@ internal fun CinemaLibrary(
                     }.then(if (usableHeader) Modifier else Modifier.clearAndSetSemantics {}),
                     interactive = usableHeader && profileMenu == null && !settings && !settingsMounted)
             }
+            }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
-                Box(
+                if (mangoMenus && consumerGlass.enabled) {
+                    MangoSearchField(consumerGlass, anchor.x, anchor.y, anchor.width, anchor.height,
+                        anchor.anchorWindowY - anchor.anchorRootY, query,
+                        { query = it; genre = null }, searchAutoFocus, { anchor.floating })
+                } else Box(
                     Modifier.layout { measurable, _ ->
                         val width = anchor.width
                         val height = anchor.height
@@ -1369,7 +1376,6 @@ internal fun CinemaLibrary(
                         .then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier),
                 )
             }
-            }
             if (mangoMenus) {
                 ConsumerButtonLayer(consumerGlass, hidden = profileMenu != null)
                 ConsumerMenuLayer(consumerGlass)
@@ -1418,7 +1424,8 @@ internal fun CinemaLibrary(
                             val settingsListState = rememberLazyListState()
                             val appearanceListState = rememberLazyListState()
                             val sheetCapture = capture && appearance.progressiveBlur
-                            val sheetListModifier = Modifier.nestedScroll(sheetScroll)
+                            val sheetEdge = rememberMangoScrollEdge(if (appearanceSettings) appearanceListState else settingsListState)
+                            val sheetListModifier = Modifier.nestedScroll(sheetEdge.connection).nestedScroll(sheetScroll)
                                 .then(if (sheetCapture) Modifier.layerBackdrop(sheetBackdrop) else Modifier)
                             val edgeProgress = {
                                 val state = if (appearanceSettings) appearanceListState else settingsListState
@@ -1446,7 +1453,7 @@ internal fun CinemaLibrary(
                                 // optical sample are sibling layers and cannot feed back into it.
                                 CinemaScrollEdge(sheetBackdrop, sheetCapture, edgeProgress,
                                     cinemaCanvasColor(appearance.amoledBackgrounds),
-                                    Modifier.align(Alignment.TopCenter), fixedExtentDp = 78f)
+                                    Modifier.align(Alignment.TopCenter), fixedExtentDp = 78f, residual = if (mangoMenus && sheetCapture) sheetEdge.pose else null)
                                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp)
                                     .draggable(headerDrag, androidx.compose.foundation.gestures.Orientation.Vertical,
                                         enabled = settings, onDragStopped = { velocity -> releaseSheet(velocity) }),
@@ -1509,16 +1516,19 @@ private fun SearchFieldAnchorContent(onPositioned: (Offset, Offset, IntSize) -> 
 }
 
 @Composable
-private fun CinemaSearchField(
+internal fun CinemaSearchField(
     value: String,
     onChange: (String) -> Unit,
     hint: String,
     source: com.mangoloads.player.ui.glass.backdrop.Backdrop,
     focusOnMount: Boolean = false,
     floating: () -> Float,
+    externalFocus: FocusRequester? = null,
+    materialOwned: Boolean = false,
 ) {
     val shape = Capsule
-    val focusRequester = remember { FocusRequester() }
+    val localFocusRequester = remember { FocusRequester() }
+    val focusRequester = externalFocus ?: localFocusRequester
     LaunchedEffect(focusOnMount) {
         if (focusOnMount) focusRequester.requestFocus()
     }
@@ -1530,15 +1540,16 @@ private fun CinemaSearchField(
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
         cursorBrush = SolidColor(Color.White),
         modifier = Modifier.fillMaxWidth().height(56.dp)
-            .then(if (focusOnMount) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(if (focusOnMount || externalFocus != null) Modifier.focusRequester(focusRequester) else Modifier)
             .semantics {
                 testTagsAsResourceId = true
                 testTag = hint
             },
         decorationBox = { input ->
             Row(
-                Modifier.fillMaxSize().glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
-                    .searchFieldMaterial(shape, source, floating, Panel).padding(start = 16.dp, end = 6.dp),
+                Modifier.fillMaxSize().then(if (materialOwned) Modifier.background(Panel.copy(alpha=.14f),shape)
+                    else Modifier.glassJelly(pressScale = GLASS_JELLY_PRESS_WIDE)
+                        .searchFieldMaterial(shape, source, floating, Panel)).padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1944,6 +1955,7 @@ private fun TitlePage(
     val revealLookupInset = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) + 64.dp.roundToPx() }
     val showsVersions = movieEditions != null && onChooseEdition != null
     suspend fun revealLookup() = listState.animateScrollToItem(if (showsVersions) 2 else 1, scrollOffset = -revealLookupInset)
+    val detailEdge = rememberMangoScrollEdge(listState)
     val detailDockObserver = rememberCatalogueDockObserver(listState, dockDirection, dockScroll, active)
     val playFile = remember(title, resume, preferredCopy) {
         preferredCopy ?: LocalCatalogue.continueWatching(listOf(title), resume).firstOrNull()?.media ?: title.files.first()
@@ -2074,7 +2086,7 @@ private fun TitlePage(
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
+        modifier = Modifier.fillMaxSize().nestedScroll(detailEdge.connection).nestedScroll(detailDockObserver)
             .semantics { testTag = "cinema-title-details"; testTagsAsResourceId = true }
             .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
             .background(pageInk)
@@ -2471,7 +2483,7 @@ private fun TitlePage(
         }
     }
     if (!detailIme) CinemaScrollEdge(backdrop, edgeEnabled, detailEdgeProgress, pageInk,
-        Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f)
+        Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (com.mangoloads.player.ui.glass.LocalMangoMenusEnabled.current && edgeEnabled) detailEdge.pose else null)
     }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),

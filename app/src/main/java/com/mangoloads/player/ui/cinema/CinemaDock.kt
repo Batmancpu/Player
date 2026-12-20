@@ -17,6 +17,7 @@ import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.glassJelly
+import com.mangoloads.player.ui.glass.LocalConsumerGlass
 
 @Composable
 internal fun CinemaDock(
@@ -28,6 +29,11 @@ internal fun CinemaDock(
     modifier: Modifier = Modifier,
     homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
 ) {
+    val scene = LocalConsumerGlass.current
+    if (scene != null && scene.enabled && glass) {
+        MangoCinemaDock(scene, selected, collapsed, onSelected, modifier, homeActions)
+        return
+    }
     val reduceMotion = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val progress = animateFloatAsState(
         if (collapsed) 1f else 0f,

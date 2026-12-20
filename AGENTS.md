@@ -1303,3 +1303,5 @@ B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-
 B2 follow-up pins sheet actions outside the scrolling body; see glass-experience/STATUS.md.
 
 B2 gates passed at f414bce. Profile and menu use pinned Mango 3b41f39. Fixed poster reset footer reachability. See glass-experience/STATUS.md for evidence.
+
+2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.

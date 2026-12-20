@@ -1867,3 +1867,5 @@ Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile,
 B2 sheet footer fix awaits exact-head verification.
 
 B2 verified on all gates. Next sign and verify the public upgrade, then B3.
+
+2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.

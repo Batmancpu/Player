@@ -1139,3 +1139,5 @@ Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile,
 B2 footer actions remain visible outside the scrolling sheet body.
 
 B2 verified; root-owned profile and menu integration pinned to Mango 3b41f39.
+
+2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.

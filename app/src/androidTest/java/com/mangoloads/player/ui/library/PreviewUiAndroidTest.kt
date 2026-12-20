@@ -4192,6 +4192,79 @@ class PreviewUiAndroidTest {
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
+    @Test(timeout = 120_000)
+    fun glassB3RailSearchAndEdgePaired() {
+        val activity=launch()
+        val mango=mutableStateOf(false)
+        val scene=AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene?>()
+        try {
+            setProductionCinema(activity,"glass-b3",listOf(
+                DiscoveredLocalMedia("rail-film","Aurora.2022.mp4",LocalMediaKind.VIDEO),
+                DiscoveredLocalMedia("rail-film-2","Beacon.2023.mp4",LocalMediaKind.VIDEO)
+            ),mangoMenus=mango,glassObserver={ scene.set(it) })
+            val times=mutableListOf<Pair<Boolean,Long>>()
+            val frameThread=android.os.HandlerThread("glass-b3-frames").apply { start() }
+            val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
+            val listener=android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION))
+            }
+            instrumentation.runOnMainSync {
+                activity.window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(frameThread.looper))
+            }
+            try {
+                for (enabled in listOf(false,true,true,false,false,true)) {
+                    instrumentation.runOnMainSync { mango.value=enabled }
+                    SystemClock.sleep(300)
+                    frames.clear()
+                    val start=SystemClock.uptimeMillis()
+                    clickDockTab(1)
+                    assertTrue("Movies selected",awaitCondition(5_000) { hasCommittedDockSelection(1) })
+                    times+=enabled to (SystemClock.uptimeMillis()-start)
+                    SystemClock.sleep(250)
+                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                    if (ordered.isNotEmpty()) android.util.Log.i("GlassB3Perf",
+                        "mango=$enabled frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                    clickDockTab(0)
+                    assertTrue("Home selected",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+                }
+            } finally {
+                instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+                frameThread.quitSafely()
+            }
+            android.util.Log.i("GlassB3Perf","selection_ready_ms="+times.joinToString { "${it.first}:${it.second}" })
+            val home=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(0) }.getBoundsInScreen(it) }
+            val movies=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(1) }.getBoundsInScreen(it) }
+            val down=SystemClock.uptimeMillis()
+            fun inject(action: Int,x: Float) {
+                val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,home.exactCenterY(),0)
+                event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+            }
+            inject(MotionEvent.ACTION_DOWN,home.exactCenterX())
+            try {
+                for (fraction in listOf(.25f,.5f,.75f,.5f,.25f)) {
+                    SystemClock.sleep(60)
+                    inject(MotionEvent.ACTION_MOVE,home.exactCenterX()+(movies.exactCenterX()-home.exactCenterX())*fraction)
+                }
+            } finally { inject(MotionEvent.ACTION_CANCEL,home.exactCenterX()) }
+            assertTrue("Canceled drag leaves Home committed",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+            if (android.os.Build.VERSION.SDK_INT >= 33) assertTrue("Live rail",awaitCondition(5_000) {
+                scene.get()?.engine?.lastRenderLive == true
+            })
+            capturePosterTransition("glass-b3-search-open") { clickDockTab(3) }
+            val input=awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused }
+            for (prefix in listOf("A","Au","Aur","unmatched","")) {
+                assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,prefix)
+                }))
+                assertNotNull(awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused })
+            }
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            assertTrue("Back returns to Home",awaitCondition(8_000) { hasCommittedDockSelection(0) })
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
     @Test(timeout = 90_000) fun phoneParityNavigationCapturesRenderedFrames() {
         val activity = launch()
         val profile = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("playerProfile")

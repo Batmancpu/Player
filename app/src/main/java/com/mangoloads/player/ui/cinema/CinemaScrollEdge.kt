@@ -6,6 +6,9 @@ package com.mangoloads.player.ui.cinema
 import android.os.Build
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import io.github.batmancpu.mangoglass.EdgePose
+import io.github.batmancpu.mangoglass.compose.glassEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +41,7 @@ private val edgeFalloff = Brush.verticalGradient(
 )
 
 @Composable
-internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f, fixedExtentDp: Float? = null) {
+internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f, fixedExtentDp: Float? = null, residual: EdgePose? = null) {
     val density = LocalDensity.current
     val statusHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val strength = LocalPlayerAppearance.current[GlassAdjustment.BLUR]
@@ -60,6 +63,10 @@ internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () ->
                 shadow = null,
             ),
         ) {}
+    }
+    if (residual != null && residual.strength != 0f) {
+        val bandPx=with(density) { (fixedExtentDp ?: progressiveEdgeExtentDp(statusHeight.value, extentFraction)).dp.toPx() }
+        Box(band.glassEdge(residual,bandPx,residual.strength < 0f,base))
     }
     // Text contrast remains available when optical blur is disabled or unsupported.
     Canvas(band) {
