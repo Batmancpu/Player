@@ -841,9 +841,10 @@ internal fun CinemaLibrary(
         LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
-            Box(Modifier.fillMaxSize().then(if (mangoMenus) Modifier.consumerBase(consumerGlass) else Modifier).background(pageInk)
+            Box(Modifier.fillMaxSize().background(pageInk)
                 .then(if (profileMenu != null || consumerGlass.menu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-            SharedTransitionLayout(Modifier.fillMaxSize().then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+            SharedTransitionLayout(Modifier.fillMaxSize().then(if (mangoMenus) Modifier.consumerBase(consumerGlass) else Modifier)
+                .then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink
                     val animate = !reduceMotion && link?.connects(initialState, targetState) == true
@@ -853,7 +854,7 @@ internal fun CinemaLibrary(
                         // The registered, independently animated artwork stays in the shared overlay.
                         animate -> fadeIn(tween(durationMillis = 150, delayMillis = 105)) togetherWith
                             fadeOut(tween(durationMillis = 95))
-                        detailFallback -> fadeIn(tween(160)) togetherWith fadeOut(tween(160))
+                        detailFallback || initialState.tab != targetState.tab -> fadeIn(tween(160)) togetherWith fadeOut(tween(160))
                         else -> EnterTransition.None togetherWith ExitTransition.None
                     }
                 }, contentKey = { it.sceneKey }, label = "Cinema route") { displayedRoute ->
