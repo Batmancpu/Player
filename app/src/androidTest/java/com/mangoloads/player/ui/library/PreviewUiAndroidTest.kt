@@ -4615,17 +4615,19 @@ class PreviewUiAndroidTest {
         val screen = activeScreenBounds()
         val top = screen.top + screen.height() / 6
         val bottom = screen.bottom - screen.height() / 12
-        fun swipe(up: Boolean) {
-            val x = screen.left + screen.width() / 8
-            val a = screen.top + screen.height() * 2 / 5
-            val b = screen.top + screen.height() * 3 / 5
-            val command = if (up) "input swipe $x $b $x $a 400" else "input swipe $x $a $x $b 400"
-            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
-            SystemClock.sleep(300)
+        fun scroll(forward: Boolean): Boolean {
+            val list = findAll { it.isVisibleToUser && it.isScrollable }.maxByOrNull {
+                val b = Rect().also(it::getBoundsInScreen)
+                b.width() * b.height()
+            } ?: return false
+            val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            val moved = list.performAction(action)
+            SystemClock.sleep(450)
+            return moved
         }
         fun settled(): Rect? {
             var previous: Rect? = null
-            repeat(5) {
+            repeat(4) {
                 val node = findAll { it.isVisibleToUser && it.text?.toString() == label }.lastOrNull()
                 val bounds = node?.let { Rect().also(it::getBoundsInScreen) }
                 val valid = bounds != null && !bounds.isEmpty && bounds.top >= top && bounds.bottom <= bottom
@@ -4636,12 +4638,15 @@ class PreviewUiAndroidTest {
             return null
         }
         settled()?.let { tapPosterForCapture(it); return }
-        repeat(12) { swipe(false) }
-        repeat(20) {
+        for (attempt in 0 until 8) {
+            if (!scroll(false)) break
             settled()?.let { tapPosterForCapture(it); return }
-            swipe(true)
         }
+        for (attempt in 0 until 12) {
+            settled()?.let { tapPosterForCapture(it); return }
+            if (!scroll(true)) break
+        }
+        settled()?.let { tapPosterForCapture(it); return }
         error("Settings action $label was not in the unobscured viewport; ${activeWindowSummary()}")
     }
-
 }
