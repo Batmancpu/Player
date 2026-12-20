@@ -70,3 +70,5 @@ Full 50631077142 also exposed the nested poster list intermittently hiding its s
 B3 compile correction: restore the Material opt-in on the generic sheet after extracting the poster sheet.
 
 B3 accessibility test now recognizes a navigation action that commits before Android reports the action result, and uses the real target for selected-tab reactivation.
+
+B3 paired instrumentation now samples scroll and reversed dock drag frame durations alongside selection latency.

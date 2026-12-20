@@ -33,3 +33,5 @@ jobs:
 # Recheck the experimental Material sheet opt-in.
 
 # Verify navigation action completion on the actual selected tab.
+
+# Collect paired scroll and reversed-drag frame metrics.

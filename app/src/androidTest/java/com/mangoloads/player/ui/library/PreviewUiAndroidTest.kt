@@ -4205,7 +4205,7 @@ class PreviewUiAndroidTest {
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
-    @Test(timeout = 120_000)
+    @Test(timeout = 240_000)
     fun glassB3RailSearchAndEdgePaired() {
         val activity=launch()
         val mango=mutableStateOf(false)
@@ -4214,7 +4214,7 @@ class PreviewUiAndroidTest {
             setProductionCinema(activity,"glass-b3",listOf(
                 DiscoveredLocalMedia("rail-film","Aurora.2022.mp4",LocalMediaKind.VIDEO),
                 DiscoveredLocalMedia("rail-film-2","Beacon.2023.mp4",LocalMediaKind.VIDEO)
-            ),mangoMenus=mango,glassObserver={ scene.set(it) })
+            ) + (1..24).map { DiscoveredLocalMedia("rail-extra-$it","Synthetic Film $it 2024.mp4",LocalMediaKind.VIDEO) },mangoMenus=mango,glassObserver={ scene.set(it) })
             val times=mutableListOf<Pair<Boolean,Long>>()
             val frameThread=android.os.HandlerThread("glass-b3-frames").apply { start() }
             val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
@@ -4239,6 +4239,44 @@ class PreviewUiAndroidTest {
                         "mango=$enabled frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
                     clickDockTab(0)
                     assertTrue("Home selected",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+                }
+                fun gesture(points: List<Pair<Float,Float>>) {
+                    val down=SystemClock.uptimeMillis()
+                    fun send(action: Int, p: Pair<Float,Float>) {
+                        val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,p.first,p.second,0)
+                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+                    }
+                    send(MotionEvent.ACTION_DOWN,points.first())
+                    try {
+                        for (p in points.drop(1)) { SystemClock.sleep(24); send(MotionEvent.ACTION_MOVE,p) }
+                    } finally { send(MotionEvent.ACTION_UP,points.last()) }
+                }
+                fun reportFrames(label: String, enabled: Boolean) {
+                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                    if (ordered.isNotEmpty()) android.util.Log.i("GlassB3Perf",
+                        "$label mango=$enabled frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                }
+                for (enabled in listOf(false,true,true,false,false,true)) {
+                    instrumentation.runOnMainSync { mango.value=enabled }
+                    SystemClock.sleep(300)
+                    val page=Rect().also { awaitNode { it.viewIdResourceName=="cinema-catalogue-HOME" }.getBoundsInScreen(it) }
+                    val x=page.exactCenterX()
+                    frames.clear()
+                    gesture((0..12).map { x to (page.bottom*.80f-page.height()*.48f*it/12f) })
+                    SystemClock.sleep(350)
+                    reportFrames("scroll",enabled)
+                    clickDockTab(0)
+                    assertTrue("Home restored",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+                    SystemClock.sleep(500)
+                    val home=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(0) }.getBoundsInScreen(it) }
+                    val movie=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(1) }.getBoundsInScreen(it) }
+                    frames.clear()
+                    gesture(listOf(.25f,.5f,.75f,.5f,.25f,0f).map {
+                        (home.exactCenterX()+(movie.exactCenterX()-home.exactCenterX())*it) to home.exactCenterY()
+                    })
+                    SystemClock.sleep(250)
+                    reportFrames("drag_reverse",enabled)
                 }
             } finally {
                 instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
