@@ -78,3 +78,5 @@ B3 captured Movies content with Home still marked selected in the legacy dock. R
 The route committed Movies while UIAutomation continued returning the previous virtual dock selection. Clear the accessibility cache before reading the virtual nodes; retain the committed-selection assertion.
 
 B3 [focused 50640238561](https://github.com/Batmancpu/Player/actions/runs/50640238561) and [ordinary 50640234380](https://github.com/Batmancpu/Player/actions/runs/50640234380) passed at e1f76d6. Full device run is queued behind obsolete heads. Isolate full-device concurrency by commit SHA, preserving release serialization and all tests. Reverify the new exact head.
+
+B3 full verification found Search hides the dock after opening its editor. The navigation test now accepts the actual Search route as completion. Emit paired frame metrics and a rendered Search sequence for direct review. Focused and ordinary gates passed at 7a022c9; reverify this correction.

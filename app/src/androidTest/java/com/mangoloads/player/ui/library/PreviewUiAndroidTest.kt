@@ -1671,12 +1671,14 @@ class PreviewUiAndroidTest {
             return
         }
         if (node.isClickable) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        if (!awaitCondition(1_500) { hasCommittedDockSelection(index) }) {
+        fun committed(): Boolean = hasCommittedDockSelection(index) ||
+            (index == 3 && find { it.viewIdResourceName == "cinema-catalogue-SEARCH" } != null)
+        if (!awaitCondition(1_500) { committed() }) {
             val fresh = awaitNode { it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser }
             tapPosterForCapture(Rect().also(fresh::getBoundsInScreen))
         }
         assertTrue("Dock tab $index commits selection; ${activeWindowSummary()}",
-            awaitCondition(5_000) { hasCommittedDockSelection(index) })
+            awaitCondition(5_000) { committed() })
     }
 
     private fun dismissKeyboard(activity: PreviewTestActivity) {

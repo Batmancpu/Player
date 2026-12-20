@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && ((inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && 'focused-device' || 'device-tests')) || 'release' }}${{ github.event_name == 'workflow_dispatch' && inputs.run_device_tests == true && inputs.instrumentation_test == '' && format('-{0}', github.sha) || '' }}
+  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && ((inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && 'focused-device' || 'device-tests')) || 'release' }}
   cancel-in-progress: false
   queue: max
 
@@ -939,6 +939,22 @@ jobs:
           for c in failed[:80]:
               name = c.get("classname", "") + "#" + c.get("name", "")
               print("- " + re.sub(r"[^a-zA-Z0-9_.#]", "", name)[:220])
+          PYTHON
+      - name: Emit synthetic B3 rendered review and frame measurements
+        if: ${{ always() && inputs.instrumentation_test == 'com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassB3RailSearchAndEdgePaired' && matrix.shard == 0 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=app/build/outputs/androidTest-results/connected
+          find "$root" -name 'logcat-*.txt' -exec grep -h 'GlassB3Perf:' {} + || true
+          mapfile -t frames < <(find "$root" -name 'navigation-poster-glass-b3-search-open-*.png' | sort)
+          test "${#frames[@]}" -ge 4
+          montage "${frames[@]}" -tile 4x -geometry 120x240+2+2 -quality 75 /tmp/glass-b3-review.jpg
+          python3 - <<'PYTHON'
+          import base64
+          data = base64.b64encode(open('/tmp/glass-b3-review.jpg', 'rb').read()).decode()
+          for i in range(0, len(data), 1500):
+              print('GLASS_B3_REVIEW ' + data[i:i+1500])
           PYTHON
       - name: Collect synthetic interface screenshots
         if: always()
