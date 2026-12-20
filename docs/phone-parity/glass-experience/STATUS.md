@@ -82,3 +82,5 @@ B3 [focused 50640238561](https://github.com/Batmancpu/Player/actions/runs/506402
 B3 full verification found Search hides the dock after opening its editor. The navigation test now accepts the actual Search route as completion. Emit paired frame metrics and a rendered Search sequence for direct review. Focused and ordinary gates passed at 7a022c9; reverify this correction.
 
 B3 focused interaction passed, but review emission searched the UTP results directory instead of its additional-output directory. Corrected the path; the emitted frame review remains required.
+
+Focused B3 interaction and measurements passed at 2d43258. Review emission failed because ImageMagick is absent on the runner. Use JDK ImageIO for the contact sheet and reverify.

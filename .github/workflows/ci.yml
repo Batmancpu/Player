@@ -949,7 +949,7 @@ jobs:
           find "$root" -name 'logcat-*.txt' -exec grep -h 'GlassB3Perf:' {} + || true
           mapfile -t frames < <(find app/build/outputs/connected_android_test_additional_output -name 'navigation-poster-glass-b3-search-open-*.png' | sort)
           test "${#frames[@]}" -ge 4
-          montage "${frames[@]}" -tile 4x -geometry 120x240+2+2 -quality 75 /tmp/glass-b3-review.jpg
+          java scripts/EmitGlassReview.java /tmp/glass-b3-review.jpg "${frames[@]}"
           python3 - <<'PYTHON'
           import base64
           data = base64.b64encode(open('/tmp/glass-b3-review.jpg', 'rb').read()).decode()

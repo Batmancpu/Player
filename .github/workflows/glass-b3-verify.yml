@@ -42,3 +42,4 @@ jobs:
 # Dispatch exact-head gates without waiting for obsolete device heads.
 # Search hides its dock when the keyboard opens.
 # Locate UTP additional output for frame review.
+# Use the installed JDK for contact sheets.
