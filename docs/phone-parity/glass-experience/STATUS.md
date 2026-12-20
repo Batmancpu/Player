@@ -88,3 +88,5 @@ Focused B3 interaction and measurements passed at 2d43258. Review emission faile
 Rendered B3 review now emits successfully. The captured sequence starts after the navigation helper settles, so capture from the actual touch to include the Search transition. Reverify the exact head.
 
 B3 touch-onset review at 82846e5 showed a brief dark interval during route replacement. Retain the outgoing page during tab transitions and record only the underlying shared content, excluding the dock and overlay controls from their own source. Paired emulator frame durations varied widely, with no established improvement. Reverify this source change.
+
+B3 ordinary CI found a source-contract assertion tied to the previous transition spelling. Updated it to check the expanded route transition condition. Reverify.

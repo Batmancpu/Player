@@ -173,7 +173,7 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("PosterArtworkAnchor(route.sceneKey, artwork)", POSTER_TRANSITION)
         self.assertIn("!edge.matchesArtwork(route, artwork)", POSTER_TRANSITION)
         self.assertIn("PosterArtworkAnchor(edge.source.sceneKey, edge.key)", POSTER_TRANSITION)
-        self.assertIn("detailFallback -> fadeIn(tween(160))", CINEMA)
+        self.assertIn("detailFallback || initialState.tab != targetState.tab -> fadeIn(tween(160))", CINEMA)
         self.assertNotIn("mutableStateMapOf<String, PosterLink>()", CINEMA)
         self.assertNotIn("posterLinks[item.key]", CINEMA)
 
