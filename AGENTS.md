@@ -165,6 +165,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ### 2026-12-20 · Glass experience B1 checkpoint
 
+Ordinary Android CI 50606326767 passed c92e4e7. Added paired decoder timing and public APK upgrade smoke; recheck exact-head gates. See glass-experience/STATUS.md.
+
 CI 50605921235 exposed two stale source assertions. Updated them to the new seek and viewport contracts; all 161 host tests pass. Exact-head Android rerun pending.
 
 ### 2026-12-20 · Glass experience B1 implementation

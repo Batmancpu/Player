@@ -949,6 +949,7 @@ jobs:
           if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name compound-dock-split-crossing.png -print -quit 2>/dev/null)" ]]; then
             python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-screens" compound-dock-split-rest.png compound-dock-split-crossing.png compound-dock-split-raw.png || true
           fi
+          timeout 15 adb logcat -d -s GlassSeekBench:I '*:S' > "$RUNNER_TEMP/player-glass-seek-bench.log" || true
           timeout 10 adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true
           timeout 15 adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/player-anr-events.log" || true
@@ -979,6 +980,7 @@ jobs:
             ${{ runner.temp }}/player-anr-events.log
             ${{ runner.temp }}/player-last-anr.log
             ${{ runner.temp }}/player-test-milestones.log
+            ${{ runner.temp }}/player-glass-seek-bench.log
             ${{ runner.temp }}/player-adb-devices.txt
             ${{ runner.temp }}/player-host-emulator-dmesg.log
             ${{ runner.temp }}/player-host-samples.log
@@ -1092,3 +1094,46 @@ jobs:
             ${{ runner.temp }}/player-offline-host-emulator-dmesg.log
           if-no-files-found: warn
           retention-days: 14
+
+  published-upgrade:
+    name: Verify public signed in-place upgrade
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Prepare public APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;37.0.0"
+          current="v0.1.${GITHUB_RUN_NUMBER}"
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r --arg current "$current" '[.[] | select(.draft == false and .prerelease == false and .tag_name != $current)] | .[0].tag_name')
+          test -n "$previous" && test "$previous" != null
+          mkdir -p old new
+          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir old
+          gh release download "$current" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir new
+          test "$(find old -name '*.apk' | wc -l)" = 1
+          test "$(find new -name '*.apk' | wc -l)" = 1
+          sha256sum old/*.apk new/*.apk
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-linux-hw-accel: false
+          script: |
+            AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt" APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner" bash scripts/verify_release_upgrade.sh old/*.apk new/*.apk

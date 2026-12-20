@@ -1,3 +1,5 @@
+2026-12-20 · B1 adds paired synthetic decoder timing and post-publication upgrade verification. Ordinary CI 50606326767 passed preceding source. Exact-head gates pending.
+
 2026-12-20 · B1 correction. Updated two source contracts for accumulated seeks and viewport readiness after CI 50605921235 failed. Host 161/161 passed. Android rerun pending.
 
 2026-12-20 · B1: Prepare the catalogue behind launch cover, accumulate relative seek intent and validate video viewport before handoff. Add focused tests. Host baseline passed; Android verification pending. See docs/phone-parity/glass-experience/STATUS.md.

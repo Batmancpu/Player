@@ -1,3 +1,5 @@
+2026-12-20 · B1 adds paired synthetic decoder timing and post-publication upgrade verification. Ordinary CI 50606326767 passed preceding source. Exact-head gates pending.
+
 2026-12-20 · B1 correction. Updated two source contracts for accumulated seeks and viewport readiness after CI 50605921235 failed. Host 161/161 passed. Android rerun pending.
 
 2026-12-20 · B1 W10–15 checkpoint implemented locally. Verify exact-head CI, Android device and optimized gates, inspect rendered output and verify signed upgrade before closing B1. See glass-experience/STATUS.md.
