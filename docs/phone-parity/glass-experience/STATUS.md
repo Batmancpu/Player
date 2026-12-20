@@ -50,3 +50,9 @@ B2 corrected pin 3b41f39 passed optimized 50618142809 and focused 50618146963, i
 B2 head 8f15f00 passed ordinary 50621340596, optimized 50621354405, focused 50621358464 and full Android/offline 50621356447. Profile button now draws in the root-owned Mango press layer, with the original accessible action and anchor preserved. Reverify exact source after this migration before signing.
 
 B2 exact head c2fe1c2 passed ordinary 50623271074, optimized 50623285008 and focused 50623290076. Full 50623287718 passed offline and three shards; shard 2 failed the automatic-poster footer action. The screenshot showed the footer below a nested poster list. Moved sheet actions outside the scrolling body so reset remains reachable. Reverify all gates before signing.
+
+B2 source f414bce pins sheet actions outside the scrolling body after the poster reset failure. Exact-head gates and signed release pending.
+
+## 2026-12-20 · B2 verified
+
+Source f414bce passed ordinary [50625534128](https://github.com/Batmancpu/Player/actions/runs/50625534128), optimized [50625543283](https://github.com/Batmancpu/Player/actions/runs/50625543283), full Android and offline [50625545382](https://github.com/Batmancpu/Player/actions/runs/50625545382), and focused [50625548218](https://github.com/Batmancpu/Player/actions/runs/50625548218). Reviewed intermediate open/close frames from the [device artifact](https://github.com/Batmancpu/Player/actions/runs/50625548218/artifacts/17365967055). Live source check passed. Paired accessibility-ready times in ms were legacy 1689/1944/1387 and Mango 3023/1550/1784, medians 1689/1784. Earlier paired run was 2077/1632. The spread and reversal do not establish a consistent speedup. These include UI automation latency and are not GPU timings. The fixed footer corrects the nested-scroll reset reachability failure. Signed release verification follows.

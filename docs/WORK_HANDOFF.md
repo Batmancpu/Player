@@ -1865,3 +1865,5 @@ B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-
 Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile, title and episode menu shells with a legacy window fallback. See docs/phone-parity/glass-experience/STATUS.md for CI, measurements and release evidence. B3 follows the verified B2 release.
 
 B2 sheet footer fix awaits exact-head verification.
+
+B2 verified on all gates. Next sign and verify the public upgrade, then B3.

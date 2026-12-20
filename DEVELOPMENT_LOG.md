@@ -4372,3 +4372,5 @@ Added pinned Mango source modules and a root-owned menu adapter for profile, tit
 2026-12-20 · Glass B2 — root-owned profile press rendering and final menu verification.
 
 B2 follow-up: pinned sheet actions after nested poster-list accessibility failure. See glass-experience/STATUS.md.
+
+B2 verified at f414bce; signing and upgrade verification follow.

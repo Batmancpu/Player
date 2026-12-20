@@ -1301,3 +1301,5 @@ Focused transport assertions passed. Preserve frames in shared Download before t
 B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.
 
 B2 follow-up pins sheet actions outside the scrolling body; see glass-experience/STATUS.md.
+
+B2 gates passed at f414bce. Profile and menu use pinned Mango 3b41f39. Fixed poster reset footer reachability. See glass-experience/STATUS.md for evidence.

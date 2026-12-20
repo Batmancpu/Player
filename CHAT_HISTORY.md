@@ -1756,3 +1756,5 @@ Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422
 Mango 3b41f39 supplies the pinned live menu renderer. Player integrates profile, title and episode menu shells with a legacy window fallback. See docs/phone-parity/glass-experience/STATUS.md for CI, measurements and release evidence. B3 follows the verified B2 release.
 
 B2 footer actions moved outside the nested scroll body.
+
+B2 verified on all gates; release verification follows.
