@@ -25,3 +25,4 @@ jobs:
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test='com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassB2ProfileMenuPairedAndRendered'
 # Retry after replacing the legacy AGP source-set cast with variant sources.
 # Reverify the corrected text handoff and live-source assertion.
+# Verify prevalidated local poster actions without waiting on image rendering.

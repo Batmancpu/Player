@@ -2850,16 +2850,15 @@ private fun LocalPosterChoiceSheet(
             else -> LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(options, key = { _, uri -> uri }) { index, uri ->
                     val selected = remember(uri, pinned) { pinned != null && localPosterToken(uri) == pinned }
-                    var valid by remember(uri) { mutableStateOf(false) }
+                    // localPosterOptions already verifies portrait dimensions and current scope.
+                    // Saving revalidates the grant and candidate before writing.
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
-                        .clickable(enabled = valid && !busy, role = Role.Button,
+                        .clickable(enabled = !busy, role = Role.Button,
                             onClickLabel = "Use poster ${index + 1}") { store(uri) }
                         .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AsyncImage(uri, null, Modifier.size(width = 54.dp, height = 81.dp).clip(RoundedCornerShape(6.dp)),
-                            contentScale = ContentScale.Crop, onSuccess = {
-                                valid = isPortraitArtwork(it.result.image.width, it.result.image.height)
-                            }, onError = { valid = false })
+                            contentScale = ContentScale.Crop)
                         Column {
                             Text("Poster ${index + 1}", style = MaterialTheme.typography.titleMedium)
                             if (selected) Text("Selected", color = Muted, style = MaterialTheme.typography.bodySmall)

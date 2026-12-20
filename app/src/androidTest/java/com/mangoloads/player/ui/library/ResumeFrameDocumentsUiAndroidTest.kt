@@ -1990,7 +1990,9 @@ class ResumeFrameDocumentsUiAndroidTest {
                 }
                 SystemClock.sleep(150L)
             }
-            error("Poster 2 did not become visible and enabled")
+            shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-failed.png")
+            error("Poster 2 did not become visible and enabled; active package=" +
+                automation.rootInActiveWindow?.packageName)
         }
         val second = secondPoster()
         shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-picker.png")
