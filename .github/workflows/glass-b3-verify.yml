@@ -48,3 +48,4 @@ jobs:
 # Check the updated route transition contract.
 # Wait for the first Back result before sending a second.
 # Verify actual poster chooser touch and refreshed accessibility nodes.
+# Wait for Search result geometry after the IME closes.

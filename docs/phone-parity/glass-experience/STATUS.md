@@ -94,3 +94,5 @@ B3 ordinary CI found a source-contract assertion tied to the previous transition
 B3 focused test sent two Back events before the IME or route could settle. Wait for the first result and only send a second if Search remains. Reverify.
 
 B3 full device shard found an intermittent poster-reset test failure after reopening the chooser. The test now touches the visible actions, waits for a real poster row and refreshes virtual nodes. Reverify full coverage.
+
+The full B3 run passed three shards and found a transient Search result hit after IME dismissal in the fourth. The visual test now waits for stable, fresh result bounds and retries the actual touch if the route has not opened. Reverify.

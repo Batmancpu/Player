@@ -4381,11 +4381,25 @@ class PreviewUiAndroidTest {
                     awaitCondition(1_500) { visibleResult() != null }
                 }
             }
-            val result = awaitNode { it.isVisibleToUser && it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
-            var resultOwner: AccessibilityNodeInfo? = result
-            while (resultOwner != null && !resultOwner.isClickable) resultOwner = resultOwner.parent
-            val resultBounds = Rect().also { checkNotNull(resultOwner).getBoundsInScreen(it) }
-            capturePosterTransition("parity-search-details") { tapPosterForCapture(resultBounds) }
+            fun resultBounds(): Rect? {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+                var owner = find { it.isVisibleToUser &&
+                    it.contentDescription?.toString()?.startsWith("Parity Film 1,") == true }
+                while (owner != null && !owner.isClickable) owner = owner.parent
+                return owner?.let { Rect().also(it::getBoundsInScreen) }?.takeUnless { it.isEmpty }
+            }
+            var previousBounds: Rect? = null
+            var stableSamples = 0
+            assertTrue("Search result settles before its transition", awaitCondition(8_000) {
+                val bounds = resultBounds()
+                stableSamples = if (bounds != null && bounds == previousBounds) stableSamples + 1 else 0
+                previousBounds = bounds
+                stableSamples >= 3
+            })
+            capturePosterTransition("parity-search-details") { tapPosterForCapture(checkNotNull(previousBounds)) }
+            if (!awaitCondition(3_000) { find { it.contentDescription?.toString() == "Title artwork for Parity Film 1" } != null }) {
+                tapPosterForCapture(checkNotNull(resultBounds()))
+            }
             awaitNode { it.contentDescription?.toString() == "Title artwork for Parity Film 1" }
             awaitNode { it.contentDescription?.toString() == "Back to library" }
             captureSyntheticScreenshot("parity-details")
