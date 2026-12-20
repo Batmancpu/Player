@@ -289,6 +289,7 @@ internal fun FeaturedPager(
     rawPositions: Map<String, PlaybackResumePoint> = emptyMap(),
     allowAmbientTrailer: Boolean = false,
     indexedMedia: List<DiscoveredLocalMedia> = emptyList(),
+    onHeroArtworkReady: () -> Unit = {},
 ) {
     if (titles.isEmpty()) return
     val state = rememberPagerState { titles.size }
@@ -347,7 +348,7 @@ internal fun FeaturedPager(
                     Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
                         .cinemaArtworkRunout(allowRunout)) {
                         CinemaHeroArtwork(title, artwork, resolver, heroPresentation.crop,
-                            onBrandingResolved = { separateLogoAllowed = it }) { resolvedArtwork = it }
+                            onBrandingResolved = { separateLogoAllowed = it; if (page == 0) onHeroArtworkReady() }) { resolvedArtwork = it }
                     }
                     if (ambient) heroTrailer?.let {
                         OwnedTrailerHero(it, com.mangoloads.player.ui.player.PreviewOwnerKey(tree, "home", title.key), Modifier.matchParentSize(), allowLiveRunout = allowRunout)

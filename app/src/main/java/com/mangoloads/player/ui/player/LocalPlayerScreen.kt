@@ -1072,6 +1072,7 @@ internal fun LocalPlayerScreen(
     val canBoost by rememberUpdatedState(isPlaying && videoInputEnabled && transportState.capabilities.speed)
     val configuration = LocalConfiguration.current
     val orientation = configuration.orientation
+    var viewportReady by remember(target.uri, orientation, useLiveGlass) { mutableStateOf(false) }
     val seekBackLabel = stringResource(R.string.player_seek_back, seekSteps.backSeconds)
     val seekForwardLabel = stringResource(R.string.player_seek_forward, seekSteps.forwardSeconds)
     val mediaSliderLabel = stringResource(R.string.player_media_slider)
@@ -1129,6 +1130,7 @@ internal fun LocalPlayerScreen(
     val bottomChromeVisible = playerChromeVisible && !locked
     var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
     var captionViewportHeightPx by remember { mutableIntStateOf(0) }
+    var captionViewportWidthPx by remember { mutableIntStateOf(0) }
     var retainingBottomChrome by remember { mutableStateOf(bottomChromeVisible) }
     LaunchedEffect(bottomChromeVisible, reduceMotion) {
         if (!bottomChromeVisible && !reduceMotion) delay(BOTTOM_CHROME_EXIT_MS.toLong())
@@ -1293,6 +1295,8 @@ internal fun LocalPlayerScreen(
                         },
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
+                            viewportReady = surface.width > 0 && surface.height > 0 &&
+                                videoSize.width > 0 && videoSize.height > 0
                             surface.updateVideo(
                                 videoSize, resizeMode,
                                 !appearance.reduceBlur && (playerChromeVisible || locked || showSideReading || openingVisible) && !error,
@@ -1338,6 +1342,16 @@ internal fun LocalPlayerScreen(
                             if (!useLiveGlass) directVideoView = it.videoSurfaceView as? android.view.SurfaceView
                             it.keepScreenOn = isPlaying
                             it.setResizeMode(resizeMode)
+                            if (!useLiveGlass) {
+                                val view = it
+                                view.post {
+                                    val picture = view.findViewById<android.view.View>(Media3R.id.exo_content_frame)
+                                    if (picture != null && videoViewportReady(
+                                            picture.width, picture.height, videoSize.width, videoSize.height,
+                                            videoSize.pixelWidthHeightRatio, resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                                        )) viewportReady = true
+                                }
+                            }
                             it.findViewById<SubtitleView>(Media3R.id.exo_subtitles)?.apply {
                                 // Keep cues visible through menus. The measured menu reserves a
                                 // side lane or a lower inset in this subtitle view.
@@ -1399,7 +1413,8 @@ internal fun LocalPlayerScreen(
                                     setPadding(paddingLeft, paddingTop, rightInset, viewport.bottomInsetPx)
                                 }
                                 if (captionViewportHeightPx > 0) {
-                                    setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, captionTextSize * captionViewportHeightPx)
+                                    setFixedTextSize(TypedValue.COMPLEX_UNIT_PX,
+                                        captionTextSize * minOf(captionViewportHeightPx, captionViewportWidthPx.coerceAtLeast(1)))
                                 } else {
                                     setFractionalTextSize(captionTextSize, true)
                                 }
@@ -1407,11 +1422,11 @@ internal fun LocalPlayerScreen(
                             }
                         },
                         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                            .onSizeChanged { captionViewportHeightPx = it.height },
+                            .onSizeChanged { captionViewportHeightPx = it.height; captionViewportWidthPx = it.width },
                     )
                 }
                 AnimatedVisibility(
-                    visible = keepOpeningArtwork(firstFrame && entryComplete, error, playbackState == Player.STATE_ENDED),
+                    visible = keepOpeningArtwork(firstFrame && viewportReady && entryComplete, error, playbackState == Player.STATE_ENDED),
                     modifier = Modifier.matchParentSize(),
                     enter = androidx.compose.animation.EnterTransition.None,
                     exit = fadeOut(tween(if (reduceMotion) 0 else 180)),

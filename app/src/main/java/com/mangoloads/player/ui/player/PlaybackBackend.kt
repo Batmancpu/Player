@@ -47,7 +47,13 @@ internal interface PlaybackBackend {
 }
 
 /** Shared, session-bound transport; all commands recheck actual capabilities. */
-internal class PlaybackController(private val backend: PlaybackBackend) {
+internal class PlaybackController(
+    private val backend: PlaybackBackend,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+) {
+    private val seekIntent = SeekIntentCoordinator()
+    private val seekTrace = SeekTrace()
+    val lastRelativeTarget: Long? get() = seekIntent.acceptedTarget
     val identity = backend.identity
     private var released = false
 
@@ -70,7 +76,10 @@ internal class PlaybackController(private val backend: PlaybackBackend) {
 
     fun play(): Boolean = execute(PlaybackCommand.Play)
     fun pause(): Boolean = execute(PlaybackCommand.Pause)
-    fun seekTo(positionMs: Long): Boolean = execute(PlaybackCommand.Seek(positionMs))
+    fun seekTo(positionMs: Long): Boolean {
+        seekIntent.clear()
+        return execute(PlaybackCommand.Seek(positionMs))
+    }
     fun setSpeed(speed: Float): Boolean = execute(PlaybackCommand.Speed(speed))
     fun retry(): Boolean = execute(PlaybackCommand.Retry)
 
@@ -86,13 +95,22 @@ internal class PlaybackController(private val backend: PlaybackBackend) {
 
     fun seekRelative(deltaMs: Long): Boolean {
         val current = snapshot() ?: return false
-        val position = current.positionMs.coerceAtLeast(0L)
-        return seekTo(position + deltaMs.coerceIn(-position, Long.MAX_VALUE - position))
+        val now = nowMs()
+        val target = seekIntent.propose(current, deltaMs, now) ?: return false
+        val accepted = execute(PlaybackCommand.Seek(target))
+        seekTrace.record(SeekTraceEntry(now, target, accepted))
+        if (accepted) seekIntent.accepted(target, now)
+        else seekIntent.clear()
+        return accepted
     }
+
+    fun canSeekRelative(deltaMs: Long): Boolean =
+        snapshot()?.let { seekIntent.propose(it, deltaMs, nowMs()) != null } == true
 
     fun release() {
         if (released) return
         released = true
+        seekIntent.clear()
         backend.release()
     }
 }

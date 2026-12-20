@@ -174,8 +174,6 @@ internal fun PlaybackTransportCluster(
 
         Box(Modifier.size(width = spacing * 2 + 72.dp, height = 72.dp), contentAlignment = Alignment.Center) {
             for (direction in listOf(-1, 1)) key(direction) {
-                var sequence by remember(transport, direction) { mutableStateOf(RelativeSeekSequence(direction)) }
-                var lastRepeat by remember(transport, direction) { mutableLongStateOf(0L) }
                 var pulse by remember { mutableIntStateOf(0) }
                 var feedback by remember { mutableLongStateOf(0L) }
                 var lastAccepted by remember { mutableLongStateOf(0L) }
@@ -212,30 +210,20 @@ internal fun PlaybackTransportCluster(
                     if (direction < 0) com.mangoloads.player.R.string.player_skip_back_ten
                     else com.mangoloads.player.R.string.player_skip_forward_ten,
                 )
-                val enabled = fixedSkipTarget(state, direction) != null
+                val enabled = state.capabilities.seek && transport.canSeekRelative(direction * 10_000L)
                 Box(Modifier.offset(x = spacing * direction)) {
                     TransportCell(
                         label = skipLabel, enabled = enabled, reduceMotion = reduceMotion,
                         onActivate = {
-                            val fresh = transport.snapshot()
-                            val target = fresh?.let { fixedSkipTarget(it, direction) }
-                            if (fresh != null && target != null && transport.seekRelative(direction * 10_000L)) {
-                                reportSeek(target - fresh.positionMs, false)
+                            if (transport.seekRelative(direction * 10_000L)) {
+                                reportSeek(direction * 10_000L, false)
                             }
                         },
                         onRepeat = { held ->
-                            val now = android.os.SystemClock.uptimeMillis()
-                            if (now - lastRepeat > 600L) sequence = RelativeSeekSequence(direction)
-                            lastRepeat = now
-                            val fresh = transport.snapshot()
-                            val target = fresh?.let { sequence.next(it, held) }
-                            if (fresh != null && target != null) {
-                                val previous = sequence.positionOr(fresh.positionMs)
-                                if (transport.seekTo(target)) {
-                                    sequence.accepted(target)
-                                    reportSeek(target - previous, true)
-                                    true
-                                } else false
+                            val step = direction * if (held >= 1_500L) 5_000L else 2_000L
+                            if (transport.seekRelative(step)) {
+                                reportSeek(step, true)
+                                true
                             } else false
                         },
                     ) { pressed ->

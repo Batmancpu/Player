@@ -1,3 +1,5 @@
+2026-12-20 · B1 W10–15 checkpoint implemented locally. Verify exact-head CI, Android device and optimized gates, inspect rendered output and verify signed upgrade before closing B1. See glass-experience/STATUS.md.
+
 2026-12-20 · [Glass experience plan](phone-parity/glass-experience/README.md) links the Mango engine plan. Reviewed launch handoff, seek intents, caption geometry, menu clipping and catalogue evidence. Documentation only. No runtime changes or Android validation. After separate GO start W10 by fetching both main heads and running host contracts.
 
 2026-12-19 · Published [brrPlayer v0.1.1580](https://github.com/Batmancpu/Player/releases/tag/v0.1.1580) from 1e1a3a3. [Release CI](https://github.com/Batmancpu/Player/actions/runs/50557627680) verified the public ARM64 APK, permanent certificate and SHA-256. [Upgrade smoke](https://github.com/Batmancpu/Player/actions/runs/50561118284) installed 1422, updated to 1580 in place and launched successfully. Remove the temporary upgrade workflow. Physical GPU, thermal and HDR/Dolby Vision behavior remain unverified. See [Round 5 STATUS](phone-parity/round-5/STATUS.md).

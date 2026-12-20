@@ -75,6 +75,7 @@ internal data class FolderUiState(
 internal data class ResumeCatalogueSnapshot(
     val tree: String? = null,
     val positions: Map<String, PlaybackResumePoint> = emptyMap(),
+    val loaded: Boolean = false,
 )
 internal data class HiddenLibraryState(
     val tree: String? = null,
@@ -274,7 +275,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 if (ticket == resumeLoadGeneration && folder.value.folder?.tree == tree &&
                     session.state.value.tree == tree
                 ) {
-                    mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree, positions)
+                    mutableResumeCatalogue.value = ResumeCatalogueSnapshot(tree, positions, loaded = true)
                 }
             }
         }

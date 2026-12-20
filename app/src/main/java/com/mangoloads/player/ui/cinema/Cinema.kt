@@ -105,6 +105,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -351,7 +352,29 @@ internal fun Cinema(
     var chosenOverrides by remember(editionStore, confirmedMovieEditions) {
         mutableStateOf(emptyMap<WatchPublicIdentity, String>())
     }
+    var heroReady by remember(folder.tree) { mutableStateOf(false) }
+    var catalogueLaidOut by remember(folder.tree) { mutableStateOf(false) }
+    var revealed by remember(folder.tree) { mutableStateOf(false) }
+    val localReady = resume.tree == folder.tree && resume.loaded && manualWatchKeys?.first == folder.tree
+    LaunchedEffect(folder.tree, localReady, catalogueLaidOut, heroReady, snapshot.titles.isEmpty()) {
+        if (!revealed && localReady && catalogueLaidOut) {
+            if (!heroReady && snapshot.titles.isNotEmpty()) delay(700)
+            androidx.compose.runtime.withFrameNanos { }
+            revealed = true
+        }
+    }
+    val launchReduceMotion = com.mangoloads.player.ui.glass.rememberSystemReduceMotion()
+    val launchDiagnostic by produceState(false, folder.tree, revealed) {
+        if (!revealed) {
+            delay(launchDiagnosticDelayMs(model.launchStartedElapsedMs, android.os.SystemClock.elapsedRealtime()))
+            value = true
+        } else value = false
+    }
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.size.width > 0 && it.size.height > 0) catalogueLaidOut = true }
+        .then(if (!revealed) Modifier.clearAndSetSemantics {} else Modifier)) {
     CinemaLibrary(
+        onHeroArtworkReady = { heroReady = true },
         tree = folder.tree,
         movieEditionGroups = confirmedMovieEditions,
         episodeVersionsReady = library.hasCompletedScan && snapshot.enrichmentRevision(library) != null,
@@ -416,6 +439,31 @@ internal fun Cinema(
             }
         },
     )
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = !revealed,
+        enter = androidx.compose.animation.EnterTransition.None,
+        exit = androidx.compose.animation.fadeOut(tween(if (launchReduceMotion) 0 else 180)),
+        modifier = Modifier.fillMaxSize().zIndex(10f),
+    ) {
+        Box(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            .semantics { contentDescription = "Restoring library" }, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                ScanIndicator(null)
+                if (launchDiagnostic) TextButton(onClick = {
+                    val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, launchReduceMotion)
+                    reportScope.launch {
+                        copyDiagnosticReport(context, model.session.scanDiagnostics.report(
+                            BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device,
+                            libraryWork = model.session.workAtCopy(), glassDeadline = latestGlassDeadlineAdjustment,
+                        ))
+                    }
+                }) { Text("Copy diagnostic report") }
+            }
+        }
+    }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
@@ -457,6 +505,7 @@ internal fun CinemaLibrary(
     onPrepareOpening: (suspend (String, DiscoveredLocalMedia) -> Unit)? = null,
     refreshBusy: Boolean = loading,
     artworkRevision: Long = 0,
+    onHeroArtworkReady: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val imdbSnapshot = rememberImdbRatings(tree, titles)
@@ -1047,6 +1096,7 @@ internal fun CinemaLibrary(
                                                     }
                                                 }
                                                 FeaturedPager(tree, results.take(6), resolver, profile,
+                                                    onHeroArtworkReady = onHeroArtworkReady,
                                                     pull = { overscroll?.pullDownPx ?: 0f },
                                                     onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
                                                     resume = featuredResume, onPlay = onPlay, onPlayFromControl = onPlayFromControl, showHeader = false,

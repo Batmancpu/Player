@@ -15,3 +15,10 @@
 After GO start W10. Fetch both main heads, compare with the ledger and verify active jobs before edits. Run python -m unittest discover -s scripts -p 'test_*.py' from Player.
 
 For each W append date, exact SHA and engine pin, observed mode, commands, jobs/attempts, artifact links, observed differences, negative control, fixes, unresolved limits and first next command. Keep implemented, rendered, inspected, verified and released independent. Record version, public download URL, SHA-256, signer and upgrade. Outstanding at planning: exact phone performance, true HDR/DV and device failures, movie portrait failure stage, actual seek trace, rights for branded assets and visual calibration.
+
+## 2026-12-20 · GO, W10–15 implementation checkpoint
+Player baseline 0ba6548976c97372e7acaf31de405548cd09647e; latest public release 1580.
+Mango baseline 55041a6d04ea87430e9b5a9b68a5ffa98a74408d. Initial recent run lists showed no active jobs. Restored the pinned NextLib submodule; the full host suite passed 161 tests after initialization.
+Mango E0 lab is implemented independently. Its exact-head Actions verification and rendered capture are pending. Player has no Mango dependency in B1.
+Local B1 work adds a launch cover over the prepared catalogue, waits for loaded resume and local watch state, and gives optional artwork a bounded 700 ms grace. Relative seeks accumulate accepted intent during a 1.5 s burst; absolute seeks and release clear it. Playback opening waits for picture geometry, and caption sizing uses the short viewport dimension. Added stale-snapshot, bounds, lifecycle and viewport tests and a synthetic decoder burst exercise.
+Android compilation, actual launch/seek frames, negative controls, paired performance, signed publication and upgrade remain pending. Next: run exact-head Android CI, full device and optimized gates. Preserve rollback to baseline and do not publish until all gates pass.

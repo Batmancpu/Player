@@ -276,6 +276,13 @@ class LocalPlaybackAndroidTest {
                 player.pause()
                 player.seekTo(1000)
                 assertEquals(1000L, player.currentPosition)
+                // Exercise the production transport against the local decoder while paused.
+                player.seekTo(0)
+                val transport = PlaybackController(Media3PlaybackBackend(
+                    PlaybackIdentity(1, "synthetic", "Synthetic"), player, {},
+                ))
+                repeat(4) { assertTrue(transport.seekRelative(200)) }
+                assertEquals(800L, player.currentPosition)
             }
 
             val player = checkNotNull(reference.get())
