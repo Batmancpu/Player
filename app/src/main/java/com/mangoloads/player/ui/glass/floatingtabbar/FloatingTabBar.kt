@@ -313,6 +313,7 @@ fun FloatingTabBar(
     contentKey: Any? = null,
     content: FloatingTabBarScope.() -> Unit
 ) {
+    val currentSelectedTabKey = rememberUpdatedState(selectedTabKey)
     val scope = remember(contentKey, inlineSplitLast) {
         FloatingTabBarScopeImpl(inlineSplitLast).apply { content() }
     }
@@ -400,7 +401,7 @@ fun FloatingTabBar(
             if (isInline) {
                 InlineBar(
                     scope = scope,
-                    selectedTabKey = selectedTabKey,
+                    selectedTabKey = currentSelectedTabKey.value,
                     accessory = inlineWithPull,
                     isAccessoryShared = isAccessoryShared,
                     onInlineTabClick = { scrollConnection.expand() },
@@ -415,7 +416,7 @@ fun FloatingTabBar(
             } else {
                 ExpandedBar(
                     scope = scope,
-                    selectedTabKey = selectedTabKey,
+                    selectedTabKey = currentSelectedTabKey.value,
                     accessory = expandedWithPull,
                     isAccessoryShared = isAccessoryShared,
                     colors = colors,

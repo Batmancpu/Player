@@ -74,3 +74,4 @@ B3 accessibility test now recognizes a navigation action that commits before And
 B3 paired instrumentation now samples scroll and reversed dock drag frame durations alongside selection latency.
 B3 exact-head CI found a stale virtual-node refresh and a source-contract assertion tied to the previous helper spelling. Corrected both; all 161 host tests pass locally. Reverify Android and performance.
 B3 Android exposed an accepted accessibility action without a committed selection in the paired test. Corrected Mango tab selection semantics and wait for actual selection with a physical touch fallback. Reverify.
+B3 captured Movies content with Home still marked selected in the legacy dock. Read the latest selected key inside animated dock content to prevent stale accessibility and visual state. Reverify paired and full gates.

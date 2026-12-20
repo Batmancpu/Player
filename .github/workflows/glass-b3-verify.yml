@@ -37,3 +37,4 @@ jobs:
 # Collect paired scroll and reversed-drag frame metrics.
 # Verify fresh accessibility snapshots without refreshing virtual nodes.
 # Recheck committed accessibility selection and touch reactivation.
+# Rebind selected key inside the animated legacy dock content.
