@@ -51,3 +51,4 @@ jobs:
 # Wait for Search result geometry after the IME closes.
 # Allow real IME/dock settlement and activate the accessible result action.
 # Read fresh Compose bounds without refreshing stale virtual nodes.
+# Apply the same virtual-node handling to artwork pull geometry.

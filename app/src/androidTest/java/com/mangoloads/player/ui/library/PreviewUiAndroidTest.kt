@@ -2395,8 +2395,8 @@ class PreviewUiAndroidTest {
             // settle before sending a new gesture. A reverse drag otherwise pays off the
             // remaining overscroll distance before the vertical list can move.
             fun continueWatchingBounds(): Rect? {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
                 val node = find { it.text?.toString() == "Continue Watching" && it.isVisibleToUser } ?: return null
-                if (!node.refresh() || !node.isVisibleToUser) return null
                 return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
             }
             text("Continue Watching")

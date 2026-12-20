@@ -100,3 +100,5 @@ The full B3 run passed three shards and found a transient Search result hit afte
 Full B3 found delayed IME/dock restoration and unreliable result bounds on the emulator. Retain destination assertions with a longer settlement budget and use the accessible result action with physical fallback. Reverify.
 
 A full-device test rejected a visible viewport because Android refused to refresh a virtual node. Read a fresh accessibility tree and wait for the actual viewport before injecting swipes. Reverify.
+
+The same virtual-node refresh issue also affects the Continue Watching geometry helper. Removed its stale refresh and read a fresh tree before measuring. Reverify.
