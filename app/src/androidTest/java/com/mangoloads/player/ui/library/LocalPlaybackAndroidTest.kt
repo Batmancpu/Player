@@ -1763,9 +1763,10 @@ class LocalPlaybackAndroidTest {
             val second = SystemClock.uptimeMillis()
             inject(android.view.MotionEvent.ACTION_DOWN, second, right.exactCenterX(), right.exactCenterY())
             inject(android.view.MotionEvent.ACTION_UP, second, right.exactCenterX(), right.exactCenterY())
-            instrumentation.runOnMainSync {
-                assertTrue("Direct right slider still applies real brightness after cancellation",
-                    activity.window.attributes.screenBrightness in .02f..1f)
+            awaitChange("Direct right slider still applies real brightness after cancellation") {
+                var applied = false
+                instrumentation.runOnMainSync { applied = activity.window.attributes.screenBrightness in .02f..1f }
+                applied
             }
             assertEquals("Landscape brightness leaves the adjusted volume untouched", adjustedVolume, audio.getStreamVolume(stream))
             captureSyntheticScreenshot("side-slider-landscape-brightness")
