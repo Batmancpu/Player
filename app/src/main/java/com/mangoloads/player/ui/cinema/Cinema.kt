@@ -3316,8 +3316,10 @@ internal fun CinemaActionSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { body() }
-                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = actions) }
             }
+            // Keep confirmation and reset actions reachable even when the body
+            // contains a bounded, independently scrolling list.
+            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.End, content = actions)
         }
     }
 }

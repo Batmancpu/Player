@@ -1299,3 +1299,5 @@ Focused transport assertions passed. Preserve frames in shared Download before t
 ### 2026-12-20 · Glass Experience B1
 
 B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-experience/STATUS.md for exact evidence. Continue B2 after Mango E2 verification.
+
+B2 follow-up pins sheet actions outside the scrolling body; see glass-experience/STATUS.md.

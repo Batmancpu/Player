@@ -28,3 +28,5 @@ jobs:
 # Verify prevalidated local poster actions without waiting on image rendering.
 
 # Verify the root-owned profile press layer and menu interaction.
+
+# Verify the pinned action footer after the nested poster-list failure.

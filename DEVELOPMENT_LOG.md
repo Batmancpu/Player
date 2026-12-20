@@ -4370,3 +4370,5 @@ B1 v0.1.1596 passed public signed in-place upgrade. See docs/phone-parity/glass-
 Added pinned Mango source modules and a root-owned menu adapter for profile, title and episode actions. Kept window-local fallback and settings diagnostics. Corrected AGP source registration and fixed clipped text in the paired Mango pin. The focused Android 15 run 50618146963 passed live-source sampling, settings handoff and paired accessibility timing. Optimized 50618142809 passed. Reviewed the rendered frames. The full suite exposed intermittent caption and poster timing failures; the latest source enables already-validated poster choices without waiting for thumbnail decode and retains save-time validation. Host suite passed 161 tests. See glass-experience/STATUS.md for final exact-head gates and delivery.
 
 2026-12-20 · Glass B2 — root-owned profile press rendering and final menu verification.
+
+B2 follow-up: pinned sheet actions after nested poster-list accessibility failure. See glass-experience/STATUS.md.
