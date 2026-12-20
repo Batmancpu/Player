@@ -1,3 +1,5 @@
+2026-12-20 · B1 correction. Updated two source contracts for accumulated seeks and viewport readiness after CI 50605921235 failed. Host 161/161 passed. Android rerun pending.
+
 2026-12-20 · B1: Prepare the catalogue behind launch cover, accumulate relative seek intent and validate video viewport before handoff. Add focused tests. Host baseline passed; Android verification pending. See docs/phone-parity/glass-experience/STATUS.md.
 
 2026-12-20 · [Glass experience plan](docs/phone-parity/glass-experience/README.md) links the Mango engine plan. Reviewed launch handoff, seek intents, caption geometry, menu clipping and catalogue evidence. Documentation only. No runtime changes or Android validation. After separate GO start W10 by fetching both main heads and running host contracts.

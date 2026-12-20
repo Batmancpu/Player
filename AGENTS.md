@@ -164,6 +164,10 @@ If chat context is lost, these repository records are the handoff. Do not invent
 ## Recent agent changes
 
 ### 2026-12-20 · Glass experience B1 checkpoint
+
+CI 50605921235 exposed two stale source assertions. Updated them to the new seek and viewport contracts; all 161 host tests pass. Exact-head Android rerun pending.
+
+### 2026-12-20 · Glass experience B1 implementation
 W10–15 implement local launch handoff, accumulated seek intent and viewport readiness with focused tests. Mango E0 is independent. Host baseline passed 161 tests with NextLib initialized. Android and release verification pending. See docs/phone-parity/glass-experience/STATUS.md for evidence and next action.
 
 2026-12-20 · [Glass experience plan](docs/phone-parity/glass-experience/README.md) links the Mango engine plan. Reviewed launch handoff, seek intents, caption geometry, menu clipping and catalogue evidence. Documentation only. No runtime changes or Android validation. After separate GO start W10 by fetching both main heads and running host contracts.

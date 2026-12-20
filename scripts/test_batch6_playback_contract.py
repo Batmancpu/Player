@@ -8,7 +8,8 @@ class Batch6PlaybackContractTest(unittest.TestCase):
     def test_player_artwork_is_not_timed_out_and_uses_reduced_motion(self):
         player = (ROOT / "ui/player/LocalPlayerScreen.kt").read_text()
         self.assertNotIn("artworkExpired", player)
-        self.assertIn("keepOpeningArtwork(firstFrame && entryComplete", player)
+        self.assertIn("keepOpeningArtwork(firstFrame && viewportReady && entryComplete", player)
+        self.assertIn("videoViewportReady(", player)
         self.assertIn("onRenderedFirstFrame() { firstFrame = true; presentationMetrics.firstFrame() }", player)
 
     def test_back_and_episode_switch_checkpoint_before_disposal(self):
