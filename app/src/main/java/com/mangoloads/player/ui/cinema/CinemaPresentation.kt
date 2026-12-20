@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
@@ -182,7 +183,8 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
     var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val ownsPresentation = controller.activeToken == token
     Box(
-        Modifier.glassJelly().size(52.dp).clickable(enabled = enabled && !ownsPresentation,
+        Modifier.size(52.dp).graphicsLayer { alpha = if (ownsPresentation) 0f else 1f }
+            .then(if (ownsPresentation) Modifier else Modifier.glassJelly()).clickable(enabled = enabled && !ownsPresentation,
             onClickLabel = "Open profile", onClick = {
                 if (anchor.width > 0 && anchor.height > 0) {
                     val request = ProfileMenuRequest(token, anchor, profile, onOpen,
@@ -193,7 +195,7 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
         contentAlignment = Alignment.Center,
     ) {
         ProfileAvatar(profile, Modifier.size(41.dp)
-            .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInRoot() }
+            .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInWindow() }
             .graphicsLayer { alpha = if (ownsPresentation) 0f else 1f })
     }
 }

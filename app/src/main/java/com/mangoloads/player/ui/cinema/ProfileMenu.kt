@@ -28,12 +28,83 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import com.mangoloads.player.ui.glass.*
+import io.github.batmancpu.mangoglass.compose.GlassMenu
 import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import kotlin.math.roundToInt
 
-/** One root-coordinate material whose bounds, not a scaled raster, grow from the avatar. */
+/** Profile actions share the same root-owned Mango shell as title and episode menus. */
 @Composable
 internal fun ProfileMenuHost(
+    request: ProfileMenuRequest, backdrop: Backdrop, glass: Boolean, onClosed: () -> Unit,
+) {
+    val scene = LocalConsumerGlass.current
+    if (scene == null || scene.bounds.width <= 0 || scene.bounds.height <= 0) {
+        LegacyProfileMenuHost(request, backdrop, glass, onClosed)
+        return
+    }
+    val density = LocalDensity.current
+    val window = scene.bounds
+    val source = request.anchor
+    val margin = with(density) { 11.dp.toPx() }
+    val width = with(density) { 258.dp.toPx() }.coerceAtMost((window.width-2*margin).coerceAtLeast(1f))
+    val rows = if (request.copyDiagnostics == null) 3 else 4
+    val height = with(density) { (rows*54+20).dp.toPx() }.coerceAtMost((window.height-2*margin).coerceAtLeast(1f))
+    val left = (source.right-width).coerceIn(window.left+margin, (window.right-margin-width).coerceAtLeast(window.left+margin))
+    val top = source.top.coerceIn(window.top+margin, (window.bottom-margin-height).coerceAtLeast(window.top+margin))
+    val destination = Rect(left, top, left+width, top+height)
+    var expanded by remember(request.token) { mutableStateOf(true) }
+    var editing by remember(request.token) { mutableStateOf(false) }
+    var pending by remember(request.token) { mutableStateOf<(() -> Unit)?>(null) }
+    var editPending by remember(request.token) { mutableStateOf(false) }
+    fun choose(action: (() -> Unit)? = null, edit: Boolean = false) {
+        if (expanded) { pending = action; editPending = edit; expanded = false }
+    }
+    io.github.batmancpu.mangoglass.compose.GlassMenu(
+        scene.engine, scene.source, System.identityHashCode(request.token).toLong(),
+        source.region(), source.region(), destination.region(), with(density) { 24.dp.toPx() },
+        expanded, "Profile menu", onDismiss = { choose() },
+        onReturned = {
+            if (editPending) editing = true
+            else { pending?.invoke(); pending = null; onClosed() }
+        },
+        reducedMotion = scene.reduced,
+        anchorContent = { ProfileAvatar(request.profile, Modifier.fillMaxSize()) },
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable { choose() }
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProfileAvatar(request.profile, Modifier.size(32.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("My library", Modifier.weight(1f), color = Color.White)
+                PlayerGlyphIcon(PlayerGlyph.PROFILE_CHECK, "Current library", size = 18.dp, tint = Color(0xff438a61))
+            }
+            ProfileMenuRow("Edit Profile", { PlayerGlyphIcon(PlayerGlyph.PROFILE_EDIT, null, size = 21.dp) }, true) {
+                choose(edit = true)
+            }
+            HorizontalDivider(Modifier.padding(start = 60.dp, end = 16.dp), color = Color.White.copy(alpha = .12f))
+            ProfileMenuRow("Account Settings", { PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp) }, true) {
+                choose(request.openSettings)
+            }
+            request.copyDiagnostics?.let { action ->
+                ProfileMenuRow("Copy Diagnostic Report", { PlayerGlyphIcon(PlayerGlyph.PROFILE_COPY, null, size = 21.dp) }, true) {
+                    choose(action)
+                }
+            }
+        }
+    }
+    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = onClosed) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF262528)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileSettings(request.profile)
+                TextButton(onClick = onClosed) { Text("Done") }
+            }
+        }
+    }
+}
+
+/** One root-coordinate material whose bounds, not a scaled raster, grow from the avatar. */
+@Composable
+private fun LegacyProfileMenuHost(
     request: ProfileMenuRequest,
     backdrop: Backdrop,
     glass: Boolean,

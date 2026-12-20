@@ -120,6 +120,7 @@ class PreviewUiAndroidTest {
         activity: PreviewTestActivity,
         treeId: String,
         files: List<DiscoveredLocalMedia>,
+        mangoMenus: androidx.compose.runtime.State<Boolean>? = null,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
         enableAutomationViewIds()
@@ -149,10 +150,13 @@ class PreviewUiAndroidTest {
             }
             activity.setContent {
                 PlayerTheme {
-                    com.mangoloads.player.ui.cinema.Cinema(
-                        activityScopedModel,
-                        onSelectMediaToPlay = onPlay,
-                    )
+                    CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides
+                        (mangoMenus?.value ?: true)) {
+                        com.mangoloads.player.ui.cinema.Cinema(
+                            activityScopedModel,
+                            onSelectMediaToPlay = onPlay,
+                        )
+                    }
                 }
             }
         }
@@ -4138,6 +4142,46 @@ class PreviewUiAndroidTest {
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
+    }
+
+    @Test(timeout = 180_000)
+    fun glassB2ProfileMenuPairedAndRendered() {
+        val activity = launch()
+        val mango = mutableStateOf(false)
+        try {
+            setProductionCinema(activity, "glass-b2", listOf(
+                DiscoveredLocalMedia("owned-glass", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
+            ), mangoMenus = mango)
+            val samples = mutableListOf<Pair<Boolean, Long>>()
+            // Alternate the same production window and source. Time includes accessibility polling.
+            for (enabled in listOf(false, true, true, false, false, true)) {
+                instrumentation.runOnMainSync { mango.value = enabled }
+                SystemClock.sleep(250)
+                val trigger = awaitNode { it.contentDescription?.toString() == "Open profile" }
+                val started = SystemClock.uptimeMillis()
+                click(trigger)
+                val ready = awaitNode { it.text?.toString() == "Account Settings" }
+                samples += enabled to (SystemClock.uptimeMillis() - started)
+                assertTrue("Settings action is visible", ready.isVisibleToUser)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                awaitNode { it.contentDescription?.toString() == "Open profile" }
+            }
+            android.util.Log.i("GlassB2Perf", "accessibility_ready_ms=" + samples.joinToString { "${it.first}:${it.second}" })
+            instrumentation.runOnMainSync { mango.value = true }
+            SystemClock.sleep(250)
+            capturePosterTransition("glass-b2-open") {
+                click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            }
+            awaitNode { it.text?.toString() == "Account Settings" }
+            capturePosterTransition("glass-b2-close") {
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            }
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            click(text("Account Settings"))
+            text("Appearance")
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            text("Home")
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
     @Test(timeout = 90_000) fun phoneParityNavigationCapturesRenderedFrames() {

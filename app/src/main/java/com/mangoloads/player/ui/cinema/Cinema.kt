@@ -814,7 +814,10 @@ internal fun CinemaLibrary(
     }
 
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
+    val consumerGlass = rememberConsumerGlass(capture, reduceMotion)
+    val mangoMenus = LocalMangoMenusEnabled.current
     CompositionLocalProvider(
+        LocalConsumerGlass provides (if (mangoMenus) consumerGlass else null),
         LocalImdbSnapshot provides imdbSnapshot,
         LocalProfileDiagnostics provides diagnosticAction,
         LocalProfileMenu provides ProfileMenuController(profileMenu?.token) { request ->
@@ -834,6 +837,8 @@ internal fun CinemaLibrary(
         LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
     ) {
         Box(Modifier.fillMaxSize().background(pageInk).semantics { paneTitle = "Library" }) {
+            Box(Modifier.fillMaxSize().then(if (mangoMenus) Modifier.consumerBase(consumerGlass) else Modifier).background(pageInk)
+                .then(if (profileMenu != null || consumerGlass.menu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             SharedTransitionLayout(Modifier.fillMaxSize().then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 AnimatedContent(route, transitionSpec = {
                     val link = activePosterLink
@@ -1159,7 +1164,7 @@ internal fun CinemaLibrary(
                                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                                     Text(entry.title.title, Modifier.weight(1f).padding(top = 7.dp),
                                                                         style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                                    if (remove != null) AnchoredLiquidMenu(
+                                                                    if (remove != null) ConsumerAnchoredMenu(
                                                                         expanded = continueMenu, onDismissRequest = { continueMenu = false },
                                                                         anchor = { IconButton(onClick = { continueMenu = true }) {
                                                                             PlayerGlyphIcon(PlayerGlyph.MORE, stringResource(R.string.player_continue_watching_options))
@@ -1219,7 +1224,7 @@ internal fun CinemaLibrary(
                                                         }
                                                     }
                                                     var menu by remember(entry.key) { mutableStateOf(false) }
-                                                    AnchoredLiquidMenu(expanded = menu, onDismissRequest = { menu = false },
+                                                    ConsumerAnchoredMenu(expanded = menu, onDismissRequest = { menu = false },
                                                         anchor = { IconButton(onClick = { menu = true }, enabled = searchReady) {
                                                             PlayerGlyphIcon(PlayerGlyph.MORE, "Title actions")
                                                         } },
@@ -1362,6 +1367,8 @@ internal fun CinemaLibrary(
                         .then(if (profileMenu != null) Modifier.clearAndSetSemantics {} else Modifier),
                 )
             }
+            }
+            if (mangoMenus) ConsumerMenuLayer(consumerGlass)
             profileMenu?.let { request ->
                 key(request.token) {
                     ProfileMenuHost(request, backdrop, capture, onClosed = { profileMenu = null })
@@ -2472,7 +2479,7 @@ private fun TitlePage(
         Text(title.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         Box {
-            AnchoredLiquidMenu(expanded = detailMenu, source = backdrop, onDismissRequest = { detailMenu = false },
+            ConsumerAnchoredMenu(expanded = detailMenu, onDismissRequest = { detailMenu = false },
                 anchor = {
                     IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                         .semantics { contentDescription = "More" }) {
@@ -3006,7 +3013,7 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
     var expanded by remember { mutableStateOf(false) }
     val label: (Int) -> String = { if (it == 0) "Specials" else "Season $it" }
     Box {
-        AnchoredLiquidMenu(
+        ConsumerAnchoredMenu(
             expanded = expanded,
             menuWidth = 208.dp,
             anchor = {
@@ -3250,7 +3257,7 @@ private fun LibraryPlaybackSettings() {
 private fun <T> LibraryChoice(label: String, current: String, options: List<T>, enabled: Boolean, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        AnchoredLiquidMenu(expanded = expanded, onDismissRequest = { expanded = false },
+        ConsumerAnchoredMenu(expanded = expanded, onDismissRequest = { expanded = false },
             anchor = { CinemaSettingsAction("$label · $current") { if (enabled) expanded = true } },
         ) {
             options.forEach { option ->

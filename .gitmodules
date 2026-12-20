@@ -1,3 +1,6 @@
 [submodule "vendor/nextlib"]
 	path = vendor/nextlib
 	url = https://github.com/anilbeesetti/nextlib.git
+[submodule "vendor/mango-glass"]
+	path = vendor/mango-glass
+	url = https://github.com/Batmancpu/expmango.git

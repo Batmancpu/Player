@@ -949,11 +949,11 @@ jobs:
           if [[ -n "$(find "$RUNNER_TEMP/player-screens" -name compound-dock-split-crossing.png -print -quit 2>/dev/null)" ]]; then
             python3 "$GITHUB_WORKSPACE/scripts/emit_round3_review.py" "$RUNNER_TEMP/player-screens" compound-dock-split-rest.png compound-dock-split-crossing.png compound-dock-split-raw.png || true
           fi
-          timeout 15 adb logcat -d -s GlassSeekBench:I '*:S' > "$RUNNER_TEMP/player-glass-seek-bench.log" || true
+          timeout 15 adb logcat -d -s GlassSeekBench:I GlassB2Perf:I '*:S' > "$RUNNER_TEMP/player-glass-seek-bench.log" || true
           # UTP may clear logcat between tests. Preserve the per-test captured records too.
           if [[ -d app/build/outputs/androidTest-results/connected ]]; then
             find app/build/outputs/androidTest-results/connected -name 'logcat-*GlassSeekPerformanceAndroidTest*.txt' \
-              -exec grep 'GlassSeekBench:' {} + >> "$RUNNER_TEMP/player-glass-seek-bench.log" || true
+              -exec grep -E 'GlassSeekBench:|GlassB2Perf:' {} + >> "$RUNNER_TEMP/player-glass-seek-bench.log" || true
           fi
           timeout 10 adb devices -l > "$RUNNER_TEMP/player-adb-devices.txt" || true
           timeout 15 adb logcat -b crash -d > "$RUNNER_TEMP/player-crash.log" || true

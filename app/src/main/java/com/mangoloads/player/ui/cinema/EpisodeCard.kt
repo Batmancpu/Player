@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.mangoloads.player.ui.glass.AnchoredLiquidMenu
+import com.mangoloads.player.ui.glass.ConsumerAnchoredMenu
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.EpisodeListing
@@ -63,7 +63,7 @@ internal fun EpisodeCard(
                     Text("Episode $number", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 Box {
-                    AnchoredLiquidMenu(expanded = menu, onDismissRequest = { menu = false },
+                    ConsumerAnchoredMenu(expanded = menu, onDismissRequest = { menu = false },
                         anchor = { IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                             PlayerGlyphIcon(PlayerGlyph.MORE, "Episode actions")
                         } }) {

@@ -21,6 +21,10 @@ dependencyResolutionManagement {
 rootProject.name = "brrPlayer"
 include(":app")
 include(":macrobenchmark")
+include(":mango-glass", ":mango-glass-compose")
+check(file("vendor/mango-glass/glass/src/main/java").isDirectory) {
+    "Initialize the pinned Mango Glass submodule with git submodule update --init --recursive"
+}
 
 // Build the pinned NextLib source with the app's local-only FFmpeg policy.
 // Keep the upstream submodule untouched: a generated, content-addressed copy
