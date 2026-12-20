@@ -39,3 +39,4 @@ jobs:
 # Recheck committed accessibility selection and touch reactivation.
 # Rebind selected key inside the animated legacy dock content.
 # Clear the accessibility cache before observing virtual dock nodes.
+# Dispatch exact-head gates without waiting for obsolete device heads.

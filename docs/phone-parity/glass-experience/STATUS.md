@@ -76,3 +76,5 @@ B3 exact-head CI found a stale virtual-node refresh and a source-contract assert
 B3 Android exposed an accepted accessibility action without a committed selection in the paired test. Corrected Mango tab selection semantics and wait for actual selection with a physical touch fallback. Reverify.
 B3 captured Movies content with Home still marked selected in the legacy dock. Read the latest selected key inside animated dock content to prevent stale accessibility and visual state. Reverify paired and full gates.
 The route committed Movies while UIAutomation continued returning the previous virtual dock selection. Clear the accessibility cache before reading the virtual nodes; retain the committed-selection assertion.
+
+B3 [focused 50640238561](https://github.com/Batmancpu/Player/actions/runs/50640238561) and [ordinary 50640234380](https://github.com/Batmancpu/Player/actions/runs/50640234380) passed at e1f76d6. Full device run is queued behind obsolete heads. Isolate full-device concurrency by commit SHA, preserving release serialization and all tests. Reverify the new exact head.
