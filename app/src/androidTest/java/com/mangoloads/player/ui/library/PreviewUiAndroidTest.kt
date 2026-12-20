@@ -4306,7 +4306,8 @@ class PreviewUiAndroidTest {
             if (android.os.Build.VERSION.SDK_INT >= 33) assertTrue("Live rail",awaitCondition(5_000) {
                 scene.get()?.engine?.lastRenderLive == true
             })
-            capturePosterTransition("glass-b3-search-open") { clickDockTab(3) }
+            val searchTarget = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(3) }.getBoundsInScreen(it) }
+            capturePosterTransition("glass-b3-search-open") { tapPosterForCapture(searchTarget) }
             val input=awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused }
             for (prefix in listOf("A","Au","Aur","unmatched","")) {
                 assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {

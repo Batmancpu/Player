@@ -84,3 +84,5 @@ B3 full verification found Search hides the dock after opening its editor. The n
 B3 focused interaction passed, but review emission searched the UTP results directory instead of its additional-output directory. Corrected the path; the emitted frame review remains required.
 
 Focused B3 interaction and measurements passed at 2d43258. Review emission failed because ImageMagick is absent on the runner. Use JDK ImageIO for the contact sheet and reverify.
+
+Rendered B3 review now emits successfully. The captured sequence starts after the navigation helper settles, so capture from the actual touch to include the Search transition. Reverify the exact head.
