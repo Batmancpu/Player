@@ -127,7 +127,9 @@ class ProductionCinemaContractTest(unittest.TestCase):
         state_lookup = ANDROID_TEST.split("private fun visibleDockTabs()", 1)[1].split("private fun hasCommittedDockSelection", 1)[0]
         self.assertNotIn("isClickable", state_lookup, "Selected Role.Tab nodes need not expose ACTION_CLICK")
         action_lookup = ANDROID_TEST.split("private fun clickDockTab(", 1)[1].split("private fun dismissKeyboard", 1)[0]
-        self.assertIn("node.isClickable", action_lookup)
+        self.assertIn("action.isClickable", action_lookup)
+        self.assertIn("Rect.intersects(it, screen)", action_lookup)
+        self.assertIn("Dock target $index has rendered bounds", action_lookup)
         self.assertIn("hasCommittedDockSelection(index)", action_lookup)
         self.assertIn("tapPosterForCapture", action_lookup)
 
