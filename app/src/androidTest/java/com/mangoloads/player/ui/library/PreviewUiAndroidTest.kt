@@ -1468,6 +1468,7 @@ class PreviewUiAndroidTest {
     }
 
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (predicate(node)) return node
             for (i in 0 until node.childCount) {
@@ -1480,6 +1481,7 @@ class PreviewUiAndroidTest {
     }
 
     private fun findAll(predicate: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> {
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo) {
             if (predicate(node)) matches += node
@@ -2473,7 +2475,7 @@ class PreviewUiAndroidTest {
             click(text("Account Settings"))
             click(text("Appearance"))
             fun glassSwitch() = awaitNode { it.isCheckable && (it.contentDescription?.toString() == "Liquid Glass" || it.text?.toString() == "Liquid Glass" ||
-                (0 until it.childCount).any { i -> it.getChild(i)?.text?.toString() == "Liquid Glass" }) }
+                (0 until it.childCount).any { i -> it.getChild(i)?.let { child -> child.text?.toString() == "Liquid Glass" || child.contentDescription?.toString() == "Liquid Glass" } == true }) }
             val initiallyChecked = glassSwitch().isChecked
             click(glassSwitch())
             assertTrue(awaitCondition(5_000) { glassSwitch().isChecked != initiallyChecked })

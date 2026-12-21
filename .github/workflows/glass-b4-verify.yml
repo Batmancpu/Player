@@ -68,3 +68,5 @@ jobs:
 # Verify accessible switches and Search IME dismissal [verify-glass-b4]
 
 # Observe asynchronous brightness application on the main thread [verify-glass-b4]
+
+# Verify compact engine controls and fresh accessibility nodes [verify-glass-b4]
