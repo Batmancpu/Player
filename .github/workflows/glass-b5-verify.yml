@@ -48,10 +48,12 @@ jobs:
           find /tmp/poster-evidence -name '*poster-failed*' -print
           mapfile -t frames < <(find /tmp/poster-evidence -name 'e03-local-poster-failed.png')
           test "${#frames[@]}" -ge 1
-          java scripts/EmitGlassReview.java /tmp/poster-failure.jpg "${frames[@]}"
+          java scripts/EmitGlassReview.java /tmp/poster-failure.jpg "${frames[0]}" "${frames[0]}"
           python3 - <<'PYTHON'
           import base64
           data = base64.b64encode(open('/tmp/poster-failure.jpg', 'rb').read()).decode()
           for i in range(0, len(data), 1500):
               print('POSTER_FAILURE_REVIEW ' + data[i:i+1500])
           PYTHON
+
+# Render the single synthetic failure image [inspect-poster-evidence]
