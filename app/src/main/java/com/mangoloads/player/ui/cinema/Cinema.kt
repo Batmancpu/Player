@@ -943,7 +943,8 @@ internal fun CinemaLibrary(
                                     settings = false
                                     showFiles = true
                                 }, { settings = false }, hiddenLoading, hiddenFailed, onRetryHidden, onCopyDiagnostics, tree,
-                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true })
+                                    tree.takeIf { manageGeneratedCache }, onReplay = { replayOpen = true },
+                                    embeddedSection = glassSettingsSection, onEmbeddedSection = { glassSettingsSection = it }, legacyHeader = true )
                                 displayedRoute.title != null -> {
                                     // If a title disappears during exit, leave that scene empty
                                     // rather than mounting the incoming browse provider a second time.
@@ -3178,6 +3179,7 @@ private fun LibrarySettings(
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     embeddedSection: String? = null,
+    legacyHeader: Boolean = false,
     onEmbeddedSection: (String) -> Unit = {},
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
@@ -3191,9 +3193,9 @@ private fun LibrarySettings(
     // Keep the root position when returning, and start each legacy page at its heading.
     val rootList = rememberLazyListState()
     val pageList = rememberLazyListState()
-    val visibleList = if (embeddedSection != null) listState else if (section == "root") rootList else pageList
+    val visibleList = if (embeddedSection != null && !legacyHeader) listState else if (section == "root") rootList else pageList
     LaunchedEffect(section, embeddedSection) {
-        if (embeddedSection == null && section != "root") pageList.scrollToItem(0)
+        if ((embeddedSection == null || legacyHeader) && section != "root") pageList.scrollToItem(0)
     }
     LazyColumn(
         Modifier.fillMaxSize().then(listModifier).navigationBarsPadding(),
@@ -3240,7 +3242,7 @@ private fun LibrarySettings(
                     CinemaSettingsAction("About & Updates") { setSection("About & Updates") }
                 }
             }
-        } else if (embeddedSection == null) item {
+        } else if (embeddedSection == null || legacyHeader) item {
             TextButton(onClick = { setSection("root") }) { Text("‹ Settings") }
             Text(section, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }

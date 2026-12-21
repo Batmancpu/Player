@@ -87,12 +87,16 @@ class PreviewUiAndroidTest {
             uiPreferencesSnapshot = it
         }
         snapshot.clearForTest()
+        kotlinx.coroutines.runBlocking { com.mangoloads.player.data.backup.PortableBackupRuntime.refreshConfirmedGlass(context) }
         return preferences
     }
 
     @After
     fun restoreUiPreferences() {
-        uiPreferencesSnapshot?.restore()
+        uiPreferencesSnapshot?.let {
+            it.restore()
+            kotlinx.coroutines.runBlocking { com.mangoloads.player.data.backup.PortableBackupRuntime.refreshConfirmedGlass(context) }
+        }
         uiPreferencesSnapshot = null
         originalAutomationFlags?.let { flags ->
             val info = automation.serviceInfo
