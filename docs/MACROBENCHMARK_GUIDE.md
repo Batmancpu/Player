@@ -42,3 +42,15 @@ The first run requires a saved library in the `.benchmark` app because these tes
 ## 2026-12-10 — Production Cinema selector correction (Batch 4)
 
 The current benchmark now targets `cinema-catalogue-HOME`, `Open settings`, `Title details`, `Back to library`, current `Liquid Glass on/off` labels, and featured Play or Resume, rather than the legacy labels described above. It scrolls the real Home list toward its leading boundary before opening the profile and verifies preference changes/restoration. Keep a sufficiently populated local library (including visible Home shelves). CI compilation is necessary but does not establish a valid physical run. Record exact frame-time/overrun percentiles and device conditions as above; no Reno10 results have yet been obtained. More route-specific performance scenarios remain Batch 4 work.
+
+## Player quality journeys
+
+Build the benchmark app and test APK with `bash scripts/ci_gradle.sh -PplayerNativeAbis=arm64-v8a,x86_64 :app:assembleBenchmark :macrobenchmark:assemble`. Use a dedicated test device or the separate benchmark installation. The runner verifies APK identities and refuses to install the production package.
+
+Run `python3 scripts/run_player_quality.py --serial SERIAL --seed-only` to stage verified synthetic media in Download/PlayerQualityFixtures. Open the separate benchmark app, select that folder through the system picker and wait for its scan. The runner never clears app data or selects a storage grant. If the directory already exists with different contents, it refuses to overwrite it.
+
+Run `python3 scripts/run_player_quality.py --serial SERIAL --mode smoke --app-apk APP_APK --test-apk TEST_APK`. Supply `--aapt` if the Android build tools are not on PATH. Smoke executes one real Home, Details, Play and Back journey. Full runs 100 journeys followed by the existing timed macrobenchmarks. Soak runs the journey for at least 30 minutes followed by three idle minutes. Failed runs save a screenshot under `--output`. Newly staged files are removed only after their hashes are verified. Seed-only files remain for the saved folder grant.
+
+Collect AndroidX benchmark JSON and Perfetto traces from the device after a full run. Use the paired protocol in docs/player-quality/04-VERIFY.md for baseline comparisons. These lifecycle journeys do not measure first rendered frames or certify physical-device performance. Keep real device results local unless explicitly sharing them.
+
+The timed scenarios use two compilation warm-ups and ten measured iterations. Run three paired rounds in alternating baseline and candidate order under the same conditions. Summarize AndroidX JSON with `python3 scripts/summarize_player_benchmarks.py --baseline B1 B2 B3 --candidate C1 C2 C3 --baseline-sha SHA --candidate-sha SHA --fixture-sha HASH --environment oppo-cph2531 --output summary.json`. The script rejects incomplete scenario metrics, labels short tails exploratory and exits nonzero for investigation or incomplete results. Emulator summaries cannot pass a physical performance gate. Correct-frame seek latency, PSS and thermal conditions still require separate evidence.

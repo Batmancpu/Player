@@ -38,15 +38,17 @@ class RatingsIndexStoreAndroidTest {
             repeat(100) { reopened.read(setOf("tt0123456")) }
             assertEquals(102, events.count { it.stage == RatingsProbeStage.INDEX_QUERY })
             assertEquals(0, events.count { it.stage == RatingsProbeStage.GZIP_PARSE })
+            repeat(100) { assertTrue(reopened.read(setOf("tt9999999"))!!.second.isEmpty()) }
             val conflict = fixture(root, "conflict.gz", "tt0123456\t8.4\t123\ntt0123456\t8.5\t123\n")
             try {
                 reopened.install(conflict)
                 fail("Conflicting duplicates must fail")
             } catch (_: IOException) { }
             assertEquals(initial, reopened.read(ids + setOf("tt0123456", "tt7654321")))
-            val replacement = fixture(root, "replacement.gz", "tt0123456\t9.1\t5\n")
+            val replacement = fixture(root, "replacement.gz", "tt0123456\t9.1\t5\ntt9999999\t9.3\t7\n")
             reopened.install(replacement)
             assertEquals(ImdbRating(91, 5), reopened.read(setOf("tt0123456"))?.second?.get("tt0123456"))
+            assertEquals(ImdbRating(93, 7), reopened.read(setOf("tt9999999"))?.second?.get("tt9999999"))
             reopened.clear()
             val afterClear = RatingsIndexStore(root)
             assertNull(afterClear.recover())

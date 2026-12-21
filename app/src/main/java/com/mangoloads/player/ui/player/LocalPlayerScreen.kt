@@ -672,6 +672,9 @@ internal fun LocalPlayerScreen(
         player, lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED), forcePaused,
     ))
     DisposableEffect(player, lifecycle) {
+        val firstFrameTrace = com.mangoloads.player.diagnostics.QualityTraceSpan(
+            com.mangoloads.player.diagnostics.QualityTracePoint.FIRST_FRAME,
+        )
         fun watchPlaying(value: Boolean) = archiveSignal(WatchRendererSignal.Playing(
             watchRenderer, value && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
         ))
@@ -694,8 +697,13 @@ internal fun LocalPlayerScreen(
             }
         }
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrame = true; presentationMetrics.firstFrame() }
+            override fun onRenderedFirstFrame() {
+                firstFrameTrace.end()
+                firstFrame = true
+                presentationMetrics.firstFrame()
+            }
             override fun onPlayerError(failure: PlaybackException) {
+                firstFrameTrace.end()
                 releaseBoost()
                 generatedAttach?.let { prior ->
                     generatedAttach = null
@@ -847,6 +855,7 @@ internal fun LocalPlayerScreen(
             sampleWatch()
         }
         onDispose {
+            firstFrameTrace.end()
             archiveSignal(WatchRendererSignal.Detached(watchRenderer))
             if (!leavingPlayer) saveCurrentCheckpoint(savedPlayIntent)
             lifecycle.removeObserver(observer)

@@ -1,0 +1,134 @@
+{
+  "environment": "host-reference-only",
+  "fixture": {
+    "seed": 20261221,
+    "size": "large",
+    "titles": 10000,
+    "scoreRows": 2000000,
+    "files": {
+      "logo.png": "b2e1b4cb52d237c755f232c716f0b53e31c56cc3bf793dd7033580dce383905f",
+      "poster.png": "8b7c65c64a753b30b77182aff323e08c98a4e420f8b2c060d8346adacf6d34fd",
+      "ratings.tsv.gz": "fe5b34b11a90566f374f094cf3d8583a31f69b02d9ff43516cdb29d169b79c6b",
+      "titles.json": "ccb91f9482f8b0e02c18cfdd0cf497a5d5ce94702570d30ccbc1121fbfd0f28d"
+    }
+  },
+  "samplesPerCondition": 30,
+  "selectedIds": 24,
+  "pairedRounds": [
+    {
+      "order": [
+        "gzip-scan",
+        "indexed-query"
+      ],
+      "baselineMedianNs": 3139092880.5,
+      "baselineP95Ns": 5707581153,
+      "candidateMedianNs": 2250915.0,
+      "candidateP95Ns": 5887139,
+      "medianSpeedup": 1394.585259994269
+    },
+    {
+      "order": [
+        "indexed-query",
+        "gzip-scan"
+      ],
+      "baselineMedianNs": 3788000934.5,
+      "baselineP95Ns": 16717367498,
+      "candidateMedianNs": 1275076.0,
+      "candidateP95Ns": 2620033,
+      "medianSpeedup": 2970.8040418767196
+    },
+    {
+      "order": [
+        "gzip-scan",
+        "indexed-query"
+      ],
+      "baselineMedianNs": 4010945819.5,
+      "baselineP95Ns": 10060837813,
+      "candidateMedianNs": 1226529.0,
+      "candidateP95Ns": 3816714,
+      "medianSpeedup": 3270.1597919820892
+    }
+  ],
+  "medianSpeedup": 2423.676328781567,
+  "p95Speedup": 1868.517250824059,
+  "baselineGzipScan": {
+    "medianNs": 3397421013.5,
+    "p95Ns": 10662712377,
+    "p99Ns": 16717367498,
+    "worstNs": 16717367498,
+    "rawNs": [
+      2998528201,
+      1669527925,
+      2261403601,
+      3279657560,
+      4040183501,
+      5707581153,
+      2878364400,
+      3291878729,
+      2167176628,
+      3725894435,
+      3170336768,
+      8730638194,
+      3184294230,
+      2301296502,
+      2126248865,
+      1819529949,
+      4562067408,
+      16717367498,
+      10662712377,
+      4391707639,
+      6163617473,
+      10060837813,
+      4401817435,
+      3271810830,
+      4469078083,
+      4782325266,
+      3502963298,
+      3620074204,
+      2908245003,
+      2584710577
+    ]
+  },
+  "indexedQuery": {
+    "medianNs": 1401763.5,
+    "p95Ns": 5706510,
+    "p99Ns": 5887139,
+    "worstNs": 5887139,
+    "rawNs": [
+      938159,
+      615684,
+      3018861,
+      2624531,
+      1877299,
+      5887139,
+      1353889,
+      5706510,
+      1749611,
+      3369428,
+      2620033,
+      1449638,
+      1594560,
+      1955797,
+      1262177,
+      1099502,
+      1162480,
+      1249643,
+      1026234,
+      1287975,
+      3816714,
+      1520610,
+      1789063,
+      774702,
+      1631688,
+      1219476,
+      1233582,
+      848290,
+      659576,
+      568987
+    ]
+  },
+  "indexBuildNs": 13125687874,
+  "indexBytes": 50589696,
+  "processPeakRssKiB": 22736,
+  "outcome": "host reference only; not Android or OPPO performance evidence"
+}

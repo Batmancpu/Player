@@ -51,3 +51,11 @@ internal fun editionTrackSummary(facts: LocalTrackFacts): List<String> = buildLi
     labels(facts.subtitles).takeIf(String::isNotEmpty)?.let { add("Subtitles: $it") }
     if (facts.complete && facts.subtitles.isEmpty()) add("No local subtitles detected")
 }
+
+/** Automatic matches may not replace a known release with a different year's work. */
+internal fun catalogueYearCompatible(localYear: Int?, released: String?, ownerConfirmed: Boolean): Boolean {
+    if (ownerConfirmed || localYear == null) return true
+    val remoteYear = released?.trim()?.takeIf { it.length >= 4 }?.take(4)?.toIntOrNull()
+        ?.takeIf { it in 1888..2100 } ?: return true
+    return localYear == remoteYear
+}

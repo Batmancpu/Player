@@ -2,6 +2,7 @@ package com.mangoloads.player.benchmark
 
 import android.content.Intent
 import android.os.SystemClock
+import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.MemoryUsageMetric
@@ -36,6 +37,7 @@ class LibraryMacrobenchmark {
     fun coldStartFromSavedLibrary() {
         benchmarkRule.measureRepeated(
             packageName = TARGET_PACKAGE,
+            compilationMode = CompilationMode.Partial(warmupIterations = 2),
             metrics = listOf(StartupTimingMetric()),
             iterations = STARTUP_ITERATIONS,
             startupMode = StartupMode.COLD,
@@ -55,6 +57,7 @@ class LibraryMacrobenchmark {
     fun warmStartFromSavedLibrary() {
         benchmarkRule.measureRepeated(
             packageName = TARGET_PACKAGE,
+            compilationMode = CompilationMode.Partial(warmupIterations = 2),
             metrics = listOf(StartupTimingMetric()),
             iterations = STARTUP_ITERATIONS,
             startupMode = StartupMode.WARM,
@@ -92,6 +95,7 @@ class LibraryMacrobenchmark {
         try {
             benchmarkRule.measureRepeated(
                 packageName = TARGET_PACKAGE,
+                compilationMode = CompilationMode.Partial(warmupIterations = 2),
                 metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
                 iterations = SCROLL_ITERATIONS,
                 startupMode = StartupMode.WARM,
@@ -125,6 +129,7 @@ class LibraryMacrobenchmark {
         try {
             benchmarkRule.measureRepeated(
                 packageName = TARGET_PACKAGE,
+                compilationMode = CompilationMode.Partial(warmupIterations = 2),
                 metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
                 iterations = PLAYER_ITERATIONS,
                 startupMode = StartupMode.WARM,
@@ -165,6 +170,7 @@ class LibraryMacrobenchmark {
         try {
             benchmarkRule.measureRepeated(
                 packageName = TARGET_PACKAGE,
+                compilationMode = CompilationMode.Partial(warmupIterations = 2),
                 metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(mode = MemoryUsageMetric.Mode.Max)),
                 iterations = TRANSITION_ITERATIONS,
                 startupMode = StartupMode.WARM,
@@ -328,10 +334,10 @@ class LibraryMacrobenchmark {
         const val SCROLL_START_FRACTION = 0.80f
         const val SCROLL_END_FRACTION = 0.34f
         const val SCROLL_PAIRS = 4
-        const val SCROLL_ITERATIONS = 5
+        const val SCROLL_ITERATIONS = 10
         const val STARTUP_ITERATIONS = 10
-        const val PLAYER_ITERATIONS = 5
-        const val TRANSITION_ITERATIONS = 5
+        const val PLAYER_ITERATIONS = 10
+        const val TRANSITION_ITERATIONS = 10
         const val SHEET_TRANSITION_SETTLE_MS = 500L
         const val SEEK_DRAGS = 2
         const val SEEK_STEPS = 24

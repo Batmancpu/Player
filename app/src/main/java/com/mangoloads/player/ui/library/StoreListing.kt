@@ -571,6 +571,12 @@ internal suspend fun saveListing(
     val archiveSeries = title.isSeries && (!automatic || freshAutomaticMatch || refreshExisting) && videos != null && videos.length() in 1..5_000
     val providerYear = details.optString("released").ifBlank { details.optString("year") }
         .take(4).toIntOrNull()?.takeIf { it in 1888..2100 }
+    val ownerConfirmed = !automatic || (replacingCached?.let {
+        runCatching { JSONObject(it).optBoolean("manual") }.getOrDefault(false)
+    } == true)
+    if (!catalogueYearCompatible(title.year, providerYear?.toString(), ownerConfirmed)) {
+        throw org.json.JSONException("Catalogue response conflicts with the local release year")
+    }
     val episodes = org.json.JSONArray()
     if (title.isSeries && videos != null) {
         // Count display slots before picking art. A malformed but display-equivalent row

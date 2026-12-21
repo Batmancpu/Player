@@ -1,5 +1,8 @@
 package com.mangoloads.player.ui.player
 
+import com.mangoloads.player.diagnostics.QualityTracePoint
+import com.mangoloads.player.diagnostics.qualityTrace
+
 /** Identity is in-memory only. Never publish local media identifiers. */
 internal data class PlaybackIdentity(val sessionId: Long, val mediaKey: String, val displayTitle: String)
 
@@ -103,7 +106,7 @@ internal class PlaybackController(
         val current = snapshot() ?: return false
         val now = nowMs()
         val target = seekIntent.propose(current, deltaMs, now) ?: return false
-        val accepted = execute(PlaybackCommand.Seek(target))
+        val accepted = qualityTrace(QualityTracePoint.SEEK_ACCEPT) { execute(PlaybackCommand.Seek(target)) }
         seekTrace.record(SeekTraceEntry(now, target, accepted))
         if (accepted) seekIntent.accepted(target, now)
         else seekIntent.clear()

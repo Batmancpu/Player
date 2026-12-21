@@ -2,6 +2,8 @@ package com.mangoloads.player.ui.library
 
 import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
+import com.mangoloads.player.diagnostics.QualityTracePoint
+import com.mangoloads.player.diagnostics.qualityTrace
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -15,7 +17,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
-internal enum class RatingsProbeStage { GZIP_PARSE, INDEX_QUERY, INDEX_PUBLISH }
+internal enum class RatingsProbeStage { GZIP_PARSE, INDEX_QUERY, INDEX_SQL, INDEX_PUBLISH }
 internal data class RatingsProbeEvent(val stage: RatingsProbeStage, val count: Long, val elapsedNanos: Long)
 
 /** Private, disposable index. The active manifest is the sole publication point. */
@@ -181,7 +183,7 @@ internal class RatingsIndexStore(
             check(root.isDirectory || root.mkdirs())
             if (root.usableSpace < maxIndex + reserve + source.length())
                 throw IOException("At least ${(maxIndex + reserve + source.length()) / 1024 / 1024} MiB free space required")
-            build(source, clock()).also { degraded.clear() }.importedAt
+            qualityTrace(QualityTracePoint.RATINGS_IMPORT) { build(source, clock()) }.also { degraded.clear() }.importedAt
         }
     }
 
@@ -231,6 +233,7 @@ internal class RatingsIndexStore(
             }
             val valid = ids.filter { Regex("tt[0-9]{5,12}").matches(it) }
             val unresolved = valid.filterNot { misses.containsKey(it) }
+            qualityTrace(QualityTracePoint.RATINGS_QUERY) {
             if (unresolved.isNotEmpty()) open(directory(g.name)).use { db ->
                 for (chunk in unresolved.chunked(400)) {
                     coroutineContext.ensureActive()
@@ -240,7 +243,9 @@ internal class RatingsIndexStore(
                         while (cursor.moveToNext()) result[cursor.getString(0)] =
                             ImdbRating(cursor.getInt(1), cursor.getLong(2))
                     }
+                    record(RatingsProbeStage.INDEX_SQL, chunk.size.toLong(), started)
                 }
+            }
             }
             for (id in unresolved) if (id !in result) {
                 misses[id] = Unit

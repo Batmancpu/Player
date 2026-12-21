@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.cinema
 
+import com.mangoloads.player.diagnostics.QualityTracePoint
+import com.mangoloads.player.diagnostics.qualityTrace
 import com.mangoloads.player.ui.library.LocalTitle
 import com.mangoloads.player.ui.library.searchWords
 
@@ -25,9 +27,9 @@ internal fun retainedSearchRows(
 }
 
 /** Local ranking is stable across provider reorderings. Cancellation is checked per title and file. */
-internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActive: () -> Unit = {}): List<LocalTitle> {
+internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActive: () -> Unit = {}): List<LocalTitle> = qualityTrace(QualityTracePoint.SEARCH) {
     val words = searchWords(query)
-    if (words.isEmpty()) return titles
+    if (words.isEmpty()) return@qualityTrace titles
     val phrase = words.joinToString(" ")
     data class Match(val title: LocalTitle, val rank: Int, val label: String)
     val matches = ArrayList<Match>()
@@ -49,6 +51,6 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActi
         }
         matches.add(Match(title, rank, label))
     }
-    return matches.sortedWith(compareBy<Match>({ it.rank }, { it.label }, { it.title.year ?: 0 }, { it.title.key }))
+    matches.sortedWith(compareBy<Match>({ it.rank }, { it.label }, { it.title.year ?: 0 }, { it.title.key }))
         .map { it.title }
 }
