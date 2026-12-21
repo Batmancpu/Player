@@ -29,3 +29,27 @@ Owner GO received for Q0–Q5. Mango remains frozen and Water read-only. B5 is u
 | 2026-12-21 | Q2 redirect boundary correction | Working tree after 9609a7ed | OkHttp automatic redirects are disabled. The custom bounded redirect loop rejects any catalogue redirect before opening the destination and refuses non-HTTPS or credential-bearing targets. Local Gradle app unit tests, Android instrumentation compilation and debug/benchmark Kotlin compilation passed. Host suite remains 166/166 | Exact-head CI must repeat ordinary, optimized and Android 15 gates. Macrobenchmark has still not been executed |
 
 Individual checklist items remain open until their full acceptance evidence is available. See the programme files for requirements. No handset measurement is inferred from host tests.
+
+
+## Final exact-head verification and delivery
+
+| 2026-12-21 | Gate | Exact source | Result |
+|---|---|---|---|
+| Q0–Q5 | Main commit | `400177ba3d5dd85f3186dd3d411f7412e0f01ed8` | Source implementation and verification workflow frozen for the release. Mango stayed pinned and untouched; Water stayed read-only. |
+| Q0–Q5 | Ordinary CI | [push run 50820564867](https://github.com/Batmancpu/Player/actions/runs/50820564867), [dispatch run 50820591527](https://github.com/Batmancpu/Player/actions/runs/50820591527) | Both completed successfully. Python policy suite, schema export, JVM tests, NextLib/offline policy and optimized unsigned candidate checks passed. |
+| Q0–Q5 | Android 15 + offline | [run 50820623388](https://github.com/Batmancpu/Player/actions/runs/50820623388) | Completed successfully. Offline SAF playback passed; all four isolated persistence/SAF shards passed, including ratings generation recovery after controller-process death. Matched-route, Round 4, Round 5, paired-playback and R8 APK checks completed. |
+| Q5 | Signed release and upgrade | [run 50824869430](https://github.com/Batmancpu/Player/actions/runs/50824869430) | Completed successfully. Permanent signing identity, public asset and exact previous-release in-place upgrade were verified. |
+
+Published **v0.1.1912**, versionCode **1912**, package `com.mangoloads.player`, ARM64 APK: [brrPlayer-release-1912.apk](https://github.com/Batmancpu/Player/releases/download/v0.1.1912/brrPlayer-release-1912.apk). APK size: 22,584,353 bytes. SHA-256: `c905bc3b2a56039117a559ebd8207e815b527d6dddb97079129b886f23b13ad7`. The signer SHA-256 matched the permanent certificate `4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf`; APK alignment and ARM64 native packaging passed. CI re-downloaded the public asset and byte-compared its hash. The previous public v0.1.1861 installed cleanly, then v0.1.1912 installed in place and launched.
+
+### Benchmark comparison and limits
+
+The latest host synthetic comparison (10,000 titles, 2,000,000 generated ratings, 24 requested IDs, 3 alternating rounds and 30 samples per condition) measured gzip scan median **1.891 s** / p95 **3.377 s** / p99 **3.715 s**, versus indexed-query median **0.411 ms** / p95 **2.904 ms** / p99 **4.910 ms**. Median ratio was approximately **4,600×** and p95 ratio approximately **1,163×**. Index build was 26.931 s; SQLite was 50,589,696 bytes; host process peak RSS was 22,612 KiB. These are host-only fixture measurements, not Android or handset timings.
+
+On the Android 15 emulator, the release-like R8 benchmark APK was 42,399,530 bytes with `arm64-v8a,x86_64`; the workflow verified 16 KiB alignment, native notices, release manifest, and successful launch. Those checks establish packaging and launch correctness, not OPPO Reno 10 5G performance. Do not compare this emulator size with the published ARM64-only APK as a like-for-like device benchmark.
+
+### Remaining physical-device evidence
+
+No OPPO Reno 10 5G / ColorOS 15 was attached to the CI run. Physical GPU/render timing, device thermal and sustained-load behavior, OEM audio-focus/decoder behavior, HDR capability and online provider autoplay remain unverified. Emulator and synthetic results are not substitutes. These hardware/provider checks are the only outstanding checks; preserve this distinction in any follow-up record.
+
+All source, instrumentation, ordinary/full CI, signing, publication and upgrade gates completed successfully. Existing programme checkboxes remain individually subject to the acceptance evidence specified in their task text; do not mark any physical-device-only item complete from emulator or host data.
