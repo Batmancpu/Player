@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && ((inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && format('focused-device-{0}', github.sha) || format('device-tests-{0}', github.run_id))) || 'release' }}
+  group: player-android-ci-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.run_device_tests == true || inputs.instrumentation_test != '')) && ((inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureTrial' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5PerformanceAndroidTest#captureDragProfile') && 'round5-performance' || inputs.instrumentation_test == 'com.mangoloads.player.ui.library.Round5TransportAndroidTest#pausedTransportAndMenuFrames' && 'round5-motion' || (inputs.instrumentation_test != '' && format('focused-device-{0}', github.run_id) || format('device-tests-{0}', github.run_id))) || 'release' }}
   cancel-in-progress: false
   queue: max
 
