@@ -3407,10 +3407,12 @@ private fun CinemaPosterActionSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Ink, contentColor = Color.White,
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).imePadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp)) {
             CinemaSheetHeader(title, onDismissRequest)
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false)) { body() }
-            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.End, content = actions)
+            // Keep the footer inside the sheet even on compact or landscape displays.
+            Box(Modifier.fillMaxWidth().weight(1f)) { body() }
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.End, content = actions)
         }
     }
 }

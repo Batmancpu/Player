@@ -29,31 +29,4 @@ jobs:
 
 # Preserve exact local filenames for accessibility and edition selection [verify-glass-b5]
 
-  inspect-poster-evidence:
-    if: github.repository == 'Batmancpu/Player' && contains(github.event.head_commit.message, '[inspect-poster-evidence]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v6
-      - name: Review synthetic poster failure
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh run download 50731888090 --repo "$GITHUB_REPOSITORY" -n brrPlayer-Android15-tests-dea4927526faf878938b85625ce88c60bfb72b55-shard-0 -D /tmp/poster-evidence
-          find /tmp/poster-evidence -name '*poster-failed*' -print
-          mapfile -t frames < <(find /tmp/poster-evidence -name 'e03-local-poster-failed.png')
-          test "${#frames[@]}" -ge 1
-          java scripts/EmitGlassReview.java /tmp/poster-failure.jpg "${frames[0]}" "${frames[0]}"
-          python3 - <<'PYTHON'
-          import base64
-          data = base64.b64encode(open('/tmp/poster-failure.jpg', 'rb').read()).decode()
-          for i in range(0, len(data), 1500):
-              print('POSTER_FAILURE_REVIEW ' + data[i:i+1500])
-          PYTHON
-
-# Render the single synthetic failure image [inspect-poster-evidence]
+# Recheck the bounded poster sheet [verify-glass-b5]

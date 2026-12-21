@@ -130,3 +130,5 @@ B5 pins the verified E5-capable revision 8e67f6b2d7ff387c46bbfb04d3ebbbf3bb5ad18
 B5 ordinary CI caught a source-contract assertion using the previous artwork argument. Update it to require approved-host validation for both poster and backdrop, and rerun all gates.
 
 B5 device verification caught edition-picker accessibility labels losing exact filenames. Keep the concise visible label and restore the full filename in the accessible description. Reverify all gates.
+
+The [synthetic failure screenshot](https://github.com/Batmancpu/Player/actions/runs/50733153554) showed the poster sheet footer outside the viewport. Bound the sheet to the available height, keep the action footer visible, and reverify.
