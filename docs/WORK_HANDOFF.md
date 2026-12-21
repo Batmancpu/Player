@@ -1884,3 +1884,7 @@ Player quality GO is active. See docs/player-quality/STATUS.md for verification 
 ### Player quality repair · 2026-12-21
 
 The checkpoint had a unit-test compilation failure in PreviewCoordinatorTest. The repair includes local search ranking and tests. Recheck exact-head gates before any release.
+
+### Player quality Android repair · 2026-12-21
+
+Recheck the Android fixture repairs and new index stress test on exact-head CI. Ordinary 50775649782 passed at b9d26b7e. The previous full run exposed incorrect synthetic ID and artwork expectations.

@@ -1440,10 +1440,9 @@ class ResumeFrameDocumentsUiAndroidTest {
             })
             // The episode rail is the default. Expand the complete local file list
             // before exercising grouping and version selection.
-            show("Show all episode files")
-            activate(awaitStableTouchNode("Show all episode files") {
-                all(named("Show all episode files")).firstOrNull()
-            })
+            // The text node can have empty touch bounds while its button ancestor
+            // already exposes ACTION_CLICK. Use that accessible action first.
+            activate(show("Show all episode files"))
             waitNode("expanded episode file list", named("Hide episode files"))
             show(title.files.first().displayName)
             picture("e07-confirm-episode-controls")

@@ -15,4 +15,6 @@ Owner GO received for Q0–Q5. Mango remains frozen and Water read-only. B5 is u
 
 | 2026-12-21 | Q3–Q4 repair | 6307d5ea | [ordinary](https://github.com/Batmancpu/Player/actions/runs/50774367920) failed at compileDebugUnitTestKotlin, missing sourceEligible | Corrected test construction. Added cancellable stable search ranking and unit tests | Rerun exact-head gates |
 
+| 2026-12-21 | Q1–Q2 repair | b9d26b7e | [ordinary](https://github.com/Batmancpu/Player/actions/runs/50775649782) passed; [previous full](https://github.com/Batmancpu/Player/actions/runs/50774388588) failed shards 0 and 2 | Fixed missing selected ID and rejected unbound artwork expectations. Corrected accessible activation in episode test. Added generation-scoped miss cache and isolated 10,000-ID stress test | Recheck exact-head gates |
+
 Individual checklist items remain open until their full acceptance evidence is available. See the programme files for requirements. No handset measurement is inferred from host tests.

@@ -1154,3 +1154,7 @@ Player quality Q0–Q5 is authorized. Current execution evidence is in docs/play
 ### Player quality repair · 2026-12-21
 
 Search now ranks exact, prefix, token, initials and filename matches with stable ties. A test compilation failure was corrected. See docs/player-quality/STATUS.md.
+
+### Player quality Android repair · 2026-12-21
+
+Ratings now caches misses per immutable generation. The isolated Android stress test checks 10,000 IDs, 100 reads and 10 store reopens. Full process-death and handset timing evidence remains pending.

@@ -22,4 +22,4 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=''
-    # Repair checkpoint after the unit-test compilation failure.
+    # Repair checkpoint for Android fixture assertions and the isolated index stress test.

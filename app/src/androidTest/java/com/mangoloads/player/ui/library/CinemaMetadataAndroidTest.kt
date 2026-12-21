@@ -34,9 +34,11 @@ class CinemaMetadataAndroidTest {
     }
 
     @Test fun version390CacheKeepsCastAndSubtitleSummaryCountsLanguages() {
-        val listing = readListing(JSONObject("""{"version":2,"cast":["Alex Test"],"logo":"logo"}"""))
+        val logo = "https://images.metahub.space/logo/medium/tt1234567/img"
+        val listing = readListing(JSONObject("""{"version":2,"id":"tt1234567","cast":["Alex Test"]}""").put("logo", logo))
         assertEquals(listOf(TitleCredit("Alex Test", "", "")), listing.credits)
-        assertEquals("logo", listing.logo)
+        assertEquals(logo, listing.logo)
+        assertEquals("", readListing(JSONObject("""{"version":2,"logo":"logo"}""")).logo)
         assertEquals("English (3 more)", summarizeSubtitles(listOf("Hindi", "English", "English", "Spanish", "French")))
     }
     @Test fun appearancePresetAcceptsOnlyTypedDisplayFields() {

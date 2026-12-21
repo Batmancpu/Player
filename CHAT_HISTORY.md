@@ -1773,3 +1773,7 @@ B2 verified on all gates; release verification follows.
 ### Player quality repair · 2026-12-21
 
 CI found a missing PreviewInput test parameter. Repair and stable local search ranking are under verification.
+
+### Player quality Android repair · 2026-12-21
+
+Repaired Android fixture expectations for bound artwork and selected ratings, added a scoped miss cache and isolated index stress coverage.

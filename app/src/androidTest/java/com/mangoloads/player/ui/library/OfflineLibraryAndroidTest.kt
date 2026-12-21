@@ -505,7 +505,11 @@ class OfflineLibraryAndroidTest {
             val saved = readListing(org.json.JSONObject(checkNotNull(prefs.getString(title.key, null))))
             assertEquals("tt7654321", saved.id)
             assertEquals("Confirmed refreshed details", saved.summary)
-            assertEquals(explicit.getString("poster"), saved.poster)
+            // The legacy poster belongs to a different public ID and must never be displayed.
+            assertEquals("", saved.poster)
+            val matching = org.json.JSONObject(legacy).put("id", "tt1234567")
+            assertEquals(matching.getString("poster"), readListing(matching).poster)
+            assertEquals("", readListing(org.json.JSONObject(legacy)).poster)
         } finally {
             clearSyntheticListingPreferences(tree)
         }

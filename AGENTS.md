@@ -1319,3 +1319,7 @@ B3 sheet opt-in corrected; see glass-experience/STATUS.md.
 ### Player quality repair · 2026-12-21
 
 Player quality repair corrected the PreviewCoordinator test input and added stable search ranking. Continue from docs/player-quality/STATUS.md.
+
+### Player quality Android repair · 2026-12-21
+
+The Player quality repair preserves strict artwork identity checks and adds isolated ratings stress coverage. See docs/player-quality/STATUS.md for gate evidence.

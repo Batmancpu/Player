@@ -34,6 +34,9 @@ internal class RatingsIndexStore(
     private val maxCompressed = 128L * 1024 * 1024
     private val maxIndex = 384L * 1024 * 1024
     private val reserve = 32L * 1024 * 1024
+    // Misses are valid only for the immutable generation that produced them.
+    private var missGeneration: String? = null
+    private val misses = LinkedHashMap<String, Unit>(256, .75f, true)
     private val degraded = LinkedHashMap<Pair<String, Set<String>>, Map<String, ImdbRating>>(4, .75f, true)
 
     private fun record(stage: RatingsProbeStage, count: Long, start: Long) {
@@ -222,9 +225,14 @@ internal class RatingsIndexStore(
             val g = active() ?: return@withLock null
             val started = monotonic()
             val result = HashMap<String, ImdbRating>()
+            if (missGeneration != g.name) {
+                misses.clear()
+                missGeneration = g.name
+            }
             val valid = ids.filter { Regex("tt[0-9]{5,12}").matches(it) }
-            if (valid.isNotEmpty()) open(directory(g.name)).use { db ->
-                for (chunk in valid.chunked(400)) {
+            val unresolved = valid.filterNot { misses.containsKey(it) }
+            if (unresolved.isNotEmpty()) open(directory(g.name)).use { db ->
+                for (chunk in unresolved.chunked(400)) {
                     coroutineContext.ensureActive()
                     val placeholders = chunk.joinToString(",") { "?" }
                     db.rawQuery("SELECT tconst,tenths,votes FROM score WHERE tconst IN ($placeholders)",
@@ -234,7 +242,11 @@ internal class RatingsIndexStore(
                     }
                 }
             }
-            record(RatingsProbeStage.INDEX_QUERY, valid.size.toLong(), started)
+            for (id in unresolved) if (id !in result) {
+                misses[id] = Unit
+                if (misses.size > 4096) misses.remove(misses.keys.first())
+            }
+            record(RatingsProbeStage.INDEX_QUERY, unresolved.size.toLong(), started)
             g.importedAt to result
         }
     }
@@ -266,6 +278,8 @@ internal class RatingsIndexStore(
         lock.withLock {
             publish(JSONObject().put("cleared", true))
             degraded.clear()
+            misses.clear()
+            missGeneration = null
             cleanup(null)
             if (legacy.exists() && !legacy.delete()) throw IOException("Ratings cleanup incomplete")
             File(root, "incoming.tmp").delete()

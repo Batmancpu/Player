@@ -4394,3 +4394,7 @@ Owner paused the Mango sequence. Keep current rendering frozen. The next explici
 ### Player quality repair · 2026-12-21
 
 Repaired PreviewInput test construction after Android CI 50774367920 failed compilation. Added stable local search ranking and cancellation tests. Exact-head gates are being rerun.
+
+### Player quality Android repair · 2026-12-21
+
+Android shard 0 exposed an omitted selected ID and a flaky touch-bound selector. Shard 2 expected an unvalidated logo. Corrected the fixture expectations, added generation-scoped miss caching and an isolated ratings stress test.

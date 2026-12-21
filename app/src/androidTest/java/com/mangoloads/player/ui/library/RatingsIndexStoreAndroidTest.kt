@@ -31,7 +31,7 @@ class RatingsIndexStoreAndroidTest {
             val reopened = RatingsIndexStore(root, probe = { events.add(it) })
             assertEquals(legacyDate, reopened.recover())
             val ids = (0..10000).map { "tt" + it.toString().padStart(7, '0') }.toSet()
-            val initial = checkNotNull(reopened.read(ids + "tt7654321"))
+            val initial = checkNotNull(reopened.read(ids + setOf("tt0123456", "tt7654321")))
             assertEquals(ImdbRating(84, 123), initial.second["tt0123456"])
             assertEquals(ImdbRating(71, 9), initial.second["tt7654321"])
             assertTrue(checkNotNull(reopened.read(emptySet())).second.isEmpty())
@@ -43,7 +43,7 @@ class RatingsIndexStoreAndroidTest {
                 reopened.install(conflict)
                 fail("Conflicting duplicates must fail")
             } catch (_: IOException) { }
-            assertEquals(initial, reopened.read(ids + "tt7654321"))
+            assertEquals(initial, reopened.read(ids + setOf("tt0123456", "tt7654321")))
             val replacement = fixture(root, "replacement.gz", "tt0123456\t9.1\t5\n")
             reopened.install(replacement)
             assertEquals(ImdbRating(91, 5), reopened.read(setOf("tt0123456"))?.second?.get("tt0123456"))
