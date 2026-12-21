@@ -72,3 +72,5 @@ jobs:
 # Verify compact engine controls and fresh accessibility nodes [verify-glass-b4]
 
 # Verify constrained shared switches [verify-glass-b4]
+
+# Dispatch independent device verification with a unique run group [verify-glass-b4]
