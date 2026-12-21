@@ -90,3 +90,6 @@ internal fun PlayerAppearance.withSustainedGlassBudget(cap: GlassQualityBudget):
 internal fun Context.windowForGlassBudget(): Window? = generateSequence(this) { context ->
     (context as? ContextWrapper)?.baseContext?.takeUnless { it === context }
 }.filterIsInstance<Activity>().firstOrNull()?.window
+
+// Deterministic visual tests can hold a quality tier while the adaptive policy is tested separately.
+internal val LocalGlassBudgetOverride = androidx.compose.runtime.staticCompositionLocalOf<GlassQualityBudget?> { null }

@@ -266,6 +266,7 @@ class Round5TransportAndroidTest {
             waitFor { node("Info") != null }
             capture("round5-more")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            check(folder.listFiles()?.any { it.extension == "png" } == true) { "No synthetic frames captured" }
 
         } finally {
             // Connected instrumentation may uninstall the target after the test.
@@ -276,7 +277,6 @@ class Round5TransportAndroidTest {
             val shared = "/sdcard/Download/round5-visual"
             shell("mkdir -p $shared")
             val captures = checkNotNull(folder.listFiles()).filter { it.extension == "png" }
-            check(captures.isNotEmpty())
             captures.forEach { shell("cp ${it.absolutePath} $shared/${it.name}") }
             shell("cp ${File(folder, "round5-motion-times.txt").absolutePath} $shared/round5-motion-times.txt")
             val copied = shell("ls -1 $shared").lineSequence().toSet()

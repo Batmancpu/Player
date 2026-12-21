@@ -74,3 +74,5 @@ jobs:
 # Verify constrained shared switches [verify-glass-b4]
 
 # Dispatch independent device verification with a unique run group [verify-glass-b4]
+
+# Recheck stable backup ownership and deterministic visual tests.

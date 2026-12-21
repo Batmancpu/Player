@@ -536,6 +536,7 @@ internal fun CinemaLibrary(
     var returnToFiles by rememberSaveable(tree) { mutableStateOf(false) }
     var appearanceSettings by rememberSaveable { mutableStateOf(false) }
     var glassSettingsSection by rememberSaveable { mutableStateOf("root") }
+    val backupActions = portableBackupActions(tree)
     val initialGlass = remember(settingsStore) { settingsStore.glassEnabled() }
     val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
     val glass = confirmedGlass ?: initialGlass
@@ -675,12 +676,13 @@ internal fun CinemaLibrary(
         requested = glass && isGlassSupported() && !appearance.reduceBlur && allowOptionalVisualWork &&
             appearance.qualityBudget != GlassQualityBudget.LIGHT,
     )
-    val effectiveAppearance = remember(appearance, saver, thermal, windowBudget) {
+    val appliedWindowBudget = com.mangoloads.player.ui.glass.LocalGlassBudgetOverride.current ?: windowBudget
+    val effectiveAppearance = remember(appearance, saver, thermal, appliedWindowBudget) {
         appearance.forSystemPowerSaver(saver).forSystemThermalBudget(thermal)
-            .withSustainedGlassBudget(windowBudget)
+            .withSustainedGlassBudget(appliedWindowBudget)
     }
     // Retain the readable fallback during sustained runtime stalls.
-    val adaptiveFallback = windowBudget == com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT
+    val adaptiveFallback = appliedWindowBudget == com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT
     val capture = glass && isGlassSupported() && !effectiveAppearance.reduceBlur && !adaptiveFallback
     val homeScroll = rememberLazyListState()
     val movieScroll = rememberLazyListState()
@@ -935,7 +937,7 @@ internal fun CinemaLibrary(
                                     appearance = it
                                     settingsStore.setAppearance(it)
                                 }) { appearanceSettings = false }
-                                showingSettings -> LibrarySettings(folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore, {
+                                showingSettings -> LibrarySettings(backupActions, folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore, {
                                     PortableBackupRuntime.saveGlassEdit(context, it)
                                 }, { appearanceSettings = true }, {
                                     settings = false
@@ -1458,7 +1460,7 @@ internal fun CinemaLibrary(
                                     }, onBack = { appearanceSettings = false }, listModifier = sheetListModifier,
                                         topInset = 68.dp, listState = appearanceListState)
                                 } else LibrarySettings(
-                                    folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
+                                    backupActions, folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
                                     { PortableBackupRuntime.saveGlassEdit(context, it) },
                                     { appearanceSettings = true },
                                     { settings = false; showFiles = true },
@@ -1521,7 +1523,7 @@ internal fun CinemaLibrary(
                             }, onBack = { appearanceSettings = false }, listModifier = listModifier,
                                 topInset = 0.dp, listState = appearanceList, embedded = true)
                         } else LibrarySettings(
-                            folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
+                            backupActions, folderName, glass, profile, hidden, onScan, onChooseFolder, onForget, onRestore,
                             { PortableBackupRuntime.saveGlassEdit(context, it) }, { appearanceSettings = true },
                             { settings = false; showFiles = true }, { settings = false }, hiddenLoading, hiddenFailed,
                             onRetryHidden, onCopyDiagnostics, tree, tree.takeIf { manageGeneratedCache },
@@ -3152,6 +3154,7 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
 
 @Composable
 private fun LibrarySettings(
+    backupActions: PortableBackupActions,
     folder: String,
     glass: Boolean,
     profile: CinemaProfile,
@@ -3180,7 +3183,6 @@ private fun LibrarySettings(
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val protection by PreviewEvidence.state.collectAsState()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
-    val backupActions = portableBackupActions(selectedLibraryTree)
     val updates = remember { playerUpdates(BuildConfig.VERSION_CODE) }
     var localSection by rememberSaveable { mutableStateOf("root") }
     val section = embeddedSection ?: localSection

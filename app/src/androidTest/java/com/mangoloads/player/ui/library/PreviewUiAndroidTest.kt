@@ -150,7 +150,7 @@ class PreviewUiAndroidTest {
                 isAppearanceLightNavigationBars = false
             }
             activity.setContent {
-                PlayerTheme {
+                DeterministicGlassTestTheme {
                     CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides
                         (mangoMenus?.value ?: true),
                         com.mangoloads.player.ui.glass.LocalConsumerGlassObserver provides glassObserver) {
@@ -396,7 +396,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         val glass = enabled.value
                         CompositionLocalProvider(LocalLiquidGlassEnabled provides glass) {
@@ -443,7 +443,7 @@ class PreviewUiAndroidTest {
                 WindowInsetsControllerCompat(activity.window, activity.window.decorView)
                     .show(WindowInsetsCompat.Type.statusBars())
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         val inset = WindowInsets.statusBars.getTop(density)
                         androidx.compose.runtime.SideEffect {
@@ -565,7 +565,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val appearance = com.mangoloads.player.ui.glass.PlayerAppearance(
                             amoledBackgrounds = amoled.value, reduceBlur = reduceBlur.value,
                         )
@@ -631,7 +631,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -706,7 +706,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -768,7 +768,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         // An empty recorded source isolates the dock's underlying fill.
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
@@ -817,7 +817,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
@@ -933,7 +933,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
@@ -1045,7 +1045,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
                             LocalAppBackdrop provides emptyBackdrop(),
@@ -1169,7 +1169,7 @@ class PreviewUiAndroidTest {
             val continuity = com.mangoloads.player.ui.cinema.HeroArtworkContinuity()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         CompositionLocalProvider(
                             com.mangoloads.player.ui.cinema.LocalHeroArtworkContinuity provides continuity,
                         ) {
@@ -1214,7 +1214,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
                             LocalAppBackdrop provides emptyBackdrop(),
@@ -1301,7 +1301,7 @@ class PreviewUiAndroidTest {
             enableAutomationViewIds()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val backdrop = rememberLayerBackdrop()
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides true,
@@ -1386,7 +1386,7 @@ class PreviewUiAndroidTest {
             enableAutomationViewIds()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         val appearance = com.mangoloads.player.ui.glass.PlayerAppearance(glassMotion = mode.intValue != 1)
                         CompositionLocalProvider(
@@ -2131,7 +2131,7 @@ class PreviewUiAndroidTest {
             isolateUiPreferences()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         val source = rememberLayerBackdrop()
                         CompositionLocalProvider(
                             LocalLiquidGlassEnabled provides glass.value,
@@ -2257,7 +2257,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-amoled",
                             folderName = "Synthetic AMOLED fixture",
@@ -2316,7 +2316,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-appearance",
                             folderName = "Synthetic Appearance fixture",
@@ -2372,7 +2372,7 @@ class PreviewUiAndroidTest {
             isolateUiPreferences()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-cinema",
                             folderName = "Synthetic movies",
@@ -2563,7 +2563,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = tree, folderName = "Synthetic credits", titles = titles, onPlay = {},
                         )
@@ -2663,7 +2663,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = tree, folderName = "Synthetic movie", titles = titles,
                             onPlay = { played.set(it) }, onScan = {},
@@ -2718,7 +2718,7 @@ class PreviewUiAndroidTest {
             }
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = tree,
                             folderName = "Synthetic cache library",
@@ -2846,7 +2846,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-seasons",
                             folderName = "Synthetic shows",
@@ -2876,7 +2876,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         PlayerFullscreenButton(fullScreen.value) { fullScreen.value = !fullScreen.value }
                     }
                 }
@@ -2896,7 +2896,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         PlayerResizeButton(mode.value) { mode.value = nextPlayerResizeMode(mode.value) }
                     }
                 }
@@ -2919,7 +2919,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         PlayerSpeedButton(
                             speed = speed.value,
                             expanded = expanded.value,
@@ -2954,7 +2954,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.player.PlayerCaptionSettingsSheet(
                             textSize = textSize.floatValue,
                             bottomPadding = position.floatValue,
@@ -3015,7 +3015,7 @@ class PreviewUiAndroidTest {
         fun install(activity: PreviewTestActivity) {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
@@ -3088,7 +3088,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
@@ -3219,7 +3219,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
@@ -3250,7 +3250,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = listOf(file), hasCompletedScan = true),
@@ -3282,7 +3282,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = listOf(file), hasCompletedScan = true),
@@ -3335,7 +3335,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = emptyList(), hasCompletedScan = true),
@@ -3365,7 +3365,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = emptyList(), hasCompletedScan = true),
@@ -3393,7 +3393,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(
@@ -3432,7 +3432,7 @@ class PreviewUiAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         LocalLibraryContent(
                             LocalFolder("synthetic-tree", "Synthetic local folder"),
                             LibrarySessionState(tree = "synthetic-tree", media = files, hasCompletedScan = true),
@@ -3587,7 +3587,7 @@ class PreviewUiAndroidTest {
             isolateUiPreferences()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         com.mangoloads.player.ui.cinema.CinemaLibrary(
                             tree = "synthetic-home-activation",
                             folderName = "Synthetic activation fixture",
@@ -3993,7 +3993,7 @@ class PreviewUiAndroidTest {
             val indicatorBounds = AtomicReference<Rect>()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                             Box(Modifier.onGloballyPositioned {
                                 val top = it.localToScreen(Offset.Zero)
@@ -4153,7 +4153,7 @@ class PreviewUiAndroidTest {
             }
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    PlayerTheme {
+                    DeterministicGlassTestTheme {
                         Column(Modifier.fillMaxSize().background(Color(0xFF19181B))) {
                             com.mangoloads.player.ui.cinema.CinemaHeroBackground(
                                 Modifier.fillMaxWidth().height(250.dp), cleanFooter = true
@@ -4650,5 +4650,14 @@ class PreviewUiAndroidTest {
         }
         settled()?.let { tapPosterForCapture(it); return }
         error("Settings action $label was not in the unobscured viewport; ${activeWindowSummary()}")
+    }
+}
+
+/** Keep visual assertions independent of emulator frame pressure. Adaptive policy has its own tests. */
+@androidx.compose.runtime.Composable
+private fun DeterministicGlassTestTheme(content: @androidx.compose.runtime.Composable () -> Unit) {
+    CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalGlassBudgetOverride provides
+        com.mangoloads.player.ui.glass.GlassQualityBudget.FULL) {
+        PlayerTheme { content() }
     }
 }
