@@ -22,4 +22,4 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=false -f instrumentation_test=''
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test=''
-    # Verify the quality checkpoint after tracing, catalogue, benchmark and route-race repairs.
+    # Verify the restored quality checkpoint after tracing, catalogue and route-race repairs.

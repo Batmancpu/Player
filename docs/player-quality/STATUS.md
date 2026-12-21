@@ -22,4 +22,6 @@ Owner GO received for Q0–Q5. Mango remains frozen and Water read-only. B5 is u
 
 | 2026-12-21 | Q1–Q4 source and local gate repair | Working tree after 9a6307bc | Repaired settings-route test now waits for requested settings mode before tapping. Coil loader uses the available Coil 3.6 factory. Gradle debug unit tests, Android test compilation and benchmark-flavor compilation passed. Dedicated macrobenchmark APK assembly passed. Host suite passed 166 checks. Mango and NextLib submodule pins unchanged | Exact-head ordinary, full Android 15 and optimized CI pending. Macrobenchmark scenarios have compiled but no Android device run is claimed |
 
+| 2026-12-21 | Checkpoint transport repair | c7eca7b4 | Restored six large records and the Android test file from verified local blob hashes after detecting a transport-size truncation in the preceding checkpoint. No source gate result from d6fb49a is treated as valid. | Re-run exact-head validation from the restored full source |
+
 Individual checklist items remain open until their full acceptance evidence is available. See the programme files for requirements. No handset measurement is inferred from host tests.
