@@ -26,7 +26,8 @@ jobs:
             'com.mangoloads.player.ui.library.PreviewUiAndroidTest#glassB4SettingsRoutesAndReturn' \
             'com.mangoloads.player.ui.library.PreviewUiAndroidTest#rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails' \
             'com.mangoloads.player.ui.library.PreviewUiAndroidTest#amoledSwitchPersistsBlackCanvasWithoutChangingStoredOptics' \
-            'com.mangoloads.player.data.backup.PortableBackupSettingsAndroidTest#previewIsReadOnlyAndOptionalSectionsRequireIndependentOptInAndApply'; do
+            'com.mangoloads.player.data.backup.PortableBackupSettingsAndroidTest#previewIsReadOnlyAndOptionalSectionsRequireIndependentOptInAndApply' \
+            'com.mangoloads.player.ui.library.ResumeFrameDocumentsUiAndroidTest#realPosterChoiceSurvivesLibraryRebuildAndCanReturnToAutomatic'; do
             gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_release=false -f run_device_tests=true -f instrumentation_test="$target"
           done
 
@@ -96,3 +97,5 @@ jobs:
 # Recheck settings-list scrolling without a dismiss gesture.
 
 # Activate poster controls through their current accessibility actions [verify-glass-b4]
+
+# Recheck current accessibility labels and recomposed sheet mode [verify-glass-b4]

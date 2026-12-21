@@ -2027,7 +2027,7 @@ class ResumeFrameDocumentsUiAndroidTest {
         openChoices()
         fun isAutomaticAction(node: AccessibilityNodeInfo): Boolean =
             (node.text?.toString() == "Use automatic poster" || node.contentDescription?.toString() == "Use automatic poster") &&
-                generateSequence(node) { it.parent }.take(4).any { it.isEnabled && it.isClickable }
+                node.isEnabled && !Rect().also(node::getBoundsInScreen).isEmpty
         // CinemaActionSheet places footer actions in a LazyColumn. A taller expanded
         // sheet may render them immediately; a smaller viewport requires real scrolling.
         fun automaticAction(): AccessibilityNodeInfo {

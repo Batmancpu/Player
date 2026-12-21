@@ -126,6 +126,7 @@ class PreviewUiAndroidTest {
         files: List<DiscoveredLocalMedia>,
         mangoMenus: androidx.compose.runtime.State<Boolean>? = null,
         glassObserver: ((com.mangoloads.player.ui.glass.ConsumerGlassScene) -> Unit)? = null,
+        modeApplied: java.util.concurrent.atomic.AtomicReference<Boolean?>? = null,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
         enableAutomationViewIds()
@@ -155,8 +156,9 @@ class PreviewUiAndroidTest {
             }
             activity.setContent {
                 DeterministicGlassTestTheme {
-                    CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides
-                        (mangoMenus?.value ?: true),
+                    val currentMode = mangoMenus?.value ?: true
+                    androidx.compose.runtime.SideEffect { modeApplied?.set(currentMode) }
+                    CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides currentMode,
                         com.mangoloads.player.ui.glass.LocalConsumerGlassObserver provides glassObserver) {
                         com.mangoloads.player.ui.cinema.Cinema(
                             activityScopedModel,
@@ -1764,14 +1766,21 @@ class PreviewUiAndroidTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val fresh = if (label != null || description != null) {
                 find { (label == null || it.text?.toString() == label) &&
-                    (description == null || it.contentDescription?.toString() == description) } ?: node
+                    (description == null || it.contentDescription?.toString() == description) &&
+                    it.isVisibleToUser && it.isEnabled } ?: node
             } else node
             var target: AccessibilityNodeInfo? = fresh
             while (target != null && !target.isClickable) target = target.parent
             if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            // A virtual text node can lose its parent during a Compose transition.
+            val bounds = Rect().also(fresh::getBoundsInScreen)
+            if (fresh.isVisibleToUser && fresh.isEnabled && !bounds.isEmpty && isInsideVisibleAppBounds(fresh)) {
+                tapPosterForCapture(bounds)
+                return
+            }
             SystemClock.sleep(50)
         }
-        error("No clickable ancestor for $label / $description; ${activeWindowSummary()}")
+        error("No accessible action for $label / $description; ${activeWindowSummary()}")
     }
 
     private fun clickLastClickableLabel(label: String) {
@@ -4546,10 +4555,18 @@ class PreviewUiAndroidTest {
     fun glassB4SettingsRoutesAndReturn() {
         val activity = launch()
         val mango = mutableStateOf(false)
+        val applied = AtomicReference<Boolean?>()
+        val scene = AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene>()
+        fun setMode(enabled: Boolean) {
+            instrumentation.runOnMainSync { mango.value = enabled }
+            assertTrue("The requested sheet mode has recomposed", awaitCondition(6_000) {
+                applied.get() == enabled && (!enabled || scene.get()?.enabled == true)
+            })
+        }
         try {
             setProductionCinema(activity, "glass-b4", listOf(
                 DiscoveredLocalMedia("b4-film", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
-            ), mangoMenus = mango)
+            ), mangoMenus = mango, glassObserver = { scene.set(it) }, modeApplied = applied)
             val frameThread=android.os.HandlerThread("glass-b4-frames").apply { start() }
             val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
             val listener=android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
@@ -4560,7 +4577,7 @@ class PreviewUiAndroidTest {
             }
             try {
                 for (enabled in listOf(false,true,true,false,false,true)) {
-                    instrumentation.runOnMainSync { mango.value=enabled }
+                    setMode(enabled)
                     click(awaitNode { it.contentDescription?.toString() == "Open profile" })
                     frames.clear()
                     val start=SystemClock.uptimeMillis()
@@ -4673,16 +4690,36 @@ class PreviewUiAndroidTest {
             }
             return null
         }
-        settled()?.let { tapPosterForCapture(it); return }
+        settled()?.let { bounds ->
+                val target = find { it.isVisibleToUser && it.text?.toString() == label &&
+                    Rect().also(it::getBoundsInScreen) == bounds }
+                if (target != null) click(target) else tapPosterForCapture(bounds)
+                return
+            }
         for (attempt in 0 until 8) {
             if (!scroll(false)) break
-            settled()?.let { tapPosterForCapture(it); return }
+            settled()?.let { bounds ->
+                val target = find { it.isVisibleToUser && it.text?.toString() == label &&
+                    Rect().also(it::getBoundsInScreen) == bounds }
+                if (target != null) click(target) else tapPosterForCapture(bounds)
+                return
+            }
         }
         for (attempt in 0 until 12) {
-            settled()?.let { tapPosterForCapture(it); return }
+            settled()?.let { bounds ->
+                val target = find { it.isVisibleToUser && it.text?.toString() == label &&
+                    Rect().also(it::getBoundsInScreen) == bounds }
+                if (target != null) click(target) else tapPosterForCapture(bounds)
+                return
+            }
             if (!scroll(true)) break
         }
-        settled()?.let { tapPosterForCapture(it); return }
+        settled()?.let { bounds ->
+                val target = find { it.isVisibleToUser && it.text?.toString() == label &&
+                    Rect().also(it::getBoundsInScreen) == bounds }
+                if (target != null) click(target) else tapPosterForCapture(bounds)
+                return
+            }
         error("Settings action $label was not in the unobscured viewport; ${activeWindowSummary()}")
     }
 }

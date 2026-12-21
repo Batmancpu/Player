@@ -118,3 +118,5 @@ B4 pins E4 131dd4e610a0caff8f3999dac6fc5a3b18b8f6ef. Settings, synopsis, cast an
 B4 follow-up: the shared Mango track respects caller width and exposes its action on the same node. Pin 8e67f6b2d7ff387c46bbfb04d3ebbbf3bb5ad18d, verified in [Mango CI](https://github.com/Batmancpu/expmango/actions/runs/50698262024). Player retains separate root and detail scroll positions and clears Search focus after keyboard dismissal. Full device verification is pending.
 
 B4 full run 50721328939 exposed an intermittent poster-picker action lookup. Open the menu through current accessible controls, refresh the tree and retain the fixed footer assertion. Reverify the full suite.
+
+B4 rerun found stale settings-mode and virtual poster footer lookup failures. Synchronize the requested Compose mode, activate current route controls, and touch the visible enabled poster footer. Reverify all gates.
