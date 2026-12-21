@@ -90,3 +90,5 @@ jobs:
 # Run independent focused journeys concurrently on separate devices.
 
 # Recheck settings navigation and repeated owned video fixture.
+
+# Recheck the complete suite with stable settings and owned video fixtures.
