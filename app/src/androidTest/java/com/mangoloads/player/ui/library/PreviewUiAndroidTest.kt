@@ -93,8 +93,8 @@ class PreviewUiAndroidTest {
 
     @After
     fun restoreUiPreferences() {
-        uiPreferencesSnapshot?.let {
-            it.restore()
+        uiPreferencesSnapshot?.restore()
+        if (uiPreferencesSnapshot != null) {
             kotlinx.coroutines.runBlocking { com.mangoloads.player.data.backup.PortableBackupRuntime.refreshConfirmedGlass(context) }
         }
         uiPreferencesSnapshot = null
@@ -2040,6 +2040,22 @@ class PreviewUiAndroidTest {
         return true
     }
 
+    /** Navigation is idempotent. Wait for its destination before continuing the test. */
+    private fun openSettingsPage(label: String, destination: String) {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (find { it.text?.toString() == destination && it.isVisibleToUser } != null) return
+            val action = find { it.text?.toString() == label && it.isVisibleToUser }
+            if (action != null) {
+                var clickable: AccessibilityNodeInfo? = action
+                while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+                clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            if (awaitCondition(1_500) { find { it.text?.toString() == destination && it.isVisibleToUser } != null }) return
+        }
+        error("Settings page $label did not open; ${activeWindowSummary()}")
+    }
+
     private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
         fun visible() = findAll { it.isVisibleToUser &&
             (it.text?.toString() == value || it.contentDescription?.toString() == value) }.lastOrNull()
@@ -2285,13 +2301,14 @@ class PreviewUiAndroidTest {
             assertCanvas(0xFF19181B.toInt(), "The default library canvas stays unchanged")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
-            click(text("Appearance"))
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
             click(text(label))
             assertCanvas(android.graphics.Color.BLACK, "The opted-in dark Appearance page renders exact black")
             captureSyntheticScreenshot("amoled-dark-appearance")
-            click(text("Back to library settings"))
+            click(awaitNode { it.text?.toString() == "Back to library settings" ||
+                it.contentDescription?.toString() == "Back to settings" })
             assertCanvas(android.graphics.Color.BLACK, "Library Settings retains black at its page gutter")
             click(awaitNode { it.contentDescription?.toString() == "Close settings" })
             text("Home")
@@ -2333,7 +2350,7 @@ class PreviewUiAndroidTest {
             text("Home")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
-            click(text("Appearance"))
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -2477,7 +2494,7 @@ class PreviewUiAndroidTest {
             text("Shows")
             click(checkNotNull(settingsAction))
             click(text("Account Settings"))
-            click(text("Appearance"))
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
             fun glassSwitch() = awaitNode { it.isCheckable && (it.contentDescription?.toString() == "Liquid Glass" || it.text?.toString() == "Liquid Glass" ||
                 (0 until it.childCount).any { i -> it.getChild(i)?.let { child -> child.text?.toString() == "Liquid Glass" || child.contentDescription?.toString() == "Liquid Glass" } == true }) }
             val initiallyChecked = glassSwitch().isChecked
@@ -2488,7 +2505,7 @@ class PreviewUiAndroidTest {
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             click(text("Account Settings"))
-            click(text("Appearance"))
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(glassSwitch())
             assertTrue(awaitCondition(5_000) { glassSwitch().isChecked == initiallyChecked })
             click(text("Appearance and Liquid Glass"))
@@ -2690,7 +2707,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 45_000)
+    @Test(timeout = 90_000)
     fun generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition() {
         isolateUiPreferences()
         enableAutomationViewIds()

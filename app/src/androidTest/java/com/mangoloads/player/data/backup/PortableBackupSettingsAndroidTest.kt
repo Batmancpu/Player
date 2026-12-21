@@ -156,7 +156,8 @@ class PortableBackupSettingsAndroidTest {
                 it.text?.toString() == confirm && actionState(it).isEnabled
             }
             screenshot("portable-restore-review-opted-in")
-            click(confirmed)
+            assertTrue(actionState(confirmed).isEnabled)
+            clickReadyText(confirm)
             scrollToText(app.getString(R.string.portable_restore_saved))
             assertEquals(incoming, state.portableCaptionSnapshot())
             assertEquals(incomingGlass, PlayerUiSettingsStore(app).readPortableGeneral())
@@ -394,6 +395,7 @@ class PortableBackupSettingsAndroidTest {
     }
 
     private fun find(match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (node.isVisibleToUser && match(node)) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)?.let { return it }
