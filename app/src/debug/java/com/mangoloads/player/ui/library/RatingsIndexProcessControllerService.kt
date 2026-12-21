@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import android.os.Process
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /** Debug-only process used to prove ratings-index persistence across process death. */
@@ -20,7 +21,7 @@ internal class RatingsIndexProcessControllerService : Service() {
         }
         Thread {
             try {
-                RatingsIndexStore(root).install(source)
+                runBlocking { RatingsIndexStore(root).install(source) }
                 result.writeText("ok:${Process.myPid()}")
             } catch (failure: Exception) {
                 result.writeText("error:${failure.javaClass.simpleName}")
