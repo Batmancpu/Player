@@ -1145,3 +1145,8 @@ B2 footer actions remain visible outside the scrolling sheet body.
 B2 verified; root-owned profile and menu integration pinned to Mango 3b41f39.
 
 2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.
+
+
+### Player quality · 2026-12-21
+
+Player quality Q0–Q5 is authorized. Current execution evidence is in docs/player-quality/STATUS.md. Water integration remains separately gated.

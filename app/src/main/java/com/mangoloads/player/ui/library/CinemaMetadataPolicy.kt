@@ -3,12 +3,20 @@ package com.mangoloads.player.ui.library
 import java.net.URI
 import java.util.Locale
 
-internal data class CinemaMetadata(val listing: StoreListing?, val genres: List<String>, val score: AudienceScore?)
+internal data class CinemaMetadata(
+    val listing: StoreListing?, val genres: List<String>, val score: AudienceScore?,
+    val synopsis: String?, val release: String?, val runtime: String?,
+    val certificate: String?, val studio: String?, val regions: String?,
+)
+
+private fun usefulFact(raw: String?): String? = raw?.trim()?.replace(Regex("\\s+"), " ")
+    ?.takeUnless { it.isBlank() || it.equals("unknown", true) || it.equals("N/A", true) || it == "\\N" }
 
 internal fun cinemaMetadata(listing: StoreListing?, snapshot: RatingsSnapshot?): CinemaMetadata =
     CinemaMetadata(listing, listing?.genre.orEmpty().split(Regex("[·,]"))
-        .map(String::trim).filter(String::isNotEmpty).distinctBy { it.lowercase(Locale.ROOT) },
-        listing?.displayAudienceScore(snapshot))
+        .mapNotNull(::usefulFact).distinctBy { it.lowercase(Locale.ROOT) },
+        listing?.displayAudienceScore(snapshot), usefulFact(listing?.summary), usefulFact(listing?.released),
+        usefulFact(listing?.runtime), usefulFact(listing?.rating), usefulFact(listing?.studio), usefulFact(listing?.countries))
 
 /** Only catalogue artwork hosts are eligible for remote image requests. */
 internal fun approvedCatalogueArtwork(raw: String?, logo: Boolean = false): String? {
@@ -18,6 +26,17 @@ internal fun approvedCatalogueArtwork(raw: String?, logo: Boolean = false): Stri
     return raw.takeIf { uri.scheme == "https" && uri.host in hosts && uri.rawUserInfo == null &&
         (uri.port == -1 || uri.port == 443) && uri.rawFragment == null &&
         !uri.rawPath.isNullOrBlank() && uri.rawPath != "/" }
+}
+
+/** A catalogue image must belong to the same public title as the listing. */
+internal fun boundCatalogueArtwork(raw: String?, id: String?, logo: Boolean = false): String? {
+    if (id == null || !Regex("tt[0-9]{5,12}").matches(id)) return null
+    val approved = approvedCatalogueArtwork(raw, logo) ?: return null
+    val uri = runCatching { URI(approved) }.getOrNull() ?: return null
+    if (uri.rawQuery != null || uri.normalize().rawPath != uri.rawPath) return null
+    val segments = uri.rawPath.split('/')
+    if (segments.count { it == id } != 1 || segments.any { it.contains('%') }) return null
+    return approved
 }
 
 internal fun localEditionLabel(fileName: String): String {

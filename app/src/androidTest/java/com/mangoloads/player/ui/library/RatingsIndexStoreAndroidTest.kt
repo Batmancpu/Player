@@ -1,0 +1,58 @@
+package com.mangoloads.player.ui.library
+
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import java.util.zip.GZIPOutputStream
+
+class RatingsIndexStoreAndroidTest {
+    private fun fixture(root: File, name: String, rows: String): File =
+        File(root, name).also { file ->
+            GZIPOutputStream(file.outputStream()).bufferedWriter().use {
+                it.write("tconst\taverageRating\tnumVotes\n")
+                it.write(rows)
+            }
+        }
+
+    @Test(timeout = 120_000)
+    fun migrationReopenReplacementAndClearKeepGenerationsConsistent() = runBlocking {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val root = File.createTempFile("index-test-", "", cache).apply { check(delete() && mkdir()) }
+        try {
+            val legacy = fixture(root, "ratings.tsv.gz", "tt0123456\t8.4\t123\ntt7654321\t7.1\t9\n")
+            legacy.setLastModified(1_700_000_000_000L)
+            val legacyDate = legacy.lastModified()
+            val store = RatingsIndexStore(root, clock = { 1_800_000_000_000L })
+            assertEquals(legacyDate, store.recover())
+            val events = mutableListOf<RatingsProbeEvent>()
+            val reopened = RatingsIndexStore(root, probe = { events.add(it) })
+            assertEquals(legacyDate, reopened.recover())
+            val ids = (0..10000).map { "tt" + it.toString().padStart(7, '0') }.toSet()
+            val initial = checkNotNull(reopened.read(ids + "tt7654321"))
+            assertEquals(ImdbRating(84, 123), initial.second["tt0123456"])
+            assertEquals(ImdbRating(71, 9), initial.second["tt7654321"])
+            assertTrue(checkNotNull(reopened.read(emptySet())).second.isEmpty())
+            repeat(100) { reopened.read(setOf("tt0123456")) }
+            assertEquals(102, events.count { it.stage == RatingsProbeStage.INDEX_QUERY })
+            assertEquals(0, events.count { it.stage == RatingsProbeStage.GZIP_PARSE })
+            val conflict = fixture(root, "conflict.gz", "tt0123456\t8.4\t123\ntt0123456\t8.5\t123\n")
+            try {
+                reopened.install(conflict)
+                fail("Conflicting duplicates must fail")
+            } catch (_: IOException) { }
+            assertEquals(initial, reopened.read(ids + "tt7654321"))
+            val replacement = fixture(root, "replacement.gz", "tt0123456\t9.1\t5\n")
+            reopened.install(replacement)
+            assertEquals(ImdbRating(91, 5), reopened.read(setOf("tt0123456"))?.second?.get("tt0123456"))
+            reopened.clear()
+            val afterClear = RatingsIndexStore(root)
+            assertNull(afterClear.recover())
+            assertNull(afterClear.read(setOf("tt0123456")))
+            assertTrue(replacement.isFile)
+            assertFalse(legacy.exists())
+        } finally { root.deleteRecursively() }
+    }
+}

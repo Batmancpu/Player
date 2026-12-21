@@ -75,13 +75,19 @@ internal class PlaybackController(
     }
 
     fun play(): Boolean = execute(PlaybackCommand.Play)
-    fun pause(): Boolean = execute(PlaybackCommand.Pause)
+    fun pause(): Boolean {
+        seekIntent.clear()
+        return execute(PlaybackCommand.Pause)
+    }
     fun seekTo(positionMs: Long): Boolean {
         seekIntent.clear()
         return execute(PlaybackCommand.Seek(positionMs))
     }
     fun setSpeed(speed: Float): Boolean = execute(PlaybackCommand.Speed(speed))
-    fun retry(): Boolean = execute(PlaybackCommand.Retry)
+    fun retry(): Boolean {
+        seekIntent.clear()
+        return execute(PlaybackCommand.Retry)
+    }
 
     fun toggle(): Boolean {
         val current = snapshot() ?: return false

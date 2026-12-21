@@ -1764,3 +1764,8 @@ B2 footer actions moved outside the nested scroll body.
 B2 verified on all gates; release verification follows.
 
 2026-12-20 · Glass B2 v0.1.1622 published and upgrade verified. B3 rail, edge and Search pin Mango 58063ee; verification pending. See glass-experience/STATUS.md.
+
+
+### Player quality · 2026-12-21
+
+2026-12-21 · Owner authorized Player quality Q0–Q5, one signed release after mandatory gates, with Mango frozen and Water read-only.

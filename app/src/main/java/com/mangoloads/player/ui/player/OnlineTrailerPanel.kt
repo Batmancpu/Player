@@ -60,6 +60,7 @@ import com.mangoloads.player.ui.library.OnlineTrailerTitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
 // The WebView checks both the CSS viewport and the native visible-area ratio.
@@ -134,11 +135,23 @@ internal fun OnlineTrailerPanel(trailer: KinoCheckTrailer, modifier: Modifier = 
     var terminalIncident by remember(activeId) { mutableStateOf<PreviewIncident?>(null) }
     LaunchedEffect(activeId, foreground, unavailable, coolingDown) {
         if (!foreground || unavailable || coolingDown) return@LaunchedEffect
-        val granted = PreviewEvidence.arm() ?: run { unavailable = true; return@LaunchedEffect }
-        lease = granted
-        try { awaitCancellation() } finally {
+        val coordinator = PreviewCoordinator.shared
+        val reservation = coordinator.reserveOnline() ?: run { unavailable = true; return@LaunchedEffect }
+        var owner: PreviewLease? = null
+        var granted: Long? = null
+        try {
+            coordinator.owner.first { it == null }
+            owner = coordinator.acquire(PreviewOwnerKey("", "online", activeId))
+            if (owner == null) { unavailable = true; return@LaunchedEffect }
+            coordinator.present(owner, PreviewPresentation.Preparing)
+            granted = PreviewEvidence.arm() ?: run { unavailable = true; return@LaunchedEffect }
+            lease = granted
+            awaitCancellation()
+        } finally {
             lease = null
-            PreviewEvidence.release(granted, terminalIncident)
+            granted?.let { PreviewEvidence.release(it, terminalIncident) }
+            owner?.let(coordinator::release)
+            coordinator.releaseOnline(reservation)
         }
     }
     val view = hosted?.takeIf { it.videoId == activeId && !it.released }

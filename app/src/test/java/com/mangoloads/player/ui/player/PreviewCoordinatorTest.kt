@@ -17,6 +17,33 @@ class PreviewCoordinatorTest {
         coordinator.release(next)
         assertNull(coordinator.owner.value)
     }
+    @Test fun onlineReservationPreventsLocalReacquisitionUntilReleased() {
+        val coordinator = PreviewCoordinator()
+        val local = PreviewOwnerKey("tree", "home", "title")
+        val first = coordinator.acquire(local)!!
+        val reservation = coordinator.reserveOnline()!!
+        assertNull(coordinator.reserveOnline())
+        coordinator.release(first)
+        assertNull(coordinator.acquire(local))
+        val online = coordinator.acquire(PreviewOwnerKey("", "online", "public"))!!
+        coordinator.releaseOnline(reservation + 1)
+        assertNull(coordinator.acquire(local))
+        coordinator.release(online)
+        coordinator.releaseOnline(reservation)
+        assertNotNull(coordinator.acquire(local))
+    }
+
+    @Test fun eligibilityRequiresForegroundSourceAndFreshConsent() {
+        val input = PreviewInput(true, true, true, false, true, true)
+        assertNull(previewPosterReason(input))
+        assertEquals(PreviewPosterReason.OFFSCREEN, previewPosterReason(input.copy(focused = false)))
+        assertEquals(PreviewPosterReason.OFFSCREEN, previewPosterReason(input.copy(modal = true)))
+        assertEquals(PreviewPosterReason.NO_SOURCE, previewPosterReason(input.copy(sourceEligible = false)))
+        assertEquals(PreviewPosterReason.DENIED, previewPosterReason(input.copy(consentRequired = true)))
+        assertNull(previewPosterReason(input.copy(consentRequired = true, consent = true)))
+        assertEquals(PreviewPosterReason.PROTECTED, previewPosterReason(input.copy(protected = true)))
+    }
+
     @Test fun presentationRequiresCurrentLeaseAndValidPlaybackOrder() {
         val coordinator = PreviewCoordinator()
         val key = PreviewOwnerKey("tree", "home", "title")

@@ -13,7 +13,7 @@ internal fun localAudienceScore(id: String?, raw: String?): AudienceScore? {
 }
 
 internal fun StoreListing.displayAudienceScore(snapshot: RatingsSnapshot?): AudienceScore? {
-    audienceScore?.let { return it }
+    audienceScore?.takeIf { it.imdbId == id }?.let { return it }
     val rating = snapshot?.ratings?.get(id) ?: return null
-    return AudienceScore(id, rating.tenths / 10.0, "IMDb personal dataset · ${rating.votes} votes")
+    return AudienceScore(id, rating.tenths / 10.0, "IMDb personal dataset")
 }

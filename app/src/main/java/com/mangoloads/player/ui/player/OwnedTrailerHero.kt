@@ -97,6 +97,15 @@ internal fun trailerHeroViewportReady(size: Int, offset: Int, viewportStart: Int
 @Composable
 internal fun rememberTrailerHeroForeground(): Boolean {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val view = androidx.compose.ui.platform.LocalView.current
+    var focused by remember(view) { mutableStateOf(view.hasWindowFocus()) }
+    DisposableEffect(view) {
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused = it }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose {
+            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+        }
+    }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -105,7 +114,10 @@ internal fun rememberTrailerHeroForeground(): Boolean {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    return foreground
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val keyguard = remember(context) { context.getSystemService(android.app.KeyguardManager::class.java) }
+    val power = remember(context) { context.getSystemService(android.os.PowerManager::class.java) }
+    return foreground && focused && keyguard?.isDeviceLocked != true && power?.isInteractive != false
 }
 
 /** Purely decorative. The poster stays underneath until the centered clip actually plays. */
@@ -115,10 +127,16 @@ internal fun OwnedTrailerHero(
     uri: Uri, owner: PreviewOwnerKey, modifier: Modifier = Modifier, allowLiveRunout: Boolean = false,
 ) {
     val coordinator = PreviewCoordinator.shared
+    val reservation by coordinator.onlineReservation.collectAsState()
+    if (reservation != null || previewPosterReason(PreviewInput(
+            visible = true, foreground = rememberTrailerHeroForeground(), focused = true,
+            modal = false, settled = true, powerAllowed = true, sourceEligible = true,
+        )) != null) return
     var lease by remember(owner, uri) { mutableStateOf<PreviewLease?>(null) }
     var finished by remember(owner, uri) { mutableStateOf(false) }
     LaunchedEffect(owner, uri) {
         while (isActive && lease == null && !finished) {
+            coordinator.onlineReservation.first { it == null }
             coordinator.owner.first { it == null }
             lease = coordinator.acquire(owner)
         }

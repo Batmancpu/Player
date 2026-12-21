@@ -34,6 +34,30 @@ class SeekIntentCoordinatorTest {
         assertNull(c.propose(stale.copy(readiness = PlaybackReadiness.ERROR), 1, 40))
     }
 
+    @Test fun mixedBurstUsesLatestIntentAndPauseClearsIt() {
+        val commands = mutableListOf<PlaybackCommand>()
+        val backend = object : PlaybackBackend {
+            override val identity = this@SeekIntentCoordinatorTest.identity
+            override fun snapshot() = stale.copy(capabilities = PlaybackCapabilities(seek = true, playPause = true))
+            override fun execute(command: PlaybackCommand): Boolean { commands += command; return true }
+            override fun release() {}
+        }
+        var time = 0L
+        val controller = PlaybackController(backend) { time }
+        repeat(200) { step ->
+            val delta = if (step % 2 == 0) 10_000L else -10_000L
+            assertTrue(controller.seekRelative(delta))
+            time += 50
+        }
+        assertEquals(60_000L, (commands.last() as PlaybackCommand.Seek).positionMs)
+        assertTrue(controller.pause())
+        assertNull(controller.lastRelativeTarget)
+        assertTrue(controller.seekRelative(10_000))
+        assertEquals(70_000L, (commands.last() as PlaybackCommand.Seek).positionMs)
+        controller.release()
+        assertFalse(controller.seekRelative(10_000))
+    }
+
     @Test fun controllerSendsAllBurstRequestsAndAbsoluteSeekResetsIntent() {
         val commands = mutableListOf<PlaybackCommand>()
         val backend = object : PlaybackBackend {

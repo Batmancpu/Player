@@ -2493,7 +2493,7 @@ private fun TitlePage(
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        if (!listing?.summary.isNullOrBlank() || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
+        if (metadata.synopsis != null || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("About", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
@@ -2502,23 +2502,23 @@ private fun TitlePage(
                     metadata.score?.let {
                         Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10 · ${it.source}", color = Muted)
                     }
-                    if (!listing?.summary.isNullOrBlank()) ExpandableSynopsis(listing?.summary.orEmpty(), { showSynopsis = true }, Modifier.padding(top = 10.dp))
+                    metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 10.dp)) }
                 }
             }
         }
         item(key = "information") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Information", style = MaterialTheme.typography.titleLarge)
-                DetailFact("Studio", listing?.studio?.ifBlank { null })
-                DetailFact("Released", listing?.released?.ifBlank { null } ?: title.year?.toString())
+                DetailFact("Studio", metadata.studio)
+                DetailFact("Released", metadata.release ?: title.year?.toString())
                 DetailFact("Local file run time", localRuntimeLabel(facts?.runtimeMinutes, facts == null))
-                DetailFact("Listed run time", listing?.runtime?.ifBlank { null })
-                DetailFact("Rated", listing?.rating?.ifBlank { null })
+                DetailFact("Listed run time", metadata.runtime)
+                DetailFact("Rated", metadata.certificate)
                 ImdbDetailFact(listing) {
                     showLookup = true
                     scope.launch { revealLookup() }
                 }
-                DetailFact("Regions of Origin", listing?.countries?.ifBlank { null })
+                DetailFact("Regions of Origin", metadata.regions)
                 Text("Languages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                 val episode = MediaNameParser.parse(playFile.displayName) as? ParsedMediaName.Episode
                 if (episode != null) Text("Season ${episode.season}, Episode ${episode.episode}", color = Muted)
@@ -2680,7 +2680,7 @@ private fun TitlePage(
     }
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings. Your video and subtitle files stay untouched.", onHide) { confirmHide = false }
     if (showSynopsis) {
-        CinemaSynopsisSheet(title.title, listing?.summary.orEmpty()) { showSynopsis = false }
+        CinemaSynopsisSheet(title.title, metadata.synopsis.orEmpty()) { showSynopsis = false }
     }
     if (showCredits) {
         val rosterScroll = rememberLazyListState()

@@ -55,8 +55,8 @@ internal fun readListing(row: JSONObject): StoreListing {
     val cast = row.optJSONArray("cast")
     val episodes = row.optJSONArray("episodes")
     return StoreListing(
-        poster = row.optString("poster"),
-        backdrop = row.optString("backdrop"),
+        poster = boundCatalogueArtwork(row.optString("poster"), row.optString("id")).orEmpty(),
+        backdrop = boundCatalogueArtwork(row.optString("backdrop"), row.optString("id")).orEmpty(),
         summary = row.optString("summary"),
         genre = row.optString("genre"),
         cast = if (cast == null) emptyList() else (0 until cast.length()).mapNotNull { i ->
@@ -70,7 +70,7 @@ internal fun readListing(row: JSONObject): StoreListing {
                 episode.optString("factsVideoId").takeIf(String::isNotBlank))
         },
         trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
-        logo = row.optString("logo"),
+        logo = boundCatalogueArtwork(row.optString("logo"), row.optString("id"), logo = true).orEmpty(),
         released = row.optString("released"),
         studio = row.optString("studio"),
         rating = row.optString("mpaa"),
@@ -636,7 +636,7 @@ internal suspend fun saveListing(
         .put("episodes", episodes)
         .put("trailerId", trailerId)
         .put("logo", artwork(details, "logo", "images.metahub.space", "images.cinemeta.strem.io"))
-        .put("poster", artwork(details, "poster").ifBlank { match.poster })
+        .put("poster", artwork(details, "poster").ifBlank { boundCatalogueArtwork(match.poster, match.id).orEmpty() })
         .put("backdrop", artwork(details, "background"))
         .put("summary", details.optString("description"))
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
@@ -1057,8 +1057,9 @@ private fun provenEpisodeThumbnails(previous: String?, parentId: String): Map<St
 }
 
 private fun artwork(details: JSONObject, key: String, vararg hosts: String): String {
-    val uri = Uri.parse(details.optString(key))
-    return if (uri.scheme == "https" && (if (hosts.isEmpty()) uri.host == "images.metahub.space" else uri.host in hosts)) uri.toString() else ""
+    val raw = details.optString(key)
+    val id = details.optString("imdb_id").ifBlank { details.optString("id") }
+    return boundCatalogueArtwork(raw, id, logo = "images.cinemeta.strem.io" in hosts).orEmpty()
 }
 
 private fun fetchObject(address: String): JSONObject {
@@ -1148,6 +1149,10 @@ internal fun selectedImdbIds(context: Context, tree: String, titles: List<LocalT
     val prefs = preferences(context, tree)
     return titles.mapNotNull { readStoredListing(prefs, it)?.id?.takeIf { id -> ListingId.matches(id) } }.toSet()
 }
+
+/** Only these preferences can change a selected title's merged IMDb binding. */
+internal fun imdbBindingPreferenceKeys(titles: List<LocalTitle>): Set<String> =
+    titles.flatMapTo(HashSet()) { listOf(it.key, sidecarKey(it)) }
 
 internal fun listingPreferences(context: Context, tree: String): SharedPreferences = preferences(context, tree)
 

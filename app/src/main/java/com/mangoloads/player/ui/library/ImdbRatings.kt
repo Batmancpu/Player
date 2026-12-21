@@ -28,9 +28,9 @@ private val imdbId = Regex("tt[0-9]{5,12}")
 private val decimal = Regex("(?:[1-9]\\.[0-9]|10\\.0)")
 private val votes = Regex("[0-9]{1,19}")
 
-/** Reads through EOF, including the gzip checksum. Only requested identities are retained. */
-internal fun parseImdbRatings(input: InputStream, ids: Set<String>, check: () -> Unit = {}): Map<String, ImdbRating> {
-    val result = HashMap<String, ImdbRating>()
+/** Streams validated rows through EOF so the gzip checksum is always checked. */
+internal fun streamImdbRatings(input: InputStream, check: () -> Unit = {}, consume: (String, ImdbRating) -> Unit): Long {
+    var usable = 0L
     GZIPInputStream(input, 65536).buffered(65536).use { stream ->
         var bytes = 0L
         fun line(): String? {
@@ -55,13 +55,21 @@ internal fun parseImdbRatings(input: InputStream, ids: Set<String>, check: () ->
             if (fields[1] == "\\N" || fields[2] == "\\N") continue
             if (!decimal.matches(fields[1]) || !votes.matches(fields[2])) throw IOException("Invalid rating")
             val count = fields[2].toLongOrNull() ?: throw IOException("Invalid vote count")
-            val rating = ImdbRating(fields[1].replace(".", "").toInt(), count)
-            if (fields[0] in ids) {
-                val previous = result.put(fields[0], rating)
-                if (previous != null && previous != rating) throw IOException("Conflicting rating")
-            }
+            consume(fields[0], ImdbRating(fields[1].replace(".", "").toInt(), count))
+            usable++
         }
-        if (rows == 0) throw IOException("Empty ratings file")
+    }
+    if (usable == 0L) throw IOException("Empty ratings file")
+    return usable
+}
+
+internal fun parseImdbRatings(input: InputStream, ids: Set<String>, check: () -> Unit = {}): Map<String, ImdbRating> {
+    val result = HashMap<String, ImdbRating>()
+    streamImdbRatings(input, check) { id, rating ->
+        if (id in ids) {
+            val previous = result.put(id, rating)
+            if (previous != null && previous != rating) throw IOException("Conflicting rating")
+        }
     }
     return result.toMap()
 }
@@ -70,38 +78,93 @@ internal object ImdbRatings {
     private val mutex = Mutex()
     private val mutable = MutableStateFlow<RatingsSnapshot?>(null)
     val snapshot = mutable.asStateFlow()
-    private val statusMutable = MutableStateFlow("No ratings imported")
+    private val statusMutable = MutableStateFlow("Opening ratings")
     val status = statusMutable.asStateFlow()
     private val progressMutable = MutableStateFlow<Int?>(null)
     val progress = progressMutable.asStateFlow()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var storeRoot: File? = null
+    private var index: RatingsIndexStore? = null
+    private var recovered = false
+    private var degradedMode = false
     private var ids: Set<String> = emptySet()
+    private var committed: Set<String>? = null
     private var epoch = 0L
-    private fun dir(context: Context) = File(context.noBackupFilesDir, "imdb-ratings").apply { mkdirs() }
-    private fun file(context: Context) = File(dir(context), "ratings.tsv.gz")
+    private var importJob: Job? = null
 
-    suspend fun match(context: Context, requested: Set<String>) = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            if (ids == requested && mutable.value != null) return@withLock
-            ids = requested.filterTo(HashSet()) { imdbId.matches(it) }
-            val file = file(context)
-            if (!file.exists()) { mutable.value = null; return@withLock }
-            val job = currentCoroutineContext()
-            try {
-                val map = file.inputStream().use { parseImdbRatings(it, ids) { job.ensureActive() } }
-                mutable.value = RatingsSnapshot(file.lastModified(), "IMDb personal dataset", ++epoch, map)
-                statusMutable.value = "Matched ${map.size} of ${ids.size} verified titles"
+    private fun store(context: Context): RatingsIndexStore {
+        val root = File(context.noBackupFilesDir, "imdb-ratings")
+        if (storeRoot != root) {
+            storeRoot = root
+            index = RatingsIndexStore(root)
+            recovered = false
+            degradedMode = false
+            committed = null
+            mutable.value = null
+        }
+        return checkNotNull(index)
+    }
+
+    private suspend fun refresh(context: Context) {
+        val store = store(context)
+        val selected = ids
+        try {
+            val result = if (degradedMode) store.readDegraded(selected) else try {
+                if (!recovered) {
+                    store.recover()
+                    recovered = true
+                }
+                store.read(selected)
             } catch (e: CancellationException) { throw e }
-            catch (_: IOException) { statusMutable.value = "Stored ratings could not be read" }
+            catch (_: Exception) {
+                degradedMode = true
+                store.readDegraded(selected)
+            }
+            mutable.value = result?.let { (date, ratings) ->
+                RatingsSnapshot(date, "IMDb personal dataset", ++epoch, ratings)
+            }
+            committed = selected
+            statusMutable.value = when {
+                degradedMode -> "Ratings index unavailable. Using the local snapshot temporarily"
+                result == null -> "No ratings imported"
+                else -> "Matched ${result.second.size} of ${selected.size} verified titles"
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) {
+            committed = null
+            mutable.value = null
+            statusMutable.value = "Stored ratings need repair"
         }
     }
 
+    suspend fun match(context: Context, requested: Set<String>) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val selected = requested.filterTo(HashSet()) { imdbId.matches(it) }
+            if (committed == selected && storeRoot == File(context.noBackupFilesDir, "imdb-ratings")) return@withLock
+            committed = null
+            ids = selected
+            refresh(context)
+        }
+    }
+
+    /** Import survives leaving Settings. Cancellation remains explicit. */
+    @Synchronized fun startImport(context: Context, uri: Uri?): Job {
+        importJob?.takeIf { it.isActive }?.let { return it }
+        return scope.launch { import(context.applicationContext ?: context, uri) }.also { importJob = it }
+    }
+
+    @Synchronized fun cancelImport() { importJob?.cancel() }
+
     suspend fun import(context: Context, uri: Uri?) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val temp = File(dir(context), "incoming.tmp")
+            val root = File(context.noBackupFilesDir, "imdb-ratings").apply { mkdirs() }
+            val temp = File(root, "incoming-${java.util.UUID.randomUUID()}.tmp")
             var connection: HttpsURLConnection? = null
             progressMutable.value = 0
             try {
-                if (dir(context).usableSpace < COMPRESSED + 16 * 1024 * 1024) throw IOException("Insufficient free space")
+                val required = COMPRESSED + (384L + 32L) * 1024 * 1024
+                if (root.usableSpace < required)
+                    throw IOException("At least ${required / 1024 / 1024} MiB free space required")
                 val input: InputStream
                 var length = -1L
                 if (uri != null) {
@@ -132,25 +195,31 @@ internal object ImdbRatings {
                             total += n
                             if (total > COMPRESSED) throw IOException("File exceeds limit")
                             output.write(buffer, 0, n)
-                            progressMutable.value = if (length > 0) (total * 90 / length).toInt().coerceIn(0, 90) else 0
+                            progressMutable.value = if (length > 0) (total * 80 / length).toInt().coerceIn(0, 80) else 0
                         }
                         if (length >= 0 && total != length) throw IOException("Incomplete download")
                         output.fd.sync()
                     }
                 }
-                progressMutable.value = 95
-                val map = temp.inputStream().use { parseImdbRatings(it, ids) { job.ensureActive() } }
-                job.ensureActive()
-                val destination = file(context)
-                Files.move(temp.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                destination.setLastModified(System.currentTimeMillis())
-                mutable.value = RatingsSnapshot(destination.lastModified(), "IMDb personal dataset", ++epoch, map)
-                statusMutable.value = "Matched ${map.size} of ${ids.size} verified titles"
+                progressMutable.value = 90
+                store(context).install(temp)
+                recovered = true
+                degradedMode = false
+                committed = null
+                refresh(context)
             } catch (e: CancellationException) {
-                statusMutable.value = "Cancelled. Previous ratings retained"
+                // Cancellation can arrive just after the atomic publication point.
+                withContext(NonCancellable) {
+                    recovered = false
+                    degradedMode = false
+                    committed = null
+                    refresh(context)
+                }
+                statusMutable.value = "Import cancelled. Local ratings checked"
                 throw e
             } catch (e: Exception) {
-                statusMutable.value = "Import failed. Previous ratings retained"
+                statusMutable.value = if (e.message?.contains("MiB free space") == true)
+                    e.message!! else "Import failed. Previous ratings retained"
             } finally {
                 connection?.disconnect()
                 temp.delete()
@@ -161,11 +230,19 @@ internal object ImdbRatings {
 
     suspend fun clear(context: Context) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            file(context).delete()
-            File(dir(context), "incoming.tmp").delete()
-            mutable.value = null
-            ++epoch
-            statusMutable.value = "Ratings cleared"
+            try {
+                store(context).clear()
+                recovered = true
+                degradedMode = false
+                committed = null
+                mutable.value = null
+                ++epoch
+                statusMutable.value = "Ratings cleared"
+            } catch (_: Exception) {
+                committed = null
+                mutable.value = null
+                statusMutable.value = "Ratings cleared; cleanup incomplete"
+            }
         }
     }
 }

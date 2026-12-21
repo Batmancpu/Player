@@ -33,7 +33,16 @@ class ImdbRatingsTest {
         }
         rejects(gzip("<html>error</html>"))
     }
+    @Test fun streamingPreservesLeadingZerosAndRejectsEmptyUsableRows() {
+        val seen = mutableListOf<Pair<String, ImdbRating>>()
+        val count = streamImdbRatings(ByteArrayInputStream(gzip(header + "tt0001234\t1.0\t0\n"))) { id, rating ->
+            seen.add(id to rating)
+        }
+        assertEquals(1L, count)
+        assertEquals(listOf("tt0001234" to ImdbRating(10, 0)), seen)
+        rejects(gzip(header + "tt1234567\t\\N\t12\n"))
+    }
     @Test fun missingFieldsAreUnavailable() {
-        assertTrue(parse(gzip(header + "tt1234567\t\\N\t12\n")).isEmpty())
+        assertTrue(parse(gzip(header + "tt1234567\t\\N\t12\ntt7654321\t7.1\t3\n")).isEmpty())
     }
 }

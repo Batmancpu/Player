@@ -21,6 +21,21 @@ internal sealed interface PreviewPresentation {
 
 internal data class PreviewSession(val lease: PreviewLease?, val presentation: PreviewPresentation)
 
+internal data class PreviewInput(
+    val visible: Boolean, val foreground: Boolean, val focused: Boolean,
+    val modal: Boolean, val settled: Boolean, val powerAllowed: Boolean,
+    val sourceEligible: Boolean, val consentRequired: Boolean = false,
+    val consent: Boolean = false, val protected: Boolean = false,
+)
+
+internal fun previewPosterReason(input: PreviewInput): PreviewPosterReason? = when {
+    input.protected -> PreviewPosterReason.PROTECTED
+    !input.foreground || !input.focused || !input.visible || input.modal || !input.settled || !input.powerAllowed -> PreviewPosterReason.OFFSCREEN
+    !input.sourceEligible -> PreviewPosterReason.NO_SOURCE
+    input.consentRequired && !input.consent -> PreviewPosterReason.DENIED
+    else -> null
+}
+
 /** One decorative decoder at a time. Late callbacks cannot change a newer owner. */
 internal class PreviewCoordinator {
     private val mutableOwner = MutableStateFlow<PreviewLease?>(null)
@@ -28,9 +43,23 @@ internal class PreviewCoordinator {
     private val mutableSession = MutableStateFlow(PreviewSession(null, PreviewPresentation.Released))
     val session = mutableSession.asStateFlow()
     private var sequence = 0L
+    private val mutableOnlineReservation = MutableStateFlow<Long?>(null)
+    val onlineReservation = mutableOnlineReservation.asStateFlow()
+
+    @Synchronized fun reserveOnline(): Long? {
+        if (mutableOnlineReservation.value != null) return null
+        val token = ++sequence
+        mutableOnlineReservation.value = token
+        return token
+    }
+
+    @Synchronized fun releaseOnline(token: Long) {
+        if (mutableOnlineReservation.value == token) mutableOnlineReservation.value = null
+    }
+
 
     @Synchronized fun acquire(key: PreviewOwnerKey): PreviewLease? {
-        if (mutableOwner.value != null) return null
+        if (mutableOwner.value != null || (mutableOnlineReservation.value != null && key.route != "online")) return null
         val lease = PreviewLease(key, ++sequence)
         mutableSession.value = PreviewSession(lease, PreviewPresentation.Resolving)
         mutableOwner.value = lease

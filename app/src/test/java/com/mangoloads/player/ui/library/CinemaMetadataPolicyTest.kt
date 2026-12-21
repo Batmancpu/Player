@@ -14,6 +14,14 @@ class CinemaMetadataPolicyTest {
             assertNull(url, approvedCatalogueArtwork(url, true))
         }
     }
+    @Test fun artworkMustMatchTheConfirmedIdentity() {
+        val good = "https://images.metahub.space/poster/medium/tt0123456/img"
+        assertEquals(good, boundCatalogueArtwork(good, "tt0123456"))
+        assertNull(boundCatalogueArtwork(good, "tt7654321"))
+        assertNull(boundCatalogueArtwork(good, null))
+        assertNull(boundCatalogueArtwork(good + "?token=private", "tt0123456"))
+        assertNull(boundCatalogueArtwork(good.replace("/img", "/../img"), "tt0123456"))
+    }
     @Test fun absentFactsAndLocalVariants() {
         assertTrue(cinemaMetadata(null, null).genres.isEmpty())
         assertNull(cinemaMetadata(null, null).score)

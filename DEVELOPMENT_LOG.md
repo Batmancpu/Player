@@ -4385,3 +4385,8 @@ Glass B4 implementation is in verification. See [glass experience status](docs/p
 ## 2026-12-21 · Player quality and Water separation
 
 Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval. Added [implementation order, acceptance tests and ledger](docs/player-quality/README.md), shared Water contract, pause clarification, context and issue record. Source review found process-local score matches and different SDK floors. No production code, CI, dependency, signing or release changes. Runtime verification pending.
+
+
+### Player quality · 2026-12-21
+
+2026-12-21 · Player quality: Added private indexed ratings, identity-bound artwork, content facts, preview ownership and synthetic fixtures. Verification is in progress. See docs/player-quality/STATUS.md.

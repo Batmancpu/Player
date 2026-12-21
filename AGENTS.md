@@ -167,6 +167,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+2026-12-21 · Player quality GO. Durable ratings index, bound artwork, content facts and preview ownership are in verification. See docs/player-quality/STATUS.md for evidence and outstanding gates. Mango and Water remain unchanged.
+
 - 2026-12-21 · Added docs/player-quality and linked continuity records. Documentation only, no runtime tests. Next Q0.00 on explicit quality GO.
 
 ### 2026-12-20 · Glass Experience B2
