@@ -126,3 +126,5 @@ B4 passed [full Android and offline gates](https://github.com/Batmancpu/Player/a
 B4 [v0.1.1861](https://github.com/Batmancpu/Player/releases/download/v0.1.1861/brrPlayer-release-1861.apk) published at d8cf5be2af2db0b4a9906165784043581b816448. APK SHA-256 d41a8633f26773c158e5c3b79aecf9c1f2de410d367860628162b1706a0c6b94, permanent signer 4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf. [Public upgrade verification](https://github.com/Batmancpu/Player/actions/runs/50727900829) is running.
 A supplemental focused poster rerun found a virtual row lookup race after the full suite passed. Use the visible row bounds and accessibility scrolling, and recheck it with B5.
 B5 pins the verified E5-capable revision 8e67f6b2d7ff387c46bbfb04d3ebbbf3bb5ad18d. Metadata projection, artwork host validation, local edition facts and preview consent are under verification.
+
+B5 ordinary CI caught a source-contract assertion using the previous artwork argument. Update it to require approved-host validation for both poster and backdrop, and rerun all gates.

@@ -9,7 +9,8 @@ class AdditionalAHeroContract(unittest.TestCase):
         home = (UI / "cinema/CinemaPresentation.kt").read_text()
         hero = cinema.split("internal fun rememberHeroArtwork(", 1)[1].split("private fun CinemaArtwork(", 1)[0]
         self.assertIn("findHeroPosterCandidates(title, preferTextless = hasSeparateLogo, heroRole = heroRole)", hero)
-        self.assertIn("orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole)", hero)
+        self.assertIn("orderHeroPosters(it, approvedCatalogueArtwork(remotePoster), hasSeparateLogo, pinnedPoster, heroRole)", hero)
+        self.assertIn("approvedCatalogueArtwork(remoteBackdrop)", hero)
         self.assertNotIn("listing?.backdrop", hero)
         self.assertIn("rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,", home)
         detail = cinema.split("private fun DetailHeader(", 1)[1].split("private fun SeasonSelector(", 1)[0]
