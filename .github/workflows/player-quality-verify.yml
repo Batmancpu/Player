@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/player-quality-verify.yml]
-permissions: {}\n# The [verify-player-quality] event waits for both gates before requesting publication.
+permissions: {}
+# The [verify-player-quality] event waits for both gates before requesting publication.
 jobs:
   dispatch:
     if: github.repository == 'Batmancpu/Player' && contains(github.event.head_commit.message, '[verify-player-quality]')
