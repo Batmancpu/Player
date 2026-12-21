@@ -70,3 +70,5 @@ jobs:
 # Observe asynchronous brightness application on the main thread [verify-glass-b4]
 
 # Verify compact engine controls and fresh accessibility nodes [verify-glass-b4]
+
+# Verify constrained shared switches [verify-glass-b4]
