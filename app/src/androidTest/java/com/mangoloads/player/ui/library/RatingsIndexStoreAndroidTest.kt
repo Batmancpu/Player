@@ -4,6 +4,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import android.content.Intent
 import java.io.File
 import java.io.IOException
 import java.util.zip.GZIPOutputStream
@@ -68,13 +69,27 @@ class RatingsIndexStoreAndroidTest {
             .apply { check(delete() && mkdir()) }
         try {
             val source = fixture(root, "synthetic-ratings.gz", "tt0123456\t8.4\t123\ntt7654321\t7.1\t9\n")
-            val first = RatingsIndexStore(root)
-            first.install(source)
-            assertEquals(ImdbRating(84, 123), first.read(setOf("tt0123456"))?.second?.get("tt0123456"))
+            val result = File(root, "controller-result.txt")
+            target.startService(Intent(target, RatingsIndexProcessControllerService::class.java)
+                .putExtra(RatingsIndexProcessControllerService.ROOT, root.absolutePath)
+                .putExtra(RatingsIndexProcessControllerService.SOURCE, source.absolutePath)
+                .putExtra(RatingsIndexProcessControllerService.RESULT, result.absolutePath))
+            val deadline = android.os.SystemClock.elapsedRealtime() + 20_000
+            while (!result.isFile && android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(25)
+            assertTrue("Separate ratings controller did not finish", result.isFile)
+            val outcome = result.readText().split(':')
+            assertEquals("ok", outcome.first())
+            val pidText = outcome.getOrNull(1)
+            assertNotNull("Controller process did not report a pid", pidText)
+            val controllerPid = pidText!!.toInt()
+            assertNotEquals("Controller must have its own process", android.os.Process.myPid(), controllerPid)
 
-            // Stop only the clean instrumentation target. No package data or grants are cleared.
-            val command = instrumentation.uiAutomation.executeShellCommand("am force-stop ${target.packageName}")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
+            // Kill only the debug-only ratings controller process. The test process and app data remain intact.
+            android.os.Process.killProcess(controllerPid)
+            val processDeadline = android.os.SystemClock.elapsedRealtime() + 5_000
+            while (File("/proc/$controllerPid").exists() && android.os.SystemClock.elapsedRealtime() < processDeadline)
+                Thread.sleep(25)
+            assertFalse("Ratings controller process remained alive", File("/proc/$controllerPid").exists())
 
             val afterRestart = RatingsIndexStore(root)
             assertNotNull(afterRestart.recover())

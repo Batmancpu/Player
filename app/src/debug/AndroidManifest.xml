@@ -1,14 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Synthetic SAF fixture is debug-only; keep it out of every release variant. -->
-        <provider
-            android:name="com.mangoloads.player.ui.library.SyntheticSafProvider"
-            android:authorities="${applicationId}.synthetic"
-            android:exported="false" />
-        <activity
-            android:name="com.mangoloads.player.ui.library.PreviewTestActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
-            android:exported="false" />
+        <service
+            android:name="com.mangoloads.player.ui.library.RatingsIndexProcessControllerService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":ratings_quality_controller" />
     </application>
 </manifest>
