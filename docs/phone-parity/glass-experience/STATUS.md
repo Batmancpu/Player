@@ -132,3 +132,11 @@ B5 ordinary CI caught a source-contract assertion using the previous artwork arg
 B5 device verification caught edition-picker accessibility labels losing exact filenames. Keep the concise visible label and restore the full filename in the accessible description. Reverify all gates.
 
 The [synthetic failure screenshot](https://github.com/Batmancpu/Player/actions/runs/50733153554) showed the poster sheet footer outside the viewport. Bound the sheet to the available height, keep the action footer visible, and reverify.
+
+## Paused at owner request — 2026-12-21
+The owner explicitly requested an immediate pause. Stop implementation, further dispatches and releases until a new GO. Previously dispatched runs may finish independently.
+
+B1–B4 are published. B4 [v0.1.1861](https://github.com/Batmancpu/Player/releases/download/v0.1.1861/brrPlayer-release-1861.apk) passed [public download and in-place upgrade](https://github.com/Batmancpu/Player/actions/runs/50727900829), 1751 → 1861. APK SHA-256 d41a8633f26773c158e5c3b79aecf9c1f2de410d367860628162b1706a0c6b94, permanent signer 4d2f1789ed27d3961335fe36456455bd9a310b0dcdf41e8ccc925398339e80bf.
+
+B5 is unshipped. Last implementation head 040e2f876151de70cc3ef1be7e586c971696665b fixes the poster sheet footer after a synthetic failure screenshot showed it below the viewport. [Verification dispatch](https://github.com/Batmancpu/Player/actions/runs/50733618480) launched [full/ordinary and focused runs](https://github.com/Batmancpu/Player/actions?query=branch%3Amain). At pause the ordinary run 50733618502 was pending and the dispatched runs 50733643714, 50733640385, 50733637587, 50733635002 were queued or running. Recheck their conclusions and exact head before resuming. No B5 release has been authorized by a passing gate yet.
+B6/B7 remain unintegrated. Partial B6 draft Git object 2ad5ffc938a0e97e1f278c13f723e7eb432f4a44 is unreferenced and may be garbage-collected. Rebuild or recover it if available. Resume B5 verification and signed release first, then B6 and B7 in order. Preserve existing signing, data and all gates.
