@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 68684)
-Total output lines: 4734
-
 package com.mangoloads.player.ui.library
 
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -1737,7 +1734,1318 @@ class PreviewUiAndroidTest {
             instrumentation.runOnMainSync {
                 val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
                 imeHidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
-                    insets.getInsets(WindowInsetsCompa…18684 tokens truncated…AY_MS, delay.intValue)
+                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
+            }
+            val dockReady = hasCommittedDockSelection(3)
+            hiddenSamples = if (imeHidden && dockReady) hiddenSamples + 1 else 0
+            hiddenSamples >= 4
+        })
+    }
+
+    private fun hasSelectedSemanticsOnLabelOrParent(value: String): Boolean {
+        var selected = false
+        val selectedState = context.getString(com.mangoloads.player.R.string.nav_item_selected)
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.text?.toString() == value || node.contentDescription?.toString() == value) {
+                var ancestor: AccessibilityNodeInfo? = node
+                repeat(8) {
+                    if (ancestor?.isSelected == true || ancestor?.stateDescription?.toString() == selectedState) selected = true
+                    ancestor = ancestor?.parent
+                }
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        automation.rootInActiveWindow?.let(::visit)
+        return selected
+    }
+
+    private fun click(node: AccessibilityNodeInfo) {
+        val label = node.text?.toString()
+        val description = node.contentDescription?.toString()
+        val deadline = SystemClock.uptimeMillis() + 3_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val fresh = if (label != null || description != null) {
+                find { (label == null || it.text?.toString() == label) &&
+                    (description == null || it.contentDescription?.toString() == description) &&
+                    it.isVisibleToUser && it.isEnabled } ?: node
+            } else node
+            var target: AccessibilityNodeInfo? = fresh
+            while (target != null && !target.isClickable) target = target.parent
+            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            // A virtual text node can lose its parent during a Compose transition.
+            val bounds = Rect().also(fresh::getBoundsInScreen)
+            if (fresh.isVisibleToUser && fresh.isEnabled && !bounds.isEmpty && isInsideVisibleAppBounds(fresh)) {
+                tapPosterForCapture(bounds)
+                return
+            }
+            SystemClock.sleep(50)
+        }
+        error("No accessible action for $label / $description; ${activeWindowSummary()}")
+    }
+
+    private fun clickLastClickableLabel(label: String) {
+        val deadline = SystemClock.uptimeMillis() + 3_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var target: AccessibilityNodeInfo? = null
+            fun visit(node: AccessibilityNodeInfo) {
+                if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
+                    var clickable: AccessibilityNodeInfo? = node
+                    while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+                    if (clickable != null) target = clickable
+                }
+                for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+            }
+            automation.rootInActiveWindow?.let(::visit)
+            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            SystemClock.sleep(50)
+        }
+        error("No clickable navigation item for $label; ${activeWindowSummary()}")
+    }
+
+    private fun visibleGlassSetting(): AccessibilityNodeInfo {
+        val headingLabel = context.getString(com.mangoloads.player.R.string.catalogue_settings)
+        var previousHeadingBounds: Rect? = null
+        var stableHeadingSamples = 0
+        for (attempt in 0 until 30) {
+            val heading = find {
+                it.text?.toString() == headingLabel && isInsideVisibleAppBounds(it)
+            }
+            if (heading != null) {
+                val bounds = Rect().also(heading::getBoundsInScreen)
+                if (bounds == previousHeadingBounds) stableHeadingSamples++ else stableHeadingSamples = 0
+                previousHeadingBounds = bounds
+                if (stableHeadingSamples >= 2) break
+            }
+            SystemClock.sleep(100)
+        }
+        assertTrue(
+            "Settings sheet did not expose its heading; ${activeWindowSummary()}",
+            stableHeadingSamples >= 2,
+        )
+        var previousBounds: Rect? = null
+        var stableSamples = 0
+        repeat(12) {
+            val switch = find {
+                it.contentDescription?.toString()?.startsWith("Liquid Glass effects,") == true &&
+                    isInsideVisibleAppBounds(it)
+            }
+            if (switch != null) {
+                val bounds = Rect().also(switch::getBoundsInScreen)
+                if (bounds == previousBounds) stableSamples++ else stableSamples = 0
+                previousBounds = bounds
+                if (stableSamples >= 2) return switch
+            } else {
+                previousBounds = null
+                stableSamples = 0
+                if (!scrollForwardOnSmallestScrollable()) {
+                    assertTrue("Could not scroll settings to the Glass switch; ${activeWindowSummary()}", swipeUpFromVisibleSheetText())
+                }
+            }
+            SystemClock.sleep(150)
+        }
+        return awaitNode {
+            it.contentDescription?.toString()?.startsWith("Liquid Glass effects,") == true &&
+                isInsideVisibleAppBounds(it)
+        }
+    }
+
+    private fun scrollForwardOnSmallestScrollable(): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScrollable && node.actionList.any {
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                }) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                scrollableNodes += (bounds.width() * bounds.height()) to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        // Prefer the innermost list/sheet so test scrolling cannot move the background catalogue.
+        return scrollableNodes.maxByOrNull { it.first }?.second
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+    }
+
+    private fun scrollLargestVerticalCatalogueForward(): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val screen = activeScreenBounds()
+        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScrollable && node.actionList.any {
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                }) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        // Accessibility can expose the whole decor/content wrapper as scrollable in
+        // addition to the actual LazyColumn. Prefer the largest scrollable viewport
+        // that ends above the dock/system gesture area; otherwise a successful
+        // ACTION_SCROLL can target a wrapper that cannot move the catalogue.
+        val catalogueCandidates = candidates.filter { (_, node) ->
+            val bounds = Rect().also(node::getBoundsInScreen)
+            bounds.height() < screen.height() * .96f && bounds.bottom <= screen.bottom - screen.height() / 12
+        }
+        return (catalogueCandidates.ifEmpty { candidates }).maxByOrNull { it.first }?.second
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+    }
+
+    /** Exercise the same nested-scroll path used by a user's finger, not only accessibility paging. */
+    private fun swipeLargestVerticalCatalogue(upward: Boolean): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val screen = activeScreenBounds()
+        if (screen.isEmpty) return false
+        val candidates = mutableListOf<Pair<Int, Rect>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScrollable && node.actionList.any {
+                    it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                }) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.height() > bounds.width()) candidates += bounds.width() * bounds.height() to bounds
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        // Do not mistake Android's full-screen decor wrapper for the catalogue.
+        // The wrapper may advertise scrolling while the actual Compose LazyColumn
+        // is a smaller child above the floating navigation dock.
+        val catalogueCandidates = candidates.filter { (_, bounds) ->
+            bounds.height() < screen.height() * .96f && bounds.bottom <= screen.bottom - screen.height() / 12
+        }
+        val listBounds = (catalogueCandidates.ifEmpty { candidates }).maxByOrNull { it.first }?.second ?: return false
+        // Keep the gesture inside the catalogue, clear of the floating dock and system navigation area.
+        val safeTop = maxOf(listBounds.top + listBounds.height() / 8, screen.top + screen.height() / 8)
+        // The cinema dock is 80 dp tall and navigationBarsPadding moves it above the system inset;
+        // reserving the bottom quarter avoids starting a vertical drag on its hit region.
+        val safeBottom = minOf(listBounds.bottom - listBounds.height() / 8, screen.bottom - screen.height() / 4)
+        if (safeBottom - safeTop < 120) return false
+        val startY = if (upward) safeBottom else safeTop
+        val endY = if (upward) safeTop else safeBottom
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe ${listBounds.centerX()} $startY ${listBounds.centerX()} $endY 280"),
+        ).use { it.readBytes() }
+        return true
+    }
+
+    /** Read a fresh accessibility snapshot: a selected or end-of-list node need not offer forward scroll. */
+    private fun freshVisibleBounds(resourceId: String): Rect? {
+        // Compose virtual nodes may reject refresh even while visible. Read
+        // a fresh tree instead of refreshing the old virtual node.
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+        val screen = activeScreenBounds()
+        // Compose can report a clipped lazy container as invisible while its
+        // on-screen bounds and scroll semantics remain valid. Require real
+        // intersecting screen geometry before injecting any gesture.
+        return findAll { it.viewIdResourceName == resourceId }.mapNotNull { node ->
+            Rect().also(node::getBoundsInScreen).takeIf { !it.isEmpty && Rect.intersects(it, screen) }
+        }.maxByOrNull { it.width().toLong() * it.height() }
+    }
+
+    /** Use the actual Home LazyColumn, not its nested horizontally scrollable spotlight. */
+    private fun swipeProductionHome(upward: Boolean, stepPx: Int? = null): Boolean {
+        if (automation.rootInActiveWindow?.packageName?.toString() != context.packageName) return false
+        val viewport = freshVisibleBounds("cinema-catalogue-HOME") ?: return false
+        val screen = activeScreenBounds()
+        if (!viewport.intersect(screen)) return false
+        val margin = maxOf(8, screen.height() / 40)
+        val dockTop = visibleDockTabs().map { Rect().also(it::getBoundsInScreen).top }.minOrNull()
+            ?: screen.bottom - screen.height() / 5
+        val top = maxOf(viewport.top + margin, screen.top + screen.height() / 8)
+        val bottom = minOf(viewport.bottom - margin, dockTop - margin, screen.bottom - screen.height() / 5)
+        if (bottom - top < screen.height() / 5) return false
+        val x = viewport.left + viewport.width() / 4
+        val startY = if (upward) bottom else top
+        val endY = if (upward) stepPx?.let { maxOf(top, bottom - it) } ?: top
+            else stepPx?.let { minOf(bottom, top + it) } ?: bottom
+        val durationMs = if (stepPx == null) 280 else 440
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe $x $startY $x $endY $durationMs"),
+        ).use { it.readBytes() }
+        return true
+    }
+
+    private fun searchFieldBounds(): Rect? = freshVisibleBounds("Search your library")
+
+    private fun firstSearchPosterBounds(): Rect? {
+        val node = find { it.contentDescription?.toString()?.startsWith("Film 1,") == true } ?: return null
+        if (!node.refresh() || !node.isVisibleToUser) return null
+        return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+    }
+
+    /** Swipe within the tagged production LazyColumn, below the live field and above the dock. */
+    private fun swipeProductionSearch(upward: Boolean): Boolean {
+        if (automation.rootInActiveWindow?.packageName?.toString() != context.packageName) return false
+        val viewport = freshVisibleBounds("cinema-catalogue-SEARCH") ?: return false
+        val field = searchFieldBounds() ?: return false
+        val screen = activeScreenBounds()
+        if (!viewport.intersect(screen)) return false
+        val margin = maxOf(8, screen.height() / 40)
+        val top = maxOf(viewport.top + margin, field.bottom + margin)
+        val dockTop = visibleDockTabs().map { Rect().also(it::getBoundsInScreen).top }.minOrNull()
+            ?: screen.bottom - screen.height() / 5
+        val bottom = minOf(viewport.bottom - margin, dockTop - margin, screen.bottom - screen.height() / 4)
+        if (bottom - top < maxOf(32, screen.height() / 10)) return false
+        val startY = if (upward) bottom else top
+        val endY = if (upward) top else bottom
+        // Use real touch input, not ACTION_SCROLL_FORWARD (which is absent at a list boundary).
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe ${viewport.centerX()} $startY ${viewport.centerX()} $endY 280"),
+        ).use { it.readBytes() }
+        return true
+    }
+
+    private fun swipeUpFromVisibleSheetText(): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        val screen = activeScreenBounds()
+        if (screen.isEmpty) return false
+        val safeTop = screen.top + screen.height() / 3
+        // Stay clear of Android's bottom gesture/navigation region: an upward swipe there can
+        // leave the app and make a sheet-scroll test look like a product dismissal bug.
+        val safeBottom = screen.bottom - maxOf(24, screen.height() / 20)
+        val candidates = mutableListOf<Pair<Rect, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if ((!node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank()) &&
+                bounds.width() > 0 && bounds.height() > 0 && bounds.bottom <= safeBottom
+            ) candidates += bounds to node
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        // Anchor the gesture to the actual modal sheet, then stay clear of both its drag
+        // handle and Android's bottom Home gesture area.
+        val handleBounds = Rect()
+        find { it.contentDescription?.toString() == "Drag handle" }?.getBoundsInScreen(handleBounds)
+        val sheetContentTop = maxOf(safeTop, handleBounds.bottom + maxOf(16, screen.height() / 40))
+        val target = candidates
+            .filter { it.first.centerY() in sheetContentTop..safeBottom }
+            .maxByOrNull { it.first.bottom }
+        if (target == null) {
+            // LazyColumn may keep offscreen virtual descendants in the accessibility tree. If
+            // none are currently safe to anchor on, swipe inside the known bottom-sheet body.
+            if (handleBounds.isEmpty || handleBounds.bottom >= safeBottom) return false
+            val startY = (safeBottom - maxOf(24, screen.height() / 18)).coerceAtLeast(sheetContentTop + 1)
+            val endY = (startY - screen.height() / 3).coerceAtLeast(sheetContentTop + maxOf(32, screen.height() / 12))
+            if (endY >= startY) return false
+            val centerX = screen.centerX()
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input swipe $centerX $startY $centerX $endY 300"),
+            ).use { it.readBytes() }
+            return true
+        }
+        val fromX = target.first.centerX()
+        val fromY = target.first.centerY().coerceAtMost(safeBottom)
+        val toY = (fromY - screen.height() / 3).coerceAtLeast(safeTop)
+        if (toY >= fromY) return false
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input swipe $fromX $fromY $fromX $toY 300"),
+        ).use { it.readBytes() }
+        return true
+    }
+
+    private fun openAccountSettings() {
+        val deadline = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (find { it.contentDescription?.toString() == "Close settings" } != null) return
+            val action = find { it.text?.toString() == "Account Settings" && it.isVisibleToUser }
+            if (action != null) click(action)
+            else {
+                val profile = find { it.contentDescription?.toString() == "Open profile" && it.isVisibleToUser }
+                if (profile != null) click(profile)
+            }
+            if (awaitCondition(3_000) { find { it.contentDescription?.toString() == "Close settings" } != null }) return
+        }
+        error("Account Settings did not open; ${activeWindowSummary()}")
+    }
+
+    /** Navigation is idempotent. Wait for its destination before continuing the test. */
+    private fun openSettingsPage(label: String, destination: String) {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (find { it.text?.toString() == destination && it.isVisibleToUser } != null) return
+            val action = find { it.text?.toString() == label && it.isVisibleToUser }
+            if (action != null) {
+                var clickable: AccessibilityNodeInfo? = action
+                while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+                clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            if (awaitCondition(1_500) { find { it.text?.toString() == destination && it.isVisibleToUser } != null }) return
+        }
+        error("Settings page $label did not open; ${activeWindowSummary()}")
+    }
+
+    private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
+        fun visible() = findAll { it.isVisibleToUser && isInsideVisibleAppBounds(it) &&
+            (it.text?.toString() == value || it.contentDescription?.toString() == value) }.lastOrNull()
+        fun scroll(forward: Boolean): Boolean {
+            val action = if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
+            val candidates = findAll { node ->
+                node.isVisibleToUser && node.isScrollable && node.actionList.any { it.id == action }
+            }
+            return candidates.lastOrNull()?.performAction(action) == true
+        }
+        // Scroll the list through its accessibility action. A downward touch at
+        // the top of a sheet is a dismiss gesture, so it cannot be used to reset it.
+        for (forward in listOf(true, false)) {
+            repeat(20) {
+                visible()?.let { return it }
+                if (!scroll(forward)) return@repeat
+                SystemClock.sleep(250)
+            }
+        }
+        return awaitNode { it.isVisibleToUser && isInsideVisibleAppBounds(it) &&
+            (it.text?.toString() == value || it.contentDescription?.toString() == value) }
+    }
+
+    private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {
+        repeat(12) {
+            find { it.text?.toString() == value && isInsideVisibleAppBounds(it) }?.let { return it }
+            // ModalBottomSheet and LazyColumn semantics can settle after the first content node
+            // appears. Give an already-visible target time to enter the accessibility tree before
+            // requiring a scroll action; short details sheets do not need to scroll at all.
+            var visibleTarget: AccessibilityNodeInfo? = null
+            if (awaitCondition(1_000) {
+                    visibleTarget = find {
+                        it.text?.toString() == value && isInsideVisibleAppBounds(it)
+                    }
+                    visibleTarget != null
+                }
+            ) {
+                return visibleTarget
+                    ?: error("Visible details action disappeared after settling; ${activeWindowSummary()}")
+            }
+            val moved = scrollWithinDetailsPane(forward)
+            assertTrue(
+                "The accessibility details pane must expose ${if (forward) "forward" else "backward"} scrolling to reveal $value; ${activeWindowSummary()}",
+                moved,
+            )
+            SystemClock.sleep(150)
+        }
+        return awaitNode { it.text?.toString() == value && isInsideVisibleAppBounds(it) }
+    }
+    private fun scrollWithinDetailsPane(forward: Boolean): Boolean {
+        val scrollAction = if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+            else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
+        val root = automation.rootInActiveWindow ?: return false
+        val scrollableNodes = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun visit(node: AccessibilityNodeInfo, insideDetailsPane: Boolean) {
+            val inDetailsPane = insideDetailsPane || !node.paneTitle.isNullOrBlank()
+            val bounds = Rect().also(node::getBoundsInScreen)
+            if (inDetailsPane && node.isScrollable && bounds.height() > 0 &&
+                node.actionList.any { it.id == scrollAction }
+            ) {
+                scrollableNodes += bounds.width() * bounds.height() to node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, inDetailsPane) }
+        }
+        visit(root, insideDetailsPane = false)
+        return scrollableNodes.minByOrNull { it.first }?.second
+            ?.performAction(scrollAction) == true
+    }
+
+    private fun screenshot(name: String) {
+        SystemClock.sleep(400) // Let the finite sheet/selection transition finish.
+        // AGP uninstalls tested packages after connected tests and removes their external dirs.
+        // Shell-owned, synthetic screenshots survive that cleanup without app storage permissions.
+        fun shell(command: String) {
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+        }
+        shell("mkdir -p /sdcard/Download/player-preview-screens")
+        shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
+    }
+
+    @Test(timeout = 60_000)
+    fun continuousDockRendererRetainsCommittedIdentityAndReverses() {
+        val activity = launch()
+        val selection = mutableIntStateOf(0)
+        val phase = mutableFloatStateOf(0f)
+        val glass = mutableStateOf(false)
+        val progress = { phase.floatValue }
+        try {
+            enableAutomationViewIds()
+            isolateUiPreferences()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        val source = rememberLayerBackdrop()
+                        CompositionLocalProvider(
+                            LocalLiquidGlassEnabled provides glass.value,
+                            LocalAppBackdrop provides source,
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Box(
+                                    Modifier.matchParentSize().layerBackdrop(source)
+                                        .background(if (glass.value) Brush.horizontalGradient(
+                                            listOf(Color(0xFF13203A), Color(0xFFF6E5C8), Color(0xFF7A311B)),
+                                        ) else Brush.horizontalGradient(listOf(Color.Black, Color.Black))),
+                                )
+                                PlayerGlassDock(
+                                    selected = selection.intValue,
+                                    onSelected = { selection.intValue = it },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                    collapseProgress = progress,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            fun frame(p: Float, selected: Int) {
+                instrumentation.runOnMainSync {
+                    selection.intValue = selected
+                    phase.floatValue = p
+                }
+                instrumentation.waitForIdleSync()
+                val expected = if (p < .55f) (0..3).map(::dockTabId).toSet()
+                    else setOf(dockTabId(if (selected == 3) 0 else selected), dockTabId(3))
+                assertTrue("phase=$p selected=$selected expected=$expected", awaitCondition(5_000) {
+                    val nodes = visibleDockTabs()
+                    nodes.size == expected.size &&
+                        nodes.map { it.viewIdResourceName }.toSet() == expected &&
+                        hasCommittedDockSelection(selected)
+                })
+            }
+            frame(0f, 0)
+            val expanded = Rect()
+            visibleDockTabs().forEach { node -> expanded.union(Rect().also(node::getBoundsInScreen)) }
+            assertTrue(expanded.width() > 0 && expanded.height() > 0)
+            val region = Rect(expanded).apply { inset(-16, -16) }
+            fun materialWidth(): Int {
+                val bitmap = awaitStableScreenshot(listOf(region))
+                return try {
+                    val y = expanded.centerY()
+                    (region.left.coerceAtLeast(0) until region.right.coerceAtMost(bitmap.width))
+                        .count { x ->
+                            val pixel = bitmap.getPixel(x, y)
+                            android.graphics.Color.red(pixel) > 12 ||
+                                android.graphics.Color.green(pixel) > 12 ||
+                                android.graphics.Color.blue(pixel) > 12
+                        }
+                } finally { bitmap.recycle() }
+            }
+            val initialWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-expanded", settleMs = 0)
+            frame(.35f, 0)
+            val middleWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-middle", settleMs = 0)
+            frame(1f, 0)
+            val compactWidth = materialWidth()
+            captureSyntheticScreenshot("dock-morph-solid-compact", settleMs = 0)
+            fun compactBounds() = visibleDockTabs().map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
+            val restBounds = compactBounds()
+            frame(1.08f, 0)
+            val contractedWidth = materialWidth()
+            assertTrue("The material contracts past compact rest: $contractedWidth < $compactWidth",
+                contractedWidth < compactWidth)
+            assertEquals("Overshoot must not shrink or move either touch target", restBounds, compactBounds())
+            captureSyntheticScreenshot("dock-morph-solid-overshoot", settleMs = 0)
+            frame(1f, 0)
+            assertEquals("The material returns to compact rest", compactWidth.toDouble(), materialWidth().toDouble(), 1.0)
+            assertEquals(restBounds, compactBounds())
+            assertTrue("Measured dock material should contract: $initialWidth > $middleWidth > $compactWidth",
+                initialWidth > middleWidth && middleWidth > compactWidth)
+            frame(.35f, 0)
+            assertEquals("Reversal at the same progress restores the same geometry", middleWidth.toDouble(),
+                materialWidth().toDouble(), 4.0)
+            frame(0f, 0)
+            assertEquals(initialWidth.toDouble(), materialWidth().toDouble(), 4.0)
+            for (selected in 0..3) {
+                frame(1f, selected)
+                val nodes = visibleDockTabs()
+                assertTrue(nodes.all { it.isClickable })
+                val bounds = nodes.map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
+                assertTrue("Compact actions must remain disjoint", bounds[0].right < bounds[1].left)
+                val minimumPx = (48 * context.resources.displayMetrics.density).toInt() - 2
+                assertTrue(bounds.all { it.width() >= minimumPx && it.height() >= minimumPx })
+                frame(0f, selected)
+            }
+            frame(1f, 2)
+            clickDockTab(3)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(3) })
+            clickDockTab(0)
+            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
+            instrumentation.runOnMainSync { glass.value = true }
+            for ((index, p) in listOf(0f, .12f, .35f, .55f, .8f, 1f, 1.08f, 1f, .8f, .35f, 0f).withIndex()) {
+                frame(p, 0)
+                awaitStableScreenshot(listOf(region)).recycle()
+                captureSyntheticScreenshot("dock-morph-glass-$index", settleMs = 0)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 50_000)
+    fun amoledSwitchPersistsBlackCanvasWithoutChangingStoredOptics() {
+        val activity = launch()
+        isolateUiPreferences()
+        val settings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val before = settings.appearance().copy(
+            settingsTheme = com.mangoloads.player.ui.glass.SettingsTheme.DARK,
+        ).with(com.mangoloads.player.ui.glass.GlassAdjustment.BLUR, 1.25f)
+        settings.setAppearance(before)
+        val encoded = org.json.JSONObject(before.encode())
+        assertFalse("Old preset documents remain opted out",
+            checkNotNull(com.mangoloads.player.ui.glass.PlayerAppearance.decode(
+                encoded.apply { remove("amoledBackgrounds") }.toString(),
+            )).amoledBackgrounds)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-amoled",
+                            folderName = "Synthetic AMOLED fixture",
+                            titles = emptyList(),
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            fun assertCanvas(expected: Int, description: String) {
+                assertTrue(description, awaitCondition(5_000) {
+                    val frame = automation.takeScreenshot() ?: return@awaitCondition false
+                    try {
+                        // A narrow physical gutter left of all catalogue/settings cards.
+                        val offset = (4f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                        frame.getPixel(offset, frame.height / 2) == expected
+                    } finally { frame.recycle() }
+                })
+            }
+            text("Home")
+            assertCanvas(0xFF19181B.toInt(), "The default library canvas stays unchanged")
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            openAccountSettings()
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
+            click(text("Appearance and Liquid Glass"))
+            val label = context.getString(R.string.appearance_amoled_backgrounds)
+            click(text(label))
+            assertCanvas(android.graphics.Color.BLACK, "The opted-in dark Appearance page renders exact black")
+            captureSyntheticScreenshot("amoled-dark-appearance")
+            click(awaitNode { it.text?.toString() == "Back to library settings" ||
+                it.contentDescription?.toString() == "Back to settings" })
+            assertCanvas(android.graphics.Color.BLACK, "Library Settings retains black at its page gutter")
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            text("Home")
+            assertCanvas(android.graphics.Color.BLACK, "Home canvas renders exact black")
+            captureSyntheticScreenshot("amoled-home")
+            val stored = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context).appearance()
+            assertTrue("The explicit preference is durable", stored.amoledBackgrounds)
+            assertEquals(before.encode(), stored.copy(amoledBackgrounds = false).encode())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 45_000)
+    fun filteredAppearanceAdjustsAndResetsOnlyTheSelectedOptic() {
+        val activity = launch()
+        isolateUiPreferences()
+        val settings = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+        val width = com.mangoloads.player.ui.glass.GlassAdjustment.WIDTH
+        val before = settings.appearance().copy(
+            settingsTheme = com.mangoloads.player.ui.glass.SettingsTheme.DARK,
+            amoledBackgrounds = true,
+        ).with(com.mangoloads.player.ui.glass.GlassAdjustment.INDICATOR_SATURATION, 1.18f)
+            .with(width, 1.32f)
+        settings.setAppearance(before)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-appearance",
+                            folderName = "Synthetic Appearance fixture",
+                            titles = emptyList(),
+                            onPlay = {},
+                        )
+                    }
+                }
+            }
+            text("Home")
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            openAccountSettings()
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
+            click(text("Appearance and Liquid Glass"))
+            val input = awaitNode { it.isEditable }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, width.label)
+            }))
+            val preview = text("Glass preview")
+            captureSyntheticScreenshot("appearance-filtered-width-before")
+            val slider = awaitNode { it.contentDescription?.toString() == width.label && it.rangeInfo != null }
+            assertTrue("The preview is still visible when filtering an optical control", isInsideVisibleAppBounds(preview))
+            assertTrue("The independent range is fully visible", isInsideVisibleAppBounds(slider))
+            val targetWidth = .36f
+            assertTrue(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply {
+                putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetWidth)
+            }))
+            assertTrue("Set progress persists only the selected optical setting", awaitCondition(5_000) {
+                before.with(width, targetWidth).encode() == settings.appearance().encode()
+            })
+            assertTrue(isInsideVisibleAppBounds(text("Glass preview")))
+            captureSyntheticScreenshot("appearance-filtered-width-adjusted")
+            val reset = context.getString(R.string.appearance_reset_adjustment, width.label)
+            click(awaitNode { it.contentDescription?.toString() == reset })
+            assertTrue("Reset restores the original precision and preserves all other choices", awaitCondition(5_000) {
+                before.with(width, width.default).encode() == settings.appearance().encode()
+            })
+            captureSyntheticScreenshot("appearance-filtered-width-reset")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 180_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
+        val activity = launch()
+        val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
+        val other = DiscoveredLocalMedia("movie-other", "Arrival.2016.mp4", LocalMediaKind.VIDEO)
+        val series = DiscoveredLocalMedia("home-scroll-series", "North.Star.S01E01.mkv", LocalMediaKind.VIDEO)
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        val scans = AtomicInteger()
+        try {
+            enableAutomationViewIds()
+            isolateUiPreferences()
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-cinema",
+                            folderName = "Synthetic movies",
+                            titles = LocalCatalogue.build(listOf(movie, other, series)),
+                            // Give the compact synthetic Home page enough vertical content to
+                            // cross the real dock-collapse threshold during a user-like swipe.
+                            resume = mapOf(movie.documentId to PlaybackResumePoint(30_000L, 120_000L, 123L)),
+                            onPlay = { played.set(it) },
+                            onScan = { scans.incrementAndGet() },
+                        )
+                    }
+                }
+            }
+            text("Home")
+            captureSyntheticScreenshot("rebuilt-home")
+            android.util.Log.i("CinemaUiTest", "Home displayed")
+            fun clickableDockActionAtEdge(index: Int, atStart: Boolean): AccessibilityNodeInfo? {
+                val screen = activeScreenBounds()
+                return visibleDockTabs().firstOrNull { node ->
+                    val bounds = Rect().also(node::getBoundsInScreen)
+                    val atRequestedEdge = if (atStart) bounds.centerX() < screen.left + screen.width() / 4
+                    else bounds.centerX() > screen.right - screen.width() / 4
+                    node.viewIdResourceName == dockTabId(index) && node.isClickable &&
+                        atRequestedEdge && bounds.centerY() >= screen.bottom - screen.height() / 5 &&
+                        !bounds.isEmpty
+                }
+            }
+            fun dockAtEdges(): Boolean {
+                val visibleIds = visibleDockTabs().map { checkNotNull(it.viewIdResourceName) }.sorted()
+                return visibleIds == listOf(dockTabId(0), dockTabId(3)).sorted() &&
+                    clickableDockActionAtEdge(0, atStart = true) != null &&
+                    clickableDockActionAtEdge(3, atStart = false) != null &&
+                    hasCommittedDockSelection(0)
+            }
+            fun dockEvidence(): String {
+                val tabs = visibleDockTabs().map { node ->
+                    "${node.viewIdResourceName}(clickable=${node.isClickable}, bounds=${Rect().also(node::getBoundsInScreen)}, state=${node.stateDescription})"
+                }
+                return "screen=${activeScreenBounds()}, dockTabs=$tabs, " +
+                    "titleOpen=${find { it.contentDescription?.toString() == "Back to library" } != null}"
+            }
+            // Observe the actual catalogue geometry, and let each artwork-pull spring
+            // settle before sending a new gesture. A reverse drag otherwise pays off the
+            // remaining overscroll distance before the vertical list can move.
+            fun continueWatchingBounds(): Rect? {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+                val node = find { it.text?.toString() == "Continue Watching" && it.isVisibleToUser } ?: return null
+                return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
+            }
+            text("Continue Watching")
+            val resting = checkNotNull(continueWatchingBounds())
+            repeat(2) {
+                assertTrue("The library accepts a downward artwork pull", swipeProductionHome(upward = false))
+                var settledSamples = 0
+                assertTrue("Artwork pull returns to the resting catalogue geometry; ${activeWindowSummary()}",
+                    awaitCondition(5_000) {
+                        val current = continueWatchingBounds()
+                        settledSamples = if (current != null && kotlin.math.abs(current.top - resting.top) <= 2) {
+                            settledSamples + 1
+                        } else 0
+                        settledSamples >= 3
+                    })
+                assertEquals("The artwork pull never rescans the folder", 0, scans.get())
+            }
+            text("Shows")
+            assertTrue("The tagged Home catalogue accepts an upward swipe", swipeProductionHome(upward = true))
+            assertTrue("A real Home swipe moves the catalogue rather than the artwork pager; ${activeWindowSummary()}",
+                awaitCondition(5_000) {
+                    val current = continueWatchingBounds()
+                    current == null || current.top < resting.top - 28
+                })
+            val edgeActionsVisible = awaitCondition(5_000) { dockAtEdges() }
+            if (!edgeActionsVisible) captureSyntheticScreenshot("rebuilt-home-edge-dock-failed")
+            assertTrue("Collapsed navigation puts Home and Search on opposite edges; ${dockEvidence()}; ${activeWindowSummary()}", edgeActionsVisible)
+            captureSyntheticScreenshot("rebuilt-home-edge-dock")
+            val collapsedHome = clickableDockActionAtEdge(0, atStart = true)
+            assertTrue("Collapsed Home action is live", collapsedHome?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            android.util.Log.i("CinemaUiTest", "Dock collapsed")
+            // A partially visible settings avatar is not proof of the actual list top.
+            // Preserve the four-tab expectation by explicitly reaching the production offset zero.
+            fun actualHomeTop(): Boolean = find {
+                it.viewIdResourceName == "cinema-catalogue-HOME" &&
+                    it.stateDescription?.toString() == "Dock scroll 0:0"
+            } != null
+            for (attempt in 0 until 4) {
+                if (actualHomeTop()) break
+                assertTrue("The catalogue accepts a reverse scroll to reveal its header",
+                    swipeProductionHome(upward = false))
+                awaitCondition(750) { actualHomeTop() }
+            }
+            assertTrue("Actual Home offset must be zero; ${activeWindowSummary()}", actualHomeTop())
+            assertTrue("Actual top expands all four dock destinations; ${dockEvidence()}",
+                awaitCondition(5_000) {
+                    visibleDockTabs().map { it.viewIdResourceName }.toSet() == (0..3).map(::dockTabId).toSet()
+                })
+            val settingsAction = find { it.contentDescription?.toString() == "Open profile" }
+            assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
+            text("Shows")
+            click(checkNotNull(settingsAction))
+            openAccountSettings()
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
+            fun glassSwitch() = awaitNode { it.isCheckable && (it.contentDescription?.toString() == "Liquid Glass" || it.text?.toString() == "Liquid Glass" ||
+                (0 until it.childCount).any { i -> it.getChild(i)?.let { child -> child.text?.toString() == "Liquid Glass" || child.contentDescription?.toString() == "Liquid Glass" } == true }) }
+            val initiallyChecked = glassSwitch().isChecked
+            click(glassSwitch())
+            assertTrue(awaitCondition(5_000) { glassSwitch().isChecked != initiallyChecked })
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            text("Home")
+            captureSyntheticScreenshot("rebuilt-home-glass-toggle")
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            openAccountSettings()
+            openSettingsPage("Appearance", "Appearance and Liquid Glass")
+            click(glassSwitch())
+            assertTrue(awaitCondition(5_000) { glassSwitch().isChecked == initiallyChecked })
+            click(text("Appearance and Liquid Glass"))
+            android.util.Log.i("CinemaUiTest", "Appearance opened")
+            text("Glass preview")
+            val appearanceStore = com.mangoloads.player.ui.glass.PlayerUiSettingsStore(context)
+            val panelBefore = appearanceStore.appearance().panelFinish
+            click(revealSettingsAction("Dock finish Regular"))
+            assertTrue("Dock finish persists independently", awaitCondition(5_000) {
+                appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.REGULAR &&
+                    appearanceStore.appearance().panelFinish == panelBefore
+            })
+            click(revealSettingsAction("Dock finish Clear"))
+            assertTrue("Restoring clear dock persists", awaitCondition(5_000) {
+                appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.CLEAR &&
+                    appearanceStore.appearance().panelFinish == panelBefore
+            })
+            click(revealSettingsAction("Menus & panels Tinted"))
+            assertTrue("Panel finish persists without changing dock", awaitCondition(5_000) {
+                appearanceStore.appearance().panelFinish == com.mangoloads.player.ui.glass.GlassFinish.TINTED &&
+                    appearanceStore.appearance().dockFinish == com.mangoloads.player.ui.glass.GlassFinish.CLEAR
+            })
+            click(revealSettingsAction("Menus & panels ${panelBefore.label}"))
+            click(revealSettingsAction("Back to library settings"))
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            awaitNode { it.contentDescription?.toString() == "Open profile" }
+            click(text("Search"))
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "amelie 2001")
+            }))
+            awaitNode { it.contentDescription?.toString()?.startsWith("Amélie,") == true }
+            assertTrue(awaitCondition(10_000) { find { it.contentDescription?.toString()?.startsWith("Arrival,") == true } == null })
+            captureSyntheticScreenshot("rebuilt-search")
+            // The result may be opened while the IME still occupies the bottom half
+            // of a small emulator. Establish the full details viewport explicitly.
+            dismissKeyboard(activity)
+            click(awaitNode { it.contentDescription?.toString()?.startsWith("Amélie,") == true })
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            // This fixture has a saved checkpoint, so the detail action is Resume.
+            click(revealByScrolling("Resume"))
+            assertEquals(movie, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 55_000)
+    fun castSheetPersonCanReverseToTheOwnedRoster() {
+        val tree = "synthetic-cast-motion:" + UUID.randomUUID()
+        val actor = "River Fixture"
+        val anotherActor = "North Fixture"
+        val role = "The guide"
+        val titles = LocalCatalogue.build(listOf(
+            DiscoveredLocalMedia("cast-fixture", "Sheet.Journey.2025.mp4", LocalMediaKind.VIDEO),
+        ))
+        val preferences = context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), 0)
+        val snapshot = SharedPreferencesSnapshot(preferences)
+        snapshot.clearForTest()
+        val credits = org.json.JSONArray()
+            .put(JSONObject().put("name", actor).put("role", role))
+            .put(JSONObject().put("name", anotherActor).put("role", "The navigator"))
+        for (unconfirmed in listOf(null, "local", "wikidata", "unknown")) {
+            val row = JSONObject().put("credits", credits)
+            if (unconfirmed != null) row.put("creditsSource", unconfirmed)
+            val before = row.toString()
+            val listing = readListing(row)
+            assertFalse("Only explicit TVmaze provenance may display the TVmaze link", listing.tvMazeCredits)
+            assertEquals(listOf(actor, anotherActor), listing.credits.map { it.name })
+            assertEquals(before, row.toString())
+        }
+        val fixture = JSONObject().put("creditsSource", "tvmaze").put("credits", credits)
+        assertTrue(readListing(fixture).tvMazeCredits)
+        assertTrue(preferences.edit().putString(titles.single().key, fixture.toString()).commit())
+        val activity = launch()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree, folderName = "Synthetic credits", titles = titles, onPlay = {},
+                        )
+                    }
+                }
+            }
+            click(text("Search"))
+            val input = awaitNode { it.isEditable }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Sheet Journey")
+            }))
+            text("Sheet Journey")
+            dismissKeyboard(activity)
+            click(text("Sheet Journey"))
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            revealByScrolling("Cast & Crew")
+            click(awaitNode { it.contentDescription?.toString() == "View all cast and crew" })
+            text(anotherActor)
+            fun castCapture(name: String, settleMs: Long = 350) {
+                SystemClock.sleep(settleMs)
+                val saved = runCatching {
+                    val bitmap = checkNotNull(automation.takeScreenshot())
+                    try {
+                        PlatformTestStorageRegistry.getInstance().openOutputFile("$name.png").use { out ->
+                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out))
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }.isSuccess
+                if (!saved) captureSyntheticScreenshot(name, settleMs = 0)
+            }
+            castCapture("cast-sheet-roster")
+            val recordingPath = "/sdcard/Download/player-preview-screens/cast-sheet-transition.mp4"
+            // Record only this owned fixture with the existing emulator screenshot artifact.
+            val recording = runCatching {
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                    "mkdir -p /sdcard/Download/player-preview-screens",
+                )).use { it.readBytes() }
+                automation.executeShellCommand(
+                    "screenrecord --time-limit 6 --bit-rate 1000000 $recordingPath",
+                )
+            }.getOrNull()
+            try {
+                if (recording != null) SystemClock.sleep(300)
+                click(text(actor))
+                awaitNode { it.contentDescription?.toString() == "Back" }
+                castCapture("cast-sheet-person-early", settleMs = 0)
+                text(role)
+                val creditLink = text("Credits and portraits by TVmaze")
+                assertTrue("Provider attribution is an enabled accessible action",
+                    generateSequence(creditLink) { it.parent }.any { it.isClickable && it.isEnabled })
+                castCapture("cast-sheet-person-settled")
+                click(awaitNode { it.contentDescription?.toString() == "Back" })
+                text(anotherActor)
+                assertTrue("The person pane leaves the actual sheet accessibility tree on return", awaitCondition(3_000) {
+                    find { it.text?.toString() == "Back to Cast & Crew" } == null
+                })
+                castCapture("cast-sheet-returned")
+            } finally {
+                recording?.let { descriptor ->
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+                        ParcelFileDescriptor.AutoCloseInputStream(
+                            automation.executeShellCommand("cat $recordingPath"),
+                        ).use { bytes ->
+                            val recordingBytes = bytes.readBytes()
+                            if (recordingBytes.isNotEmpty()) PlatformTestStorageRegistry.getInstance()
+                                .openOutputFile("cast-sheet-transition.mp4").use { it.write(recordingBytes) }
+                        }
+                    }.onFailure { android.util.Log.i("CastFixture", "Recording could not be collected") }
+                }
+            }
+            click(text(actor))
+            click(awaitNode { it.contentDescription?.toString() == "Back" })
+            text(anotherActor)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            snapshot.restore()
+        }
+    }
+
+    @Test(timeout = 35_000) fun searchedMovieOpensWithAnUnreadableOptionalCreditsCache() {
+        val tree = "synthetic-credit-cache"
+        val movie = DiscoveredLocalMedia("movie-fixture", "Bugonia.2025.2160p.DV.mkv", LocalMediaKind.VIDEO)
+        val titles = LocalCatalogue.build(listOf(movie))
+        val title = titles.single()
+        val id = "tt12300742"
+        val prefs = context.getSharedPreferences("cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(tree), 0)
+        val prefsSnapshot = SharedPreferencesSnapshot(prefs)
+        prefsSnapshot.clearForTest()
+        prefs.edit().putString(title.key, JSONObject().put("id", id).put("genre", "Comedy, Crime, Sci-Fi")
+            .put("summary", "A synthetic plot summary remains available while optional credits are unavailable. ".repeat(3))
+            .toString()).putString("movie-credits:${title.key}:$id", "invalid old record").commit()
+        val activity = launch()
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree, folderName = "Synthetic movie", titles = titles,
+                            onPlay = { played.set(it) }, onScan = {},
+                        )
+                    }
+                }
+            }
+            click(text("Search"))
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true }
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "bugonia")
+            }))
+            click(text("Bugonia"))
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            click(text("Play"))
+            assertEquals(movie, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            prefsSnapshot.restore()
+        }
+    }
+
+    @Test(timeout = 90_000)
+    fun generatedCacheSettingsClearsOnlyTheSelectedCategoryAndKeepsPlaybackPosition() {
+        isolateUiPreferences()
+        enableAutomationViewIds()
+        val tree = "synthetic-cache-ui:" + UUID.randomUUID()
+        val otherTree = "$tree:other"
+        val document = "synthetic-film"
+        val frame = ObservedResumeFrame(3_000L, byteArrayOf(1, 2, 3, 4))
+        val edition = ResumeFrameEdition(tree, document, 10_000L, 300L)
+        val target = LocalPlaybackTarget(tree, document, "content://synthetic/unused", "Synthetic film")
+        val artworkDir = File(context.cacheDir, "brr-local-video-art").apply { mkdirs() }
+        val prefix = LocalVideoArtworkCache.treeCachePrefix(tree)
+        val artKey = LocalVideoArtworkCache.cacheKey(tree, document, 10_000L, 300L)
+        val artwork = File(artworkDir, "$prefix-$artKey.jpg")
+        val metadata = context.getSharedPreferences("cinemeta_$prefix", android.content.Context.MODE_PRIVATE)
+        val otherMetadata = context.getSharedPreferences(
+            "cinemeta_" + LocalVideoArtworkCache.treeCachePrefix(otherTree), android.content.Context.MODE_PRIVATE,
+        )
+        val generatedValue = """{"manual":false,"summary":"Synthetic generated metadata"}"""
+        val manualValue = """{"manual":true,"id":"tt101"}"""
+        val activity = launch()
+        try {
+            artwork.writeBytes(ByteArray(32))
+            assertTrue(metadata.edit().putString("file:generated", generatedValue).putString("file:manual", manualValue).commit())
+            assertTrue(otherMetadata.edit().putString("file:generated", generatedValue).commit())
+            runBlocking {
+                assertTrue(ResumeFrameCache.store(context, edition, 2_725L, frame))
+                assertTrue(ResumeFrameCache.store(context, edition.copy(tree = otherTree), 2_725L, frame))
+                ResumePositions.save(context, target, 2_725L, 10_000L)
+            }
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = tree,
+                            folderName = "Synthetic cache library",
+                            titles = LocalCatalogue.build(listOf(
+                                DiscoveredLocalMedia(document, "Synthetic.Film.2020.mp4", LocalMediaKind.VIDEO),
+                            )),
+                            onPlay = {},
+                            manageGeneratedCache = true,
+                        )
+                    }
+                }
+            }
+            click(text("Open profile"))
+            openAccountSettings()
+            text("Settings")
+            click(revealSettingsAction("Storage"))
+            val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS
+            val resumeClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_RESUME_IMAGES
+            val metadataClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_METADATA
+            val cacheHeading = context.getString(R.string.generated_cache_title)
+            fun button(tag: String) = find {
+                it.viewIdResourceName == tag && it.isVisibleToUser && isInsideVisibleAppBounds(it)
+            }
+            fun heading() = find {
+                it.text?.toString()?.equals(cacheHeading, ignoreCase = true) == true &&
+                    it.isVisibleToUser && isInsideVisibleAppBounds(it)
+            }
+            for (attempt in 0 until 18) {
+                val all = button(artworkClear) != null && button(resumeClear) != null && button(metadataClear) != null
+                val headed = heading() != null
+                if (all && headed) break
+                val bounds = activeScreenBounds()
+                val start = bounds.top + bounds.height() * 2 / 3
+                val distance = bounds.height() / 9
+                val end = if (all && !headed) start + distance else start - distance
+                val gutter = bounds.left + bounds.width() / 12
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                    "input swipe $gutter $start $gutter $end 460",
+                )).use { it.readBytes() }
+                SystemClock.sleep(250)
+            }
+            val loaded = awaitCondition(5_000) {
+                button(artworkClear)?.isEnabled == true && button(resumeClear)?.isEnabled == true &&
+                    button(metadataClear)?.isEnabled == true && heading() != null
+            }
+            screenshot("generated-cache-before-clear")
+            assertTrue("Three category buttons and the heading loaded; ${activeWindowSummary()}", loaded)
+            assertTrue("Metadata clear action is clickable", checkNotNull(button(metadataClear))
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Only metadata was cleared", awaitCondition(5_000) {
+                button(metadataClear)?.isEnabled == false && button(artworkClear)?.isEnabled == true &&
+                    button(resumeClear)?.isEnabled == true
+            })
+            screenshot("generated-cache-metadata-cleared")
+            assertFalse(metadata.contains("file:generated"))
+            assertEquals(manualValue, metadata.getString("file:manual", null))
+            assertEquals(generatedValue, otherMetadata.getString("file:generated", null))
+            assertTrue(artwork.isFile)
+            runBlocking {
+                assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(context, tree))
+                assertEquals(2_725L, ResumePositions.load(context, tree, document))
+            }
+
+            assertTrue("Resume clear action is clickable", checkNotNull(button(resumeClear))
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Resume image button disables after cleanup", awaitCondition(5_000) {
+                button(resumeClear)?.isEnabled == false && button(artworkClear)?.isEnabled == true
+            })
+            screenshot("generated-cache-resume-cleared")
+            assertTrue("Artwork category is untouched", artwork.isFile)
+            runBlocking {
+                assertEquals(GeneratedCacheUsage(), ResumeShelfFrames.usageForTree(context, tree))
+                assertEquals(GeneratedCacheUsage(1, 28L), ResumeShelfFrames.usageForTree(context, otherTree))
+                assertEquals(2_725L, ResumePositions.load(context, tree, document))
+            }
+
+            val until = SystemClock.uptimeMillis() + 4_000
+            var previousBounds: Rect? = null
+            var previousWindow = -1
+            var same = 0
+            var clearAction: AccessibilityNodeInfo? = null
+            while (SystemClock.uptimeMillis() < until && clearAction == null) {
+                val node = button(artworkClear)?.takeIf { it.isEnabled && it.isClickable }
+                val rect = node?.let { Rect().also(it::getBoundsInScreen) }
+                if (node != null && rect != null && !rect.isEmpty) {
+                    same = if (rect == previousBounds && node.windowId == previousWindow) same + 1 else 1
+                    if (same >= 3) clearAction = node
+                    previousBounds = rect
+                    previousWindow = node.windowId
+                } else {
+                    same = 0
+                    previousBounds = null
+                }
+                if (clearAction == null) SystemClock.sleep(100)
+            }
+            assertTrue("The settled Artwork clear action is clickable",
+                checkNotNull(clearAction).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val artworkClean = awaitCondition(5_000) {
+                !artwork.exists() && button(artworkClear)?.isEnabled == false
+            }
+            if (!artworkClean) screenshot("generated-cache-artwork-clear-failed")
+            assertTrue("Artwork removed and button disabled; still exists=${artwork.exists()}; ${activeWindowSummary()}", artworkClean)
+            assertFalse(artwork.exists())
+            runBlocking { assertEquals(2_725L, ResumePositions.load(context, tree, document)) }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            artwork.delete()
+            runBlocking {
+                ResumeShelfFrames.clearTree(context, tree)
+                ResumeShelfFrames.clearTree(context, otherTree)
+                ResumePositions.save(context, target, 0L)
+                clearGeneratedTitleListings(context, tree)
+                clearGeneratedTitleListings(context, otherTree)
+            }
+            metadata.edit().clear().commit()
+            otherMetadata.edit().clear().commit()
+        }
+    }
+
+    @Test(timeout = 35_000) fun rebuiltSeriesSeasonSelectsTheLocalEpisode() {
+        val activity = launch()
+        val first = DiscoveredLocalMedia("season-one", "North.Star.2020.S01E01.mp4", LocalMediaKind.VIDEO)
+        val second = DiscoveredLocalMedia("season-two", "North.Star.2020.S02E02.mp4", LocalMediaKind.VIDEO)
+        val played = AtomicReference<DiscoveredLocalMedia?>()
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.cinema.CinemaLibrary(
+                            tree = "synthetic-seasons",
+                            folderName = "Synthetic shows",
+                            titles = LocalCatalogue.build(listOf(first, second)),
+                            onPlay = { played.set(it) },
+                        )
+                    }
+                }
+            }
+            click(awaitNode { it.contentDescription?.toString() == "Title details" })
+            awaitNode { it.contentDescription?.toString() == "Back to library" }
+            android.util.Log.i("CinemaUiTest", "Series detail displayed")
+            click(revealByScrolling("Season 1 ▾"))
+            android.util.Log.i("CinemaUiTest", "Season menu displayed")
+            click(awaitNode { it.text?.toString() == "Season 2" && it.isVisibleToUser })
+            click(revealByScrolling("Show all episode files"))
+            click(revealByScrolling("Episode 2 · Play"))
+            assertEquals(second, played.get())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 20_000) fun playerFullscreenButtonHasReversibleAccessibleState() {
+        val activity = launch()
+        val fullScreen = mutableStateOf(false)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        PlayerFullscreenButton(fullScreen.value) { fullScreen.value = !fullScreen.value }
+                    }
+                }
+            }
+            click(text("Full screen"))
+            assertTrue("Toggle enters immersive mode", fullScreen.value)
+            click(text("Exit full screen"))
+            assertFalse("Toggle restores normal mode", fullScreen.value)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 20_000) fun videoResizeModesCycleAccessibly() {
+        val activity = launch()
+        val mode = mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        PlayerResizeButton(mode.value) { mode.value = nextPlayerResizeMode(mode.value) }
+                    }
+                }
+            }
+            click(awaitNode { it.contentDescription?.toString() == "Video scaling: Fit" })
+            assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FILL, mode.value)
+            click(awaitNode { it.contentDescription?.toString() == "Video scaling: Fill" })
+            assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, mode.value)
+            click(awaitNode { it.contentDescription?.toString() == "Video scaling: Zoom" })
+            assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, mode.value)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000) fun playbackSpeedMenuOffersAccessibleCommonRates() {
+        val activity = launch()
+        val speed = mutableStateOf(1f)
+        val expanded = mutableStateOf(false)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        PlayerSpeedButton(
+                            speed = speed.value,
+                            expanded = expanded.value,
+                            onMenuExpandedChange = { expanded.value = it },
+                            onSpeedSelected = { speed.value = it },
+                        )
+                    }
+                }
+            }
+            click(text("1×"))
+            assertTrue(
+                "Current speed is announced as selected on the menu item or its merged accessibility node",
+                awaitCondition(2_000) { hasSelectedSemanticsOnLabelOrParent("1×") },
+            )
+            assertNotNull("Speed options appear after opening the control", awaitNode { it.text?.toString() == "1.25×" })
+            captureSyntheticScreenshot("player-speed-menu")
+            click(text("1.5×"))
+            assertEquals(1.5f, speed.value)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test(timeout = 30_000) fun captionAppearanceExposesAccessibleControlsAndReset() {
+        val activity = launch()
+        val textSize = mutableFloatStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_TEXT_SIZE)
+        val position = mutableFloatStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_BOTTOM_PADDING)
+        val delay = mutableIntStateOf(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS)
+        val committedSize = AtomicReference(0f)
+        val committedPosition = AtomicReference(0f)
+        val committedDelay = AtomicReference(Int.MIN_VALUE)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    DeterministicGlassTestTheme {
+                        com.mangoloads.player.ui.player.PlayerCaptionSettingsSheet(
+                            textSize = textSize.floatValue,
+                            bottomPadding = position.floatValue,
+                            onTextSizeChange = { textSize.floatValue = it },
+                            onTextSizeChangeFinished = { committedSize.set(it) },
+                            onBottomPaddingChange = { position.floatValue = it },
+                            onBottomPaddingChangeFinished = { committedPosition.set(it) },
+                            subtitleDelayMs = delay.intValue,
+                            onSubtitleDelayChange = { delay.intValue = it },
+                            onSubtitleDelayChangeFinished = { committedDelay.set(it) },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+            assertNotNull("Caption appearance sheet opens", awaitNode {
+                it.text?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_appearance)
+            })
+            captureSyntheticScreenshot("caption-settings")
+            val sizeControl = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_size)
+            }
+            val positionControl = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_position)
+            }
+            val delayControl = awaitNode {
+                it.contentDescription?.toString() == context.getString(com.mangoloads.player.R.string.player_caption_delay)
+            }
+            assertNotNull("Subtitle size exposes an adjustable range", sizeControl.rangeInfo)
+            assertNotNull("Subtitle height exposes an independent adjustable range", positionControl.rangeInfo)
+            assertNotNull("Subtitle timing exposes an adjustable range", delayControl.rangeInfo)
+            val args = Bundle().apply {
+                putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 0.075f)
+            }
+            val setProgressAction = AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id
+            assertTrue("Subtitle size slider accepts accessible progress", sizeControl.performAction(setProgressAction, args))
+            assertTrue("Subtitle height slider accepts accessible progress", positionControl.performAction(setProgressAction, args))
+            args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 1.25f)
+            assertTrue("Subtitle timing slider accepts accessible progress", delayControl.performAction(setProgressAction, args))
+            assertEquals(0.075f, committedSize.get(), 0.001f)
+            assertEquals(0.075f, committedPosition.get(), 0.001f)
+            assertEquals(1_300, committedDelay.get())
+            val reset = text(context.getString(com.mangoloads.player.R.string.player_caption_reset))
+            assertTrue("Caption reset remains reachable above the navigation area", isInsideVisibleAppBounds(reset))
+            click(reset)
+            assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_TEXT_SIZE, textSize.floatValue, 0.0001f)
+            assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_BOTTOM_PADDING, position.floatValue, 0.0001f)
+            assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS, delay.intValue)
             assertEquals(com.mangoloads.player.ui.player.DEFAULT_CAPTION_DELAY_MS, committedDelay.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

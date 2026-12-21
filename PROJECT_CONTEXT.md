@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 58041)
-Total output lines: 1164
-
 ## 2026-12-21 · Player quality and Water separation
 
 [Current programme](docs/player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval.
@@ -578,7 +575,192 @@ The user also explicitly asked that the project retain a chronological Markdown 
 - Implemented after old main 95881e4: scanner Android SAF adapter, manual scan/cancel UI, local filename parser with tests, Room/KSP dependency setup and offline Room index, lazy grouped video list. Room only deletes stale rows in an atomic transaction following a completed scan; reads/writes are app-private only.
 - CI: #37 docs plan passed; #38 Android SAF UI passed; #39 manual publication workflow passed normal CI; #40 parser passed; #41 Room deps passed; #42 offline DB passed; #43 lazy grouped list passed. Latest tested code commit: d3ecc17c0036f4ef2f5db036c970d9c810b2f206. CI evidence https://github.com/Batmancpu/Player/actions/runs/43582079994
 - NOT verified: real device, provider compatibility, large-library scrolling, selected folder restricted access, permission-loss handling, manual release publication signing branch, full parser corpus or Room migrations.
-- GitHub Releases was empty and no signed Release APK existed at review; user still needs to provide existing key through…8041 tokens truncated…full JVM/debug/schema/privacy gate did not run. Follow-ups need CI #256.
+- GitHub Releases was empty and no signed Release APK existed at review; user still needs to provide existing key through GitHub Actions secrets. Do not create a new signing identity, do not publish debug APK and do not claim a phase test happened.
+- Next action for AI: strengthen Phase 1 acceptance tests and review actual provider behavior when the user has an installed signed APK. Next action for user: add the four existing release secrets as described in docs/ANDROID_SIGNING.md; no key/password material in chat.
+
+## 2026-11-14 — Explicit signing reset before the first published release
+- The user explicitly requested: discard the old unreleased key identity, generate a new key, and begin adding repository secrets without extra terminal steps. GitHub Releases was confirmed empty at that moment. No signed-release APK existed in the repository; no claim is made about unverified sideloaded APKs.
+- A new JKS release keystore and private Base64/credentials files were generated in the current ChatGPT session and delivered privately for download. Current public fingerprint: `4D:2F:17:89:ED:27:D3:96:13:35:FE:36:45:64:55:BD:9A:31:0B:0D:CD:F4:1E:8C:CC:92:53:98:33:9E:80:BF`, alias `player-release`, RSA-3072. No secret content was committed.
+- This new identity supersedes the old fingerprint and instructions in historical signing notes. CI and docs/ANDROID_SIGNING.md now pin the NEW fingerprint. After the first signed install, retain this key for updates. Only the owner can configure the four GitHub Actions secrets; never paste their values in chat.
+- Next user action: save the new files and copy the Base64 file content into `PLAYER_RELEASE_KEYSTORE_BASE64` in GitHub Settings. Then add the other three secrets (password, alias and key password). Signed publishing must not proceed until all secrets are saved and CI validates the new certificate.
+
+## 2026-11-14 — FIRST signed GitHub Release: v0.1.51
+- **Verified public release:** https://github.com/Batmancpu/Player/releases/tag/v0.1.51
+- **Direct APK asset:** https://github.com/Batmancpu/Player/releases/download/v0.1.51/Player-release-51.apk (24,869,875 bytes).
+- **GitHub Actions run #51:** https://github.com/Batmancpu/Player/actions/runs/43584487865 — completed SUCCESS. Automated tests/debug build, signed Release assembly, APK signature verification, pinned certificate SHA-256 validation and GitHub Release publication all succeeded.
+- Release commit: b2d766132438f94a2e4bbe3add9bff6aad53622d. Android package `com.batmancpu.player`, versionCode 51, versionName `0.1.51`. Certificate fingerprint is in docs/ANDROID_SIGNING.md.
+- This is a **test release of incomplete Phase 1**. No OPPO CPH2531 installation, folder-permission or actual Obtainium update has been verified. Do NOT mark Phase 1 accepted.
+- **Next user action:** add https://github.com/Batmancpu/Player to Obtainium, install signed v0.1.51, and report that it installs and launches. Do NOT publish a second test release until first install is confirmed; then publish a higher run-number signed release with same app ID/certificate to test an in-place update without uninstalling.
+- Secret diagnostic history: run #47 failed from missing separate key-pass secret; workflow now derives it from store pass for this JKS. Run #49 identified an incorrect non-secret alias and CI now pins `player-release`. Run #50 successfully signed APK but custom certificate comparison expected an obsolete apksigner output prefix. Run #51 changed the parser to match current output and completed full publication. All secret files remain private, never in source control.
+
+## 2026-11-14 — SECOND signed Obtainium test release published (v0.1.53)
+- User reported that the first signed Player v0.1.51 was installed through Obtainium. This report confirms first installation, **not** yet an in-place update.
+- User explicitly requested a second release to verify update continuity. A focused `release(test):` commit `52d9a579a8bd7121ff85926ca0424e0c926dd1a7` triggered GitHub Actions #53.
+- **Verified CI #53 success:** https://github.com/Batmancpu/Player/actions/runs/43585394549 — JVM/debug verification, signed release APK assembly, signature validation, pinned certificate fingerprint validation and GitHub Release publication all passed.
+- **Verified second release:** https://github.com/Batmancpu/Player/releases/tag/v0.1.53
+- **Verified APK asset:** https://github.com/Batmancpu/Player/releases/download/v0.1.53/Player-release-53.apk (24,869,879 bytes).
+- versionName 0.1.53, versionCode 53, applicationId `com.batmancpu.player`, same pinned release certificate as v0.1.51; versionCode 51 -> 53 strictly increases. Only release documentation changed between test builds; no application feature/permission change.
+- **Next exact user action:** In Obtainium refresh/check Player updates and select Update to v0.1.53 without uninstalling v0.1.51; confirm installed version changed and any previously selected folder/app data persisted. Obtainium may install silently where allowed, or Android may ask for user confirmation. Enable background update checks as desired.
+- **Unverified until user reports:** actual Android package update in-place (rather than reinstall), app-data preservation, background automatic installation and the broader Phase 1 feature acceptance. Do not claim these tests are done yet.
+- Codex next: after user confirms update, continue functional Phase 1 work from docs/ROADMAP.md, docs/PHASE1_PHONE_TEST.md and this handoff; ensure all future signed APK releases keep the same package/cert and increasing versionCode.
+
+## 2026-11-14 — Final design/performance/privacy Codex handoff
+- User requests exceptional original premium Apple Liquid Glass-inspired UI, accessible interactive glass sliders/controls, real measurable smoothness on OPPO Reno10 5G CPH2531 (Dimensity 7050/Mali-G68 MC4, up to 120 Hz), internet research of Apple official HIG/GitHub code and maximal on-device privacy.
+- Added `docs/DESIGN_SYSTEM_AND_PERFORMANCE.md` (60-Hz ~16.67ms goal, optional 120-Hz ~8.33ms, benchmarks/fallbacks, explicit per-screen Glass surfaces). Added `docs/UPSTREAM_AND_PRIVACY.md` (licensed/pinned GitHub code reuse, telemetry/security audit, one-tree read-only SAF, offline Phase 1, opt-in normalized TMDB/subtitles, current allowBackup=false).
+- Reconciled `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/WORK_HANDOFF.md`; `AGENTS.md` is mandatory entry point and must receive a dated concise context update **for every subsequent change**, with detailed `DEVELOPMENT_LOG.md` and additional file updates as needed. Only Codex tasks/short-lived PRs should change code; main is release source.
+- Current app code is unchanged by this documentation handoff; no new performance benchmarks/real device UI tests were run. The confirmed v0.1.51 → v0.1.53 Obtainium update/signing identity remains in place. Finish Phase 1 and phone-test before subsequent features.
+- Research references and implementation requirements are in the two new documents; do not reinvent mature code or blindly copy from unlicensed GitHub repositories. Never add Apple proprietary assets, excessive Glass, secret exposure, outbound media, unreviewed network hosts or broad storage permissions.
+- Docs commits include a4317c8 (new specifications), 3649e7f (agent and Work handoff), 07e1dcc (roadmap, architecture and decisions). CI validation of latest documentation updates pending when recorded. Next engineer action: read docs and implement next focused Phase 1 regression test/change with AGENTS ledger update.
+
+
+## 2026-11-14 — Phase 1 lifecycle reliability
+LibrarySession/LibraryViewModel now retain and serialize cache/scan/save state across screen recreation. Stale operations cannot overwrite newer state; folder cache activation is transactional. Six deterministic JVM scenarios added, with PR #2 unit/debug CI passing. Full OPPO recreation/Room/provider checks remain unverified; next H-010 grant/root recovery and H-011 query cancellation/bounds. Rough planning estimate remains 10–15% overall, Phase 1 about half implemented; zero phases have physical-device acceptance. These estimates are not measured completion or acceptance scores.
+
+## 2026-11-14 — Phase 1 signed candidate preparation
+H-010 grant/root recovery, H-011 cancellable/bounded scanning and conservative parser/plain library states/grouping are now integrated after passing PR gates. Android 15 emulator suite passed 9 cases covering Room, cursor helper cancellation/cleanup, manifest privacy and launcher recreation. Release preparation adds actual APK privacy/identity/debug-provider assertions and runtime attribution. No new Release yet at authoring; next verify signed gate and trigger candidate publication. Phase 1 acceptance awaits user's real OPPO report; no FPS claim. Existing signed Obtainium update chain is unchanged. User authorized sustained work and two scheduled resumptions from latest GitHub state.
+
+## 2026-11-14 — Published candidate and main-only rule (current)
+Signed Phase 1 candidate v0.1.79 is published at https://github.com/Batmancpu/Player/releases/tag/v0.1.79 (source f1d7f27, versionCode 79); CI 43618442469 passed unit/Android integration/build/privacy/signing/publication. Actual OPPO acceptance remains pending. User explicitly requires main-only normal work (at most one genuinely needed backup), superseding earlier task branches. All eight previous task heads are fully merged; safe deletion via temporary Actions cleanup is pending. Both scheduled continuation prompts updated to main-only; second run remains 02:14 UTC Nov 15. No production Phase 2, actual device test or FPS claim.
+
+Branch cleanup completed: CI 43642157896 succeeded, GitHub API confirms only main. One-time workflow removed. All work/releases preserved; no manual deletion needed. Latest README/handoff now identify v0.1.79 as the signed phone-test candidate; Phase 1 acceptance still awaits actual OPPO report.
+
+## 2026-11-15 — Unreleased Phase 1 thread-boundary maintenance
+Main now prepares H-014: whole SAF traversal/index entry points dispatch to IO, record mapping cooperates with cancellation, and an Android main-caller 1,000→100 reconciliation case is added. CI pending at authoring. This is not in released v0.1.79 and does not establish FPS; that signed candidate still awaits actual OPPO acceptance. Main-only rule and release identity unchanged.
+
+H-014 main verification completed: 57e4539 passed CI 43667022100 (#82), 10 Android integration cases including 1,000→100 main-caller reconciliation plus unit/build/signing/privacy. No new Release; v0.1.79 remains the physical-phone candidate and actual OPPO acceptance is pending. Both scheduled one-time continuations have fired; main-only workflow remains in force.
+
+## Latest phone report and broader preview — 2026-11-15
+User confirms v0.1.79 selection/offline cache/folder switching; cancellation feedback unclear and Glass Lab nav visually broken. User requests larger useful upgrade and explicitly points to Batmancpu/FCZenith/immediate rezapranata089-bit/Zenith upstream. Research identifies Kyant0/backdrop Apache renderer and GPL app glue, not copied. Proceed with larger local-only catalogue/search/details/basic foreground Media3 playback and bounded lab dock; no online metadata/internet permission. Physical acceptance and real performance remain incomplete; do not describe later phases as complete.
+
+
+## 2026-11-15 — Explicit Android backup exclusions
+The current source retains `allowBackup=false` and now defines legacy Android 11-and-lower exclusions plus Android 12+ cloud/device-transfer exclusions for every documented app-data domain. Focused Python regression tests pass 7/7. CI #99 passed 17/17 Android15 tests, source-rule tests, release build/compiled manifest privacy, signature and permanent certificate. Its signed versionCode99 APK is CI-only; no Release was published. No runtime behavior, permission, network access, Room schema or Release changed. Android 16 QPR2 cross-platform transfer needs a real iOS counterpart and identifiers; none are invented. Next continue credential-free opt-in/destination-policy tests; keep HTTP/credential storage separately gated. Phase 1 still awaits OPPO acceptance.
+
+
+## 2026-11-15 — CI #99 backup/privacy verification
+CI #99 / 43740997631 completed successfully. Android 15 instrumentation reports 17 tests, zero failures/errors/skips. Full Python tests, unit/debug/release builds, Room v1/v2 schema validation, compiled manifest checks for backup disabled/both rule references/no unexpected permissions, APK signing and the permanent certificate check passed. Signed versionCode 99 APK SHA-256 is `29f3945c4c8aa5e1501e90a3f05ad5de7685d7acc543821bb3fc74e57f9296fb`; it is a CI artifact only, not a GitHub Release. H-023 is resolved for configured Android modes; real OEM transfer behavior remains untested. Next: continue credential-free opt-in/destination-policy tests before any HTTP or persisted credential. OPPO acceptance remains pending.
+
+
+## 2026-11-21 — Final APK cadence
+The user wants a single integrated signed APK only after the complete app is ready, with no routine phone install pauses during development. CI remains the verification gate; normal development no longer uploads debug APK artifacts or prepares release signing. Explicit candidate builds use the permanent certificate and publish only at the final phone-test milestone. No OPPO acceptance or performance claim is implied.
+
+## 2026-11-21 — Room v3 provider metadata foundation
+A focused Phase 2 database slice is on main: cached TMDB metadata is keyed separately from SAF identity and is exposed only after a user-confirmed mapping. CI #102 / 44888106152 passed the explicit v1-to-v3 migration, cache tests, Android 15 suite 20/20 and generated-schema validation; the exact v3 JSON is committed (SHA-256 a48bab777b7dcad1f02f0e61a1a936b95f91eca61265a1ede03d7cccbc4450db). This is not a network-enabled or user-facing metadata feature yet. No candidate APK was produced; publish only when one complete integrated app is ready.
+
+
+## 2026-11-21 — Explicit library removal
+Added “Remove folder from Player” with confirmation, Room index/cache cleanup and persisted SAF grant release; original files remain untouched. CI #104 / 44890135563 passed Android 15 20/20 and unit/build/schema gates; unit tests cover grant release ordering and refused release. A follow-up also clears resume points and adds confirmation/cancel UI coverage; CI #105 is pending. No intermediate APK is produced. CI #103 has verified the Room v3 snapshot follow-up (20/20 Android 15 tests, build/schema checks).
+
+
+## Current continuation state — 2026-11-21
+CI #115 / 44896086296 passed the metadata client and Credits screen. Main now includes the fixed-host client plus explicit manual search/candidate confirmation and offline Room cache; the integrated UI/permission/test change is pending CI. The token remains Keystore-encrypted in no-backup app-private storage, with consent off by default and clear/disable fail-closed. No APK/Release was published. Next: complete bounded artwork cache/rendering. The six-phase app, OPPO acceptance and device performance remain unfinished.
+
+
+### TMDB attribution milestone — 2026-11-21
+The About/Credits screen displays TMDB's approved logo and exact required non-endorsement notice. The bounded client and explicit lookup are now integrated; automated transport tests use synthetic data only. No live provider request, APK or Release has been made. Artwork cache/display and actual OPPO behavior remain pending.
+
+
+### Credits compile follow-up — 2026-11-21
+CI #110 / 44894615964 reported a malformed quote in the Credits button callback and an unresolved verticalScroll import. Both source fixes are on main; CI #111/#112 are verifying. No user-installable APK or Release was produced.
+
+
+## 2026-11-21 — reference and release cadence update
+User requested a single installable APK after the integrated app is ready, not per-slice. CI #122 passed cached poster cards; no Release. The user's FCZenith URL now redirects to Batmancpu/brrMusic and both it and immediate upstream rezapranata089-bit/Zenith have GPL-3.0 licenses. Player uses them as visual reference only, no code/assets reuse. See docs/UPSTREAM_AND_PRIVACY.md. Current follow-up validates disabled/offline artwork cache and unsafe-route rejection; CI pending.
+
+
+## 2026-11-21 — CI #123 and UI test stability
+Artwork behavior is verified by CI #122 and #123 attempt 2. CI #123 attempt 1 hit a transient Compose test timeout in unbounded waitForIdleSync; attempt 2 passed unchanged. This change replaces global idle waits with bounded accessibility polling and corrects obsolete catalogue copy. Follow-up CI pending; no installable APK/Release.
+
+## 2026-11-21 — Playback completion starts cleanly on reopen
+- Fixed stale EOF resume state: natural completion checkpoints position 0 and false play intent, and restores player controls.
+- Added completedPlaybackResetsResumeCheckpointToBeginning Android instrumentation coverage with the owned synthetic fixture. CI result pending.
+- Next: validate the main CI run and continue Phase 5 subtitle controls; Reno10 playback evidence remains uncollected.
+
+## 2026-11-21 — Completion checkpoint follow-up
+- Guarded against the periodic timer overwriting the end checkpoint: all save paths return position zero and false intent while Media3 is ended.
+- The synthetic instrumentation test now spans the five-second timer interval; helper assertions cover end, ready and buffering state. Await CI before continuing.
+
+## 2026-11-22 — Glass settings regression test diagnosis
+CI #219 ran 52 Android 15 tests with 51 passes. Its sole failure was test-helper logic: the snapshot showed the production Glass toggle on-screen and checked, but an unnecessary generic swipe returned false. The helper now awaits the accessible switch and asserts visible bounds/state directly, while retaining localized state and preference-persistence checks. Full CI is pending. Continue to one integrated signed APK after feature completion and final efficiency review; do not infer OPPO performance or acceptance from CI.
+
+## 2026-11-22 — Glass regression resolved; transport visual QA added
+CI #220 / 44965653928 passed 52/52 Android 15 tests, JVM/build and Room/privacy checks. The Glass Manage regression is resolved. Synthetic CI captures still lack the production player transport, so the active synthetic playback test now captures `player-controls.png`; inspect the next artifact before considering player presentation visually reviewed. README now matches current main capabilities and Glass scope. No signed release or handset performance data was produced.
+
+## 2026-11-22 — Player screenshot review and follow-up
+CI #221 / 44966329372 passed 52/52 Android 15 tests, JVM/build/schema/privacy gates and uploaded `player-controls.png`; this is synthetic emulator UI only. Inspection found cramped/plain controls and a black video surface in that capture; keep presentation and actual decoder evidence open. The prior `glass-on.png` showed lab artwork obscured by the dock. Source now adds a caption-cue delivery assertion and reserves viewport area above that dock, with scroll regression; CI #222 pending. Subtitle delay remains deferred: stable Media3 1.11.1 is pinned and current docs mark the 1.12 offset builder unstable.
+
+CI #222 / 44967004412 ran 53 Android 15 tests; the only failure was the new SRT cue callback test, which had not explicitly selected the discovered sidecar track. The Glass Lab dock-clear scroll regression passed. The test now explicitly selects the supported track, returns playback to cue start, then awaits the callback. Unit/build/schema verification was skipped after the UI test failure; CI #223 will run the full suite.
+
+CI #223 / 44967664631 passed the explicit local subtitle selection/cue test; its one failure was a shell-injected video tap that did not restore auto-hidden controls. The video surface now exposes an accessible activation, and verbose player header labels are replaced with compact custom icons and accessible state descriptions. CI #224 pending.
+
+Commit `1c19a08` pushed the player surface accessibility/header change to main. Android resource XML parses and `git diff --check` passes locally. CI #224 / 44968650641 is currently running. README's original concept artwork now shows a generic library/player presentation, with an explicit note that it is a visual direction image and not a literal shipped screenshot.
+
+CI #224 completed with failure before instrumentation: Android test compilation reports `awaitNode` unresolved in `LocalPlaybackAndroidTest`; production code compilation passed. Added the helper in source. README/artwork-only commit `8b3eeca` triggered #225 against the same code, so #226 is the first run that can validate the correction.
+
+Commit `91aabf2` replaces platform track dialogs with a Compose audio/subtitle sheet. It exposes decoder-supported track labels, selected radio semantics, Automatic restore and Subtitles off. The generated SRT/AAC test switches between subtitle Off, Automatic, local SRT and supported audio selection. CI #227 is pending; online subtitle retrieval and delay remain out of scope until reviewed/stable.
+
+CI #227 / 44970509938 compiled product and test sources, then ran 53 Android 15 tests with one failure: the subtitle-off accessible node was not clickable. The issue was a semantics/action-node split. Source now combines radio role, label, checked state and activation in one `clearAndSetSemantics` node; CI #228 is required to verify all Off/Automatic/SRT/AAC interactions.
+
+CI #226 / 44969253993 passed the clickable-surface correction: 53 Android 15 instrumentation tests, unit/build, Room v1-v4 schema and privacy checks all passed. The `player-controls.png` capture shows the movie title no longer truncated after the compact icon row; its black video area is synthetic and does not prove device codec output.
+
+## 2026-11-21 — Playback completion test correction
+- CI #180 compiled and ran 47 tests; the only failure was a 20-second wait against a 30-second video fixture.
+- The synthetic test now seeks to 29 seconds before playback and continues through the five-second resume timer. Await CI.
+
+## 2026-11-21 — Completed playback checkpoint verification
+The synthetic near-end playback regression test and delayed periodic-save assertion passed in Android 15 CI #182 / 44949435610 (48 instrumentation tests total). Unit tests, build and Room v1-v4 validation passed. Earlier CI #180/#181 failures were due to the 30-second fixture exceeding the 20-second wait; #181 additionally hit a Pixel Launcher ANR. Release-only privacy/signing steps were skipped for this development push.
+
+## 2026-11-21 — Functional catalogue destinations
+Production navigation now switches among Home shelves, movie results, series results and focused local Search, all backed by the indexed local catalogue. Android 15 tests are pending; Glass remains lab-only pending final production design/performance integration.
+
+## 2026-11-21 — Navigation test helper
+CI #184 / 44950921953 ran 49 tests with one assertion failure: duplicated "Movies" text made the helper inspect the shelf heading, not the bottom tab. The actual category filter assertion passed. The helper now scans all matching semantic labels and ancestors. Rerun pending.
+
+## 2026-11-22 continuation checkpoint
+CI #228 / 44971068059 failed at Kotlin compilation: `role` is not writable in the pinned Compose `clearAndSetSemantics` receiver. The current uncommitted correction preserves the radio role via `selectable` and uses merged semantics for label, selected state and accessibility click. A new Home catalogue feature hero is also in progress; it renders only cached app-private artwork or a local deterministic gradient, and its Play/Details callbacks use existing flows. Android coverage is added but not yet validated. User requests a single integrated APK after all planned features and final efficiency review; do not publish incremental APKs or infer handset performance from CI.
+
+CI #229 / 44971780524 verified app-source compilation but failed Android test compilation on undefined `awaitText` in new hero coverage. The source now calls the local bounded `text()` helper. Full automated validation is still pending; no interim APK.
+
+## 2026-11-22 — CI #230 follow-up
+CI #230 / 44972167368: production sources compiled, 53 Android tests ran, 48 passed and 5 failed. Failures revealed Home hero viewport crowding/duplicate CTA text and a picker label node not bound to the radio action. Current source reduces hero min-height to 188dp, gives the featured CTA “Play”, fixes test click semantics, and reorders picker modifiers so selectable owns merged label/state. Revalidation pending.
+
+## 2026-11-22 — CI #231 follow-up
+CI #231 ran 53 Android tests: 51 passed, 2 failed. Compact hero fixed prior Home/series/metadata failures. Remaining picker error was non-clickable matched label semantics; use explicit clearAndSet semantics and import `androidx.compose.ui.semantics.role`. Poster-ratio assertion saw a card clipped by the floating dock; test now scrolls Home first. Full CI pending.
+
+## 2026-11-22 — CI #232 follow-up
+CI #232 / 44973573949: 51/53 Android tests pass. Track option click exists but selected semantics are stale; implementation now mirrors `Player.Listener.onTrackSelectionParametersChanged`. Poster ratio remains clipped after a swipe; test now scrolls the largest accessible container, captures the scrolled home and reports measured bounds. Verification pending CI #233.
+
+## 2026-11-22 — CI #233 compile correction
+CI #233 / 44974218075 stopped at app compile: `onDispose` is a `DisposableEffectScope` member, not importable as a top-level symbol. Removed the invalid import; no Android tests ran. CI #234 pending.
+
+## 2026-11-22 — CI #234 follow-up
+CI #234 / 44974536206: app compiled, 51/53 Android tests passed. Picker click succeeds but selected node is absent; test now first asserts Media3's text-track-disabled state. Poster bounds remained at dock-clipped Home coordinates, so portrait check moves to the full Movies destination instead of relying on a no-op scroll action. CI #235 pending.
+
+## 2026-11-22 — CI #235 follow-up
+CI #235 / 44975039271 compiled; 51/53 tests passed. The new diagnostic Player read was on the wrong thread; test corrected to main. Movies poster geometry passes. Glass preference helper now scrolls to the fully visible switch rather than finding its offscreen semantic node. Revalidation pending CI #236.
+
+## 2026-11-22 — Current caption batch status
+CI #247 / 44982837242 passed 55/55 Android 15 tests, unit/debug assembly, Room v1–v4 schemas and release-checker fixtures. CI #248's release retry exposed a test-only accessibility-coordinate scale mismatch; CI #249 / 44984427809 passed all 55 tests with the root-bounds correction. Signed release CI #250 / 44985028603 passed the repeated suite, Room/schema/build gates, production manifest privacy and permanent certificate, and published [v0.1.250](https://github.com/Batmancpu/Player/releases/tag/v0.1.250) (versionCode 250; APK SHA-256 `445ef633f4ac0f09fb27dfd1affad43e5d250c73cd245b4a17ed266601b964b1`). Caption controls have persisted text-size/vertical-position settings, explicit accessible ranges/set-progress, a fully expanded compact-safe sheet and reachable Reset. The signed build has no OPPO acceptance or performance/FPS evidence.
+
+## Next development batch — automatic metadata/artwork
+The currently shipped metadata path remains explicit opt-in/manual TMDB search and confirmation. The user requests automatic posters without per-user credential setup, sending only normalized title/year/type in application request fields. Per D-037, implement a publisher-configured app credential treated as extractable/public, explicit local consent, strict direct TMDB hosts, conservative unambiguous matches, deduplicated/cancellable bounded lookup, Room persistence, private offline poster/backdrop cache and opt-out/offline behavior. No publisher credential is configured yet. Keep a no-key build fail-closed without requests, never include the key in source/logs, and request one-time GitHub Actions secret setup only when the full implementation is ready. Do not send paths, full filenames, SAF/document identities, subtitles, media, locale or device/profile IDs; explain the network IP disclosure. No Player backend/provider expansion.
+
+
+## Automatic metadata source implementation status — 2026-11-22
+
+The latest public APK remains v0.1.250; the local main checkout contains unverified, unpushed source work for the next metadata batch. It adds release-only publisher token injection, token-free settings UI, opt-in detail-page lookup, strict unique exact title/type/year matching, consent-only encrypted settings format v2 with v1 compatibility, and private artwork fetch. No publisher credential is configured. Seven Python release-checker tests and XML/whitespace checks pass; Android tests are written but not run because the workspace has no SDK/Gradle and cannot reach the GitHub proxy. Next: restore push/CI, fix Android failures, add bounded catalogue poster enrichment, then publish one higher-version signed APK at the batch boundary. No phone acceptance is claimed.
+
+## 2026-11-22 — Current automatic metadata implementation status (supersedes earlier detail-only notes)
+The current pushed main is `bafec5750195e217f28e405336a148dd83865564`. The uncommitted metadata batch now adds lazy foreground-card lookups (not just title-detail lookups), a 12-card bound, 800-ms serialization, cancellation on card disposal/activity stop, exact unique matching, Room binding, and cache-revision updates so visible Home/movie/show artwork reloads. Consent remains default-off; debug builds and current configuration have no publisher credential, so the app correctly makes no live TMDB requests until the repo owner configures the one-time Actions secret. Even with the shared public client key, TMDB sees request IP and the key. CI #253 compiled production and ran 57 Android 15 tests with 55 passing; two test assertions were corrected locally. New synthetic enrichment test and all source changes await a fresh full CI. Local checks: Python tests 7/7, metadata XML parse, diff whitespace check. No new Release or OPPO evidence. Next: commit/push, inspect full CI, fix errors, then one Release only after green gates and publisher-key availability. No per-install token flow.
+
+### Follow-up after visible-catalogue CI #254 — pending verification
+CI #254 / 44989496794 failed app compilation because the visible-job cleanup read the coroutine context inside a synchronized block; the follow-up moves that read outside the lock. Code review also found a race where a late automatic result could overwrite a just-saved user opt-out. Automatic bindings now guard the opt-out sentinel transactionally, and a new Room Android test covers it. An already-open detail sheet is refreshed after the catalogue match arrives. These follow-ups are local/unverified; no APK was produced.
+
+### Follow-up — cancelled-card re-entry (pending verification)
+A fast cancellation/re-entry race could leave an in-process attempt marker until another lifecycle event. Visibility hide/Activity stop now remove the marker before canceling tracked work, and old job completion cannot clear a newer attempt. The fake Android metadata integration test cancels the first request after it starts, re-registers the card and verifies its match/artwork retry. CI #255 predates this local follow-up; no result yet.
+
+### CI #255 update — metadata source compiled, UI checks need a correction
+CI #255 compiled product and androidTest Kotlin, then ran 58 Android 15 tests (56 passed). The new exact-match visible-card path and Room suppression tests passed. Two older UI helper cases failed: the Glass Manage text appeared before its clickable parent, and the longer shared-key notice was not visible without scrolling. Both tests are corrected locally. A later local improvement also requeues hidden-card cancellation safely, with a first-request-cancel/re-entry test. No APK/Release; full JVM/debug/schema/privacy gate did not run. Follow-ups need CI #256.
 
 ### UI correction — publisher setup is not a viewer action (pending verification)
 Title details previously mixed missing publisher credential with missing local consent. The screen could show “Open connection settings” even though a viewer cannot supply the publisher key. It now shows a no-personal-key explanation without that dead-end action when the app key is missing, and links to local privacy settings only when the shared key is available but consent is off. Metadata settings labels/copy now discuss consent/preferences and disclose that the shared key is public/extractable; obsolete personal-token-entry strings were removed. CI #256 predates these local edits; test and full CI remain pending. No APK.
