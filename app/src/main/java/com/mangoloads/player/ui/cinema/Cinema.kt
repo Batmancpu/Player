@@ -1571,18 +1571,6 @@ internal fun cinemaSearchCompletions(titles: List<LocalTitle>, query: String): L
         .take(3).map { it.third }.toList()
 }
 
-internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActive: () -> Unit = {}): List<LocalTitle> {
-    val words = searchWords(query)
-    if (words.isEmpty()) return titles
-    return titles.filter { title ->
-        checkActive()
-        val label = searchWords("${title.title} ${title.year?.toString().orEmpty()}")
-        val unmatched = words.filterNot { word -> label.any { it.contains(word) } }
-        if (unmatched.isEmpty()) return@filter true
-        val filenames = title.files.flatMap { checkActive(); searchWords(it.displayName) }
-        unmatched.all { word -> filenames.any { it.contains(word) } }
-    }
-}
 
 @Composable
 private fun SearchFieldAnchorContent(onPositioned: (Offset, Offset, IntSize) -> Unit) {

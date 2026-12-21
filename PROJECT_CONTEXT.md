@@ -1150,3 +1150,7 @@ B2 verified; root-owned profile and menu integration pinned to Mango 3b41f39.
 ### Player quality · 2026-12-21
 
 Player quality Q0–Q5 is authorized. Current execution evidence is in docs/player-quality/STATUS.md. Water integration remains separately gated.
+
+### Player quality repair · 2026-12-21
+
+Search now ranks exact, prefix, token, initials and filename matches with stable ties. A test compilation failure was corrected. See docs/player-quality/STATUS.md.

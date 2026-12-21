@@ -1880,3 +1880,7 @@ Glass B4 implementation is in verification. See [glass experience status](docs/p
 ### Player quality · 2026-12-21
 
 Player quality GO is active. See docs/player-quality/STATUS.md for verification and remaining tasks. Keep Mango frozen and Water read-only.
+
+### Player quality repair · 2026-12-21
+
+The checkpoint had a unit-test compilation failure in PreviewCoordinatorTest. The repair includes local search ranking and tests. Recheck exact-head gates before any release.

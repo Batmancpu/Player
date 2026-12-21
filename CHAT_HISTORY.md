@@ -1769,3 +1769,7 @@ B2 verified on all gates; release verification follows.
 ### Player quality · 2026-12-21
 
 2026-12-21 · Owner authorized Player quality Q0–Q5, one signed release after mandatory gates, with Mango frozen and Water read-only.
+
+### Player quality repair · 2026-12-21
+
+CI found a missing PreviewInput test parameter. Repair and stable local search ranking are under verification.

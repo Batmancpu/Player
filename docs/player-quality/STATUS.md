@@ -13,4 +13,6 @@ Owner GO received for Q0–Q5. Mango remains frozen and Water read-only. B5 is u
 | 2026-12-21 | V03–V04 | Working tree | Deterministic fixture generator and unit checks | Generated 10,000 titles and 2,000,000 fictional score rows on host. 10.86 s, peak child RSS 18,560 KiB, gzip and image manifest saved by generator. This measures fixture generation only | Run application benchmarks |
 | 2026-12-21 | Q5 | Working tree | No release | Pending all mandatory gates | Reconcile remaining tasks and verify candidate |
 
+| 2026-12-21 | Q3–Q4 repair | 6307d5ea | [ordinary](https://github.com/Batmancpu/Player/actions/runs/50774367920) failed at compileDebugUnitTestKotlin, missing sourceEligible | Corrected test construction. Added cancellable stable search ranking and unit tests | Rerun exact-head gates |
+
 Individual checklist items remain open until their full acceptance evidence is available. See the programme files for requirements. No handset measurement is inferred from host tests.

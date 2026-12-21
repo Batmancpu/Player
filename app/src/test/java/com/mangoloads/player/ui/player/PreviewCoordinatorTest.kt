@@ -34,7 +34,7 @@ class PreviewCoordinatorTest {
     }
 
     @Test fun eligibilityRequiresForegroundSourceAndFreshConsent() {
-        val input = PreviewInput(true, true, true, false, true, true)
+        val input = PreviewInput(visible = true, foreground = true, focused = true, modal = false, settled = true, powerAllowed = true, sourceEligible = true)
         assertNull(previewPosterReason(input))
         assertEquals(PreviewPosterReason.OFFSCREEN, previewPosterReason(input.copy(focused = false)))
         assertEquals(PreviewPosterReason.OFFSCREEN, previewPosterReason(input.copy(modal = true)))

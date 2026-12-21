@@ -4390,3 +4390,7 @@ Owner paused the Mango sequence. Keep current rendering frozen. The next explici
 ### Player quality · 2026-12-21
 
 2026-12-21 · Player quality: Added private indexed ratings, identity-bound artwork, content facts, preview ownership and synthetic fixtures. Verification is in progress. See docs/player-quality/STATUS.md.
+
+### Player quality repair · 2026-12-21
+
+Repaired PreviewInput test construction after Android CI 50774367920 failed compilation. Added stable local search ranking and cancellation tests. Exact-head gates are being rerun.

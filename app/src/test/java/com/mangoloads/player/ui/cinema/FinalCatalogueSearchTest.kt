@@ -17,4 +17,16 @@ class FinalCatalogueSearchTest {
             fail("Cancellation must propagate")
         } catch (_: CancellationException) { }
     }
+
+    @Test fun ranksExactPrefixAndTokensWithStableTies() {
+        fun title(key: String, name: String) = LocalTitle(key, name, null, false, emptyList())
+        val exact = title("b", "Écho")
+        val duplicate = title("a", "Echo")
+        val prefix = title("c", "Echo Valley")
+        val token = title("d", "The Echo")
+        val source = listOf(token, prefix, exact, duplicate)
+        assertEquals(listOf("a", "b", "c", "d"), findCinemaTitles(source, "echo").map { it.key })
+        assertEquals(findCinemaTitles(source, "echo"), findCinemaTitles(source.reversed(), "echo"))
+        assertEquals(listOf("c"), findCinemaTitles(source, "Val").map { it.key })
+    }
 }
