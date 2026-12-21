@@ -835,6 +835,12 @@ internal fun CinemaLibrary(
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     val consumerGlass = rememberConsumerGlass(capture, reduceMotion)
     val mangoMenus = LocalMangoMenusEnabled.current
+    // Keep the presentation stable while settings are open, including Glass edits.
+    var settingsUseMango by rememberSaveable { mutableStateOf(mangoMenus && consumerGlass.enabled) }
+    fun openSettings() {
+        settingsUseMango = mangoMenus && consumerGlass.enabled
+        settings = true
+    }
     val glassObserver = LocalConsumerGlassObserver.current
     SideEffect { glassObserver?.invoke(consumerGlass) }
     CompositionLocalProvider(
@@ -858,7 +864,7 @@ internal fun CinemaLibrary(
         LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
     ) {
         Box(Modifier.fillMaxSize().background(pageInk)
-                .then(if ((settings && mangoMenus && consumerGlass.enabled) || consumerGlass.sheet != null) Modifier.clearAndSetSemantics {} else Modifier).semantics { paneTitle = "Library" }) {
+                .then(if ((settings && settingsUseMango) || consumerGlass.sheet != null) Modifier.clearAndSetSemantics {} else Modifier).semantics { paneTitle = "Library" }) {
             Box(Modifier.fillMaxSize().background(pageInk)
                 .then(if (profileMenu != null || consumerGlass.menu != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             SharedTransitionLayout(Modifier.fillMaxSize().then(if (mangoMenus) Modifier.consumerBase(consumerGlass) else Modifier)
@@ -1046,9 +1052,9 @@ internal fun CinemaLibrary(
                                             if (tab == CinemaTab.SEARCH) {
                                                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 12.dp),
                                                     horizontalArrangement = Arrangement.End) {
-                                                    ProfileButton(profile) { settings = true }
+                                                    ProfileButton(profile) { openSettings() }
                                                 }
-                                            } else CatalogueHeader(tab.label, profile, { settings = true })
+                                            } else CatalogueHeader(tab.label, profile, { openSettings() })
                                         }
                                         if (tab == CinemaTab.SEARCH) {
                                             item(key = "search-field-anchor") {
@@ -1127,7 +1133,7 @@ internal fun CinemaLibrary(
                                                 FeaturedPager(tree, results.take(6), resolver, profile,
                                                     onHeroArtworkReady = onHeroArtworkReady,
                                                     pull = { overscroll?.pullDownPx ?: 0f },
-                                                    onSettings = { settings = true }, onOpen = { openTitle(it, "featured") },
+                                                    onSettings = { openSettings() }, onOpen = { openTitle(it, "featured") },
                                                     resume = featuredResume, onPlay = onPlay, onPlayFromControl = onPlayFromControl, showHeader = false,
                                                     selectedLocalCopies = selectedMovies, rawPositions = visibleContinueResume,
                                                     allowAmbientTrailer = current && !settings && !settingsMounted && profileMenu == null && allowOptionalVisualWork && heroInView &&
@@ -1316,7 +1322,7 @@ internal fun CinemaLibrary(
                         androidx.compose.ui.graphics.BlurEffect(radius * density.density, radius * density.density)
                     }
                 }
-                if (visibleHeader) CatalogueHeader("Home", profile, { settings = true },
+                if (visibleHeader) CatalogueHeader("Home", profile, { openSettings() },
                     Modifier.align(Alignment.TopCenter).graphicsLayer {
                         val pose = homeHeaderPose(displacementDp())
                         translationY = pose.translationDp.dp.toPx()
@@ -1405,7 +1411,7 @@ internal fun CinemaLibrary(
                     ProfileMenuHost(request, backdrop, capture, onClosed = { profileMenu = null })
                 }
             }
-            if ((settings || settingsMounted) && !(mangoMenus && consumerGlass.enabled)) {
+            if ((settings || settingsMounted) && !settingsUseMango) {
                 androidx.compose.ui.window.Dialog(
                     onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
                     properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1497,7 +1503,7 @@ internal fun CinemaLibrary(
             }
         }
         com.mangoloads.player.ui.glass.ConsumerSheetLayer(consumerGlass)
-        if (settings && mangoMenus && consumerGlass.enabled) {
+        if (settings && settingsUseMango) {
             val rootSettingsList = rememberLazyListState()
             val pageSettingsList = rememberLazyListState()
             val appearanceList = rememberLazyListState()

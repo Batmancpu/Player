@@ -84,3 +84,5 @@ jobs:
 # Recheck stable backup ownership and deterministic visual tests.
 
 # Reconcile persisted Glass state across synthetic tests and settings routes.
+
+# Keep the settings presentation stable across Glass edits.
