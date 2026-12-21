@@ -101,7 +101,7 @@ internal fun CinemaEditionPicker(
                             .clearAndSetSemantics {
                                 role = Role.RadioButton
                                 this.selected = checked
-                                contentDescription = "${copy.displayName}, $details"
+                                contentDescription = "${com.mangoloads.player.ui.library.localEditionLabel(copy.displayName)}, $details"
                                 stateDescription = state
                                 if (saving) disabled() else onClick {
                                     choose(copy)
@@ -113,10 +113,15 @@ internal fun CinemaEditionPicker(
                     ) {
                         RadioButton(selected = selected == copy, onClick = null)
                         Column {
-                            Text(copy.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            Text(com.mangoloads.player.ui.library.localEditionLabel(copy.displayName), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyLarge)
                             Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
+                            facts?.let { com.mangoloads.player.ui.library.editionTrackSummary(it) }
+                                ?.takeIf { it.isNotEmpty() }?.let { labels ->
+                                    Text(labels.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
                         }
                     }
                 }

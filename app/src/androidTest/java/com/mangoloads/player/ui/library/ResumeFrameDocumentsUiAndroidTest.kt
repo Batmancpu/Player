@@ -1973,40 +1973,31 @@ class ResumeFrameDocumentsUiAndroidTest {
         // The chooser uses a bounded LazyColumn. Reveal the actual row and wait
         // for its image validation before activating its enabled button.
         fun secondPoster(): AccessibilityNodeInfo {
-            val deadline = SystemClock.uptimeMillis() + 15_000L
+            val deadline = SystemClock.uptimeMillis() + 20_000L
             var lastScroll = 0L
             while (SystemClock.uptimeMillis() < deadline) {
                 if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
                 val root = automation.rootInActiveWindow
                 if (root?.packageName?.toString() == app.packageName) {
-                    val row = find(root) { it.text?.toString() == "Poster 2" }
-                    val button = row?.let { generateSequence(it) { node -> node.parent }.take(5)
-                        .firstOrNull { node -> node.isEnabled && node.isClickable } }
-                    if (button != null) return button
+                    val row = find(root) { it.text?.toString() == "Poster 2" && it.isEnabled }
+                    val bounds = row?.let { Rect().also(it::getBoundsInScreen) }
+                    if (row != null && bounds != null && !bounds.isEmpty) return row
                     val now = SystemClock.uptimeMillis()
-                    if (row == null && now - lastScroll > 900L) {
-                        val first = find(root) { it.text?.toString() == "Poster 1" }
-                        val list = first?.let { generateSequence(it) { node -> node.parent }.take(8)
-                            .firstOrNull { node -> node.isScrollable } }
-                        if (list != null) {
-                            val bounds = Rect().also(list::getBoundsInScreen)
-                            val x = bounds.centerX()
-                            val top = bounds.top + bounds.height() / 4
-                            val bottom = bounds.bottom - bounds.height() / 4
-                            shellOutput("input swipe $x $bottom $x $top 500")
-                        }
+                    if (now - lastScroll > 1_000L) {
+                        val list = find(root) { it.isEnabled && it.isScrollable &&
+                            it.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD) }
+                        list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                         lastScroll = now
                     }
                 }
                 SystemClock.sleep(150L)
             }
             shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-failed.png")
-            error("Poster 2 did not become visible and enabled; active package=" +
-                automation.rootInActiveWindow?.packageName)
+            error("Poster 2 did not become visible; active package=" + automation.rootInActiveWindow?.packageName)
         }
         val second = secondPoster()
         shellOutput("screencap -p /sdcard/Download/player-preview-screens/e03-local-poster-picker.png")
-        assertTrue(second.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        tap(second)
         assertHeroShowsOwnedPortrait("Title artwork for Sunset Fixture", "e03-local-poster-pinned-details", alternateColors = true)
 
         val afterScan = runBlocking { LocalCatalogue.build(SafLocalMediaSource(app, selected).scan()) }

@@ -128,8 +128,8 @@ class OnlineTrailerLifecycleTest(unittest.TestCase):
                 for token in ("OnlineTrailerPanel(", "rememberOnlineTrailer(", "OnlineTrailerSlotHeight"):
                     self.assertNotIn(token, source)
         cinema = (ui / "cinema/Cinema.kt").read_text()
-        self.assertIn("externalCatalogueTrailer(listing?.id, listing?.trailerId)", cinema)
-        self.assertIn("Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url))", cinema)
+        self.assertIn("OnlinePreviewAction(it, title.isSeries", cinema)
+        self.assertNotIn("Uri.parse(trailer.url)", cinema)
         self.assertNotIn("PreviewEvidence.tryOnce()", cinema)
 
     def test_native_retries_wrapper_ack_instead_of_latching_before_install(self):

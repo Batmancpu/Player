@@ -972,6 +972,21 @@ jobs:
           for i in range(0, len(data), 1500):
               print('GLASS_B4_REVIEW ' + data[i:i+1500])
           PYTHON
+      - name: Emit B5 artwork pixels and timing
+        if: ${{ always() && inputs.instrumentation_test == 'com.mangoloads.player.ui.cinema.GlassB5ArtworkAndroidTest#filmAndSeriesDecodeAndRecover' && matrix.shard == 0 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          find app/build/outputs/androidTest-results/connected -name 'logcat-*.txt' -exec grep -h 'GlassB5Perf:' {} + || true
+          mapfile -t frames < <(find app/build/outputs/connected_android_test_additional_output -name 'glass-b5-*.png' | sort)
+          test "${#frames[@]}" -ge 2
+          java scripts/EmitGlassReview.java /tmp/glass-b5-review.jpg "${frames[@]}"
+          python3 - <<'PYTHON'
+          import base64
+          data = base64.b64encode(open('/tmp/glass-b5-review.jpg', 'rb').read()).decode()
+          for i in range(0, len(data), 1500):
+              print('GLASS_B5_REVIEW ' + data[i:i+1500])
+          PYTHON
       - name: Collect synthetic interface screenshots
         if: always()
         run: |
@@ -1178,5 +1193,3 @@ jobs:
 # B2 release after exact-source gates and fixed sheet footer verification.
 
 # B3 signed release verification.
-
-# B4 verified signed release

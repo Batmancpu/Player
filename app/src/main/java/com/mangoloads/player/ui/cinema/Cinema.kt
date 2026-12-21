@@ -32,7 +32,6 @@ import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnect
 import com.mangoloads.player.data.backup.ImportedPortableManualMatches
 import com.mangoloads.player.data.backup.PortableBackupRuntime
 import com.mangoloads.player.data.backup.PortableManualMatch
-import com.mangoloads.player.ui.library.displayAudienceScore
 import com.mangoloads.player.ui.library.TitleWatchProgress
 import com.mangoloads.player.ui.library.selectedEdition
 import com.mangoloads.player.ui.library.rememberConfirmedMovieEditionGroups
@@ -1748,10 +1747,10 @@ private fun rememberCinemaArtwork(
                 addAll(candidates.filter { it.role == LocalArtworkRole.BACKDROP })
                 val posters = candidates.filter { it.role == LocalArtworkRole.POSTER }.mapNotNull { it.model as? Uri }
                 addAll(preferPinnedLocalPoster(posters, pinnedPoster).map { CinemaArtworkChoice(it, LocalArtworkRole.POSTER) })
-                if (wide) listing?.backdrop?.takeIf(String::isNotBlank)?.let {
+                if (wide) approvedCatalogueArtwork(listing?.backdrop)?.let {
                     add(CinemaArtworkChoice(it, LocalArtworkRole.BACKDROP))
                 }
-                listing?.poster?.takeIf(String::isNotBlank)?.let {
+                approvedCatalogueArtwork(listing?.poster)?.let {
                     add(CinemaArtworkChoice(it, LocalArtworkRole.POSTER))
                 }
             }.distinct()
@@ -1798,7 +1797,7 @@ internal fun rememberTitleLogoCandidates(title: LocalTitle, resolver: LocalArtwo
         local?.let { sources ->
             buildList<Any> {
                 addAll(sources)
-                remoteLogo?.takeIf(String::isNotBlank)?.let(::add)
+                approvedCatalogueArtwork(remoteLogo, logo = true)?.let(::add)
             }.distinct()
         }.orEmpty()
     }
@@ -1820,12 +1819,12 @@ internal fun rememberHeroArtwork(
     return remember(local, remotePoster, remoteBackdrop, hasSeparateLogo, pinnedPoster, heroRole) {
         local?.let {
             buildList {
-                addAll(orderHeroPosters(it, remotePoster, hasSeparateLogo, pinnedPoster, heroRole).map { model ->
+                addAll(orderHeroPosters(it, approvedCatalogueArtwork(remotePoster), hasSeparateLogo, pinnedPoster, heroRole).map { model ->
                     // Only explicitly textless portrait assets establish safe separate
                     // branding. A generic local/remote poster may contain lettering.
                     HeroPortraitArtwork(model, it.any { candidate -> candidate.uri == model && candidate.textless })
                 })
-                remoteBackdrop?.takeIf { path -> path.isNotBlank() && path != remotePoster }
+                approvedCatalogueArtwork(remoteBackdrop)?.takeIf { path -> path != remotePoster }
                     ?.let { path -> add(HeroLandscapeArtwork(path)) }
             }
         }
@@ -1881,6 +1880,7 @@ private fun CinemaArtwork(
             onResolved(prior.uri)
         }
     }
+    val latestImages by rememberUpdatedState(images)
     val choice = images?.getOrNull(index)
     val image = choice?.model ?: frame.takeUnless { frameFailed }
     val request = catalogueArtworkRequest(image)
@@ -1909,7 +1909,7 @@ private fun CinemaArtwork(
                 contentScale = if (wideFallback) ContentScale.Fit else ContentScale.Crop,
                 alpha = if (accepted.value) 1f else 0f,
                 onSuccess = { state ->
-                    if (attempt == index) {
+                    if (attempt == index && latestImages == images) {
                         val decoded = state.result.image
                         val wideEnough = decoded.width > decoded.height && decoded.height > 0
                         val portraitOrSquare = decoded.width > 0 && decoded.height >= decoded.width
@@ -1935,7 +1935,7 @@ private fun CinemaArtwork(
                     }
                 },
                 onError = {
-                    if (attempt == index && !useFrame) index++
+                    if (attempt == index && latestImages == images && !useFrame) index++
                     if (useFrame) frameFailed = true
                 })
         }
@@ -2001,7 +2001,8 @@ private fun TitlePage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val listing = rememberStoreListing(tree, title)
+    val metadata = rememberCinemaMetadata(tree, title)
+    val listing = metadata.listing
     LaunchedEffect(tree, title.key, listing?.id) {
         listing?.id?.let { loadTitleCredits(context.applicationContext, tree, title, it) }
     }
@@ -2081,8 +2082,6 @@ private fun TitlePage(
     var requestedSeason by rememberSaveable(title.key) { mutableStateOf<Int?>(null) }
     val season = requestedSeason?.takeIf { it in seasons } ?: localEpisodes.keys.minOfOrNull { it.first } ?: seasons.firstOrNull()
     var showEpisodeFiles by rememberSaveable(tree, title.key, season) { mutableStateOf(false) }
-    val trailer = externalCatalogueTrailer(listing?.id, listing?.trailerId)
-    var trailerError by remember(title.key, trailer) { mutableStateOf(false) }
     val ownedTrailer by key(tree, playFile, indexedMedia) {
         produceState<DiscoveredLocalMedia?>(null) {
             value = withContext(Dispatchers.Default) { LocalTrailerSidecar.select(playFile, indexedMedia) }
@@ -2452,7 +2451,7 @@ private fun TitlePage(
             }
         }
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
-        if (ownedTrailer != null || trailer != null || listing?.id?.startsWith("tt") == true) item(key = "trailers") {
+        if (ownedTrailer != null || listing?.id?.startsWith("tt") == true) item(key = "trailers") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (ownedTrailer != null) {
@@ -2469,27 +2468,7 @@ private fun TitlePage(
                     }
                     if (localTrailerError) Text("This local trailer is no longer available.", color = Muted)
                 }
-                if (trailer != null) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
-                        .clickable(role = Role.Button) {
-                            trailerError = false
-                            suppressHeroForMovie = true
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer.url)))
-                            } catch (_: ActivityNotFoundException) {
-                                trailerError = true
-                            } catch (_: SecurityException) {
-                                trailerError = true
-                            }
-                        }.heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(trailer.title, style = MaterialTheme.typography.titleMedium)
-                            Text(trailer.explanation, color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, tint = Muted)
-                    }
-                    if (trailerError) Text("No app can open YouTube.", color = Muted)
-                } else if (ownedTrailer == null) Text("No public trailer is linked to this title.", color = Muted)
+                if (ownedTrailer == null && listing?.id == null) Text("No local trailer is available.", color = Muted)
                 listing?.id?.let { OnlinePreviewAction(it, title.isSeries, active && !detailMenu && !detailIme) }
             }
         }
@@ -2514,16 +2493,16 @@ private fun TitlePage(
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        if (!listing?.summary.isNullOrBlank()) item(key = "about") {
+        if (!listing?.summary.isNullOrBlank() || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("About", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
-                    listing?.genre?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
-                    listing?.displayAudienceScore(LocalImdbSnapshot.current)?.let {
-                        Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10", color = Muted)
+                    metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
+                    metadata.score?.let {
+                        Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10 · ${it.source}", color = Muted)
                     }
-                    ExpandableSynopsis(listing?.summary.orEmpty(), { showSynopsis = true }, Modifier.padding(top = 10.dp))
+                    if (!listing?.summary.isNullOrBlank()) ExpandableSynopsis(listing?.summary.orEmpty(), { showSynopsis = true }, Modifier.padding(top = 10.dp))
                 }
             }
         }
