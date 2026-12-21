@@ -1957,8 +1957,16 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(node)
         }
         fun openChoices() {
-            tap(await("More") { it.contentDescription?.toString() == "More" || it.text?.toString() == "More" })
-            tap(await("Choose local poster") { it.text?.toString() == "Choose local poster" })
+            fun activate(label: String) {
+                val control = await(label) { node ->
+                    (node.contentDescription?.toString() == label || node.text?.toString() == label) &&
+                        generateSequence(node) { it.parent }.take(5).any { it.isEnabled && it.isClickable }
+                }
+                val clickable = generateSequence(control) { it.parent }.take(5).first { it.isEnabled && it.isClickable }
+                if (!clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(clickable)
+            }
+            activate("More")
+            activate("Choose local poster")
             await("Poster 1") { it.text?.toString() == "Poster 1" }
         }
         openChoices()
@@ -2025,14 +2033,10 @@ class ResumeFrameDocumentsUiAndroidTest {
         fun automaticAction(): AccessibilityNodeInfo {
             val deadline = SystemClock.uptimeMillis() + 6_000L
             while (SystemClock.uptimeMillis() < deadline) {
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
                 val root = automation.rootInActiveWindow
                 if (root?.packageName?.toString() == app.packageName) {
                     find(root, ::isAutomaticAction)?.let { return it }
-                    if (find(root) { it.text?.toString() == "Choose local poster" } != null) {
-                        find(root) { it.isEnabled && it.isScrollable &&
-                            it.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
-                        }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    }
                 }
                 SystemClock.sleep(180L)
             }
