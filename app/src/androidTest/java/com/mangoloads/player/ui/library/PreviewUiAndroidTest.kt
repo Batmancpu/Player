@@ -2072,29 +2072,27 @@ class PreviewUiAndroidTest {
     }
 
     private fun revealSettingsAction(value: String): AccessibilityNodeInfo {
-        fun visible() = findAll { it.isVisibleToUser &&
+        fun visible() = findAll { it.isVisibleToUser && isInsideVisibleAppBounds(it) &&
             (it.text?.toString() == value || it.contentDescription?.toString() == value) }.lastOrNull()
-        // Start at the top, then use short swipes so a small preset chip cannot
-        // be skipped by a whole-viewport accessibility scroll.
-        val bounds = activeScreenBounds()
-        val x = bounds.left + bounds.width() / 10
-        val upper = bounds.top + bounds.height() * 2 / 5
-        val lower = bounds.top + bounds.height() * 3 / 5
-        repeat(12) {
-            visible()?.let { return it }
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input swipe $x $upper $x $lower 400"),
-            ).use { it.readBytes() }
-            SystemClock.sleep(220)
+        fun scroll(forward: Boolean): Boolean {
+            val action = if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id
+                else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id
+            val candidates = findAll { node ->
+                node.isVisibleToUser && node.isScrollable && node.actionList.any { it.id == action }
+            }
+            return candidates.lastOrNull()?.performAction(action) == true
         }
-        repeat(18) {
-            visible()?.let { return it }
-            ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input swipe $x $lower $x $upper 400"),
-            ).use { it.readBytes() }
-            SystemClock.sleep(220)
+        // Scroll the list through its accessibility action. A downward touch at
+        // the top of a sheet is a dismiss gesture, so it cannot be used to reset it.
+        for (forward in listOf(true, false)) {
+            repeat(20) {
+                visible()?.let { return it }
+                if (!scroll(forward)) return@repeat
+                SystemClock.sleep(250)
+            }
         }
-        return awaitNode { it.isVisibleToUser && (it.text?.toString() == value || it.contentDescription?.toString() == value) }
+        return awaitNode { it.isVisibleToUser && isInsideVisibleAppBounds(it) &&
+            (it.text?.toString() == value || it.contentDescription?.toString() == value) }
     }
 
     private fun revealByScrolling(value: String, forward: Boolean = true): AccessibilityNodeInfo {

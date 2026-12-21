@@ -92,3 +92,5 @@ jobs:
 # Recheck settings navigation and repeated owned video fixture.
 
 # Recheck the complete suite with stable settings and owned video fixtures.
+
+# Recheck settings-list scrolling without a dismiss gesture.
