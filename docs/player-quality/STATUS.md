@@ -50,6 +50,6 @@ On the Android 15 emulator, the release-like R8 benchmark APK was 42,399,530 byt
 
 ### Remaining physical-device evidence
 
-No OPPO Reno 10 5G / ColorOS 15 was attached to the CI run. Physical GPU/render timing, device thermal and sustained-load behavior, OEM audio-focus/decoder behavior, HDR capability and online provider autoplay remain unverified. Emulator and synthetic results are not substitutes. These hardware/provider checks are the only outstanding checks; preserve this distinction in any follow-up record.
+No OPPO Reno 10 5G / ColorOS 15 was attached to the CI run. Physical GPU/render timing, device thermal and sustained-load behavior, OEM audio-focus/decoder behavior, HDR capability and online provider autoplay remain unverified. Emulator and synthetic results are not substitutes. These are confirmed hardware/provider evidence gaps; they do not establish completion of every programme checklist item.
 
-All source, instrumentation, ordinary/full CI, signing, publication and upgrade gates completed successfully. Existing programme checkboxes remain individually subject to the acceptance evidence specified in their task text; do not mark any physical-device-only item complete from emulator or host data.
+The repository contains 86 checklist entries across Q0–Q5. They remain open in the programme files because this run did not reconcile every item-specific acceptance assertion. A green release gate does not establish completion of all 86 tasks. Do not mark a physical-device-only item complete from host or emulator data.
