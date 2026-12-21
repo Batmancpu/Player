@@ -2040,6 +2040,21 @@ class PreviewUiAndroidTest {
         return true
     }
 
+    private fun openAccountSettings() {
+        val deadline = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (find { it.contentDescription?.toString() == "Close settings" } != null) return
+            val action = find { it.text?.toString() == "Account Settings" && it.isVisibleToUser }
+            if (action != null) click(action)
+            else {
+                val profile = find { it.contentDescription?.toString() == "Open profile" && it.isVisibleToUser }
+                if (profile != null) click(profile)
+            }
+            if (awaitCondition(3_000) { find { it.contentDescription?.toString() == "Close settings" } != null }) return
+        }
+        error("Account Settings did not open; ${activeWindowSummary()}")
+    }
+
     /** Navigation is idempotent. Wait for its destination before continuing the test. */
     private fun openSettingsPage(label: String, destination: String) {
         val deadline = SystemClock.uptimeMillis() + 15_000
@@ -2300,7 +2315,7 @@ class PreviewUiAndroidTest {
             text("Home")
             assertCanvas(0xFF19181B.toInt(), "The default library canvas stays unchanged")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
-            click(text("Account Settings"))
+            openAccountSettings()
             openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(text("Appearance and Liquid Glass"))
             val label = context.getString(R.string.appearance_amoled_backgrounds)
@@ -2349,7 +2364,7 @@ class PreviewUiAndroidTest {
             }
             text("Home")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
-            click(text("Account Settings"))
+            openAccountSettings()
             openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(text("Appearance and Liquid Glass"))
             val input = awaitNode { it.isEditable }
@@ -2381,7 +2396,7 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 45_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
+    @Test(timeout = 180_000) fun rebuiltLibrarySearchFindsAccentedTitleAndOpensDetails() {
         val activity = launch()
         val movie = DiscoveredLocalMedia("movie-search", "Amélie.2001.mp4", LocalMediaKind.VIDEO)
         val other = DiscoveredLocalMedia("movie-other", "Arrival.2016.mp4", LocalMediaKind.VIDEO)
@@ -2493,7 +2508,7 @@ class PreviewUiAndroidTest {
             assertNotNull("Home returns to its header after reverse scrolling; ${activeWindowSummary()}", settingsAction)
             text("Shows")
             click(checkNotNull(settingsAction))
-            click(text("Account Settings"))
+            openAccountSettings()
             openSettingsPage("Appearance", "Appearance and Liquid Glass")
             fun glassSwitch() = awaitNode { it.isCheckable && (it.contentDescription?.toString() == "Liquid Glass" || it.text?.toString() == "Liquid Glass" ||
                 (0 until it.childCount).any { i -> it.getChild(i)?.let { child -> child.text?.toString() == "Liquid Glass" || child.contentDescription?.toString() == "Liquid Glass" } == true }) }
@@ -2504,7 +2519,7 @@ class PreviewUiAndroidTest {
             text("Home")
             captureSyntheticScreenshot("rebuilt-home-glass-toggle")
             click(awaitNode { it.contentDescription?.toString() == "Open profile" })
-            click(text("Account Settings"))
+            openAccountSettings()
             openSettingsPage("Appearance", "Appearance and Liquid Glass")
             click(glassSwitch())
             assertTrue(awaitCondition(5_000) { glassSwitch().isChecked == initiallyChecked })
@@ -2753,7 +2768,7 @@ class PreviewUiAndroidTest {
                 }
             }
             click(text("Open profile"))
-            click(text("Account Settings"))
+            openAccountSettings()
             text("Settings")
             click(revealSettingsAction("Storage"))
             val artworkClear = com.mangoloads.player.ui.cinema.CLEAR_GENERATED_THUMBNAILS

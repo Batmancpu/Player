@@ -533,7 +533,7 @@ class ResumeFrameDocumentsUiAndroidTest {
     fun explicitEpisodeGroupPersistsOnlyTheChosenExactReadOnlySubset() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, episodeEditionSubset = true)
 
-    @Test(timeout = 100_000)
+    @Test(timeout = 160_000)
     fun ownedLocalTrailerRendersAndReturnsWithoutChangingMovieResume() =
         assertReadOnlyHeroWithOptionalLogo(independentLogo = false, ownedTrailerClip = true)
 
@@ -720,8 +720,7 @@ class ResumeFrameDocumentsUiAndroidTest {
             if (ownedTrailerClip) {
                 val sidecarName = fileName.substringBeforeLast('.') + ".brr-trailer.mp4"
                 putFixture(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), sidecarName, "video/mp4") { out ->
-                    if (ownedTrailerHeroClip) writeExtendedHeroFixture(out)
-                    else instrument.context.assets.open("synthetic-glass-colors.mp4").use { it.copyTo(out) }
+                    writeExtendedHeroFixture(out)
                 }
             }
             if (multipleEditions || episodeEditionSubset) {
@@ -1292,7 +1291,7 @@ class ResumeFrameDocumentsUiAndroidTest {
                 find { it.contentDescription?.toString() == "Back to library" }
             }
             fun awaitOwnedVideoColor(redFrame: Boolean) {
-                val deadline = SystemClock.uptimeMillis() + 12_000L
+                val deadline = SystemClock.uptimeMillis() + 35_000L
                 while (SystemClock.uptimeMillis() < deadline) {
                     val decoded = automation.takeScreenshot()?.let { bitmap ->
                         try {

@@ -88,3 +88,5 @@ jobs:
 # Keep the settings presentation stable across Glass edits.
 
 # Run independent focused journeys concurrently on separate devices.
+
+# Recheck settings navigation and repeated owned video fixture.
