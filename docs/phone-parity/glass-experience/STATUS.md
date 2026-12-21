@@ -120,3 +120,5 @@ B4 follow-up: the shared Mango track respects caller width and exposes its actio
 B4 full run 50721328939 exposed an intermittent poster-picker action lookup. Open the menu through current accessible controls, refresh the tree and retain the fixed footer assertion. Reverify the full suite.
 
 B4 rerun found stale settings-mode and virtual poster footer lookup failures. Synchronize the requested Compose mode, activate current route controls, and touch the visible enabled poster footer. Reverify all gates.
+
+B4 passed [full Android and offline gates](https://github.com/Batmancpu/Player/actions/runs/50725576219), [ordinary build](https://github.com/Batmancpu/Player/actions/runs/50725573658) and focused settings, search, AMOLED and backup journeys. Reviewed the [rendered settings sequence](https://github.com/Batmancpu/Player/actions/runs/50725585345). Three alternating emulator trials, median legacy / Mango: ready 2293 / 2344 ms, window p50 473.74 / 453.06 ms and p95 653.93 / 669.95 ms. These software-emulator measurements are variable. Pin 8e67f6b2d7ff387c46bbfb04d3ebbbf3bb5ad18d. Signed release publication follows.

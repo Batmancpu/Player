@@ -1178,3 +1178,5 @@ jobs:
 # B2 release after exact-source gates and fixed sheet footer verification.
 
 # B3 signed release verification.
+
+# B4 verified signed release
