@@ -57,4 +57,31 @@ class RatingsIndexStoreAndroidTest {
             assertFalse(legacy.exists())
         } finally { root.deleteRecursively() }
     }
+
+    @Test(timeout = 60_000)
+    fun activeIndexRecoversAfterIsolatedTargetProcessIsForceStopped() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val target = instrumentation.targetContext
+        val testPackage = instrumentation.context.packageName
+        assertNotEquals("Instrumentation must control a separate target process", testPackage, target.packageName)
+        val root = File.createTempFile("index-process-death-", "", target.cacheDir)
+            .apply { check(delete() && mkdir()) }
+        try {
+            val source = fixture(root, "synthetic-ratings.gz", "tt0123456\t8.4\t123\ntt7654321\t7.1\t9\n")
+            val first = RatingsIndexStore(root)
+            first.install(source)
+            assertEquals(ImdbRating(84, 123), first.read(setOf("tt0123456"))?.second?.get("tt0123456"))
+
+            // Stop only the clean instrumentation target. No package data or grants are cleared.
+            val command = instrumentation.uiAutomation.executeShellCommand("am force-stop ${target.packageName}")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
+
+            val afterRestart = RatingsIndexStore(root)
+            assertNotNull(afterRestart.recover())
+            assertEquals(ImdbRating(84, 123), afterRestart.read(setOf("tt0123456"))?.second?.get("tt0123456"))
+            assertEquals(ImdbRating(71, 9), afterRestart.read(setOf("tt7654321"))?.second?.get("tt7654321"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
