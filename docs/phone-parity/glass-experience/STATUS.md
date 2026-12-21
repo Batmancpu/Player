@@ -128,3 +128,5 @@ A supplemental focused poster rerun found a virtual row lookup race after the fu
 B5 pins the verified E5-capable revision 8e67f6b2d7ff387c46bbfb04d3ebbbf3bb5ad18d. Metadata projection, artwork host validation, local edition facts and preview consent are under verification.
 
 B5 ordinary CI caught a source-contract assertion using the previous artwork argument. Update it to require approved-host validation for both poster and backdrop, and rerun all gates.
+
+B5 device verification caught edition-picker accessibility labels losing exact filenames. Keep the concise visible label and restore the full filename in the accessible description. Reverify all gates.

@@ -101,7 +101,7 @@ internal fun CinemaEditionPicker(
                             .clearAndSetSemantics {
                                 role = Role.RadioButton
                                 this.selected = checked
-                                contentDescription = "${com.mangoloads.player.ui.library.localEditionLabel(copy.displayName)}, $details"
+                                contentDescription = "${copy.displayName}, $details"
                                 stateDescription = state
                                 if (saving) disabled() else onClick {
                                     choose(copy)
