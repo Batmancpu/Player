@@ -1324,4 +1324,6 @@ Player quality repair corrected the PreviewCoordinator test input and added stab
 
 The Player quality repair preserves strict artwork identity checks and adds isolated ratings stress coverage. See docs/player-quality/STATUS.md for gate evidence.
 
+Player quality follow-up: catalogue artwork redirects are now rejected before the client requests the redirect destination. Local Gradle app unit tests and app, Android test and benchmark compilation passed. Re-run exact-head gates. See docs/player-quality/STATUS.md.
+
 Latest Player quality checkpoint on 2026-12-21: fixed the settings-route test's mode-application race and Coil 3.6 image-loader API. Host suite passed 166 checks; Gradle app unit tests, Android instrumentation compilation and benchmark build passed; macrobenchmark APK assembled. This is not benchmark execution or release evidence. Exact-head CI gates remain pending. See docs/player-quality/STATUS.md.

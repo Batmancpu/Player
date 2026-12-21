@@ -1162,3 +1162,7 @@ Ratings now caches misses per immutable generation. The isolated Android stress 
 ### Player quality local verification · 2026-12-21
 
 Android 15 failure was traced to an unsynchronized settings-mode change in the route test. The fix waits for the existing mode-applied condition. Local app unit tests, Android instrumentation compilation, benchmark variant compilation, macrobenchmark APK assembly and 166 host checks pass. Android execution and exact-head CI remain required. No handset benchmark is inferred.
+
+### Player quality redirect follow-up · 2026-12-21
+
+Catalogue redirect checks now run with OkHttp automatic redirect following disabled, preventing an unreviewed destination request. Local app unit tests and debug, Android instrumentation and benchmark compilation passed. Exact-head CI is pending.

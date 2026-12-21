@@ -13,17 +13,34 @@ import java.io.IOException
 class PlayerApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: Context): ImageLoader {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val initial = chain.request().url
-            val response = chain.proceed(chain.request())
-            if (rejectCatalogueRedirect(initial.host, response.request.url.host,
-                    if (response.priorResponse == null) 0 else 1)) {
-                response.close()
-                throw IOException("Catalogue artwork redirect rejected")
+            var request = chain.request()
+            val initialHost = request.url.host
+            var redirects = 0
+            fun followSafely(): okhttp3.Response {
+                while (true) {
+                    val response = chain.proceed(request)
+                    if (response.code !in REDIRECT_CODES) return response
+                    val target = response.header("Location")?.let(request.url::resolve)
+                    if (target == null || target.scheme != "https" || target.username.isNotEmpty() ||
+                        target.password.isNotEmpty() || redirects >= MAX_REDIRECTS ||
+                        rejectCatalogueRedirect(initialHost, target.host, redirects + 1)) {
+                        response.close()
+                        throw IOException("Unsafe catalogue artwork redirect rejected")
+                    }
+                    response.close()
+                    request = request.newBuilder().url(target).build()
+                    redirects++
+                }
             }
-            response
-        }.build()
+            followSafely()
+        }.followRedirects(false).build()
         return ImageLoader.Builder(context).components {
             add(OkHttpNetworkFetcherFactory(callFactory = { client }))
         }.build()
+    }
+
+    private companion object {
+        val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
+        const val MAX_REDIRECTS = 10
     }
 }

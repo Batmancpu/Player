@@ -1892,3 +1892,7 @@ The checkpoint had a unit-test compilation failure in PreviewCoordinatorTest. Th
 ### Player quality Android repair · 2026-12-21
 
 Recheck the Android fixture repairs and new index stress test on exact-head CI. Ordinary 50775649782 passed at b9d26b7e. The previous full run exposed incorrect synthetic ID and artwork expectations.
+
+### Player quality · redirect follow-up
+
+The full gates on 9609a7ed passed, including 235 Android 15 tests, but a subsequent review found the catalogue artwork redirect guard acted after the HTTP client followed a redirect. Automatic redirects are now disabled and unsafe redirect targets are rejected before request. Local Gradle unit tests and app/instrumentation/benchmark compilation passed. Repeat all exact-head gates for the correction. No production release.

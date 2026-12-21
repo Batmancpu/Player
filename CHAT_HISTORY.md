@@ -1781,3 +1781,7 @@ Repaired Android fixture expectations for bound artwork and selected ratings, ad
 ### Player quality local verification · 2026-12-21
 
 The failed settings route was a test synchronization race. The route loop now uses the established mode-settled helper. Local app unit tests and Android test compilation passed, the benchmark flavor compiled, and the macrobenchmark APK assembled. Host suite passed 166 checks. Exact-head CI and actual benchmark execution remain pending.
+
+### Player quality redirect follow-up · 2026-12-21
+
+Disabled automatic artwork redirects so catalogue destinations are rejected before they are requested. Local unit and app/instrumentation/benchmark compilation passed. Repeat exact-head CI.

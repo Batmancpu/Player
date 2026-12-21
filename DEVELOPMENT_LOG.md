@@ -4402,3 +4402,7 @@ Android shard 0 exposed an omitted selected ID and a flaky touch-bound selector.
 ### Player quality local verification · 2026-12-21
 
 Android 15 shard 1 exposed a settings-mode test race. The route matrix changed its mode and tapped before the mode was applied, so the assertion observed the previous settings surface. Reused the existing settled-mode helper without removing route assertions. Corrected the Coil 3.6 loader factory to the public `OkHttpNetworkFetcherFactory` API. Local `:app:testDebugUnitTest`, `:app:compileDebugAndroidTestKotlin` and `:app:compileBenchmarkKotlin` passed. `:macrobenchmark:assemble` passed. Host Python suite passed 166 checks. Exact-head CI is required next. Macrobenchmark APK assembly is not benchmark execution. See `docs/player-quality/STATUS.md`.
+
+### Player quality redirect boundary · 2026-12-21
+
+Further review found the first artwork redirect guard detected a catalogue redirect only after OkHttp had followed it. The client now disables automatic redirects and rejects catalogue hops before issuing the next request. Other artwork redirects remain HTTPS-only, credential-free and bounded. Local app unit, Android test compilation and debug/benchmark source compilation passed. Exact-head gates are pending. See `docs/player-quality/STATUS.md`.
