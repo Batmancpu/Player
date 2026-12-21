@@ -1,3 +1,7 @@
+## 2026-12-21 · Player quality and Water separation
+
+[Current programme](player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval.
+
 2026-12-20 · B1 adds paired synthetic decoder timing and post-publication upgrade verification. Ordinary CI 50606326767 passed preceding source. Exact-head gates pending.
 
 2026-12-20 · B1 correction. Updated two source contracts for accumulated seeks and viewport readiness after CI 50605921235 failed. Host 161/161 passed. Android rerun pending.

@@ -1,3 +1,7 @@
+## 2026-12-21 · Player quality and Water separation
+
+[Superseding direction](../../player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval. Earlier resume instructions below are historical.
+
 # Paired implementation ledger
 
 20 December 2026 · Planning complete. No implementation, builds or publication by the planner. Baseline Player 042d19d, Mango 422f361. [Sequence](05-WORK.md) · [Engine ledger](https://github.com/Batmancpu/expmango/blob/main/docs/engine-implementation/STATUS.md)

@@ -340,3 +340,8 @@ Batch B delivered v0.1.534, CI #534 (48844154873), source cd713d543d9373406713a1
 ## 2026-12-12 — C06 observed movie and episode completion
 
 Record automatic completion at most once per verified logical playback session when observed distinct media coverage reaches at least 90% of the known edition duration and eligible contiguous playback reaches the natural end. The last observed sample may be off by at most 1% of duration, capped at 500 ms. No inference from the scrubber position, manual watched state, trailers, a seek to the ending, a clock gap or prior unrecorded viewing. Repeated spans do not increase distinct coverage; wall-clock watch time remains separate and is never multiplied by speed. A future rewatch needs a separate qualifying session. Store manual watched marks separately. This commit defines/tests the policy only; live completion storage and restart proof remain pending.
+
+
+## 2026-12-21 · Player quality and Water separation
+
+Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval. See [ownership and compatibility](player-quality/WATER.md).

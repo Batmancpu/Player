@@ -1,3 +1,7 @@
+## 2026-12-21 · Player quality and Water separation
+
+[Current programme](docs/player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval.
+
 2026-12-20 · Active paired Mango Glass and Player programme. Track progress in docs/phone-parity/glass-experience/STATUS.md and the Mango engine ledger.
 
 2026-12-20 · [Glass experience plan](docs/phone-parity/glass-experience/README.md) links the Mango engine plan. Reviewed launch handoff, seek intents, caption geometry, menu clipping and catalogue evidence. Documentation only. No runtime changes or Android validation. After separate GO start W10 by fetching both main heads and running host contracts.

@@ -1906,3 +1906,8 @@ The paired comparison on c3928f7 reported p95 +8.12% and p99 +7.71% after adapti
 ### 2026-12-19 — Round 4 delivery verified
 
 Published [v0.1.1422](https://github.com/Batmancpu/Player/releases/tag/v0.1.1422) with the permanent ARM64 signer. Release CI 50456077920 verified public bytes, tag, package, version and certificate. Online autoplay and software-emulator performance remain open as documented in docs/phone-parity/round-4/STATUS.md. Next action is bounded provider and performance investigation when evidence is available.
+
+
+## 2026-12-21 · Repeated IMDb work and import copy on reopen
+
+Owner report, device build unspecified. At 456483b the archive persists but the matched map is process-local. Repeated gzip parsing after cold restart is supported by code inspection. Repeated downloading is unproven. Reproduce with synthetic import, force-stop, offline reopen and instrumented counters. Planned [Q1](docs/player-quality/01-RATINGS.md) covers durable index, prompt state and true process restart regression. Unfixed.

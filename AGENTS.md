@@ -1,3 +1,7 @@
+## 2026-12-21 · Player quality and Water separation
+
+[Current programme](docs/player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval.
+
 # Instructions for every AI agent working in this repository
 
 **LATEST OWNER PROGRAMME (2026-12-11):** First read [docs/ADDITIONAL_PROGRAMME_C_I.md](docs/ADDITIONAL_PROGRAMME_C_I.md), [detailed specification](docs/ADDITIONAL_PROGRAMME_C_I_SPEC.md), and [visual contract](docs/ADDITIONAL_PROGRAMME_VISUAL_CONTRACT.md). C–I replaces old trailer-only C sequence; latest scoped owner decisions govern conflicting historical guidance. Batch B v0.1.534 delivered; C next on explicit implementation authorization. Preserve historical records.
@@ -162,6 +166,8 @@ Before ending a session:
 If chat context is lost, these repository records are the handoff. Do not invent missing history; label user-reported history separately from source-verified facts.
 
 ## Recent agent changes
+
+- 2026-12-21 · Added docs/player-quality and linked continuity records. Documentation only, no runtime tests. Next Q0.00 on explicit quality GO.
 
 ### 2026-12-20 · Glass Experience B2
 
