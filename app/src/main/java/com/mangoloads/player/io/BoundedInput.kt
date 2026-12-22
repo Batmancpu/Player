@@ -6,6 +6,7 @@ import java.io.InputStream
 
 /** Reads one byte past the limit to distinguish a full document from an oversized one. */
 internal fun InputStream.readSmallDocument(limit: Int): ByteArray {
+    require(limit in 0 until Int.MAX_VALUE) { "Invalid document size limit" }
     val buffer = ByteArray(limit + 1)
     var offset = 0
     while (offset < buffer.size) {

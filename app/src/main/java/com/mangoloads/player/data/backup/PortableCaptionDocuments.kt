@@ -98,7 +98,7 @@ internal class PortableCaptionDocuments(context: Context) {
             ?: throw IOException("Cannot open backup document")
         return try {
             descriptor.createInputStream()
-        } catch (failure: IOException) {
+        } catch (failure: Throwable) {
             descriptor.close()
             throw failure
         }
@@ -110,7 +110,7 @@ internal class PortableCaptionDocuments(context: Context) {
             ?: throw IOException("Cannot create backup document")
         return try {
             descriptor.createOutputStream()
-        } catch (failure: IOException) {
+        } catch (failure: Throwable) {
             descriptor.close()
             throw failure
         }

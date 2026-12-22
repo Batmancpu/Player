@@ -1,8 +1,8 @@
 ## 2026-12-22 · Fix Programme Progress Tracker
 - **Milestone 1 (Playback & Subtitles):** DONE (`d4a51f6`: surface timeout/recovery, GL cleanup, background autoplay, seek coalescing, original-audio vs dub, subtitle encodings & saved Off/Match guard, SubDL retry storm, resume/watch-state wipes).
-- **Milestone 2 (Broken UI & Search):** DONE (Settings sheet z-order, Confirmation order, Search/File Manager ranking & Unicode initials, TitlePage request race/scroll/duplicate keys, FeaturedPager opening flag, ProfileAvatar gradient/color bounds, SubDlSettings, privacy links, SAF folder switch safety, MediaNameParser year rollover). Python 166/166 OK.
-- **Milestone 3 (Ratings, Metadata & Security):** IN PROGRESS (ratings crash loop/lock/temp/preflight, main-thread lag, global backoff, HTTP redirects, backup/FD leaks, 7 stale workflows).
-- **Milestone 4 (Previews & Artwork):** PENDING (preview clash/modal suppression, stuck "Checking tracks…", artwork cache safety/fallbacks).
+- **Milestone 2 (Broken UI & Search):** DONE (`273f5f1`: Settings sheet z-order, Confirmation order, Search/File Manager ranking & Unicode initials, TitlePage request race/scroll/duplicate keys, FeaturedPager opening flag, ProfileAvatar gradient/color bounds, SubDlSettings, privacy links, SAF folder switch safety, MediaNameParser year rollover).
+- **Milestone 3 (Ratings, Metadata & Security):** DONE (ratings crash loop/regex/temp cleanup/cancel/preflight, clear confirmation & app scope, main-thread metadata offloaded to IO, single-title JSONException & manual backoff fix, HTTP redirect/episode thumbnail/null guards, backup AtomicFile & FD leak fixes, BoundedInput overflow, 7 stale workflows removed). Python 166/166 OK.
+- **Milestone 4 (Previews & Artwork):** IN PROGRESS (preview clash/modal suppression, stuck "Checking tracks…", artwork cache safety/fallbacks).
 - **Milestone 5 (Verify & Ship):** PENDING (full CI on `main`, signed ARM64 release upgrade from v0.1.1912).
 
 ## 2026-12-21 · Player quality and Water separation

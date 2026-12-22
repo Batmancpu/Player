@@ -40,7 +40,7 @@ internal object ReplayHistoryReset {
             output.write(markerBytes)
             output.fd.sync()
             marker.finishWrite(output)
-        } catch (failure: IOException) {
+        } catch (failure: Throwable) {
             marker.failWrite(output)
             throw failure
         }

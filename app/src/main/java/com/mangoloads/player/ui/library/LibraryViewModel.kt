@@ -803,7 +803,11 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 val refresh = tree to request.third
                 val revalidate = request.third > 0L && refresh != lastRefresh
                 lastRefresh = refresh
-                if (enableCatalogueEnrichment) enrichCatalogue(application, tree, snapshot.titles, revalidate = revalidate)
+                if (enableCatalogueEnrichment) {
+                    withContext(Dispatchers.IO) {
+                        enrichCatalogue(application, tree, snapshot.titles, revalidate = revalidate)
+                    }
+                }
                 if (restorePersistedFolder) queueCurrentSubtitleCatalogue(snapshot, tree)
             }
         }

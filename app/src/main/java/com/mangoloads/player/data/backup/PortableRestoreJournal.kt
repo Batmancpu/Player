@@ -61,7 +61,7 @@ internal object PortableRestoreJournal {
                 out.write(sealed)
                 out.fd.sync()
                 file.finishWrite(out)
-            } catch (failure: IOException) {
+            } catch (failure: Throwable) {
                 file.failWrite(out)
                 throw failure
             }

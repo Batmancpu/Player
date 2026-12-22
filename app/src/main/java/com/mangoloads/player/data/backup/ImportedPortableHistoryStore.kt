@@ -57,7 +57,7 @@ internal object ImportedPortableHistoryStore {
                 stream.write(sealed)
                 stream.fd.sync()
                 file.finishWrite(stream)
-            } catch (failure: IOException) {
+            } catch (failure: Throwable) {
                 file.failWrite(stream)
                 throw failure
             }

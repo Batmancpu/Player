@@ -64,10 +64,16 @@ internal fun readListing(row: JSONObject): StoreListing {
         },
         episodes = if (episodes == null) emptyList() else (0 until episodes.length()).mapNotNull { i ->
             val episode = episodes.optJSONObject(i) ?: return@mapNotNull null
-            EpisodeListing(episode.optInt("season"), episode.optInt("number"), episode.optString("name"), episode.optString("image"),
-                episode.optString("synopsis").takeIf { episode.optString("factsVideoId") == "${row.optString("id")}:${episode.optInt("season")}:${episode.optInt("number")}" && it.isNotBlank() },
-                episode.optInt("durationMinutes").takeIf { episode.optString("factsVideoId") == "${row.optString("id")}:${episode.optInt("season")}:${episode.optInt("number")}" && it in 1..1440 },
-                episode.optString("factsVideoId").takeIf(String::isNotBlank))
+            val season = episode.optInt("season")
+            val number = episode.optInt("number")
+            val expectedId = "${row.optString("id")}:$season:$number"
+            val verifiedImage = if (episode.optString(EpisodeArtworkProof) == expectedId) {
+                validatedEpisodeThumbnail(episode.optString("image").takeUnless { it == "null" })
+            } else ""
+            EpisodeListing(season, number, episode.optString("name").takeUnless { it == "null" }.orEmpty(), verifiedImage,
+                episode.optString("synopsis").takeIf { episode.optString("factsVideoId") == expectedId && it.isNotBlank() && it != "null" },
+                episode.optInt("durationMinutes").takeIf { episode.optString("factsVideoId") == expectedId && it in 1..1440 },
+                episode.optString("factsVideoId").takeIf { it.isNotBlank() && it != "null" })
         },
         trailerId = row.optString("trailerId").takeIf(TrailerId::matches),
         logo = boundCatalogueArtwork(row.optString("logo"), row.optString("id"), logo = true).orEmpty(),
@@ -427,14 +433,15 @@ private fun readStoredListing(prefs: SharedPreferences, title: LocalTitle): Stor
             return@runCatching readListing(remote)
         }
         if (remote == null) return@runCatching readListing(sidecar.put("creditsSource", "local"))
-        if (sidecar.has("id") && sidecar.optString("id") != remote.optString("id")) return@runCatching readListing(remote)
-        if (sidecar.has("id") && sidecar.optString("id") == remote.optString("id") && sidecar.has("localImdbScore")) {
+        val sidecarId = sidecar.optString("id").takeUnless { it == "null" }.orEmpty()
+        val remoteId = remote.optString("id").takeUnless { it == "null" }.orEmpty()
+        if (sidecarId.isBlank() || sidecarId != remoteId) return@runCatching readListing(remote)
+        if (sidecar.has("localImdbScore")) {
             remote.put("localImdbScore", sidecar.opt("localImdbScore"))
         }
         for (key in listOf("summary", "genre", "released", "studio", "mpaa")) {
             if (sidecar.has(key) && (key != "summary" ||
-                (sidecar.optString("id") == remote.optString("id") &&
-                    sidecar.optString(key).length > remote.optString(key).length))) remote.put(key, sidecar.opt(key))
+                sidecar.optString(key).length > remote.optString(key).length)) remote.put(key, sidecar.opt(key))
         }
         if ((remote.optJSONArray("credits")?.length() ?: 0) == 0 && sidecar.has("credits")) {
             remote.put("credits", sidecar.optJSONArray("credits")).put("creditsSource", "local")
@@ -699,6 +706,7 @@ internal suspend fun saveListing(
 
 internal suspend fun loadTitleCredits(context: Context, tree: String, title: LocalTitle, imdbId: String) {
     if (!ListingId.matches(imdbId)) return
+    if (!AndroidFolderAccessStore(context).isReadableSelection(tree)) return
     val prefs = preferences(context, tree)
     val epoch = generatedCacheEpoch(prefs)
     if (title.isSeries) enrichSeriesCredits(prefs, title.key, imdbId, epoch)
@@ -902,7 +910,7 @@ internal suspend fun enrichCatalogue(
     // A broken or unreachable provider should not block reading local metadata or
     // trigger another full round of remote attempts on the next catalogue emission.
     val providerFailureKey = "attempt:cinemeta-backoff"
-    if (CatalogueRetryPolicy.isRecent(
+    if (!revalidate && CatalogueRetryPolicy.isRecent(
             System.currentTimeMillis(), prefs.getLong(providerFailureKey, 0L), CatalogueRetryPolicy.PROVIDER_BACKOFF_MS,
         )
     ) return
@@ -967,10 +975,8 @@ internal suspend fun enrichCatalogue(
             return
         } catch (_: org.json.JSONException) {
             currentCoroutineContext().ensureActive()
-            withCurrentGeneratedCache(prefs, epoch) {
-                prefs.edit().putLong(providerFailureKey, System.currentTimeMillis()).apply()
-            }
-            return
+            // Keep a single malformed/incompatible title from aborting the rest of the library.
+            if (!withCurrentGeneratedCache(prefs, epoch) { prefs.edit().putLong(attemptKey, now).apply() }) return
         }
         kotlinx.coroutines.delay(300)
     }
@@ -1014,10 +1020,12 @@ private fun confirmedEpisodeArtworkId(
 private fun validatedEpisodeThumbnail(address: String?): String {
     if (address.isNullOrBlank() || address.length > 2048) return ""
     val uri = runCatching { java.net.URI(address) }.getOrNull() ?: return ""
+    val path = uri.rawPath ?: return ""
     return address.takeIf {
         uri.scheme == "https" &&
             (uri.rawAuthority == "episodes.metahub.space" || uri.rawAuthority == "episodes.metahub.space:443") &&
-            !uri.rawPath.isNullOrBlank() && uri.rawFragment == null
+            path.isNotBlank() && uri.normalize().rawPath == path &&
+            uri.rawQuery == null && uri.rawFragment == null
     }.orEmpty()
 }
 
@@ -1063,16 +1071,21 @@ private fun provenEpisodeThumbnails(previous: String?, parentId: String): Map<St
 }
 
 private fun artwork(details: JSONObject, key: String, vararg hosts: String): String {
-    val raw = details.optString(key)
-    val id = details.optString("imdb_id").ifBlank { details.optString("id") }
+    val raw = if (details.isNull(key)) "" else details.optString(key)
+    val imdbId = if (details.isNull("imdb_id")) "" else details.optString("imdb_id")
+    val id = imdbId.ifBlank { if (details.isNull("id")) "" else details.optString("id") }
     return boundCatalogueArtwork(raw, id, logo = "images.cinemeta.strem.io" in hosts).orEmpty()
 }
 
 private fun fetchObject(address: String): JSONObject {
     val connection = URL(address).openConnection() as HttpsURLConnection
+    connection.instanceFollowRedirects = false
+    connection.useCaches = false
     connection.connectTimeout = 8000
     connection.readTimeout = 8000
+    connection.setRequestProperty("Cookie", "")
     return try {
+        if (connection.responseCode != 200) throw java.io.IOException("Metadata response unavailable")
         connection.inputStream.use { JSONObject(it.readBoundedUtf8(MAX_CINEMETA_RESPONSE_BYTES)) }
     } finally {
         connection.disconnect()

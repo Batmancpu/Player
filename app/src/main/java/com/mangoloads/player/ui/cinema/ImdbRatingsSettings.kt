@@ -51,14 +51,13 @@ internal fun rememberImdbRatings(tree: String, titles: List<LocalTitle>): Rating
 internal fun ImdbRatingsSettings() {
     val context = LocalContext.current.applicationContext
     val links = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
     val snapshot by ImdbRatings.snapshot.collectAsState()
     val status by ImdbRatings.status.collectAsState()
     val progress by ImdbRatings.progress.collectAsState()
     var confirm by remember { mutableStateOf(false) }
-    var job by remember { mutableStateOf<Job?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) job = ImdbRatings.startImport(context, uri)
+        if (uri != null) ImdbRatings.startImport(context, uri)
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("IMDb ratings", style = MaterialTheme.typography.titleLarge)
@@ -71,8 +70,10 @@ internal fun ImdbRatingsSettings() {
         }
         Button(enabled = progress == null, onClick = { confirm = true }) { Text(if (snapshot == null) "Download ratings" else "Refresh ratings") }
         TextButton(enabled = progress == null, onClick = { importFile.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream")) }) { Text("Import downloaded file") }
-        TextButton(onClick = { links.openUri(IMDbPage) }) { Text("Official download page") }
-        TextButton(enabled = progress == null, onClick = { job = scope.launch { ImdbRatings.clear(context) } }) { Text("Clear ratings") }
+        TextButton(onClick = {
+            try { links.openUri(IMDbPage) } catch (_: android.content.ActivityNotFoundException) {}
+        }) { Text("Official download page") }
+        TextButton(enabled = progress == null, onClick = { confirmClear = true }) { Text("Clear ratings") }
         Text(IMDbCredit, style = MaterialTheme.typography.bodySmall)
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
@@ -80,9 +81,17 @@ internal fun ImdbRatingsSettings() {
         text = { Text("Fetch the official IMDb ratings file over HTTPS. No title names are sent.") },
         confirmButton = { TextButton(onClick = {
             confirm = false
-            job = ImdbRatings.startImport(context, null)
+            ImdbRatings.startImport(context, null)
         }) { Text("Download") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+    if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+        title = { Text("Clear imported ratings?") },
+        text = { Text("Removes the local ratings copy from this app. Your imported source file is not deleted.") },
+        confirmButton = { TextButton(onClick = {
+            confirmClear = false
+            ImdbRatings.startClear(context)
+        }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
 }
 
 @Composable

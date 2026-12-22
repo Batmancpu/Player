@@ -222,6 +222,8 @@ internal class RatingsIndexStore(
         }
     }
 
+    private val ttIdPattern = Regex("tt[0-9]{5,12}")
+
     suspend fun read(ids: Set<String>): Pair<Long, Map<String, ImdbRating>>? = withContext(io) {
         lock.withLock {
             val g = active() ?: return@withLock null
@@ -231,7 +233,7 @@ internal class RatingsIndexStore(
                 misses.clear()
                 missGeneration = g.name
             }
-            val valid = ids.filter { Regex("tt[0-9]{5,12}").matches(it) }
+            val valid = ids.filter { ttIdPattern.matches(it) }
             val unresolved = valid.filterNot { misses.containsKey(it) }
             qualityTrace(QualityTracePoint.RATINGS_QUERY) {
             if (unresolved.isNotEmpty()) open(directory(g.name)).use { db ->
@@ -260,8 +262,8 @@ internal class RatingsIndexStore(
     suspend fun readDegraded(ids: Set<String>): Pair<Long, Map<String, ImdbRating>>? = withContext(io) {
         lock.withLock {
             val hasManifest = manifest.baseFile.exists() || File(root, "active.json.bak").exists()
-            val generation = if (hasManifest) active() else null
-            if (hasManifest && generation == null) return@withLock null
+            val generation = if (hasManifest) runCatching { active() }.getOrNull() else null
+            if (hasManifest && generation == null && !legacy.isFile) return@withLock null
             val source = generation?.let { File(directory(it.name), "ratings.tsv.gz") } ?: legacy
             if (!source.isFile || source.length() !in 1..maxCompressed) return@withLock null
             val revision = "${generation?.name ?: "legacy"}:${source.length()}:${source.lastModified()}"
@@ -287,7 +289,12 @@ internal class RatingsIndexStore(
             missGeneration = null
             cleanup(null)
             if (legacy.exists() && !legacy.delete()) throw IOException("Ratings cleanup incomplete")
-            File(root, "incoming.tmp").delete()
+            root.listFiles()?.forEach { child ->
+                if (child.isFile && (child.name == "incoming.tmp" ||
+                        (child.name.startsWith("incoming-") && child.name.endsWith(".tmp")))) {
+                    child.delete()
+                }
+            }
         }
     }
 }

@@ -162,44 +162,55 @@ internal object ImdbRatings {
             var connection: HttpsURLConnection? = null
             progressMutable.value = 0
             try {
-                val required = COMPRESSED + (384L + 32L) * 1024 * 1024
-                if (root.usableSpace < required)
-                    throw IOException("At least ${required / 1024 / 1024} MiB free space required")
                 val input: InputStream
                 var length = -1L
                 if (uri != null) {
+                    val minLocalRequired = 32L * 1024 * 1024
+                    if (root.usableSpace < minLocalRequired)
+                        throw IOException("At least ${minLocalRequired / 1024 / 1024} MiB free space required")
                     input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
                 } else {
-                    connection = URL(IMDbDownload).openConnection() as HttpsURLConnection
-                    connection.instanceFollowRedirects = false
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 30000
-                    connection.useCaches = false
-                    connection.setRequestProperty("Accept-Encoding", "identity")
-                    connection.setRequestProperty("User-Agent", "brrPlayer")
-                    connection.setRequestProperty("Cookie", "")
-                    if (connection.responseCode != 200) throw IOException("Download unavailable")
-                    length = connection.contentLengthLong
+                    val required = COMPRESSED + (384L + 32L) * 1024 * 1024
+                    if (root.usableSpace < required)
+                        throw IOException("At least ${required / 1024 / 1024} MiB free space required")
+                    val opened = URL(IMDbDownload).openConnection() as HttpsURLConnection
+                    connection = opened
+                    opened.instanceFollowRedirects = false
+                    opened.connectTimeout = 15000
+                    opened.readTimeout = 30000
+                    opened.useCaches = false
+                    opened.setRequestProperty("Accept-Encoding", "identity")
+                    opened.setRequestProperty("User-Agent", "brrPlayer")
+                    opened.setRequestProperty("Cookie", "")
+                    if (opened.responseCode != 200) throw IOException("Download unavailable")
+                    length = opened.contentLengthLong
                     if (length > COMPRESSED) throw IOException("Download exceeds limit")
-                    input = connection.inputStream
+                    input = opened.inputStream
                 }
                 val job = currentCoroutineContext()
-                input.use { source ->
-                    FileOutputStream(temp).use { output ->
-                        val buffer = ByteArray(65536)
-                        var total = 0L
-                        while (true) {
-                            job.ensureActive()
-                            val n = source.read(buffer)
-                            if (n < 0) break
-                            total += n
-                            if (total > COMPRESSED) throw IOException("File exceeds limit")
-                            output.write(buffer, 0, n)
-                            progressMutable.value = if (length > 0) (total * 80 / length).toInt().coerceIn(0, 80) else 0
+                val cancelHook = job[kotlinx.coroutines.Job]?.invokeOnCompletion { cause ->
+                    if (cause != null) connection?.let { active -> runCatching { active.disconnect() } }
+                }
+                try {
+                    input.use { source ->
+                        FileOutputStream(temp).use { output ->
+                            val buffer = ByteArray(65536)
+                            var total = 0L
+                            while (true) {
+                                job.ensureActive()
+                                val n = source.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                if (total > COMPRESSED) throw IOException("File exceeds limit")
+                                output.write(buffer, 0, n)
+                                progressMutable.value = if (length > 0) (total * 80 / length).toInt().coerceIn(0, 80) else 0
+                            }
+                            if (length >= 0 && total != length) throw IOException("Incomplete download")
+                            output.fd.sync()
                         }
-                        if (length >= 0 && total != length) throw IOException("Incomplete download")
-                        output.fd.sync()
                     }
+                } finally {
+                    cancelHook?.dispose()
                 }
                 progressMutable.value = 90
                 store(context).install(temp)
@@ -228,7 +239,10 @@ internal object ImdbRatings {
         }
     }
 
+    fun startClear(context: Context): Job = scope.launch { clear(context.applicationContext ?: context) }
+
     suspend fun clear(context: Context) = withContext(Dispatchers.IO) {
+        cancelImport()
         mutex.withLock {
             try {
                 store(context).clear()
@@ -239,8 +253,11 @@ internal object ImdbRatings {
                 ++epoch
                 statusMutable.value = "Ratings cleared"
             } catch (_: Exception) {
+                recovered = true
+                degradedMode = false
                 committed = null
                 mutable.value = null
+                ++epoch
                 statusMutable.value = "Ratings cleared; cleanup incomplete"
             }
         }

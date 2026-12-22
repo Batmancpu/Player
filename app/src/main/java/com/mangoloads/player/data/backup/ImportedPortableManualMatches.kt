@@ -62,7 +62,7 @@ internal object ImportedPortableManualMatches {
                 writer.write(frame)
                 writer.fd.sync()
                 file.finishWrite(writer)
-            } catch (failure: IOException) {
+            } catch (failure: Throwable) {
                 file.failWrite(writer)
                 throw failure
             }
