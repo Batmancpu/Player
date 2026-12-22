@@ -46,7 +46,12 @@ internal fun languageSummary(tracks: List<String>, fits: (String) -> Boolean): L
 @Composable
 internal fun DetailTrackFact(label: String, tracks: List<String>?, complete: Boolean, onOpen: () -> Unit) {
     if (tracks.isNullOrEmpty()) {
-        DetailEmptyTrackFact(label, if (complete) "None detected" else "Checking tracks…")
+        val status = when {
+            complete -> "None detected"
+            tracks == null -> "Checking tracks…"
+            else -> "Unavailable"
+        }
+        DetailEmptyTrackFact(label, status)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {

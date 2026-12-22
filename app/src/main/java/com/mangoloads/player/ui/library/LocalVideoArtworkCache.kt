@@ -63,10 +63,17 @@ internal object LocalVideoArtworkCache {
                     temporary.delete()
                     return@withLock null
                 }
-                if (target.exists()) target.delete()
                 if (!temporary.renameTo(target)) {
-                    temporary.delete()
-                    return@withLock null
+                    val backup = File(directory, "${target.name}.bak")
+                    if (backup.exists()) backup.delete()
+                    val backedUp = !target.exists() || target.renameTo(backup)
+                    val replaced = backedUp && temporary.renameTo(target)
+                    if (!replaced) {
+                        if (backedUp && backup.exists()) backup.renameTo(target)
+                        temporary.delete()
+                        return@withLock null
+                    }
+                    backup.delete()
                 }
                 target.setLastModified(System.currentTimeMillis())
                 trimCache(directory, expectedParent, protectedFile = target)

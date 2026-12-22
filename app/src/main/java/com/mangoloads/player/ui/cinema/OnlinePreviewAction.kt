@@ -21,10 +21,21 @@ internal fun OnlinePreviewAction(id: String, series: Boolean, active: Boolean) {
     val protection by PreviewEvidence.state.collectAsState()
     LaunchedEffect(context) { PreviewEvidence.initialize(context) }
     val scope = rememberCoroutineScope()
-    var confirm by remember(id) { mutableStateOf(false) }
-    var loading by remember(id) { mutableStateOf(false) }
-    var failed by remember(id) { mutableStateOf(false) }
-    var trailer by remember(id) { mutableStateOf<KinoCheckTrailer?>(null) }
+    var confirm by remember(id, series) { mutableStateOf(false) }
+    var loading by remember(id, series) { mutableStateOf(false) }
+    var failed by remember(id, series) { mutableStateOf(false) }
+    var trailer by remember(id, series) { mutableStateOf<KinoCheckTrailer?>(null) }
+    var requestToken by remember(id, series) { mutableIntStateOf(0) }
+    val currentActive by rememberUpdatedState(active)
+    val currentSuspended by rememberUpdatedState(protection.suspended)
+    DisposableEffect(id, series) {
+        onDispose {
+            requestToken++
+            trailer = null
+            confirm = false
+            loading = false
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (trailer != null) {
             OnlineTrailerPanel(trailer!!, Modifier.fillMaxWidth())
@@ -44,11 +55,17 @@ internal fun OnlinePreviewAction(id: String, series: Boolean, active: Boolean) {
             confirm = false
             loading = true
             failed = false
+            val token = ++requestToken
             scope.launch {
                 try {
-                    trailer = KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(id, series))
-                    failed = trailer == null
-                } finally { loading = false }
+                    val found = KinoCheckTrailerCatalogue.find(OnlineTrailerTitle(id, series))
+                    if (requestToken == token && currentActive && !currentSuspended) {
+                        trailer = found
+                        failed = found == null
+                    }
+                } finally {
+                    if (requestToken == token) loading = false
+                }
             }
         }) { Text("Continue") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })

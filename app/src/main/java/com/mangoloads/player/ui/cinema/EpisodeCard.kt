@@ -49,7 +49,8 @@ internal fun EpisodeCard(
         Box(Modifier.fillMaxWidth().height(imageHeight + 24.dp)
             .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
             .onGloballyPositioned(onPositioned).background(Ink)) {
-            AsyncImage(image, null, Modifier.matchParentSize().cinemaArtworkRunout(true),
+            val allowRunout = !com.mangoloads.player.ui.glass.LocalPlayerAppearance.current.reduceBlur
+            AsyncImage(image, null, Modifier.matchParentSize().cinemaArtworkRunout(allowRunout),
                 contentScale = ContentScale.Crop, onError = { onImageError() })
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 0f to Color.Transparent, .70f to Color.Transparent, 1f to Panel)))

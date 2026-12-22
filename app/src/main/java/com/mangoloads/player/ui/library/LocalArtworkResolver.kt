@@ -345,7 +345,8 @@ internal class LocalArtworkResolver private constructor(
                 if (frameOnly) break
                 val chosenId = LocalArtworkMatcher.choose(title, video, siblings, role) ?: continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, chosenId)
-                if (isChild(rootUri, uri)) return uri
+                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+                if (isChild(rootUri, uri) && isChild(parentUri, uri)) return uri
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

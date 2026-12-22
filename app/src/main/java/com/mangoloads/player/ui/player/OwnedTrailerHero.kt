@@ -145,20 +145,22 @@ internal fun OwnedTrailerHero(
     DisposableEffect(active) {
         onDispose { coordinator.release(active) }
     }
-    if (!finished) OwnedTrailerContent(uri, active, modifier, allowLiveRunout) { finished = true }
+    if (!finished) key(active) {
+        OwnedTrailerContent(uri, active, modifier, allowLiveRunout) { finished = true }
+    }
 }
 
 @Composable
 @OptIn(UnstableApi::class)
 private fun OwnedTrailerContent(uri: Uri, lease: PreviewLease, modifier: Modifier, allowLiveRunout: Boolean, onFinished: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val player = remember(uri, context) {
+    val player = remember(uri, lease, context) {
         val selector = DefaultTrackSelector(context)
         selector.setParameters(selector.buildUponParameters()
             .setExceedVideoConstraintsIfNecessary(false)
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-            .setMaxVideoSize(1280, 1280)
+            .setMaxVideoSize(1280, 720)
             .setMaxVideoFrameRate(30)
             .build())
         ExoPlayer.Builder(context).setTrackSelector(selector).setUsePlatformDiagnostics(false).build().apply {

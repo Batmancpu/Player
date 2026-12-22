@@ -2458,7 +2458,12 @@ private fun TitlePage(
                     if (localTrailerError) Text("This local trailer is no longer available.", color = Muted)
                 }
                 if (ownedTrailer == null && listing?.id == null) Text("No local trailer is available.", color = Muted)
-                listing?.id?.let { OnlinePreviewAction(it, title.isSeries, active && !detailMenu && !detailIme) }
+                listing?.id?.let {
+                    val previewActive = active && !detailMenu && !detailIme && !showSynopsis && !showCredits &&
+                        !showLanguages && !showVersions && !showPosterChoices &&
+                        person == null && episodeVersionSlot == null && !confirmHide && matchReset == null
+                    OnlinePreviewAction(it, title.isSeries, previewActive)
+                }
             }
         }
         val credits = listing?.credits.orEmpty()

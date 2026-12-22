@@ -129,6 +129,7 @@ internal object PreviewEvidence {
                         } else {
                             incident = PreviewIncident.NONE
                             incidentAt = 0L
+                            suspended = false
                         }
                     } else if (incident != PreviewIncident.NONE) {
                         // Keep legacy incident classification, but do not invent its build.
@@ -273,6 +274,7 @@ internal object PreviewEvidence {
             if (data.size > 65_536) return false
             stream = file.startWrite()
             stream.write(data)
+            stream.fd.sync()
             file.finishWrite(stream)
             true
         } catch (_: Exception) {
@@ -405,7 +407,8 @@ internal object PreviewEvidence {
             exitMetrics = null
             incidentAt = 0L
             refreshTrail()
-            if (!suspended) incident = PreviewIncident.NONE
+            incident = PreviewIncident.NONE
+            suspended = false
             save()
             publish()
         }
