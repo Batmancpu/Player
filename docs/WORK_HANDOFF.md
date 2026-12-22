@@ -3,7 +3,7 @@
 - **Milestone 2 (Broken UI & Search):** DONE (`273f5f1`: Settings sheet z-order, Confirmation order, Search/File Manager ranking & Unicode initials, TitlePage request race/scroll/duplicate keys, FeaturedPager opening flag, ProfileAvatar gradient/color bounds, SubDlSettings, privacy links, SAF folder switch safety, MediaNameParser year rollover).
 - **Milestone 3 (Ratings, Metadata & Security):** DONE (`5323bd8`: ratings crash loop/regex/temp cleanup/cancel/preflight, clear confirmation & app scope, main-thread metadata offloaded to IO, single-title JSONException & manual backoff fix, HTTP redirect/episode thumbnail/null guards, backup AtomicFile & FD leak fixes, BoundedInput overflow, 7 stale workflows removed).
 - **Milestone 4 (Previews & Artwork):** DONE (OnlinePreviewAction fresh consent & modal suppression, OwnedTrailerHero lease key & 720p cap, PreviewEvidence expiry/clear/fsync, stuck "Checking tracks…" fix, EpisodeCard reduceBlur, atomic video artwork cache replacement, parent check in artwork resolver). Python 166/166 OK.
-- **Milestone 5 (Verify & Ship):** IN PROGRESS (full CI on `main`, signed ARM64 release upgrade from v0.1.1912).
+- **Milestone 5 (Verify & Ship):** DONE (`b179762` -> CI `51012520308` green; signed release run `51013611777` published `v0.1.1916` / `brrPlayer-release-1916.apk`, verified signed in-place upgrade from `v0.1.1912`). Physical OPPO Reno10 testing remains unverified.
 
 ## 2026-12-21 · Player quality and Water separation
 
