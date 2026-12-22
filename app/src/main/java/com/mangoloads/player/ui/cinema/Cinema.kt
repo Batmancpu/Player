@@ -2554,7 +2554,6 @@ private fun TitlePage(
     }
     if (!detailIme) CinemaScrollEdge(backdrop, edgeEnabled, detailEdgeProgress, pageInk,
         Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (com.mangoloads.player.ui.glass.LocalMangoMenusEnabled.current && edgeEnabled) detailEdge.pose else null)
-    }
     val detailHeaderScrimAlpha = detailEdgeProgress()
     if (detailHeaderScrimAlpha > 0.01f) {
         val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -2568,6 +2567,7 @@ private fun TitlePage(
                     ),
                 ),
         )
+    }
     }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
