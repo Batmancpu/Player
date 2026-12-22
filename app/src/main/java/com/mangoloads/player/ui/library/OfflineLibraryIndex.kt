@@ -258,12 +258,13 @@ internal object OfflineLibraryIndex {
 
     private suspend fun toDiscovered(records: List<IndexedMedia>): List<DiscoveredLocalMedia> {
         val workContext = currentCoroutineContext()
-        return records.map {
+        return records.mapNotNull {
             workContext.ensureActive()
+            val kind = runCatching { LocalMediaKind.valueOf(it.mediaKind) }.getOrNull() ?: return@mapNotNull null
             DiscoveredLocalMedia(
                 documentId = it.documentId,
                 displayName = it.displayName,
-                kind = LocalMediaKind.valueOf(it.mediaKind),
+                kind = kind,
                 parentDocumentId = it.parentDocumentId,
                 sizeBytes = it.sizeBytes,
                 modifiedAtEpochMs = it.modifiedAtEpochMs,

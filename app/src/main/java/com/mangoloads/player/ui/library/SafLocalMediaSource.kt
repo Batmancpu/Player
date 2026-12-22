@@ -154,10 +154,11 @@ internal class SafLocalMediaSource(
                 }
                 // Read status after consuming rows, while the cursor remains open.
                 // Never expose provider error text: it may contain private paths.
+                val extras = it.extras
                 TreeListing(
                     entries = results,
-                    isLoading = it.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false),
-                    hasError = it.extras.containsKey(DocumentsContract.EXTRA_ERROR),
+                    isLoading = extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true,
+                    hasError = extras?.containsKey(DocumentsContract.EXTRA_ERROR) == true,
                 )
             }
         }

@@ -902,25 +902,26 @@ internal class LibraryViewModel @JvmOverloads constructor(
     private fun updateFolder(scanOnLoad: LibraryLoadScan, action: suspend () -> LocalFolder?) {
         val previousTree = folder.value.folder?.tree
         val ticket = ++folderGeneration
-        closePlayback()
-        resumeLoadGeneration++
-        resumeLoadJob?.cancel()
-        resumeLoadTree = null
-        resumeLoadMedia = null
-        mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
-        hiddenLoadGeneration++
-        hiddenLoadJob?.cancel()
-        mutableHiddenLibrary.value = HiddenLibraryState()
-        session.select(null)
-        mutableFolder.value = FolderUiState()
         viewModelScope.launch {
+            mutableFolder.value = mutableFolder.value.copy(busy = true, error = false)
             try {
                 val selected = action()
                 if (ticket == folderGeneration) {
-                    if (previousTree != null && selected?.tree != previousTree) {
-                        clearGeneratedTitleListings(getApplication(), previousTree)
-                        LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
-                        ResumeShelfFrames.clearTree(getApplication(), previousTree)
+                    if (selected?.tree != previousTree) {
+                        closePlayback()
+                        resumeLoadGeneration++
+                        resumeLoadJob?.cancel()
+                        resumeLoadTree = null
+                        resumeLoadMedia = null
+                        mutableResumeCatalogue.value = ResumeCatalogueSnapshot()
+                        hiddenLoadGeneration++
+                        hiddenLoadJob?.cancel()
+                        mutableHiddenLibrary.value = HiddenLibraryState()
+                        if (previousTree != null) {
+                            clearGeneratedTitleListings(getApplication(), previousTree)
+                            LocalVideoArtworkCache.clearForTree(getApplication(), previousTree)
+                            ResumeShelfFrames.clearTree(getApplication(), previousTree)
+                        }
                     }
                     session.select(selected?.tree, scanOnLoad)
                     mutableFolder.value = FolderUiState(folder = selected, busy = false)
@@ -929,7 +930,7 @@ internal class LibraryViewModel @JvmOverloads constructor(
                 throw cancelled
             } catch (failure: Exception) {
                 if (ticket == folderGeneration) {
-                    mutableFolder.value = FolderUiState(
+                    mutableFolder.value = mutableFolder.value.copy(
                         busy = false, error = true, unsupported = failure is UnsupportedFolderException,
                         reconnectRequired = failure is SecurityException || failure is UnsupportedFolderException,
                     )

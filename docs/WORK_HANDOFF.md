@@ -1,7 +1,7 @@
 ## 2026-12-22 · Fix Programme Progress Tracker
-- **Milestone 1 (Playback & Subtitles):** DONE (surface timeout/recovery, GL cleanup, background autoplay, seek coalescing, original-audio vs dub, subtitle encodings & saved Off/Match guard, SubDL retry storm, resume/watch-state wipes). Python 166/166 OK; Gradle/Android CI pending Milestone 5.
-- **Milestone 2 (Broken UI & Search):** IN PROGRESS (Settings sheet z-order, Confirmation bug, Search/File Manager ranking, TitlePage/FeaturedPager/Settings crashes, SAF update safety).
-- **Milestone 3 (Ratings, Metadata & Security):** PENDING (ratings crash loop/lock/temp/preflight, main-thread lag, global backoff, HTTP redirects, backup/FD leaks, 7 stale workflows).
+- **Milestone 1 (Playback & Subtitles):** DONE (`d4a51f6`: surface timeout/recovery, GL cleanup, background autoplay, seek coalescing, original-audio vs dub, subtitle encodings & saved Off/Match guard, SubDL retry storm, resume/watch-state wipes).
+- **Milestone 2 (Broken UI & Search):** DONE (Settings sheet z-order, Confirmation order, Search/File Manager ranking & Unicode initials, TitlePage request race/scroll/duplicate keys, FeaturedPager opening flag, ProfileAvatar gradient/color bounds, SubDlSettings, privacy links, SAF folder switch safety, MediaNameParser year rollover). Python 166/166 OK.
+- **Milestone 3 (Ratings, Metadata & Security):** IN PROGRESS (ratings crash loop/lock/temp/preflight, main-thread lag, global backoff, HTTP redirects, backup/FD leaks, 7 stale workflows).
 - **Milestone 4 (Previews & Artwork):** PENDING (preview clash/modal suppression, stuck "Checking tracks…", artwork cache safety/fallbacks).
 - **Milestone 5 (Verify & Ship):** PENDING (full CI on `main`, signed ARM64 release upgrade from v0.1.1912).
 

@@ -56,8 +56,17 @@ internal object MediaNameParser {
         val fullYear = yearPattern.findAll(releasePart).lastOrNull { it.range.first > 0 }
         val yearMatch = compactYear ?: fullYear
         val title = normalizeTitle(yearMatch?.let { releasePart.substring(0, it.range.first) } ?: releasePart)
-        val year = compactYear?.let { (if (it.value.startsWith("20")) 2000 else 1900) + it.groupValues[1].toInt() }
-            ?: fullYear?.value?.toInt()
+        val year = compactYear?.let { match ->
+            val startTwo = match.value.take(2).toIntOrNull() ?: 0
+            val endTwo = match.groupValues[1].toInt()
+            val century = when {
+                match.value.startsWith("20") -> 2000
+                match.value.startsWith("19") -> if (endTwo < 50 && startTwo >= 19) 2000 else 1900
+                endTwo < startTwo -> 2000
+                else -> 1900
+            }
+            century + endTwo
+        } ?: fullYear?.value?.toInt()
         if (title.isBlank()) return ParsedMediaName.Unrecognized(fileName)
         return ParsedMediaName.Movie(title, year)
     }

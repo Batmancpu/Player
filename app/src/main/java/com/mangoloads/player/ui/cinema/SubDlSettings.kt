@@ -85,7 +85,7 @@ internal fun SubDlSettings(consent: SubDlConsent, onChange: suspend (Boolean) ->
         if (state == SubDlConfiguration.OFF || state == SubDlConfiguration.READY) {
             HorizontalDivider(Modifier.padding(start = 16.dp))
             CinemaSettingsSwitch(stringResource(R.string.subdl_enable), state == SubDlConfiguration.READY) { chosen ->
-                change {
+                if (!busy) change {
                     if (!consent.enable(chosen)) throw IOException("Subtitle opt-in unavailable")
                     onChange(chosen)
                 }
@@ -120,7 +120,7 @@ internal fun SubDlSettings(consent: SubDlConsent, onChange: suspend (Boolean) ->
             title = { Text(stringResource(R.string.subdl_key_title)) },
             text = {
                 OutlinedTextField(
-                    value = token, onValueChange = { if (it.length <= SubDlKey.MAX_BYTES) token = it },
+                    value = token, onValueChange = { if (it.toByteArray(Charsets.UTF_8).size <= SubDlKey.MAX_BYTES) token = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),

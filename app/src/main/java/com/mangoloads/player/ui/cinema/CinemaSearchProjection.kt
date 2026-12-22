@@ -38,15 +38,18 @@ internal fun findCinemaTitles(titles: List<LocalTitle>, query: String, checkActi
         val name = searchWords(title.title)
         val label = name.joinToString(" ")
         val tokens = name + listOfNotNull(title.year?.toString())
-        val initials = name.mapNotNull { it.firstOrNull() }.joinToString("")
+        val initials = name.mapNotNull { word ->
+            if (word.isEmpty()) null else String(Character.toChars(word.codePointAt(0)))
+        }.joinToString("")
         val rank = when {
             label == phrase || tokens.joinToString(" ") == phrase -> 0
             label.startsWith(phrase) -> 1
-            words.all { word -> tokens.any { it.contains(word) } } -> 2
+            words.all { word -> tokens.any { it == word } } -> 2
             words.size == 1 && phrase.length >= 2 && initials == phrase -> 3
+            words.all { word -> tokens.any { it.contains(word) } } -> 4
             else -> {
                 val files = title.files.flatMap { checkActive(); searchWords(it.displayName) }
-                if (words.all { word -> (tokens + files).any { it.contains(word) } }) 4 else continue
+                if (words.all { word -> (tokens + files).any { it.contains(word) } }) 5 else continue
             }
         }
         matches.add(Match(title, rank, label))

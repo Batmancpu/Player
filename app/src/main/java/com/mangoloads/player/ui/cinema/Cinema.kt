@@ -1501,14 +1501,12 @@ internal fun CinemaLibrary(
                 }
             }
         }
-        com.mangoloads.player.ui.glass.ConsumerSheetLayer(consumerGlass)
         if (settings && settingsUseMango) {
             val rootSettingsList = rememberLazyListState()
             val pageSettingsList = rememberLazyListState()
             val appearanceList = rememberLazyListState()
             val settingsList = if (glassSettingsSection == "root") rootSettingsList else pageSettingsList
             LaunchedEffect(glassSettingsSection) { if (glassSettingsSection != "root") pageSettingsList.scrollToItem(0) }
-            val edge = rememberMangoScrollEdge(if (appearanceSettings) appearanceList else settingsList)
             io.github.batmancpu.mangoglass.compose.GlassSheet(
                 consumerGlass.engine, consumerGlass.source, 90, "Settings",
                 onDismiss = { if (appearanceSettings) appearanceSettings = false else settings = false },
@@ -1520,7 +1518,7 @@ internal fun CinemaLibrary(
             ) {
                 CompositionLocalProvider(LocalSettingsGlass provides consumerGlass) {
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        val listModifier = Modifier.padding(top = 64.dp).nestedScroll(edge.connection)
+                        val listModifier = Modifier.padding(top = 64.dp)
                         if (appearanceSettings) {
                             BackHandler { appearanceSettings = false }
                             AppearanceSettings(appearance, settingsStore, {
@@ -1555,6 +1553,7 @@ internal fun CinemaLibrary(
                 }
             }
         }
+        com.mangoloads.player.ui.glass.ConsumerSheetLayer(consumerGlass)
     }
 }
 
@@ -2005,18 +2004,20 @@ private fun TitlePage(
     var matchReset by remember(tree, title.key) { mutableStateOf<ManualMatchResetTarget?>(null) }
     var showPosterChoices by remember(tree, title.key) { mutableStateOf(false) }
     var showHeroPresentation by rememberSaveable(tree, title.key) { mutableStateOf(false) }
+    var requestToken by remember(tree, title.key) { mutableIntStateOf(0) }
     fun request(action: suspend () -> Unit) {
+        val token = ++requestToken
         searching = true
         feedback = ""
         scope.launch {
             try {
                 action()
             } catch (_: java.io.IOException) {
-                feedback = "Cinemeta is unavailable. Try again."
+                if (requestToken == token) feedback = "Cinemeta is unavailable. Try again."
             } catch (_: org.json.JSONException) {
-                feedback = "Cinemeta returned an unreadable listing."
+                if (requestToken == token) feedback = "Cinemeta returned an unreadable listing."
             } finally {
-                searching = false
+                if (requestToken == token) searching = false
             }
         }
     }
@@ -2243,13 +2244,13 @@ private fun TitlePage(
                             matches = listOf(verified)
                         }
                         // The saved list is gone; bring its review/result back into view.
-                        listState.scrollToItem(1)
+                        listState.scrollToItem(if (showsVersions) 2 else 1)
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Panel),
             )
         }
-        if (showLookup) items(matches, key = { "listing:${it.id}" }) { match ->
+        if (showLookup) items(matches.distinctBy { it.id }, key = { "listing:${it.id}" }) { match ->
             ListItem(
                 headlineContent = { Text(match.name) },
                 supportingContent = if (match.year.isBlank()) null else ({ Text(match.year) }),
@@ -3241,10 +3242,10 @@ private fun LibrarySettings(
                     }
                 }
                 CinemaSettingsAction(stringResource(R.string.player_trailer_google_privacy)) {
-                    links.openUri("https://policies.google.com/privacy")
+                    try { links.openUri("https://policies.google.com/privacy") } catch (_: android.content.ActivityNotFoundException) {}
                 }
                 CinemaSettingsAction(stringResource(R.string.player_trailer_kinocheck_privacy)) {
-                    links.openUri("https://kinocheck.com/privacy-policy")
+                    try { links.openUri("https://kinocheck.com/privacy-policy") } catch (_: android.content.ActivityNotFoundException) {}
                 }
             }
         }
@@ -3340,7 +3341,7 @@ private fun LibraryPlaybackSettings() {
             save { store.saveDoubleTapSeekStep(com.mangoloads.player.ui.player.DoubleTapSeekDirection.FORWARD, value) }
         }
         CinemaSettingsSwitch("Play verified next episode", autoplay) { value ->
-            save { store.saveAutoplayVerifiedEpisodes(value) }
+            if (!saving) save { store.saveAutoplayVerifiedEpisodes(value) }
         }
         if (failed) Text("Could not save this setting.", Modifier.padding(16.dp), color = Muted)
     }
@@ -3367,7 +3368,7 @@ private fun <T> LibraryChoice(label: String, current: String, options: List<T>, 
 private fun Confirmation(title: String, message: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
     CinemaActionSheet(title, onCancel, body = { Text(message, color = Muted) }) {
         TextButton(onClick = onCancel) { Text("Cancel") }
-        TextButton(onClick = { onCancel(); onConfirm() }) { Text("Confirm") }
+        TextButton(onClick = { onConfirm(); onCancel() }) { Text("Confirm") }
     }
 }
 

@@ -64,6 +64,11 @@ internal fun CinemaFileManager(
     var query by rememberSaveable { mutableStateOf("") }
     var reverse by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable(tree) { mutableStateOf(emptyArray<String>()) }
+    LaunchedEffect(titles) {
+        val valid = titles.mapTo(HashSet()) { it.key }
+        val pruned = selected.filter { it in valid }.toTypedArray()
+        if (pruned.size != selected.size) selected = pruned
+    }
     var pendingHide by remember { mutableStateOf<LocalTitle?>(null) }
     val groups = remember(titles) {
         titles.filterNot(LocalTitle::isSeries).groupBy { searchWords(it.title) to it.year }
@@ -89,8 +94,11 @@ internal fun CinemaFileManager(
                     FileFilter.OLDER_WATCHED -> title.key in watched
                 }
             }
-            val filtered = findCinemaTitles(candidates, query) { context.ensureActive() }
-                .sortedWith(compareBy({ it.title.lowercase() }, { it.key }))
+            val filtered = if (query.isBlank()) {
+                candidates.sortedWith(compareBy({ it.title.lowercase(java.util.Locale.ROOT) }, { it.key }))
+            } else {
+                findCinemaTitles(candidates, query) { context.ensureActive() }
+            }
             if (reverse) filtered.reversed() else filtered
         }
     }
@@ -111,7 +119,7 @@ internal fun CinemaFileManager(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val filters = FileFilter.entries.filter { it != FileFilter.OLDER_WATCHED || (onMarkTitleWatched != null && watched.isNotEmpty()) }
-                items(filters) { option ->
+                items(filters, key = { it.name }) { option ->
                     val label = if (option == FileFilter.OLDER_WATCHED) stringResource(R.string.player_previous_watched_marks)
                         else option.label
                     FilterChip(filter == option, { filter = option }, { Text(label) })

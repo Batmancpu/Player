@@ -113,8 +113,8 @@ internal class CinemaProfile(context: Context) {
         prefs.edit().putString("initials", initials).apply()
     }
     fun updateColor(value: Int) {
-        color = value
-        prefs.edit().putInt("color", value).apply()
+        color = value.coerceIn(0, 2)
+        prefs.edit().putInt("color", color).apply()
     }
 }
 
@@ -149,7 +149,10 @@ internal fun ProfileAvatar(profile: CinemaProfile, modifier: Modifier = Modifier
     val rim = if (LocalLiquidGlassEnabled.current) Modifier.border(.85.dp, ProfileEdgeLight, CircleShape) else Modifier
     Box(
         modifier.clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(ProfileColors[profile.color].copy(red = .32f), ProfileColors[profile.color])))
+            .background(Brush.verticalGradient(listOf(
+                androidx.compose.ui.graphics.lerp(ProfileColors[profile.color], Color.White, .14f),
+                ProfileColors[profile.color],
+            )))
             .then(rim),
         contentAlignment = Alignment.Center,
     ) {
@@ -357,7 +360,7 @@ internal fun FeaturedPager(
             var playCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
             val preferred = selectedLocalCopies[title.key]
             val media = preferred ?: resume[title.key] ?: title.files.firstOrNull()
-            var opening by remember(tree, title.key, media, foreground) { mutableStateOf(false) }
+            var opening by remember(tree, title.key, media, foreground, ambientAllowed) { mutableStateOf(false) }
             val settled = !state.isScrollInProgress && state.settledPage == page && state.currentPage == page
             val ambient = ambientAllowed && settled && !opening && media != null
             val heroTrailer by key(tree, media, indexedMedia, ambient) {
