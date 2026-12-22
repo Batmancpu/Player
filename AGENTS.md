@@ -4,6 +4,7 @@
 - Only report: (a) what user-facing problem was fixed, (b) how the app behaves better now, (c) any blocker/risk, and (d) whether a signed APK is live on GitHub Releases.
 - Never break existing signing configs, release pipelines, or working features. Commit directly to `main` in small, tested batches (no extra branches).
 - Keep Mango glass frozen and Water separate. After each milestone commit, update the 5-line progress tracker at the top of `docs/WORK_HANDOFF.md`.
+- A batch is only **complete** once its permanently signed ARM64 APK is published and live in GitHub Releases (not just pushed or passing CI).
 
 ## 2026-12-21 · Player quality and Water separation
 
