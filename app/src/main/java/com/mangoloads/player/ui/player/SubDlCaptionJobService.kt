@@ -20,12 +20,12 @@ import kotlinx.coroutines.launch
 internal object SubDlCaptionJobs {
     private const val ID = 0x42534401
 
-    fun request(context: Context): Boolean {
+    fun request(context: Context, earliestMs: Long = 0L): Boolean {
         val app = context.applicationContext
         val scheduler = app.getSystemService(JobScheduler::class.java) ?: return false
         return try {
-            if (scheduler.getPendingJob(ID) != null) return true
-            scheduler.schedule(specification(app)) == JobScheduler.RESULT_SUCCESS
+            if (earliestMs <= 0L && scheduler.getPendingJob(ID) != null) return true
+            scheduler.schedule(specification(app, earliestMs = earliestMs)) == JobScheduler.RESULT_SUCCESS
         } catch (_: SecurityException) {
             false
         } catch (_: IllegalStateException) {

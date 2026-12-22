@@ -778,6 +778,7 @@ internal fun LocalPlayerScreen(
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
             ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) transport.markSeekSettled()
                 watchSampler.onPositionDiscontinuity()
                 nextEpisodeFixtureDiagnostic?.invoke("discontinuity=$reason from=${oldPosition.positionMs} to=${newPosition.positionMs}")
                 naturalEndGate.reset()
@@ -847,13 +848,6 @@ internal fun LocalPlayerScreen(
                     else -> VideoGlassFormat.SDR
                 }
                 hasAudioTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_AUDIO)
-            }
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) transport.markSeekSettled()
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) releaseBoost()
