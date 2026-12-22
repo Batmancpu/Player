@@ -401,9 +401,16 @@ internal fun FeaturedPager(
                     CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,
                         branding = heroPresentation.branding) { logoReady = it }
                     val score = listing?.displayAudienceScore(LocalImdbSnapshot.current)
-                    Text(listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString(),
-                        score?.let { "IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10" }).joinToString(" · "),
-                        style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium), color = Color.White, textAlign = TextAlign.Center)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            listOfNotNull(if (title.isSeries) "Series" else "Movie", title.year?.toString()).joinToString(" · "),
+                            style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium),
+                            color = Color.White,
+                        )
+                        score?.let {
+                            ImdbRatingBadge(it.value, Color.White)
+                        }
+                    }
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
                         else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -543,5 +550,34 @@ internal fun browseGenreCovers(titles: List<LocalTitle>, genres: Map<String, Lis
             genre in genres[title.key].orEmpty() &&
                 usedTitles.add(searchWords(title.title) to title.year)
         }
+    }
+}
+
+@Composable
+internal fun ImdbRatingBadge(value: Double, textColor: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFFF5C518))
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "IMDb",
+                color = Color(0xFF111111),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            )
+        }
+        Text(
+            "${String.format(java.util.Locale.US, "%.1f", value)}/10",
+            color = textColor,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
