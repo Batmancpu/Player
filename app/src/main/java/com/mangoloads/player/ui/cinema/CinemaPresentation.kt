@@ -401,7 +401,7 @@ internal fun FeaturedPager(
                     CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,
                         branding = heroPresentation.branding) { logoReady = it }
                     val score = listing?.displayAudienceScore(LocalImdbSnapshot.current)
-                    val primaryGenres = listing?.genres?.take(2)?.joinToString(" · ")?.takeIf { it.isNotBlank() }
+                    val primaryGenres = listing?.genre?.split(" · ")?.filter { it.isNotBlank() }?.take(2)?.joinToString(" · ")?.takeIf { it.isNotBlank() }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         primaryGenres?.let {
                             Text(
