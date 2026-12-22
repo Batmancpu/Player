@@ -1,3 +1,10 @@
+## 2026-12-22 · Permanent owner communication & execution rules
+
+- Talk to the owner like a company owner briefing an investor: plain English, brief (5–8 lines max per update), zero code/file/class jargon unless asked.
+- Only report: (a) what user-facing problem was fixed, (b) how the app behaves better now, (c) any blocker/risk, and (d) whether a signed APK is live on GitHub Releases.
+- Never break existing signing configs, release pipelines, or working features. Commit directly to `main` in small, tested batches (no extra branches).
+- Keep Mango glass frozen and Water separate. After each milestone commit, update the 5-line progress tracker at the top of `docs/WORK_HANDOFF.md`.
+
 ## 2026-12-21 · Player quality and Water separation
 
 [Current programme](docs/player-quality/README.md) · Owner paused the Mango sequence. Keep current rendering frozen. The next explicit Player quality GO starts Q0.00, never automatic B5 publication or B6/B7. Water owns future controls, motion, glass and scroll behavior. Integration requires measured handset readiness and separate approval.
