@@ -2511,7 +2511,7 @@ private fun TitlePage(
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
                     metadata.score?.let {
-                        ImdbRatingBadge(it.value, Muted, Modifier.padding(top = 4.dp))
+                        ImdbRatingBadge(it.value, Color.White, Modifier.padding(top = 4.dp))
                     }
                     metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 10.dp)) }
                 }
