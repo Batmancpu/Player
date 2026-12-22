@@ -579,6 +579,9 @@ internal class LibraryViewModel @JvmOverloads constructor(
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             checkpointWrites.withLock {
                 if (pendingForgetTree == target.tree) return@withLock
+                val active = mutablePlayback.value.target
+                if (active != null && active.tree == target.tree && active.documentId == target.documentId &&
+                    active.sessionId != target.sessionId) return@withLock
                 ResumePositions.save(getApplication(), target, position, duration)
             val existing = mutableResumeCatalogue.value
             if (existing.tree == target.tree && folder.value.folder?.tree == target.tree) {

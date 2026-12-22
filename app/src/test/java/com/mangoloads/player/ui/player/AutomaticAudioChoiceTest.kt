@@ -26,7 +26,7 @@ class AutomaticAudioChoiceTest {
         val original = track(1, "en-GB", main = true)
         val french = track(2, "fr", main = true)
         assertEquals(1, bestAutomaticAudio(listOf(dub, original, french)))
-        assertEquals(0, bestAutomaticAudio(listOf(dub, french)))
+        assertEquals(2, bestAutomaticAudio(listOf(dub, french)))
         assertEquals(2, bestAutomaticAudio(listOf(dub, original, french), savedLanguage = "fr-CA"))
         assertEquals(1, bestAutomaticAudio(listOf(dub, original, french), savedLanguage = "de"))
     }

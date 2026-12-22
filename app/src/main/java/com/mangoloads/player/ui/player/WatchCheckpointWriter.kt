@@ -102,8 +102,10 @@ internal object WatchCheckpointWriter {
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
-                        if (failure is GeneralSecurityException || ++item.target.consecutiveFailures >= 3) {
+                        if (failure is GeneralSecurityException) {
                             item.target.disabled = true
+                        } else {
+                            item.target.consecutiveFailures = (item.target.consecutiveFailures + 1).coerceAtMost(10)
                         }
                         mutableStatus.value = WatchCheckpointWriteStatus.UNAVAILABLE
                     }

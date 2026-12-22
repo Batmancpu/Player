@@ -106,10 +106,23 @@ internal object SubtitleDownloadValidation {
         }
         val utf16Bom = bytes.size >= 2 && ((bytes[0] == 0xfe.toByte() && bytes[1] == 0xff.toByte()) ||
             (bytes[0] == 0xff.toByte() && bytes[1] == 0xfe.toByte()))
-        val charset = if (utf16Bom) Charsets.UTF_16 else Charsets.UTF_8
-        val text = charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes))
-            .toString().removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
+        val decoded = if (utf16Bom) {
+            Charsets.UTF_16.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } else {
+            runCatching {
+                Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes))
+                    .toString()
+            }.getOrElse {
+                java.nio.charset.Charset.forName("windows-1252").newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes))
+                    .toString()
+            }
+        }
+        val text = decoded.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
         if (text.any { it.isISOControl() && it !in "\t\n\r" }) return null
         val lines = text.lineSequence()
         if (lines.any { it.length > MAX_LINE_CHARS }) return null

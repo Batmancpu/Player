@@ -63,7 +63,7 @@ class PlaybackControllerTest {
         val fake = Fake()
         val controller = PlaybackController(fake)
         fake.current = fake.current.copy(durationMs = null, positionMs = Long.MAX_VALUE - 2L)
-        assertTrue(controller.seekRelative(10L))
-        assertEquals(PlaybackCommand.Seek(Long.MAX_VALUE), fake.commands.single())
+        assertFalse(controller.seekRelative(10L))
+        assertTrue(fake.commands.isEmpty())
     }
 }

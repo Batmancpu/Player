@@ -48,9 +48,17 @@ internal class VideoGlassPatches {
     private val bounds = linkedMapOf<Any, VideoGlassRegion>()
     private var publicationPending = false
     val registeredCount: Int get() = bounds.size
+    private val publishCallback = android.view.Choreographer.FrameCallback {
+        publicationPending = false
+        view?.setRegions(bounds.values.toList())
+    }
     var view: LiveVideoGlassView? = null
         set(value) {
             field = value
+            if (value == null && publicationPending) {
+                publicationPending = false
+                android.view.Choreographer.getInstance().removeFrameCallback(publishCallback)
+            }
             value?.setRegions(bounds.values.toList())
         }
 
@@ -61,10 +69,7 @@ internal class VideoGlassPatches {
         publicationPending = true
         // Several controls can update their poses during one Compose frame.
         // Publish a single immutable region list on the next display tick.
-        android.view.Choreographer.getInstance().postFrameCallback {
-            publicationPending = false
-            view?.setRegions(bounds.values.toList())
-        }
+        android.view.Choreographer.getInstance().postFrameCallback(publishCallback)
     }
 }
 
@@ -286,6 +291,12 @@ private class VideoGlassRenderer(
                 val oldSurface = input
                 oldTexture?.release()
                 oldSurface?.release()
+                if (videoProgram != 0) GLES20.glDeleteProgram(videoProgram)
+                if (baseProgram != 0) GLES20.glDeleteProgram(baseProgram)
+                if (texture != 0) GLES20.glDeleteTextures(1, intArrayOf(texture), 0)
+                videoProgram = 0
+                baseProgram = 0
+                texture = 0
                 videoProgram = createProgram(comFragmentSource, baseVertexSource)
                 baseProgram = createProgram(baseFragmentSource, baseVertexSource)
                 baseMovie = GLES20.glGetUniformLocation(baseProgram, "movie")

@@ -12,12 +12,12 @@ internal class SeekIntentCoordinator(private val burstWindowMs: Long = 1_500L) {
 
     fun propose(snapshot: PlaybackSnapshot, deltaMs: Long, nowMs: Long): Long? {
         if (!snapshot.capabilities.seek || snapshot.readiness == PlaybackReadiness.ERROR) return null
+        val duration = snapshot.durationMs?.takeIf { it > 0L } ?: return null
         val last = lastInputMs
-        val continuing = last != null && nowMs >= last && nowMs - last <= burstWindowMs
-        val upper = snapshot.durationMs?.coerceAtLeast(0L) ?: Long.MAX_VALUE
+        val continuing = last != null && nowMs >= last && (nowMs - last <= burstWindowMs || snapshot.readiness == PlaybackReadiness.BUFFERING)
         val base = if (continuing) target else null
-        val position = (base ?: snapshot.positionMs).coerceIn(0L, upper)
-        val next = position + deltaMs.coerceIn(-position, upper - position)
+        val position = (base ?: snapshot.positionMs).coerceIn(0L, duration)
+        val next = position + deltaMs.coerceIn(-position, duration - position)
         return next.takeIf { it != position }
     }
 

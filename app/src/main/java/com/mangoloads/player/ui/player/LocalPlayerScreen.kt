@@ -513,9 +513,11 @@ internal fun LocalPlayerScreen(
     }
     val originalSubtitleSelection = remember(player) { player.trackSelectionParameters }
     var appliedBroadSubtitleLanguage by remember(player) { mutableStateOf(false) }
-    LaunchedEffect(player, verifiedTitle, availableTracks, titleSubtitleLanguage, appSubtitleLanguage, systemCaptionsEnabled) {
+    LaunchedEffect(player, verifiedTitle, availableTracks, titleSubtitleLanguage, appSubtitleLanguage, systemCaptionsEnabled, savedSubtitles) {
         val language = titleSubtitleLanguage ?: appSubtitleLanguage
-        if (!sessionSubtitlesChosen && (language != null || appliedBroadSubtitleLanguage)) {
+        val lockedChoice = savedSubtitles is VerifiedTrackPreference.Match || savedSubtitles == VerifiedTrackPreference.Off
+        if (!sessionSubtitlesChosen && !lockedChoice && !sessionSubtitlesUseAutomatic &&
+            (language != null || appliedBroadSubtitleLanguage)) {
             applyPreferredSubtitleLanguage(
                 player, language, originalSubtitleSelection,
                 systemCaptionsEnabled,
@@ -573,7 +575,7 @@ internal fun LocalPlayerScreen(
     }
     LaunchedEffect(player, generatedAttach) {
         if (generatedAttach != null) {
-            delay(4_000L)
+            delay(15_000L)
             generatedAttach = null
         }
     }
@@ -627,6 +629,9 @@ internal fun LocalPlayerScreen(
     }
     var savedPlayIntent by remember(target.uri) { mutableStateOf(target.playWhenReady) }
     fun saveCurrentCheckpoint(playIntent: Boolean = player.playWhenReady) {
+        if ((error || player.playbackState == Player.STATE_IDLE || !firstFrame) &&
+            player.currentPosition <= 0L && player.playbackState != Player.STATE_ENDED
+        ) return
         val (position, effectivePlayIntent) = playbackResumeCheckpoint(
             player.playbackState, player.currentPosition, playIntent,
         )
@@ -645,6 +650,7 @@ internal fun LocalPlayerScreen(
             val resume = playIntent && player.playWhenReady
             softwareDecoderForced = true
             playbackEngine.decoderManager.selectVideoDecoder(DecoderMode.FFMPEG)
+            transport.resetSeekIntent()
             player.seekTo(position)
             player.prepare()
             player.playWhenReady = resume
@@ -714,7 +720,10 @@ internal fun LocalPlayerScreen(
                     generatedRollback = prior
                     return
                 }
-                if (liveGlassActive && !liveGlassFailed) {
+                val isRendererOrVideoFailure = (failure as? ExoPlaybackException)?.type == ExoPlaybackException.TYPE_RENDERER ||
+                    failure.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED ||
+                    failure.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED
+                if (liveGlassActive && !liveGlassFailed && isRendererOrVideoFailure) {
                     liveGlassFailed = true
                     retryDirectVideo = player.currentPosition.coerceAtLeast(0L) to player.playWhenReady
                     return
@@ -839,10 +848,23 @@ internal fun LocalPlayerScreen(
                 }
                 hasAudioTracks = hasSupportedTrackType(tracks, C.TRACK_TYPE_AUDIO)
             }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) transport.markSeekSettled()
+            }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) releaseBoost()
                 playRequested = playWhenReady
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) savedPlayIntent = playWhenReady
+                val externalPause = !playWhenReady && (
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ||
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                    )
+                if (externalPause || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    savedPlayIntent = playWhenReady
+                }
             }
         }
         player.addListener(listener)
@@ -871,6 +893,7 @@ internal fun LocalPlayerScreen(
             withFrameNanos { }
             retryDirectVideo = null
             savedPlayIntent = recovery.second
+            transport.resetSeekIntent()
             player.seekTo(recovery.first)
             player.prepare()
             player.playWhenReady = recovery.second && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
@@ -899,6 +922,7 @@ internal fun LocalPlayerScreen(
             player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) {
             val position = player.currentPosition.coerceAtLeast(0L)
             val playIntent = player.playWhenReady
+            transport.resetSeekIntent()
             player.stop()
             player.seekTo(position)
             player.prepare()
@@ -908,7 +932,10 @@ internal fun LocalPlayerScreen(
     LaunchedEffect(player, useLiveGlass, playRequested, playbackState) {
         if (useLiveGlass && playRequested && playbackState == Player.STATE_READY) {
             delay(3_000)
-            if (livePatches.view?.videoFrameAvailable != true) liveGlassFailed = true
+            if (livePatches.view?.videoFrameAvailable != true) {
+                retryDirectVideo = player.currentPosition.coerceAtLeast(0L) to player.playWhenReady
+                liveGlassFailed = true
+            }
         }
     }
     LaunchedEffect(player, lifecycle) {
@@ -916,7 +943,7 @@ internal fun LocalPlayerScreen(
             delay(5_000)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 if (player.isPlaying) sampleWatch()
-                saveCurrentCheckpoint()
+                if (player.playbackState != Player.STATE_ENDED) saveCurrentCheckpoint()
             }
         }
     }
@@ -965,7 +992,12 @@ internal fun LocalPlayerScreen(
                 } catch (_: IllegalStateException) { false } catch (_: IllegalArgumentException) { false }
             }
             onDispose {
-                if (registered) window.removeOnFrameMetricsAvailableListener(listener)
+                if (registered) {
+                    try {
+                        window.removeOnFrameMetricsAvailableListener(listener)
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
                 worker?.quitSafely()
             }
         }
@@ -1111,15 +1143,17 @@ internal fun LocalPlayerScreen(
     }
     BackHandler(menu != null) { backInMenu() }
     fun reloadSubtitles(subtitle: LocalPlaybackSubtitle?, generated: List<LocalPlaybackSubtitle> = attachedGenerated) {
-        val position = player.currentPosition
+        if (leavingPlayer) return
+        val position = player.currentPosition.coerceAtLeast(0L)
         val intent = if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) player.playWhenReady else savedPlayIntent
+        transport.resetSeekIntent()
         importedSubtitle = subtitle
         attachedGenerated = generated
         player.setMediaItem(createLocalMediaItem(target.copy(
             sidecarSubtitles = target.sidecarSubtitles + listOfNotNull(subtitle) + generated,
         )), position)
         player.prepare()
-        player.playWhenReady = intent
+        player.playWhenReady = intent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     }
     val importSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -1304,6 +1338,7 @@ internal fun LocalPlayerScreen(
                         },
                         update = { surface ->
                             if (livePatches.view !== surface) livePatches.view = surface
+                            if (lifecycleStage.isAtLeast(Lifecycle.State.RESUMED)) surface.onResume() else surface.onPause()
                             viewportReady = surface.width > 0 && surface.height > 0 &&
                                 videoSize.width > 0 && videoSize.height > 0
                             surface.updateVideo(
@@ -1687,9 +1722,10 @@ internal fun LocalPlayerScreen(
                                     try {
                                         playbackEngine.decoderManager.selectAudioDecoder(mode)
                                         playbackEngine.decoderManager.selectVideoDecoder(mode)
+                                        transport.resetSeekIntent()
                                         player.seekTo(player.currentPosition.coerceAtLeast(0L))
                                         player.prepare()
-                                        player.playWhenReady = true
+                                        player.playWhenReady = savedPlayIntent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                                         error = false
                                         chromeInteractionEpoch++
                                     } catch (_: RuntimeException) {
@@ -2306,13 +2342,11 @@ internal fun LocalPlayerScreen(
                                                         sessionSubtitlesChosen = true
                                                         loadingGenerated = true
                                                         val request = ++generatedInteractionEpoch
-                                                        val controlsRequest = chromeInteractionEpoch
                                                         scope.launch {
                                                             try {
                                                                 val verified = generatedSource()
                                                                 if (menu != PlayerMenuPage.SUBTITLES ||
-                                                                    generatedInteractionEpoch != request ||
-                                                                    chromeInteractionEpoch != controlsRequest
+                                                                    generatedInteractionEpoch != request
                                                                 ) return@launch
                                                                 if (verified.any { it.stableTrackId == id }) {
                                                                     generatedAttach = GeneratedCaptionRollback(
@@ -2345,6 +2379,12 @@ internal fun LocalPlayerScreen(
                                             sessionSubtitlesChosen = true
                                             generatedInteractionEpoch++
                                             pendingGeneratedId = null
+                                            if (player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) {
+                                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                                    .build()
+                                            }
                                             removePlayerSubtitle(context, target)
                                             reloadSubtitles(null)
                                             subtitleImportMessage = "Imported subtitle removed."

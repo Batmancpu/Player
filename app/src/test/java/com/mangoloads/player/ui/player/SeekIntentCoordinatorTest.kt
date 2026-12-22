@@ -19,7 +19,8 @@ class SeekIntentCoordinatorTest {
         assertEquals(listOf(70_000L, 80_000L, 90_000L, 100_000L), results)
         val reverse = requireNotNull(coordinator.propose(stale, -10_000, 340))
         assertEquals(90_000L, reverse)
-        assertEquals(70_000L, coordinator.propose(stale, 10_000, 2_000))
+        assertEquals(110_000L, coordinator.propose(stale, 10_000, 2_000))
+        assertEquals(70_000L, coordinator.propose(stale.copy(readiness = PlaybackReadiness.READY), 10_000, 2_000))
     }
 
     @Test fun cancellationBoundsAndAvailability() {
@@ -32,6 +33,7 @@ class SeekIntentCoordinatorTest {
         assertEquals(50_000L, c.propose(stale, -10_000, 30))
         assertNull(c.propose(stale.copy(capabilities = PlaybackCapabilities()), 1, 40))
         assertNull(c.propose(stale.copy(readiness = PlaybackReadiness.ERROR), 1, 40))
+        assertNull(c.propose(stale.copy(durationMs = null), 10_000, 40))
     }
 
     @Test fun mixedBurstUsesLatestIntentAndPauseClearsIt() {
@@ -49,6 +51,7 @@ class SeekIntentCoordinatorTest {
             assertTrue(controller.seekRelative(delta))
             time += 50
         }
+        controller.markSeekSettled()
         assertEquals(60_000L, (commands.last() as PlaybackCommand.Seek).positionMs)
         assertTrue(controller.pause())
         assertNull(controller.lastRelativeTarget)
@@ -58,7 +61,7 @@ class SeekIntentCoordinatorTest {
         assertFalse(controller.seekRelative(10_000))
     }
 
-    @Test fun controllerSendsAllBurstRequestsAndAbsoluteSeekResetsIntent() {
+    @Test fun controllerCoalescesBurstAndAbsoluteSeekResetsIntent() {
         val commands = mutableListOf<PlaybackCommand>()
         val backend = object : PlaybackBackend {
             override val identity = this@SeekIntentCoordinatorTest.identity
@@ -69,9 +72,13 @@ class SeekIntentCoordinatorTest {
         var time = 0L
         val controller = PlaybackController(backend) { time }
         repeat(4) { assertTrue(controller.seekRelative(10_000)); time += 85 }
+        assertTrue(controller.hasPendingSeek)
+        assertTrue(controller.markSeekSettled())
+        assertFalse(controller.hasPendingSeek)
+        assertEquals(listOf(70_000L, 100_000L), commands.map { (it as PlaybackCommand.Seek).positionMs })
         assertTrue(controller.seekTo(20_000))
         assertTrue(controller.seekRelative(-10_000))
-        assertEquals(listOf(70_000L, 80_000L, 90_000L, 100_000L, 20_000L, 50_000L),
+        assertEquals(listOf(70_000L, 100_000L, 20_000L, 50_000L),
             commands.map { (it as PlaybackCommand.Seek).positionMs })
     }
 }

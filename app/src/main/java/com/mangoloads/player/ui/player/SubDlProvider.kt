@@ -86,6 +86,9 @@ internal class SubDlProvider(
             scope.ensureActive()
             try {
                 val connection = openConnection(uri)
+                val cancelHook = scope[kotlinx.coroutines.Job]?.invokeOnCompletion {
+                    if (it != null) runCatching { connection.disconnect() }
+                }
                 try {
                     connection.requestMethod = "GET"
                     connection.instanceFollowRedirects = false
@@ -112,6 +115,7 @@ internal class SubDlProvider(
                     } else null
                     Reply(code, retryAfter, bytes)
                 } finally {
+                    cancelHook?.dispose()
                     connection.disconnect()
                 }
             } catch (_: IOException) {

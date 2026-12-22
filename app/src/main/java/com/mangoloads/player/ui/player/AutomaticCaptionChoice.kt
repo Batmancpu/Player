@@ -23,6 +23,10 @@ private fun AutomaticCaptionCandidate.fullDialogue(): Boolean =
         label.orEmpty().take(180).lowercase(Locale.ROOT).replace('-', ' ').replace('_', ' '),
     )
 
+private fun captionLanguageExact(raw: String?): String? =
+    raw?.takeIf { it.length in 2..24 }?.lowercase(Locale.ROOT)?.replace('_', '-')
+        ?.let { if (it == "eng") "en" else it }
+
 private fun captionLanguageBase(raw: String?): String? =
     raw?.takeIf { it.length in 2..24 }?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')
         ?.let { if (it == "eng") "en" else it }
@@ -38,9 +42,12 @@ internal fun bestAutomaticCaption(
     preferAccessibility: Boolean = false,
 ): Int? {
     val complete = candidates.filter { it.supported && it.fullDialogue() }
-    val desired = captionLanguageBase(preferredLanguage) ?: "en"
-    val preferred = complete.filter { captionLanguageBase(it.language) == desired }
-    val alternatives = if (preferred.isNotEmpty() || desired == "en") preferred
+    val desiredExact = captionLanguageExact(preferredLanguage) ?: "en"
+    val desiredBase = captionLanguageBase(preferredLanguage) ?: "en"
+    val preferredExact = complete.filter { captionLanguageExact(it.language) == desiredExact }
+    val preferred = if (preferredExact.isNotEmpty()) preferredExact
+        else complete.filter { captionLanguageBase(it.language) == desiredBase }
+    val alternatives = if (preferred.isNotEmpty() || desiredBase == "en") preferred
         else complete.filter { captionLanguageBase(it.language) == "en" }
     if (alternatives.isEmpty()) return null
     val accessibility = if (preferAccessibility) alternatives.filter { it.accessibility } else emptyList()

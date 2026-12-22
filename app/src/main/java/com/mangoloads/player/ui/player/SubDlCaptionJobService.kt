@@ -43,10 +43,22 @@ internal object SubDlCaptionJobs {
 
     suspend fun resumeIfQueued(context: Context) {
         if (SubDlConsent(context).authorized() == null) return
-        val pending = AndroidSubtitleQueueStore.transact(context, System.currentTimeMillis().coerceAtLeast(0L)) { ledger ->
-            ledger to ledger.rows.any { !it.cancelled }
+        val stamp = System.currentTimeMillis().coerceAtLeast(0L)
+        val earliestLatency = AndroidSubtitleQueueStore.transact(context, stamp) { ledger ->
+            val pending = ledger.rows.filterNot { it.cancelled }
+            val nextDelay = when {
+                pending.isEmpty() -> null
+                pending.any { it.delay == null || it.delay.isDue(stamp) } -> 0L
+                else -> pending.mapNotNull { row ->
+                    row.delay?.let { delay ->
+                        val elapsed = (stamp - delay.recordedAtMs).coerceAtLeast(0L)
+                        (delay.durationMs - elapsed).coerceAtLeast(60_000L)
+                    }
+                }.minOrNull()
+            }
+            ledger to nextDelay
         }
-        if (pending) request(context)
+        if (earliestLatency != null) request(context, earliestMs = earliestLatency)
     }
 
     fun cancel(context: Context) {
@@ -87,6 +99,8 @@ internal class SubDlCaptionJobService : JobService() {
                 false // Corrupt or unreadable private state does not schedule an error loop.
             } catch (_: SecurityException) {
                 false
+            } catch (_: RuntimeException) {
+                false
             }
             if (invocation == own) {
                 active = null
@@ -110,6 +124,31 @@ internal class SubDlCaptionJobService : JobService() {
         super.onDestroy()
     }
 
+    private suspend fun scheduleNextDueOrRetry(app: Context, nowMs: Long): Boolean {
+        val latency = AndroidSubtitleQueueStore.transact(app, nowMs) { state ->
+            val pending = state.rows.filterNot { it.cancelled }
+            val next = when {
+                pending.isEmpty() -> null
+                pending.any { it.delay == null || it.delay.isDue(nowMs) } -> 0L
+                else -> pending.mapNotNull { row ->
+                    row.delay?.let { delay ->
+                        val elapsed = (nowMs - delay.recordedAtMs).coerceAtLeast(0L)
+                        (delay.durationMs - elapsed).coerceAtLeast(60_000L)
+                    }
+                }.minOrNull()
+            }
+            state to next
+        }
+        return when {
+            latency == null -> false
+            latency > 0L -> {
+                SubDlCaptionJobs.request(app, earliestMs = latency)
+                false
+            }
+            else -> true
+        }
+    }
+
     private suspend fun runOne(params: JobParameters): Boolean {
         val app = applicationContext
         val consent = SubDlConsent(app)
@@ -121,7 +160,7 @@ internal class SubDlCaptionJobService : JobService() {
         val pending = AndroidSubtitleQueueStore.transact(app, stamp) { it to it.rows.filterNot { row -> row.cancelled } }
         if (pending.isEmpty()) return false
         val scope = RestoredSubtitleSelection.choose(app, pending, SubDlCaptionJobs.currentPriority(), stamp)
-            ?: return pending.any { it.delay?.isDue(stamp) == false }
+            ?: return scheduleNextDueOrRetry(app, stamp)
         val facts = scope.trackFacts()
         if (!facts.complete) return false
         val knownEnglish = facts.subtitles.any { it.startsWith("English") && " · Forced" !in it }
@@ -143,11 +182,10 @@ internal class SubDlCaptionJobService : JobService() {
             SubtitleQueueRunResult.NEEDS_AUTHORIZATION, SubtitleQueueRunResult.STALE_SCOPE -> false
             SubtitleQueueRunResult.READY, SubtitleQueueRunResult.NO_MATCH -> {
                 if (!consent.isCurrent(authority.generation)) return false
-                AndroidSubtitleQueueStore.transact(app, System.currentTimeMillis().coerceAtLeast(0L)) { state ->
-                    state to state.rows.any { !it.cancelled }
-                }
+                scheduleNextDueOrRetry(app, System.currentTimeMillis().coerceAtLeast(0L))
             }
-            SubtitleQueueRunResult.DEFERRED, SubtitleQueueRunResult.BUSY, SubtitleQueueRunResult.NOT_READY -> true
+            SubtitleQueueRunResult.DEFERRED, SubtitleQueueRunResult.BUSY, SubtitleQueueRunResult.NOT_READY ->
+                scheduleNextDueOrRetry(app, System.currentTimeMillis().coerceAtLeast(0L))
         }
     }
 }

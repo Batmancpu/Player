@@ -56,7 +56,12 @@ internal class PlaybackController(
 ) {
     private val seekIntent = SeekIntentCoordinator()
     private val seekTrace = SeekTrace()
+    private var seekInFlight = false
+    private var seekStartedAtMs = 0L
+    private var pendingSeekMs: Long? = null
+    private val seekDeadlineMs = 600L
     val lastRelativeTarget: Long? get() = seekIntent.acceptedTarget
+    val hasPendingSeek: Boolean get() = pendingSeekMs != null
     val identity = backend.identity
     private var released = false
 
@@ -70,25 +75,32 @@ internal class PlaybackController(
             PlaybackCommand.Play, PlaybackCommand.Pause -> command.takeIf { caps.playPause }
             PlaybackCommand.Retry -> command.takeIf { caps.retry }
             is PlaybackCommand.Seek -> if (caps.seek) {
-                PlaybackCommand.Seek(command.positionMs.coerceIn(0L, current.durationMs?.coerceAtLeast(0L) ?: Long.MAX_VALUE))
+                val upper = current.durationMs?.coerceAtLeast(0L) ?: Long.MAX_VALUE
+                PlaybackCommand.Seek(command.positionMs.coerceIn(0L, upper))
             } else null
             is PlaybackCommand.Speed -> command.takeIf { caps.speed && command.value.isFinite() && command.value > 0f }
         } ?: return false
         return backend.execute(accepted)
     }
 
+    fun resetSeekIntent() {
+        seekIntent.clear()
+        pendingSeekMs = null
+        seekInFlight = false
+    }
+
     fun play(): Boolean = execute(PlaybackCommand.Play)
     fun pause(): Boolean {
-        seekIntent.clear()
+        resetSeekIntent()
         return execute(PlaybackCommand.Pause)
     }
     fun seekTo(positionMs: Long): Boolean {
-        seekIntent.clear()
+        resetSeekIntent()
         return execute(PlaybackCommand.Seek(positionMs))
     }
     fun setSpeed(speed: Float): Boolean = execute(PlaybackCommand.Speed(speed))
     fun retry(): Boolean {
-        seekIntent.clear()
+        resetSeekIntent()
         return execute(PlaybackCommand.Retry)
     }
 
@@ -106,10 +118,40 @@ internal class PlaybackController(
         val current = snapshot() ?: return false
         val now = nowMs()
         val target = seekIntent.propose(current, deltaMs, now) ?: return false
+        if (seekInFlight && now - seekStartedAtMs < seekDeadlineMs) {
+            pendingSeekMs = target
+            seekIntent.accepted(target, now)
+            seekTrace.record(SeekTraceEntry(now, target, true))
+            return true
+        }
         val accepted = qualityTrace(QualityTracePoint.SEEK_ACCEPT) { execute(PlaybackCommand.Seek(target)) }
         seekTrace.record(SeekTraceEntry(now, target, accepted))
-        if (accepted) seekIntent.accepted(target, now)
-        else seekIntent.clear()
+        if (accepted) {
+            seekInFlight = true
+            seekStartedAtMs = now
+            pendingSeekMs = null
+            seekIntent.accepted(target, now)
+        } else {
+            resetSeekIntent()
+        }
+        return accepted
+    }
+
+    fun markSeekSettled(): Boolean {
+        val next = pendingSeekMs ?: run {
+            seekInFlight = false
+            return false
+        }
+        val now = nowMs()
+        pendingSeekMs = null
+        val accepted = qualityTrace(QualityTracePoint.SEEK_ACCEPT) { execute(PlaybackCommand.Seek(next)) }
+        seekTrace.record(SeekTraceEntry(now, next, accepted))
+        if (accepted) {
+            seekInFlight = true
+            seekStartedAtMs = now
+        } else {
+            seekInFlight = false
+        }
         return accepted
     }
 
@@ -119,7 +161,7 @@ internal class PlaybackController(
     fun release() {
         if (released) return
         released = true
-        seekIntent.clear()
+        resetSeekIntent()
         backend.release()
     }
 }

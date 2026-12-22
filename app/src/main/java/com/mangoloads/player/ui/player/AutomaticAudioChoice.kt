@@ -26,6 +26,10 @@ private fun audioLanguageBase(raw: String?): String? =
     raw?.takeIf { it.length in 2..24 }?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')
         ?.let { if (it == "eng") "en" else it }
 
+private fun audioLanguageExact(raw: String?): String? =
+    raw?.takeIf { it.length in 2..24 }?.lowercase(Locale.ROOT)?.replace('_', '-')
+        ?.let { if (it == "eng") "en" else it }
+
 /**
  * Never try to improve a suitable choice already made by the renderer using real output limits.
  * Override only a demonstrably unsuitable default or a better language tier. Explicit track choices
@@ -39,16 +43,28 @@ internal fun bestAutomaticAudio(candidates: List<AutomaticAudioCandidate>, saved
     }
     // Leave native fallback untouched when nothing can be proved suitable.
     if (suitable.isEmpty()) return null
+    val explicitExact = audioLanguageExact(savedLanguage)
     val explicitBase = audioLanguageBase(savedLanguage)
-    val saved = explicitBase?.let { desired -> suitable.filter { audioLanguageBase(it.language) == desired } }.orEmpty()
+    val savedExact = explicitExact?.let { desired -> suitable.filter { audioLanguageExact(it.language) == desired } }.orEmpty()
+    val savedBase = explicitBase?.let { desired -> suitable.filter { audioLanguageBase(it.language) == desired } }.orEmpty()
+    val saved = if (savedExact.isNotEmpty()) savedExact else savedBase
+    val originalMainAll = suitable.filter { it.main && !it.dubbed }
     val english = suitable.filter { audioLanguageBase(it.language) == "en" }
+    val englishNonDub = english.filter { !it.dubbed }
     val pool = when {
         saved.isNotEmpty() -> saved
+        englishNonDub.isNotEmpty() -> englishNonDub
+        originalMainAll.isNotEmpty() -> originalMainAll
         english.isNotEmpty() -> english
         else -> suitable
     }
     val originalMain = pool.filter { it.main && !it.dubbed }
-    val tier = if (originalMain.isNotEmpty()) originalMain else pool
+    val nonDub = pool.filter { !it.dubbed }
+    val tier = when {
+        originalMain.isNotEmpty() -> originalMain
+        nonDub.isNotEmpty() -> nonDub
+        else -> pool
+    }
     return tier.firstOrNull { it.nativeSelected }?.snapshotIndex
         ?: tier.firstOrNull { it.main && it.defaultTrack }?.snapshotIndex
         ?: tier.firstOrNull { it.main }?.snapshotIndex

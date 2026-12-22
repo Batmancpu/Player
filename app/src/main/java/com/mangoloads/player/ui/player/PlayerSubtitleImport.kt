@@ -51,7 +51,40 @@ internal suspend fun clearImportedPlayerSubtitles(context: Context) = withContex
     preferences.all.keys.filter { it.matches(Regex("[a-f0-9]{64}")) }.forEach { key ->
         AtomicFile(subtitleFile(context, key)).delete()
     }
+    File(context.filesDir, "imported-subtitles").listFiles()?.forEach { file ->
+        if (file.isFile) file.delete()
+    }
     preferences.edit().clear().apply()
+}
+
+private fun decodeImportedSubtitleText(bytes: ByteArray): String? {
+    if (bytes.isEmpty()) return null
+    val hasUtf16BeBom = bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()
+    val hasUtf16LeBom = bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()
+    if (hasUtf16BeBom || hasUtf16LeBom) {
+        return runCatching {
+            Charsets.UTF_16.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        }.getOrNull()
+    }
+    val strictUtf8 = runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes))
+            .toString()
+    }.getOrNull()
+    if (strictUtf8 != null) return strictUtf8
+    return runCatching {
+        java.nio.charset.Charset.forName("windows-1252").newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes))
+            .toString()
+    }.getOrNull()
 }
 
 internal suspend fun importPlayerSubtitle(
@@ -77,29 +110,35 @@ internal suspend fun importPlayerSubtitle(
             }
             data.toByteArray()
         } ?: return@runCatching null
-        val text = bytes.toString(Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        val decoded = decodeImportedSubtitleText(bytes) ?: return@runCatching null
+        val text = decoded.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         val isSubtitle = when (LocalMediaFileTypes.extensionOf(name)) {
             "srt" -> "-->" in text
             "vtt" -> text.startsWith("WEBVTT")
             "ass", "ssa" -> "[Events]" in text
             "ttml" -> Regex("<(?:\\w+:)?tt[\\s>]").containsMatchIn(text) &&
-                "<!DOCTYPE" !in text && "<!ENTITY" !in text
+                !text.contains("<!DOCTYPE", ignoreCase = true) &&
+                !text.contains("<!ENTITY", ignoreCase = true)
             else -> false
         }
         if (!isSubtitle || '\u0000' in text) return@runCatching null
+        val normalizedBytes = text.encodeToByteArray()
         val key = subtitleKey(target)
         val file = subtitleFile(context, key)
         file.parentFile?.mkdirs()
         val atomic = AtomicFile(file)
         val output = atomic.startWrite()
         try {
-            output.write(bytes)
+            output.write(normalizedBytes)
+            output.fd.sync()
             atomic.finishWrite(output)
-        } catch (failure: java.io.IOException) {
+        } catch (failure: Throwable) {
             atomic.failWrite(output)
             throw failure
         }
-        subtitlePreferences(context).edit().putString(key, name).apply()
+        check(subtitlePreferences(context).edit().putString(key, name).commit()) {
+            "Could not persist imported subtitle metadata"
+        }
         LocalPlaybackSubtitle(key, "", name, mime, subtitleUri(context, file))
     }.getOrNull()
 }
