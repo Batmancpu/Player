@@ -42,13 +42,6 @@ internal class WatchCompletionEvidence(private val durationMs: Long) {
             return
         }
         prior = endpoint
-        val endTolerance = minOf(500L, durationMs / 100L)
-        if (endpoint.naturallyEnded && !endpoint.isPlaying && endpoint.positionMs >= durationMs - endTolerance &&
-            coveredMs >= durationMs - durationMs / 10L
-        ) {
-            completed = true
-            return
-        }
         if (previous == null || !previous.isPlaying || previous.continuity != endpoint.continuity) return
         // Speed changes break the interval instead of inferring approximate coverage.
         if (previous.speed != endpoint.speed) return
@@ -58,6 +51,7 @@ internal class WatchCompletionEvidence(private val durationMs: Long) {
             advance > interval * previous.speed.toDouble() + 250.0
         ) return
         if (!addSpan(previous.positionMs, endpoint.positionMs)) return
+        val endTolerance = minOf(500L, durationMs / 100L)
         if (endpoint.naturallyEnded && !endpoint.isPlaying && endpoint.positionMs >= durationMs - endTolerance &&
             coveredMs >= durationMs - durationMs / 10L
         ) completed = true
