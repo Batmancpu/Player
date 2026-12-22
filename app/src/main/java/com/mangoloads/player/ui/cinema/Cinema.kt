@@ -1305,7 +1305,7 @@ internal fun CinemaLibrary(
                     Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (mangoMenus && capture) browseEdge.pose else null)
 
             }
-            if (tab == CinemaTab.HOME && title == null && !showFiles && titles.isNotEmpty()) {
+            if (tab == CinemaTab.HOME && title == null && !showFiles && !settings && !settingsMounted && titles.isNotEmpty()) {
                 fun displacementDp(): Float = if (browseScroll.firstVisibleItemIndex > 0) 80f
                     else browseScroll.firstVisibleItemScrollOffset / density.density
                 val visibleHeader by remember(browseScroll, density) {
@@ -1333,10 +1333,27 @@ internal fun CinemaLibrary(
             }
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
+                val scrimAlpha = (anchor.floating.coerceIn(0f, 1f)).coerceAtLeast(if (ime) 1f else 0f)
+                if (scrimAlpha > 0.01f) {
+                    val scrimHeight = with(density) { (anchor.y + anchor.height).toDp() } + 24.dp
+                    Box(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(scrimHeight)
+                            .zIndex(1.5f)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to pageInk.copy(alpha = 0.96f * scrimAlpha),
+                                    0.72f to pageInk.copy(alpha = 0.88f * scrimAlpha),
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                    )
+                }
                 if (mangoMenus && consumerGlass.enabled) {
-                    MangoSearchField(consumerGlass, anchor.x, anchor.y, anchor.width, anchor.height,
-                        anchor.anchorWindowY - anchor.anchorRootY, query,
-                        { query = it; genre = null }, searchAutoFocus, { anchor.floating })
+                    Box(Modifier.zIndex(2f)) {
+                        MangoSearchField(consumerGlass, anchor.x, anchor.y, anchor.width, anchor.height,
+                            anchor.anchorWindowY - anchor.anchorRootY, query,
+                            { query = it; genre = null }, searchAutoFocus, { anchor.floating })
+                    }
                 } else Box(
                     Modifier.layout { measurable, _ ->
                         val width = anchor.width
@@ -1374,7 +1391,7 @@ internal fun CinemaLibrary(
                     )
                 }
             }
-            if (!ime && !showFiles) {
+            if (title == null && !ime && !showFiles && !settings && !settingsMounted) {
                 CinemaDock(
                     selected = tab.ordinal,
                     collapsed = dockScroll.isInline,
@@ -2494,7 +2511,7 @@ private fun TitlePage(
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
                     metadata.score?.let {
-                        Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10 · ${it.source}", color = Muted)
+                        Text("IMDb ${String.format(java.util.Locale.US, "%.1f", it.value)}/10", color = Muted)
                     }
                     metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 10.dp)) }
                 }
@@ -2537,6 +2554,20 @@ private fun TitlePage(
     }
     if (!detailIme) CinemaScrollEdge(backdrop, edgeEnabled, detailEdgeProgress, pageInk,
         Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (com.mangoloads.player.ui.glass.LocalMangoMenusEnabled.current && edgeEnabled) detailEdge.pose else null)
+    }
+    val detailHeaderScrimAlpha = detailEdgeProgress()
+    if (detailHeaderScrimAlpha > 0.01f) {
+        val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop + 72.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to pageInk.copy(alpha = 0.96f * detailHeaderScrimAlpha),
+                        0.72f to pageInk.copy(alpha = 0.88f * detailHeaderScrimAlpha),
+                        1f to Color.Transparent,
+                    ),
+                ),
+        )
     }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),

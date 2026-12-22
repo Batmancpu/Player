@@ -508,9 +508,9 @@ internal fun BrowseGenres(
                         .clickable(role = Role.Button, onClickLabel = "Browse $genre") { onSelect(genre) }) {
                         if (title != null) CinemaArt(tree, title, resolver, wide = false)
                         else Box(Modifier.matchParentSize().background(
-                            Brush.verticalGradient(listOf(Color(0xFF34363C), Color(0xFF222327))),
+                            Brush.linearGradient(genreFallbackColors(genre)),
                         ))
-                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f)))))
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f)))))
                         Text(genre, Modifier.align(Alignment.BottomStart).padding(10.dp), style = MaterialTheme.typography.titleSmall,
                             color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
@@ -519,6 +519,20 @@ internal fun BrowseGenres(
             }
         }
     }
+}
+
+private val GenrePalettes = listOf(
+    listOf(Color(0xFF3E4E6E), Color(0xFF1E2433)),
+    listOf(Color(0xFF5A3D52), Color(0xFF241B25)),
+    listOf(Color(0xFF3B5A53), Color(0xFF1B2726)),
+    listOf(Color(0xFF664A36), Color(0xFF261E19)),
+    listOf(Color(0xFF47426B), Color(0xFF1F1D2E)),
+    listOf(Color(0xFF335266), Color(0xFF18242C)),
+)
+
+private fun genreFallbackColors(genre: String): List<Color> {
+    val idx = (genre.lowercase(java.util.Locale.ROOT).hashCode() and Int.MAX_VALUE) % GenrePalettes.size
+    return GenrePalettes[idx]
 }
 
 /** Each genre keeps its filter. When it has no unused cover, its tile is typographic. */

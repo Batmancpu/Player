@@ -34,16 +34,31 @@ internal class ScanDiagnostics {
         glassDeadline: GlassDeadlineDiagnostic? = null,
     ): String = buildString {
         if (device != null || cache != null) {
-            appendLine("brrPlayer diagnostic report v4")
+            appendLine("brrPlayer diagnostic report v5")
             append(PreviewEvidence.report())
             append(DiagnosticTimeline.report())
             val frames = uiFrameDeadlineSamples.summary()
             if (frames == null) appendLine("Android UI frame deadlines: unavailable")
-            else appendLine("Android UI frame deadlines (last ${frames.samples}): missed=${frames.missed}, " +
-                "dropped reports=${frames.droppedReports}, p50/p95/p99/worst ns=" +
-                "${frames.p50Ns}/${frames.p95Ns}/${frames.p99Ns}/${frames.worstNs}")
+            else {
+                val pct = if (frames.samples > 0) (frames.missed * 100.0) / frames.samples else 0.0
+                val p50Ms = frames.p50Ns / 1_000_000.0
+                val p95Ms = frames.p95Ns / 1_000_000.0
+                val p99Ms = frames.p99Ns / 1_000_000.0
+                val worstMs = frames.worstNs / 1_000_000.0
+                appendLine(
+                    String.format(
+                        java.util.Locale.ROOT,
+                        "Android UI frame deadlines (last %d): missed=%d (%.1f%%), dropped reports=%d, p50/p95/p99/worst ms=%.2f/%.2f/%.2f/%.2f (ns=%d/%d/%d/%d)",
+                        frames.samples, frames.missed, pct, frames.droppedReports,
+                        p50Ms, p95Ms, p99Ms, worstMs,
+                        frames.p50Ns, frames.p95Ns, frames.p99Ns, frames.worstNs,
+                    ),
+                )
+            }
             appendLine("Build commit: ${com.mangoloads.player.BuildConfig.SOURCE_COMMIT}")
+            appendLine("Build variant: ${if (com.mangoloads.player.BuildConfig.DEBUG) "debug" else "release"}")
         } else appendLine("brrPlayer diagnostic report v1")
+        appendLine("Build versionName: ${com.mangoloads.player.BuildConfig.VERSION_NAME}")
         appendLine("Build versionCode: ${versionCode.coerceAtLeast(0)}")
         appendLine("Android API: ${androidApi.coerceAtLeast(0)}")
         libraryWork?.let { appendLine("Observed library work at copy: ${it.name}") }
