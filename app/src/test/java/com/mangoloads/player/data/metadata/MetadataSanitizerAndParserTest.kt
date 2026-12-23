@@ -20,6 +20,13 @@ class MetadataSanitizerAndParserTest {
     }
 
     @Test
+    fun sanitizer_stripsHtmlTagsAndEntities() {
+        val raw = "<p>Walter White &amp; Jesse Pinkman&#39;s <i>wild</i> ride.</p>"
+        val cleaned = MetadataSanitizer.sanitizeText(raw)!!
+        assertEquals("Walter White & Jesse Pinkman's wild ride.", cleaned)
+    }
+
+    @Test
     fun parser_extractsMovieTitleAndYear() {
         val parsed = ReleaseFilenameParser.parse("Dunkirk.2017.2160p.UHD.BluRay.x265.HDR.Atmos-RARBG.mkv")
         assertFalse(parsed.isTv)

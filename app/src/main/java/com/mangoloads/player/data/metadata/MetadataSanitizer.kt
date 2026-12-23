@@ -16,11 +16,17 @@ internal object MetadataSanitizer {
         Regex("\\[\\d+\\]"),
     )
 
+    private val htmlTagPattern = Regex("<[^>]*>")
     private val extraNewlines = Regex("\\n{3,}")
 
     fun sanitizeText(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
-        var cleaned: String = raw
+        var cleaned: String = htmlTagPattern.replace(raw, "")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&nbsp;", " ")
         for (pattern in attributionPatterns) {
             cleaned = pattern.replace(cleaned, "")
         }

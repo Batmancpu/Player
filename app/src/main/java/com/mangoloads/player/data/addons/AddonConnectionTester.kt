@@ -39,7 +39,21 @@ internal object AddonConnectionTester {
     suspend fun testMdblist(rawKey: String): AddonConnectionState = withContext(Dispatchers.IO) {
         val key = rawKey.trim()
         if (key.isEmpty()) return@withContext AddonConnectionState.NOT_CONFIGURED
-        val code = getCode("https://api.mdblist.com/user?apikey=${enc(key)}")
+        val code = postCode(
+            "https://api.mdblist.com/imdb/movie/?apikey=${enc(key)}",
+            """{"ids":["tt0137523"]}""",
+        )
+        if (code == 200) AddonConnectionState.CONNECTED else AddonConnectionState.INVALID_KEY
+    }
+
+    suspend fun testTrakt(rawClientId: String): AddonConnectionState = withContext(Dispatchers.IO) {
+        val key = rawClientId.trim()
+        if (key.isEmpty()) return@withContext AddonConnectionState.NOT_CONFIGURED
+        val headers = mapOf(
+            "trakt-api-version" to "2",
+            "trakt-api-key" to key,
+        )
+        val code = getCode("https://api.trakt.tv/movies/tt0137523?extended=full", headers)
         if (code == 200) AddonConnectionState.CONNECTED else AddonConnectionState.INVALID_KEY
     }
 
@@ -71,6 +85,24 @@ internal object AddonConnectionTester {
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
             try {
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrDefault(-1)
+
+    private fun postCode(urlStr: String, body: String): Int =
+        runCatching {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                conn.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
                 conn.responseCode
             } finally {
                 conn.disconnect()

@@ -127,10 +127,10 @@ internal fun AddonsSettingsScreen(
             }
         }
 
-        // 1. TMDB
+        // 1. TMDB (Optional)
         KeyedAddonCard(
-            title = "TMDB",
-            subtitle = "Core metadata, cast, trailers, collections & multi-ratio art (Required)",
+            title = "TMDB (Optional)",
+            subtitle = "Optional extra cast headshots, studio logos & franchise collections",
             signupUrl = "https://www.themoviedb.org/settings/api",
             keyLabel = "v3 API Key or v4 Read Access Token",
             keyValue = config.tmdbKey,
@@ -281,7 +281,7 @@ internal fun AddonsSettingsScreen(
                         fontSize = 12.sp,
                     )
                 }
-                Switch(
+                AppToggleSwitch(
                     checked = config.wikipediaEnabled,
                     onCheckedChange = { checked ->
                         scope.launch { ApiKeyStore.update(context) { it.copy(wikipediaEnabled = checked) } }
@@ -392,7 +392,7 @@ private fun KeyedAddonCard(
                 }
                 Text(subtitle, color = Color(0xFF98989D), fontSize = 12.sp)
             }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            AppToggleSwitch(checked = enabled, onCheckedChange = onEnabledChange)
         }
 
         MaskedKeyField(label = keyLabel, value = keyValue, onValueChange = onKeyChange)
