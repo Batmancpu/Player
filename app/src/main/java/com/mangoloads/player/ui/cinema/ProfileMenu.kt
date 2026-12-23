@@ -47,17 +47,19 @@ internal fun ProfileMenuHost(
     val source = request.anchor
     val margin = with(density) { 11.dp.toPx() }
     val width = with(density) { 258.dp.toPx() }.coerceAtMost((window.width-2*margin).coerceAtLeast(1f))
-    val rows = if (request.copyDiagnostics == null) 3 else 4
+    val rows = if (request.copyDiagnostics == null) 4 else 5
     val height = with(density) { (rows*54+20).dp.toPx() }.coerceAtMost((window.height-2*margin).coerceAtLeast(1f))
     val left = (source.right-width).coerceIn(window.left+margin, (window.right-margin-width).coerceAtLeast(window.left+margin))
     val top = source.top.coerceIn(window.top+margin, (window.bottom-margin-height).coerceAtLeast(window.top+margin))
     val destination = Rect(left, top, left+width, top+height)
     var expanded by remember(request.token) { mutableStateOf(true) }
     var editing by remember(request.token) { mutableStateOf(false) }
+    var showAddons by remember(request.token) { mutableStateOf(false) }
     var pending by remember(request.token) { mutableStateOf<(() -> Unit)?>(null) }
     var editPending by remember(request.token) { mutableStateOf(false) }
-    fun choose(action: (() -> Unit)? = null, edit: Boolean = false) {
-        if (expanded) { pending = action; editPending = edit; expanded = false }
+    var addonsPending by remember(request.token) { mutableStateOf(false) }
+    fun choose(action: (() -> Unit)? = null, edit: Boolean = false, addons: Boolean = false) {
+        if (expanded) { pending = action; editPending = edit; addonsPending = addons; expanded = false }
     }
     io.github.batmancpu.mangoglass.compose.GlassMenu(
         scene.engine, scene.source, System.identityHashCode(request.token).toLong(),
@@ -65,6 +67,7 @@ internal fun ProfileMenuHost(
         expanded, "Profile menu", onDismiss = { choose() },
         onReturned = {
             if (editPending) editing = true
+            else if (addonsPending) showAddons = true
             else { pending?.invoke(); pending = null; onClosed() }
         },
         reducedMotion = scene.reduced,
@@ -82,6 +85,9 @@ internal fun ProfileMenuHost(
                 choose(edit = true)
             }
             HorizontalDivider(Modifier.padding(start = 60.dp, end = 16.dp), color = Color.White.copy(alpha = .12f))
+            ProfileMenuRow("Add-ons & APIs", { PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 21.dp) }, true) {
+                choose(addons = true)
+            }
             ProfileMenuRow("Account Settings", { PlayerGlyphIcon(PlayerGlyph.PROFILE_SETTINGS, null, size = 22.dp) }, true) {
                 choose(request.openSettings)
             }
@@ -99,6 +105,12 @@ internal fun ProfileMenuHost(
                 TextButton(onClick = onClosed) { Text("Done") }
             }
         }
+    }
+    if (showAddons) androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClosed,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AddonsSettingsScreen(onClose = onClosed)
     }
 }
 
