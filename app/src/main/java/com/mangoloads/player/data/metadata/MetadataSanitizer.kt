@@ -20,7 +20,7 @@ internal object MetadataSanitizer {
 
     fun sanitizeText(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
-        var cleaned = raw
+        var cleaned: String = raw
         for (pattern in attributionPatterns) {
             cleaned = pattern.replace(cleaned, "")
         }
