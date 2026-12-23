@@ -27,13 +27,17 @@ import org.json.JSONObject
  * Never logs or exposes keys in toString().
  */
 internal data class AddonConfig(
+    val cinemetaEnabled: Boolean = true,
+    val tvmazeEnabled: Boolean = true,
     val tmdbKey: String = "",
-    val tmdbEnabled: Boolean = true,
+    val tmdbEnabled: Boolean = false,
     val fanartPersonalKey: String = "",
     val fanartProjectKey: String = "",
     val fanartEnabled: Boolean = true,
     val mdblistKey: String = "",
     val mdblistEnabled: Boolean = true,
+    val traktKey: String = "",
+    val traktEnabled: Boolean = false,
     val omdbKey: String = "",
     val omdbEnabled: Boolean = true,
     val subdlKey: String = "",
@@ -55,6 +59,9 @@ internal data class AddonConfig(
     val hasMdblist: Boolean
         get() = mdblistEnabled && mdblistKey.isNotBlank()
 
+    val hasTrakt: Boolean
+        get() = traktEnabled && traktKey.isNotBlank()
+
     val hasOmdb: Boolean
         get() = omdbEnabled && omdbKey.isNotBlank()
 
@@ -62,9 +69,12 @@ internal data class AddonConfig(
         get() = subdlEnabled && subdlKey.isNotBlank()
 
     fun toJson(includeKeys: Boolean): JSONObject = JSONObject().apply {
+        put("cinemetaEnabled", cinemetaEnabled)
+        put("tvmazeEnabled", tvmazeEnabled)
         put("tmdbEnabled", tmdbEnabled)
         put("fanartEnabled", fanartEnabled)
         put("mdblistEnabled", mdblistEnabled)
+        put("traktEnabled", traktEnabled)
         put("omdbEnabled", omdbEnabled)
         put("subdlEnabled", subdlEnabled)
         put("wikipediaEnabled", wikipediaEnabled)
@@ -76,6 +86,7 @@ internal data class AddonConfig(
             put("fanartPersonalKey", fanartPersonalKey)
             put("fanartProjectKey", fanartProjectKey)
             put("mdblistKey", mdblistKey)
+            put("traktKey", traktKey)
             put("omdbKey", omdbKey)
             put("subdlKey", subdlKey)
         }
@@ -85,6 +96,8 @@ internal data class AddonConfig(
 
     companion object {
         fun fromJson(json: JSONObject, existing: AddonConfig = AddonConfig()): AddonConfig = AddonConfig(
+            cinemetaEnabled = json.optBoolean("cinemetaEnabled", existing.cinemetaEnabled),
+            tvmazeEnabled = json.optBoolean("tvmazeEnabled", existing.tvmazeEnabled),
             tmdbKey = json.optString("tmdbKey", existing.tmdbKey).trim(),
             tmdbEnabled = json.optBoolean("tmdbEnabled", existing.tmdbEnabled),
             fanartPersonalKey = json.optString("fanartPersonalKey", existing.fanartPersonalKey).trim(),
@@ -92,6 +105,8 @@ internal data class AddonConfig(
             fanartEnabled = json.optBoolean("fanartEnabled", existing.fanartEnabled),
             mdblistKey = json.optString("mdblistKey", existing.mdblistKey).trim(),
             mdblistEnabled = json.optBoolean("mdblistEnabled", existing.mdblistEnabled),
+            traktKey = json.optString("traktKey", existing.traktKey).trim(),
+            traktEnabled = json.optBoolean("traktEnabled", existing.traktEnabled),
             omdbKey = json.optString("omdbKey", existing.omdbKey).trim(),
             omdbEnabled = json.optBoolean("omdbEnabled", existing.omdbEnabled),
             subdlKey = json.optString("subdlKey", existing.subdlKey).trim(),

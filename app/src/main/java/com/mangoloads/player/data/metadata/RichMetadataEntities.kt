@@ -24,12 +24,16 @@ internal data class LocalMediaFileEntity(
     val fileSizeBytes: Long,
     val lastModifiedMs: Long,
     val mediaGroupKey: String? = null,
+    val canonicalMediaId: String? = null,
     val tmdbId: Int? = null,
     val mediaType: String? = null,
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
+    val metadataSyncStatus: String = SYNC_NEW,
     val metadataFetchState: String = FETCH_PENDING,
+    val lastAttemptMs: Long = 0L,
     val lastFetchAttemptMs: Long = 0L,
+    val retryCount: Int = 0,
     val fetchRetryCount: Int = 0,
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
@@ -45,6 +49,11 @@ internal data class LocalMediaFileEntity(
     val chaptersJson: String? = null,
 ) {
     companion object {
+        const val SYNC_NEW = "NEW"
+        const val SYNC_COMPLETE = "COMPLETE"
+        const val SYNC_NO_MATCH = "NO_MATCH"
+        const val SYNC_TRANSIENT_ERROR = "TRANSIENT_ERROR"
+
         const val FETCH_PENDING = "PENDING"
         const val FETCH_SUCCESS = "SUCCESS"
         const val FETCH_NOT_FOUND = "NOT_FOUND"
@@ -119,6 +128,14 @@ internal data class RichMetadataEntity(
     val rawMdblistJson: String? = null,
     val rawOmdbJson: String? = null,
     val rawWikiJson: String? = null,
+    val cinemetaDone: Boolean = false,
+    val tvmazeDone: Boolean = false,
+    val fanartDone: Boolean = false,
+    val mdblistDone: Boolean = false,
+    val wikiDone: Boolean = false,
+    val traktDone: Boolean = false,
+    val tmdbDone: Boolean = false,
+    val omdbDone: Boolean = false,
     val updatedAtMs: Long = 0L,
 )
 
@@ -178,6 +195,13 @@ internal data class FolderRuleEntity(
 internal interface RichMetadataDao {
     @Query("SELECT * FROM local_media_files")
     suspend fun allLocalFiles(): List<LocalMediaFileEntity>
+
+    @Query(
+        "SELECT * FROM local_media_files " +
+            "WHERE metadataSyncStatus = 'NEW' " +
+            "OR (metadataSyncStatus = 'TRANSIENT_ERROR' AND retryCount < 3 AND (:nowMs - lastAttemptMs) > 3600000)",
+    )
+    suspend fun getFilesNeedingFetch(nowMs: Long): List<LocalMediaFileEntity>
 
     @Query("SELECT * FROM local_media_files WHERE fileFingerprint = :fingerprint LIMIT 1")
     suspend fun getFileByFingerprint(fingerprint: String): LocalMediaFileEntity?
