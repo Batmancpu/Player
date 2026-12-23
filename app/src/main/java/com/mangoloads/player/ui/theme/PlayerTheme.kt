@@ -12,6 +12,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.mangoloads.player.ui.water.core.WaterTheme
+import com.mangoloads.player.ui.water.core.waterCinemaDarkColors
+import com.mangoloads.player.ui.water.icons.WaterIconProvider
+import com.mangoloads.player.ui.water.surface.SolidSkeletonSurfaceRenderer
 
 /**
  * Shared cinematic dark palette. Keep media artwork as the brightest visual layer;
@@ -195,6 +199,12 @@ fun PlayerTheme(content: @Composable () -> Unit) {
         colorScheme = colors,
         typography = PlayerTypography,
         shapes = PlayerShapes,
-        content = content,
-    )
+    ) {
+        WaterTheme(
+            colors = waterCinemaDarkColors(accent = PlayerPalette.accent),
+            surfaceRenderer = SolidSkeletonSurfaceRenderer,
+        ) {
+            WaterIconProvider(content = content)
+        }
+    }
 }
