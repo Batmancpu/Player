@@ -1,3 +1,5 @@
+2026-12-22 · Added `docs/WATER_SKELETON_PORT_PLAN.md` (Water → Player non-glass UI skeleton plan: exact typography/Dynamic Type, colors, shapes, spacing, header/back/dock/sheet/search/list placement, complete icon mapping without bundled Apple assets, pluggable `LocalWaterSurfaceRenderer` seam, blind-spot register, phased commits P1–P7, and copy-paste agent prompt). Docs only; no runtime changes. Host contracts: 163/166 passed (3 expected `test_nextlib_build_policy.py` errors/failure due to uninitialized `vendor/nextlib` submodule in this workspace). Next: P1 on owner GO.
+
 2026-12-20 · B1 adds paired synthetic decoder timing and post-publication upgrade verification. Ordinary CI 50606326767 passed preceding source. Exact-head gates pending.
 
 2026-12-20 · B1 correction. Updated two source contracts for accumulated seeks and viewport readiness after CI 50605921235 failed. Host 161/161 passed. Android rerun pending.
