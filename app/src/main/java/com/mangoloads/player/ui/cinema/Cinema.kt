@@ -2500,18 +2500,27 @@ private fun TitlePage(
                     }
                 }
                 if (listing?.tvMazeCredits == true) TvMazeCreditSource()
-                if (listing?.wikidataCredits == true) Text("Credits from Wikidata · Photo credits in Cast & Crew",
-                    color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (metadata.synopsis != null || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("About", style = MaterialTheme.typography.titleLarge)
+                metadata.score?.let { score ->
+                    AdaptiveRatingsBento(
+                        ratings = listOf(
+                            RatingCardItem(
+                                source = "IMDb",
+                                scoreText = String.format(java.util.Locale.US, "%.1f", score.value),
+                                accentColor = Color(0xFFF5C518),
+                            ),
+                        ),
+                    )
+                }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
                     metadata.score?.let {
-                        ImdbRatingBadge(it.value, Color.White, Modifier.padding(top = 4.dp))
+                        ImdbRatingBadge(it.value, Color.White, Modifier.padding(top = 6.dp))
                     }
                     metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 10.dp)) }
                 }

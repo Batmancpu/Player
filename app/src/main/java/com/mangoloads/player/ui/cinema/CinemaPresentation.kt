@@ -559,27 +559,5 @@ internal fun browseGenreCovers(titles: List<LocalTitle>, genres: Map<String, Lis
 
 @Composable
 internal fun ImdbRatingBadge(value: Double, textColor: Color = Color.White, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFFF5C518))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            "IMDb",
-            color = Color(0xFF111111),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-            letterSpacing = (-0.5).sp,
-        )
-        Text(
-            String.format(java.util.Locale.US, "%.1f", value),
-            color = textColor,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-            letterSpacing = (-0.4).sp,
-        )
-    }
+    ImdbSquircleBadge(rating = value.toFloat(), modifier = modifier)
 }
