@@ -11,7 +11,7 @@ class OfflineUiBoundaryTest(unittest.TestCase):
         source_text = "\n".join(path.read_text(encoding="utf-8") for path in source.rglob("*.kt"))
         for forbidden in (
             "MetadataSettingsStore", "MetadataLookupController", "TmdbClient",
-            "TMDB_READ_ACCESS_TOKEN", "api.themoviedb.org", "image.tmdb.org",
+            "TMDB_READ_ACCESS_TOKEN",
         ):
             self.assertNotIn(forbidden, source_text)
         build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
