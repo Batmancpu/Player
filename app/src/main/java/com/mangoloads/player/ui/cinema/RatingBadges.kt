@@ -13,52 +13,79 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 private val BadgeSquircle = RoundedCornerShape(percent = 36)
 
+internal fun seriesRatingScoreColor(
+    rating: Double,
+    isSeries: Boolean,
+    defaultColor: Color = Color.White,
+): Color = when {
+    !isSeries -> defaultColor
+    rating > 8.5 -> Color(0xFF34C759)
+    rating < 7.5 -> Color.White
+    else -> defaultColor
+}
+
 /**
  * Unified IMDb squircle badge: single continuous IMDb yellow capsule wrapping
- * black "IMDb" and crisp white numeric score (e.g. "7.8", never "/10").
+ * black "IMDb" and crisp numeric score (e.g. "7.8", never "/10").
  */
 @Composable
 internal fun ImdbSquircleBadge(
     rating: Float,
     modifier: Modifier = Modifier,
+    scoreColor: Color = Color.White,
 ) {
     Row(
         modifier = modifier
-            .height(22.dp)
+            .heightIn(min = 24.dp)
             .clip(BadgeSquircle)
             .background(Color(0xFFF5C518))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = "IMDb",
-            color = Color.Black,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.SansSerif,
-            letterSpacing = (-0.3).sp,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                color = Color(0xFF000000),
+                fontSize = 13.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = FontFamily.SansSerif,
+                letterSpacing = (-0.3).sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+            ),
         )
         Text(
             text = String.format(Locale.US, "%.1f", rating),
+            maxLines = 1,
+            softWrap = false,
             style = TextStyle(
-                color = Color.White,
+                color = scoreColor,
                 fontSize = 13.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = FontFamily.SansSerif,
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.22f),
-                    offset = Offset(0f, 1f),
-                    blurRadius = 2f,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
                 ),
             ),
         )

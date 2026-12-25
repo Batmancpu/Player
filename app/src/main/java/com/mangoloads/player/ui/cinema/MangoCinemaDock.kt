@@ -54,22 +54,22 @@ internal fun MangoCinemaDock(
     Box(modifier.fillMaxWidth().heightIn(min=DockMetrics.wrapperHeight)) {
         Box(Modifier.align(Alignment.BottomCenter)
             .padding(horizontal=DockMetrics.horizontalInset,vertical=DockMetrics.bottomInset)
-            .widthIn(max=520.dp).fillMaxWidth().height(56.dp).onGloballyPositioned {
+            .widthIn(max=520.dp).fillMaxWidth().height(58.dp).onGloballyPositioned {
                 val p=it.positionInWindow()
                 bounds=Region(p.x,p.y,p.x+it.size.width,p.y+it.size.height)
             }) {
             bounds?.takeIf { it.valid }?.let { b ->
                 fun px(n: Int)=with(density) { n.dp.toPx() }
                 val width=b.right-b.left
-                val searchWidth=px(52).coerceAtMost(width*.23f)
-                val gap=px(8)
+                val searchWidth=px(44).coerceAtMost(width*.23f)
+                val gap=px(10)
                 val railWidth=(width-searchWidth-gap).coerceAtLeast(1f)
                 val cellWidth=railWidth/3
                 fun rect(start: Float, end: Float, top: Float=b.top+px(3), bottom: Float=b.bottom-px(3)): Region =
                     if (!rtl) Region(b.left+start,top,b.left+end,bottom)
                     else Region(b.right-end,top,b.right-start,bottom)
                 val cells=(0..2).map { i -> RailCell(i.toLong(),rect(i*cellWidth+px(2), (i+1)*cellWidth-px(2))) }
-                val compact=rect(0f,px(112).coerceAtMost(railWidth))
+                val compact=rect(0f,px(44).coerceAtMost(railWidth))
                 val searchRest=rect(railWidth+gap,width)
                 val searchDetached=rect(width-searchWidth,width)
                 val railPose=RailMotion.pose(cells,committed.toLong(),preview ?: committed.toFloat(),collapse,

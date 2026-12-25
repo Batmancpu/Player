@@ -128,7 +128,7 @@ class OnlineTrailerLifecycleTest(unittest.TestCase):
                 for token in ("OnlineTrailerPanel(", "rememberOnlineTrailer(", "OnlineTrailerSlotHeight"):
                     self.assertNotIn(token, source)
         cinema = (ui / "cinema/Cinema.kt").read_text()
-        self.assertIn("OnlinePreviewAction(it, title.isSeries", cinema)
+        self.assertNotIn("OnlinePreviewAction(it, title.isSeries", cinema)
         self.assertNotIn("Uri.parse(trailer.url)", cinema)
         self.assertNotIn("PreviewEvidence.tryOnce()", cinema)
 

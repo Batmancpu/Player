@@ -412,7 +412,10 @@ internal fun FeaturedPager(
                             )
                         }
                         score?.let {
-                            ImdbRatingBadge(it.value)
+                            ImdbRatingBadge(
+                                value = it.value,
+                                textColor = seriesRatingScoreColor(it.value, title.isSeries),
+                            )
                         }
                     }
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
@@ -559,5 +562,5 @@ internal fun browseGenreCovers(titles: List<LocalTitle>, genres: Map<String, Lis
 
 @Composable
 internal fun ImdbRatingBadge(value: Double, textColor: Color = Color.White, modifier: Modifier = Modifier) {
-    ImdbSquircleBadge(rating = value.toFloat(), modifier = modifier)
+    ImdbSquircleBadge(rating = value.toFloat(), scoreColor = textColor, modifier = modifier)
 }

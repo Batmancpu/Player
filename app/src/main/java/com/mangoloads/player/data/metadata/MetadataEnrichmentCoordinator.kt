@@ -16,7 +16,8 @@ internal object MetadataEnrichmentCoordinator {
     ): Int = withContext(Dispatchers.IO) {
         if (pendingFiles.isEmpty()) return@withContext 0
         val config = ApiKeyStore.load(context)
-        if (!config.hasTmdb) return@withContext 0
+        val hasAnyProvider = config.hasTmdb || config.hasFanart || config.hasMdblist || config.hasOmdb || config.wikipediaEnabled
+        if (!hasAnyProvider) return@withContext 0
 
         val dao = RichMetadataDatabase.get(context).dao()
         val now = System.currentTimeMillis()

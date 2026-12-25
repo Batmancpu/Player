@@ -22,7 +22,7 @@ internal fun Modifier.cinemaGlass(
     tint: Color = Color.White.copy(alpha = .12f),
 ): Modifier {
     if (!enabled || !isGlassSupported() || LocalReduceDynamicBlur.current) {
-        return background(Color(0xFF29292C), shape).border(.5.dp, Color(0x33FFFFFF), shape)
+        return background(Color(0xB314161B), shape).border(.5.dp, Color.White.copy(alpha = 0.18f), shape)
     }
-    return liquidSurface(shape, source, tint, exported = LocalGlassExport.current, foregroundContrast = .65f, role = com.mangoloads.player.ui.glass.GlassRole.ROUND_CONTROL)
+    return liquidSurface(shape, source, Color.White.copy(alpha = 0.08f), exported = LocalGlassExport.current, foregroundContrast = .20f, role = com.mangoloads.player.ui.glass.GlassRole.ROUND_CONTROL)
 }

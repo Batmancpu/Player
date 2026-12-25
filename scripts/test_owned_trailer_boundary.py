@@ -22,7 +22,7 @@ class OwnedTrailerBoundaryTest(unittest.TestCase):
         self.assertIn(".resolveTrailer(playFile, source)", p)
         self.assertIn("if (active) localTrailerUri?.let", p)
         self.assertIn("currentCoroutineContext().ensureActive()", p)
-        self.assertIn('Text(if (pendingTrailer) "Opening trailer…" else "Watch local trailer"', p)
+        self.assertIn("requestLocalTrailer", p)
 
     def test_owned_motion_never_uses_feature_or_network_transport(self):
         hero = (ROOT / "player/OwnedTrailerHero.kt").read_text()

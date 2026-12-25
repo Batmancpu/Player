@@ -2457,32 +2457,6 @@ private fun TitlePage(
             }
         }
         if (related.isNotEmpty()) item(key = "related") { PosterShelf("Related", "related:${title.key}", tree, related, resolver, onOpen = onRelated) }
-        if (ownedTrailer != null || listing?.id?.startsWith("tt") == true) item(key = "trailers") {
-            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Trailers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                if (ownedTrailer != null) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel)
-                        .clickable(enabled = active && !pendingTrailer, role = Role.Button, onClick = ::requestLocalTrailer)
-                        .heightIn(min = 56.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (pendingTrailer) "Opening trailer…" else "Watch local trailer",
-                                style = MaterialTheme.typography.titleMedium)
-                            Text("Plays this copy without changing your movie position.",
-                                color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Muted)
-                    }
-                    if (localTrailerError) Text("This local trailer is no longer available.", color = Muted)
-                }
-                if (ownedTrailer == null && listing?.id == null) Text("No local trailer is available.", color = Muted)
-                listing?.id?.let {
-                    val previewActive = active && !detailMenu && !detailIme && !showSynopsis && !showCredits &&
-                        !showLanguages && !showVersions && !showPosterChoices &&
-                        person == null && episodeVersionSlot == null && !confirmHide && matchReset == null
-                    OnlinePreviewAction(it, title.isSeries, previewActive)
-                }
-            }
-        }
         val credits = listing?.credits.orEmpty()
         if (credits.isNotEmpty()) item(key = "cast") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2561,39 +2535,40 @@ private fun TitlePage(
             if (heroHeight == 0) 0f else ((listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .45f) / .35f).coerceIn(0f, 1f)
         }
     }
+    val statusTopDp = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp().value }
     if (!detailIme) CinemaScrollEdge(backdrop, edgeEnabled, detailEdgeProgress, pageInk,
-        Modifier.align(Alignment.TopCenter), fixedExtentDp = 80f, residual = if (com.mangoloads.player.ui.glass.LocalMangoMenusEnabled.current && edgeEnabled) detailEdge.pose else null)
-    val detailHeaderScrimAlpha = detailEdgeProgress()
-    if (detailHeaderScrimAlpha > 0.01f) {
-        val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
-        Box(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop + 72.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to pageInk.copy(alpha = 0.96f * detailHeaderScrimAlpha),
-                        0.72f to pageInk.copy(alpha = 0.88f * detailHeaderScrimAlpha),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-    }
+        Modifier.align(Alignment.TopCenter), fixedExtentDp = statusTopDp + 88f, residual = if (com.mangoloads.player.ui.glass.LocalMangoMenusEnabled.current && edgeEnabled) detailEdge.pose else null)
     }
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
-            PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, "Back to library",
-                modifier = Modifier.graphicsLayer { rotationZ = 180f }, tint = Color.White)
+            com.mangoloads.player.ui.water.WaterIcon(
+                com.mangoloads.player.ui.water.WaterSymbol.ChevronLeft,
+                "Back to library",
+                size = 20.dp,
+                tint = Color.White,
+            )
         }
-        Text(title.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        Text(
+            title.title,
+            Modifier.weight(1f).padding(horizontal = 8.dp).graphicsLayer { alpha = detailEdgeProgress() },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium,
+        )
         Box {
             ConsumerAnchoredMenu(expanded = detailMenu, onDismissRequest = { detailMenu = false },
                 anchor = {
                     IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                         .semantics { contentDescription = "More" }) {
-                        PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
+                        com.mangoloads.player.ui.water.WaterIcon(
+                            com.mangoloads.player.ui.water.WaterSymbol.Ellipsis,
+                            null,
+                            size = 20.dp,
+                            tint = Color.White,
+                        )
                     }
                 },
             ) {

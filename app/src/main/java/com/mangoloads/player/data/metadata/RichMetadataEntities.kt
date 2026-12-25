@@ -215,6 +215,9 @@ internal interface RichMetadataDao {
     @Query("SELECT * FROM rich_metadata WHERE tmdbId = :tmdbId AND mediaType = :mediaType LIMIT 1")
     suspend fun getMetadata(tmdbId: Int, mediaType: String): RichMetadataEntity?
 
+    @Query("SELECT * FROM rich_metadata WHERE imdbId = :imdbId LIMIT 1")
+    suspend fun getMetadataByImdbId(imdbId: String): RichMetadataEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMetadata(entity: RichMetadataEntity)
 

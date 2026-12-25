@@ -9,10 +9,9 @@ class Batch8PresentationContractTest(unittest.TestCase):
         c = (ROOT / "ui/cinema/Cinema.kt").read_text()
         self.assertIn('DetailFact("Local file run time", localRuntimeLabel', c)
         self.assertIn('DetailFact("Listed run time"', c)
-        self.assertIn("OnlinePreviewAction(it, title.isSeries", c)
+        self.assertNotIn("OnlinePreviewAction(it, title.isSeries", c)
         self.assertNotIn("Uri.parse(trailer.url)", c)
         self.assertNotIn('appendQueryParameter("search_query", "${title.title}', c)
-        self.assertIn("No local trailer is available.", c)
         self.assertIn("onPlayFromControl(playFile, image, coordinates.playbackOrigin())", c)
         self.assertIn("onPlayFromControl(it, localFrame, episodeCoordinates.playbackOrigin())", c)
 

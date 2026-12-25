@@ -23,6 +23,10 @@ internal data class RatingCardItem(
     val scoreText: String,
     val subtitle: String? = null,
     val accentColor: Color = Color(0xFFF5C518),
+    val scoreColor: Color = Color.White,
+    val voteCount: Long? = null,
+    val snapshotDate: String? = null,
+    val detailNote: String? = null,
 )
 
 internal data class EpisodeRatingPill(
@@ -125,7 +129,7 @@ private fun RatingBentoTile(
         )
         Text(
             text = item.scoreText,
-            color = Color.White,
+            color = item.scoreColor,
             fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
         )

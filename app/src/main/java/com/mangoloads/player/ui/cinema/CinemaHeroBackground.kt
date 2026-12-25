@@ -34,8 +34,11 @@ internal fun CinemaHeroBackground(
         // Preserve the upper source; system chrome and titles have their own local
         // contrast. Match the actual page color, including optional true black.
         if (cleanFooter) Brush.verticalGradient(
-            0f to Color.Transparent, .40f to Color.Transparent,
-            .52f to canvas.copy(alpha = .45f), .64f to canvas, 1f to canvas,
+            0f to Color.Transparent,
+            .55f to Color.Transparent,
+            .78f to canvas.copy(alpha = .25f),
+            .94f to canvas.copy(alpha = .72f),
+            1f to canvas,
         ) else Brush.verticalGradient(
             0f to canvas.copy(alpha = 0f),
             .52f to canvas.copy(alpha = 0f),
