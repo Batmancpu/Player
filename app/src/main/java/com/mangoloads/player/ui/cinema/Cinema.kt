@@ -2553,7 +2553,13 @@ private fun TitlePage(
         }
         Text(
             title.title,
-            Modifier.weight(1f).padding(horizontal = 8.dp).graphicsLayer { alpha = detailEdgeProgress() },
+            Modifier.weight(1f).padding(horizontal = 8.dp).graphicsLayer {
+                alpha = if (listState.firstVisibleItemIndex > 0) 1f
+                else {
+                    val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
+                    if (heroHeight == 0) 0f else ((listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .45f) / .35f).coerceIn(0f, 1f)
+                }
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
