@@ -2310,10 +2310,22 @@ private fun TitlePage(
                             PlayerGlyphIcon(PlayerGlyph.PLAY, null, tint = Color.White, size = 15.dp)
                         }
                     }
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { coordinates = it }
+                    var frameRatio by remember(playFile.documentId) { mutableStateOf(16f / 9f) }
+                    Box(Modifier.fillMaxWidth().aspectRatio(frameRatio).onGloballyPositioned { coordinates = it }
                         .clip(RoundedCornerShape(16.dp)).background(Color.Black)
                         .clickable(role = Role.Button, onClickLabel = "Play local video", onClick = playPreview)) {
-                        AsyncImage(image, "Frame from ${title.title}", Modifier.matchParentSize(), contentScale = ContentScale.Fit)
+                        AsyncImage(
+                            model = image,
+                            contentDescription = "Frame from ${title.title}",
+                            modifier = Modifier.matchParentSize(),
+                            contentScale = if (frameRatio in 1.6f..2.4f) ContentScale.Crop else ContentScale.Fit,
+                            onSuccess = { state ->
+                                val img = state.result.image
+                                if (img.height > 0) {
+                                    frameRatio = (img.width.toFloat() / img.height).coerceIn(1.33f, 2.39f)
+                                }
+                            },
+                        )
                     }
                     Text("Still frame from your local video", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
@@ -3032,10 +3044,10 @@ private fun CreditPortrait(credit: TitleCredit, onOpen: () -> Unit) {
 private fun CreditImage(credit: TitleCredit, size: androidx.compose.ui.unit.Dp = 60.dp) {
     var portraitFailed by remember(credit.name, credit.role, credit.portrait) { mutableStateOf(false) }
     Box(Modifier.size(size).clip(CircleShape)
-        .background(Brush.verticalGradient(listOf(Color(0xFF625878), Color(0xFF474058), Color(0xFF342F43)))),
+        .background(Brush.verticalGradient(listOf(Color(0xFF333742), Color(0xFF2C313A), Color(0xFF23272F)))),
         contentAlignment = Alignment.Center) {
         Text(personInitials(credit.name), Modifier.clearAndSetSemantics {},
-            color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            color = Color(0xFFE8EBF1), style = MaterialTheme.typography.headlineSmall)
         if (credit.portrait.isNotBlank() && !portraitFailed) key(credit.portrait) {
             val context = LocalContext.current
             val request = remember(context, credit.portrait) {
