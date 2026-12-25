@@ -438,7 +438,12 @@ internal fun FeaturedPager(
 
                         IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp).glassJelly()
                             .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {
-                            PlayerGlyphIcon(PlayerGlyph.INFO, "Title information", size = 22.dp, tint = Color.White)
+                            com.mangoloads.player.ui.water.icons.WaterIcon(
+                                com.mangoloads.player.ui.water.icons.WaterSymbol.InfoCircle,
+                                "Title information",
+                                size = 22.dp,
+                                tint = Color.White,
+                            )
                         }
                     }
                 }

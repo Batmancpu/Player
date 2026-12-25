@@ -28,12 +28,7 @@ internal fun seriesRatingScoreColor(
     rating: Double,
     isSeries: Boolean,
     defaultColor: Color = Color.White,
-): Color = when {
-    !isSeries -> defaultColor
-    rating > 8.5 -> Color(0xFF34C759)
-    rating < 7.5 -> Color.White
-    else -> defaultColor
-}
+): Color = defaultColor
 
 /**
  * Unified IMDb squircle badge: single continuous IMDb yellow capsule wrapping
