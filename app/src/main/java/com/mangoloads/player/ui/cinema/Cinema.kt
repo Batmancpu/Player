@@ -2477,27 +2477,58 @@ private fun TitlePage(
             }
         }
         if (metadata.synopsis != null || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
-            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("About", style = MaterialTheme.typography.titleLarge)
-                metadata.score?.let { score ->
-                    AdaptiveRatingsBento(
-                        ratings = listOf(
+            val snapshot = LocalImdbSnapshot.current
+            var showRatingsSheet by remember(title.key) { mutableStateOf(false) }
+            val availableRatings = remember(metadata.score, listing?.id, snapshot) {
+                buildList {
+                    metadata.score?.let { score ->
+                        val snapRating = listing?.id?.let { snapshot?.ratings?.get(it) }
+                        add(
                             RatingCardItem(
                                 source = "IMDb",
                                 scoreText = String.format(java.util.Locale.US, "%.1f", score.value),
                                 accentColor = Color(0xFFF5C518),
+                                scoreColor = Color.White,
+                                voteCount = snapRating?.votes?.toLong(),
+                                snapshotDate = snapshot?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it.importedAt)) },
+                                detailNote = score.source,
                             ),
-                        ),
-                    )
+                        )
+                    }
                 }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp)) {
+            }
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("About", style = MaterialTheme.typography.titleLarge)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
-                    metadata.score?.let {
-                        ImdbRatingBadge(it.value, Color.White, Modifier.padding(top = 6.dp))
+                    if (availableRatings.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { showRatingsSheet = true },
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Ratings", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Spacer(Modifier.width(4.dp))
+                                PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, size = 14.dp, tint = Muted)
+                            }
+                            AdaptiveRatingsBento(ratings = availableRatings)
+                        }
                     }
-                    metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 10.dp)) }
+                    metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 2.dp)) }
                 }
+            }
+            if (showRatingsSheet) {
+                RatingsDetailSheet(
+                    ratings = availableRatings,
+                    awardsText = null,
+                    onDismiss = { showRatingsSheet = false },
+                )
             }
         }
         item(key = "information") {

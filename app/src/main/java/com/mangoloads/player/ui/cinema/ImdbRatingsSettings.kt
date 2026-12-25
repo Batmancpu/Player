@@ -96,23 +96,7 @@ internal fun ImdbRatingsSettings() {
 
 @Composable
 internal fun ImdbDetailFact(listing: StoreListing?, onMatch: () -> Unit) {
-    val snapshot = LocalImdbSnapshot.current
-    val score = listing?.displayAudienceScore(snapshot)
-    if (score != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("IMDb rating", style = MaterialTheme.typography.labelLarge)
-            Text("${String.format(java.util.Locale.US, "%.1f", score.value)}/10 · ${score.source}",
-                style = MaterialTheme.typography.bodyMedium)
-            if (snapshot != null && listing?.audienceScore == null) {
-                Text("Snapshot: ${DateFormat.getDateInstance().format(Date(snapshot.importedAt))}",
-                    style = MaterialTheme.typography.bodySmall)
-                snapshot.ratings[listing?.id]?.let {
-                    Text("${java.text.NumberFormat.getIntegerInstance().format(it.votes)} votes",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    } else if (listing == null || !listing.id.startsWith("tt")) {
+    if (listing == null || !listing.id.startsWith("tt")) {
         TextButton(onClick = onMatch) { Text("Correct title match") }
     }
 }
