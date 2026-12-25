@@ -175,6 +175,8 @@ If chat context is lost, these repository records are the handoff. Do not invent
 
 ## Recent agent changes
 
+2026-12-24 · Added [Master UI Corrections & Water Integration Plan](docs/MASTER_UI_CORRECTIONS_AND_WATER_PLAN.md) from forensic audit of 6 owner screenshots, Player `e3af3d8`, and Water `f636f72`. Covers IMDb clipping & series rating colours, elongated `112.dp` dock pill → `44.dp` circle, Info `(i)` & Hero scrim, removing `Trailers` below `Related`, interactive `Ratings` & About deduplication, 4K/transparent logo wiring, `Raaz` top blur grey slab fix, Water reuse matrix, and phased tasks for Gemini Helium Low. Docs only; no runtime changes.
+
 2026-12-22 · Implemented Water non-glass UI skeleton P1–P6 (`ui/water/{core,surface,icons,ui,scaffold,preference}`, 14 `ic_water_*.xml` vector drawables, and `PlayerTheme` root provider wiring with `SolidSkeletonSurfaceRenderer` default). Zero Liquid Glass engine, zero Apple assets, Mango glass frozen. Host contracts: 163/166 passed (3 expected `test_nextlib_build_policy.py` submodule checks skipped in this workspace). Next: push to `main` and trigger signed ARM64 APK release via CI.
 
 2026-12-22 · Added [Water non-glass UI skeleton port plan](docs/WATER_SKELETON_PORT_PLAN.md) covering typography, tokens, icons, placement geometry, floating nav (no glass/blob), pluggable surface seam, blind spots and brick-laying agent prompt. Docs only; no runtime changes. Next: implement P1 on explicit owner GO.
