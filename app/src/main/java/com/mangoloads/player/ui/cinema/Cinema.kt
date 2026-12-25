@@ -2544,8 +2544,8 @@ private fun TitlePage(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)) {
-            com.mangoloads.player.ui.water.WaterIcon(
-                com.mangoloads.player.ui.water.WaterSymbol.ChevronLeft,
+            com.mangoloads.player.ui.water.icons.WaterIcon(
+                com.mangoloads.player.ui.water.icons.WaterSymbol.ChevronLeft,
                 "Back to library",
                 size = 20.dp,
                 tint = Color.White,
@@ -2563,8 +2563,8 @@ private fun TitlePage(
                 anchor = {
                     IconButton(onClick = { detailMenu = true }, modifier = Modifier.glassJelly().size(48.dp).cinemaGlass(backdrop, useGlass)
                         .semantics { contentDescription = "More" }) {
-                        com.mangoloads.player.ui.water.WaterIcon(
-                            com.mangoloads.player.ui.water.WaterSymbol.Ellipsis,
+                        com.mangoloads.player.ui.water.icons.WaterIcon(
+                            com.mangoloads.player.ui.water.icons.WaterSymbol.Ellipsis,
                             null,
                             size = 20.dp,
                             tint = Color.White,

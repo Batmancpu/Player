@@ -22,8 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mangoloads.player.ui.water.WaterIcon
-import com.mangoloads.player.ui.water.WaterSymbol
+import com.mangoloads.player.ui.water.icons.WaterIcon
+import com.mangoloads.player.ui.water.icons.WaterSymbol
 import java.text.NumberFormat
 import java.util.Locale
 
