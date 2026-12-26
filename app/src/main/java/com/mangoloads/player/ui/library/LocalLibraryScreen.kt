@@ -49,15 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mangoloads.player.R
 import com.mangoloads.player.data.backup.PortableBackupRuntime
-import com.mangoloads.player.ui.glass.PlayerGlassDock
-import com.mangoloads.player.ui.glass.glassControl
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
+import com.mangoloads.player.ui.cinema.CinemaDock
+import com.mangoloads.player.ui.cinema.cinemaGlass
+import com.mangoloads.player.ui.cinema.rememberCinemaDockScrollState
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.icons.PlayerGlyph
@@ -65,6 +62,9 @@ import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.formatPlaybackTime
 import com.mangoloads.player.ui.theme.PlayerPalette
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,16 +185,13 @@ internal fun LocalLibraryContent(
         }
     }
     val appBackdrop = rememberLayerBackdrop()
-    val dockScroll = rememberFloatingTabBarScrollConnection(
-        initialIsInline = false, inlineBehavior = com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarInlineBehavior.OnScrollDown,
-        observeConsumedScroll = true,
-    )
+    val dockScroll = rememberCinemaDockScrollState(initialIsInline = false)
     val reduceMotion = rememberSystemReduceMotion()
     CompositionLocalProvider(
         LocalLiquidGlassEnabled provides glassEnabled,
         LocalReduceMotion provides reduceMotion,
-        LocalAppBackdrop provides appBackdrop,
     ) {
+    GlasmioBackdropProvider(backdrop = appBackdrop) {
     Box(Modifier.fillMaxSize()) {
     val glassSource = if (glassEnabled && isGlassSupported()) Modifier.layerBackdrop(appBackdrop) else Modifier
     val headerBackdrop = rememberLayerBackdrop()
@@ -202,7 +199,7 @@ internal fun LocalLibraryContent(
         .then(if (glassEnabled && isGlassSupported()) Modifier.layerBackdrop(headerBackdrop) else Modifier)
         .background(Brush.linearGradient(listOf(Color(0xFF263349), PlayerPalette.background, PlayerPalette.surface))))
     Scaffold(
-        modifier = Modifier.nestedScroll(dockScroll).then(glassSource)
+        modifier = Modifier.then(glassSource)
             .semantics { stateDescription = if (dockScroll.isInline) "Compact navigation" else "Expanded navigation" },
         containerColor = Color.Transparent,
         contentColor = PlayerPalette.textPrimary,
@@ -211,7 +208,7 @@ internal fun LocalLibraryContent(
             androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top,
         ),
     ) { padding ->
-        CompositionLocalProvider(LocalAppBackdrop provides headerBackdrop) {
+        GlasmioBackdropProvider(backdrop = headerBackdrop) {
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -223,7 +220,7 @@ internal fun LocalLibraryContent(
                 }
                 TextButton(
                     onClick = { settings = true },
-                    modifier = Modifier.glassControl(RoundedCornerShape(18.dp), PlayerPalette.surface),
+                    modifier = Modifier.cinemaGlass(headerBackdrop, glassEnabled, RoundedCornerShape(18.dp), PlayerPalette.surface.copy(alpha = 0.6f)),
                 ) { Text(stringResource(R.string.catalogue_manage)) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +232,7 @@ internal fun LocalLibraryContent(
                 TextButton(
                     onClick = ::scanAction,
                     enabled = !loading && !library.isMutating,
-                    modifier = Modifier.glassControl(RoundedCornerShape(18.dp), PlayerPalette.surface),
+                    modifier = Modifier.cinemaGlass(headerBackdrop, glassEnabled, RoundedCornerShape(18.dp), PlayerPalette.surface.copy(alpha = 0.6f)),
                 ) {
                     Text(stringResource(if (library.isScanning) R.string.library_scan_cancel else R.string.catalogue_refresh))
                 }
@@ -245,7 +242,7 @@ internal fun LocalLibraryContent(
                 label = { Text(stringResource(R.string.catalogue_search)) },
                 leadingIcon = { PlayerGlyphIcon(PlayerGlyph.SEARCH, null) },
                 modifier = Modifier.fillMaxWidth()
-                    .glassControl(RoundedCornerShape(24.dp), PlayerPalette.surface)
+                    .cinemaGlass(headerBackdrop, glassEnabled, RoundedCornerShape(24.dp), PlayerPalette.surface.copy(alpha = 0.6f))
                     .focusRequester(searchFocusRequester),
                 shape = RoundedCornerShape(24.dp),
             )
@@ -511,10 +508,12 @@ internal fun LocalLibraryContent(
                 }
             }
         }
-    PlayerGlassDock(
+    CinemaDock(
         selected = selectedDestination,
-        scrollConnection = dockScroll,
-        onSelected = { index ->
+        collapsed = dockScroll.isInline,
+        source = appBackdrop,
+        glass = glassEnabled,
+        onSelected = { index, _ ->
             selectedDestination = index
             selectedKey = null
             if (index == 3) searchFocusRequester.requestFocus() else {
@@ -527,6 +526,7 @@ internal fun LocalLibraryContent(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 18.dp, vertical = 8.dp),
     )
+    }
     }
     }
     if (settings) {
@@ -909,7 +909,7 @@ private fun CatalogueFeatureHero(
             ),
         )
         }
-        CompositionLocalProvider(LocalAppBackdrop provides heroBackdrop) {
+        GlasmioBackdropProvider(backdrop = heroBackdrop) {
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -932,7 +932,7 @@ private fun CatalogueFeatureHero(
                 Button(onClick = onPlay, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.catalogue_feature_play))
                 }
-                TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = 48.dp).glassControl(CircleShape, PlayerPalette.surface)) {
+                TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = 48.dp).cinemaGlass(heroBackdrop, capture, CircleShape, PlayerPalette.surface.copy(alpha = 0.6f))) {
                     Text(stringResource(R.string.catalogue_details_action), color = Color.White)
                 }
             }

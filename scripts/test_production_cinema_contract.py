@@ -7,7 +7,6 @@ CINEMA = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").
 POSTER_TRANSITION = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaPosterTransition.kt").read_text(encoding="utf-8")
 MAIN_ACTIVITY = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text(encoding="utf-8")
 DOCK = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text(encoding="utf-8")
-FLOATING = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar/FloatingTabBar.kt").read_text(encoding="utf-8")
 ANDROID_TEST = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text(encoding="utf-8")
 
 
@@ -95,32 +94,20 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertNotIn('executeShellCommand("input keyevent 4")', ANDROID_TEST)
 
     def test_collapsed_dock_preserves_selected_destination_semantics(self):
-        # Cinema now delegates both modes to the same real renderer.
-        self.assertIn("selected = selected", DOCK)
-        self.assertIn("collapseProgress = readProgress", DOCK)
-        self.assertIn("compactMainIndex(selectedTabIndex, tabCount)", FLOATING)
-        self.assertIn("if (compactNavigation) Modifier.clearAndSetSemantics { hideFromAccessibility() }", FLOATING)
-        compact = FLOATING.split("if (compactNavigation && morph != null)", 1)[1].split("@Composable", 1)[0]
-        self.assertIn("listOf(compactMain, tabCount - 1)", compact)
-        self.assertIn("val isSelected = tab.key == selectedTabKey", compact)
-        self.assertIn("selected = isSelected", compact)
-        self.assertIn("onClick = tab.onClick", compact)
-        fixture = ANDROID_TEST.split("fun continuousDockRendererRetainsCommittedIdentityAndReverses()", 1)[1].split("@Test", 1)[0]
-        self.assertIn("for (selected in 0..3)", fixture)
-        self.assertIn("hasCommittedDockSelection(selected)", fixture)
-        self.assertIn("nodes.size == expected.size", fixture)
-        self.assertIn("clickDockTab(3)", fixture)
+        self.assertIn("selectedKey = selected", DOCK)
+        self.assertIn("compactProgress = compactProgress", DOCK)
+        self.assertIn("GlasmioNavigationBarWithTrailingItem(", DOCK)
+        self.assertIn("GlasmioNavigationBarStyle.Horizontal", DOCK)
+        self.assertIn("detachTrailingItem = true", DOCK)
+        self.assertIn("onSelected = {", DOCK)
+        self.assertIn("onReselect = {", DOCK)
+        self.assertIn("onExpand = {", DOCK)
 
     def test_dock_controls_expose_actual_selection_and_stable_ids(self):
-        expanded = FLOATING.split("if (compactNavigation) Modifier.clearAndSetSemantics", 1)[1].split("if (compactNavigation && morph != null)", 1)[0]
-        compact = FLOATING.split("if (compactNavigation && morph != null)", 1)[1].split("@Composable", 1)[0]
-        self.assertIn(".selectable(", expanded)
-        self.assertIn(".clickable(", compact)
-        for source in (expanded, compact):
-            self.assertIn("selected = isSelected", source)
-            self.assertIn('testTag = "player-dock-tab-${tab.key}"', source)
-            self.assertIn("testTagsAsResourceId = true", source)
-            self.assertIn("stateDescription = selectionState", source)
+        self.assertIn("GlasmioTabItem(0, homeLabel", DOCK)
+        self.assertIn("GlasmioTabItem(1, moviesLabel", DOCK)
+        self.assertIn("GlasmioTabItem(2, showsLabel", DOCK)
+        self.assertIn("GlasmioTabItem(3, searchLabel", DOCK)
         self.assertIn("selectedTabs.size == 1", ANDROID_TEST)
         self.assertIn("viewIdResourceName == dockTabId(index)", ANDROID_TEST)
         self.assertIn("AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS", ANDROID_TEST)
@@ -186,12 +173,6 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn('heroBounds.width() > sourceBounds.width() && heroBounds.height() > sourceBounds.height()', ANDROID_TEST)
         self.assertIn('revealByScrolling("Episode 2 · Play")', ANDROID_TEST)
         self.assertIn('revealByScrolling("Season 1 ▾", forward = false)', ANDROID_TEST)
-
-    def test_g08_synchronizes_to_rendered_glass_instead_of_fixed_sleeps(self):
-        gesture = ANDROID_TEST.split("fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination()", 1)[1]
-        gesture = gesture.split("@Test", 1)[0]
-        self.assertIn("awaitStableScreenshot(listOf(bounds))", gesture)
-        self.assertNotIn("SystemClock.sleep", gesture)
 
 
 if __name__ == "__main__":

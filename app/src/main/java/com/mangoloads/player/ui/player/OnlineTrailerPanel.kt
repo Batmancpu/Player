@@ -49,11 +49,10 @@ import com.mangoloads.player.ui.privacy.PreviewPhase
 import com.mangoloads.player.ui.privacy.PreviewIncident
 import com.mangoloads.player.R
 import com.mangoloads.player.ui.cinema.cinemaGlass
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
-import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import com.mangoloads.player.ui.library.KinoCheckTrailer
 import com.mangoloads.player.ui.library.KinoCheckTrailerCatalogue
 import com.mangoloads.player.ui.library.OnlineTrailerTitle
@@ -86,13 +85,13 @@ internal fun rememberOnlineTrailer(imdbId: String?, series: Boolean, eligible: B
 
 @Composable
 internal fun TrailerSoundControl(muted: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, sampleBackdrop: Boolean = true) {
-    val backdrop = LocalAppBackdrop.current
+    val backdrop = LocalGlassBackdrop.current
     val label = stringResource(if (muted) R.string.player_trailer_unmute else R.string.player_trailer_mute)
     // A local hero can be inside the catalogue backdrop recording. Never sample
     // that recording from a child of itself; use a bounded contrasting circle.
     val material = if (sampleBackdrop) Modifier.cinemaGlass(backdrop, LocalLiquidGlassEnabled.current, CircleShape)
         else Modifier.background(Color.Black.copy(alpha = .36f), CircleShape)
-    IconButton(onClick, modifier.size(48.dp).glassJelly().then(material)) {
+    IconButton(onClick, modifier.size(48.dp).then(material)) {
         PlayerGlyphIcon(if (muted) PlayerGlyph.TRAILER_MUTED else PlayerGlyph.TRAILER_SOUND,
             label, tint = Color.White, size = 21.dp)
     }

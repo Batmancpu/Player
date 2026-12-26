@@ -4,16 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlassMaterialsTest {
-    @Test fun clearDockDoesNotRemoveMenuContrast() {
+    @Test fun glasmioAppearanceMapsClarityAndGlassPreference() {
         val appearance = PlayerAppearance()
-        assertEquals(3f, appearance.material(GlassRole.DOCK).blurDp, .001f)
-        assertTrue(appearance.material(GlassRole.MENU).veil >= .5f)
-        assertEquals(17f, appearance.material(GlassRole.MENU).blurDp, .001f)
+        val mapped = appearance.toGlasmioAppearance(glassEnabled = true)
+        assertFalse(mapped.reduceTransparency)
+        assertEquals(0.5f, mapped.glassDiffusion, 0.001f)
+        assertEquals(GlassFinish.CLEAR, appearance.dockFinish)
+        assertEquals(GlassFinish.REGULAR, appearance.panelFinish)
     }
 
     @Test fun accessibilityDoesNotRewritePreferences() {
         val appearance = PlayerAppearance(dockFinish = GlassFinish.TINTED, reduceBlur = true)
-        assertEquals(0f, appearance.material(GlassRole.DOCK).blurDp, 0f)
+        val mapped = appearance.toGlasmioAppearance(glassEnabled = true)
+        assertTrue(mapped.reduceTransparency)
         assertEquals(GlassFinish.TINTED, appearance.dockFinish)
+        assertTrue(appearance.toGlasmioAppearance(glassEnabled = false).reduceTransparency)
     }
 }

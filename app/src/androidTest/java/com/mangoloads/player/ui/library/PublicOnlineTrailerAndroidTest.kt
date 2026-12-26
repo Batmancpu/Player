@@ -17,9 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import com.mangoloads.player.ui.player.OnlineTrailerPanel
 import com.mangoloads.player.ui.theme.PlayerTheme
 import kotlinx.coroutines.runBlocking
@@ -108,7 +108,7 @@ class PublicOnlineTrailerAndroidTest {
                         val backdrop = rememberLayerBackdrop()
                         Box(Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
-                            CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
+                            GlasmioBackdropProvider(backdrop) {
                                 if (show.value) OnlineTrailerPanel(checkNotNull(trailer),
                                     Modifier.fillMaxWidth().padding(12.dp))
                             }

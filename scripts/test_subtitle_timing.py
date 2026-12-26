@@ -29,7 +29,7 @@ class LocalSubtitleTimingContractTest(unittest.TestCase):
         self.assertIn("fun setCaptionDelayMs(delayMs: Int)", settings)
         self.assertIn("createLocalPlaybackEngine(context, uiSettings.captionDelayMs(), localSidecars = target.sidecarSubtitles)", player)
         self.assertNotIn("player.setMediaItem(createLocalMediaItem(target), resumePositionMs)", player)
-        self.assertIn("steps = SubtitleDelayPolicy.SLIDER_STEPS", (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text())
+        self.assertIn("SubtitleDelayPolicy.SLIDER_STEPS", (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text())
         self.assertIn("NumberFormat.getNumberInstance", (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text())
 
     def test_caption_controls_keep_delay_independent_accessible_and_resettable(self):

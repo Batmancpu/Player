@@ -50,7 +50,7 @@ class AdditionalAHeroContract(unittest.TestCase):
         self.assertIn("RenderEffect.createBlurEffect", edge)
         self.assertIn("Shader.TileMode.CLAMP", edge)
         self.assertIn("source.record", edge)
-        self.assertIn("t to Color.Black.copy(alpha = 1f - EaseInOut.transform(t))", edge)
+        self.assertIn("progressiveBlurBackdrop(", edge)
         self.assertNotIn("(.6f + .4f * t)", edge)
 
     def test_platform_blur_has_two_feathered_levels(self):

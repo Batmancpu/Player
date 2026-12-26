@@ -24,10 +24,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.mangoloads.player.ui.glass.ConsumerAnchoredMenu
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.library.EpisodeListing
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 
 /** All siblings reserve the same scaled typography slots, including absent facts. */
 @Composable
@@ -43,6 +46,7 @@ internal fun EpisodeCard(
     val runtimeHeight = with(density) { 18.sp.toDp() }
     val imageHeight = width * (9f / 16f)
     var menu by remember { mutableStateOf(false) }
+    val menuAnchor = rememberGlasmioMenuAnchorState()
     Column(Modifier.width(width).clip(RoundedCornerShape(14.dp)).background(Panel)
         .semantics { testTag = "cinema-episode-card"; testTagsAsResourceId = true }
         .then(if (onPlay != null) Modifier.clickable(role = Role.Button, onClick = onPlay) else Modifier)) {
@@ -64,11 +68,24 @@ internal fun EpisodeCard(
                     Text("Episode $number", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 Box {
-                    ConsumerAnchoredMenu(expanded = menu, onDismissRequest = { menu = false },
-                        anchor = { IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                            PlayerGlyphIcon(PlayerGlyph.MORE, "Episode actions")
-                        } }) {
-                        DropdownMenuItem(text = { Text("Show all episode files") }, onClick = { menu = false; onFiles() })
+                    GlasmioMenu(
+                        expanded = menu,
+                        onExpandedChange = { menu = it },
+                        itemCount = 1,
+                        menuAnchorState = menuAnchor,
+                        anchor = { onClick ->
+                            IconButton(
+                                onClick = onClick,
+                                modifier = Modifier.size(48.dp).glasmioMenuAnchor(menuAnchor, onClick),
+                            ) {
+                                PlayerGlyphIcon(PlayerGlyph.MORE, "Episode actions")
+                            }
+                        },
+                    ) { _, close ->
+                        GlasmioMenuItem(
+                            title = "Show all episode files",
+                            onClick = { close(); onFiles() },
+                        )
                     }
                 }
             }

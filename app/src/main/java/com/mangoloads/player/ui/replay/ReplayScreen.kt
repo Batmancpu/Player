@@ -51,16 +51,20 @@ import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.mangoloads.player.ui.cinema.cinemaGlass
 import com.mangoloads.player.ui.glass.forSystemPowerSaver
 import com.mangoloads.player.ui.glass.forSystemThermalBudget
 import com.mangoloads.player.ui.glass.isGlassSupported
-import com.mangoloads.player.ui.glass.liquidGlass
 import com.mangoloads.player.ui.glass.rememberSystemPowerSaver
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
 import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -392,22 +396,46 @@ private fun ReplayEmpty(
 @Composable
 private fun ReplayPeriodControl(period: ReplayPeriod, optical: Boolean, backdrop: Backdrop, onPick: (ReplayPeriod) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val menuAnchor = rememberGlasmioMenuAnchorState()
     Box {
-        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(expanded = expanded,
-            onDismissRequest = { expanded = false }, source = backdrop,
-            anchor = { ReplayChromeButton(period.label(), optical, backdrop) { expanded = true } },
-        ) {
-            for (candidate in ReplayPeriod.entries) DropdownMenuItem(text = { Text(candidate.label()) },
-                onClick = { expanded = false; onPick(candidate) })
+        GlasmioMenu(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            itemCount = ReplayPeriod.entries.size,
+            backdrop = backdrop,
+            menuAnchorState = menuAnchor,
+            anchor = { onClick ->
+                ReplayChromeButton(
+                    label = period.label(),
+                    optical = optical,
+                    backdrop = backdrop,
+                    modifier = Modifier.glasmioMenuAnchor(menuAnchor, onClick),
+                    onClick = onClick,
+                )
+            },
+        ) { _, close ->
+            for (candidate in ReplayPeriod.entries) {
+                GlasmioMenuItem(
+                    title = candidate.label(),
+                    checked = candidate == period,
+                    onClick = { close(); onPick(candidate) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ReplayChromeButton(label: String, optical: Boolean, backdrop: Backdrop?, onClick: () -> Unit) {
-    val fill = if (optical && backdrop != null) Modifier.liquidGlass(Pill, ReplayPanel.copy(alpha = .68f), source = backdrop)
+private fun ReplayChromeButton(
+    label: String,
+    optical: Boolean,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val fill = if (optical && backdrop != null) Modifier.cinemaGlass(backdrop, true, Pill, ReplayPanel.copy(alpha = .68f))
         else Modifier.background(ReplayPanel, Pill)
-    Text(label, Modifier.clip(Pill).then(fill).border(1.dp, Color.White.copy(alpha = .12f), Pill)
+    Text(label, modifier.clip(Pill).then(fill).border(1.dp, Color.White.copy(alpha = .12f), Pill)
         .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight()
         .padding(horizontal = 17.dp, vertical = 8.dp), color = ReplayCream,
         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)

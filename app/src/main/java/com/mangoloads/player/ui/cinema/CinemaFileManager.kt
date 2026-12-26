@@ -11,8 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.mangoloads.player.ui.glass.AnchoredLiquidMenu
-import com.mangoloads.player.ui.glass.glassJelly
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import com.mangoloads.player.ui.library.DiscoveredLocalMedia
 import com.mangoloads.player.ui.library.LocalArtworkResolver
 import com.mangoloads.player.ui.library.LocalTitle
@@ -156,31 +158,49 @@ internal fun CinemaFileManager(
                             Text(title.title + title.year?.let { " ($it)" }.orEmpty())
                         }
                         Box {
-                            AnchoredLiquidMenu(expanded = menu, onDismissRequest = { menu = false },
-                                anchor = { TextButton(onClick = { menu = true }, modifier = Modifier.glassJelly()) { Text("Actions") } },
-                            ) {
-                                DropdownMenuItem({ Text("Open title details") }, { menu = false; onTitle(title) })
-                                DropdownMenuItem({ Text(if (title.key in watchlist) "Remove from watchlist" else "Add to watchlist") }, {
-                                    watchlist = if (title.key in watchlist) watchlist - title.key else watchlist + title.key
-                                    marks.save("watchlist", watchlist)
-                                    menu = false
-                                })
-                                val progress = watchProgress[title.key]
+                            val rowMenuAnchor = rememberGlasmioMenuAnchorState()
+                            val progress = watchProgress[title.key]
+                            val showMark = (onMarkTitleWatched != null && progress != null && progress.canMarkWholeTitle) || onMarkTitleWatched == null
+                            GlasmioMenu(
+                                expanded = menu,
+                                onExpandedChange = { menu = it },
+                                itemCount = if (showMark) 4 else 3,
+                                menuAnchorState = rowMenuAnchor,
+                                anchor = { onClick ->
+                                    TextButton(
+                                        onClick = onClick,
+                                        modifier = Modifier.glasmioMenuAnchor(rowMenuAnchor, onClick),
+                                    ) { Text("Actions") }
+                                },
+                            ) { _, close ->
+                                GlasmioMenuItem("Open title details", { close(); onTitle(title) })
+                                GlasmioMenuItem(
+                                    if (title.key in watchlist) "Remove from watchlist" else "Add to watchlist",
+                                    {
+                                        watchlist = if (title.key in watchlist) watchlist - title.key else watchlist + title.key
+                                        marks.save("watchlist", watchlist)
+                                        close()
+                                    },
+                                )
                                 if (onMarkTitleWatched != null && progress != null && progress.canMarkWholeTitle) {
-                                    DropdownMenuItem({
-                                        Text(stringResource(if (progress.allWatched) R.string.player_mark_unwatched else R.string.player_mark_watched))
-                                    }, {
-                                        onMarkTitleWatched(title, !progress.allWatched)
-                                        menu = false
-                                    })
+                                    GlasmioMenuItem(
+                                        stringResource(if (progress.allWatched) R.string.player_mark_unwatched else R.string.player_mark_watched),
+                                        {
+                                            onMarkTitleWatched(title, !progress.allWatched)
+                                            close()
+                                        },
+                                    )
                                 } else if (onMarkTitleWatched == null) {
-                                    DropdownMenuItem({ Text(if (title.key in watched) "Mark unwatched" else "Mark watched") }, {
-                                        watched = if (title.key in watched) watched - title.key else watched + title.key
-                                        marks.save("watched", watched)
-                                        menu = false
-                                    })
+                                    GlasmioMenuItem(
+                                        if (title.key in watched) "Mark unwatched" else "Mark watched",
+                                        {
+                                            watched = if (title.key in watched) watched - title.key else watched + title.key
+                                            marks.save("watched", watched)
+                                            close()
+                                        },
+                                    )
                                 }
-                                DropdownMenuItem({ Text("Hide from library") }, { menu = false; pendingHide = title })
+                                GlasmioMenuItem("Hide from library", { close(); pendingHide = title }, destructive = true)
                             }
                         }
                     }

@@ -49,16 +49,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.mangoloads.player.ui.glass.lightweightLiquidGlass
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.library.displayAudienceScore
 import com.mangoloads.player.ui.library.HeroBranding
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
-import com.mangoloads.player.ui.glass.glassJelly
 import com.mangoloads.player.ui.library.*
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -171,49 +174,21 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
     val controller = LocalProfileMenu.current
     if (controller == null) {
         var expanded by remember { mutableStateOf(false) }
-        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(
-            expanded = expanded, onDismissRequest = { expanded = false },
-            anchor = {
-                Box(Modifier.glassJelly().size(52.dp).clickable(enabled = enabled) { expanded = true }
-                    .semantics { contentDescription = "Open profile" }, contentAlignment = Alignment.Center) {
+        GlasmioMenu(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            itemCount = 1,
+            anchor = { onClick ->
+                Box(
+                    Modifier.size(52.dp).clickable(enabled = enabled, onClick = onClick)
+                        .semantics { contentDescription = "Open profile" },
+                    contentAlignment = Alignment.Center,
+                ) {
                     ProfileAvatar(profile, Modifier.size(41.dp))
                 }
             },
-        ) {
-            DropdownMenuItem(text = { Text("Account Settings") }, onClick = { expanded = false; onOpen() })
-        }
-        return
-    }
-    val scene = com.mangoloads.player.ui.glass.LocalConsumerGlass.current
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (scene != null && scene.view.rootView === view.rootView) {
-        val token=remember { Any() }
-        val currentProfile by rememberUpdatedState(profile)
-        val click by rememberUpdatedState {
-            val b=scene.button?.takeIf { it.token == token }?.bounds
-            if (b != null) {
-                val ratio=41f/52f
-                val dx=b.width*(1f-ratio)/2; val dy=b.height*(1f-ratio)/2
-                val avatar=androidx.compose.ui.geometry.Rect(b.left+dx,b.top+dy,b.right-dx,b.bottom-dy)
-                controller.open(ProfileMenuRequest(token,avatar,profile,onOpen,copyDiagnostics.takeIf { protection.suspended }))
-            }
-        }
-        DisposableEffect(scene,token) {
-            onDispose { if (scene.button?.token == token) scene.button=null }
-        }
-        Box(Modifier.size(52.dp).onGloballyPositioned {
-            if (it.isAttached) {
-                val b=it.boundsInWindow()
-                if (b.width > 0 && b.height > 0 && (scene.button?.token != token || scene.button?.bounds != b)) {
-                    scene.button=com.mangoloads.player.ui.glass.ConsumerButtonRequest(token,b,enabled,"Open profile",
-                        { click() }) { ProfileAvatar(currentProfile,Modifier.size(41.dp)) }
-                }
-            }
-        }.clearAndSetSemantics {})
-        // Refresh host callbacks and enabled state without changing the measured anchor.
-        SideEffect {
-            val current=scene.button
-            if (current?.token == token && current.enabled != enabled) scene.button=current.copy(enabled=enabled)
+        ) { _, close ->
+            GlasmioMenuItem(title = "Account Settings", onClick = { close(); onOpen() })
         }
         return
     }
@@ -222,19 +197,30 @@ internal fun ProfileButton(profile: CinemaProfile, enabled: Boolean = true, onOp
     val ownsPresentation = controller.activeToken == token
     Box(
         Modifier.size(52.dp).graphicsLayer { alpha = if (ownsPresentation) 0f else 1f }
-            .then(if (ownsPresentation) Modifier else Modifier.glassJelly()).clickable(enabled = enabled && !ownsPresentation,
-            onClickLabel = "Open profile", onClick = {
-                if (anchor.width > 0 && anchor.height > 0) {
-                    val request = ProfileMenuRequest(token, anchor, profile, onOpen,
-                        copyDiagnostics.takeIf { protection.suspended })
-                    controller.open(request)
-                }
-            }).semantics { contentDescription = "Open profile" },
+            .clickable(
+                enabled = enabled && !ownsPresentation,
+                onClickLabel = "Open profile",
+                onClick = {
+                    if (anchor.width > 0 && anchor.height > 0) {
+                        val request = ProfileMenuRequest(
+                            token,
+                            anchor,
+                            profile,
+                            onOpen,
+                            copyDiagnostics.takeIf { protection.suspended },
+                        )
+                        controller.open(request)
+                    }
+                },
+            ).semantics { contentDescription = "Open profile" },
         contentAlignment = Alignment.Center,
     ) {
-        ProfileAvatar(profile, Modifier.size(41.dp)
-            .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInWindow() }
-            .graphicsLayer { alpha = if (ownsPresentation) 0f else 1f })
+        ProfileAvatar(
+            profile,
+            Modifier.size(41.dp)
+                .onGloballyPositioned { if (it.isAttached) anchor = it.boundsInWindow() }
+                .graphicsLayer { alpha = if (ownsPresentation) 0f else 1f },
+        )
     }
 }
 
@@ -427,8 +413,7 @@ internal fun FeaturedPager(
                             opening = true
                             onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin())
                         } },
-                        modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it }
-                            .glassJelly(),
+                        modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF1D1D1F)),
                     ) {
                         PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
@@ -436,11 +421,11 @@ internal fun FeaturedPager(
                         Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
                     }
 
-                        IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp).glassJelly()
+                        IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp)
                             .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {
-                            com.mangoloads.player.ui.water.icons.WaterIcon(
-                                com.mangoloads.player.ui.water.icons.WaterSymbol.InfoCircle,
-                                "Title information",
+                            SfIcon(
+                                SfSymbol.InfoCircle,
+                                contentDescription = "Title information",
                                 size = 22.dp,
                                 tint = Color.White,
                             )

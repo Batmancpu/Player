@@ -47,7 +47,6 @@ class CinemaMetadataAndroidTest {
         assertEquals(.1f, initial.blurScale, .001f)
         assertEquals(.7986395f, initial[GlassAdjustment.WIDTH], .0000001f)
         assertFalse(initial.depth)
-        assertFalse(initial.indicator.restLens)
         assertTrue("The content-reactive top edge is enabled by default", initial.progressiveBlur)
         assertEquals(AppearanceAccent.BLUE, initial.accent)
         val document = JSONObject(initial.with(GlassAdjustment.CLARITY, 1f).encode())

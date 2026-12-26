@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -26,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,12 +41,16 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.glass.liquidGlassOrFallback
 import com.mangoloads.player.ui.theme.PlayerPalette
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import java.util.Locale
 
 /** Compact, accessible in-app picker for the decoder-supported audio or subtitle tracks. */
-@OptIn(ExperimentalMaterial3Api::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun PlayerTrackSelectionSheet(
@@ -94,21 +95,17 @@ internal fun PlayerTrackSelectionSheet(
     } }
     val automaticSelected = !isTrackTypeDisabled && !hasOverride
     val offSelected = isSubtitle && isTrackTypeDisabled
-    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val scroll = rememberScrollState()
+    val blurRangePx = with(LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
+    val blurProgress = (scroll.value / blurRangePx).coerceIn(0f, 1f)
 
     val content: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth()
-                .then(if (inline) Modifier else Modifier.liquidGlassOrFallback(
-                    sheetShape,
-                    surfaceTint = Color.Black.copy(alpha = .28f),
-                    fallbackColor = Color.Black.copy(alpha = .78f),
-                ))
-                .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                .then(if (inline) Modifier else Modifier.verticalScroll(scroll))
                 .selectableGroup().padding(horizontal = if (inline) 8.dp else 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!inline) Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             TrackOptionRow(
                 label = stringResource(R.string.player_tracks_automatic),
                 selected = automaticSelected,
@@ -157,13 +154,24 @@ internal fun PlayerTrackSelectionSheet(
         }
     }
     if (inline) CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) { content() }
-    else ModalBottomSheet(
+    else GlasmioBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        shape = sheetShape,
-        contentColor = PlayerPalette.textPrimary,
-    ) { content() }
+        sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
+        skipPartiallyExpanded = true,
+        fitContent = true,
+        title = title,
+        topBarBlurProgress = blurProgress,
+        topBar = {
+            GlasmioSheetTopToolbar(
+                title = title,
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon(SfSymbol.Close, contentDescription = "Close", size = 18.dp, tint = PlayerPalette.textPrimary)
+                    }
+                },
+            )
+        },
+    ) { CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) { content() } }
 }
 
 @Composable

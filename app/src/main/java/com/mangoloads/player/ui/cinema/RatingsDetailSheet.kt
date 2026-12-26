@@ -6,70 +6,65 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mangoloads.player.ui.water.icons.WaterIcon
-import com.mangoloads.player.ui.water.icons.WaterSymbol
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import java.text.NumberFormat
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RatingsDetailSheet(
     ratings: List<RatingCardItem>,
     awardsText: String?,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    val scroll = rememberScrollState()
+    val blurRangePx = with(LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
+    val blurProgress = (scroll.value / blurRangePx).coerceIn(0f, 1f)
+    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
-        containerColor = Color(0xFF14161B),
-        contentColor = Color.White,
-        dragHandle = null,
+        skipPartiallyExpanded = true,
+        fitContent = true,
+        title = "Ratings",
+        topBarBlurProgress = blurProgress,
+        topBar = {
+            GlasmioSheetTopToolbar(
+                title = "Ratings",
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon(
+                            symbol = SfSymbol.Close,
+                            contentDescription = "Close ratings",
+                            size = 18.dp,
+                            tint = Color.White,
+                        )
+                    }
+                },
+            )
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Ratings",
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                    WaterIcon(
-                        symbol = WaterSymbol.Close,
-                        contentDescription = "Close ratings",
-                        size = 20.dp,
-                        tint = Color.White,
-                    )
-                }
-            }
-
             ratings.forEach { item ->
                 Column(
                     modifier = Modifier

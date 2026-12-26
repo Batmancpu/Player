@@ -48,10 +48,20 @@ The live optical renderer is Kyant AndroidLiquidGlass 2.0.2 (`io.github.kyant0:b
 
 - AndroidX Media3 Inspector and Inspector Frame 1.11.1 ([Apache-2.0](https://github.com/androidx/media/blob/1.11.1/LICENSE)): local-only resume-frame extraction through an explicit content data source.
 
-### Round 4 dock
+### Round 4 dock (historical; superseded by Water/Glasmio integration below)
 
-The dock motion and optical capture implementation is adapted from
+The earlier dock motion and optical capture implementation was adapted from
 [Batmancpu/brrMusic](https://github.com/Batmancpu/brrMusic/tree/869add8bb411b605ddbe9c0a41460cae0b4b5689/app/src/main/java/com/music/zenith/ui/components)
-under GPL-3.0. The selection motion also retains the liquid_glass_easy MIT
-attribution and the vendored Backdrop Apache-2.0 notices. Player adapts page
-capture, settings, navigation and collapse geometry.
+under GPL-3.0. `vendor/mango-glass`, the standalone `io.github.kyant0:backdrop-android:2.0.2`
+app dependency, and the copied `ui/glass/backdrop/`, `ui/glass/donor/`, `ui/glass/floatingtabbar/`,
+and `ui/water/` layers have been removed from `main`.
+
+## Batmancpu/Water (Glasmio) UI and glass modules
+
+- Source repository: https://github.com/Batmancpu/Water
+- Pinned submodule commit (`vendor/water`): `ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78` (release `v0.2.140`).
+- Consumed modules via Gradle composite build: `:glasmio-core`, `:glasmio-icons`, `:glasmio-glass`, `:glasmio-ui`, `:glasmio-preference`, `:glasmio-scaffold`.
+- License: Apache-2.0 (`app/src/main/assets/licenses/APACHE_2_0.txt`). Transitive dependencies inside Water include `io.github.kyant0:capsule:2.1.3` and `io.github.kyant0:shapes:1.2.1` (Apache-2.0), plus adapted refraction math/utilities noted in `vendor/water/THIRD_PARTY_NOTICES.md`.
+- Note on `glasmio-icons` and `glasmio-ui` bundled assets: static SFCompose symbol geometry/metadata packaged by `:glasmio-icons` originate from Apple CoreGlyphs (subsetted via `glasmio.sfcompose.keep`), and Water's `glasmio-icons` / `glasmio-ui` modules include resource assets documented in `vendor/water/THIRD_PARTY_NOTICES.md` that remain subject to their original terms (not covered by Apache-2.0). No Apple SF Pro font files are bundled in Player.
+- Native library built by `:glasmio-glass`: `libglasmio_liquid_menu_sdf.so` (16 KiB page aligned via `-Wl,-z,max-page-size=16384`).
+

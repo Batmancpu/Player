@@ -415,10 +415,11 @@ internal fun PlaybackVolumeControl(
     }
     val current = level ?: return
     val range = current.max - current.min
-    Row(Modifier.width(160.dp).height(48.dp)
-        .videoControlGlass(patches, androidx.compose.foundation.shape.RoundedCornerShape(50)),
+    Row(Modifier.width(180.dp).height(48.dp)
+        .videoControlGlass(patches, androidx.compose.foundation.shape.RoundedCornerShape(50))
+        .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Slider(
+        io.github.neoruaa.glasmio.ui.GlasmioVolumeSlider(
             value = if (range > 0) (current.index - current.min).toFloat() / range else 0f,
             onValueChange = {
                 if (range > 0) {
@@ -428,7 +429,6 @@ internal fun PlaybackVolumeControl(
             },
             enabled = !current.fixed && range > 0,
             modifier = Modifier.weight(1f).semantics { contentDescription = "Media volume" },
-            colors = com.mangoloads.player.ui.glass.playerSliderColors(),
         )
         androidx.compose.material3.IconButton(onClick = {
             val target = if (current.index > current.min) current.min

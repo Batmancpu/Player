@@ -17,8 +17,14 @@ import com.mangoloads.player.ui.glass.latestGlassDeadlineAdjustment
 import com.mangoloads.player.ui.glass.rememberSustainedGlassBudget
 import com.mangoloads.player.ui.glass.windowForGlassBudget
 import com.mangoloads.player.ui.glass.withSustainedGlassBudget
-import com.mangoloads.player.ui.glass.glassJelly
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.BackHandler
@@ -75,6 +81,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.zIndex
@@ -88,6 +97,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
@@ -102,17 +113,13 @@ import com.mangoloads.player.R
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceDynamicBlur
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.glass.isGlassSupported
 import com.mangoloads.player.ui.cinema.cinemaGlass
-import com.mangoloads.player.ui.glass.liquidGlassOrFallback
-import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.glass.rememberSystemReduceMotion
-import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
 import com.mangoloads.player.ui.glass.GlassAdjustment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -173,7 +180,6 @@ internal fun LocalPlayerScreen(
     val initialGlass = remember(uiSettings) { uiSettings.glassEnabled() }
     val confirmedGlass by PortableBackupRuntime.confirmedGlass.collectAsState()
     val glassEnabled = confirmedGlass ?: initialGlass
-    val playerBackdrop = remember { emptyBackdrop() }
     val savedAppearance = remember(context) { uiSettings.appearance() }
     var seekSteps by remember(uiSettings) { mutableStateOf(uiSettings.doubleTapSeekSteps()) }
     val currentSeekSteps by rememberUpdatedState(seekSteps)
@@ -1293,7 +1299,6 @@ internal fun LocalPlayerScreen(
     CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides Color.White,
         LocalLiquidGlassEnabled provides glassEnabled,
-        LocalAppBackdrop provides playerBackdrop,
         LocalReduceMotion provides reduceMotion,
         LocalReduceDynamicBlur provides appearance.reduceBlur,
         LocalPlayerAppearance provides appearance,
@@ -1755,7 +1760,7 @@ internal fun LocalPlayerScreen(
                                 .filter { it.isFinite() && it > 0f }.distinct().sortedDescending()
                                 .indexOf(transportState.speed).takeIf { it >= 0 }
                         } else null
-                        PlayerMenuMorphSurface(menuAnchor, menuMotion.value, controlPatches, page,
+                        PlayerMenuPanel(menuAnchor, menuMotion.value, controlPatches, page,
                             menuBottomClearance, speedIndex) {
                             if (page != PlayerMenuPage.SPEED) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (page != PlayerMenuPage.MORE) {
@@ -2696,7 +2701,7 @@ private fun PlayerTransportControls(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        Slider(
+        GlasmioSlider(
             value = displayedPositionMs.toFloat(),
             onValueChange = {
                 if (!isScrubbing) onScrubbingChanged(true)
@@ -2713,15 +2718,6 @@ private fun PlayerTransportControls(
             },
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
             enabled = seekEnabled,
-            colors = playerSliderColors(),
-            interactionSource = seekInteractionSource,
-            track = { sliderState ->
-                PlaybackTimelineTrack(
-                    fraction = sliderState.value / duration.coerceAtLeast(1L).toFloat(),
-                    enabled = seekEnabled,
-                )
-            },
-            thumb = { PlaybackTimelineThumb(seekInteractionSource, seekEnabled, patches) },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                 contentDescription = positionLabel
                 stateDescription = positionValue
@@ -2821,7 +2817,7 @@ private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
     val label = stringResource(R.string.player_back)
     IconButton(
         onClick = onClick,
-        modifier = Modifier.glassJelly().size(48.dp).videoControlGlass(patches).semantics { contentDescription = label },
+        modifier = Modifier.size(48.dp).videoControlGlass(patches).semantics { contentDescription = label },
     ) {
         PlayerGlyphIcon(PlayerGlyph.CLOSE, null, tint = Color.White)
     }
@@ -2943,32 +2939,34 @@ internal fun PlayerSpeedButton(
 ) {
     val currentSpeed = formatPlayerSpeed(speed)
     val description = stringResource(R.string.player_speed_accessibility, currentSpeed)
+    val menuAnchor = rememberGlasmioMenuAnchorState()
     Box {
-        com.mangoloads.player.ui.glass.AnchoredLiquidMenu(
+        GlasmioMenu(
             expanded = expanded,
+            onExpandedChange = onMenuExpandedChange,
+            itemCount = PLAYBACK_SPEED_OPTIONS.size,
             menuWidth = 184.dp,
-            anchor = {
-                TextButton(onClick = { onMenuExpandedChange(true) }, modifier = Modifier.semantics { contentDescription = description }) {
+            backdrop = emptyBackdrop(),
+            menuAnchorState = menuAnchor,
+            anchor = { onClick ->
+                TextButton(
+                    onClick = onClick,
+                    modifier = Modifier.glasmioMenuAnchor(menuAnchor, onClick).semantics { contentDescription = description },
+                ) {
                     Text(currentSpeed, color = Color.White)
                 }
             },
-            onDismissRequest = { onMenuExpandedChange(false) },
-            panelModifier = { Modifier.background(Color(0xF21A1B20), RoundedCornerShape(24.dp)) },
-        ) {
+        ) { _, close ->
             PLAYBACK_SPEED_OPTIONS.forEach { option ->
                 val optionLabel = formatPlayerSpeed(option)
                 val isSelected = option == speed
                 val selectedState = stringResource(R.string.nav_item_selected)
                 val unselectedState = stringResource(R.string.nav_item_not_selected)
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            optionLabel,
-                            color = if (isSelected) Color.White else Color.White.copy(alpha = .82f),
-                        )
-                    },
+                GlasmioMenuItem(
+                    title = optionLabel,
+                    checked = isSelected,
                     onClick = {
-                        onMenuExpandedChange(false)
+                        close()
                         onSpeedSelected(option)
                     },
                     modifier = Modifier.semantics {
@@ -3009,3 +3007,75 @@ internal fun Modifier.videoControlGlass(
     return videoGlassPatch(patches, shape, prominent, frosted).background(fill, shape)
         .border(.65.dp, Color.White.copy(alpha = (.19f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .4f)), shape)
 }
+
+/** Window coordinates keep the source aligned when the player has nonzero safe insets. */
+internal class PlayerMenuAnchor {
+    var bounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var captionExclusion by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+}
+
+@Composable
+internal fun Modifier.capturePlayerMenuAnchor(anchor: PlayerMenuAnchor): Modifier =
+    onGloballyPositioned { if (it.isAttached) anchor.bounds = it.boundsInWindow() }
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun PlayerMenuPanel(
+    anchor: PlayerMenuAnchor,
+    progress: Float,
+    patches: VideoGlassPatches?,
+    pageKey: Any,
+    bottomClearancePx: Int,
+    selectedIndex: Int?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val scroll = remember(pageKey) { androidx.compose.foundation.ScrollState(0) }
+    val p = progress.coerceIn(0f, 1f)
+    if (p <= 0.01f) return
+    val marginDp = 12.dp
+    val maxWidthDp = 264.dp
+    val maxHeightDp = (configuration.screenHeightDp.dp - with(density) { bottomClearancePx.toDp() } - 96.dp)
+        .coerceAtLeast(160.dp)
+    val anchorBounds = anchor.bounds
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val boxWidthPx = constraints.maxWidth
+        val boxHeightPx = constraints.maxHeight
+        var panelSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val marginPx = with(density) { marginDp.roundToPx() }
+        val bottomPadPx = bottomClearancePx + with(density) { 12.dp.roundToPx() }
+        val x = if (anchorBounds != null && panelSize.width > 0) {
+            (anchorBounds.right - panelSize.width).roundToInt()
+                .coerceIn(marginPx, (boxWidthPx - panelSize.width - marginPx).coerceAtLeast(marginPx))
+        } else (boxWidthPx - panelSize.width - marginPx).coerceAtLeast(marginPx)
+        val y = if (anchorBounds != null && panelSize.height > 0) {
+            (anchorBounds.top - panelSize.height - marginPx).roundToInt()
+                .coerceIn(marginPx, (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx))
+        } else (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx)
+        val shape = RoundedCornerShape(26.dp)
+        Column(
+            modifier = Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(x, y) }
+                .widthIn(min = 216.dp, max = maxWidthDp)
+                .heightIn(max = maxHeightDp)
+                .onSizeChanged { panelSize = it }
+                .graphicsLayer {
+                    alpha = p
+                    val scale = 0.88f + 0.12f * p
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(shape)
+                .videoControlGlass(patches, shape, frosted = true)
+                .verticalScroll(scroll)
+                .padding(vertical = 8.dp)
+                .semantics {
+                    testTagsAsResourceId = true
+                    testTag = "player-menu-panel"
+                },
+            content = content,
+        )
+    }
+}
+

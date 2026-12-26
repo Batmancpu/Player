@@ -28,7 +28,7 @@ runs:
         cmake=$(sed -n 's/^cmake = "\(.*\)"/\1/p' "$catalog")
         sdk=$(sed -n 's/^androidCompileSdk = "\(.*\)"/\1/p' "$catalog")
         test -n "$ndk" && test -n "$cmake" && test -n "$sdk"
-        packages=("platforms;android-$sdk" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$ndk" "cmake;$cmake")
+        packages=("platforms;android-$sdk" "platforms;android-37.1" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$ndk" "ndk;27.1.12297006" "cmake;$cmake" "cmake;3.22.1")
         if [[ "$PLAYER_EMULATOR" == true ]]; then
           packages+=("emulator" "system-images;android-35;google_apis;x86_64")
         fi

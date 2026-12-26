@@ -21,9 +21,15 @@ dependencyResolutionManagement {
 rootProject.name = "brrPlayer"
 include(":app")
 include(":macrobenchmark")
-include(":mango-glass", ":mango-glass-compose")
-check(file("vendor/mango-glass/glass/src/main/java").isDirectory) {
-    "Initialize the pinned Mango Glass submodule with git submodule update --init --recursive"
+includeBuild("vendor/water") {
+    dependencySubstitution {
+        substitute(module("io.github.neoruaa.glasmio:glasmio-core")).using(project(":glasmio-core"))
+        substitute(module("io.github.neoruaa.glasmio:glasmio-icons")).using(project(":glasmio-icons"))
+        substitute(module("io.github.neoruaa.glasmio:glasmio-glass")).using(project(":glasmio-glass"))
+        substitute(module("io.github.neoruaa.glasmio:glasmio-ui")).using(project(":glasmio-ui"))
+        substitute(module("io.github.neoruaa.glasmio:glasmio-preference")).using(project(":glasmio-preference"))
+        substitute(module("io.github.neoruaa.glasmio:glasmio-scaffold")).using(project(":glasmio-scaffold"))
+    }
 }
 
 // Build the pinned NextLib source with the app's local-only FFmpeg policy.

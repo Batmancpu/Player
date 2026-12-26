@@ -3,21 +3,34 @@ package com.mangoloads.player.ui.cinema
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.mangoloads.player.R
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
-import com.mangoloads.player.ui.glass.PlayerGlassDock
-import com.mangoloads.player.ui.glass.DockMetrics
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
-import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
-import com.mangoloads.player.ui.glass.glassJelly
-import com.mangoloads.player.ui.glass.LocalConsumerGlass
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationDefaults
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationBarWithTrailingItem
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin
+import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
+import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 
 @Composable
 internal fun CinemaDock(
@@ -29,37 +42,64 @@ internal fun CinemaDock(
     modifier: Modifier = Modifier,
     homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
 ) {
-    val scene = LocalConsumerGlass.current
-    if (scene != null && scene.enabled && glass) {
-        MangoCinemaDock(scene, selected, collapsed, onSelected, modifier, homeActions)
-        return
-    }
     val reduceMotion = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
     val progress = animateFloatAsState(
-        if (collapsed) 1f else 0f,
-        // brrMusic's LiquidBounds spring; only the material may pass the resting
-        // boundary. Navigation geometry remains based on clamped progress.
-        if (reduceMotion) snap() else spring(dampingRatio = .62f, stiffness = 320f, visibilityThreshold = .002f),
+        targetValue = if (collapsed) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 320f),
         label = "Library dock",
     )
-    val reduced = rememberUpdatedState(reduceMotion)
-    val target = rememberUpdatedState(if (collapsed) 1f else 0f)
-    val readProgress = remember(progress) { { if (reduced.value) target.value else progress.value } }
-    // The compact rail has only its actual two hit targets; the transparent gap
-    // must not retain the expanded row's full-width pointer observer.
-    val expandedInput by remember(readProgress) { derivedStateOf { readProgress() < .55f } }
-    Box(modifier.fillMaxWidth().heightIn(min = DockMetrics.wrapperHeight)) {
-        CompositionLocalProvider(LocalAppBackdrop provides source, LocalLiquidGlassEnabled provides glass) {
-        PlayerGlassDock(
-            selected = selected,
-            onSelected = { index -> onSelected(index, readProgress() >= .55f) },
-            collapseProgress = readProgress,
-            reportAnchors = false,
-            homeActions = homeActions,
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(horizontal = DockMetrics.horizontalInset, vertical = DockMetrics.bottomInset).widthIn(max = 520.dp).fillMaxWidth()
-                .then(if (expandedInput) Modifier.glassJelly(trackChildDrag = true) else Modifier),
+    val reduced by rememberUpdatedState(reduceMotion)
+    val target by rememberUpdatedState(if (collapsed) 1f else 0f)
+    val compactProgress = remember(progress) {
+        androidx.compose.runtime.derivedStateOf {
+            if (reduced) target else progress.value.coerceIn(0f, 1f)
+        }
+    }
+    val homeLabel = stringResource(R.string.nav_home)
+    val moviesLabel = stringResource(R.string.nav_movies)
+    val showsLabel = stringResource(R.string.nav_shows)
+    val searchLabel = stringResource(R.string.nav_search)
+    val items = remember(selected, homeLabel, moviesLabel, showsLabel) {
+        listOf(
+            GlasmioTabItem(0, homeLabel, if (selected == 0) SfSymbol.HouseFilled else SfSymbol.House),
+            GlasmioTabItem(1, moviesLabel, if (selected == 1) SfSymbol.SquareStackFilled else SfSymbol.SquareStack),
+            GlasmioTabItem(2, showsLabel, SfSymbol.Layers),
         )
+    }
+    val trailingSearch = remember(searchLabel) {
+        GlasmioTabItem(3, searchLabel, SfSymbol.Search)
+    }
+    val bottomMargin = glasmioNavigationBarBottomMargin(WindowInsets.navigationBars)
+    val sideMargin = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
+    val actions = homeActions()
+
+    GlasmioBackdropProvider(backdrop = source) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(
+                    if (actions.isNotEmpty()) Modifier.semantics { customActions = actions } else Modifier,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            GlasmioNavigationBarWithTrailingItem(
+                items = items,
+                trailingItem = trailingSearch,
+                selectedKey = selected,
+                onSelected = { index -> onSelected(index, compactProgress.value >= 0.55f) },
+                onReselect = { index -> onSelected(index, compactProgress.value >= 0.55f) },
+                onExpand = { onSelected(selected, true) },
+                compactProgress = compactProgress,
+                style = GlasmioNavigationBarStyle.Horizontal,
+                detachTrailingItem = true,
+                backdrop = source,
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = sideMargin.coerceAtMost(20.dp))
+                    .padding(bottom = bottomMargin),
+            )
         }
     }
 }
+

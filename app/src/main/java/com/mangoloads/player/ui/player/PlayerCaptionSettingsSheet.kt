@@ -9,16 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -26,7 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -36,14 +29,17 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.R
-import com.mangoloads.player.ui.glass.liquidGlassOrFallback
-import com.mangoloads.player.ui.glass.PlayerGlassSliderThumb
 import com.mangoloads.player.ui.glass.PlayerUiSettingsStore
-import com.mangoloads.player.ui.glass.playerSliderColors
 import com.mangoloads.player.ui.theme.PlayerPalette
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlayerCaptionSettingsSheet(
     textSize: Float,
@@ -68,26 +64,19 @@ internal fun PlayerCaptionSettingsSheet(
     val positionLabel = stringResource(R.string.player_caption_position)
     val delayLabel = stringResource(R.string.player_caption_delay)
     val delayValueLabel = stringResource(R.string.player_caption_delay_value, formatSubtitleDelay(currentDelayMs))
-    val sliderColors = playerSliderColors()
-    val textSizeInteractionSource = remember { MutableInteractionSource() }
-    val positionInteractionSource = remember { MutableInteractionSource() }
-    val delayInteractionSource = remember { MutableInteractionSource() }
-    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val title = stringResource(R.string.player_caption_appearance)
+    val scroll = rememberScrollState()
+    val blurRangePx = with(LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
+    val blurProgress = (scroll.value / blurRangePx).coerceIn(0f, 1f)
     val content: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth()
-                .then(if (inline) Modifier else Modifier.liquidGlassOrFallback(
-                    sheetShape,
-                    surfaceTint = Color.Black.copy(alpha = .28f),
-                    fallbackColor = Color.Black.copy(alpha = .78f),
-                ))
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .then(if (inline) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                .then(if (inline) Modifier else Modifier.verticalScroll(scroll))
                 .padding(horizontal = if (inline) 12.dp else 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!inline) Text(stringResource(R.string.player_caption_appearance), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.player_caption_appearance_description), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.player_caption_formats_note), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
 
@@ -96,7 +85,7 @@ internal fun PlayerCaptionSettingsSheet(
             }
 
             Text(stringResource(R.string.player_caption_size_value, (currentTextSize * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
-            Slider(
+            GlasmioSlider(
                 value = currentTextSize,
                 onValueChange = {
                     currentTextSize = it
@@ -104,9 +93,6 @@ internal fun PlayerCaptionSettingsSheet(
                 },
                 onValueChangeFinished = { onTextSizeChangeFinished(currentTextSize) },
                 valueRange = CAPTION_TEXT_SIZE_RANGE,
-                colors = sliderColors,
-                interactionSource = textSizeInteractionSource,
-                thumb = { PlayerGlassSliderThumb(textSizeInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = textSizeLabel
                     progressBarRangeInfo = ProgressBarRangeInfo(currentTextSize, CAPTION_TEXT_SIZE_RANGE)
@@ -121,7 +107,7 @@ internal fun PlayerCaptionSettingsSheet(
             )
 
             Text(stringResource(R.string.player_caption_position_value, (currentBottomPadding * 100).roundToInt()), color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
-            Slider(
+            GlasmioSlider(
                 value = currentBottomPadding,
                 onValueChange = {
                     currentBottomPadding = it
@@ -129,9 +115,6 @@ internal fun PlayerCaptionSettingsSheet(
                 },
                 onValueChangeFinished = { onBottomPaddingChangeFinished(currentBottomPadding) },
                 valueRange = CAPTION_BOTTOM_PADDING_RANGE,
-                colors = sliderColors,
-                interactionSource = positionInteractionSource,
-                thumb = { PlayerGlassSliderThumb(positionInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = positionLabel
                     progressBarRangeInfo = ProgressBarRangeInfo(currentBottomPadding, CAPTION_BOTTOM_PADDING_RANGE)
@@ -147,7 +130,7 @@ internal fun PlayerCaptionSettingsSheet(
 
             Text(delayValueLabel, color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
             Text(stringResource(R.string.player_caption_delay_help), color = PlayerPalette.textSecondary, style = MaterialTheme.typography.bodySmall)
-            Slider(
+            GlasmioSlider(
                 value = currentDelayMs / 1_000f,
                 onValueChange = { seconds ->
                     val delayMs = SubtitleDelayPolicy.normalizeDelayMs((seconds * 1_000f).roundToInt())
@@ -156,10 +139,6 @@ internal fun PlayerCaptionSettingsSheet(
                 },
                 onValueChangeFinished = { onSubtitleDelayChangeFinished(currentDelayMs) },
                 valueRange = CAPTION_DELAY_SECONDS_RANGE,
-                steps = SubtitleDelayPolicy.SLIDER_STEPS,
-                colors = sliderColors,
-                interactionSource = delayInteractionSource,
-                thumb = { PlayerGlassSliderThumb(delayInteractionSource, enabled = true) },
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = delayLabel
                     stateDescription = delayValueLabel
@@ -204,11 +183,23 @@ internal fun PlayerCaptionSettingsSheet(
         }
     }
     if (inline) content()
-    else ModalBottomSheet(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    else GlasmioBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.Transparent,
-        shape = sheetShape,
+        sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
+        skipPartiallyExpanded = true,
+        fitContent = true,
+        title = title,
+        topBarBlurProgress = blurProgress,
+        topBar = {
+            GlasmioSheetTopToolbar(
+                title = title,
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon(SfSymbol.Close, contentDescription = "Close", size = 18.dp, tint = PlayerPalette.textPrimary)
+                    }
+                },
+            )
+        },
     ) { content() }
 }
 

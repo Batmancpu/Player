@@ -1,81 +1,63 @@
-/*
- * Scroll-edge proportions adapted from brrMusic TopFadeBlur.kt (GPL-3.0).
- */
 package com.mangoloads.player.ui.cinema
 
 import android.os.Build
-import androidx.compose.animation.core.EaseInOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import io.github.batmancpu.mangoglass.EdgePose
-import io.github.batmancpu.mangoglass.compose.glassEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.annotation.RequiresApi
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.mangoloads.player.ui.glass.backdrop.Backdrop
 import com.mangoloads.player.ui.glass.GlassAdjustment
 import com.mangoloads.player.ui.glass.LocalPlayerAppearance
-
-private val edgeFalloff = Brush.verticalGradient(
-    colorStops = Array(9) { step ->
-        val t = step / 8f
-        t to Color.Black.copy(alpha = 1f - EaseInOut.transform(t))
-    },
-)
+import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 
 @Composable
-internal fun CinemaScrollEdge(source: Backdrop, enabled: Boolean, opacity: () -> Float, base: Color, modifier: Modifier = Modifier, extentFraction: Float = .5f, fixedExtentDp: Float? = null, residual: EdgePose? = null) {
+internal fun CinemaScrollEdge(
+    source: Backdrop,
+    enabled: Boolean,
+    opacity: () -> Float,
+    base: Color,
+    modifier: Modifier = Modifier,
+    extentFraction: Float = 0.5f,
+    fixedExtentDp: Float? = null,
+) {
     val density = LocalDensity.current
     val statusHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val strength = LocalPlayerAppearance.current[GlassAdjustment.BLUR]
-    val band = modifier.fillMaxWidth().height((fixedExtentDp ?: progressiveEdgeExtentDp(statusHeight.value, extentFraction)).dp)
+    val band = modifier
+        .fillMaxWidth()
+        .height((fixedExtentDp ?: progressiveEdgeExtentDp(statusHeight.value, extentFraction)).dp)
     if (enabled && strength > 0f) {
-        // Record only the top strip. Blend it into the sharp page over the runout.
-        Canvas(
-            band.graphicsLayer {
-                alpha = opacity().coerceIn(0f, 1f)
-                compositingStrategy = CompositingStrategy.Offscreen
-            }.drawWithContent {
-                drawContent()
-                drawRect(edgeFalloff, blendMode = BlendMode.DstIn)
-            }.drawBackdrop(
+        Box(
+            band.progressiveBlurBackdrop(
                 backdrop = source,
-                shape = { RectangleShape },
-                effects = { blur(11.dp.toPx() * strength) },
-                highlight = null,
-                shadow = null,
+                active = true,
+                alpha = { opacity().coerceIn(0f, 1f) },
+                maxRadius = (10f * strength).dp,
             ),
-        ) {}
-    }
-    if (residual != null && residual.strength != 0f) {
-        val bandPx=with(density) { (fixedExtentDp ?: progressiveEdgeExtentDp(statusHeight.value, extentFraction)).dp.toPx() }
-        Box(band.glassEdge(residual,bandPx,residual.strength < 0f,base))
+        )
     }
     // Text contrast remains available when optical blur is disabled or unsupported.
     Canvas(band) {
         val alpha = opacity().coerceIn(0f, 1f)
-        drawRect(Brush.verticalGradient(
-            0f to base.copy(alpha = alpha * .075f),
-            .55f to base.copy(alpha = alpha * .025f),
-            1f to Color.Transparent,
-        ))
+        drawRect(
+            Brush.verticalGradient(
+                0f to base.copy(alpha = alpha * 0.075f),
+                0.55f to base.copy(alpha = alpha * 0.025f),
+                1f to Color.Transparent,
+            ),
+        )
     }
 }
 

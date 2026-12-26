@@ -281,7 +281,7 @@ internal fun AddonsSettingsScreen(
                         fontSize = 12.sp,
                     )
                 }
-                AppToggleSwitch(
+                io.github.neoruaa.glasmio.ui.GlasmioSwitch(
                     checked = config.wikipediaEnabled,
                     onCheckedChange = { checked ->
                         scope.launch { ApiKeyStore.update(context) { it.copy(wikipediaEnabled = checked) } }
@@ -392,7 +392,7 @@ private fun KeyedAddonCard(
                 }
                 Text(subtitle, color = Color(0xFF98989D), fontSize = 12.sp)
             }
-            AppToggleSwitch(checked = enabled, onCheckedChange = onEnabledChange)
+            io.github.neoruaa.glasmio.ui.GlasmioSwitch(checked = enabled, onCheckedChange = onEnabledChange)
         }
 
         MaskedKeyField(label = keyLabel, value = keyValue, onValueChange = onKeyChange)

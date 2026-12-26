@@ -1,7 +1,16 @@
 package com.mangoloads.player.ui.glass
 
+import android.os.Build
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.neoruaa.glasmio.core.GlassAppearance
 import org.json.JSONObject
+
+/** Saved glass surface style presets; mapped onto Water's glass appearance at the theme root. */
+internal enum class GlassFinish(val label: String) {
+    CLEAR("Clear"),
+    REGULAR("Regular"),
+    TINTED("Tinted"),
+}
 
 /** These settings affect the renderer, never the media library or provider configuration. */
 internal data class PlayerAppearance(
@@ -38,24 +47,13 @@ internal data class PlayerAppearance(
         return clear + (balanced - clear) * progress
     }
 
-    val indicator get() = GlassIndicatorConfig(
-        blur = this[GlassAdjustment.INDICATOR_BLUR],
-        brightness = this[GlassAdjustment.INDICATOR_BRIGHTNESS],
-        saturation = this[GlassAdjustment.INDICATOR_SATURATION],
-        restLens = restingLens,
-        restRefractionWidth = this[GlassAdjustment.REST_WIDTH],
-        restRefraction = this[GlassAdjustment.REST_LENS],
-        depth = if (indicatorDepth) 1f else 0f,
-        rim = this[GlassAdjustment.INDICATOR_RIM],
-        iconLift = this[GlassAdjustment.ICON_LIFT],
-        fill = this[GlassAdjustment.INDICATOR_FILL],
-        squash = this[GlassAdjustment.SQUASH],
-        lift = this[GlassAdjustment.LIFT],
-        innerRadius = this[GlassAdjustment.INNER_RADIUS],
-        innerShadow = this[GlassAdjustment.INNER_SHADOW],
-        liftRefraction = this[GlassAdjustment.LIFT_LENS],
-        liftRefractionWidth = this[GlassAdjustment.LIFT_WIDTH],
-        shadow = this[GlassAdjustment.INDICATOR_SHADOW],
+    fun toGlasmioAppearance(
+        glassEnabled: Boolean = true,
+        reduceBlurOverride: Boolean = false,
+    ): GlassAppearance = GlassAppearance(
+        liquidGlassEnabled = glassEnabled && isGlassSupported(),
+        reduceTransparency = reduceBlur || reduceBlurOverride || !glassEnabled,
+        glassDiffusion = (this[GlassAdjustment.BLUR] * 0.5f).coerceIn(0f, 1f),
     )
 
     fun encode(): String = JSONObject().apply {
@@ -153,3 +151,8 @@ internal enum class GlassAdjustment(val label: String, val range: ClosedFloating
 }
 
 internal val LocalPlayerAppearance = staticCompositionLocalOf { PlayerAppearance() }
+internal val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
+internal val LocalReduceMotion = staticCompositionLocalOf { false }
+internal val LocalReduceDynamicBlur = staticCompositionLocalOf { false }
+
+internal fun isGlassSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

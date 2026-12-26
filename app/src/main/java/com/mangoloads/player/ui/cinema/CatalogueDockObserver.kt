@@ -3,14 +3,30 @@ package com.mangoloads.player.ui.cinema
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import com.mangoloads.player.ui.glass.floatingtabbar.FloatingTabBarScrollConnection
+
+/** Collapse state owner driving Water's GlasmioNavigationBarWithTrailingItem compactProgress. */
+@Stable
+internal class CinemaDockScrollState(initialIsInline: Boolean = false) {
+    var isInline by mutableStateOf(initialIsInline)
+        private set
+
+    fun inline() { isInline = true }
+    fun expand() { isInline = false }
+}
+
+@Composable
+internal fun rememberCinemaDockScrollState(initialIsInline: Boolean = false): CinemaDockScrollState =
+    remember { CinemaDockScrollState(initialIsInline) }
 
 /** The true leading boundary, not proximity, visible-item identity or gesture direction. */
 internal fun LazyListState.isAtDockTop(): Boolean =
@@ -26,7 +42,7 @@ internal fun LazyListState.isAtDockTop(): Boolean =
 internal fun rememberCatalogueDockObserver(
     state: LazyListState,
     direction: CinemaDockDirection,
-    dock: FloatingTabBarScrollConnection,
+    dock: CinemaDockScrollState,
     active: Boolean,
     holdExpanded: () -> Boolean = { false },
     onUserVertical: () -> Unit = {},
@@ -70,3 +86,4 @@ internal fun rememberCatalogueDockObserver(
         }
     }
 }
+

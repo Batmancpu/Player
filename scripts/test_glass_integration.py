@@ -25,10 +25,11 @@ class GlassIntegrationTest(unittest.TestCase):
         cinema = (root / "cinema/Cinema.kt").read_text()
         player = (root / "player/LocalPlayerScreen.kt").read_text()
         video = (root / "player/LiveVideoGlass.kt").read_text()
-        self.assertIn("extentFraction: Float = .5f", edge)
+        self.assertIn("extentFraction: Float = 0.5f", edge)
         self.assertIn("maxOf(statusInsetDp, (statusInsetDp + 34f) * extentFraction)", geometry)
         self.assertNotIn("CinemaStatusGlyphContrast(", cinema)
-        self.assertIn("alpha * .075f", edge)
+        self.assertIn("alpha * 0.075f", edge)
+        self.assertIn("progressiveBlurBackdrop(", edge)
         self.assertNotIn("layerBackdrop(edgeSource)", cinema)
         self.assertNotIn("0x4028282E", player)
         self.assertNotIn("0x4015151B", player)
@@ -40,35 +41,40 @@ class GlassIntegrationTest(unittest.TestCase):
     def test_haze_path_is_removed_and_one_renderer_is_used(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text()
         sources = "\n".join(p.read_text() for p in (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass").rglob("*.kt"))
+        cinema = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaGlass.kt").read_text()
         self.assertNotIn("dev.chrisbanes.haze", gradle + sources)
-        self.assertIn("drawBackdrop(", sources)
-        self.assertIn("LocalAppBackdrop", sources)
+        self.assertNotIn("io.github.kyant0:backdrop-android", gradle)
+        self.assertNotIn("mango-glass", gradle)
+        self.assertIn("io.github.neoruaa.glasmio.core.GlassAppearance", sources)
+        self.assertIn("navigationGlassBackground(", cinema)
 
     def test_music_reference_is_limited_to_glass_dock_and_licenses_are_visible(self):
-        dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassDock.kt").read_text()
+        dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text()
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
         self.assertIn("R.string.nav_movies", dock)
         self.assertIn("R.string.nav_shows", dock)
         self.assertNotIn("Song", dock)
-        self.assertIn("654aecdb7b2777363db3585d1f59f3952aabb603", notices)
+        self.assertIn("ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78", notices)
         self.assertIn("Keyboard-app reference is limited", notices)
         self.assertTrue((ROOT / "LICENSE").is_file())
         self.assertTrue((ROOT / "app/src/main/assets/licenses/GPL-3.0.txt").is_file())
         self.assertTrue((ROOT / "app/src/main/assets/licenses/MIT_LIQUID_GLASS_EASY.txt").is_file())
 
     def test_glass_keeps_effect_off_and_system_motion_paths(self):
-        renderer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerLiquidGlass.kt").read_text()
+        appearance = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerAppearance.kt").read_text()
+        renderer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaGlass.kt").read_text()
         motion = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/SystemMotionPreference.kt").read_text()
-        self.assertIn("!LocalLiquidGlassEnabled.current", renderer)
-        self.assertIn("LocalReduceMotion", renderer)
+        self.assertIn("liquidGlassEnabled = glassEnabled && isGlassSupported()", appearance)
+        self.assertIn("reduceTransparency = reduceBlur || reduceBlurOverride || !glassEnabled", appearance)
+        self.assertIn("reduceTransparency", renderer)
         self.assertIn("ANIMATOR_DURATION_SCALE", motion)
         self.assertIn("unregisterContentObserver", motion)
 
     def test_scroll_collapses_dock_and_instrumentation_covers_it(self):
         source = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalLibraryScreen.kt").read_text()
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()
-        self.assertIn("rememberFloatingTabBarScrollConnection", source)
-        self.assertIn("scrollConnection = dockScroll", source)
+        self.assertIn("rememberCinemaDockScrollState", source)
+        self.assertIn("CinemaDock(", source)
         self.assertIn("glassEnabled && isGlassSupported()", source)
         self.assertIn("legacyLocalLibraryNavigationAndPlaybackContract", test)
         self.assertIn("productionCinemaNavigationUsesVisibleDestinationsAndKeepsSelectionState", test)
@@ -77,7 +83,6 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("Legacy dock expands on reverse scroll", test)
         self.assertIn('paneTitle = "Library"', (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/Cinema.kt").read_text())
         self.assertIn("restorePersistedFolder = false", test)
-        self.assertNotIn("GlassLabScreen", source + test)
         self.assertNotIn("GlassLabScreen", source + test)
 
     def test_home_search_journey_restores_the_header_before_opening_settings(self):
@@ -125,15 +130,15 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn("AnimatedVisibility(", player)
         self.assertIn("slideInVertically", player)
         self.assertIn("slideOutVertically", player)
-        self.assertIn(".liquidGlassOrFallback(", track_sheet)
-        self.assertIn(".liquidGlassOrFallback(", caption_sheet)
+        self.assertIn("GlasmioBottomSheet(", track_sheet)
+        self.assertIn("GlasmioBottomSheet(", caption_sheet)
 
     def test_player_glass_does_not_stack_an_opaque_fallback_beneath_the_lens(self):
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
-        renderer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerLiquidGlass.kt").read_text()
-        self.assertIn("if (LocalLiquidGlassEnabled.current && isGlassSupported())", renderer)
-        self.assertIn("liquidGlass(shape, surfaceTint)", renderer)
-        self.assertIn("background(fallbackColor, shape)", renderer)
+        renderer = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaGlass.kt").read_text()
+        self.assertIn("navigationGlassBackground(", renderer)
+        self.assertIn("if (!optical) {", renderer)
+        self.assertIn("return background(Color(0xCC14161B), shape)", renderer)
         self.assertNotIn(".background(Color.Black.copy(alpha = .76f), topChromeShape)\n                        .liquidGlass", player)
         self.assertNotIn(".background(Color.Black.copy(alpha = .82f), transportShape)\n        .liquidGlass", player)
         self.assertIn('captureSyntheticScreenshot("player-subtitle-picker")', (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/LocalPlaybackAndroidTest.kt").read_text())
@@ -151,82 +156,41 @@ class GlassIntegrationTest(unittest.TestCase):
         self.assertIn('captureSyntheticScreenshot("player-subtitles-inline-live-glass")', journey)
 
     def test_player_sliders_use_accessible_active_glass_thumbs_and_motion_fallback(self):
-        thumb = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassSliderThumb.kt").read_text()
         player = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/LocalPlayerScreen.kt").read_text()
+        transport = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlaybackTransportMotion.kt").read_text()
         seek_value = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlaybackSliderValue.kt").read_text()
         captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
-        for interaction in ("collectIsPressedAsState", "collectIsDraggedAsState", "collectIsFocusedAsState"):
-            self.assertIn(interaction, thumb)
-        self.assertIn("LocalReduceMotion.current", thumb)
-        self.assertIn("liquidGlassOrFallback(", thumb)
-        self.assertIn("playerSliderColors()", player)
-        self.assertRegex(player, r"Slider\(\s+value = displayedPositionMs\.toFloat\(\)")
-        self.assertIn("track = { sliderState ->", player)
-        self.assertIn("if (active) Box(", player)
-        self.assertIn("videoControlGlass(patches, CircleShape", player)
+        self.assertIn("GlasmioSlider(", player)
+        self.assertIn("GlasmioVolumeSlider(", transport)
+        self.assertIn("videoControlGlass(patches", player)
         self.assertIn("if (isScrubbing) scrubPositionMs else positionMs", seek_value)
-        self.assertEqual(3, captions.count("PlayerGlassSliderThumb("))
-        self.assertIn("colors = sliderColors", captions)
+        self.assertEqual(3, captions.count("GlasmioSlider("))
 
     def test_production_glass_is_the_only_user_facing_glass_route(self):
         activity = (ROOT / "app/src/main/java/com/mangoloads/player/MainActivity.kt").read_text()
         library = (ROOT / "app/src/main/java/com/mangoloads/player/ui/library/LocalLibraryScreen.kt").read_text()
         strings = (ROOT / "app/src/main/res/values/strings.xml").read_text()
-        dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/PlayerGlassDock.kt").read_text()
+        gradle = (ROOT / "app/build.gradle.kts").read_text()
         captions = (ROOT / "app/src/main/java/com/mangoloads/player/ui/player/PlayerCaptionSettingsSheet.kt").read_text()
         self.assertFalse((ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/GlassLabScreen.kt").exists())
         self.assertNotIn("GlassLabScreen", activity + library)
         self.assertNotIn("Glass preview", strings)
         self.assertIn("Liquid Glass effects", strings)
-        self.assertIn("PlayerGlassDock(", library)
-        self.assertIn("if (glass) Modifier.donorDockSurface(shape)", dock)
-        self.assertIn("io.github.kyant0:backdrop-android:2.0.2", (ROOT / "app/build.gradle.kts").read_text())
-        self.assertIn("backgroundColor = if (glass) Color.Transparent", dock)
-        self.assertIn("accessoryBackgroundColor = Color.Transparent", dock)
-        self.assertIn("inlineElevation = 0.dp", dock)
-        self.assertIn("expandedElevation = 0.dp", dock)
+        self.assertIn("CinemaDock(", library)
+        self.assertNotIn("kyant0", gradle)
+        self.assertNotIn("mango-glass", gradle)
+        for module in ("glasmio-core", "glasmio-icons", "glasmio-glass", "glasmio-ui", "glasmio-preference", "glasmio-scaffold"):
+            self.assertIn(f"io.github.neoruaa.glasmio:{module}:", gradle)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 
-    def test_donor_dock_capture_and_attachment(self):
-        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
-        dock = (folder / "FloatingTabBar.kt").read_text()
-        lens = (folder / "GlassSelectionPill.kt").read_text()
-        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
-        self.assertLess(expanded.index("Modifier.recordDockMaterial(barGlass)"), expanded.index("GlassSelectionPill("))
-        self.assertIn(".layerBackdrop(tabRow)", expanded)
-        self.assertIn("SelectionPillBackdrop(page, barGlass, tabsBackdrop", lens)
-        self.assertIn("drawBarRim(bar, coordinates, edge)", lens)
-        self.assertIn("Offset(overShiftPx(), 0f)", expanded)
-        self.assertNotIn("verticalOffsetPx", expanded)
-        self.assertIn("center = livePillCenter", expanded)
-        self.assertIn("size = livePillSize", expanded)
-
-    def test_dock_pointer_has_one_owner_and_no_per_event_animation_launch(self):
-        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
-        dock = (folder / "FloatingTabBar.kt").read_text()
-        motion = (folder / "GlassSelectionPill.kt").read_text()
-        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1].split("private fun SharedTransitionScope.ExpandedStandaloneTab", 1)[0]
-        self.assertEqual(1, expanded.count(".pointerInput(Unit)"))
-        self.assertIn("if (!normalUp)", expanded)
-        self.assertIn("it.id != down.id && it.pressed", expanded)
-        drag = motion.split("fun dragTo(", 1)[1].split("fun release(", 1)[0]
-        self.assertNotIn("scope.launch", drag)
-        self.assertIn("pointerPosition = position", drag)
-        self.assertIn("pointerVelocity", drag)
-        over = motion.split("fun pullOver(", 1)[1].split("private fun releaseOver", 1)[0]
-        self.assertNotIn("scope.launch", over)
-
-    def test_dock_fallback_respects_motion_opt_out(self):
-        folder = ROOT / "app/src/main/java/com/mangoloads/player/ui/glass/floatingtabbar"
-        dock = (folder / "FloatingTabBar.kt").read_text()
-        lens = (folder / "GlassSelectionPill.kt").read_text()
-        expanded = dock.split("private fun SharedTransitionScope.ExpandedTabs(", 1)[1]
-        self.assertIn("LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion", expanded)
-        self.assertIn("if (glassPill) rememberLayerBackdrop() else null", expanded)
-        self.assertIn("pill.snapTo(selectedTabIndex)", expanded)
-        self.assertIn("if (reduceMotion)", lens)
-        self.assertIn("if (reduceDynamicBlur || !isGlassSupported()", lens)
-        self.assertIn("pointerOver = value", lens)
+    def test_water_dock_uses_horizontal_style_and_motion_opt_out(self):
+        dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text()
+        self.assertIn("GlasmioBackdropProvider(backdrop = source)", dock)
+        self.assertIn("GlasmioNavigationBarWithTrailingItem(", dock)
+        self.assertIn("GlasmioNavigationBarStyle.Horizontal", dock)
+        self.assertIn("detachTrailingItem = true", dock)
+        self.assertIn("LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion", dock)
+        self.assertIn("compactProgress = compactProgress", dock)
 
     def test_glass_enabled_capture_waits_for_the_catalogue_to_draw(self):
         test = (ROOT / "app/src/androidTest/java/com/mangoloads/player/ui/library/PreviewUiAndroidTest.kt").read_text()

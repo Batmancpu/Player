@@ -36,8 +36,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.mangoloads.player.ui.glass.*
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
 import com.mangoloads.player.io.readSmallDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,13 +155,14 @@ internal fun AppearanceSettings(
                         Text("Liquid Glass", style = MaterialTheme.typography.titleLarge)
                         listOf("Dock finish" to true, "Menus & panels" to false).forEach { (label, dock) ->
                             Text(label, style = MaterialTheme.typography.titleSmall)
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GlassFinish.entries.forEach { finish ->
-                                    FilterChip((if (dock) appearance.dockFinish else appearance.panelFinish) == finish, {
-                                        onChange(if (dock) appearance.copy(dockFinish = finish) else appearance.copy(panelFinish = finish))
-                                    }, { Text(finish.label) }, modifier = Modifier.semantics { contentDescription = "$label ${finish.label}" })
-                                }
-                            }
+                            GlasmioSegmentedControl(
+                                items = GlassFinish.entries.map { it to it.label },
+                                selected = if (dock) appearance.dockFinish else appearance.panelFinish,
+                                onSelected = { finish ->
+                                    onChange(if (dock) appearance.copy(dockFinish = finish) else appearance.copy(panelFinish = finish))
+                                },
+                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                            )
                         }
                     }
                 }
@@ -194,19 +197,21 @@ internal fun AppearanceSettings(
                 }
                 if (matches("Settings theme")) item {
                     Text("Settings theme", style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingsTheme.entries.forEach { theme ->
-                            FilterChip(appearance.settingsTheme == theme, { onChange(appearance.copy(settingsTheme = theme)) }, { Text(theme.label) })
-                        }
-                    }
+                    GlasmioSegmentedControl(
+                        items = SettingsTheme.entries.map { it to it.label },
+                        selected = appearance.settingsTheme,
+                        onSelected = { theme -> onChange(appearance.copy(settingsTheme = theme)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 if (matches("Accent color")) item {
                     Text("Accent color", style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppearanceAccent.entries.forEach { color ->
-                            FilterChip(appearance.accent == color, { onChange(appearance.copy(accent = color)) }, { Text(color.label) })
-                        }
-                    }
+                    GlasmioSegmentedControl(
+                        items = AppearanceAccent.entries.map { it to it.label },
+                        selected = appearance.accent,
+                        onSelected = { color -> onChange(appearance.copy(accent = color)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 if (matches("Full-bleed artwork")) item { AppearanceSwitch("Full-bleed artwork", appearance.fullBleed) { onChange(appearance.copy(fullBleed = it)) } }
                 if (matches("Liquid controls motion")) item { AppearanceSwitch("Liquid controls motion", appearance.glassMotion) { onChange(appearance.copy(glassMotion = it)) } }
@@ -310,8 +315,10 @@ private fun GlassAppearancePreview() {
             .background(Brush.linearGradient(listOf(Color(0xFF493331), Color(0xFF0A161B), Color(0xFF327D83))), shape))
         TextButton(
             onClick = { selected = !selected },
-            modifier = Modifier.glassJelly().cinemaGlass(source, enabled,
-                tint = if (selected) Color(0x80463331) else Color(0x6023262D)),
+            modifier = Modifier.cinemaGlass(
+                source, enabled,
+                tint = if (selected) Color(0x80463331) else Color(0x6023262D),
+            ),
         ) { Text(if (selected) "Selected" else "Glass preview", color = Color.White) }
     }
 }
@@ -346,8 +353,7 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
                 Text(stringResource(R.string.appearance_reset_control))
             }
         }
-        // Material's merging range semantics put the name on a separate Android node.
-        // Publish one named adjustable node while leaving the real slider's touch and keys intact.
+        // Publish one named adjustable node while leaving the real Water slider's touch and keys intact.
         Box(Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = field.label
             progressBarRangeInfo = ProgressBarRangeInfo(draft, field.range)
@@ -360,9 +366,12 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
                 }
             }
         }) {
-            Slider(draft, ::preview, valueRange = field.range, onValueChangeFinished = {
-                onChange(appearance.with(field, draft))
-            })
+            GlasmioSlider(
+                value = draft,
+                onValueChange = ::preview,
+                valueRange = field.range,
+                onValueChangeFinished = { onChange(appearance.with(field, draft)) },
+            )
         }
     }
 }
@@ -371,3 +380,4 @@ private fun AdjustmentSlider(field: GlassAdjustment, appearance: PlayerAppearanc
 private fun AppearanceSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     CinemaSettingsGroup { CinemaSettingsSwitch(label, checked, onChange) }
 }
+

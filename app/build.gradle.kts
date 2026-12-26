@@ -68,7 +68,7 @@ android {
     defaultConfig {
         // brrPlayer is a separate app identity from the legacy Player package.
         applicationId = "com.mangoloads.player"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 37
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
@@ -122,8 +122,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
@@ -137,7 +137,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":mango-glass-compose"))
+    implementation("io.github.neoruaa.glasmio:glasmio-core:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-icons:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-glass:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-preference:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-scaffold:0.1.7")
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
 
@@ -147,7 +152,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("io.github.kyant0:backdrop-android:2.0.2")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 

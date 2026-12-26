@@ -30,15 +30,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import com.mangoloads.player.ui.cinema.CinemaScrollEdge
 import com.mangoloads.player.ui.cinema.cinemaArtworkRunout
-import com.mangoloads.player.ui.glass.searchFieldMaterial
 import com.mangoloads.player.ui.cinema.cinemaGlass
-import com.mangoloads.player.ui.glass.LocalAppBackdrop
 import com.mangoloads.player.ui.glass.LocalLiquidGlassEnabled
-import com.mangoloads.player.ui.glass.PlayerGlassDock
-import com.mangoloads.player.ui.glass.backdrop.backdrops.emptyBackdrop
-import com.mangoloads.player.ui.glass.glassJelly
-import com.mangoloads.player.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.mangoloads.player.ui.glass.backdrop.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -124,9 +120,6 @@ class PreviewUiAndroidTest {
         activity: PreviewTestActivity,
         treeId: String,
         files: List<DiscoveredLocalMedia>,
-        mangoMenus: androidx.compose.runtime.State<Boolean>? = null,
-        glassObserver: ((com.mangoloads.player.ui.glass.ConsumerGlassScene) -> Unit)? = null,
-        modeApplied: java.util.concurrent.atomic.AtomicReference<Boolean?>? = null,
         onPlay: (DiscoveredLocalMedia) -> Unit = {},
     ) {
         enableAutomationViewIds()
@@ -156,15 +149,10 @@ class PreviewUiAndroidTest {
             }
             activity.setContent {
                 DeterministicGlassTestTheme {
-                    val currentMode = mangoMenus?.value ?: true
-                    androidx.compose.runtime.SideEffect { modeApplied?.set(currentMode) }
-                    CompositionLocalProvider(com.mangoloads.player.ui.glass.LocalMangoMenusEnabled provides currentMode,
-                        com.mangoloads.player.ui.glass.LocalConsumerGlassObserver provides glassObserver) {
-                        com.mangoloads.player.ui.cinema.Cinema(
-                            activityScopedModel,
-                            onSelectMediaToPlay = onPlay,
-                        )
-                    }
+                    com.mangoloads.player.ui.cinema.Cinema(
+                        activityScopedModel,
+                        onSelectMediaToPlay = onPlay,
+                    )
                 }
             }
         }
@@ -415,7 +403,7 @@ class PreviewUiAndroidTest {
                                     )))
                                 TextButton(
                                     onClick = { activations.incrementAndGet() },
-                                    modifier = Modifier.glassJelly().size(76.dp)
+                                    modifier = Modifier.size(76.dp)
                                         .cinemaGlass(source, glass, CircleShape),
                                 ) { Text("Play", color = Color.White) }
                             }
@@ -463,27 +451,29 @@ class PreviewUiAndroidTest {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 fractions.forEachIndexed { index, fraction ->
                                     val source = rememberLayerBackdrop()
-                                    CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
-                                        Box(Modifier.weight(1f).height(160.dp)
-                                            .onGloballyPositioned { c ->
-                                                val origin = c.localToScreen(Offset.Zero)
-                                                panelRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
-                                                    origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
-                                            }) {
-                                            Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
-                                                val stripe = 4.dp.toPx()
-                                                for (i in 0..(size.height / stripe).toInt()) {
-                                                    drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
-                                                        topLeft = Offset(0f, i * stripe),
-                                                        size = androidx.compose.ui.geometry.Size(size.width, stripe))
-                                                }
-                                            })
-                                            if (fraction != null) CinemaScrollEdge(source, true, { 1f }, Color.Black,
-                                                Modifier.onGloballyPositioned { c ->
+                                    CompositionLocalProvider(LocalLiquidGlassEnabled provides true) {
+                                        GlasmioBackdropProvider(source) {
+                                            Box(Modifier.weight(1f).height(160.dp)
+                                                .onGloballyPositioned { c ->
                                                     val origin = c.localToScreen(Offset.Zero)
-                                                    bandRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                                    panelRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
                                                         origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
-                                                }, extentFraction = fraction)
+                                                }) {
+                                                Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
+                                                    val stripe = 4.dp.toPx()
+                                                    for (i in 0..(size.height / stripe).toInt()) {
+                                                        drawRect(if (i % 2 == 0) Color(0xFFFF7030) else Color(0xFF205CFF),
+                                                            topLeft = Offset(0f, i * stripe),
+                                                            size = androidx.compose.ui.geometry.Size(size.width, stripe))
+                                                    }
+                                                })
+                                                if (fraction != null) CinemaScrollEdge(source, true, { 1f }, Color.Black,
+                                                    Modifier.onGloballyPositioned { c ->
+                                                        val origin = c.localToScreen(Offset.Zero)
+                                                        bandRects[index].set(Rect(origin.x.toInt(), origin.y.toInt(),
+                                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
+                                                    }, extentFraction = fraction)
+                                            }
                                         }
                                     }
                                 }
@@ -703,460 +693,6 @@ class PreviewUiAndroidTest {
         }
     }
 
-    @Test(timeout = 25_000)
-    fun floatingSearchMaterialPreservesSpatialHueAndReturnsToRest() {
-        val activity = launch()
-        val floating = mutableFloatStateOf(0f)
-        val bounds = AtomicReference<Rect>()
-        val frames = mutableListOf<android.graphics.Bitmap>()
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val source = rememberLayerBackdrop()
-                        CompositionLocalProvider(LocalLiquidGlassEnabled provides true, LocalAppBackdrop provides source) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
-                                    drawRect(Color(0xFFFF5020), size = androidx.compose.ui.geometry.Size(size.width / 2f, size.height))
-                                    drawRect(Color(0xFF204CFF), topLeft = Offset(size.width / 2f, 0f),
-                                        size = androidx.compose.ui.geometry.Size(size.width / 2f, size.height))
-                                })
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp)
-                                    .onGloballyPositioned { c ->
-                                        val origin = c.localToScreen(Offset.Zero)
-                                        bounds.set(Rect(origin.x.toInt(), origin.y.toInt(),
-                                            origin.x.toInt() + c.size.width, origin.y.toInt() + c.size.height))
-                                    }
-                                    .searchFieldMaterial(CircleShape, source, { floating.floatValue }, Color(0xFF29292C)),
-                                    contentAlignment = Alignment.Center) {
-                                    Text("Search", color = Color.White)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            assertTrue(awaitCondition(4_000) { bounds.get() != null })
-            val area = checkNotNull(bounds.get())
-            fun shot(name: String): android.graphics.Bitmap {
-                instrumentation.waitForIdleSync()
-                val frame = awaitStableScreenshot(listOf(area))
-                frames.add(frame)
-                captureSyntheticScreenshot(name, settleMs = 0)
-                return frame
-            }
-            val rest = shot("batch4-search-rest")
-            instrumentation.runOnMainSync { floating.floatValue = 1f }
-            val live = shot("batch4-search-live")
-            val leftX = area.left + area.width() / 4
-            val rightX = area.right - area.width() / 4
-            val y = area.centerY()
-            fun redMinusBlue(bitmap: android.graphics.Bitmap, x: Int): Int {
-                val c = bitmap.getPixel(x, y)
-                return android.graphics.Color.red(c) - android.graphics.Color.blue(c)
-            }
-            assertTrue("Floating material retains warm source hue", redMinusBlue(live, leftX) > 30)
-            assertTrue("Floating material retains cool source hue", redMinusBlue(live, rightX) < -30)
-            assertTrue("Resting field is neutral", kotlin.math.abs(redMinusBlue(rest, leftX)) < 20)
-            instrumentation.runOnMainSync { floating.floatValue = 0f }
-            val returned = shot("batch4-search-return")
-            assertEquals(rest.getPixel(leftX, y), returned.getPixel(leftX, y))
-            assertEquals(rest.getPixel(rightX, y), returned.getPixel(rightX, y))
-        } finally {
-            frames.forEach { it.recycle() }
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 20_000)
-    fun floatingDockAllowsThePageColorThroughItsClearMaterial() {
-        val activity = launch()
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        // An empty recorded source isolates the dock's underlying fill.
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides emptyBackdrop(),
-                        ) {
-                            Box(Modifier.fillMaxSize().background(Color(0xFFCF742B)),
-                                contentAlignment = Alignment.Center) {
-                                PlayerGlassDock(selected = 0, onSelected = {},
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            val movies = Rect().also(text("Movies")::getBoundsInScreen)
-            val shows = Rect().also(text("Shows")::getBoundsInScreen)
-            instrumentation.waitForIdleSync()
-            captureSyntheticScreenshot("floating-dock-clear-material")
-            val bitmap = checkNotNull(automation.takeScreenshot())
-            try {
-                // The four-tab layout can place an antialiased glyph or highlight on a single pixel.
-                // Sample the interior between the middle tabs, away from the capsule edges.
-                val centerX = (movies.centerX() + shows.centerX()) / 2
-                val centerY = (movies.centerY() + shows.centerY()) / 2
-                val offsets = listOf(-4, 0, 4)
-                val colors = offsets.flatMap { dx -> offsets.map { dy ->
-                    android.graphics.Color.valueOf(bitmap.getPixel(centerX + dx, centerY + dy))
-                } }
-                val warm = colors.count { it.red() > .45f && it.red() > it.green() + .16f }
-                assertTrue("Expected warm page pixels through the dock at $centerX,$centerY, found $colors", warm >= 5)
-            } finally {
-                bitmap.recycle()
-            }
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 25_000)
-    fun heldDockLensRetainsRenderedLowerMaterialOnWhiteFixture() {
-        val activity = launch()
-        val showDock = mutableStateOf(true)
-        var rest: android.graphics.Bitmap? = null
-        var held: android.graphics.Bitmap? = null
-        var raw: android.graphics.Bitmap? = null
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val source = rememberLayerBackdrop()
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides source,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color.White))
-                                if (showDock.value) {
-                                    PlayerGlassDock(selected = 0, onSelected = {},
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            val home = Rect().also(text("Home")::getBoundsInScreen)
-            val movies = Rect().also(text("Movies")::getBoundsInScreen)
-            val shows = Rect().also(text("Shows")::getBoundsInScreen)
-            val region = Rect(home.left, home.top - 12, shows.right, home.bottom + 12)
-            fun recordMeasuredFrame(phase: String, frame: android.graphics.Bitmap) {
-                androidx.test.platform.io.PlatformTestStorageRegistry.getInstance()
-                    .openOutputFile("compound-dock-white-$phase.png").use { output ->
-                        check(frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
-                    }
-            }
-            rest = awaitStableScreenshot(listOf(region))
-            recordMeasuredFrame("rest", checkNotNull(rest))
-            val downTime = SystemClock.uptimeMillis()
-            fun inject(action: Int) {
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
-                    home.exactCenterX(), home.exactCenterY(), 0)
-                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-                try {
-                    assertTrue(automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            inject(MotionEvent.ACTION_DOWN)
-            try {
-                // R17 measures a sustained press. Three identical pre-render frames
-                // immediately after DOWN can still belong to the resting dock.
-                SystemClock.sleep(2_000)
-                held = awaitStableScreenshot(listOf(region))
-            } finally {
-                inject(MotionEvent.ACTION_CANCEL)
-            }
-            recordMeasuredFrame("held", checkNotNull(held))
-            assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
-            instrumentation.runOnMainSync { showDock.value = false }
-            raw = awaitStableScreenshot(listOf(region))
-            recordMeasuredFrame("raw", checkNotNull(raw))
-
-            // Compare glyph-free inter-tab areas in the same viewport. The middle
-            // gap is an unselected lower-material control; the first gap sits
-            // inside the lifted Home lens. A raw white replacement loses the
-            // lower layer's attenuation even though its artificial rim may bend.
-            fun medianLight(bitmap: android.graphics.Bitmap, x: Int, y: Int): Int {
-                val samples = (-3..3).flatMap { dx ->
-                    (-3..3).map { dy ->
-                        val pixel = bitmap.getPixel(x + dx, y + dy)
-                        (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) +
-                            android.graphics.Color.blue(pixel)) / 3
-                    }
-                }.sorted()
-                return samples[samples.size / 2]
-            }
-            val y = home.centerY()
-            val baseX = (movies.centerX() + shows.centerX()) / 2
-            val lensX = (home.centerX() + movies.centerX()) / 2
-            val baseDrop = medianLight(checkNotNull(raw), baseX, y) -
-                medianLight(checkNotNull(rest), baseX, y)
-            val lensDrop = medianLight(checkNotNull(raw), lensX, y) -
-                medianLight(checkNotNull(held), lensX, y)
-            assertTrue("Lower dock must attenuate the white fixture; baseDrop=$baseDrop", baseDrop > 12)
-            // The donor clear finish deliberately transmits page color. Verify its
-            // attenuation and the held surface's attachment on a real white frame.
-            assertTrue("The held lens retains the lower material; baseDrop=$baseDrop lensDrop=$lensDrop",
-                lensDrop >= baseDrop / 3)
-            fun rowLight(bitmap: android.graphics.Bitmap, py: Int): Int {
-                val values = (-2..2).map { dx ->
-                    val color = bitmap.getPixel(bitmap.width / 6 + dx, py)
-                    (android.graphics.Color.red(color) + android.graphics.Color.green(color) +
-                        android.graphics.Color.blue(color)) / 3
-                }.sorted()
-                return values[2]
-            }
-            val range = (home.top - 100).coerceAtLeast(0)..(home.bottom + 100).coerceAtMost(checkNotNull(raw).height - 1)
-            fun materialCenter(frame: android.graphics.Bitmap): Float {
-                val rows = range.filter { rowLight(checkNotNull(raw), it) - rowLight(frame, it) > 12 }
-                assertTrue("The translucent material has a visible extent", rows.size > home.height() / 2)
-                return (rows.first() + rows.last()) / 2f
-            }
-            val restCenter = materialCenter(checkNotNull(rest))
-            val heldCenter = materialCenter(checkNotNull(held))
-            val tolerance = 8 * activity.resources.displayMetrics.density
-            assertTrue("Held glass remains attached to the rail; rest=$restCenter held=$heldCenter",
-                kotlin.math.abs(restCenter - heldCenter) <= tolerance)
-        } finally {
-            listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 25_000)
-    fun compoundDockPreservesSpatialHueAcrossSharpArtworkBoundaries() {
-        val activity = launch()
-        val showDock = mutableStateOf(true)
-        var rest: android.graphics.Bitmap? = null
-        var held: android.graphics.Bitmap? = null
-        var raw: android.graphics.Bitmap? = null
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val source = rememberLayerBackdrop()
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides source,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(source).drawBehind {
-                                    val mid = size.width / 2f
-                                    drawRect(Color(0xFFFF7043))
-                                    drawRect(Color(0xFF36A5FF),
-                                        topLeft = androidx.compose.ui.geometry.Offset(mid, 0f),
-                                        size = androidx.compose.ui.geometry.Size(mid, size.height))
-                                    // Sharp horizontal and vertical boundaries expose any false
-                                    // replacement, duplicated edge or rectangular texture seam.
-                                    drawRect(Color.White,
-                                        topLeft = androidx.compose.ui.geometry.Offset(0f, center.y - 18.dp.toPx()),
-                                        size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
-                                    drawRect(Color.Black,
-                                        topLeft = androidx.compose.ui.geometry.Offset(0f, center.y + 18.dp.toPx()),
-                                        size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
-                                })
-                                if (showDock.value) PlayerGlassDock(selected = 0, onSelected = {},
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            val home = Rect().also(text("Home")::getBoundsInScreen)
-            val movies = Rect().also(text("Movies")::getBoundsInScreen)
-            val shows = Rect().also(text("Shows")::getBoundsInScreen)
-            val search = Rect().also(text("Search")::getBoundsInScreen)
-            val region = Rect(home.left, home.top - 20, search.right, home.bottom + 20)
-            rest = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-split-rest", settleMs = 0)
-            val split = (movies.exactCenterX() + shows.exactCenterX()) / 2f
-            val y = home.exactCenterY()
-            val downTime = SystemClock.uptimeMillis()
-            fun inject(action: Int, x: Float) {
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
-                try {
-                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-                    assertTrue(automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            inject(MotionEvent.ACTION_DOWN, home.exactCenterX())
-            inject(MotionEvent.ACTION_MOVE, split)
-            val resting = checkNotNull(rest)
-            assertTrue("The held lens must render before its pixels are sampled", awaitCondition(8_000) {
-                val frame = checkNotNull(automation.takeScreenshot())
-                try {
-                    var changed = 0
-                    var samples = 0
-                    for (sy in region.top until region.bottom step 4) for (sx in region.left until region.right step 4) {
-                        if (frame.getPixel(sx, sy) != resting.getPixel(sx, sy)) changed++
-                        samples++
-                    }
-                    changed > samples / 50
-                } finally { frame.recycle() }
-            })
-            held = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-split-crossing", settleMs = 0)
-            assertTrue(hasSelectedSemanticsOnLabelOrParent("Home"))
-            inject(MotionEvent.ACTION_CANCEL, split)
-            instrumentation.runOnMainSync { showDock.value = false }
-            raw = awaitStableScreenshot(listOf(region))
-            captureSyntheticScreenshot("compound-dock-split-raw", settleMs = 0)
-
-            fun redMinusBlue(bitmap: android.graphics.Bitmap, x: Int): Int {
-                val samples = (-2..2).flatMap { dx -> (-2..2).map { dy ->
-                    val c = bitmap.getPixel(x + dx, y.toInt() + dy)
-                    android.graphics.Color.red(c) - android.graphics.Color.blue(c)
-                } }.sorted()
-                return samples[samples.size / 2]
-            }
-            val left = ((home.centerX() + movies.centerX()) / 2)
-            val right = ((shows.centerX() + search.centerX()) / 2)
-            assertTrue(redMinusBlue(checkNotNull(raw), left) > 80)
-            assertTrue(redMinusBlue(checkNotNull(raw), right) < -80)
-            assertTrue("The actual lower material retains warm local chroma",
-                redMinusBlue(checkNotNull(rest), left) > 20)
-            assertTrue("The actual lower material retains cool local chroma",
-                redMinusBlue(checkNotNull(rest), right) < -20)
-            val leftOfSplit = split.toInt() - 10
-            val rightOfSplit = split.toInt() + 10
-            val heldLeft = redMinusBlue(checkNotNull(held), leftOfSplit)
-            val heldRight = redMinusBlue(checkNotNull(held), rightOfSplit)
-            android.util.Log.i("CinemaUiTest", "compoundDock heldLeft=$heldLeft heldRight=$heldRight split=$split y=$y")
-            assertTrue("Held lens samples warm and cool regions separately across the artwork boundary; left=$heldLeft right=$heldRight",
-                heldLeft > 10 && heldRight < -10)
-        } finally {
-            listOfNotNull(rest, held, raw).forEach(android.graphics.Bitmap::recycle)
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 20_000)
-    fun glassDockTracksContactThroughVerticalPullWithoutChangingDestination() {
-        val activity = launch()
-        var downTime = SystemClock.uptimeMillis()
-        var resting: android.graphics.Bitmap? = null
-        var stationary: android.graphics.Bitmap? = null
-        var held: android.graphics.Bitmap? = null
-        var settled: android.graphics.Bitmap? = null
-        var cancelledHeld: android.graphics.Bitmap? = null
-        var cancelledSettled: android.graphics.Bitmap? = null
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides emptyBackdrop(),
-                        ) {
-                            Box(
-                                Modifier.fillMaxSize().background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF0B1722), Color(0xFF657E91), Color(0xFFE2A04A)),
-                                    ),
-                                ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                PlayerGlassDock(selected = 0, onSelected = {}, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                    }
-                }
-            }
-            val home = text("Home")
-            val homeBounds = Rect().also(home::getBoundsInScreen)
-            val searchBounds = Rect().also(text("Search")::getBoundsInScreen)
-            val bounds = Rect(
-                homeBounds.left - 24,
-                minOf(homeBounds.top, searchBounds.top) - 24,
-                searchBounds.right + 24,
-                maxOf(homeBounds.bottom, searchBounds.bottom) + 24,
-            )
-            val x = homeBounds.exactCenterX()
-            val y = homeBounds.exactCenterY()
-            resting = awaitStableScreenshot(listOf(bounds))
-
-            fun inject(action: Int, px: Float, py: Float) {
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, px, py, 0)
-                try {
-                    assertTrue("Synthetic pointer event should reach the dock", automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            inject(MotionEvent.ACTION_DOWN, x, y)
-            stationary = awaitStableScreenshot(listOf(bounds))
-            inject(MotionEvent.ACTION_MOVE, x + 20f, y - 26f)
-            held = awaitStableScreenshot(listOf(bounds))
-            assertTrue("Vertical dock pull keeps Home as the only committed destination", hasSelectedSemanticsOnLabelOrParent("Home"))
-            inject(MotionEvent.ACTION_UP, x + 20f, y - 26f)
-            settled = awaitStableScreenshot(listOf(bounds))
-
-            // A framework cancellation must settle the exact same lens without committing
-            // navigation or leaving the contact illumination attached to an absent finger.
-            downTime = SystemClock.uptimeMillis()
-            inject(MotionEvent.ACTION_DOWN, x, y)
-            awaitStableScreenshot(listOf(bounds)).also { it.recycle() }
-            inject(MotionEvent.ACTION_MOVE, x - 20f, y - 30f)
-            cancelledHeld = awaitStableScreenshot(listOf(bounds))
-            inject(MotionEvent.ACTION_CANCEL, x - 20f, y - 30f)
-            cancelledSettled = awaitStableScreenshot(listOf(bounds))
-            assertTrue("Pointer cancellation preserves the single committed Home destination", hasSelectedSemanticsOnLabelOrParent("Home"))
-
-            var changedWhileHeld = 0
-            var changedWithFingerMove = 0
-            var returnedAfterRelease = 0
-            var returnedAfterCancel = 0
-            val left = (bounds.left - 18).coerceAtLeast(0)
-            val right = (bounds.right + 18).coerceAtMost(held!!.width)
-            val top = (bounds.top - 18).coerceAtLeast(0)
-            val bottom = (bounds.bottom + 18).coerceAtMost(held!!.height)
-            for (py in top until bottom) for (px in left until right) {
-                val a = resting!!.getPixel(px, py)
-                val s = stationary!!.getPixel(px, py)
-                val b = held!!.getPixel(px, py)
-                val c = settled!!.getPixel(px, py)
-                val cancelBefore = cancelledHeld!!.getPixel(px, py)
-                val cancelAfter = cancelledSettled!!.getPixel(px, py)
-                if (android.graphics.Color.red(a) != android.graphics.Color.red(s) ||
-                    android.graphics.Color.green(a) != android.graphics.Color.green(s) ||
-                    android.graphics.Color.blue(a) != android.graphics.Color.blue(s)
-                ) changedWhileHeld++
-                if (android.graphics.Color.red(s) != android.graphics.Color.red(b) ||
-                    android.graphics.Color.green(s) != android.graphics.Color.green(b) ||
-                    android.graphics.Color.blue(s) != android.graphics.Color.blue(b)
-                ) changedWithFingerMove++
-                if (kotlin.math.abs(android.graphics.Color.red(b) - android.graphics.Color.red(c)) > 8 ||
-                    kotlin.math.abs(android.graphics.Color.green(b) - android.graphics.Color.green(c)) > 8 ||
-                    kotlin.math.abs(android.graphics.Color.blue(b) - android.graphics.Color.blue(c)) > 8
-                ) returnedAfterRelease++
-                if (kotlin.math.abs(android.graphics.Color.red(cancelBefore) - android.graphics.Color.red(cancelAfter)) > 8 ||
-                    kotlin.math.abs(android.graphics.Color.green(cancelBefore) - android.graphics.Color.green(cancelAfter)) > 8 ||
-                    kotlin.math.abs(android.graphics.Color.blue(cancelBefore) - android.graphics.Color.blue(cancelAfter)) > 8
-                ) returnedAfterCancel++
-            }
-            assertTrue("Engagement visibly alters the lens; changed=$changedWhileHeld", changedWhileHeld >= 8)
-            assertTrue("Diagonal movement updates the engaged lens; changed=$changedWithFingerMove", changedWithFingerMove >= 4)
-            assertTrue("The moved contact light and lifted geometry settle after release; changed=$returnedAfterRelease", returnedAfterRelease >= 8)
-            assertTrue("Cancelling the pointer settles the contact light and lifted geometry; changed=$returnedAfterCancel", returnedAfterCancel >= 8)
-        } finally {
-            resting?.recycle()
-            stationary?.recycle()
-            held?.recycle()
-            settled?.recycle()
-            cancelledHeld?.recycle()
-            cancelledSettled?.recycle()
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
     @Test(timeout = 30_000)
     fun decodedHeroPersistsAcrossDestinationWhileArtworkIsUnresolved() {
         val activity = launch()
@@ -1208,268 +744,6 @@ class PreviewUiAndroidTest {
             if (!bitmap.isRecycled) bitmap.recycle()
             instrumentation.runOnMainSync { activity.finish() }
             file.delete()
-        }
-    }
-
-    @Test(timeout = 25_000)
-    fun glassDockPreviewTintFollowsLensWhileNavigationRemainsCommitted() {
-        val activity = launch()
-        var resting: android.graphics.Bitmap? = null
-        var moving: android.graphics.Bitmap? = null
-        var cancelled: android.graphics.Bitmap? = null
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides emptyBackdrop(),
-                        ) {
-                            Box(Modifier.fillMaxSize().background(Color(0xFF17212B)), contentAlignment = Alignment.Center) {
-                                PlayerGlassDock(selected = 0, onSelected = {}, collapseProgress = { 0f }, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                    }
-                }
-            }
-            val home = Rect().also(text("Home")::getBoundsInScreen)
-            val movies = Rect().also(text("Movies")::getBoundsInScreen)
-            assertTrue("Home glyph bounds are visible", isInsideVisibleAppBounds(text("Home")))
-            assertTrue("Movies glyph bounds are visible", isInsideVisibleAppBounds(text("Movies")))
-            val dockRegions = listOf(home, movies)
-            resting = awaitStableScreenshot(dockRegions)
-            val downTime = SystemClock.uptimeMillis()
-            fun inject(action: Int, x: Float, y: Float) {
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0).apply {
-                    source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-                }
-                try {
-                    assertTrue("Synthetic pointer event should reach the dock", automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
-            val partialX = home.exactCenterX() + (movies.exactCenterX() - home.exactCenterX()) * .40f
-            inject(MotionEvent.ACTION_MOVE, partialX, home.exactCenterY())
-            SystemClock.sleep(50)
-            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
-            SystemClock.sleep(750) // Let the donor spring reach the held pointer.
-            moving = awaitStableScreenshot(dockRegions)
-            captureSyntheticScreenshot("dock-transient-selection-tint", settleMs = 0)
-            assertTrue("A moving tint is only a visual preview; Home remains the committed destination",
-                hasSelectedSemanticsOnLabelOrParent("Home"))
-
-            fun cyanSignal(bitmap: android.graphics.Bitmap, bounds: Rect): Long {
-                var signal = 0L
-                for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(bitmap.height)) {
-                    for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(bitmap.width)) {
-                        val color = bitmap.getPixel(x, y)
-                        val red = android.graphics.Color.red(color)
-                        val green = android.graphics.Color.green(color)
-                        val blue = android.graphics.Color.blue(color)
-                        signal += minOf(green - red, blue - red).minus(24).coerceAtLeast(0)
-                    }
-                }
-                return signal
-            }
-            val homeBefore = cyanSignal(checkNotNull(resting), home)
-            val homeDuring = cyanSignal(moving!!, home)
-            val moviesBefore = cyanSignal(checkNotNull(resting), movies)
-            val moviesDuring = cyanSignal(moving!!, movies)
-            assertTrue("Selected Home is tinted at rest; signal=$homeBefore", homeBefore > 100)
-            assertTrue(
-                "Home foreground tint leaves with the stable lens; before=$homeBefore during=$homeDuring, " +
-                    "pointerStart=${home.exactCenterX()},${home.exactCenterY()} " +
-                    "pointerEnd=${movies.exactCenterX()},${movies.exactCenterY()}",
-                homeDuring < homeBefore / 2,
-            )
-            assertTrue("Movies acquires tint under the stable lens; before=$moviesBefore during=$moviesDuring",
-                moviesDuring > moviesBefore + 100)
-            inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY())
-            cancelled = awaitStableScreenshot(dockRegions)
-            val homeAfterCancel = cyanSignal(checkNotNull(cancelled), home)
-            assertTrue("Cancel returns Home tint without committing Movies; before=$homeBefore after=$homeAfterCancel",
-                hasSelectedSemanticsOnLabelOrParent("Home") && homeAfterCancel > homeBefore / 2)
-        } finally {
-            listOfNotNull(resting, moving, cancelled).forEach(android.graphics.Bitmap::recycle)
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 35_000)
-    fun dockDiagonalReversalCancellationAndInterruptedRecoveryCommitOnlyOnRelease() {
-        val activity = launch()
-        val selected = mutableIntStateOf(0)
-        val commits = AtomicInteger()
-        var downTime = SystemClock.uptimeMillis()
-        try {
-            enableAutomationViewIds()
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val backdrop = rememberLayerBackdrop()
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides true,
-                            LocalAppBackdrop provides backdrop,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(backdrop).background(
-                                    Brush.linearGradient(listOf(Color(0xFF16222B), Color(0xFF465966), Color(0xFF18334A)))
-                                ))
-                                PlayerGlassDock(selected = selected.intValue, onSelected = {
-                                    commits.incrementAndGet()
-                                    selected.intValue = it
-                                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            fun bounds(index: Int) = Rect().also(awaitNode {
-                it.viewIdResourceName == dockTabId(index) && it.isVisibleToUser
-            }::getBoundsInScreen)
-            val home = bounds(0)
-            val movies = bounds(1)
-            val shows = bounds(2)
-            val regions = listOf(home, movies, shows)
-            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
-            fun inject(action: Int, x: Float, y: Float) {
-                if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
-                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
-                try {
-                    assertTrue("Pointer event reaches the real dock", automation.injectInputEvent(event, true))
-                } finally {
-                    event.recycle()
-                }
-            }
-            fun uncommitted() {
-                assertEquals("An uncompleted gesture never calls navigation", 0, commits.get())
-                assertTrue("Home remains the single committed destination", hasCommittedDockSelection(0))
-            }
-            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
-            inject(MotionEvent.ACTION_MOVE, shows.exactCenterX(), shows.exactCenterY() - 25f)
-            awaitStableScreenshot(regions).recycle()
-            captureSyntheticScreenshot("dock-diagonal-preview", settleMs = 0)
-            uncommitted()
-            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY() + 18f)
-            awaitStableScreenshot(regions).recycle()
-            captureSyntheticScreenshot("dock-reversal-preview", settleMs = 0)
-            uncommitted()
-            inject(MotionEvent.ACTION_CANCEL, movies.exactCenterX(), movies.exactCenterY() + 18f)
-            // Re-enter while the previous spring is still recovering, then cancel
-            // an endpoint pull. The preview may move but cannot change the route.
-            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
-            inject(MotionEvent.ACTION_MOVE, home.exactCenterX() - 30f, home.exactCenterY() - 18f)
-            awaitStableScreenshot(regions).recycle()
-            captureSyntheticScreenshot("dock-interrupted-endpoint-pull", settleMs = 0)
-            uncommitted()
-            inject(MotionEvent.ACTION_CANCEL, home.exactCenterX() - 30f, home.exactCenterY() - 18f)
-            awaitStableScreenshot(regions).recycle()
-            uncommitted()
-            inject(MotionEvent.ACTION_DOWN, home.exactCenterX(), home.exactCenterY())
-            inject(MotionEvent.ACTION_MOVE, movies.exactCenterX(), movies.exactCenterY())
-            uncommitted()
-            inject(MotionEvent.ACTION_UP, movies.exactCenterX(), movies.exactCenterY())
-            assertTrue("Release commits Movies exactly once", awaitCondition(5_000) {
-                commits.get() == 1 && hasCommittedDockSelection(1)
-            })
-            awaitStableScreenshot(regions).recycle()
-            assertEquals("Recovery cannot commit again", 1, commits.get())
-            captureSyntheticScreenshot("dock-committed-after-recovery", settleMs = 0)
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test(timeout = 30_000)
-    fun dockMotionOptOutAndSolidFallbackRetainAccessibleNavigation() {
-        val activity = launch()
-        val selected = mutableIntStateOf(0)
-        val mode = mutableIntStateOf(0)
-        val commits = AtomicInteger()
-        try {
-            enableAutomationViewIds()
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val source = rememberLayerBackdrop()
-                        val appearance = com.mangoloads.player.ui.glass.PlayerAppearance(glassMotion = mode.intValue != 1)
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides (mode.intValue != 3),
-                            LocalAppBackdrop provides source,
-                            com.mangoloads.player.ui.glass.LocalPlayerAppearance provides appearance,
-                            com.mangoloads.player.ui.glass.LocalGlassIndicator provides appearance.indicator,
-                            com.mangoloads.player.ui.glass.LocalReduceMotion provides (mode.intValue == 0),
-                            com.mangoloads.player.ui.glass.LocalReduceDynamicBlur provides (mode.intValue == 2),
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.matchParentSize().layerBackdrop(source).background(Color.Black))
-                                PlayerGlassDock(selected = selected.intValue, onSelected = {
-                                    commits.incrementAndGet()
-                                    selected.intValue = it
-                                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            for (setting in 0..3) {
-                instrumentation.runOnMainSync { mode.intValue = setting; selected.intValue = 0 }
-                assertTrue("Fallback mode $setting exposes the committed destination",
-                    awaitCondition(5_000) { hasCommittedDockSelection(0) && visibleDockTabs().size == 4 })
-                val home = Rect().also(awaitNode {
-                    it.viewIdResourceName == dockTabId(0) && it.isVisibleToUser
-                }::getBoundsInScreen)
-                val region = Rect(home.left - 10, home.top - 15, home.right + 10, home.bottom + 15)
-                val rest = awaitStableScreenshot(listOf(region))
-                try {
-                    if (setting <= 1) {
-                        val down = SystemClock.uptimeMillis()
-                        fun send(action: Int) {
-                            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
-                                home.exactCenterX(), home.exactCenterY(), 0)
-                            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
-                        }
-                        captureSyntheticScreenshot("dock-motion-opt-out-$setting-rest", settleMs = 0)
-                        send(MotionEvent.ACTION_DOWN)
-                        val held = awaitStableScreenshot(listOf(region))
-                        try {
-                            captureSyntheticScreenshot("dock-motion-opt-out-$setting-held", settleMs = 0)
-                            // The ordinary Material indication remains enabled in
-                            // reduced motion and is clipped to the selectable tab.
-                            // Test the region where an optical lift would overhang
-                            // the tab, independently of normal press feedback.
-                            var changedOutside = 0
-                            var testedOutside = 0
-                            for (py in region.top until region.bottom) for (px in region.left until region.right) {
-                                if (home.contains(px, py)) continue
-                                testedOutside++
-                                val before = rest.getPixel(px, py)
-                                val during = held.getPixel(px, py)
-                                if (kotlin.math.abs(android.graphics.Color.red(before) - android.graphics.Color.red(during)) > 8 ||
-                                    kotlin.math.abs(android.graphics.Color.green(before) - android.graphics.Color.green(during)) > 8 ||
-                                    kotlin.math.abs(android.graphics.Color.blue(before) - android.graphics.Color.blue(during)) > 8
-                                ) changedOutside++
-                            }
-                            assertTrue("Motion opt-out must not lift or illuminate outside the stable tab; mode=$setting changed=$changedOutside of $testedOutside",
-                                testedOutside > 0 && changedOutside <= maxOf(4, testedOutside / 100))
-                        } finally {
-                            held.recycle()
-                            send(MotionEvent.ACTION_CANCEL)
-                        }
-                    }
-                    captureSyntheticScreenshot("dock-fallback-mode-$setting", settleMs = 0)
-                    clickDockTab(1)
-                    assertTrue("Mode $setting permits one navigation action", awaitCondition(5_000) {
-                        commits.get() == setting + 1 && hasCommittedDockSelection(1)
-                    })
-                } finally {
-                    rest.recycle()
-                }
-            }
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 
@@ -2159,127 +1433,6 @@ class PreviewUiAndroidTest {
         }
         shell("mkdir -p /sdcard/Download/player-preview-screens")
         shell("screencap -p /sdcard/Download/player-preview-screens/$name.png")
-    }
-
-    @Test(timeout = 60_000)
-    fun continuousDockRendererRetainsCommittedIdentityAndReverses() {
-        val activity = launch()
-        val selection = mutableIntStateOf(0)
-        val phase = mutableFloatStateOf(0f)
-        val glass = mutableStateOf(false)
-        val progress = { phase.floatValue }
-        try {
-            enableAutomationViewIds()
-            isolateUiPreferences()
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    DeterministicGlassTestTheme {
-                        val source = rememberLayerBackdrop()
-                        CompositionLocalProvider(
-                            LocalLiquidGlassEnabled provides glass.value,
-                            LocalAppBackdrop provides source,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(
-                                    Modifier.matchParentSize().layerBackdrop(source)
-                                        .background(if (glass.value) Brush.horizontalGradient(
-                                            listOf(Color(0xFF13203A), Color(0xFFF6E5C8), Color(0xFF7A311B)),
-                                        ) else Brush.horizontalGradient(listOf(Color.Black, Color.Black))),
-                                )
-                                PlayerGlassDock(
-                                    selected = selection.intValue,
-                                    onSelected = { selection.intValue = it },
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                    collapseProgress = progress,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            fun frame(p: Float, selected: Int) {
-                instrumentation.runOnMainSync {
-                    selection.intValue = selected
-                    phase.floatValue = p
-                }
-                instrumentation.waitForIdleSync()
-                val expected = if (p < .55f) (0..3).map(::dockTabId).toSet()
-                    else setOf(dockTabId(if (selected == 3) 0 else selected), dockTabId(3))
-                assertTrue("phase=$p selected=$selected expected=$expected", awaitCondition(5_000) {
-                    val nodes = visibleDockTabs()
-                    nodes.size == expected.size &&
-                        nodes.map { it.viewIdResourceName }.toSet() == expected &&
-                        hasCommittedDockSelection(selected)
-                })
-            }
-            frame(0f, 0)
-            val expanded = Rect()
-            visibleDockTabs().forEach { node -> expanded.union(Rect().also(node::getBoundsInScreen)) }
-            assertTrue(expanded.width() > 0 && expanded.height() > 0)
-            val region = Rect(expanded).apply { inset(-16, -16) }
-            fun materialWidth(): Int {
-                val bitmap = awaitStableScreenshot(listOf(region))
-                return try {
-                    val y = expanded.centerY()
-                    (region.left.coerceAtLeast(0) until region.right.coerceAtMost(bitmap.width))
-                        .count { x ->
-                            val pixel = bitmap.getPixel(x, y)
-                            android.graphics.Color.red(pixel) > 12 ||
-                                android.graphics.Color.green(pixel) > 12 ||
-                                android.graphics.Color.blue(pixel) > 12
-                        }
-                } finally { bitmap.recycle() }
-            }
-            val initialWidth = materialWidth()
-            captureSyntheticScreenshot("dock-morph-solid-expanded", settleMs = 0)
-            frame(.35f, 0)
-            val middleWidth = materialWidth()
-            captureSyntheticScreenshot("dock-morph-solid-middle", settleMs = 0)
-            frame(1f, 0)
-            val compactWidth = materialWidth()
-            captureSyntheticScreenshot("dock-morph-solid-compact", settleMs = 0)
-            fun compactBounds() = visibleDockTabs().map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
-            val restBounds = compactBounds()
-            frame(1.08f, 0)
-            val contractedWidth = materialWidth()
-            assertTrue("The material contracts past compact rest: $contractedWidth < $compactWidth",
-                contractedWidth < compactWidth)
-            assertEquals("Overshoot must not shrink or move either touch target", restBounds, compactBounds())
-            captureSyntheticScreenshot("dock-morph-solid-overshoot", settleMs = 0)
-            frame(1f, 0)
-            assertEquals("The material returns to compact rest", compactWidth.toDouble(), materialWidth().toDouble(), 1.0)
-            assertEquals(restBounds, compactBounds())
-            assertTrue("Measured dock material should contract: $initialWidth > $middleWidth > $compactWidth",
-                initialWidth > middleWidth && middleWidth > compactWidth)
-            frame(.35f, 0)
-            assertEquals("Reversal at the same progress restores the same geometry", middleWidth.toDouble(),
-                materialWidth().toDouble(), 4.0)
-            frame(0f, 0)
-            assertEquals(initialWidth.toDouble(), materialWidth().toDouble(), 4.0)
-            for (selected in 0..3) {
-                frame(1f, selected)
-                val nodes = visibleDockTabs()
-                assertTrue(nodes.all { it.isClickable })
-                val bounds = nodes.map { Rect().also(it::getBoundsInScreen) }.sortedBy { it.left }
-                assertTrue("Compact actions must remain disjoint", bounds[0].right < bounds[1].left)
-                val minimumPx = (48 * context.resources.displayMetrics.density).toInt() - 2
-                assertTrue(bounds.all { it.width() >= minimumPx && it.height() >= minimumPx })
-                frame(0f, selected)
-            }
-            frame(1f, 2)
-            clickDockTab(3)
-            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(3) })
-            clickDockTab(0)
-            assertTrue(awaitCondition(5_000) { hasCommittedDockSelection(0) })
-            instrumentation.runOnMainSync { glass.value = true }
-            for ((index, p) in listOf(0f, .12f, .35f, .55f, .8f, 1f, 1.08f, 1f, .8f, .35f, 0f).withIndex()) {
-                frame(p, 0)
-                awaitStableScreenshot(listOf(region)).recycle()
-                captureSyntheticScreenshot("dock-morph-glass-$index", settleMs = 0)
-            }
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
     }
 
     @Test(timeout = 50_000)
@@ -4239,34 +3392,22 @@ class PreviewUiAndroidTest {
     @Test(timeout = 180_000)
     fun glassB2ProfileMenuPairedAndRendered() {
         val activity = launch()
-        val mango = mutableStateOf(false)
-        val scene = AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene?>()
         try {
             setProductionCinema(activity, "glass-b2", listOf(
                 DiscoveredLocalMedia("owned-glass", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
-            ), mangoMenus = mango, glassObserver = { scene.set(it) })
-            val samples = mutableListOf<Pair<Boolean, Long>>()
-            // Alternate the same production window and source. Time includes accessibility polling.
-            for (enabled in listOf(false, true, true, false, false, true)) {
-                instrumentation.runOnMainSync { mango.value = enabled }
-                SystemClock.sleep(250)
+            ))
+            val samples = mutableListOf<Long>()
+            repeat(3) {
                 val trigger = awaitNode { it.contentDescription?.toString() == "Open profile" }
                 val started = SystemClock.uptimeMillis()
                 click(trigger)
                 val ready = awaitNode { it.text?.toString() == "Account Settings" }
-                samples += enabled to (SystemClock.uptimeMillis() - started)
+                samples += SystemClock.uptimeMillis() - started
                 assertTrue("Settings action is visible", ready.isVisibleToUser)
-                if (enabled && android.os.Build.VERSION.SDK_INT >= 33) {
-                    assertTrue("The enabled menu must sample a live source on hardware", awaitCondition(5_000) {
-                        scene.get()?.let { it.enabled && it.engine.lastRenderLive } == true
-                    })
-                }
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 awaitNode { it.contentDescription?.toString() == "Open profile" }
             }
-            android.util.Log.i("GlassB2Perf", "accessibility_ready_ms=" + samples.joinToString { "${it.first}:${it.second}" })
-            instrumentation.runOnMainSync { mango.value = true }
-            SystemClock.sleep(250)
+            android.util.Log.i("GlassB2Perf", "accessibility_ready_ms=" + samples.joinToString())
             capturePosterTransition("glass-b2-open") {
                 click(awaitNode { it.contentDescription?.toString() == "Open profile" })
             }
@@ -4284,116 +3425,104 @@ class PreviewUiAndroidTest {
 
     @Test(timeout = 240_000)
     fun glassB3RailSearchAndEdgePaired() {
-        val activity=launch()
-        val mango=mutableStateOf(false)
-        val scene=AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene?>()
+        val activity = launch()
         try {
-            setProductionCinema(activity,"glass-b3",listOf(
-                DiscoveredLocalMedia("rail-film","Aurora.2022.mp4",LocalMediaKind.VIDEO),
-                DiscoveredLocalMedia("rail-film-2","Beacon.2023.mp4",LocalMediaKind.VIDEO)
-            ) + (1..24).map { DiscoveredLocalMedia("rail-extra-$it","Synthetic Film $it 2024.mp4",LocalMediaKind.VIDEO) },mangoMenus=mango,glassObserver={ scene.set(it) })
-            val times=mutableListOf<Pair<Boolean,Long>>()
-            val frameThread=android.os.HandlerThread("glass-b3-frames").apply { start() }
-            val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
-            val listener=android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            setProductionCinema(activity, "glass-b3", listOf(
+                DiscoveredLocalMedia("rail-film", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
+                DiscoveredLocalMedia("rail-film-2", "Beacon.2023.mp4", LocalMediaKind.VIDEO),
+            ) + (1..24).map { DiscoveredLocalMedia("rail-extra-$it", "Synthetic Film $it 2024.mp4", LocalMediaKind.VIDEO) })
+            val times = mutableListOf<Long>()
+            val frameThread = android.os.HandlerThread("glass-b3-frames").apply { start() }
+            val frames = java.util.Collections.synchronizedList(mutableListOf<Long>())
+            val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
                 frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION))
             }
             instrumentation.runOnMainSync {
-                activity.window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(frameThread.looper))
+                activity.window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(frameThread.looper))
             }
             try {
-                for (enabled in listOf(false,true,true,false,false,true)) {
-                    instrumentation.runOnMainSync { mango.value=enabled }
+                repeat(3) {
                     SystemClock.sleep(300)
                     frames.clear()
-                    val start=SystemClock.uptimeMillis()
+                    val start = SystemClock.uptimeMillis()
                     clickDockTab(1)
-                    assertTrue("Movies selected",awaitCondition(5_000) { hasCommittedDockSelection(1) })
-                    times+=enabled to (SystemClock.uptimeMillis()-start)
+                    assertTrue("Movies selected", awaitCondition(5_000) { hasCommittedDockSelection(1) })
+                    times += SystemClock.uptimeMillis() - start
                     SystemClock.sleep(250)
-                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                    val ordered = synchronized(frames) { frames.filter { it > 0 }.sorted() }
                     if (ordered.isNotEmpty()) android.util.Log.i("GlassB3Perf",
-                        "mango=$enabled frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                        "frames=${ordered.size} p50_ns=${ordered[(ordered.size - 1) / 2]} p95_ns=${ordered[((ordered.size - 1) * .95).toInt()]}")
                     clickDockTab(0)
-                    assertTrue("Home selected",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+                    assertTrue("Home selected", awaitCondition(5_000) { hasCommittedDockSelection(0) })
                 }
-                fun gesture(points: List<Pair<Float,Float>>) {
-                    val down=SystemClock.uptimeMillis()
-                    fun send(action: Int, p: Pair<Float,Float>) {
-                        val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,p.first,p.second,0)
-                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
-                        try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+                fun gesture(points: List<Pair<Float, Float>>) {
+                    val down = SystemClock.uptimeMillis()
+                    fun send(action: Int, p: Pair<Float, Float>) {
+                        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, p.first, p.second, 0)
+                        event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
                     }
-                    send(MotionEvent.ACTION_DOWN,points.first())
+                    send(MotionEvent.ACTION_DOWN, points.first())
                     try {
-                        for (p in points.drop(1)) { SystemClock.sleep(24); send(MotionEvent.ACTION_MOVE,p) }
-                    } finally { send(MotionEvent.ACTION_UP,points.last()) }
+                        for (p in points.drop(1)) { SystemClock.sleep(24); send(MotionEvent.ACTION_MOVE, p) }
+                    } finally { send(MotionEvent.ACTION_UP, points.last()) }
                 }
-                fun reportFrames(label: String, enabled: Boolean) {
-                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                fun reportFrames(label: String) {
+                    val ordered = synchronized(frames) { frames.filter { it > 0 }.sorted() }
                     if (ordered.isNotEmpty()) android.util.Log.i("GlassB3Perf",
-                        "$label mango=$enabled frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                        "$label frames=${ordered.size} p50_ns=${ordered[(ordered.size - 1) / 2]} p95_ns=${ordered[((ordered.size - 1) * .95).toInt()]}")
                 }
-                for (enabled in listOf(false,true,true,false,false,true)) {
-                    instrumentation.runOnMainSync { mango.value=enabled }
+                repeat(2) {
                     SystemClock.sleep(300)
-                    val page=Rect().also { awaitNode { it.viewIdResourceName=="cinema-catalogue-HOME" }.getBoundsInScreen(it) }
-                    val x=page.exactCenterX()
+                    val page = Rect().also { awaitNode { it.viewIdResourceName == "cinema-catalogue-HOME" }.getBoundsInScreen(it) }
+                    val x = page.exactCenterX()
                     frames.clear()
-                    gesture((0..12).map { x to (page.bottom*.80f-page.height()*.48f*it/12f) })
+                    gesture((0..12).map { x to (page.bottom * .80f - page.height() * .48f * it / 12f) })
                     SystemClock.sleep(350)
-                    reportFrames("scroll",enabled)
+                    reportFrames("scroll")
                     clickDockTab(0)
-                    assertTrue("Home restored",awaitCondition(5_000) { hasCommittedDockSelection(0) })
+                    assertTrue("Home restored", awaitCondition(5_000) { hasCommittedDockSelection(0) })
                     SystemClock.sleep(500)
-                    val home=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(0) }.getBoundsInScreen(it) }
-                    // Scrolling can leave the dock compact after returning
-                    // Home. Search remains visible in both dock states.
-                    val search=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(3) }.getBoundsInScreen(it) }
+                    val home = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(0) }.getBoundsInScreen(it) }
+                    val search = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(3) }.getBoundsInScreen(it) }
                     frames.clear()
-                    gesture(listOf(.25f,.5f,.75f,.5f,.25f,0f).map {
-                        (home.exactCenterX()+(search.exactCenterX()-home.exactCenterX())*it) to home.exactCenterY()
+                    gesture(listOf(.25f, .5f, .75f, .5f, .25f, 0f).map {
+                        (home.exactCenterX() + (search.exactCenterX() - home.exactCenterX()) * it) to home.exactCenterY()
                     })
                     SystemClock.sleep(250)
-                    reportFrames("drag_reverse",enabled)
+                    reportFrames("drag_reverse")
                 }
             } finally {
                 instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
                 frameThread.quitSafely()
             }
-            android.util.Log.i("GlassB3Perf","selection_ready_ms="+times.joinToString { "${it.first}:${it.second}" })
-            val home=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(0) }.getBoundsInScreen(it) }
-            val movies=Rect().also { awaitNode { it.viewIdResourceName==dockTabId(1) }.getBoundsInScreen(it) }
-            val down=SystemClock.uptimeMillis()
-            fun inject(action: Int,x: Float) {
-                val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,home.exactCenterY(),0)
-                event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
-                try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+            android.util.Log.i("GlassB3Perf", "selection_ready_ms=" + times.joinToString())
+            val home = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(0) }.getBoundsInScreen(it) }
+            val movies = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(1) }.getBoundsInScreen(it) }
+            val down = SystemClock.uptimeMillis()
+            fun inject(action: Int, x: Float) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, home.exactCenterY(), 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
-            inject(MotionEvent.ACTION_DOWN,home.exactCenterX())
+            inject(MotionEvent.ACTION_DOWN, home.exactCenterX())
             try {
-                for (fraction in listOf(.25f,.5f,.75f,.5f,.25f)) {
+                for (fraction in listOf(.25f, .5f, .75f, .5f, .25f)) {
                     SystemClock.sleep(60)
-                    inject(MotionEvent.ACTION_MOVE,home.exactCenterX()+(movies.exactCenterX()-home.exactCenterX())*fraction)
+                    inject(MotionEvent.ACTION_MOVE, home.exactCenterX() + (movies.exactCenterX() - home.exactCenterX()) * fraction)
                 }
-            } finally { inject(MotionEvent.ACTION_CANCEL,home.exactCenterX()) }
-            assertTrue("Canceled drag leaves Home committed",awaitCondition(5_000) { hasCommittedDockSelection(0) })
-            if (android.os.Build.VERSION.SDK_INT >= 33) assertTrue("Live rail",awaitCondition(5_000) {
-                scene.get()?.engine?.lastRenderLive == true
-            })
+            } finally { inject(MotionEvent.ACTION_CANCEL, home.exactCenterX()) }
+            assertTrue("Canceled drag leaves Home committed", awaitCondition(5_000) { hasCommittedDockSelection(0) })
             val searchTarget = Rect().also { awaitNode { it.viewIdResourceName == dockTabId(3) }.getBoundsInScreen(it) }
             capturePosterTransition("glass-b3-search-open") { tapPosterForCapture(searchTarget) }
-            val input=awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused }
-            for (prefix in listOf("A","Au","Aur","unmatched","")) {
+            val input = awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+            for (prefix in listOf("A", "Au", "Aur", "unmatched", "")) {
                 assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,prefix)
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prefix)
                 }))
-                assertNotNull(awaitNode { it.className?.toString()?.contains("EditText")==true && it.isFocused })
+                assertNotNull(awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused })
             }
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            // Insets can report hidden before the Back event reaches the app.
-            // Require a stable Search destination with a hidden IME before
-            // sending a second Back. A pending route change must finish first.
             var hiddenSince: Long? = null
             var searchReady = false
             val firstBackSettled = awaitCondition(15_000) {
@@ -4554,40 +3683,30 @@ class PreviewUiAndroidTest {
     @Test(timeout = 900_000)
     fun glassB4SettingsRoutesAndReturn() {
         val activity = launch()
-        val mango = mutableStateOf(false)
-        val applied = AtomicReference<Boolean?>()
-        val scene = AtomicReference<com.mangoloads.player.ui.glass.ConsumerGlassScene>()
-        fun setMode(enabled: Boolean) {
-            instrumentation.runOnMainSync { mango.value = enabled }
-            assertTrue("The requested sheet mode has recomposed", awaitCondition(6_000) {
-                applied.get() == enabled && (!enabled || scene.get()?.enabled == true)
-            })
-        }
         try {
             setProductionCinema(activity, "glass-b4", listOf(
-                DiscoveredLocalMedia("b4-film", "Aurora.2022.mp4", LocalMediaKind.VIDEO)
-            ), mangoMenus = mango, glassObserver = { scene.set(it) }, modeApplied = applied)
-            val frameThread=android.os.HandlerThread("glass-b4-frames").apply { start() }
-            val frames=java.util.Collections.synchronizedList(mutableListOf<Long>())
-            val listener=android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                DiscoveredLocalMedia("b4-film", "Aurora.2022.mp4", LocalMediaKind.VIDEO),
+            ))
+            val frameThread = android.os.HandlerThread("glass-b4-frames").apply { start() }
+            val frames = java.util.Collections.synchronizedList(mutableListOf<Long>())
+            val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
                 frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION))
             }
             instrumentation.runOnMainSync {
                 activity.window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(frameThread.looper))
             }
             try {
-                for (enabled in listOf(false,true,true,false,false,true)) {
-                    setMode(enabled)
+                repeat(3) {
                     click(awaitNode { it.contentDescription?.toString() == "Open profile" })
                     frames.clear()
-                    val start=SystemClock.uptimeMillis()
+                    val start = SystemClock.uptimeMillis()
                     click(text("Account Settings"))
                     awaitNode { it.contentDescription?.toString() == "Close settings" }
-                    val elapsed=SystemClock.uptimeMillis()-start
+                    val elapsed = SystemClock.uptimeMillis() - start
                     SystemClock.sleep(250)
-                    val ordered=synchronized(frames) { frames.filter { it > 0 }.sorted() }
+                    val ordered = synchronized(frames) { frames.filter { it > 0 }.sorted() }
                     assertTrue("Sheet frames recorded", ordered.isNotEmpty())
-                    android.util.Log.i("GlassB4Perf", "mango=$enabled ready_ms=$elapsed frames=${ordered.size} p50_ns=${ordered[(ordered.size-1)/2]} p95_ns=${ordered[((ordered.size-1)*.95).toInt()]}")
+                    android.util.Log.i("GlassB4Perf", "ready_ms=$elapsed frames=${ordered.size} p50_ns=${ordered[(ordered.size - 1) / 2]} p95_ns=${ordered[((ordered.size - 1) * .95).toInt()]}")
                     click(awaitNode { it.contentDescription?.toString() == "Close settings" })
                     awaitNode { it.contentDescription?.toString() == "Open profile" }
                 }
@@ -4595,72 +3714,63 @@ class PreviewUiAndroidTest {
                 instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
                 frameThread.quitSafely()
             }
-            for (enabled in listOf(false, true)) {
-                setMode(enabled)
-                click(awaitNode { it.contentDescription?.toString() == "Open profile" })
-                if (enabled) capturePosterTransition("glass-b4-settings-open") { click(text("Account Settings")) }
-                else click(text("Account Settings"))
-                awaitNode { it.contentDescription?.toString() == "Close settings" }
-                if (enabled) {
-                    val closeBounds=Rect().also { awaitNode { it.contentDescription?.toString() == "Close settings" }.getBoundsInScreen(it) }
-                    val x=activeScreenBounds().exactCenterX()
-                    val y=(closeBounds.top-24).toFloat()
-                    val down=SystemClock.uptimeMillis()
-                    fun cancelTouch(action: Int, atY: Float) {
-                        val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,atY,0)
-                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
-                        try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
-                    }
-                    cancelTouch(MotionEvent.ACTION_DOWN,y)
-                    cancelTouch(MotionEvent.ACTION_MOVE,y+40)
-                    cancelTouch(MotionEvent.ACTION_CANCEL,y+40)
-                    awaitNode { it.contentDescription?.toString() == "Close settings" }
-                }
-                for (route in listOf("Profile", "Appearance", "Playback", "Trailers", "Audio & Subtitles",
-                    "Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore",
-                    "Diagnostics & Privacy", "About & Updates")) {
-                    android.util.Log.i("GlassB4Route", "opening mango=$enabled route=$route")
-                    val label = if (route == "Profile") "Edit Profile" else route
-                    tapSettledSettingsAction(label)
-                    if (enabled) awaitNode { it.contentDescription?.toString() == "Back to settings" }
-                    else awaitNode { it.text?.toString() == "‹ Settings" }
-                    if (route == "Appearance") {
-                        click(revealSettingsAction("Appearance and Liquid Glass"))
-                        awaitNode { it.text?.toString() == "Find an appearance setting" ||
-                            it.className?.toString()?.contains("EditText") == true }
-                        click(text("Find an appearance setting"))
-                        awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
-                        assertTrue("Appearance keyboard appears", awaitCondition(8_000) {
-                            var visible=false
-                            instrumentation.runOnMainSync {
-                                visible=ViewCompat.getRootWindowInsets(activity.window.decorView)
-                                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-                            }
-                            visible
-                        })
-                        // Exercise the platform back gesture before navigating away from the field.
-                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                        var hiddenSamples = 0
-                        assertTrue("Appearance keyboard closes", awaitCondition(12_000) {
-                            var hidden=false
-                            instrumentation.runOnMainSync {
-                                val insets=ViewCompat.getRootWindowInsets(activity.window.decorView)
-                                hidden=insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
-                                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
-                            }
-                            hiddenSamples=if (hidden) hiddenSamples+1 else 0
-                            hiddenSamples >= 4
-                        })
-                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                        awaitNode { it.contentDescription?.toString() == "Close settings" }
-                        if (!enabled) continue
-                    }
-                    if (enabled) click(awaitNode { it.contentDescription?.toString() == "Back to settings" })
-                    else click(text("‹ Settings"))
-                }
-                click(awaitNode { it.contentDescription?.toString() == "Close settings" })
-                awaitNode { it.contentDescription?.toString() == "Open profile" }
+            click(awaitNode { it.contentDescription?.toString() == "Open profile" })
+            capturePosterTransition("glass-b4-settings-open") { click(text("Account Settings")) }
+            awaitNode { it.contentDescription?.toString() == "Close settings" }
+            val closeBounds = Rect().also { awaitNode { it.contentDescription?.toString() == "Close settings" }.getBoundsInScreen(it) }
+            val x = activeScreenBounds().exactCenterX()
+            val y = (closeBounds.top - 24).toFloat()
+            val down = SystemClock.uptimeMillis()
+            fun cancelTouch(action: Int, atY: Float) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, atY, 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
+            cancelTouch(MotionEvent.ACTION_DOWN, y)
+            cancelTouch(MotionEvent.ACTION_MOVE, y + 40)
+            cancelTouch(MotionEvent.ACTION_CANCEL, y + 40)
+            awaitNode { it.contentDescription?.toString() == "Close settings" }
+            for (route in listOf("Profile", "Appearance", "Playback", "Trailers", "Audio & Subtitles",
+                "Library & Files", "IMDb ratings", "Hidden Titles", "Storage", "Backup & Restore",
+                "Diagnostics & Privacy", "About & Updates")) {
+                android.util.Log.i("GlassB4Route", "opening route=$route")
+                val label = if (route == "Profile") "Edit Profile" else route
+                tapSettledSettingsAction(label)
+                awaitNode { it.contentDescription?.toString() == "Back to settings" }
+                if (route == "Appearance") {
+                    click(revealSettingsAction("Appearance and Liquid Glass"))
+                    awaitNode { it.text?.toString() == "Find an appearance setting" ||
+                        it.className?.toString()?.contains("EditText") == true }
+                    click(text("Find an appearance setting"))
+                    awaitNode { it.className?.toString()?.contains("EditText") == true && it.isFocused }
+                    assertTrue("Appearance keyboard appears", awaitCondition(8_000) {
+                        var visible = false
+                        instrumentation.runOnMainSync {
+                            visible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                        }
+                        visible
+                    })
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    var hiddenSamples = 0
+                    assertTrue("Appearance keyboard closes", awaitCondition(12_000) {
+                        var hidden = false
+                        instrumentation.runOnMainSync {
+                            val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            hidden = insets?.isVisible(WindowInsetsCompat.Type.ime()) == false &&
+                                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
+                        }
+                        hiddenSamples = if (hidden) hiddenSamples + 1 else 0
+                        hiddenSamples >= 4
+                    })
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    awaitNode { it.contentDescription?.toString() == "Close settings" }
+                    continue
+                }
+                click(awaitNode { it.contentDescription?.toString() == "Back to settings" })
+            }
+            click(awaitNode { it.contentDescription?.toString() == "Close settings" })
+            awaitNode { it.contentDescription?.toString() == "Open profile" }
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 

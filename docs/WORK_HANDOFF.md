@@ -1,9 +1,9 @@
-## 2026-12-22 · Fix Programme Progress Tracker
-- **Milestone 1 (Playback & Subtitles):** DONE (`d4a51f6`: surface timeout/recovery, GL cleanup, background autoplay, seek coalescing, original-audio vs dub, subtitle encodings & saved Off/Match guard, SubDL retry storm, resume/watch-state wipes).
-- **Milestone 2 (Broken UI & Search):** DONE (`273f5f1`: Settings sheet z-order, Confirmation order, Search/File Manager ranking & Unicode initials, TitlePage request race/scroll/duplicate keys, FeaturedPager opening flag, ProfileAvatar gradient/color bounds, SubDlSettings, privacy links, SAF folder switch safety, MediaNameParser year rollover).
-- **Milestone 3 (Ratings, Metadata & Security):** DONE (`5323bd8`: ratings crash loop/regex/temp cleanup/cancel/preflight, clear confirmation & app scope, main-thread metadata offloaded to IO, single-title JSONException & manual backoff fix, HTTP redirect/episode thumbnail/null guards, backup AtomicFile & FD leak fixes, BoundedInput overflow, 7 stale workflows removed).
-- **Milestone 4 (Previews & Artwork):** DONE (OnlinePreviewAction fresh consent & modal suppression, OwnedTrailerHero lease key & 720p cap, PreviewEvidence expiry/clear/fsync, stuck "Checking tracks…" fix, EpisodeCard reduceBlur, atomic video artwork cache replacement, parent check in artwork resolver). Python 166/166 OK.
-- **Milestone 5 (Verify & Ship):** DONE (`b179762` -> CI `51012520308` green; signed release run `51013611777` published `v0.1.1916` / `brrPlayer-release-1916.apk`, verified signed in-place upgrade from `v0.1.1912`). Physical OPPO Reno10 testing remains unverified.
+## 2026-12-26 · Water / Glasmio Migration Tracker
+- **Milestone 1–4 (Prior Fix Programme):** DONE (`d4a51f6`, `273f5f1`, `5323bd8`, previews/artwork).
+- **Milestone 5 (Prior Signed Release):** DONE (`b179762`, `v0.1.1916` / `brrPlayer-release-1916.apk` live on GitHub Releases).
+- **Water Migration Step 1–2 (Submodule & UI/Glass Replacement):** DONE in working tree (`vendor/water` at `ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`, `minSdk = 31`, `vendor/mango-glass` and legacy `ui/glass`/`ui/water` removed).
+- **Water Migration Step 3 (Tests, Notices & CI):** IN PROGRESS — Python contracts/notices/tests updated; pushing to `main` for Android CI verification (no new signed release yet).
+- **Follow-ups:** Evaluate `GlasmioDecoratedNavDisplay`, `GlasmioFloatingSearch`, and keeping `OwnedTrailerHero` `TextureView` outside catalogue `layerBackdrop`; API 29–30 support dropped at owner-approved `minSdk = 31`.
 
 ## 2026-12-21 · Player quality and Water separation
 
