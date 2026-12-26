@@ -7,6 +7,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.SingletonImageLoader
 import com.mangoloads.player.network.rejectCatalogueRedirect
 import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
 import java.io.IOException
 
 /** Keeps approved catalogue image requests on their validated origin. */
@@ -42,7 +43,7 @@ class PlayerApplication : Application(), SingletonImageLoader.Factory {
             }
             .diskCache {
                 coil3.disk.DiskCache.Builder()
-                    .directory(context.cacheDir.resolve("image_cache"))
+                    .directory(context.cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizeBytes(64L * 1024L * 1024L)
                     .build()
             }

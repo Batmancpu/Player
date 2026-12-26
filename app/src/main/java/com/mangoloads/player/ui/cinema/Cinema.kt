@@ -3201,7 +3201,6 @@ private fun DetailHeader(
                     }
                     onPlay(origin, resolvedArtwork)
                 },
-                backdrop = backdrop,
                 emphasis = GlassEmphasis.Prominent,
                 size = GlasmioButtonSize.Large,
                 modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp)
