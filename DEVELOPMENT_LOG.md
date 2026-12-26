@@ -4423,3 +4423,9 @@ Further review found the first artwork redirect guard detected a catalogue redir
 - **Untouched boundaries:** `vendor/nextlib`, `data/`, Room schemas, Media3 playback backend, SAF handling, offline/privacy/diagnostic rules, and `vendor/water` (`io.github.neoruaa.glasmio.*`).
 - **Verification:** Local Python contract checks run before push (3 expected `test_nextlib_build_policy.py` failures locally because `vendor/nextlib` is uninitialized in this VM; CI checks out submodules recursively). Android Gradle build, R8, ABI/16 KiB, manifest, and native license checks pending GitHub Actions `Android CI` on `main`.
 - **Next action:** Commit and push directly to `main`, monitor `Android CI`, and fix any compile/AGP/packaging errors surfaced by CI.
+
+### Align root AGP 9.3.1 → 9.4.1 for Water composite build · 2026-12-26
+
+- **Change:** Updated `com.android.application`, `com.android.library`, and `com.android.test` in `build.gradle.kts` from `9.3.1` to `9.4.1` so the root build matches `vendor/water` (`ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`). `settings.gradle.kts` already patches the generated NextLib copy to match `rootAgpVersion`.
+- **Evidence:** CI run `51897109498` (`c8be4a1`) passed `Prepare cached native libraries` and `Verify release-checker regression fixtures` (including NextLib checks), then failed `:app:kspDebugKotlin` classpath resolution due to `AgpVersionCompatibilityRule` rejecting mixed AGP `9.4.1` and `9.3.1`.
+- **Next action:** Push to `main` and monitor the next `Android CI` run.
