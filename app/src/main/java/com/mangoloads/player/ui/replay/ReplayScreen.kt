@@ -146,6 +146,7 @@ internal fun ReplayScreen(onClose: () -> Unit) {
         LocalLiquidGlassEnabled provides optical,
         LocalReduceDynamicBlur provides !optical,
     ) {
+        io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider(backdrop = backdrop) {
         Box(Modifier.fillMaxSize().background(LocalReplayInk.current).safeDrawingPadding().semantics { paneTitle = "Replay" }) {
             val recorded = if (optical) Modifier.layerBackdrop(backdrop) else Modifier
             val current = state
@@ -227,6 +228,7 @@ internal fun ReplayScreen(onClose: () -> Unit) {
                     }) { Text("Cancel") } },
                 )
             }
+        }
         }
     }
 }
@@ -433,12 +435,15 @@ private fun ReplayChromeButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val fill = if (optical && backdrop != null) Modifier.cinemaGlass(backdrop, true, Pill, ReplayPanel.copy(alpha = .68f))
-        else Modifier.background(ReplayPanel, Pill)
-    Text(label, modifier.clip(Pill).then(fill).border(1.dp, Color.White.copy(alpha = .12f), Pill)
-        .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight()
-        .padding(horizontal = 17.dp, vertical = 8.dp), color = ReplayCream,
-        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    io.github.neoruaa.glasmio.ui.GlasmioButton(
+        onClick = onClick,
+        backdrop = backdrop ?: io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop(),
+        sampleBackdrop = optical && backdrop != null,
+        size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium,
+        modifier = modifier,
+    ) {
+        Text(label, color = ReplayCream, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 private data class ReplayStory(val tag: String, val headline: String, val body: String, val color: Color)

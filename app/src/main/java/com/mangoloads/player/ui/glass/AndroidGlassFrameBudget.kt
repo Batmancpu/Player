@@ -43,9 +43,18 @@ private fun observeSustainedGlassBudget(window: Window, enabled: Boolean): Glass
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
             // Android reuses the metrics object. Read only system numbers inside this callback.
             if (listening && metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) {
-                com.mangoloads.player.ui.privacy.uiFrameDeadlineSamples.record(
-                    metrics.getMetric(FrameMetrics.TOTAL_DURATION),
-                    metrics.getMetric(FrameMetrics.DEADLINE), dropped,
+                val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+                val deadlineNs = metrics.getMetric(FrameMetrics.DEADLINE)
+                com.mangoloads.player.ui.privacy.uiFrameDeadlineSamples.record(totalNs, deadlineNs, dropped)
+                com.mangoloads.player.ui.privacy.uiFrameStageSamples.record(
+                    totalNs = totalNs,
+                    layoutMeasureNs = metrics.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION),
+                    drawNs = metrics.getMetric(FrameMetrics.DRAW_DURATION),
+                    syncNs = metrics.getMetric(FrameMetrics.SYNC_DURATION),
+                    commandIssueNs = metrics.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION),
+                    swapBuffersNs = metrics.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION),
+                    deadlineNs = deadlineNs,
+                    droppedReports = dropped,
                 )
             }
             if (listening && metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) {

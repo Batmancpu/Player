@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -171,7 +171,12 @@ internal fun PlayerTrackSelectionSheet(
                 },
             )
         },
-    ) { CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) { content() } }
+    ) {
+        val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+        CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) {
+            Box(Modifier.padding(top = topInset)) { content() }
+        }
+    }
 }
 
 @Composable
@@ -193,7 +198,9 @@ internal fun TrackOptionRow(label: String, selected: Boolean, onActivate: () -> 
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (selected) SfIcon(systemName = "checkmark", contentDescription = null, size = 16.dp, tint = PlayerPalette.textPrimary)
+        }
         Text(label, modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
     }
 }

@@ -73,11 +73,12 @@ internal val PlayerTypography: Typography = glasmioTypography(fontFamily = FontF
 @Composable
 fun PlayerTheme(
     appearance: GlassAppearance = GlassAppearance(),
+    accentColor: Color = PlayerPalette.accent,
     content: @Composable () -> Unit,
 ) {
     val fontConfig = rememberGlasmioFontConfig(bodyFamily = FontFamily.Default)
-    val colorScheme = remember { glasmioColorScheme(isDark = true, accent = PlayerPalette.accent) }
-    val glassColors = remember { defaultGlassColors(isDark = true, accent = PlayerPalette.accent) }
+    val colorScheme = remember(accentColor) { glasmioColorScheme(isDark = true, accent = accentColor) }
+    val glassColors = remember(accentColor) { defaultGlassColors(isDark = true, accent = accentColor) }
     val typography = remember(fontConfig.bodyFamily) { glasmioTypography(fontFamily = fontConfig.bodyFamily) }
     val dimensions = remember { GlassDimensions() }
     val shapes = remember { GlasmioShapes() }

@@ -407,19 +407,22 @@ internal fun FeaturedPager(
                     val offerResume = if (preferred == null) resume.containsKey(title.key)
                         else (rawPositions[preferred.documentId]?.positionMs ?: 0L) > 0L
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                        enabled = media != null,
-                        onClick = { media?.let {
-                            opening = true
-                            onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin())
-                        } },
-                        modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp).onGloballyPositioned { playCoordinates = it },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF1D1D1F)),
-                    ) {
-                        PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
-                    }
+                        io.github.neoruaa.glasmio.ui.GlasmioButton(
+                            onClick = { media?.let {
+                                opening = true
+                                onPlayFromControl(it, resolvedArtwork, playCoordinates.playbackOrigin())
+                            } },
+                            backdrop = heroBackdrop,
+                            enabled = media != null,
+                            emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                            size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                            modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp)
+                                .onGloballyPositioned { playCoordinates = it },
+                        ) {
+                            PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
+                        }
 
                         IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp)
                             .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {

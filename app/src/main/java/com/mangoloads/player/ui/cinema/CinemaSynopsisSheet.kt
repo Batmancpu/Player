@@ -42,9 +42,10 @@ internal fun CinemaSynopsisSheet(title: String, synopsis: String, onDismiss: () 
             )
         },
     ) {
+        val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(top = topInset + 8.dp, start = 24.dp, end = 24.dp, bottom = 16.dp),
         ) {
             Text(
                 synopsis.ifBlank { "Synopsis unavailable." },

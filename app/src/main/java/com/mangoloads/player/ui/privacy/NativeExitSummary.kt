@@ -12,7 +12,8 @@ internal data class NativeExitSummary(val signal: Int?, val frames: List<NativeE
 
 private val allowedModules = setOf(
     "libavcodec.so", "libavformat.so", "libavutil.so", "libswresample.so", "libswscale.so",
-    "libass.so", "libmediainfo.so", "libmedia3ext.so", "libc.so", "libart.so", "libhwui.so",
+    "libass.so", "libmediainfo.so", "libmedia3ext.so", "libglasmio_liquid_menu_sdf.so",
+    "libc.so", "libart.so", "libhwui.so",
 )
 private val buildIdPattern = Regex("[a-fA-F0-9]{8,64}")
 

@@ -26,7 +26,7 @@ internal fun copyDiagnosticReport(context: Context, report: String) {
 
 /** Keep copied reports within the UTF-8 budget without splitting a Unicode code point. */
 internal fun boundedDiagnosticReport(report: String): String {
-    val limit = 24 * 1024
+    val limit = 48 * 1024
     if (report.toByteArray(Charsets.UTF_8).size <= limit) return report
     val suffix = "\n[Report truncated]\n"
     val budget = limit - suffix.toByteArray(Charsets.UTF_8).size

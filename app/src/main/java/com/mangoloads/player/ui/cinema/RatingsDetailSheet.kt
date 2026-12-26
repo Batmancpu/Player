@@ -58,10 +58,11 @@ internal fun RatingsDetailSheet(
             )
         },
     ) {
+        val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(top = topInset + 6.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
                 .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

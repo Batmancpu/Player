@@ -1,9 +1,9 @@
 ## 2026-12-26 · Water / Glasmio Migration Tracker
-- **Milestone 1–4 (Prior Fix Programme):** DONE (`d4a51f6`, `273f5f1`, `5323bd8`, previews/artwork).
-- **Milestone 5 (Prior Signed Release):** DONE (`b179762`, `v0.1.1916` / `brrPlayer-release-1916.apk` live on GitHub Releases).
-- **Water Migration Step 1–2 (Submodule & UI/Glass Replacement):** DONE in working tree (`vendor/water` at `ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`, `minSdk = 31`, `vendor/mango-glass` and legacy `ui/glass`/`ui/water` removed).
-- **Water Migration Step 3 (Tests, Notices & CI):** IN PROGRESS — Python contracts/notices/tests updated; pushing to `main` for Android CI verification (no new signed release yet).
-- **Follow-ups:** Evaluate `GlasmioDecoratedNavDisplay`, `GlasmioFloatingSearch`, and keeping `OwnedTrailerHero` `TextureView` outside catalogue `layerBackdrop`; API 29–30 support dropped at owner-approved `minSdk = 31`.
+- **Phase 1 (Submodule & Core Replacement):** DONE (`265b33f`, CI `51921175180` green; `vendor/water` `v0.2.140` at `ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`, `minSdk = 31`, legacy `mango-glass`/copies removed).
+- **Phase 2 (Audit Fixes, Optimizations & A-to-Z Diagnostics v6):** DONE locally — `LocalGlassAppearance` wired, sheet top insets fixed, scroll edges deferred, Coil/canvas/threshold optimizations, key `GlasmioButton` + `GlasmioSegmentedControl` upgrades, privacy-safe v6 report + unit tests (`160/163` Python local; 3 `nextlib` run in CI).
+- **Prior Live Release:** `v0.1.1952` (`com.mangoloads.player`, permanent cert).
+- **Release Gate:** IN PROGRESS — committing to `main`, verifying push CI, then publishing signed ARM64 APK via `ci.yml` (`publish_release=true`).
+- **Remaining Follow-ups:** Secondary Material3/custom screens (`Addons`/`SubDl`/`IMDb`/`Backup`/`PlayerMenuPanel`/`CinemaSearchField`), Details `OwnedTrailerHero` outside `layerBackdrop`, ~17 unused `AppearanceSettings` knobs, API 29–30 dropped (`minSdk = 31`), physical OPPO Reno10 testing pending.
 
 ## 2026-12-21 · Player quality and Water separation
 

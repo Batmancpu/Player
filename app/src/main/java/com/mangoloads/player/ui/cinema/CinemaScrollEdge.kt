@@ -51,6 +51,7 @@ internal fun CinemaScrollEdge(
     // Text contrast remains available when optical blur is disabled or unsupported.
     Canvas(band) {
         val alpha = opacity().coerceIn(0f, 1f)
+        if (alpha <= 0.001f) return@Canvas
         drawRect(
             Brush.verticalGradient(
                 0f to base.copy(alpha = alpha * 0.075f),
@@ -67,25 +68,53 @@ internal fun CinemaStatusGlyphContrast(opacity: () -> Float, modifier: Modifier 
     val statusHeight = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     Canvas(modifier.fillMaxWidth().height(statusHeight)) {
         val alpha = opacity().coerceIn(0f, 1f) * maxAlpha.coerceIn(0f, 1f)
+        if (alpha <= 0.001f) return@Canvas
         drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = alpha),
             .35f to Color.Black.copy(alpha = alpha * .5f), 1f to Color.Transparent))
     }
 }
 
-/** Blur only the artwork layer. Cached graphics layers share one recorded source. */
+/** Blur only the artwork layer. Cached graphics layers and masks avoid per-frame allocations. */
 @Composable
 internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
-    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
+    if (!enabled) return this
     val density = LocalDensity.current
     val source = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val soft = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val softer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val layerPaint = androidx.compose.runtime.remember { androidx.compose.ui.graphics.Paint() }
     val effects = androidx.compose.runtime.remember(density) {
         with(density) {
             listOf(8.dp.toPx(), 16.dp.toPx()).map { radius ->
                 android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)
                     .asComposeRenderEffect()
             }
+        }
+    }
+    val maskCache = androidx.compose.runtime.remember {
+        object {
+            var width = -1f
+            var height = -1f
+            var bounds = androidx.compose.ui.geometry.Rect.Zero
+            var softBrush: Brush? = null
+            var softerBrush: Brush? = null
+            fun feather(start: Float, end: Float): Brush = Brush.verticalGradient(
+                0f to Color.Transparent, start to Color.Transparent,
+                (start + (end - start) * .25f) to Color.White.copy(alpha = .15625f),
+                (start + (end - start) * .5f) to Color.White.copy(alpha = .5f),
+                (start + (end - start) * .75f) to Color.White.copy(alpha = .84375f),
+                end to Color.White, 1f to Color.White,
+            )
+            fun ensure(w: Float, h: Float) {
+                if (w == width && h == height && softBrush != null && softerBrush != null) return
+                width = w
+                height = h
+                bounds = androidx.compose.ui.geometry.Rect(0f, 0f, w, h)
+                softBrush = feather(.35f, .68f)
+                softerBrush = feather(.68f, .98f)
+            }
+            fun brushFor(start: Float, end: Float): Brush =
+                if (start == .35f && end == .68f) softBrush!! else softerBrush!!
         }
     }
     return drawWithContent {
@@ -96,17 +125,12 @@ internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
         softer.record { drawLayer(source) }
         drawLayer(source)
         if (size.height > 0f) {
+            maskCache.ensure(size.width, size.height)
+            val canvas = drawContext.canvas
             fun overlay(layer: androidx.compose.ui.graphics.layer.GraphicsLayer, start: Float, end: Float) {
-                val canvas = drawContext.canvas
-                canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
+                canvas.saveLayer(maskCache.bounds, layerPaint)
                 drawLayer(layer)
-                drawRect(Brush.verticalGradient(
-                    0f to Color.Transparent, start to Color.Transparent,
-                    (start + (end - start) * .25f) to Color.White.copy(alpha = .15625f),
-                    (start + (end - start) * .5f) to Color.White.copy(alpha = .5f),
-                    (start + (end - start) * .75f) to Color.White.copy(alpha = .84375f),
-                    end to Color.White, 1f to Color.White,
-                ), blendMode = BlendMode.DstIn)
+                drawRect(maskCache.brushFor(start, end), blendMode = BlendMode.DstIn)
                 canvas.restore()
             }
             overlay(soft, .35f, .68f)

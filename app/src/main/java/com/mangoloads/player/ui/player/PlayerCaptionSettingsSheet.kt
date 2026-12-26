@@ -1,6 +1,7 @@
 package com.mangoloads.player.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -160,11 +161,13 @@ internal fun PlayerCaptionSettingsSheet(
             )
 
             if (inline) {
-                Text("Caption style · $style", color = PlayerPalette.textPrimary)
-                TextButton(onClick = {
-                    val options = listOf("System", "Outline", "Boxed")
-                    onStyleChange(options[(options.indexOf(style) + 1) % options.size])
-                }) { Text("Change caption style", color = PlayerPalette.textPrimary) }
+                val styleOptions = remember { listOf("System" to "System", "Outline" to "Outline", "Boxed" to "Boxed") }
+                Text("Caption style", color = PlayerPalette.textPrimary, style = MaterialTheme.typography.labelLarge)
+                io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl(
+                    items = styleOptions,
+                    selected = style.takeIf { s -> styleOptions.any { it.first == s } } ?: "System",
+                    onSelected = onStyleChange,
+                )
             }
             TextButton(onClick = {
                 if (inline) onStyleChange("System")
@@ -200,7 +203,10 @@ internal fun PlayerCaptionSettingsSheet(
                 },
             )
         },
-    ) { content() }
+    ) {
+        val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+        Box(Modifier.padding(top = topInset)) { content() }
+    }
 }
 
 internal const val DEFAULT_CAPTION_TEXT_SIZE = PlayerUiSettingsStore.DEFAULT_CAPTION_TEXT_SIZE

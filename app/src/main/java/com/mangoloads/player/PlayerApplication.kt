@@ -34,9 +34,22 @@ class PlayerApplication : Application(), SingletonImageLoader.Factory {
             }
             followSafely()
         }.followRedirects(false).build()
-        return ImageLoader.Builder(context).components {
-            add(OkHttpNetworkFetcherFactory(callFactory = { client }))
-        }.build()
+        return ImageLoader.Builder(context)
+            .memoryCache {
+                coil3.memory.MemoryCache.Builder()
+                    .maxSizePercent(context, 0.15)
+                    .build()
+            }
+            .diskCache {
+                coil3.disk.DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(64L * 1024L * 1024L)
+                    .build()
+            }
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+            }
+            .build()
     }
 
     private companion object {

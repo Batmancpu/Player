@@ -140,9 +140,11 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderMode
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 private const val BOTTOM_CHROME_EXIT_MS = 140
 private val CENTER_TRANSPORT_DIAMETER = 56.dp
@@ -1302,6 +1304,10 @@ internal fun LocalPlayerScreen(
         LocalReduceMotion provides reduceMotion,
         LocalReduceDynamicBlur provides appearance.reduceBlur,
         LocalPlayerAppearance provides appearance,
+        io.github.neoruaa.glasmio.core.LocalGlassAppearance provides appearance.toGlasmioAppearance(
+            glassEnabled = glassEnabled,
+            reduceBlurOverride = appearance.reduceBlur,
+        ),
     ) {
         PlaybackChromeHost(
             transport = transport,
@@ -1868,10 +1874,20 @@ internal fun LocalPlayerScreen(
                                                     withTimeoutOrNull(300L) { view.observeSubmittedOptics() }
                                                         ?.takeIf { livePatches.view === view }
                                                 }
+                                                val aToZ = withContext(Dispatchers.IO) {
+                                                    com.mangoloads.player.ui.privacy.captureAppAtoZDiagnostic(
+                                                        context = context,
+                                                        appearance = appearance,
+                                                        glassEnabled = glassEnabled,
+                                                        adaptiveFallback = windowBudget == com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT,
+                                                        reduceMotion = reduceMotion,
+                                                    )
+                                                }
                                                 copyDiagnosticReport(context, scanDiagnostics.report(
                                                     BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,
                                                     snapshot.copy(liveOptical = optics), device, cache.await(),
                                                     glassDeadline = latestGlassDeadlineAdjustment,
+                                                    aToZ = aToZ,
                                                 ))
                                             }
                                         },
@@ -3039,18 +3055,25 @@ private fun PlayerMenuPanel(
     val maxHeightDp = (configuration.screenHeightDp.dp - with(density) { bottomClearancePx.toDp() } - 96.dp)
         .coerceAtLeast(160.dp)
     val anchorBounds = anchor.bounds
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().onGloballyPositioned {
+            if (it.isAttached) rootOrigin = it.boundsInWindow().topLeft
+        },
+    ) {
         val boxWidthPx = constraints.maxWidth
         val boxHeightPx = constraints.maxHeight
         var panelSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
         val marginPx = with(density) { marginDp.roundToPx() }
         val bottomPadPx = bottomClearancePx + with(density) { 12.dp.roundToPx() }
-        val x = if (anchorBounds != null && panelSize.width > 0) {
-            (anchorBounds.right - panelSize.width).roundToInt()
+        val localRight = anchorBounds?.let { it.right - rootOrigin.x }
+        val localTop = anchorBounds?.let { it.top - rootOrigin.y }
+        val x = if (localRight != null && panelSize.width > 0) {
+            (localRight - panelSize.width).roundToInt()
                 .coerceIn(marginPx, (boxWidthPx - panelSize.width - marginPx).coerceAtLeast(marginPx))
         } else (boxWidthPx - panelSize.width - marginPx).coerceAtLeast(marginPx)
-        val y = if (anchorBounds != null && panelSize.height > 0) {
-            (anchorBounds.top - panelSize.height - marginPx).roundToInt()
+        val y = if (localTop != null && panelSize.height > 0) {
+            (localTop - panelSize.height - marginPx).roundToInt()
                 .coerceIn(marginPx, (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx))
         } else (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx)
         val shape = RoundedCornerShape(26.dp)

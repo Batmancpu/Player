@@ -40,4 +40,13 @@ class NativeExitSummaryTest {
         assertNull(parse(byteArrayOf(0x80.toByte())))
         assertNull(parse(number(5, 1) + number(6, 2) + thread(1, bytes(4, frame("libc.so", "abcdef12", 1)))))
     }
+
+    @Test fun allowsWaterLiquidMenuSdfNativeLibrary() {
+        val trace = number(5, 10) + number(6, 11) + bytes(10, number(1, 11)) +
+            thread(11, bytes(4, frame("/data/app/lib/arm64/libglasmio_liquid_menu_sdf.so", "0123abcd", 77)))
+        assertEquals(
+            NativeExitSummary(11, listOf(NativeExitFrame("libglasmio_liquid_menu_sdf.so", "0123abcd", 77))),
+            parse(trace),
+        )
+    }
 }

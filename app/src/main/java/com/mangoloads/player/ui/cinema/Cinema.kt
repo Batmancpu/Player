@@ -125,6 +125,8 @@ import coil3.request.crossfade
 import com.mangoloads.player.ui.glass.*
 import com.mangoloads.player.ui.icons.PlayerGlyph
 import com.mangoloads.player.ui.icons.PlayerGlyphIcon
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
@@ -141,11 +143,15 @@ import io.github.neoruaa.glasmio.scaffold.glasmioNavigationLayout
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioAdaptiveNavigationState
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioHeaderScrollEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioHeaderScrollEdgeState
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import com.mangoloads.player.ui.library.*
 import com.mangoloads.player.ui.library.LocalTrailerSidecar
@@ -159,9 +165,11 @@ import com.mangoloads.player.ui.player.PlaybackResumePoint
 import com.mangoloads.player.ui.player.PlaybackLaunchOrigin
 import com.mangoloads.player.BuildConfig
 import com.mangoloads.player.R
+import com.mangoloads.player.ui.privacy.CatalogueCountsSummary
 import com.mangoloads.player.ui.privacy.DiagnosticStage
 import com.mangoloads.player.ui.privacy.DiagnosticTimeline
 import com.mangoloads.player.ui.privacy.PreviewEvidence
+import com.mangoloads.player.ui.privacy.captureAppAtoZDiagnostic
 import com.mangoloads.player.ui.privacy.copyDiagnosticReport
 import com.mangoloads.player.ui.privacy.captureDeviceRuntimeDiagnostic
 import com.mangoloads.player.ui.privacy.captureGeneratedCacheDiagnostic
@@ -261,10 +269,23 @@ internal fun Cinema(
                 }
                 if (!waiting || diagnosticReady) TextButton(onClick = {
                     val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, false)
+                    val uiStore = PlayerUiSettingsStore(context)
+                    val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+                    val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
                     reportScope.launch {
+                        val aToZ = withContext(Dispatchers.IO) {
+                            captureAppAtoZDiagnostic(
+                                context = context,
+                                appearance = uiStore.appearance().forSystemPowerSaver(saverOn),
+                                glassEnabled = glassOn,
+                                adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT,
+                                reduceMotion = false,
+                            )
+                        }
                         copyDiagnosticReport(context, model.session.scanDiagnostics.report(
                             BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device,
                             libraryWork = model.session.workAtCopy(), glassDeadline = latestGlassDeadlineAdjustment,
+                            aToZ = aToZ,
                         ))
                     }
                 }) { Text("Copy diagnostic report") }
@@ -448,11 +469,41 @@ internal fun Cinema(
         onCopyDiagnostics = { reduced ->
             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduced)
             val work = model.session.workAtCopy()
+            val uiStore = PlayerUiSettingsStore(context)
+            val cfg = context.resources.configuration
+            val navLabel = when {
+                cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenHeightDp in 1 until 600 -> "BottomBar-Horizontal"
+                cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenHeightDp > 0 -> "TopTabs"
+                else -> "BottomBar-Portrait"
+            }
+            val counts = CatalogueCountsSummary(
+                totalTitles = snapshot.titles.size,
+                movies = snapshot.titles.count { !it.isSeries },
+                series = snapshot.titles.count { it.isSeries },
+                episodes = snapshot.titles.filter { it.isSeries }.sumOf { it.files.size },
+                hiddenTitles = hidden.titles.size,
+                resumePoints = resume.positions.size,
+            )
+            val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+            val effective = uiStore.appearance().forSystemPowerSaver(saverOn)
+            val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
+            val adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT
             reportScope.launch {
                 val cache = withTimeoutOrNull(900L) { captureGeneratedCacheDiagnostic(context, folder.tree) }
+                val aToZ = withContext(Dispatchers.IO) {
+                    captureAppAtoZDiagnostic(
+                        context = context,
+                        appearance = effective,
+                        glassEnabled = glassOn,
+                        adaptiveFallback = adaptiveFallback,
+                        reduceMotion = reduced,
+                        navigationLayout = navLabel,
+                        catalogueCounts = counts,
+                    )
+                }
                 copyDiagnosticReport(context, model.session.scanDiagnostics.report(
                     BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device, cache = cache, libraryWork = work,
-                    glassDeadline = latestGlassDeadlineAdjustment,
+                    glassDeadline = latestGlassDeadlineAdjustment, aToZ = aToZ,
                 ))
             }
         },
@@ -471,10 +522,23 @@ internal fun Cinema(
                 ScanIndicator(null)
                 if (launchDiagnostic) TextButton(onClick = {
                     val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, launchReduceMotion)
+                    val uiStore = PlayerUiSettingsStore(context)
+                    val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+                    val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
                     reportScope.launch {
+                        val aToZ = withContext(Dispatchers.IO) {
+                            captureAppAtoZDiagnostic(
+                                context = context,
+                                appearance = uiStore.appearance().forSystemPowerSaver(saverOn),
+                                glassEnabled = glassOn,
+                                adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT,
+                                reduceMotion = launchReduceMotion,
+                            )
+                        }
                         copyDiagnosticReport(context, model.session.scanDiagnostics.report(
                             BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, device = device,
                             libraryWork = model.session.workAtCopy(), glassDeadline = latestGlassDeadlineAdjustment,
+                            aToZ = aToZ,
                         ))
                     }
                 }) { Text("Copy diagnostic report") }
@@ -843,7 +907,7 @@ internal fun CinemaLibrary(
         }
     }
 
-    val browseEdgeProgress = rememberGlasmioHeaderScrollEdge(browseScroll, distance = 80.dp)
+    val browseEdgeProgress = rememberGlasmioHeaderScrollEdgeState(browseScroll, distance = 80.dp)
     val adaptiveNavState = rememberGlasmioAdaptiveNavigationState()
     val diagnosticAction: (() -> Unit)? = onCopyDiagnostics?.let { copy -> { copy(reduceMotion) } }
     fun openSettings() {
@@ -862,6 +926,10 @@ internal fun CinemaLibrary(
         LocalReduceMotion provides reduceMotion,
         LocalPlayerAppearance provides effectiveAppearance,
         LocalReduceDynamicBlur provides (effectiveAppearance.reduceBlur || adaptiveFallback),
+        LocalGlassAppearance provides effectiveAppearance.toGlasmioAppearance(
+            glassEnabled = glass,
+            reduceBlurOverride = adaptiveFallback,
+        ),
     ) {
         GlasmioBackdropProvider(backdrop = backdrop) {
         GlasmioAdaptiveNavigationScaffold(
@@ -1333,7 +1401,7 @@ internal fun CinemaLibrary(
                 CinemaScrollEdge(
                     backdrop,
                     capture && appearance.progressiveBlur,
-                    { browseEdgeProgress },
+                    { browseEdgeProgress.value },
                     pageInk,
                     Modifier.align(Alignment.TopCenter),
                     fixedExtentDp = 80f,
@@ -1486,6 +1554,7 @@ internal fun CinemaLibrary(
                     )
                 },
             ) {
+                val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (appearanceSettings) {
                         BackHandler { appearanceSettings = false }
@@ -1497,7 +1566,7 @@ internal fun CinemaLibrary(
                                 settingsStore.setAppearance(it)
                             },
                             onBack = { appearanceSettings = false },
-                            topInset = 12.dp,
+                            topInset = sheetTop,
                             listState = appearanceListState,
                             embedded = true,
                         )
@@ -1523,7 +1592,7 @@ internal fun CinemaLibrary(
                             tree,
                             tree.takeIf { manageGeneratedCache },
                             onReplay = { replayOpen = true },
-                            topInset = 12.dp,
+                            topInset = sheetTop,
                             listState = settingsListState,
                         )
                     }
@@ -2009,7 +2078,7 @@ private fun TitlePage(
     val revealLookupInset = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) + 64.dp.roundToPx() }
     val showsVersions = movieEditions != null && onChooseEdition != null
     suspend fun revealLookup() = listState.animateScrollToItem(if (showsVersions) 2 else 1, scrollOffset = -revealLookupInset)
-    val detailEdgeProgressValue = rememberGlasmioHeaderScrollEdge(listState, distance = 80.dp)
+    val detailEdgeProgressValue = rememberGlasmioHeaderScrollEdgeState(listState, distance = 80.dp)
     val detailDockObserver = rememberCatalogueDockObserver(listState, dockDirection, dockScroll, active)
     val playFile = remember(title, resume, preferredCopy) {
         preferredCopy ?: LocalCatalogue.continueWatching(listOf(title), resume).firstOrNull()?.media ?: title.files.first()
@@ -2175,8 +2244,11 @@ private fun TitlePage(
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 CinemaSearchField(onlineQuery, { onlineQuery = it }, "Title to look up", emptyBackdrop(), floating = { 0f })
-                Button(
-                    enabled = onlineQuery.isNotBlank() && !searching,
+                GlasmioButton(
+                    enabled = onlineQuery.isNotBlank(),
+                    loading = searching,
+                    emphasis = GlassEmphasis.Prominent,
+                    size = GlasmioButtonSize.Medium,
                     onClick = {
                         val term = onlineQuery.trim()
                         manualSuggestions = null
@@ -2539,18 +2611,11 @@ private fun TitlePage(
             }
         }
     }
-    val detailEdgeProgress = {
-        if (listState.firstVisibleItemIndex > 0) 1f
-        else {
-            val heroHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
-            if (heroHeight == 0) 0f else ((listState.firstVisibleItemScrollOffset / heroHeight.toFloat() - .45f) / .35f).coerceIn(0f, 1f)
-        }
-    }
     val statusTopDp = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp().value }
     if (!detailIme) CinemaScrollEdge(
         backdrop,
         edgeEnabled,
-        { detailEdgeProgressValue },
+        { detailEdgeProgressValue.value },
         pageInk,
         Modifier.align(Alignment.TopCenter),
         fixedExtentDp = statusTopDp + 88f,
@@ -2738,8 +2803,9 @@ private fun TitlePage(
         val personScroll = rememberScrollState()
         val rosterBlur = rememberGlasmioHeaderScrollEdge(rosterScroll, distance = 56.dp)
         val rosterContent: @Composable () -> Unit = {
+            val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
             Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
-                Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().padding(top = sheetTop)) {
                     BackHandler { backFromRoster() }
                     val selected = person
                     if (selected != null) {
@@ -2803,10 +2869,11 @@ private fun TitlePage(
         val trackBlur = rememberGlasmioHeaderScrollEdge(if (showCredits) creditScroll else subtitleScroll, distance = 56.dp)
         val sheetTitle = if (showCredits) "Cast & Crew" else if (audioLanguages) "Audio tracks" else "Subtitle tracks"
         val trackContent: @Composable () -> Unit = {
+            val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
             val reduceCreditMotion = LocalReduceMotion.current
             val travel = with(LocalDensity.current) { 10.dp.roundToPx() }
             BackHandler(person != null) { person = null }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = sheetTop)) {
                 AnimatedContent(
                     targetState = person,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
@@ -3125,7 +3192,7 @@ private fun DetailHeader(
                     branding = heroPresentation.branding) { logoReady = it }
                 Text(title.caption(), color = Color.White, style = cinemaHeroForegroundStyle(MaterialTheme.typography.bodyMedium))
             }
-            Button(
+            GlasmioButton(
                 onClick = {
                     val origin = controlCoordinates?.takeIf { it.isAttached }?.let { coordinates ->
                         val bounds = coordinates.boundsInRoot()
@@ -3134,10 +3201,12 @@ private fun DetailHeader(
                     }
                     onPlay(origin, resolvedArtwork)
                 },
+                backdrop = backdrop,
+                emphasis = GlassEmphasis.Prominent,
+                size = GlasmioButtonSize.Large,
                 modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp)
                     .semantics { testTag = "cinema-detail-play"; testTagsAsResourceId = true }
                     .onGloballyPositioned { controlCoordinates = it },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F7), contentColor = Ink),
             ) {
                 PlayerGlyphIcon(PlayerGlyph.PLAY, null, size = 17.dp)
                 Spacer(Modifier.width(8.dp))
@@ -3330,8 +3399,43 @@ private fun LibrarySettings(
         if (section == "Backup & Restore") item(key = "portable-backup") { PortableBackupSettingsRow(backupActions) }
         if (section == "Diagnostics & Privacy" && onCopyDiagnostics != null) {
             item(key = "diagnostics") {
+                var copied by remember { mutableStateOf(false) }
+                LaunchedEffect(copied) {
+                    if (copied) {
+                        delay(2_000L)
+                        copied = false
+                    }
+                }
                 CinemaSettingsGroup(stringResource(R.string.diagnostics_section_title)) {
                     val reduced = LocalReduceMotion.current
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Includes Water/glass flags, frame stage times, GC, threads, open FDs, cache sizes, integer library counts, and MediaCodec decoders. Zero filenames, paths, URLs, or keys.",
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        GlasmioButton(
+                            onClick = {
+                                onCopyDiagnostics(reduced)
+                                copied = true
+                            },
+                            emphasis = GlassEmphasis.Prominent,
+                            size = GlasmioButtonSize.Medium,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            SfIcon(
+                                systemName = if (copied) "checkmark" else "doc.on.doc",
+                                contentDescription = null,
+                                size = 16.dp,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (copied) "Copied A–Z report" else "Copy full A–Z diagnostic report")
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(start = 16.dp))
                     CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title)) { onCopyDiagnostics(reduced) }
                     CinemaSettingsAction("Clear local diagnostic history") { PreviewEvidence.clearHistory() }
                 }
@@ -3393,13 +3497,13 @@ private fun LibraryPlaybackSettings() {
         }
     }
     CinemaSettingsGroup("Playback defaults") {
-        LibraryChoice("Speed", "${speed}×", com.mangoloads.player.data.PlaybackSpeedDefaults.options, !saving) { value ->
+        LibraryChoice("Speed", "${speed}×", speed, com.mangoloads.player.data.PlaybackSpeedDefaults.options, !saving) { value ->
             save { store.saveDefaultPlaybackSpeed(value) }
         }
-        LibraryChoice("Double tap back", "${steps.backSeconds}s", com.mangoloads.player.ui.player.DoubleTapSeekSteps.supportedSeconds, !saving) { value ->
+        LibraryChoice("Double tap back", "${steps.backSeconds}s", steps.backSeconds, com.mangoloads.player.ui.player.DoubleTapSeekSteps.supportedSeconds, !saving) { value ->
             save { store.saveDoubleTapSeekStep(com.mangoloads.player.ui.player.DoubleTapSeekDirection.BACK, value) }
         }
-        LibraryChoice("Double tap forward", "${steps.forwardSeconds}s", com.mangoloads.player.ui.player.DoubleTapSeekSteps.supportedSeconds, !saving) { value ->
+        LibraryChoice("Double tap forward", "${steps.forwardSeconds}s", steps.forwardSeconds, com.mangoloads.player.ui.player.DoubleTapSeekSteps.supportedSeconds, !saving) { value ->
             save { store.saveDoubleTapSeekStep(com.mangoloads.player.ui.player.DoubleTapSeekDirection.FORWARD, value) }
         }
         CinemaSettingsSwitch("Play verified next episode", autoplay) { value ->
@@ -3410,7 +3514,7 @@ private fun LibraryPlaybackSettings() {
 }
 
 @Composable
-private fun <T> LibraryChoice(label: String, current: String, options: List<T>, enabled: Boolean, onSelect: (T) -> Unit) {
+private fun <T> LibraryChoice(label: String, current: String, selectedOption: T, options: List<T>, enabled: Boolean, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val menuAnchor = rememberGlasmioMenuAnchorState()
     Box {
@@ -3429,7 +3533,7 @@ private fun <T> LibraryChoice(label: String, current: String, options: List<T>, 
             options.forEach { option ->
                 GlasmioMenuItem(
                     title = option.toString(),
-                    checked = option.toString() == current,
+                    checked = option == selectedOption,
                     onClick = {
                         close()
                         onSelect(option)
@@ -3443,8 +3547,10 @@ private fun <T> LibraryChoice(label: String, current: String, options: List<T>, 
 @Composable
 private fun Confirmation(title: String, message: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
     CinemaActionSheet(title, onCancel, body = { Text(message, color = Muted) }) {
-        TextButton(onClick = onCancel) { Text("Cancel") }
-        TextButton(onClick = { onConfirm(); onCancel() }) { Text("Confirm") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlasmioButton(onClick = onCancel, size = GlasmioButtonSize.Small) { Text("Cancel") }
+            GlasmioButton(onClick = { onConfirm(); onCancel() }, size = GlasmioButtonSize.Small, destructive = true) { Text("Confirm") }
+        }
     }
 }
 
@@ -3481,8 +3587,9 @@ private fun CinemaPosterActionSheet(
             )
         },
     ) {
+        val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
         Column(Modifier.fillMaxWidth().weight(1f).imePadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp)) {
+            .padding(start = 20.dp, end = 20.dp, top = sheetTop)) {
             // Keep the footer inside the sheet even on compact or landscape displays.
             Box(Modifier.fillMaxWidth().weight(1f)) { body() }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.End, content = actions)
@@ -3518,7 +3625,8 @@ internal fun CinemaActionSheet(
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp)) {
+        val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+        Column(Modifier.fillMaxWidth().imePadding().padding(start = 20.dp, end = 20.dp, top = sheetTop)) {
             Column(
                 Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll)
                     .padding(bottom = 16.dp),
