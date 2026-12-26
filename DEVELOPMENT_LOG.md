@@ -4435,3 +4435,9 @@ Further review found the first artwork redirect guard detected a catalogue redir
 - **Change:** Removed one extra closing brace above `if (settings)` in `Cinema.kt` (restoring balanced braces and keeping the settings `GlasmioBottomSheet` inside `GlasmioBackdropProvider`), and moved `onClick` before optional `modifier` in `ReplayChromeButton` (`ReplayScreen.kt`) to match positional/trailing-lambda callers.
 - **Evidence:** CI run `51898092007` (`f505d85`) passed `Prepare cached native libraries`, Python/NextLib regressions, AGP `9.4.1` compilation of all 6 Water modules (`glasmio-core`, `glasmio-icons`, `glasmio-glass`, `glasmio-ui`, `glasmio-preference`, `glasmio-scaffold`), `nextlib-patched:media3ext`, and `Export Room schemas without trusting task cache`, then failed `:app:compileDebugKotlin` on those two issues.
 - **Next action:** Push directly to `main` and monitor the next `Android CI` run.
+
+### Fix ReplayChromeButton trailing-lambda and named onClick callers · 2026-12-26
+
+- **Change:** Restored `modifier: Modifier = Modifier` before `onClick: () -> Unit` in `ReplayChromeButton` (`ReplayScreen.kt`) so trailing-lambda calls at lines 178, 482, and 486 compile, and changed positional calls at lines 256, 291, and 390 to named `onClick = ...`.
+- **Evidence:** CI run `51899515354` (`64efe9c`) passed native prep, Python/NextLib fixtures, Room schema export, manifest/resource merges, and compiled all other Kotlin files cleanly; only those 3 trailing-lambda calls failed `:app:compileDebugKotlin`.
+- **Next action:** Push directly to `main` and watch the next `Android CI` run to completion.

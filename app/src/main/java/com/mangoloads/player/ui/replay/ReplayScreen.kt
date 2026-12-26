@@ -253,7 +253,7 @@ private fun ReplaySummary(
                     Text(replayDuration(state.playedMs), color = ReplayCream, style = MaterialTheme.typography.headlineLarge)
                     Text("Actual time watched", color = ReplayMuted, style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
-                    ReplayChromeButton("Open your story", false, null, onStory)
+                    ReplayChromeButton("Open your story", false, null, onClick = onStory)
                 }
             }
             item { ReplayHighlights(state) }
@@ -288,7 +288,7 @@ private fun ReplaySummary(
                 }
             }
             if (state.history.size > 7) item {
-                ReplayChromeButton(if (expandedHistory) "Show less history" else "Show all history", false, null, onHistory)
+                ReplayChromeButton(if (expandedHistory) "Show less history" else "Show all history", false, null, onClick = onHistory)
             }
             if (state.withoutVerifiedDate > 0) item {
                 Text("Older sessions without a verified date are included in all time only.", color = ReplayMuted,
@@ -387,7 +387,7 @@ private fun ReplayEmpty(
             if (loading) CircularProgressIndicator(Modifier.size(26.dp), color = ReplayGold, strokeWidth = 2.dp)
             Text(head, Modifier.semantics { heading() }, color = ReplayCream, style = MaterialTheme.typography.headlineMedium)
             Text(detail, color = ReplayMuted)
-            if (action != null) ReplayChromeButton(action, false, null, onAction)
+            if (action != null) ReplayChromeButton(action, false, null, onClick = onAction)
             if (secondary != null) TextButton(onClick = onSecondary) { Text(secondary) }
         }
     }
@@ -430,8 +430,8 @@ private fun ReplayChromeButton(
     label: String,
     optical: Boolean,
     backdrop: Backdrop?,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val fill = if (optical && backdrop != null) Modifier.cinemaGlass(backdrop, true, Pill, ReplayPanel.copy(alpha = .68f))
         else Modifier.background(ReplayPanel, Pill)
