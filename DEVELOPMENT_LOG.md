@@ -4429,3 +4429,9 @@ Further review found the first artwork redirect guard detected a catalogue redir
 - **Change:** Updated `com.android.application`, `com.android.library`, and `com.android.test` in `build.gradle.kts` from `9.3.1` to `9.4.1` so the root build matches `vendor/water` (`ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`). `settings.gradle.kts` already patches the generated NextLib copy to match `rootAgpVersion`.
 - **Evidence:** CI run `51897109498` (`c8be4a1`) passed `Prepare cached native libraries` and `Verify release-checker regression fixtures` (including NextLib checks), then failed `:app:kspDebugKotlin` classpath resolution due to `AgpVersionCompatibilityRule` rejecting mixed AGP `9.4.1` and `9.3.1`.
 - **Next action:** Push to `main` and monitor the next `Android CI` run.
+
+### Fix stray Cinema.kt brace and ReplayChromeButton parameter order · 2026-12-26
+
+- **Change:** Removed one extra closing brace above `if (settings)` in `Cinema.kt` (restoring balanced braces and keeping the settings `GlasmioBottomSheet` inside `GlasmioBackdropProvider`), and moved `onClick` before optional `modifier` in `ReplayChromeButton` (`ReplayScreen.kt`) to match positional/trailing-lambda callers.
+- **Evidence:** CI run `51898092007` (`f505d85`) passed `Prepare cached native libraries`, Python/NextLib regressions, AGP `9.4.1` compilation of all 6 Water modules (`glasmio-core`, `glasmio-icons`, `glasmio-glass`, `glasmio-ui`, `glasmio-preference`, `glasmio-scaffold`), `nextlib-patched:media3ext`, and `Export Room schemas without trusting task cache`, then failed `:app:compileDebugKotlin` on those two issues.
+- **Next action:** Push directly to `main` and monitor the next `Android CI` run.

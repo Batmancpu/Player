@@ -430,8 +430,8 @@ private fun ReplayChromeButton(
     label: String,
     optical: Boolean,
     backdrop: Backdrop?,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val fill = if (optical && backdrop != null) Modifier.cinemaGlass(backdrop, true, Pill, ReplayPanel.copy(alpha = .68f))
         else Modifier.background(ReplayPanel, Pill)

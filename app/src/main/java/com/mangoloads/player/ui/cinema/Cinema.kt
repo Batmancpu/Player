@@ -1455,7 +1455,6 @@ internal fun CinemaLibrary(
         }
         }
         }
-        }
         if (settings) {
             val settingsListState = rememberLazyListState()
             val appearanceListState = rememberLazyListState()
