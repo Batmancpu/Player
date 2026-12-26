@@ -4441,3 +4441,9 @@ Further review found the first artwork redirect guard detected a catalogue redir
 - **Change:** Restored `modifier: Modifier = Modifier` before `onClick: () -> Unit` in `ReplayChromeButton` (`ReplayScreen.kt`) so trailing-lambda calls at lines 178, 482, and 486 compile, and changed positional calls at lines 256, 291, and 390 to named `onClick = ...`.
 - **Evidence:** CI run `51899515354` (`64efe9c`) passed native prep, Python/NextLib fixtures, Room schema export, manifest/resource merges, and compiled all other Kotlin files cleanly; only those 3 trailing-lambda calls failed `:app:compileDebugKotlin`.
 - **Next action:** Push directly to `main` and watch the next `Android CI` run to completion.
+
+### Remove obsolete playerMenuShell unit test · 2026-12-26
+
+- **Change:** Removed `menuShellReturnsToItsAnchors` (and unused `Rect` import) from `PlaybackTransportMotionTest.kt`; `playerMenuShell` was deleted with `PlayerMenuMorph.kt`.
+- **Evidence:** CI run `51920256315` (`02ddd3d`) passed native prep, Python/NextLib checks, Room schema export, manifest/resource merges, `:app:compileDebugKotlin`, `:app:compileDebugJavaWithJavac`, and all 6 Water modules; only `:app:compileDebugUnitTestKotlin` failed on `playerMenuShell`.
+- **Next action:** Push directly to `main` and watch the full `Android CI` run (unit tests + R8 unsigned release verification).

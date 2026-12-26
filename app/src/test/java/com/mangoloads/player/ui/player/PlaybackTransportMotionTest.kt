@@ -1,7 +1,6 @@
 package com.mangoloads.player.ui.player
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -41,14 +40,5 @@ class PlaybackTransportMotionTest {
         val drag = transportLensPose(32f, Offset(300f, 400f))
         assertTrue(drag.travel.getDistance() <= 10.25f)
         assertTrue(drag.parallel > drag.perpendicular)
-    }
-
-    @Test fun menuShellReturnsToItsAnchors() {
-        val source = Rect(600f, 400f, 720f, 448f)
-        val target = Rect(460f, 180f, 720f, 390f)
-        assertEquals(source, playerMenuShell(source, target, 0f))
-        assertEquals(target, playerMenuShell(source, target, 1f))
-        val lens = playerMenuShell(source, target, .36f)
-        assertEquals(lens.width, lens.height, .01f)
     }
 }
