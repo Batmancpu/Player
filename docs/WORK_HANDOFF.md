@@ -1,8 +1,8 @@
 ## 2026-12-26 · Water / Glasmio Migration Tracker
 - **Phase 1 (Submodule & Core Replacement):** DONE (`265b33f`, CI `51921175180` green; `vendor/water` `v0.2.140` at `ca4c25c71a9ffeb26a7802e04e6b4fc27c3e4b78`, `minSdk = 31`, legacy `mango-glass`/copies removed).
-- **Phase 2 (Audit Fixes, Optimizations & A-to-Z Diagnostics v6):** DONE locally — `LocalGlassAppearance` wired, sheet top insets fixed, scroll edges deferred, Coil/canvas/threshold optimizations, key `GlasmioButton` + `GlasmioSegmentedControl` upgrades, privacy-safe v6 report + unit tests (`160/163` Python local; 3 `nextlib` run in CI).
-- **Prior Live Release:** `v0.1.1952` (`com.mangoloads.player`, permanent cert).
-- **Release Gate:** IN PROGRESS — committing to `main`, verifying push CI, then publishing signed ARM64 APK via `ci.yml` (`publish_release=true`).
+- **Phase 2 (Audit Fixes, Optimizations & A-to-Z Diagnostics v6):** DONE (`ba18b1e`, `6931e41`; CI `51926781725` green).
+- **Live Signed Release:** DONE — **`v0.1.1960`** (`brrPlayer-release-1960.apk`, 26,140,485 bytes, SHA-256 `1428bc5890007f5198cf0ae064d663e0c4316ba6f3b6208dc702ad8784333903`, permanent cert verified, emulator in-place upgrade passed in CI `51927454111`).
+- **Release Pipeline:** All gates green (R8, 16 KiB align, ABI, manifest, native license, signing, publish, in-place upgrade smoke).
 - **Remaining Follow-ups:** Secondary Material3/custom screens (`Addons`/`SubDl`/`IMDb`/`Backup`/`PlayerMenuPanel`/`CinemaSearchField`), Details `OwnedTrailerHero` outside `layerBackdrop`, ~17 unused `AppearanceSettings` knobs, API 29–30 dropped (`minSdk = 31`), physical OPPO Reno10 testing pending.
 
 ## 2026-12-21 · Player quality and Water separation
