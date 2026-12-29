@@ -1,8 +1,8 @@
 ## 2026-12-29 · Water / Glasmio Migration Tracker · [Start Here](START_HERE.md)
-- **Phases 1–2 (Water Modules & Diagnostics v6):** DONE (`265b33f`, `v0.1.1960`).
-- **Phase 3 (Crash Fix & Diagnostics v7):** DONE — **`v0.1.1962`** (zero crashes in 1,046s Reno10 report, draw tail `48.2 → 6.0 ms`).
-- **Phase 4 (Cross-Window Glass, Player Remake, Addons/Cast/Logos, Dock/Search & Diagnostics UI):** IN PROGRESS — committed for CI & signed release.
-- **Release Pipeline:** Preserved (R8, 16 KiB align, ABI, manifest, native license, signing, publish, emulator upgrade smoke).
+- **Phases 1–3 (Water Modules, Crash Fix & Diagnostics v7):** DONE (`265b33f`, `v0.1.1960`, `v0.1.1962`).
+- **Phase 4 (Cross-Window Glass, Player Remake, Addons/Cast/Logos, Dock/Search & Diagnostics UI):** DONE (`a946866`, Push CI `52452155764` green).
+- **Live Signed Release:** DONE — **`v0.1.1965`** (`brrPlayer-release-1965.apk`, 26,214,213 bytes, SHA-256 `66eb08efa2a223aaadca342e6be23a7b5cf098d2db04d32d79c1466e11928af0`, Release CI `52483047417` green incl. emulator in-place upgrade).
+- **Next Check:** Physical OPPO Reno10 re-test on `v0.1.1965` (menus/sheets live blur, player seekbar/volume/menu, cast portraits, Fanart/MDBList ratings, transparent logos, Search IME lift, dock merge toggle).
 
 ## 2026-12-21 · Player quality and Water separation
 
