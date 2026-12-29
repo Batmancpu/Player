@@ -1,9 +1,9 @@
 ## 2026-12-29 · Water / Glasmio Migration Tracker
 - **Phase 1 (Submodule & Core Replacement):** DONE (`265b33f`, CI `51921175180` green; `vendor/water` `v0.2.140` at `ca4c25c`, `minSdk = 31`, legacy `mango-glass`/copies removed).
-- **Phase 2 (Audit Fixes, Optimizations & Diagnostics v6):** DONE (`v0.1.1960`, CI `51927454111` green, emulator in-place upgrade verified).
-- **Phase 3 (Reno10 Crash/Glass/Sheet/Dock Fixes & Diagnostics v7):** IN PROGRESS — committed for CI verification & signed release publication.
-- **Release Pipeline:** Preserved (R8, 16 KiB align, ABI, manifest, native license, signing, publish, emulator upgrade smoke).
-- **Remaining Follow-ups:** `vendor/water` `MediumLargeDark` menu fill is inherently dark; `OwnedTrailerHero` still inside `layerBackdrop`; ~17 unused `AppearanceSettings` knobs; physical OPPO Reno10 re-test needed on Phase 3 APK.
+- **Phase 2 (Audit Fixes, Optimizations & Diagnostics v6):** DONE (`v0.1.1960`, CI `51927454111` green).
+- **Phase 3 (Reno10 Crash/Glass/Sheet/Dock Fixes & Diagnostics v7):** DONE (`a5dfe84`, Push CI `52441909383` green).
+- **Live Signed Release:** DONE — **`v0.1.1962`** (`brrPlayer-release-1962.apk`, 26,173,253 bytes, SHA-256 `3ea490067cb3f1301b2faf0e18d4839e222c1ae9bc48d1cea023fbab8beb2ee0`, Release CI `52442667599` green incl. emulator in-place upgrade).
+- **Remaining Follow-ups:** `vendor/water` `MediumLargeDark` menu fill is inherently dark; `OwnedTrailerHero` still inside `layerBackdrop`; ~17 unused `AppearanceSettings` knobs; physical OPPO Reno10 re-test needed on `v0.1.1962`.
 
 ## 2026-12-21 · Player quality and Water separation
 
