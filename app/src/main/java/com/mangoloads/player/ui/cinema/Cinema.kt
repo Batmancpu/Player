@@ -130,6 +130,7 @@ import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop
@@ -396,9 +397,9 @@ internal fun Cinema(
     var chosenOverrides by remember(editionStore, confirmedMovieEditions) {
         mutableStateOf(emptyMap<WatchPublicIdentity, String>())
     }
-    var heroReady by remember(folder.tree) { mutableStateOf(false) }
-    var catalogueLaidOut by remember(folder.tree) { mutableStateOf(false) }
-    var revealed by remember(folder.tree) { mutableStateOf(false) }
+    var heroReady by rememberSaveable(folder.tree) { mutableStateOf(false) }
+    var catalogueLaidOut by rememberSaveable(folder.tree) { mutableStateOf(false) }
+    var revealed by rememberSaveable(folder.tree) { mutableStateOf(false) }
     val localReady = resume.tree == folder.tree && resume.loaded && manualWatchKeys?.first == folder.tree
     LaunchedEffect(folder.tree, localReady, catalogueLaidOut, heroReady, snapshot.titles.isEmpty()) {
         if (!revealed && localReady && catalogueLaidOut) {
@@ -954,7 +955,7 @@ internal fun CinemaLibrary(
             sidebarEnabled = false,
             contentBackdrop = null,
         ) {
-        GlasmioOverscrollHost(Modifier.fillMaxSize().background(pageInk)) {
+        Box(Modifier.fillMaxSize().background(pageInk)) {
         Box(Modifier.fillMaxSize().background(pageInk)
                 .then(if (settings) Modifier.clearAndSetSemantics {} else Modifier).semantics { paneTitle = "Library" }) {
             Box(Modifier.fillMaxSize().background(pageInk)
@@ -1021,7 +1022,11 @@ internal fun CinemaLibrary(
                     ) {
                         Column(
                             Modifier.fillMaxSize()
-                                .then(if (capture && title == null && !showingSettings && !showingFiles) Modifier.layerBackdrop(backdrop, reuseContent = true) else Modifier)
+                                .then(
+                                    if (capture && title == null && !showingSettings && !showingFiles) {
+                                        Modifier.layerBackdrop(backdrop, reuseContent = true).trackBackdropPosition(backdrop)
+                                    } else Modifier,
+                                )
                                 .background(pageInk),
                         ) {
                             GlasmioBackdropProvider(
@@ -1140,7 +1145,7 @@ internal fun CinemaLibrary(
                                         },
                                         state = browseScroll,
                                         overscrollEffect = if (home) overscroll else androidx.compose.foundation.rememberOverscrollEffect(),
-                                        contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 12.dp else dockClearance),
+                                        contentPadding = PaddingValues(bottom = if (ime) with(density) { imeHeight.toDp() } + 76.dp else dockClearance),
                                         verticalArrangement = Arrangement.spacedBy(22.dp),
                                     ) {
                                         if (!home || titles.isEmpty()) item {
@@ -1459,7 +1464,7 @@ internal fun CinemaLibrary(
             if (tab == CinemaTab.SEARCH && title == null && !settings && !showFiles && searchFieldAnchor.width > 0) {
                 val anchor = searchFieldAnchor
                 val scrimAlpha = (anchor.floating.coerceIn(0f, 1f)).coerceAtLeast(if (ime) 1f else 0f)
-                if (scrimAlpha > 0.01f) {
+                if (!ime && scrimAlpha > 0.01f) {
                     val scrimHeight = with(density) { (anchor.y + anchor.height).toDp() } + 24.dp
                     Box(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().height(scrimHeight)
@@ -1473,7 +1478,38 @@ internal fun CinemaLibrary(
                             ),
                     )
                 }
-                Box(
+                if (ime) {
+                    val imeBottomDp = with(density) { imeHeight.toDp() }
+                    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 10.dp, bottom = imeBottomDp + 8.dp)
+                            .zIndex(2.5f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            CinemaSearchField(
+                                query,
+                                { query = it; genre = null },
+                                "Search your library",
+                                source = backdrop,
+                                floating = { 1f },
+                                focusOnMount = true,
+                            )
+                        }
+                        io.github.neoruaa.glasmio.ui.GlasmioIconButton(
+                            onClick = { focusManager.clearFocus() },
+                            backdrop = backdrop,
+                            nativeNavigationFlex = true,
+                            size = 48.dp,
+                        ) {
+                            SfIcon(SfSymbol.Close, contentDescription = "Close search", size = 18.dp, tint = Color.White)
+                        }
+                    }
+                } else Box(
                     Modifier.layout { measurable, _ ->
                         val width = anchor.width
                         val height = anchor.height
@@ -1691,7 +1727,7 @@ internal fun CinemaSearchField(
                         source = source,
                         enabled = optical && source != emptyBackdrop(),
                         shape = shape,
-                        tint = Panel.copy(alpha = 0.56f + 0.16f * floating().coerceIn(0f, 1f)),
+                        tint = Panel.copy(alpha = 0.34f + 0.16f * floating().coerceIn(0f, 1f)),
                     ),
                 ).padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1884,11 +1920,14 @@ internal fun rememberHeroArtwork(
     return remember(local, remotePoster, remoteBackdrop, hasSeparateLogo, pinnedPoster, heroRole) {
         local?.let {
             buildList {
+                val addonPoster = approvedAddonArtwork(remotePoster)?.takeIf { url -> approvedCatalogueArtwork(url) == null }
+                if (addonPoster != null) add(HeroPortraitArtwork(addonPoster, hasSeparateLogo))
                 addAll(orderHeroPosters(it, approvedCatalogueArtwork(remotePoster), hasSeparateLogo, pinnedPoster, heroRole).map { model ->
-                    // Only explicitly textless portrait assets establish safe separate
-                    // branding. A generic local/remote poster may contain lettering.
-                    HeroPortraitArtwork(model, it.any { candidate -> candidate.uri == model && candidate.textless })
+                    // Explicitly textless local assets or remote posters paired with a loaded transparent logo allow separate branding.
+                    HeroPortraitArtwork(model, it.any { candidate -> candidate.uri == model && candidate.textless } || (hasSeparateLogo && model is String))
                 })
+                val addonBackdrop = approvedAddonArtwork(remoteBackdrop)?.takeIf { path -> path != remotePoster && approvedCatalogueArtwork(path) == null }
+                addonBackdrop?.let { path -> add(HeroLandscapeArtwork(path)) }
                 approvedCatalogueArtwork(remoteBackdrop)?.takeIf { path -> path != remotePoster }
                     ?.let { path -> add(HeroLandscapeArtwork(path)) }
             }
@@ -2068,6 +2107,36 @@ private fun TitlePage(
     val scope = rememberCoroutineScope()
     val metadata = rememberCinemaMetadata(tree, title)
     val listing = metadata.listing
+    val addonMeta = rememberAddonTitleMetadata(listing?.id, title.isSeries)
+    var showRatingsSheet by remember(title.key) { mutableStateOf(false) }
+    val imdbSnapshot = LocalImdbSnapshot.current
+    val availableRatings = remember(metadata.score, listing?.id, imdbSnapshot, addonMeta) {
+        val seen = linkedMapOf<String, RatingCardItem>()
+        metadata.score?.let { score ->
+            val snapRating = listing?.id?.let { imdbSnapshot?.ratings?.get(it) }
+            seen["imdb"] = RatingCardItem(
+                source = "IMDb",
+                scoreText = String.format(java.util.Locale.US, "%.1f", score.value),
+                accentColor = Color(0xFFF5C518),
+                scoreColor = Color.White,
+                voteCount = snapRating?.votes?.toLong(),
+                snapshotDate = imdbSnapshot?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it.importedAt)) },
+                detailNote = score.source,
+            )
+        }
+        addonMeta?.toRatingCards().orEmpty().forEach { card ->
+            val key = card.source.lowercase(java.util.Locale.ROOT)
+            if (key == "imdb" && seen.containsKey("imdb")) {
+                val existing = seen.getValue("imdb")
+                if (existing.voteCount == null && card.voteCount != null) {
+                    seen["imdb"] = existing.copy(voteCount = card.voteCount)
+                }
+            } else {
+                seen.putIfAbsent(key, card)
+            }
+        }
+        seen.values.toList()
+    }
     LaunchedEffect(tree, title.key, listing?.id) {
         listing?.id?.let { loadTitleCredits(context.applicationContext, tree, title, it) }
     }
@@ -2235,7 +2304,7 @@ private fun TitlePage(
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
             .semantics { testTag = "cinema-title-details"; testTagsAsResourceId = true }
-            .then(if (useGlass) Modifier.layerBackdrop(backdrop, reuseContent = true) else Modifier)
+            .then(if (useGlass) Modifier.layerBackdrop(backdrop, reuseContent = true).trackBackdropPosition(backdrop) else Modifier)
             .background(pageInk)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
@@ -2251,7 +2320,7 @@ private fun TitlePage(
             },
                 localResumeAvailable(resume[playFile.documentId]?.positionMs), pull = { overscroll?.pullDownPx ?: 0f },
                 onSynopsis = { showSynopsis = true }, navigationAnchorKey = navigationAnchorKey,
-                ambientTrailer = heroTrailerUri.takeIf { ambientEligible })
+                ambientTrailer = heroTrailerUri.takeIf { ambientEligible }, addonMeta = addonMeta)
         }
         if (showsVersions) item(key = "local-versions") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 52.dp),
@@ -2558,32 +2627,12 @@ private fun TitlePage(
                 if (listing?.tvMazeCredits == true) TvMazeCreditSource()
             }
         }
-        if (metadata.synopsis != null || metadata.genres.isNotEmpty() || metadata.score != null) item(key = "about") {
-            val snapshot = LocalImdbSnapshot.current
-            var showRatingsSheet by remember(title.key) { mutableStateOf(false) }
-            val availableRatings = remember(metadata.score, listing?.id, snapshot) {
-                buildList {
-                    metadata.score?.let { score ->
-                        val snapRating = listing?.id?.let { snapshot?.ratings?.get(it) }
-                        add(
-                            RatingCardItem(
-                                source = "IMDb",
-                                scoreText = String.format(java.util.Locale.US, "%.1f", score.value),
-                                accentColor = Color(0xFFF5C518),
-                                scoreColor = Color.White,
-                                voteCount = snapRating?.votes?.toLong(),
-                                snapshotDate = snapshot?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it.importedAt)) },
-                                detailNote = score.source,
-                            ),
-                        )
-                    }
-                }
-            }
+        if (metadata.synopsis != null || metadata.genres.isNotEmpty() || availableRatings.isNotEmpty()) item(key = "about") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("About", style = MaterialTheme.typography.titleLarge)
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(title.title, style = MaterialTheme.typography.titleMedium)
                     metadata.genres.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Muted) }
@@ -2592,25 +2641,18 @@ private fun TitlePage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(role = Role.Button) { showRatingsSheet = true },
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Ratings", style = MaterialTheme.typography.titleSmall, color = Color.White)
                                 Spacer(Modifier.width(4.dp))
                                 PlayerGlyphIcon(PlayerGlyph.CHEVRON_RIGHT, null, size = 14.dp, tint = Muted)
                             }
-                            AdaptiveRatingsBento(ratings = availableRatings)
+                            AdaptiveRatingsBento(ratings = availableRatings, awardsText = addonMeta?.awards)
                         }
                     }
                     metadata.synopsis?.let { synopsis -> ExpandableSynopsis(synopsis, { showSynopsis = true }, Modifier.padding(top = 2.dp)) }
                 }
-            }
-            if (showRatingsSheet) {
-                RatingsDetailSheet(
-                    ratings = availableRatings,
-                    awardsText = null,
-                    onDismiss = { showRatingsSheet = false },
-                )
             }
         }
         item(key = "information") {
@@ -2821,6 +2863,13 @@ private fun TitlePage(
     if (confirmHide) Confirmation("Hide ${title.title}?", "You can restore it from Settings. Your video and subtitle files stay untouched.", onHide) { confirmHide = false }
     if (showSynopsis) {
         CinemaSynopsisSheet(title.title, metadata.synopsis.orEmpty()) { showSynopsis = false }
+    }
+    if (showRatingsSheet) {
+        RatingsDetailSheet(
+            ratings = availableRatings,
+            awardsText = addonMeta?.awards,
+            onDismiss = { showRatingsSheet = false },
+        )
     }
     if (showCredits) {
         val rosterScroll = rememberLazyListState()
@@ -3170,6 +3219,7 @@ private fun DetailHeader(
     onSynopsis: () -> Unit,
     navigationAnchorKey: String,
     ambientTrailer: Uri? = null,
+    addonMeta: AddonTitleMetadata? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember(title.key) { Animatable(if (reduceMotion) 1f else 0f) }
@@ -3179,11 +3229,17 @@ private fun DetailHeader(
     }
     val appearance = LocalPlayerAppearance.current
     val heroBounds = if (appearance.fullBleed) Modifier else Modifier.padding(horizontal = 18.dp)
-    val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+    val baseLogoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+    val logoCandidates = remember(baseLogoCandidates, addonMeta?.logoUrl) {
+        buildList {
+            addonMeta?.logoUrl?.let(::add)
+            addAll(baseLogoCandidates)
+        }.distinct()
+    }
     val heroPresentation = rememberHeroPresentationOverride(tree, title.key)
     var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-    val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
-        heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = listing?.backdrop)
+    val artwork = rememberHeroArtwork(tree, title, resolver, upgradeMetaHubPosterUrl(addonMeta?.posterUrl ?: listing?.poster), logoReady,
+        heroRole = PortraitHeroRole.DETAILS, remoteBackdrop = addonMeta?.backdropUrl ?: listing?.backdrop)
     var resolvedArtwork by remember(tree, title.key) { mutableStateOf<Uri?>(null) }
     var separateLogoAllowed by remember(tree, title.key) { mutableStateOf(false) }
     var controlCoordinates by remember(title.key) { mutableStateOf<LayoutCoordinates?>(null) }
@@ -3386,8 +3442,6 @@ private fun LibrarySettings(
             }
             item(key = "settings-support") {
                 CinemaSettingsGroup("Support") {
-                    val reduced = LocalReduceMotion.current
-                    if (onCopyDiagnostics != null) CinemaSettingsAction("Copy Diagnostic Report") { onCopyDiagnostics(reduced) }
                     CinemaSettingsAction("Diagnostics & Privacy") { setSection("Diagnostics & Privacy") }
                     CinemaSettingsAction("About & Updates") { setSection("About & Updates") }
                 }
@@ -3455,10 +3509,10 @@ private fun LibrarySettings(
                     val reduced = LocalReduceMotion.current
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            "Includes Water/glass flags, frame stage times, GC, threads, open FDs, cache sizes, integer library counts, and MediaCodec decoders. Zero filenames, paths, URLs, or keys.",
+                            "Includes Water/glass flags, frame stage times, GC, threads, open FDs, cache sizes, memory, native libs, and MediaCodec decoders. Zero filenames, paths, URLs, or keys.",
                             color = Muted,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -3477,12 +3531,19 @@ private fun LibrarySettings(
                                 size = 16.dp,
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text(if (copied) "Copied A–Z report" else "Copy full A–Z diagnostic report")
+                            Text(if (copied) "Copied" else "Copy Full")
+                        }
+                        GlasmioButton(
+                            onClick = { PreviewEvidence.clearHistory() },
+                            destructive = true,
+                            size = GlasmioButtonSize.Medium,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            SfIcon(systemName = "trash", contentDescription = null, size = 16.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Delete Diagnostic History")
                         }
                     }
-                    HorizontalDivider(Modifier.padding(start = 16.dp))
-                    CinemaSettingsAction(stringResource(R.string.diagnostics_copy_title)) { onCopyDiagnostics(reduced) }
-                    CinemaSettingsAction("Clear local diagnostic history") { PreviewEvidence.clearHistory() }
                 }
             }
         }

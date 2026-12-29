@@ -2606,24 +2606,27 @@ internal fun PlaybackChromeHost(
                 ) {
                     val wide = maxWidth >= 480.dp
                     Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onLock, modifier = Modifier.size(48.dp)
+                            IconButton(onClick = onLock, modifier = Modifier.size(44.dp)
+                                .liquidPressBounce(reduceMotion = reduceMotion)
                                 .videoControlGlass(controlPatches, CircleShape)
                                 .semantics { contentDescription = "Lock playback" }) {
-                                PlayerGlyphIcon(PlayerGlyph.LOCK, null, tint = Color.White)
+                                PlayerGlyphIcon(PlayerGlyph.LOCK, null, size = 18.dp, tint = Color.White)
                             }
                             Spacer(Modifier.weight(1f))
                             if (wide) {
-                                if (onOpenSubtitles != null) IconButton(onClick = onOpenSubtitles, modifier = Modifier.size(48.dp)
+                                if (onOpenSubtitles != null) IconButton(onClick = onOpenSubtitles, modifier = Modifier.size(44.dp)
+                                    .liquidPressBounce(reduceMotion = reduceMotion)
                                     .videoControlGlass(controlPatches, CircleShape)
                                     .semantics { contentDescription = "Subtitles" }) {
-                                    PlayerGlyphIcon(PlayerGlyph.CAPTIONS, null, tint = Color.White)
+                                    PlayerGlyphIcon(PlayerGlyph.CAPTIONS, null, size = 18.dp, tint = Color.White)
                                 }
-                                if (onOpenAudio != null) IconButton(onClick = onOpenAudio, modifier = Modifier.size(48.dp)
+                                if (onOpenAudio != null) IconButton(onClick = onOpenAudio, modifier = Modifier.size(44.dp)
+                                    .liquidPressBounce(reduceMotion = reduceMotion)
                                     .videoControlGlass(controlPatches, CircleShape)
                                     .semantics { contentDescription = "Audio tracks" }) {
-                                    PlayerGlyphIcon(PlayerGlyph.AUDIO, null, tint = Color.White)
+                                    PlayerGlyphIcon(PlayerGlyph.AUDIO, null, size = 18.dp, tint = Color.White)
                                 }
                             }
                             Row(Modifier.capturePlayerMenuAnchor(menuAnchor)
@@ -2632,13 +2635,15 @@ internal fun PlaybackChromeHost(
                                 .videoControlGlass(if (playerMenuExpanded || menuProgress > .12f) null else controlPatches, RoundedCornerShape(50)),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 if (state.capabilities.speed) TextButton(onClick = onOpenSpeed,
-                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                        .liquidPressBounce(reduceMotion = reduceMotion)
                                         .semantics { contentDescription = "Playback speed" }) {
                                     Text(formatPlayerSpeed(state.speed), color = Color.White)
                                 }
                                 if (onOpenOptions != null) IconButton(onClick = onOpenOptions,
-                                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Playback options" }) {
-                                    PlayerGlyphIcon(PlayerGlyph.MORE, null, tint = Color.White)
+                                    modifier = Modifier.size(44.dp).liquidPressBounce(reduceMotion = reduceMotion)
+                                        .semantics { contentDescription = "Playback options" }) {
+                                    PlayerGlyphIcon(PlayerGlyph.MORE, null, size = 18.dp, tint = Color.White)
                                 }
                             }
                         }
@@ -2715,35 +2720,38 @@ private fun PlayerTransportControls(
             }
         }
     }
+    val reduceMotion = LocalReduceMotion.current
     Row(
         modifier.padding(horizontal = 6.dp, vertical = 3.dp)
             .videoControlGlass(patches, prominent = true)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(formatPlaybackTime(displayedPositionMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        GlasmioSlider(
-            value = displayedPositionMs.toFloat(),
-            onValueChange = {
+        Text(
+            formatPlaybackTime(displayedPositionMs),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+        )
+        PlayerScrubBar(
+            positionMs = displayedPositionMs,
+            durationMs = duration,
+            enabled = seekEnabled,
+            reduceMotion = reduceMotion,
+            contentDescription = positionLabel,
+            stateDescription = positionValue,
+            onScrub = { target ->
                 if (!isScrubbing) onScrubbingChanged(true)
                 isScrubbing = true
-                scrubPositionMs = it.toLong().coerceIn(0L, duration)
+                scrubPositionMs = target.coerceIn(0L, duration)
             },
-            onValueChangeFinished = {
-                if (isScrubbing) {
-                    val finalPosition = scrubPositionMs.coerceIn(0L, duration)
-                    if (transport.seekTo(finalPosition)) positionMs = finalPosition
-                    isScrubbing = false
-                    onScrubbingChanged(false)
-                }
+            onScrubFinished = { target ->
+                val finalPosition = target.coerceIn(0L, duration)
+                if (transport.seekTo(finalPosition)) positionMs = finalPosition
+                isScrubbing = false
+                onScrubbingChanged(false)
             },
-            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-            enabled = seekEnabled,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
-                contentDescription = positionLabel
-                stateDescription = positionValue
-            },
+            modifier = Modifier.weight(1f).height(44.dp),
         )
         val remaining = (duration - displayedPositionMs).coerceAtLeast(0L)
         Text(
@@ -2752,6 +2760,109 @@ private fun PlayerTransportControls(
             Modifier.clickable { showTotal = !showTotal }.padding(4.dp),
             color = Color.White, style = MaterialTheme.typography.labelMedium,
         )
+    }
+}
+
+@Composable
+private fun PlayerScrubBar(
+    positionMs: Long,
+    durationMs: Long,
+    enabled: Boolean,
+    reduceMotion: Boolean,
+    contentDescription: String,
+    stateDescription: String,
+    onScrub: (Long) -> Unit,
+    onScrubFinished: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+    val latestDuration by rememberUpdatedState(durationMs)
+    val latestScrub by rememberUpdatedState(onScrub)
+    val latestFinish by rememberUpdatedState(onScrubFinished)
+    val liveFraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val shownFraction = if (dragging) dragFraction else liveFraction
+    val trackHeight by animateFloatAsState(
+        targetValue = if (dragging) 8.5f else 5f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.56f, stiffness = 460f),
+        label = "scrub track height",
+    )
+    val thumbScale by animateFloatAsState(
+        targetValue = if (dragging) 1.38f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.46f, stiffness = 480f),
+        label = "scrub thumb scale",
+    )
+    Box(
+        modifier = modifier
+            .semantics {
+                this.contentDescription = contentDescription
+                this.stateDescription = stateDescription
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val dur = latestDuration
+                    if (dur <= 0L) return@awaitEachGesture
+                    dragging = true
+                    fun update(x: Float): Long {
+                        val f = (x / w).coerceIn(0f, 1f)
+                        dragFraction = f
+                        val target = (f * dur).toLong().coerceIn(0L, dur)
+                        latestScrub(target)
+                        return target
+                    }
+                    var lastTarget = update(down.position.x)
+                    down.consume()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            lastTarget = update(change.position.x)
+                            change.consume()
+                        }
+                    } finally {
+                        dragging = false
+                        latestFinish(lastTarget)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+            val h = trackHeight.dp.toPx()
+            val y = (size.height - h) / 2f
+            val r = h / 2f
+            val fillW = (size.width * shownFraction).coerceIn(0f, size.width)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.24f),
+                topLeft = Offset(0f, y),
+                size = androidx.compose.ui.geometry.Size(size.width, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            )
+            if (fillW > 0f) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.96f),
+                    topLeft = Offset(0f, y),
+                    size = androidx.compose.ui.geometry.Size(fillW, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                )
+            }
+            val thumbW = (if (dragging) 20.dp else 13.dp).toPx() * thumbScale.coerceAtMost(1.3f)
+            val thumbH = (if (dragging) 13.dp else 13.dp).toPx() * thumbScale.coerceAtMost(1.2f)
+            val cx = fillW.coerceIn(thumbW / 2f, (size.width - thumbW / 2f).coerceAtLeast(thumbW / 2f))
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(cx - thumbW / 2f, (size.height - thumbH) / 2f),
+                size = androidx.compose.ui.geometry.Size(thumbW, thumbH),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(thumbH / 2f, thumbH / 2f),
+            )
+        }
     }
 }
 
@@ -2837,11 +2948,13 @@ internal fun PlayerResizeButton(resizeMode: Int, onNext: () -> Unit) {
 @Composable
 private fun PlayerBackButton(onClick: () -> Unit, patches: VideoGlassPatches?) {
     val label = stringResource(R.string.player_back)
+    val reduceMotion = LocalReduceMotion.current
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(48.dp).videoControlGlass(patches).semantics { contentDescription = label },
+        modifier = Modifier.size(44.dp).liquidPressBounce(reduceMotion = reduceMotion)
+            .videoControlGlass(patches).semantics { contentDescription = label },
     ) {
-        PlayerGlyphIcon(PlayerGlyph.CLOSE, null, tint = Color.White)
+        PlayerGlyphIcon(PlayerGlyph.CLOSE, null, size = 18.dp, tint = Color.White)
     }
 }
 
@@ -3010,24 +3123,24 @@ private val PLAYBACK_SPEED_OPTIONS = PlaybackSpeedDefaults.options
 internal fun Modifier.videoControlGlass(
     patches: VideoGlassPatches?,
     shape: CornerBasedShape = RoundedCornerShape(50),
-    tint: Color = Color.White.copy(alpha = .16f),
+    tint: Color = Color.White.copy(alpha = .18f),
     prominent: Boolean = false,
     frosted: Boolean = false,
 ): Modifier {
     val appearance = LocalPlayerAppearance.current
     val accessibleSolid = !LocalLiquidGlassEnabled.current || appearance.reduceBlur
     val fill = when {
-        patches != null && frosted -> Color(0xB8252529)
+        patches != null && frosted -> Color(0x661C1C22)
         patches != null -> tint.copy(
-            alpha = (tint.alpha * .38f * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .12f),
+            alpha = (tint.alpha * .40f * appearance.tintScale * appearance[GlassAdjustment.TINT]).coerceIn(0f, .14f),
         )
-        accessibleSolid -> Color(0xE0252529)
+        accessibleSolid -> Color(0xD91C1C22)
         // Direct surfaces cannot be sampled by this shader. A translucent
         // neutral contrast layer is honest compatibility material, not refraction.
-        else -> Color(0x99252529)
+        else -> Color(0xB31C1C22)
     }
     return videoGlassPatch(patches, shape, prominent, frosted).background(fill, shape)
-        .border(.65.dp, Color.White.copy(alpha = (.19f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .4f)), shape)
+        .border(.75.dp, Color.White.copy(alpha = (.26f * appearance[GlassAdjustment.RIM]).coerceIn(0f, .45f)), shape)
 }
 
 /** Window coordinates keep the source aligned when the player has nonzero safe insets. */
@@ -3053,9 +3166,16 @@ private fun PlayerMenuPanel(
 ) {
     val density = LocalDensity.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val reduceMotion = LocalReduceMotion.current
     val scroll = remember(pageKey) { androidx.compose.foundation.ScrollState(0) }
     val p = progress.coerceIn(0f, 1f)
-    if (p <= 0.01f) return
+    DisposableEffect(anchor) {
+        onDispose { anchor.captionExclusion = null }
+    }
+    if (p <= 0.01f) {
+        LaunchedEffect(anchor) { anchor.captionExclusion = null }
+        return
+    }
     val marginDp = 12.dp
     val maxWidthDp = 264.dp
     val maxHeightDp = (configuration.screenHeightDp.dp - with(density) { bottomClearancePx.toDp() } - 96.dp)
@@ -3082,19 +3202,36 @@ private fun PlayerMenuPanel(
             (localTop - panelSize.height - marginPx).roundToInt()
                 .coerceIn(marginPx, (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx))
         } else (boxHeightPx - panelSize.height - bottomPadPx).coerceAtLeast(marginPx)
-        val shape = RoundedCornerShape(26.dp)
+        val pivotX = if (panelSize.width > 0 && localRight != null) {
+            ((localRight - x) / panelSize.width.toFloat()).coerceIn(0.1f, 0.96f)
+        } else 0.9f
+        val cornerDp = androidx.compose.ui.unit.lerp(42.dp, 26.dp, p)
+        val shape = RoundedCornerShape(cornerDp)
+        val liftY = (1f - p) * with(density) { 18.dp.toPx() }
         Column(
             modifier = Modifier
                 .offset { androidx.compose.ui.unit.IntOffset(x, y) }
                 .widthIn(min = 216.dp, max = maxWidthDp)
                 .heightIn(max = maxHeightDp)
                 .onSizeChanged { panelSize = it }
-                .graphicsLayer {
-                    alpha = p
-                    val scale = 0.88f + 0.12f * p
-                    scaleX = scale
-                    scaleY = scale
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) anchor.captionExclusion = coords.boundsInWindow()
                 }
+                .graphicsLayer {
+                    alpha = (p * 1.15f).coerceIn(0f, 1f)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(pivotX, 1f)
+                    val sx = 0.62f + 0.38f * p
+                    val sy = 0.36f + 0.64f * p
+                    scaleX = if (reduceMotion) 1f else sx
+                    scaleY = if (reduceMotion) 1f else sy
+                    translationY = if (reduceMotion) 0f else liftY
+                }
+                .then(
+                    if (reduceMotion) Modifier
+                    else Modifier.animateContentSize(
+                        androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f),
+                    ),
+                )
                 .clip(shape)
                 .videoControlGlass(patches, shape, frosted = true)
                 .verticalScroll(scroll)

@@ -74,6 +74,6 @@ class AdditionalBOpticsTest(unittest.TestCase):
         self.assertIn("activeVideoMode",screen)
         self.assertIn("player.seekTo(recovery.first)",screen)
         self.assertIn("listener.onTracksChanged(player.currentTracks)",screen)
-        self.assertIn("accessibleSolid -> Color(0xE0252529)",screen)
-        self.assertIn("else -> Color(0x99252529)",screen)
+        self.assertIn("accessibleSolid -> Color(0xD91C1C22)",screen)
+        self.assertIn("else -> Color(0xB31C1C22)",screen)
         self.assertIn(".videoControlGlass(patches, prominent = true)",screen)

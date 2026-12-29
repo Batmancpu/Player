@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -286,7 +288,7 @@ private fun LensFace(
     val density = LocalDensity.current
     val radius = with(density) { diameter.dp.toPx() / 2f }
     val target = transportLensPose(radius, pressed.takeIf { enabled })
-    val spec = if (reduceMotion) tween<Float>(0) else spring(dampingRatio = .82f, stiffness = 850f)
+    val spec = if (reduceMotion) tween<Float>(0) else spring(dampingRatio = .52f, stiffness = 520f)
     val x = animateFloatAsState(target.travel.x, spec, label = "lens x")
     val y = animateFloatAsState(target.travel.y, spec, label = "lens y")
     val parallel = animateFloatAsState(target.parallel, spec, label = "lens width")
@@ -320,8 +322,10 @@ private fun LensFace(
             translationX = x.value; translationY = y.value
             rotationZ = angle
             scaleX = parallel.value; scaleY = perpendicular.value
-        }.then(if (patches == null) Modifier.videoControlGlass(null, androidx.compose.foundation.shape.CircleShape)
-            else Modifier), contentAlignment = Alignment.Center) {}
+        }.then(
+            if (patches == null) Modifier.videoControlGlass(null, androidx.compose.foundation.shape.CircleShape)
+            else Modifier.border(0.75.dp, Color.White.copy(alpha = if (pressed != null) 0.42f else 0.24f), androidx.compose.foundation.shape.CircleShape),
+        ), contentAlignment = Alignment.Center) {}
         Box(Modifier.graphicsLayer { translationX = x.value * .7f; translationY = y.value * .7f },
             contentAlignment = Alignment.Center) { content() }
     }
@@ -396,7 +400,37 @@ private fun roundedPolygon(points: List<Offset>, radius: Float): Path {
     }
 }
 
-/** Observe the actual Android stream while visible, including hardware volume changes. */
+/** Tactile jelly spring press scale for player glass controls without consuming click events. */
+@Composable
+internal fun Modifier.liquidPressBounce(enabled: Boolean = true, reduceMotion: Boolean = false): Modifier {
+    if (!enabled || reduceMotion) return this
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 460f),
+        label = "player control bounce",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(enabled) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed = true
+                try {
+                    do {
+                        val event = awaitPointerEvent()
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    pressed = false
+                }
+            }
+        }
+}
+
+/** Sleek Apple TV-style single-icon volume pill with smooth full-bar tap/drag and jelly press bounce. */
 @Composable
 internal fun PlaybackVolumeControl(
     volume: SystemMediaVolume,
@@ -406,8 +440,10 @@ internal fun PlaybackVolumeControl(
 ) {
     var level by remember(volume) { mutableStateOf(volume.snapshot()) }
     var lastNonzero by remember(volume) { mutableIntStateOf(0) }
-    LaunchedEffect(volume) {
-        while (true) {
+    var dragging by remember(volume) { mutableStateOf(false) }
+    var dragFraction by remember(volume) { mutableFloatStateOf(0f) }
+    LaunchedEffect(volume, dragging) {
+        while (!dragging) {
             level = volume.snapshot()
             if ((level?.index ?: 0) > 0) lastNonzero = level!!.index
             delay(500)
@@ -415,32 +451,107 @@ internal fun PlaybackVolumeControl(
     }
     val current = level ?: return
     val range = current.max - current.min
-    Row(Modifier.width(180.dp).height(48.dp)
-        .videoControlGlass(patches, androidx.compose.foundation.shape.RoundedCornerShape(50))
-        .padding(start = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        io.github.neoruaa.glasmio.ui.GlasmioVolumeSlider(
-            value = if (range > 0) (current.index - current.min).toFloat() / range else 0f,
-            onValueChange = {
-                if (range > 0) {
-                    level = volume.request(current.min + (it * range).roundToInt())
-                    onInteraction()
-                }
+    val liveFraction = if (range > 0) ((current.index - current.min).toFloat() / range).coerceIn(0f, 1f) else 0f
+    val targetFraction = if (dragging) dragFraction else liveFraction
+    val shownFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (reduceMotion || dragging) tween(0) else spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "volume fill",
+    )
+    val trackHeight by animateFloatAsState(
+        targetValue = if (dragging) 9f else 5.5f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.55f, stiffness = 460f),
+        label = "volume track height",
+    )
+    val pillScale by animateFloatAsState(
+        targetValue = if (dragging) 1.05f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.52f, stiffness = 420f),
+        label = "volume pill scale",
+    )
+    val enabled = !current.fixed && range > 0
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    Row(
+        Modifier
+            .height(40.dp)
+            .width(142.dp)
+            .graphicsLayer {
+                scaleX = pillScale
+                scaleY = pillScale
+            }
+            .videoControlGlass(patches, shape)
+            .padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.IconButton(
+            onClick = {
+                val target = if (current.index > current.min) current.min
+                    else lastNonzero.takeIf { it > current.min } ?: (current.min + 1).coerceAtMost(current.max)
+                level = volume.request(target)
+                onInteraction()
             },
-            enabled = !current.fixed && range > 0,
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Media volume" },
-        )
-        androidx.compose.material3.IconButton(onClick = {
-            val target = if (current.index > current.min) current.min
-                else lastNonzero.takeIf { it > current.min } ?: (current.min + 1).coerceAtMost(current.max)
-            level = volume.request(target)
-            onInteraction()
-        }, enabled = !current.fixed && range > 0) {
+            enabled = enabled,
+            modifier = Modifier.size(38.dp).liquidPressBounce(enabled, reduceMotion),
+        ) {
             com.mangoloads.player.ui.icons.PlayerGlyphIcon(
                 if (current.index <= current.min) com.mangoloads.player.ui.icons.PlayerGlyph.TRAILER_MUTED
                 else com.mangoloads.player.ui.icons.PlayerGlyph.TRAILER_SOUND,
-                if (current.index <= current.min) "Unmute" else "Mute", tint = Color.White,
+                if (current.index <= current.min) "Unmute" else "Mute",
+                size = 17.dp,
+                tint = Color.White,
             )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .semantics { contentDescription = "Media volume" }
+                .pointerInput(volume, enabled, range, current.min) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        dragging = true
+                        fun applyAt(x: Float) {
+                            val f = (x / w).coerceIn(0f, 1f)
+                            dragFraction = f
+                            level = volume.request(current.min + (f * range).roundToInt())
+                            onInteraction()
+                        }
+                        applyAt(down.position.x)
+                        down.consume()
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                applyAt(change.position.x)
+                                change.consume()
+                            }
+                        } finally {
+                            dragging = false
+                        }
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val hDp = trackHeight.dp
+            val trackShape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(hDp)
+                    .background(Color.White.copy(alpha = 0.24f), trackShape),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(shownFraction.coerceIn(0.001f, 1f))
+                        .background(Color.White.copy(alpha = 0.94f), trackShape),
+                )
+            }
         }
     }
 }

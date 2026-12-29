@@ -61,6 +61,7 @@ import com.mangoloads.player.ui.glass.rememberSystemThermalBudget
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
@@ -148,7 +149,7 @@ internal fun ReplayScreen(onClose: () -> Unit) {
     ) {
         io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider(backdrop = backdrop) {
         Box(Modifier.fillMaxSize().background(LocalReplayInk.current).safeDrawingPadding().semantics { paneTitle = "Replay" }) {
-            val recorded = if (optical) Modifier.layerBackdrop(backdrop) else Modifier
+            val recorded = if (optical) Modifier.layerBackdrop(backdrop, reuseContent = true).trackBackdropPosition(backdrop) else Modifier
             val current = state
             Box(Modifier.fillMaxSize().then(recorded)) {
                 if (story && current is ReplayUi.Ready && current.summary.playedSessions > 0) {

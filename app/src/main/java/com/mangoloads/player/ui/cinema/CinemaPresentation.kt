@@ -56,6 +56,7 @@ import com.mangoloads.player.ui.glass.LocalPlayerAppearance
 import com.mangoloads.player.ui.glass.LocalReduceMotion
 import com.mangoloads.player.ui.library.*
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -333,11 +334,19 @@ internal fun FeaturedPager(
         HorizontalPager(state = state, key = { titles[it].key }, beyondViewportPageCount = 1, overscrollEffect = null) { page ->
             val title = titles[page]
             val listing = rememberStoreListing(tree, title)
-            val logoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+            val addonMeta = rememberAddonTitleMetadata(listing?.id, title.isSeries)
+            val baseLogoCandidates = rememberTitleLogoCandidates(title, resolver, listing?.logo)
+            val logoCandidates = remember(baseLogoCandidates, addonMeta?.logoUrl) {
+                buildList {
+                    addonMeta?.logoUrl?.let(::add)
+                    addAll(baseLogoCandidates)
+                }.distinct()
+            }
             val heroPresentation = rememberHeroPresentationOverride(tree, title.key)
             var logoReady by remember(title.key, logoCandidates) { mutableStateOf(false) }
-            val artwork = rememberHeroArtwork(tree, title, resolver, listing?.poster, logoReady,
-                heroRole = com.mangoloads.player.ui.library.PortraitHeroRole.HOME, remoteBackdrop = listing?.backdrop)
+            val heroPosterUrl = upgradeMetaHubPosterUrl(addonMeta?.posterUrl ?: listing?.poster)
+            val artwork = rememberHeroArtwork(tree, title, resolver, heroPosterUrl, logoReady,
+                heroRole = com.mangoloads.player.ui.library.PortraitHeroRole.HOME, remoteBackdrop = addonMeta?.backdropUrl ?: listing?.backdrop)
             // The control samples artwork only. Sampling the enclosing catalogue
             // would record the control into its own source and create a RenderNode cycle.
             val heroBackdrop = rememberLayerBackdrop()
@@ -367,12 +376,33 @@ internal fun FeaturedPager(
                 opening = true
                 onOpen(title)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull).clipToBounds().clickable(onClickLabel = "Title details") { openDetails() }.semantics { contentDescription = "Title details" }) {
+            val pageOffset = ((state.currentPage - page) + state.currentPageOffsetFraction)
+            val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull).clipToBounds()
+                    .graphicsLayer {
+                        val ease = 1f - absOffset * 0.14f
+                        alpha = (1f - absOffset * 0.42f).coerceIn(0.25f, 1f)
+                        scaleX = ease
+                        scaleY = ease
+                        translationX = pageOffset * size.width * 0.18f
+                    }
+                    .clickable(onClickLabel = "Title details") { openDetails() }
+                    .semantics { contentDescription = "Title details" },
+            ) {
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}"),
                     cleanFooter = !separateLogoAllowed && heroPresentation.branding != HeroBranding.PRINTED_TITLE) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
-                    Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop, reuseContent = true) else Modifier)
-                        .cinemaArtworkRunout(allowRunout)) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .then(
+                                if (heroGlass) Modifier
+                                    .layerBackdrop(heroBackdrop, reuseContent = true)
+                                    .trackBackdropPosition(heroBackdrop)
+                                else Modifier,
+                            )
+                            .cinemaArtworkRunout(allowRunout),
+                    ) {
                         GlasmioBackdropProvider(backdrop = io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop()) {
                             CinemaHeroArtwork(title, artwork, resolver, heroPresentation.crop,
                                 onBrandingResolved = { separateLogoAllowed = it; if (page == 0) onHeroArtworkReady() }) { resolvedArtwork = it }
@@ -384,7 +414,11 @@ internal fun FeaturedPager(
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 35.dp),
+                        .padding(horizontal = 22.dp, vertical = 35.dp)
+                        .graphicsLayer {
+                            alpha = (1f - absOffset * 1.4f).coerceIn(0f, 1f)
+                            translationX = -pageOffset * 28.dp.toPx()
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     CinemaTitleMark(title.title, logoCandidates, showLogo = separateLogoAllowed,
@@ -426,8 +460,12 @@ internal fun FeaturedPager(
                             Text(if (offerResume) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
                         }
 
-                        IconButton(onClick = { openDetails() }, modifier = Modifier.size(48.dp)
-                            .cinemaGlass(heroBackdrop, heroGlass, CircleShape)) {
+                        io.github.neoruaa.glasmio.ui.GlasmioIconButton(
+                            onClick = { openDetails() },
+                            backdrop = heroBackdrop,
+                            nativeNavigationFlex = true,
+                            size = 48.dp,
+                        ) {
                             SfIcon(
                                 SfSymbol.InfoCircle,
                                 contentDescription = "Title information",

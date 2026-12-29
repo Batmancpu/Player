@@ -39,6 +39,30 @@ internal fun boundCatalogueArtwork(raw: String?, id: String?, logo: Boolean = fa
     return approved
 }
 
+/** Upgrades MetaHub small/medium poster paths to large high-resolution art when valid. */
+internal fun upgradeMetaHubPosterUrl(raw: String?): String? {
+    val approved = approvedCatalogueArtwork(raw) ?: return raw
+    return if (approved.startsWith("https://images.metahub.space/poster/small/")) {
+        approved.replaceFirst("/poster/small/", "/poster/large/")
+    } else if (approved.startsWith("https://images.metahub.space/poster/medium/")) {
+        approved.replaceFirst("/poster/medium/", "/poster/large/")
+    } else {
+        approved
+    }
+}
+
+/** Permits HTTPS artwork returned by user-configured Fanart.tv / TMDB addons. */
+internal fun approvedAddonArtwork(raw: String?): String? {
+    if (raw.isNullOrBlank() || raw.length > 2048) return null
+    val uri = runCatching { URI(raw) }.getOrNull() ?: return null
+    val hosts = setOf("assets.fanart.tv", "image.tmdb.org", "images.metahub.space", "images.cinemeta.strem.io")
+    return raw.takeIf {
+        uri.scheme == "https" && uri.host in hosts && uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port == 443) && uri.rawFragment == null &&
+            !uri.rawPath.isNullOrBlank() && uri.rawPath != "/"
+    }
+}
+
 internal fun localEditionLabel(fileName: String): String {
     val extension = LocalMediaFileTypes.extensionOf(fileName)
     val stem = if (extension in LocalMediaFileTypes.videoExtensions) fileName.dropLast(extension.length + 1) else fileName

@@ -29,6 +29,7 @@ internal data class PlayerAppearance(
     val amoledBackgrounds: Boolean = false,
     val dockFinish: GlassFinish = GlassFinish.CLEAR,
     val panelFinish: GlassFinish = GlassFinish.REGULAR,
+    val mergeSearchIntoDock: Boolean = false,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default
     fun with(field: GlassAdjustment, value: Float) =
@@ -73,6 +74,7 @@ internal data class PlayerAppearance(
         put("amoledBackgrounds", amoledBackgrounds)
         put("dockFinish", dockFinish.name)
         put("panelFinish", panelFinish.name)
+        put("mergeSearchIntoDock", mergeSearchIntoDock)
         GlassAdjustment.entries.forEach { put(it.name, this@PlayerAppearance[it].toDouble()) }
     }.toString()
 
@@ -111,6 +113,7 @@ internal data class PlayerAppearance(
                         else -> GlassFinish.CLEAR
                     },
                 panelFinish = GlassFinish.entries.firstOrNull { it.name == json.opt("panelFinish") } ?: GlassFinish.REGULAR,
+                mergeSearchIntoDock = json.opt("mergeSearchIntoDock") as? Boolean ?: false,
             )
         }.getOrNull()
     }

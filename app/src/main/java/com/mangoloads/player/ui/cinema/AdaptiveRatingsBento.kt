@@ -35,10 +35,10 @@ internal data class EpisodeRatingPill(
 )
 
 /**
- * Smart adaptive rating bento grid (Details Screen):
- * 1 -> full width, 2 -> 2 equal, 3 -> 3 equal, 4 -> 2x2, 5 -> 2 top + 3 bottom, 6+ -> balanced 3-col rows.
- * Renders nothing if ratings list is empty.
+ * Compact Apple TV-style rating pills for the About section.
+ * Displays IMDb as a crisp gold pill alongside RT, Audience, Metacritic, Letterboxd, Trakt, or TMDB.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AdaptiveRatingsBento(
     ratings: List<RatingCardItem>,
@@ -47,60 +47,31 @@ internal fun AdaptiveRatingsBento(
 ) {
     if (ratings.isEmpty() && awardsText.isNullOrBlank()) return
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (ratings.size) {
-            0 -> Unit
-            1 -> RatingBentoTile(ratings[0], Modifier.fillMaxWidth())
-            2 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RatingBentoTile(ratings[0], Modifier.weight(1f))
-                RatingBentoTile(ratings[1], Modifier.weight(1f))
-            }
-            3 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ratings.forEach { RatingBentoTile(it, Modifier.weight(1f)) }
-            }
-            4 -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RatingBentoTile(ratings[0], Modifier.weight(1f))
-                    RatingBentoTile(ratings[1], Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RatingBentoTile(ratings[2], Modifier.weight(1f))
-                    RatingBentoTile(ratings[3], Modifier.weight(1f))
-                }
-            }
-            5 -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RatingBentoTile(ratings[0], Modifier.weight(1f))
-                    RatingBentoTile(ratings[1], Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RatingBentoTile(ratings[2], Modifier.weight(1f))
-                    RatingBentoTile(ratings[3], Modifier.weight(1f))
-                    RatingBentoTile(ratings[4], Modifier.weight(1f))
-                }
-            }
-            else -> {
-                ratings.chunked(3).forEach { rowItems ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rowItems.forEach { RatingBentoTile(it, Modifier.weight(1f)) }
-                    }
+        if (ratings.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ratings.forEach { item ->
+                    RatingPill(item)
                 }
             }
         }
-
         if (!awardsText.isNullOrBlank()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF5C518).copy(alpha = 0.12f))
+                    .background(Color(0xFFF5C518).copy(alpha = 0.14f))
                     .border(0.75.dp, Color(0xFFF5C518).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text(
                     text = awardsText,
                     color = Color(0xFFFCE28B),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
+                    maxLines = 2,
                 )
             }
         }
@@ -108,38 +79,34 @@ internal fun AdaptiveRatingsBento(
 }
 
 @Composable
-private fun RatingBentoTile(
-    item: RatingCardItem,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+private fun RatingPill(item: RatingCardItem) {
+    val isImdb = item.source.equals("IMDb", ignoreCase = true)
+    val bg = if (isImdb) Color(0xFFF5C518) else item.accentColor.copy(alpha = 0.18f)
+    val border = if (isImdb) Color(0xFFF5C518) else item.accentColor.copy(alpha = 0.45f)
+    val labelColor = if (isImdb) Color(0xFF141414) else item.accentColor
+    val valueColor = if (isImdb) Color(0xFF141414) else Color.White
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(bg)
+            .border(0.75.dp, border, RoundedCornerShape(percent = 50))
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
-            text = item.source.uppercase(),
-            color = item.accentColor,
+            text = item.source.uppercase(Locale.US),
+            color = labelColor,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.4.sp,
         )
         Text(
             text = item.scoreText,
-            color = item.scoreColor,
-            fontSize = 18.sp,
+            color = valueColor,
+            fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
         )
-        item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
-            Text(
-                text = sub,
-                color = Color(0xFF98989D),
-                fontSize = 10.sp,
-            )
-        }
     }
 }
 

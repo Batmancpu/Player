@@ -40,6 +40,7 @@ internal fun CinemaDock(
     glass: Boolean,
     onSelected: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    mergeSearchIntoDock: Boolean = LocalPlayerAppearance.current.mergeSearchIntoDock,
     homeActions: () -> List<CustomAccessibilityAction> = { emptyList() },
 ) {
     val reduceMotion = LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion
@@ -91,7 +92,7 @@ internal fun CinemaDock(
                 onExpand = { onSelected(selected, true) },
                 compactProgress = compactProgress,
                 style = glasmioNavigationBarStyle(),
-                detachTrailingItem = true,
+                detachTrailingItem = !mergeSearchIntoDock,
                 backdrop = source,
                 modifier = Modifier
                     .widthIn(max = 520.dp)

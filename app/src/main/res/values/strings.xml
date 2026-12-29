@@ -295,7 +295,7 @@
     <string name="player_mark_watched">Mark watched</string>
     <string name="player_mark_unwatched">Mark unwatched</string>
     <string name="player_previous_watched_marks">Older watched marks</string>
-    <string name="player_remove_continue_watching">Remove from Continue Watching</string>
+    <string name="player_remove_continue_watching">Remove</string>
     <string name="player_continue_watching_options">Continue Watching options</string>
     <string name="player_local_versions">Versions</string>
     <string name="player_local_versions_explanation">Choose an original local file. Each version keeps its own resume position and subtitle choices.</string>

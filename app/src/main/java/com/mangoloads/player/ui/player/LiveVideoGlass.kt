@@ -594,7 +594,7 @@ private val comFragmentSource = """
                      sampleVideo(p + diagonal) + sampleVideo(p - diagonal) +
                      sampleVideo(p + vec2(diagonal.x, -diagonal.y)) +
                      sampleVideo(p + vec2(-diagonal.x, diagonal.y))) * 0.1125;
-            base = mix(base, vec3(0.18, 0.18, 0.20), 0.48);
+            base = mix(base, vec3(0.14, 0.14, 0.18), 0.22);
         } else if (sampleBand >= 1.5) {
             // Four diagonal samples preserve a symmetric optical footprint
             // without the additional axial fetches on every transport pixel.

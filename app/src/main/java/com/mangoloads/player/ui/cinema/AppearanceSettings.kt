@@ -135,6 +135,13 @@ internal fun AppearanceSettings(
                         }
                     }
                 }
+                if (matches("Merge Search into dock")) {
+                    item(key = "merge-search-dock") {
+                        AppearanceSwitch("Merge Search into dock", appearance.mergeSearchIntoDock) {
+                            onChange(appearance.copy(mergeSearchIntoDock = it))
+                        }
+                    }
+                }
                 // Keep the actual sample in view for advanced or filtered adjustments.
                 stickyHeader(key = "glass-preview") {
                     Surface(color = canvasColor) {
@@ -311,8 +318,15 @@ private fun GlassAppearancePreview() {
     var selected by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
     Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.matchParentSize().then(if (enabled) Modifier.layerBackdrop(source) else Modifier)
-            .background(Brush.linearGradient(listOf(Color(0xFF493331), Color(0xFF0A161B), Color(0xFF327D83))), shape))
+        Box(
+            Modifier.matchParentSize()
+                .then(
+                    if (enabled) Modifier.layerBackdrop(source, reuseContent = true)
+                        .let { mod -> mod }
+                    else Modifier,
+                )
+                .background(Brush.linearGradient(listOf(Color(0xFF493331), Color(0xFF0A161B), Color(0xFF327D83))), shape),
+        )
         TextButton(
             onClick = { selected = !selected },
             modifier = Modifier.cinemaGlass(
