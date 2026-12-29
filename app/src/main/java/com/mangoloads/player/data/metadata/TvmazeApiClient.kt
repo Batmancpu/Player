@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -11,7 +10,6 @@ import org.json.JSONObject
 /** Keyless TVmaze client for TV seasons, episode ratings, 16:9 stills, cast portraits & TVDB IDs. */
 internal object TvmazeApiClient {
     private const val BASE = "https://api.tvmaze.com"
-    private const val TIMEOUT_MS = 12_000
 
     suspend fun lookupByImdb(imdbId: String): JSONObject? = withContext(Dispatchers.IO) {
         val body = getWithRateRetry("$BASE/lookup/shows?imdb=${URLEncoder.encode(imdbId, "UTF-8")}")
@@ -35,22 +33,11 @@ internal object TvmazeApiClient {
     }
 
     private fun get(urlStr: String): Pair<Int, String?> = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            val code = conn.responseCode
-            val body = if (code in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
-            }
-            code to body
-        } finally {
-            conn.disconnect()
-        }
+        val res = SharedMetadataHttp.getBounded(
+            url = urlStr,
+            provider = "tvmaze",
+            headers = mapOf("Accept" to "application/json"),
+        )
+        res.code to if (res.code in 200..299) res.body else null
     }.getOrDefault(-1 to null)
 }

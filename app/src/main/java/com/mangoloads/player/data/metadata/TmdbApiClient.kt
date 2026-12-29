@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -131,22 +130,12 @@ internal object TmdbApiClient {
         val sep = if (pathAndQuery.contains('?')) '&' else '?'
         val fullUrl = if (isJwt) "$BASE$pathAndQuery" else "$BASE$pathAndQuery${sep}api_key=${enc(key)}"
         return runCatching {
-            val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                setRequestProperty("Accept", "application/json")
-                if (isJwt) setRequestProperty("Authorization", "Bearer $key")
+            val headers = buildMap {
+                put("Accept", "application/json")
+                if (isJwt) put("Authorization", "Bearer $key")
             }
-            try {
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                } else {
-                    null
-                }
-            } finally {
-                conn.disconnect()
-            }
+            val res = SharedMetadataHttp.getBounded(fullUrl, provider = "tmdb", headers = headers)
+            if (res.code in 200..299) res.body else null
         }.getOrNull()
     }
 

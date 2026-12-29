@@ -4,8 +4,7 @@ import android.content.Context
 import android.net.Uri
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
@@ -104,15 +103,11 @@ internal object SubdlApiClient {
     private fun getText(urlStr: String): String? = getBytes(urlStr)?.toString(Charsets.UTF_8)
 
     private fun getBytes(urlStr: String): ByteArray? = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-        }
-        try {
-            if (conn.responseCode in 200..299) conn.inputStream.readBytes() else null
-        } finally {
-            conn.disconnect()
-        }
+        val (code, bytes) = SharedMetadataHttp.getBytesBounded(
+            url = urlStr,
+            provider = "subdl",
+            maxBytes = SharedMetadataHttp.DEFAULT_MAX_SUBTITLE_BYTES,
+        )
+        if (code in 200..299) bytes else null
     }.getOrNull()
 }

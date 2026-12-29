@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,7 +9,6 @@ import org.json.JSONObject
 /** Keyless Cinemeta client (primary search, IMDb IDs, plot, genres, runtime, baseline art & trailers). */
 internal object CinemetaApiClient {
     private const val BASE = "https://v3-cinemeta.strem.io"
-    private const val TIMEOUT_MS = 12_000
 
     suspend fun search(title: String, isTv: Boolean): List<JSONObject> = withContext(Dispatchers.IO) {
         val type = if (isTv) "series" else "movie"
@@ -31,20 +29,11 @@ internal object CinemetaApiClient {
     }
 
     private fun get(urlStr: String): String? = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            if (conn.responseCode in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
-            }
-        } finally {
-            conn.disconnect()
-        }
+        val res = SharedMetadataHttp.getBounded(
+            url = urlStr,
+            provider = "cinemeta",
+            headers = mapOf("Accept" to "application/json"),
+        )
+        if (res.code in 200..299) res.body else null
     }.getOrNull()
 }

@@ -11,14 +11,17 @@ import com.mangoloads.player.data.addons.AddonConfig
 import com.mangoloads.player.data.addons.ApiKeyStore
 import com.mangoloads.player.data.metadata.FanartApiClient
 import com.mangoloads.player.data.metadata.OmdbApiClient
+import com.mangoloads.player.data.metadata.TvmazeApiClient
+import com.mangoloads.player.network.SharedMetadataHttp
 import com.mangoloads.player.ui.library.approvedAddonArtwork
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -36,6 +39,7 @@ internal data class AddonTitleMetadata(
     val logoUrl: String? = null,
     val backdropUrl: String? = null,
     val posterUrl: String? = null,
+    val thumbUrl: String? = null,
     val ratings: List<AddonRatingEntry> = emptyList(),
     val awards: String? = null,
     val fetchedAtMs: Long = 0L,
@@ -60,11 +64,16 @@ internal object AddonTitleEnricher {
     private const val CACHE_FILE = "addon_enrichment_cache.json"
     private const val HIT_TTL_MS = 24L * 60L * 60L * 1000L
     private const val MISS_TTL_MS = 10L * 60L * 1000L
-    private const val TIMEOUT_MS = 10_000
+    private const val MAX_DISK_ENTRIES = 200
 
     private val memory = ConcurrentHashMap<String, AddonTitleMetadata>()
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<AddonTitleMetadata?>>()
+    private val fetchGate = Mutex()
+    private val diskMutex = Mutex()
     @Volatile
     private var diskLoaded = false
+    @Volatile
+    private var lastSavedSignature = 0
 
     @Volatile var lastMdblistStatus: String = "idle"
         private set
@@ -100,78 +109,125 @@ internal object AddonTitleEnricher {
             if (!hasData && age < MISS_TTL_MS) return@withContext cached
         }
 
-        var logoUrl: String? = cached?.logoUrl
-        var backdropUrl: String? = cached?.backdropUrl
-        var posterUrl: String? = cached?.posterUrl
-        var awards: String? = cached?.awards
-        val ratings = LinkedHashMap<String, AddonRatingEntry>()
+        if (!SharedMetadataHttp.isOnline(context.applicationContext)) return@withContext cached
 
-        // Fanart.tv v3.2 accepts IMDb tt-IDs directly for movies (no TMDB key required).
-        if (wantFanart && !isSeries) {
-            val json = fetchFanartMovieByImdb(id, config.fanartPersonalKey, config.fanartProjectKey)
-            if (json != null) {
-                FanartApiClient.pickBestClearLogo(json, isTv = false)?.let(::approvedAddonArtwork)?.let { logoUrl = it }
-                FanartApiClient.pickBestBackdrop(json, isTv = false)?.let(::approvedAddonArtwork)?.let { backdropUrl = it }
-                FanartApiClient.pickBestThumb(json, isTv = false)?.let(::approvedAddonArtwork)?.let { posterUrl = posterUrl ?: it }
-            }
+        val existing = inFlight[id]
+        if (existing != null) {
+            SharedMetadataHttp.statsFor("mdblist").coalesced.incrementAndGet()
+            return@withContext existing.await()
+        }
+        val deferred = CompletableDeferred<AddonTitleMetadata?>()
+        val racer = inFlight.putIfAbsent(id, deferred)
+        if (racer != null) {
+            SharedMetadataHttp.statsFor("mdblist").coalesced.incrementAndGet()
+            return@withContext racer.await()
         }
 
-        // MDBList /imdb/{movie|show}/ accepts IMDb tt-IDs directly (no TMDB key required).
-        if (wantMdblist) {
-            val entry = fetchMdblistByImdb(id, isSeries, config.mdblistKey)
-            entry.forEach { ratings[it.source] = it }
-        }
+        try {
+            val result = fetchGate.withLock {
+                var logoUrl: String? = cached?.logoUrl
+                var backdropUrl: String? = cached?.backdropUrl
+                var posterUrl: String? = cached?.posterUrl
+                var thumbUrl: String? = cached?.thumbUrl
+                var awards: String? = cached?.awards
+                // Seed from cached ratings so TTL expiry never wipes existing scores to empty.
+                val ratings = LinkedHashMap<String, AddonRatingEntry>()
+                cached?.ratings?.forEach { r ->
+                    ratings[normalizeRatingSource(r.source)] = r.copy(source = normalizeRatingSource(r.source))
+                }
 
-        // OMDb accepts IMDb tt-IDs directly for awards + fallback scores.
-        if (wantOmdb) {
-            val omdb = runCatching { OmdbApiClient.fetchByImdbId(id, config.omdbKey) }.getOrNull()
-            lastOmdbStatus = if (omdb != null) "ok" else "empty"
-            omdb?.awards?.let { awards = it }
-            if (omdb?.rtCriticsScore != null && !ratings.containsKey("Rotten Tomatoes")) {
-                val rt = omdb.rtCriticsScore
-                ratings["Rotten Tomatoes"] = AddonRatingEntry("Rotten Tomatoes", "$rt%", if (rt >= 60) 0xFFFA320A else 0xFF6EC23E, note = "OMDb")
-            }
-            if (omdb?.metascore != null && !ratings.containsKey("Metacritic")) {
-                val mc = omdb.metascore
-                ratings["Metacritic"] = AddonRatingEntry("Metacritic", "$mc", if (mc >= 61) 0xFF66CC33 else if (mc >= 40) 0xFFFFCC33 else 0xFFFF453A, note = "OMDb")
-            }
-            if (omdb?.imdbRating != null && !ratings.containsKey("IMDb")) {
-                ratings["IMDb"] = AddonRatingEntry("IMDb", String.format(Locale.US, "%.1f", omdb.imdbRating), 0xFFF5C518, note = "OMDb")
-            }
-        }
+                // Fanart.tv v3.2: movies via IMDb tt-ID directly; TV via TVmaze-resolved TVDB ID.
+                if (wantFanart) {
+                    val json = if (!isSeries) {
+                        fetchFanartMovieByImdb(id, config.fanartPersonalKey, config.fanartProjectKey)
+                    } else {
+                        val tvdbId = runCatching {
+                            TvmazeApiClient.lookupByImdb(id)?.optJSONObject("externals")?.optInt("thetvdb", -1)?.takeIf { it > 0 }
+                        }.getOrNull()
+                        if (tvdbId != null) {
+                            lastFanartStatus = "tv_tvdb"
+                            FanartApiClient.fetchTv(tvdbId, config.fanartPersonalKey, config.fanartProjectKey)
+                        } else null
+                    }
+                    if (json != null) {
+                        FanartApiClient.pickBestClearLogo(json, isTv = isSeries)?.let(::approvedAddonArtwork)?.let { logoUrl = it }
+                        FanartApiClient.pickBestBackdrop(json, isTv = isSeries)?.let(::approvedAddonArtwork)?.let { backdropUrl = it }
+                        FanartApiClient.pickBestThumb(json, isTv = isSeries)?.let(::approvedAddonArtwork)?.let { thumbUrl = it }
+                    }
+                }
 
-        val merged = AddonTitleMetadata(
-            imdbId = id,
-            logoUrl = logoUrl,
-            backdropUrl = backdropUrl,
-            posterUrl = posterUrl,
-            ratings = ratings.values.toList(),
-            awards = awards,
-            fetchedAtMs = now,
-        )
-        memory[id] = merged
-        saveDiskCache(context.applicationContext)
-        merged
+                // MDBList /imdb/{movie|show}/ accepts IMDb tt-IDs directly (no TMDB key required).
+                if (wantMdblist) {
+                    val entry = fetchMdblistByImdb(id, isSeries, config.mdblistKey)
+                    entry.forEach { r ->
+                        val normalized = normalizeRatingSource(r.source)
+                        ratings[normalized] = r.copy(source = normalized)
+                    }
+                }
+
+                // OMDb accepts IMDb tt-IDs directly for awards + fallback scores.
+                if (wantOmdb) {
+                    val omdb = runCatching { OmdbApiClient.fetchByImdbId(id, config.omdbKey) }.getOrNull()
+                    lastOmdbStatus = if (omdb != null) "ok" else "empty"
+                    omdb?.awards?.let { awards = it }
+                    if (omdb?.rtCriticsScore != null && !ratings.containsKey("Rotten Tomatoes")) {
+                        val rt = omdb.rtCriticsScore
+                        ratings["Rotten Tomatoes"] = AddonRatingEntry("Rotten Tomatoes", "$rt%", if (rt >= 60) 0xFFFA320A else 0xFF6EC23E, note = "OMDb")
+                    }
+                    if (omdb?.metascore != null && !ratings.containsKey("Metacritic")) {
+                        val mc = omdb.metascore
+                        ratings["Metacritic"] = AddonRatingEntry("Metacritic", "$mc", if (mc >= 61) 0xFF66CC33 else if (mc >= 40) 0xFFFFCC33 else 0xFFFF453A, note = "OMDb")
+                    }
+                    if (omdb?.imdbRating != null && !ratings.containsKey("IMDb")) {
+                        ratings["IMDb"] = AddonRatingEntry("IMDb", String.format(Locale.US, "%.1f", omdb.imdbRating), 0xFFF5C518, note = "OMDb")
+                    }
+                }
+
+                val merged = AddonTitleMetadata(
+                    imdbId = id,
+                    logoUrl = logoUrl,
+                    backdropUrl = backdropUrl,
+                    posterUrl = posterUrl,
+                    thumbUrl = thumbUrl,
+                    ratings = ratings.values.toList(),
+                    awards = awards,
+                    fetchedAtMs = now,
+                )
+                memory[id] = merged
+                saveDiskCache(context.applicationContext)
+                merged
+            }
+            deferred.complete(result)
+            result
+        } catch (t: Throwable) {
+            deferred.complete(cached)
+            cached
+        } finally {
+            inFlight.remove(id, deferred)
+        }
     }
+
+    internal fun normalizeRatingSource(source: String): String =
+        if (source.equals("RT", ignoreCase = true) || source.equals("tomatoes", ignoreCase = true)) {
+            "Rotten Tomatoes"
+        } else {
+            source
+        }
 
     private fun fetchFanartMovieByImdb(imdbId: String, personalKey: String, projectKey: String): JSONObject? =
         runCatching {
-            val conn = (URL("https://webservice.fanart.tv/v3.2/movies/$imdbId").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("client-key", personalKey.trim())
-                if (projectKey.isNotBlank()) setRequestProperty("api-key", projectKey.trim())
+            val headers = buildMap {
+                put("Accept", "application/json")
+                put("client-key", personalKey.trim())
+                if (projectKey.isNotBlank()) put("api-key", projectKey.trim())
             }
-            try {
-                lastFanartStatus = "http_${conn.responseCode}"
-                if (conn.responseCode in 200..299) {
-                    JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                } else null
-            } finally {
-                conn.disconnect()
-            }
+            val res = SharedMetadataHttp.getBounded(
+                url = "https://webservice.fanart.tv/v3.2/movies/$imdbId",
+                provider = "fanart",
+                headers = headers,
+            )
+            lastFanartStatus = "http_${res.code}"
+            if (res.code in 200..299) JSONObject(res.body) else null
         }.onFailure { lastFanartStatus = "err" }.getOrNull()
 
     private fun fetchMdblistByImdb(imdbId: String, isSeries: Boolean, apiKey: String): List<AddonRatingEntry> =
@@ -179,28 +235,20 @@ internal object AddonTitleEnricher {
             val endpoint = if (isSeries) "show" else "movie"
             val encKey = URLEncoder.encode(apiKey.trim(), "UTF-8")
             val body = JSONObject().put("ids", JSONArray().put(imdbId)).toString()
-            val conn = (URL("https://api.mdblist.com/imdb/$endpoint/?apikey=$encKey").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Content-Type", "application/json")
-            }
-            try {
-                conn.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
-                lastMdblistStatus = "http_${conn.responseCode}"
-                if (conn.responseCode !in 200..299) return@runCatching emptyList()
-                val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val arr = JSONArray(raw)
-                val item = arr.optJSONObject(0) ?: return@runCatching emptyList()
-                parseMdblistRatings(item)
-            } finally {
-                conn.disconnect()
-            }
+            val res = SharedMetadataHttp.postJsonBounded(
+                url = "https://api.mdblist.com/imdb/$endpoint/?apikey=$encKey",
+                provider = "mdblist",
+                jsonBody = body,
+                headers = mapOf("Accept" to "application/json"),
+            )
+            lastMdblistStatus = "http_${res.code}"
+            if (res.code !in 200..299) return@runCatching emptyList()
+            val arr = JSONArray(res.body)
+            val item = arr.optJSONObject(0) ?: return@runCatching emptyList()
+            parseMdblistRatings(item)
         }.onFailure { lastMdblistStatus = "err" }.getOrDefault(emptyList())
 
-    private fun parseMdblistRatings(item: JSONObject): List<AddonRatingEntry> {
+    internal fun parseMdblistRatings(item: JSONObject): List<AddonRatingEntry> {
         val out = mutableListOf<AddonRatingEntry>()
         val ratings = item.optJSONArray("ratings") ?: return out
         for (i in 0 until ratings.length()) {
@@ -211,7 +259,12 @@ internal object AddonTitleEnricher {
                 "imdb" -> out += AddonRatingEntry("IMDb", String.format(Locale.US, "%.1f", value), 0xFFF5C518, votes, "MDBList")
                 "tomatoes" -> {
                     val pct = value.toInt()
-                    out += AddonRatingEntry("RT", "$pct%", if (pct >= 60) 0xFFFA320A else 0xFF8E9B3A, votes, "Rotten Tomatoes")
+                    val stateNote = when {
+                        pct >= 75 && (votes ?: 0L) >= 40L -> "Certified Fresh"
+                        pct >= 60 -> "Fresh"
+                        else -> "Rotten"
+                    }
+                    out += AddonRatingEntry("Rotten Tomatoes", "$pct%", if (pct >= 60) 0xFFFA320A else 0xFF8E9B3A, votes, stateNote)
                 }
                 "tomatoesaudience" -> {
                     val pct = value.toInt()
@@ -249,7 +302,7 @@ internal object AddonTitleEnricher {
                             val r = ratingsArr.optJSONObject(i) ?: continue
                             add(
                                 AddonRatingEntry(
-                                    source = r.optString("s"),
+                                    source = normalizeRatingSource(r.optString("s")),
                                     scoreText = r.optString("v"),
                                     accentHex = r.optLong("c", 0xFFF5C518),
                                     voteCount = r.optLong("n", -1L).takeIf { it > 0L },
@@ -263,6 +316,7 @@ internal object AddonTitleEnricher {
                         logoUrl = approvedAddonArtwork(obj.optString("logo").takeIf { it.isNotBlank() }),
                         backdropUrl = approvedAddonArtwork(obj.optString("backdrop").takeIf { it.isNotBlank() }),
                         posterUrl = approvedAddonArtwork(obj.optString("poster").takeIf { it.isNotBlank() }),
+                        thumbUrl = approvedAddonArtwork(obj.optString("thumb").takeIf { it.isNotBlank() }),
                         ratings = ratings,
                         awards = obj.optString("awards").takeIf { it.isNotBlank() },
                         fetchedAtMs = obj.optLong("at", 0L),
@@ -272,36 +326,53 @@ internal object AddonTitleEnricher {
         }
     }
 
-    private fun saveDiskCache(context: Context) {
-        runCatching {
-            val root = JSONObject()
-            memory.entries.take(200).forEach { (id, m) ->
-                val obj = JSONObject().apply {
-                    m.logoUrl?.let { put("logo", it) }
-                    m.backdropUrl?.let { put("backdrop", it) }
-                    m.posterUrl?.let { put("poster", it) }
-                    m.awards?.let { put("awards", it) }
-                    put("at", m.fetchedAtMs)
-                    put(
-                        "ratings",
-                        JSONArray().apply {
-                            m.ratings.forEach { r ->
-                                put(
-                                    JSONObject().apply {
-                                        put("s", r.source)
-                                        put("v", r.scoreText)
-                                        put("c", r.accentHex)
-                                        r.voteCount?.let { put("n", it) }
-                                        r.note?.let { put("t", it) }
-                                    },
-                                )
-                            }
-                        },
-                    )
+    private suspend fun saveDiskCache(context: Context) {
+        diskMutex.withLock {
+            runCatching {
+                val lru = memory.entries
+                    .sortedByDescending { it.value.fetchedAtMs }
+                    .take(MAX_DISK_ENTRIES)
+                val sig = lru.hashCode()
+                if (sig == lastSavedSignature) return@runCatching
+                val root = JSONObject()
+                lru.forEach { (id, m) ->
+                    val obj = JSONObject().apply {
+                        m.logoUrl?.let { put("logo", it) }
+                        m.backdropUrl?.let { put("backdrop", it) }
+                        m.posterUrl?.let { put("poster", it) }
+                        m.thumbUrl?.let { put("thumb", it) }
+                        m.awards?.let { put("awards", it) }
+                        put("at", m.fetchedAtMs)
+                        put(
+                            "ratings",
+                            JSONArray().apply {
+                                m.ratings.forEach { r ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("s", r.source)
+                                            put("v", r.scoreText)
+                                            put("c", r.accentHex)
+                                            r.voteCount?.let { put("n", it) }
+                                            r.note?.let { put("t", it) }
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    root.put(id, obj)
                 }
-                root.put(id, obj)
+                val target = File(context.noBackupFilesDir, CACHE_FILE)
+                val tmp = File(context.noBackupFilesDir, "$CACHE_FILE.tmp")
+                tmp.writeText(root.toString(), Charsets.UTF_8)
+                if (tmp.renameTo(target)) {
+                    lastSavedSignature = sig
+                } else {
+                    target.writeText(root.toString(), Charsets.UTF_8)
+                    tmp.delete()
+                    lastSavedSignature = sig
+                }
             }
-            File(context.noBackupFilesDir, CACHE_FILE).writeText(root.toString(), Charsets.UTF_8)
         }
     }
 
@@ -314,7 +385,8 @@ internal fun rememberAddonTitleMetadata(imdbId: String?, isSeries: Boolean): Add
     val config by ApiKeyStore.config.collectAsState()
     val state by produceState(
         initialValue = AddonTitleEnricher.peek(imdbId),
-        imdbId, isSeries, config.fanartEnabled, config.fanartPersonalKey, config.mdblistEnabled, config.mdblistKey, config.omdbEnabled, config.omdbKey,
+        imdbId, isSeries, config.fanartEnabled, config.fanartPersonalKey, config.fanartProjectKey,
+        config.mdblistEnabled, config.mdblistKey, config.omdbEnabled, config.omdbKey,
     ) {
         if (imdbId != null) {
             value = AddonTitleEnricher.fetch(context, imdbId, isSeries, config) ?: value

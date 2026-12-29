@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -116,21 +115,14 @@ internal object WikipediaApiClient {
     }
 
     private fun get(urlStr: String): String? = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            if (conn.responseCode in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
-            }
-        } finally {
-            conn.disconnect()
-        }
+        val res = SharedMetadataHttp.getBounded(
+            url = urlStr,
+            provider = "wiki",
+            headers = mapOf(
+                "User-Agent" to USER_AGENT,
+                "Accept" to "application/json",
+            ),
+        )
+        if (res.code in 200..299) res.body else null
     }.getOrNull()
 }

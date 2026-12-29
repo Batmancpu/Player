@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,23 +101,12 @@ internal object MdblistApiClient {
     }
 
     private fun postJson(urlStr: String, body: String): String? = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Content-Type", "application/json")
-        }
-        try {
-            conn.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
-            if (conn.responseCode in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
-            }
-        } finally {
-            conn.disconnect()
-        }
+        val res = SharedMetadataHttp.postJsonBounded(
+            url = urlStr,
+            provider = "mdblist",
+            jsonBody = body,
+            headers = mapOf("Accept" to "application/json"),
+        )
+        if (res.code in 200..299) res.body else null
     }.getOrNull()
 }

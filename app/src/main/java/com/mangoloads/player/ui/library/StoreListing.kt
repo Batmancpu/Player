@@ -599,7 +599,7 @@ internal suspend fun saveListing(
             val episode = JSONObject()
                 .put("season", season)
                 .put("number", number)
-                .put("name", video.optString("name"))
+                .put("name", video.optNonNullString("name").orEmpty())
             val artworkId = confirmedEpisodeArtworkId(video, match.id, season, number, episodeSlotCounts[season to number])
             val image = if (artworkId == null) "" else if (video.has("thumbnail")) {
                 validatedEpisodeThumbnail(video.opt("thumbnail") as? String)
@@ -611,7 +611,7 @@ internal suspend fun saveListing(
             episode.put("image", image)
             if (image.isNotEmpty() && artworkId != null) episode.put(EpisodeArtworkProof, artworkId)
             val exactEpisode = video.strictEpisodeNumber("episode") ?: video.strictEpisodeNumber("number")
-            val videoId = video.optString("id")
+            val videoId = video.optNonNullString("id").orEmpty()
             if (archiveSeries && video.strictEpisodeNumber("season") == season && exactEpisode == number &&
                 WatchPublicIdentity.fromMatch(match.id, true, season, number) != null &&
                 videoId == "${match.id}:$season:$number"
@@ -620,10 +620,10 @@ internal suspend fun saveListing(
                 episode.put("factsVideoId", videoId)
                 val previous = previousFacts[videoId]
                 val summary = if (video.has("overview") || video.has("description"))
-                    episodeSynopsis(video.optString("overview").ifBlank { video.optString("description") })
-                    else previous?.optString("synopsis")?.takeIf(String::isNotBlank)
+                    episodeSynopsis(video.optNonNullString("overview") ?: video.optNonNullString("description").orEmpty())
+                    else previous?.optNonNullString("synopsis")
                 summary?.let { episode.put("synopsis", it) }
-                val minutes = if (video.has("runtime")) episodeRuntimeMinutes(video.optString("runtime"))
+                val minutes = if (video.has("runtime")) episodeRuntimeMinutes(video.optNonNullString("runtime").orEmpty())
                     else previous?.optInt("durationMinutes")?.takeIf { it in 1..1440 }
                 minutes?.let { episode.put("durationMinutes", it) }
             }
@@ -639,9 +639,9 @@ internal suspend fun saveListing(
         .put("manual", !automatic || (refreshExisting && replacingCached?.let {
             runCatching { JSONObject(it).optBoolean("manual") }.getOrDefault(false)
         } == true))
-        .put("released", details.optString("released").take(10).ifBlank { details.optString("year") })
-        .put("runtime", details.optString("runtime"))
-        .put("countries", details.optString("country"))
+        .put("released", details.optNonNullString("released")?.take(10) ?: details.optNonNullString("year").orEmpty())
+        .put("runtime", details.optNonNullString("runtime").orEmpty())
+        .put("countries", details.optNonNullString("country").orEmpty())
         .put("director", details.optJSONArray("director"))
         .put("writer", details.optJSONArray("writer"))
         .put("id", match.id)
@@ -651,7 +651,7 @@ internal suspend fun saveListing(
         .put("logo", artwork(details, "logo", "images.metahub.space", "images.cinemeta.strem.io"))
         .put("poster", artwork(details, "poster").ifBlank { boundCatalogueArtwork(match.poster, match.id).orEmpty() })
         .put("backdrop", artwork(details, "background"))
-        .put("summary", details.optString("description"))
+        .put("summary", details.optNonNullString("description").orEmpty())
         .put("genre", genres?.let { (0 until it.length()).joinToString(" · ") { index -> it.optString(index) } }.orEmpty())
     if (refreshExisting && replacingCached != null) {
         // Retain verified credits while their independent provider is rechecked.
@@ -1183,6 +1183,17 @@ internal fun episodeSynopsis(raw: String): String? {
 }
 
 internal fun episodeRuntimeMinutes(raw: String): Int? {
-    val match = Regex("""([0-9]{1,4})\s*(?:min|mins|minutes)""", RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: return null
-    return match.groupValues[1].toIntOrNull()?.takeIf { it in 1..1440 }
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true)) return null
+    Regex("""^([0-9]{1,2})\s*h(?:ours?|rs?)?\s*([0-9]{1,2})?\s*(?:m(?:in(?:utes?|s)?)?\.?)?$""", RegexOption.IGNORE_CASE)
+        .matchEntire(trimmed)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return null
+            val min = m.groupValues[2].toIntOrNull() ?: 0
+            return (h * 60 + min).takeIf { it in 1..1440 }
+        }
+    Regex("""^([0-9]{1,4})\s*(?:m|min|mins|minutes)?\.?$""", RegexOption.IGNORE_CASE)
+        .matchEntire(trimmed)?.let { m ->
+            return m.groupValues[1].toIntOrNull()?.takeIf { it in 1..1440 }
+        }
+    return null
 }

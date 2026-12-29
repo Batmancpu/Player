@@ -27,9 +27,23 @@ internal object LocalVideoArtworkCache {
         sizeBytes: Long?,
         modifiedAtEpochMs: Long?,
     ): Uri? = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        val directory = File(context.applicationContext.cacheDir, CACHE_DIRECTORY)
+        if (directory.isDirectory) {
+            val expectedParentFast = runCatching { directory.canonicalFile }.getOrNull()
+            val cacheRootFast = runCatching { context.applicationContext.cacheDir.canonicalFile }.getOrNull()
+            if (expectedParentFast != null && cacheRootFast != null &&
+                expectedParentFast.parentFile == cacheRootFast && expectedParentFast.name == CACHE_DIRECTORY) {
+                val fastKey = cacheKey(treeIdentity, documentId, sizeBytes, modifiedAtEpochMs)
+                val fastTarget = File(directory, "${treeCachePrefix(treeIdentity)}-$fastKey.jpg")
+                if (isCacheMember(fastTarget, expectedParentFast) && fastTarget.isFile && fastTarget.length() > 0L) {
+                    fastTarget.setLastModified(System.currentTimeMillis())
+                    return@withContext Uri.fromFile(fastTarget)
+                }
+            }
+        }
         decodeGate.withLock {
             currentCoroutineContext().ensureActive()
-            val directory = File(context.applicationContext.cacheDir, CACHE_DIRECTORY)
             if (!directory.exists() && !directory.mkdirs()) return@withLock null
             val expectedParent = runCatching { directory.canonicalFile }.getOrNull() ?: return@withLock null
             val cacheRoot = runCatching { context.applicationContext.cacheDir.canonicalFile }.getOrNull()
@@ -192,7 +206,7 @@ internal object LocalVideoArtworkCache {
                 members.remove(victim)
             }
         }
-        directory.listFiles()?.filter { CACHE_TEMP_NAME.matches(it.name) }?.forEach { temporary ->
+        directory.listFiles()?.filter { CACHE_TEMP_NAME.matches(it.name) || it.name.endsWith(".bak") }?.forEach { temporary ->
             runCatching {
                 if (temporary.canonicalFile.parentFile == expectedParent && temporary.isFile) temporary.delete()
             }

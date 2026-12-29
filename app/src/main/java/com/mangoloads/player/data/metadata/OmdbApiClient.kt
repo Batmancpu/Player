@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,8 +17,6 @@ internal data class OmdbDetails(
 
 /** Optional OMDb client for Oscars/awards summary, Box Office, and fallback ratings. */
 internal object OmdbApiClient {
-    private const val TIMEOUT_MS = 10_000
-
     suspend fun fetchByImdbId(imdbId: String?, apiKey: String): OmdbDetails? =
         withContext(Dispatchers.IO) {
             val id = imdbId?.trim().orEmpty()
@@ -27,23 +24,14 @@ internal object OmdbApiClient {
             if (id.isEmpty() || key.isEmpty()) return@withContext null
             val urlStr = "https://www.omdbapi.com/?i=${URLEncoder.encode(id, "UTF-8")}&apikey=${URLEncoder.encode(key, "UTF-8")}&plot=short"
             val body = runCatching {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
-                }
-                try {
-                    if (conn.responseCode in 200..299) {
-                        conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    } else {
-                        null
-                    }
-                } finally {
-                    conn.disconnect()
-                }
+                val res = SharedMetadataHttp.getBounded(urlStr, provider = "omdb")
+                if (res.code in 200..299) res.body else null
             }.getOrNull() ?: return@withContext null
 
-            val json = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext null
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: run {
+                SharedMetadataHttp.statsFor("omdb").parseErrors.incrementAndGet()
+                return@withContext null
+            }
             if (json.optString("Response") != "True") return@withContext null
 
             val awards = json.optString("Awards").takeIf { it.isNotBlank() && it != "N/A" }
@@ -66,7 +54,7 @@ internal object OmdbApiClient {
                 imdbRating = imdbRating,
                 metascore = metascore,
                 rtCriticsScore = rtScore,
-                rawJson = body,
+                rawJson = "",
             )
         }
 }

@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -17,26 +16,12 @@ internal data class AppleItunesMovie(
 
 /** Keyless Apple iTunes Search client for direct .m4v/MP4 trailers, posters, and age ratings. */
 internal object AppleItunesApiClient {
-    private const val TIMEOUT_MS = 10_000
-
     suspend fun searchMovie(title: String, year: Int?): AppleItunesMovie? =
         withContext(Dispatchers.IO) {
             val urlStr = "https://itunes.apple.com/search?media=movie&entity=movie&limit=5&term=${URLEncoder.encode(title, "UTF-8")}"
             val body = runCatching {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
-                }
-                try {
-                    if (conn.responseCode in 200..299) {
-                        conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    } else {
-                        null
-                    }
-                } finally {
-                    conn.disconnect()
-                }
+                val res = SharedMetadataHttp.getBounded(urlStr, provider = "itunes")
+                if (res.code in 200..299) res.body else null
             }.getOrNull() ?: return@withContext null
 
             val results = runCatching { JSONObject(body).optJSONArray("results") }.getOrNull()

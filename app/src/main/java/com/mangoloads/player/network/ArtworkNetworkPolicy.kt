@@ -7,3 +7,13 @@ internal fun rejectCatalogueRedirect(initialHost: String, finalHost: String, red
         initialHost == "images.cinemeta.strem.io"
     return catalogue && (redirectCount != 0 || finalHost != initialHost)
 }
+
+/** Addon artwork hosts (Fanart/TMDB) may only redirect within their own allowlisted domain. */
+internal fun rejectAddonRedirect(initialHost: String, finalHost: String): Boolean {
+    return when (initialHost) {
+        "assets.fanart.tv" -> finalHost != "assets.fanart.tv"
+        "image.tmdb.org" -> finalHost != "image.tmdb.org"
+        else -> false
+    }
+}
+

@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,8 +15,6 @@ internal data class ImdbSuggestHit(
 
 /** Keyless IMDb suggestion API fallback resolver for regional/obscure/newer titles. */
 internal object ImdbSuggestApiClient {
-    private const val TIMEOUT_MS = 10_000
-
     suspend fun searchBestMatch(title: String, year: Int?): ImdbSuggestHit? =
         withContext(Dispatchers.IO) {
             val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
@@ -25,20 +22,8 @@ internal object ImdbSuggestApiClient {
             val firstChar = slug.first()
             val urlStr = "https://v3.sg.media-imdb.com/suggestion/$firstChar/${URLEncoder.encode(slug, "UTF-8")}.json"
             val body = runCatching {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
-                }
-                try {
-                    if (conn.responseCode in 200..299) {
-                        conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    } else {
-                        null
-                    }
-                } finally {
-                    conn.disconnect()
-                }
+                val res = SharedMetadataHttp.getBounded(urlStr, provider = "imdb")
+                if (res.code in 200..299) res.body else null
             }.getOrNull() ?: return@withContext null
 
             val arr = runCatching { JSONObject(body).optJSONArray("d") }.getOrNull()

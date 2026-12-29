@@ -1,7 +1,6 @@
 package com.mangoloads.player.data.metadata
 
-import java.net.HttpURLConnection
-import java.net.URL
+import com.mangoloads.player.network.SharedMetadataHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -69,22 +68,16 @@ internal object FanartApiClient {
             val key = personalKey.trim()
             if (key.isEmpty()) return@withContext null
             runCatching {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("client-key", key)
-                    if (projectKey.isNotBlank()) setRequestProperty("api-key", projectKey.trim())
+                val headers = buildMap {
+                    put("Accept", "application/json")
+                    put("client-key", key)
+                    if (projectKey.isNotBlank()) put("api-key", projectKey.trim())
                 }
-                try {
-                    when (conn.responseCode) {
-                        in 200..299 -> JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                        404 -> null // Normal: title has no Fanart.tv uploads yet.
-                        else -> null
-                    }
-                } finally {
-                    conn.disconnect()
+                val res = SharedMetadataHttp.getBounded(urlStr, provider = "fanart", headers = headers)
+                when (res.code) {
+                    in 200..299 -> JSONObject(res.body)
+                    404 -> null // Normal: title has no Fanart.tv uploads yet.
+                    else -> null
                 }
             }.getOrNull()
         }
