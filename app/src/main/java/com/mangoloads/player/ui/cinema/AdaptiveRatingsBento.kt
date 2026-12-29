@@ -133,11 +133,13 @@ internal fun SeasonEpisodeRatingStrip(
             }
             Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(percent = 36))
                     .background(tint.copy(alpha = 0.16f))
                     .border(0.75.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(percent = 36))
-                    .clickable { onSelectEpisode(ep.episodeNumber) }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { onSelectEpisode(ep.episodeNumber) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = String.format(Locale.US, "E%02d · %.1f", ep.episodeNumber, ep.rating),

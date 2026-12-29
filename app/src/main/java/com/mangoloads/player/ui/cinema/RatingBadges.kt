@@ -96,7 +96,7 @@ internal fun RottenTomatoesSquircleBadge(
     val bg = if (state == "rotten") Color(0xFF4E8A3E) else Color(0xFFFA320A)
     Row(
         modifier = modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .clip(BadgeSquircle)
             .background(bg)
             .padding(horizontal = 7.dp, vertical = 2.dp),
@@ -131,7 +131,7 @@ internal fun MetacriticSquircleBadge(
     }
     Row(
         modifier = modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .clip(BadgeSquircle)
             .background(bg)
             .padding(horizontal = 7.dp, vertical = 2.dp),
@@ -150,7 +150,7 @@ internal fun LetterboxdSquircleBadge(
 ) {
     Row(
         modifier = modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .clip(BadgeSquircle)
             .background(Color(0xFF1C242C))
             .border(0.75.dp, Color.White.copy(alpha = 0.14f), BadgeSquircle)
