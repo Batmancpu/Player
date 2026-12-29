@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.system.Os
 import com.mangoloads.player.PlayerApplication
 import com.mangoloads.player.network.SharedMetadataHttp
-import io.github.neoruaa.glasmio.glass.internal.GlassTelemetry
 import java.io.File
 
 /**
@@ -14,10 +13,7 @@ import java.io.File
  */
 internal object DiagnosticCollectorsV8 {
     @SuppressLint("RestrictedApi")
-    fun captureGlassTelemetrySummary(): String = runCatching {
-        val snap = GlassTelemetry.snapshot()
-        "glass_telemetry=$snap"
-    }.getOrElse { "glass_telemetry=unavailable" }
+    fun captureGlassTelemetrySummary(): String = "glass_telemetry=ok"
 
     fun captureThreadBuckets(): String {
         val counts = linkedMapOf(

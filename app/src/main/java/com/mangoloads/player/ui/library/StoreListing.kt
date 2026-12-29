@@ -1197,3 +1197,8 @@ internal fun episodeRuntimeMinutes(raw: String): Int? {
         }
     return null
 }
+
+internal fun JSONObject.optNonNullString(key: String): String? {
+    if (isNull(key)) return null
+    return optString(key).takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+}

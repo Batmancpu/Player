@@ -82,7 +82,15 @@ internal object EpisodeDurationProbeQueue {
                 for (item in channel) {
                     if (_durations.value.containsKey(item.key)) continue
                     val durationMs = runCatching {
-                        readLocalTrackFacts(appContext, item.uri).durationMs
+                        val retriever = android.media.MediaMetadataRetriever()
+                        try {
+                            appContext.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { fd ->
+                                retriever.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length.takeIf { it >= 0L } ?: fd.parcelFileDescriptor.statSize)
+                            }
+                            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        } finally {
+                            retriever.release()
+                        }
                     }.getOrNull()?.takeIf { it > 0L }
                     if (durationMs != null) {
                         prefs.edit().putLong(item.key, durationMs).apply()
