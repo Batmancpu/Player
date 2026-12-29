@@ -18,9 +18,12 @@
         <item quantity="one">%1$d file · %2$s</item>
         <item quantity="other">%1$d files · %2$s</item>
     </plurals>
-    <string name="diagnostics_section_title">Diagnostics</string>
+    <string name="diagnostics_section_title">Diagnostics &amp; Privacy</string>
     <string name="diagnostics_copy_title">Copy Diagnostic Report</string>
     <string name="diagnostics_copied">Diagnostic report copied</string>
+    <string name="about_credits_heading">Third-Party Notices &amp; Credits</string>
+    <string name="about_tvmaze_credit">Series cast and crew credits are provided by TVmaze (CC BY-SA 4.0).</string>
+    <string name="about_wikimedia_credit">Film portraits are sourced from Wikimedia Commons under their respective open licenses; metadata via Wikidata (CC0).</string>
 
     <string name="nav_home">Home</string>
     <string name="nav_movies">Movies</string>

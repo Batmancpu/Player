@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.cinema
 
+import androidx.compose.foundation.verticalScroll
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -97,9 +99,12 @@ internal fun ProfileMenuHost(
         com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
             io.github.neoruaa.glasmio.ui.GlasmioBottomSheet(
                 onDismissRequest = onClosed,
-                sheetState = io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState(skipPartiallyExpanded = true),
-                skipPartiallyExpanded = true,
-                fitContent = true,
+                sheetState = io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState(
+                    skipPartiallyExpanded = false,
+                    initialValue = io.github.neoruaa.glasmio.ui.GlasmioSheetValue.Medium,
+                ),
+                skipPartiallyExpanded = false,
+                fitContent = false,
                 title = "Edit Profile",
                 topBarBlurProgress = blurProgress,
                 topBar = {
@@ -122,6 +127,7 @@ internal fun ProfileMenuHost(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .verticalScroll(editScroll)
                         .imePadding()
                         .navigationBarsPadding()
                         .padding(start = 20.dp, end = 20.dp, top = topInset, bottom = 20.dp),
@@ -131,7 +137,7 @@ internal fun ProfileMenuHost(
                     io.github.neoruaa.glasmio.ui.GlasmioButton(
                         onClick = onClosed,
                         emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
-                        size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium,
+                        size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Done") }
                 }

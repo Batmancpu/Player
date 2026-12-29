@@ -29,7 +29,7 @@ internal data class PlayerAppearance(
     val amoledBackgrounds: Boolean = false,
     val dockFinish: GlassFinish = GlassFinish.CLEAR,
     val panelFinish: GlassFinish = GlassFinish.REGULAR,
-    val mergeSearchIntoDock: Boolean = false,
+    val mergeSearchIntoDock: Boolean = true,
 ) {
     operator fun get(field: GlassAdjustment): Float = optics[field] ?: field.default
     fun with(field: GlassAdjustment, value: Float) =
@@ -104,7 +104,7 @@ internal data class PlayerAppearance(
                 // top-edge treatment by default while preserving an explicit saved choice.
                 progressiveBlur = json.opt("progressiveBlur") as? Boolean ?: true,
                 settingsTheme = SettingsTheme.entries.firstOrNull { it.name == json.opt("settingsTheme") } ?: SettingsTheme.SYSTEM,
-                accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.CYAN,
+                accent = AppearanceAccent.entries.firstOrNull { it.name == json.opt("accent") } ?: AppearanceAccent.BLUE,
                 amoledBackgrounds = json.opt("amoledBackgrounds") as? Boolean ?: false,
                 dockFinish = GlassFinish.entries.firstOrNull { it.name == json.opt("dockFinish") }
                     ?: when ((optics[GlassAdjustment.CLARITY] ?: 0f).toInt()) {
@@ -113,7 +113,7 @@ internal data class PlayerAppearance(
                         else -> GlassFinish.CLEAR
                     },
                 panelFinish = GlassFinish.entries.firstOrNull { it.name == json.opt("panelFinish") } ?: GlassFinish.REGULAR,
-                mergeSearchIntoDock = json.opt("mergeSearchIntoDock") as? Boolean ?: false,
+                mergeSearchIntoDock = json.opt("mergeSearchIntoDock") as? Boolean ?: true,
             )
         }.getOrNull()
     }
