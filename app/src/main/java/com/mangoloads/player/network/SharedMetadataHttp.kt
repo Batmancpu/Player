@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Shared pooled HTTP client, bounded response reader, offline check, and privacy-safe
- * per-provider integer counters for all `data/metadata/*` clients.
+ * per-provider integer counters for all `data/metadata/` clients.
  *
  * Privacy: stores ONLY fixed enum provider names and integer counters — zero URLs,
  * titles, query strings, API keys, or raw exception messages.
