@@ -40,6 +40,9 @@ import kotlinx.coroutines.launch
 internal fun AddonsSettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
+    topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -106,12 +109,13 @@ internal fun AddonsSettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0E0E10))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(if (embedded) Modifier else Modifier.background(Color(0xFF0E0E10)))
+            .verticalScroll(scrollState)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = if (embedded) topInset + 8.dp else 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        if (!embedded) Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -299,17 +303,20 @@ internal fun AddonsSettingsScreen(
                 fontSize = 12.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
+                io.github.neoruaa.glasmio.ui.GlasmioButton(
                     onClick = { showExportDialog = true },
+                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("Export JSON")
                 }
-                OutlinedButton(
+                io.github.neoruaa.glasmio.ui.GlasmioButton(
                     onClick = { importLauncher.launch(arrayOf("application/json")) },
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Import JSON", color = Color.White)
+                    Text("Import JSON")
                 }
             }
             backupMessage?.let { msg ->
@@ -321,11 +328,10 @@ internal fun AddonsSettingsScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        CinemaActionSheet(
+            title = "Export Backup",
             onDismissRequest = { showExportDialog = false },
-            containerColor = Color(0xFF1C1C1E),
-            title = { Text("Export Backup", color = Color.White) },
-            text = {
+            body = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -337,20 +343,22 @@ internal fun AddonsSettingsScreen(
                     Text("Include API Keys in Backup?", color = Color.White, fontSize = 14.sp)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showExportDialog = false
-                    exportLauncher.launch("brrplayer_backup.json")
-                }) {
-                    Text("Export", color = Color(0xFF0A84FF))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
-                    Text("Cancel", color = Color(0xFF98989D))
-                }
-            },
-        )
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                io.github.neoruaa.glasmio.ui.GlasmioButton(
+                    onClick = { showExportDialog = false },
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Small,
+                ) { Text("Cancel") }
+                io.github.neoruaa.glasmio.ui.GlasmioButton(
+                    onClick = {
+                        showExportDialog = false
+                        exportLauncher.launch("brrplayer_backup.json")
+                    },
+                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Small,
+                ) { Text("Export") }
+            }
+        }
     }
 }
 

@@ -52,6 +52,7 @@ internal fun CinemaConfirmEpisodeVersions(
     val entries = remember(candidates.filesByRevision) { candidates.filesByRevision.entries.toList() }
     val title = stringResource(R.string.player_confirm_episode_versions)
     val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
     GlasmioBottomSheet(
         onDismissRequest = { if (!saving) dismiss() },
         sheetState = sheetState,
@@ -121,5 +122,6 @@ internal fun CinemaConfirmEpisodeVersions(
                 Text(stringResource(R.string.player_confirm_episode_versions_action))
             }
         }
+    }
     }
 }

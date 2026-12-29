@@ -269,17 +269,22 @@ internal fun Cinema(
                 }
                 if (!waiting || diagnosticReady) TextButton(onClick = {
                     val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, false)
+                    val windowInfo = com.mangoloads.player.ui.privacy.captureDiagnosticWindowInfo(context)
                     val uiStore = PlayerUiSettingsStore(context)
+                    val rawAppearance = uiStore.appearance()
                     val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
                     val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
                     reportScope.launch {
                         val aToZ = withContext(Dispatchers.IO) {
                             captureAppAtoZDiagnostic(
                                 context = context,
-                                appearance = uiStore.appearance().forSystemPowerSaver(saverOn),
+                                appearance = rawAppearance.forSystemPowerSaver(saverOn),
                                 glassEnabled = glassOn,
                                 adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT,
                                 reduceMotion = false,
+                                userAppearance = rawAppearance,
+                                systemPowerSaver = saverOn,
+                                windowInfo = windowInfo,
                             )
                         }
                         copyDiagnosticReport(context, model.session.scanDiagnostics.report(
@@ -468,8 +473,10 @@ internal fun Cinema(
         onRestore = model::restoreTitle,
         onCopyDiagnostics = { reduced ->
             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduced)
+            val windowInfo = com.mangoloads.player.ui.privacy.captureDiagnosticWindowInfo(context)
             val work = model.session.workAtCopy()
             val uiStore = PlayerUiSettingsStore(context)
+            val rawAppearance = uiStore.appearance()
             val cfg = context.resources.configuration
             val navLabel = when {
                 cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenHeightDp in 1 until 600 -> "BottomBar-Horizontal"
@@ -485,7 +492,7 @@ internal fun Cinema(
                 resumePoints = resume.positions.size,
             )
             val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
-            val effective = uiStore.appearance().forSystemPowerSaver(saverOn)
+            val effective = rawAppearance.forSystemPowerSaver(saverOn)
             val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
             val adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT
             reportScope.launch {
@@ -499,6 +506,9 @@ internal fun Cinema(
                         reduceMotion = reduced,
                         navigationLayout = navLabel,
                         catalogueCounts = counts,
+                        userAppearance = rawAppearance,
+                        systemPowerSaver = saverOn,
+                        windowInfo = windowInfo,
                     )
                 }
                 copyDiagnosticReport(context, model.session.scanDiagnostics.report(
@@ -522,17 +532,22 @@ internal fun Cinema(
                 ScanIndicator(null)
                 if (launchDiagnostic) TextButton(onClick = {
                     val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, launchReduceMotion)
+                    val windowInfo = com.mangoloads.player.ui.privacy.captureDiagnosticWindowInfo(context)
                     val uiStore = PlayerUiSettingsStore(context)
+                    val rawAppearance = uiStore.appearance()
                     val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
                     val glassOn = PortableBackupRuntime.confirmedGlass.value ?: uiStore.glassEnabled()
                     reportScope.launch {
                         val aToZ = withContext(Dispatchers.IO) {
                             captureAppAtoZDiagnostic(
                                 context = context,
-                                appearance = uiStore.appearance().forSystemPowerSaver(saverOn),
+                                appearance = rawAppearance.forSystemPowerSaver(saverOn),
                                 glassEnabled = glassOn,
                                 adaptiveFallback = latestGlassDeadlineAdjustment?.cap == GlassQualityBudget.LIGHT,
                                 reduceMotion = launchReduceMotion,
+                                userAppearance = rawAppearance,
+                                systemPowerSaver = saverOn,
+                                windowInfo = windowInfo,
                             )
                         }
                         copyDiagnosticReport(context, model.session.scanDiagnostics.report(
@@ -1006,9 +1021,12 @@ internal fun CinemaLibrary(
                     ) {
                         Column(
                             Modifier.fillMaxSize()
-                                .then(if (capture && title == null && !showingSettings && !showingFiles) Modifier.layerBackdrop(backdrop) else Modifier)
+                                .then(if (capture && title == null && !showingSettings && !showingFiles) Modifier.layerBackdrop(backdrop, reuseContent = true) else Modifier)
                                 .background(pageInk),
                         ) {
+                            GlasmioBackdropProvider(
+                                backdrop = if (capture && title == null && !showingSettings && !showingFiles) emptyBackdrop() else backdrop,
+                            ) {
                             when {
                                 showingFiles -> screenStates.SaveableStateProvider(displayedRoute.sceneKey) { CinemaFileManager(tree, titles, loading, onTitle = {
                                     openTitle(it, "files")
@@ -1277,6 +1295,8 @@ internal fun CinemaLibrary(
                                                                             expanded = continueMenu,
                                                                             onExpandedChange = { continueMenu = it },
                                                                             itemCount = 1,
+                                                                            backdrop = backdrop,
+                                                                            menuWidth = 264.dp,
                                                                             menuAnchorState = continueAnchor,
                                                                             anchor = { onClick ->
                                                                                 IconButton(
@@ -1348,6 +1368,7 @@ internal fun CinemaLibrary(
                                                         expanded = menu,
                                                         onExpandedChange = { menu = it },
                                                         itemCount = if (firstFile != null) 2 else 1,
+                                                        backdrop = backdrop,
                                                         menuAnchorState = searchAnchor,
                                                         anchorEnabled = searchReady,
                                                         anchor = { onClick ->
@@ -1392,6 +1413,7 @@ internal fun CinemaLibrary(
                                     }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -1530,71 +1552,74 @@ internal fun CinemaLibrary(
             val sheetEdgeBlur = rememberGlasmioHeaderScrollEdge(activeList, distance = 56.dp)
             val sheetTitle = if (appearanceSettings) "Appearance" else "Settings"
             val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
-            GlasmioBottomSheet(
-                onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
-                sheetState = sheetState,
-                skipPartiallyExpanded = true,
-                title = sheetTitle,
-                topBarBlurProgress = sheetEdgeBlur,
-                topBar = {
-                    GlasmioSheetTopToolbar(
-                        title = sheetTitle,
-                        navigation = if (appearanceSettings) {
-                            {
-                                GlasmioSheetToolbarButton(onClick = { appearanceSettings = false }) {
-                                    SfIcon(SfSymbol.ChevronBack, contentDescription = "Back to settings", size = 18.dp, tint = Color.White)
+            com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
+                GlasmioBottomSheet(
+                    onDismissRequest = { if (appearanceSettings) appearanceSettings = false else settings = false },
+                    sheetState = sheetState,
+                    skipPartiallyExpanded = true,
+                    title = sheetTitle,
+                    topBarBlurProgress = sheetEdgeBlur,
+                    topBar = {
+                        GlasmioSheetTopToolbar(
+                            title = sheetTitle,
+                            navigation = if (appearanceSettings) {
+                                {
+                                    GlasmioSheetToolbarButton(onClick = { appearanceSettings = false }) {
+                                        SfIcon(SfSymbol.ChevronBack, contentDescription = "Back to settings", size = 18.dp, tint = Color.White)
+                                    }
                                 }
-                            }
-                        } else null,
-                        actions = {
-                            GlasmioSheetToolbarButton(onClick = { settings = false; appearanceSettings = false }) {
-                                SfIcon(SfSymbol.Close, contentDescription = "Close settings", size = 18.dp, tint = Color.White)
-                            }
-                        },
-                    )
-                },
-            ) {
-                val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    if (appearanceSettings) {
-                        BackHandler { appearanceSettings = false }
-                        AppearanceSettings(
-                            appearance,
-                            settingsStore,
-                            {
-                                appearance = it
-                                settingsStore.setAppearance(it)
+                            } else null,
+                            actions = {
+                                GlasmioSheetToolbarButton(onClick = { settings = false; appearanceSettings = false }) {
+                                    SfIcon(SfSymbol.Close, contentDescription = "Close settings", size = 18.dp, tint = Color.White)
+                                }
                             },
-                            onBack = { appearanceSettings = false },
-                            topInset = sheetTop,
-                            listState = appearanceListState,
-                            embedded = true,
                         )
-                    } else {
-                        LibrarySettings(
-                            backupActions,
-                            folderName,
-                            glass,
-                            profile,
-                            hidden,
-                            onScan,
-                            onChooseFolder,
-                            onForget,
-                            onRestore,
-                            { PortableBackupRuntime.saveGlassEdit(context, it) },
-                            { appearanceSettings = true },
-                            { settings = false; showFiles = true },
-                            { settings = false },
-                            hiddenLoading,
-                            hiddenFailed,
-                            onRetryHidden,
-                            onCopyDiagnostics,
-                            tree,
-                            tree.takeIf { manageGeneratedCache },
-                            onReplay = { replayOpen = true },
-                            topInset = sheetTop,
-                            listState = settingsListState,
-                        )
+                    },
+                ) {
+                    val sheetTop = LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        if (appearanceSettings) {
+                            BackHandler { appearanceSettings = false }
+                            AppearanceSettings(
+                                appearance,
+                                settingsStore,
+                                {
+                                    appearance = it
+                                    settingsStore.setAppearance(it)
+                                },
+                                onBack = { appearanceSettings = false },
+                                topInset = sheetTop,
+                                listState = appearanceListState,
+                                embedded = true,
+                            )
+                        } else {
+                            LibrarySettings(
+                                backupActions,
+                                folderName,
+                                glass,
+                                profile,
+                                hidden,
+                                onScan,
+                                onChooseFolder,
+                                onForget,
+                                onRestore,
+                                { PortableBackupRuntime.saveGlassEdit(context, it) },
+                                { appearanceSettings = true },
+                                { settings = false; showFiles = true },
+                                { settings = false },
+                                hiddenLoading,
+                                hiddenFailed,
+                                onRetryHidden,
+                                onCopyDiagnostics,
+                                tree,
+                                tree.takeIf { manageGeneratedCache },
+                                onReplay = { replayOpen = true },
+                                topInset = sheetTop,
+                                listState = settingsListState,
+                                useProvidedListState = true,
+                            )
+                        }
                     }
                 }
             }
@@ -2206,10 +2231,11 @@ private fun TitlePage(
     }
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
+    GlasmioBackdropProvider(backdrop = emptyBackdrop()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(detailDockObserver)
             .semantics { testTag = "cinema-title-details"; testTagsAsResourceId = true }
-            .then(if (useGlass) Modifier.layerBackdrop(backdrop) else Modifier)
+            .then(if (useGlass) Modifier.layerBackdrop(backdrop, reuseContent = true) else Modifier)
             .background(pageInk)
             .then(if (detailIme) Modifier.imePadding() else Modifier),
         state = listState,
@@ -2247,6 +2273,8 @@ private fun TitlePage(
                 GlasmioButton(
                     enabled = onlineQuery.isNotBlank(),
                     loading = searching,
+                    backdrop = emptyBackdrop(),
+                    sampleBackdrop = false,
                     emphasis = GlassEmphasis.Prominent,
                     size = GlasmioButtonSize.Medium,
                     onClick = {
@@ -2377,6 +2405,7 @@ private fun TitlePage(
                     seasons, season,
                     // The catalogue supplies episode stills, not verified season posters.
                     artwork = { listing?.poster },
+                    menuBackdrop = backdrop,
                     onChange = { requestedSeason = it },
                 )
             }
@@ -2428,6 +2457,7 @@ private fun TitlePage(
                                     onPlayFromControl(file, frame, coordinates.playbackOrigin())
                                 } },
                                 onFiles = { showEpisodeFiles = true },
+                                menuBackdrop = backdrop,
                             )
                         }
                     }
@@ -2610,6 +2640,7 @@ private fun TitlePage(
                 }
             }
         }
+    }
     }
     val statusTopDp = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp().value }
     if (!detailIme) CinemaScrollEdge(
@@ -2840,6 +2871,7 @@ private fun TitlePage(
                 }
             }
         }
+        com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
         GlasmioBottomSheet(
             onDismissRequest = { person = null; showCredits = false; creditFromRail = false },
             sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
@@ -2862,6 +2894,7 @@ private fun TitlePage(
                 )
             },
         ) { rosterContent() }
+        }
     }
     if (showLanguages) {
         val closeDetails: () -> Unit = { person = null; showCredits = false; showLanguages = false }
@@ -2945,6 +2978,7 @@ private fun TitlePage(
                 }
             }
         }
+        com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
         GlasmioBottomSheet(
             onDismissRequest = closeDetails,
             sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
@@ -2963,6 +2997,7 @@ private fun TitlePage(
                 )
             },
         ) { trackContent() }
+        }
     }
 }
 
@@ -3201,6 +3236,8 @@ private fun DetailHeader(
                     }
                     onPlay(origin, resolvedArtwork)
                 },
+                backdrop = emptyBackdrop(),
+                sampleBackdrop = false,
                 emphasis = GlassEmphasis.Prominent,
                 size = GlasmioButtonSize.Large,
                 modifier = Modifier.widthIn(min = 150.dp).heightIn(min = 48.dp)
@@ -3220,7 +3257,13 @@ private fun DetailHeader(
 }
 
 @Composable
-private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> String?, onChange: (Int) -> Unit) {
+private fun SeasonSelector(
+    seasons: List<Int>,
+    season: Int,
+    artwork: (Int) -> String?,
+    menuBackdrop: Backdrop = emptyBackdrop(),
+    onChange: (Int) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val menuAnchor = rememberGlasmioMenuAnchorState()
     val label: (Int) -> String = { if (it == 0) "Specials" else "Season $it" }
@@ -3229,6 +3272,7 @@ private fun SeasonSelector(seasons: List<Int>, season: Int, artwork: (Int) -> St
             expanded = expanded,
             onExpandedChange = { expanded = it },
             itemCount = seasons.size,
+            backdrop = menuBackdrop,
             menuWidth = 208.dp,
             menuAnchorState = menuAnchor,
             anchor = { onClick ->
@@ -3285,6 +3329,7 @@ private fun LibrarySettings(
     embeddedSection: String? = null,
     legacyHeader: Boolean = false,
     onEmbeddedSection: (String) -> Unit = {},
+    useProvidedListState: Boolean = false,
 ) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val protection by PreviewEvidence.state.collectAsState()
@@ -3297,7 +3342,8 @@ private fun LibrarySettings(
     // Keep the root position when returning, and start each legacy page at its heading.
     val rootList = rememberLazyListState()
     val pageList = rememberLazyListState()
-    val visibleList = if (embeddedSection != null && !legacyHeader) listState else if (section == "root") rootList else pageList
+    val visibleList = if ((embeddedSection != null && !legacyHeader) || (useProvidedListState && section == "root")) listState
+        else if (section == "root") rootList else pageList
     LaunchedEffect(section, embeddedSection) {
         if ((embeddedSection == null || legacyHeader) && section != "root") pageList.scrollToItem(0)
     }
@@ -3570,6 +3616,7 @@ private fun CinemaPosterActionSheet(
     title: String, onDismissRequest: () -> Unit,
     body: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit,
 ) {
+    com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
     GlasmioBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
@@ -3594,6 +3641,7 @@ private fun CinemaPosterActionSheet(
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.End, content = actions)
         }
     }
+    }
 }
 
 @Composable
@@ -3606,6 +3654,7 @@ internal fun CinemaActionSheet(
     val scroll = rememberScrollState()
     val blurRangePx = with(LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
     val blurProgress = (scroll.value / blurRangePx).coerceIn(0f, 1f)
+    com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
     GlasmioBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
@@ -3633,6 +3682,7 @@ internal fun CinemaActionSheet(
             ) { body() }
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.End, content = actions)
         }
+    }
     }
 }
 

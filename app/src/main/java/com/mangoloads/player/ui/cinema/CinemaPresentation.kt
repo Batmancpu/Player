@@ -371,10 +371,12 @@ internal fun FeaturedPager(
                 CinemaHeroBackground(Modifier.matchParentSize().cinemaPosterBounds("featured:${title.key}"),
                     cleanFooter = !separateLogoAllowed && heroPresentation.branding != HeroBranding.PRINTED_TITLE) {
                     val allowRunout = !LocalPlayerAppearance.current.reduceBlur
-                    Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop) else Modifier)
+                    Box(Modifier.matchParentSize().then(if (heroGlass) Modifier.layerBackdrop(heroBackdrop, reuseContent = true) else Modifier)
                         .cinemaArtworkRunout(allowRunout)) {
-                        CinemaHeroArtwork(title, artwork, resolver, heroPresentation.crop,
-                            onBrandingResolved = { separateLogoAllowed = it; if (page == 0) onHeroArtworkReady() }) { resolvedArtwork = it }
+                        GlasmioBackdropProvider(backdrop = io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop()) {
+                            CinemaHeroArtwork(title, artwork, resolver, heroPresentation.crop,
+                                onBrandingResolved = { separateLogoAllowed = it; if (page == 0) onHeroArtworkReady() }) { resolvedArtwork = it }
+                        }
                     }
                     if (ambient) heroTrailer?.let {
                         OwnedTrailerHero(it, com.mangoloads.player.ui.player.PreviewOwnerKey(tree, "home", title.key), Modifier.matchParentSize(), allowLiveRunout = allowRunout)

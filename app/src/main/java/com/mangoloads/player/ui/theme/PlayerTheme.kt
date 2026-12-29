@@ -27,7 +27,7 @@ import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
  * these tokens for predictable contrast.
  */
 internal object PlayerPalette {
-    private val defaultAccent = Color(0xFFE8EBF1)
+    private val defaultAccent = Color(0xFF0A84FF)
     private val glassColors = defaultGlassColors(isDark = true, accent = defaultAccent)
 
     val background = glassColors.groupedBackground
@@ -69,6 +69,22 @@ internal object PlayerCorners {
 }
 
 internal val PlayerTypography: Typography = glasmioTypography(fontFamily = FontFamily.Default)
+
+/** Activates Water's translucent frosted sheet backplate when Liquid Glass is enabled. */
+@Composable
+internal fun PlayerSheetGlassColors(content: @Composable () -> Unit) {
+    val base = io.github.neoruaa.glasmio.core.LocalGlassColors.current
+    val sheetColors = remember(base) {
+        base.copy(
+            groupedBackground = Color(0xFF1C1C1E).copy(alpha = 0.78f),
+            elevatedBackground = Color(0xFF262629).copy(alpha = 0.84f),
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        io.github.neoruaa.glasmio.core.LocalGlassColors provides sheetColors,
+        content = content,
+    )
+}
 
 @Composable
 fun PlayerTheme(

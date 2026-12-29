@@ -90,19 +90,90 @@ internal fun ProfileMenuHost(
         }
     }
 
-    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = onClosed) {
-        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF262528)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileSettings(request.profile)
-                TextButton(onClick = onClosed) { Text("Done") }
+    if (editing) {
+        val editScroll = androidx.compose.foundation.rememberScrollState()
+        val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
+        val blurProgress = (editScroll.value / blurPx).coerceIn(0f, 1f)
+        com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
+            io.github.neoruaa.glasmio.ui.GlasmioBottomSheet(
+                onDismissRequest = onClosed,
+                sheetState = io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
+                fitContent = true,
+                title = "Edit Profile",
+                topBarBlurProgress = blurProgress,
+                topBar = {
+                    io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar(
+                        title = "Edit Profile",
+                        actions = {
+                            io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton(onClick = onClosed) {
+                                io.github.neoruaa.glasmio.icons.SfIcon(
+                                    io.github.neoruaa.glasmio.icons.SfSymbol.Close,
+                                    contentDescription = "Done",
+                                    size = 18.dp,
+                                    tint = Color.White,
+                                )
+                            }
+                        },
+                    )
+                },
+            ) {
+                val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = topInset, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ProfileSettings(request.profile)
+                    io.github.neoruaa.glasmio.ui.GlasmioButton(
+                        onClick = onClosed,
+                        emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                        size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Done") }
+                }
             }
         }
     }
-    if (showAddons) androidx.compose.ui.window.Dialog(
-        onDismissRequest = onClosed,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        AddonsSettingsScreen(onClose = onClosed)
+    if (showAddons) {
+        val addonsScroll = androidx.compose.foundation.rememberScrollState()
+        val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
+        val blurProgress = (addonsScroll.value / blurPx).coerceIn(0f, 1f)
+        com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
+            io.github.neoruaa.glasmio.ui.GlasmioBottomSheet(
+                onDismissRequest = onClosed,
+                sheetState = io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
+                title = "Add-ons & APIs",
+                topBarBlurProgress = blurProgress,
+                topBar = {
+                    io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar(
+                        title = "Add-ons & APIs",
+                        actions = {
+                            io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton(onClick = onClosed) {
+                                io.github.neoruaa.glasmio.icons.SfIcon(
+                                    io.github.neoruaa.glasmio.icons.SfSymbol.Close,
+                                    contentDescription = "Done",
+                                    size = 18.dp,
+                                    tint = Color.White,
+                                )
+                            }
+                        },
+                    )
+                },
+            ) {
+                val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+                AddonsSettingsScreen(
+                    onClose = onClosed,
+                    embedded = true,
+                    topInset = topInset,
+                    scrollState = addonsScroll,
+                )
+            }
+        }
     }
 }
 

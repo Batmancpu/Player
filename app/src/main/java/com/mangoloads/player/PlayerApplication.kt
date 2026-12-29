@@ -12,6 +12,11 @@ import java.io.IOException
 
 /** Keeps approved catalogue image requests on their validated origin. */
 class PlayerApplication : Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        com.mangoloads.player.ui.privacy.AppCrashRecorder.install(this)
+    }
+
     override fun newImageLoader(context: Context): ImageLoader {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             var request = chain.request()

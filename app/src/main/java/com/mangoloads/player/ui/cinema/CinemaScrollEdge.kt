@@ -118,23 +118,25 @@ internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
         }
     }
     return drawWithContent {
+        if (size.width <= 0f || size.height <= 0f) {
+            this@drawWithContent.drawContent()
+            return@drawWithContent
+        }
         source.record { this@drawWithContent.drawContent() }
-        soft.renderEffect = effects[0]
-        softer.renderEffect = effects[1]
+        if (soft.renderEffect != effects[0]) soft.renderEffect = effects[0]
+        if (softer.renderEffect != effects[1]) softer.renderEffect = effects[1]
         soft.record { drawLayer(source) }
         softer.record { drawLayer(source) }
         drawLayer(source)
-        if (size.height > 0f) {
-            maskCache.ensure(size.width, size.height)
-            val canvas = drawContext.canvas
-            fun overlay(layer: androidx.compose.ui.graphics.layer.GraphicsLayer, start: Float, end: Float) {
-                canvas.saveLayer(maskCache.bounds, layerPaint)
-                drawLayer(layer)
-                drawRect(maskCache.brushFor(start, end), blendMode = BlendMode.DstIn)
-                canvas.restore()
-            }
-            overlay(soft, .35f, .68f)
-            overlay(softer, .68f, .98f)
+        maskCache.ensure(size.width, size.height)
+        val canvas = drawContext.canvas
+        fun overlay(layer: androidx.compose.ui.graphics.layer.GraphicsLayer, start: Float, end: Float) {
+            canvas.saveLayer(maskCache.bounds, layerPaint)
+            drawLayer(layer)
+            drawRect(maskCache.brushFor(start, end), blendMode = BlendMode.DstIn)
+            canvas.restore()
         }
+        overlay(soft, .35f, .68f)
+        overlay(softer, .68f, .98f)
     }
 }

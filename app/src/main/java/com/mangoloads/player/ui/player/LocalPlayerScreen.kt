@@ -1865,6 +1865,8 @@ internal fun LocalPlayerScreen(
                                                 ),
                                             )
                                             val device = captureDeviceRuntimeDiagnostic(context, BuildConfig.SOURCE_COMMIT, reduceMotion)
+                                            val windowInfo = com.mangoloads.player.ui.privacy.captureDiagnosticWindowInfo(context)
+                                            val saverOn = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
                                             chromeInteractionEpoch++
                                             scope.launch {
                                                 val cache = async {
@@ -1881,6 +1883,10 @@ internal fun LocalPlayerScreen(
                                                         glassEnabled = glassEnabled,
                                                         adaptiveFallback = windowBudget == com.mangoloads.player.ui.glass.GlassQualityBudget.LIGHT,
                                                         reduceMotion = reduceMotion,
+                                                        userAppearance = appearance,
+                                                        systemPowerSaver = saverOn,
+                                                        windowBudget = windowBudget.name,
+                                                        windowInfo = windowInfo,
                                                     )
                                                 }
                                                 copyDiagnosticReport(context, scanDiagnostics.report(

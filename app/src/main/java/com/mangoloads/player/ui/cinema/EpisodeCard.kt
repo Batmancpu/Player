@@ -38,6 +38,7 @@ internal fun EpisodeCard(
     number: Int, episode: EpisodeListing?, image: Any?, width: Dp, durationMs: Long?,
     progress: Float?, onImageError: () -> Unit, onPositioned: (LayoutCoordinates) -> Unit,
     onPlay: (() -> Unit)?, onFiles: () -> Unit,
+    menuBackdrop: io.github.neoruaa.glasmio.glass.render.Backdrop = io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop(),
 ) {
     val density = LocalDensity.current
     val labelHeight = with(density) { 20.sp.toDp() }.coerceAtLeast(24.dp)
@@ -53,8 +54,7 @@ internal fun EpisodeCard(
         Box(Modifier.fillMaxWidth().height(imageHeight + 24.dp)
             .semantics { testTag = "cinema-episode-still"; testTagsAsResourceId = true }
             .onGloballyPositioned(onPositioned).background(Ink)) {
-            val allowRunout = !com.mangoloads.player.ui.glass.LocalPlayerAppearance.current.reduceBlur
-            AsyncImage(image, null, Modifier.matchParentSize().cinemaArtworkRunout(allowRunout),
+            AsyncImage(image, null, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, onError = { onImageError() })
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 0f to Color.Transparent, .70f to Color.Transparent, 1f to Panel)))
@@ -72,6 +72,7 @@ internal fun EpisodeCard(
                         expanded = menu,
                         onExpandedChange = { menu = it },
                         itemCount = 1,
+                        backdrop = menuBackdrop,
                         menuAnchorState = menuAnchor,
                         anchor = { onClick ->
                             IconButton(

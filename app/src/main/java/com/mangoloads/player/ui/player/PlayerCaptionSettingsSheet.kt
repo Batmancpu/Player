@@ -186,7 +186,8 @@ internal fun PlayerCaptionSettingsSheet(
         }
     }
     if (inline) content()
-    else GlasmioBottomSheet(
+    else com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
+    GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
         skipPartiallyExpanded = true,
@@ -206,6 +207,7 @@ internal fun PlayerCaptionSettingsSheet(
     ) {
         val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
         Box(Modifier.padding(top = topInset)) { content() }
+    }
     }
 }
 

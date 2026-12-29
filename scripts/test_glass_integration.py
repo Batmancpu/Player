@@ -183,11 +183,11 @@ class GlassIntegrationTest(unittest.TestCase):
             self.assertIn(f"io.github.neoruaa.glasmio:{module}:", gradle)
         self.assertGreaterEqual(captions.count("color = PlayerPalette.textPrimary"), 5)
 
-    def test_water_dock_uses_horizontal_style_and_motion_opt_out(self):
+    def test_water_dock_uses_adaptive_style_and_motion_opt_out(self):
         dock = (ROOT / "app/src/main/java/com/mangoloads/player/ui/cinema/CinemaDock.kt").read_text()
         self.assertIn("GlasmioBackdropProvider(backdrop = source)", dock)
         self.assertIn("GlasmioNavigationBarWithTrailingItem(", dock)
-        self.assertIn("GlasmioNavigationBarStyle.Horizontal", dock)
+        self.assertIn("style = glasmioNavigationBarStyle()", dock)
         self.assertIn("detachTrailingItem = true", dock)
         self.assertIn("LocalReduceMotion.current || !LocalPlayerAppearance.current.glassMotion", dock)
         self.assertIn("compactProgress = compactProgress", dock)

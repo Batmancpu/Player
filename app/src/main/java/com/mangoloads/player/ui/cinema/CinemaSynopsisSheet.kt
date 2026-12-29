@@ -25,6 +25,7 @@ internal fun CinemaSynopsisSheet(title: String, synopsis: String, onDismiss: () 
     val blurRangePx = with(LocalDensity.current) { 56.dp.toPx() }.coerceAtLeast(1f)
     val blurProgress = (scroll.value / blurRangePx).coerceIn(0f, 1f)
     val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -53,6 +54,7 @@ internal fun CinemaSynopsisSheet(title: String, synopsis: String, onDismiss: () 
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 23.sp),
             )
         }
+    }
     }
 }
 

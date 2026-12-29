@@ -64,6 +64,7 @@ internal fun CinemaEditionPicker(
     val context = LocalContext.current.applicationContext
     val title = stringResource(R.string.player_local_versions)
     val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
     GlasmioBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -178,5 +179,6 @@ internal fun CinemaEditionPicker(
                 }
             }
         }
+    }
     }
 }

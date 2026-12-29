@@ -35,7 +35,7 @@ internal class ScanDiagnostics {
         aToZ: AppAtoZDiagnostic? = null,
     ): String = buildString {
         if (device != null || cache != null || aToZ != null) {
-            appendLine(if (aToZ != null) "brrPlayer diagnostic report v6" else "brrPlayer diagnostic report v5")
+            appendLine(if (aToZ != null) "brrPlayer diagnostic report v7" else "brrPlayer diagnostic report v5")
             append(PreviewEvidence.report())
             append(DiagnosticTimeline.report())
             val frames = uiFrameDeadlineSamples.summary()

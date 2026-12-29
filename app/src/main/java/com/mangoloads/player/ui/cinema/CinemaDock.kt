@@ -29,7 +29,7 @@ import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationDefaults
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationBarWithTrailingItem
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin
-import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 
 @Composable
@@ -90,7 +90,7 @@ internal fun CinemaDock(
                 onReselect = { index -> onSelected(index, compactProgress.value >= 0.74f) },
                 onExpand = { onSelected(selected, true) },
                 compactProgress = compactProgress,
-                style = GlasmioNavigationBarStyle.Horizontal,
+                style = glasmioNavigationBarStyle(),
                 detachTrailingItem = true,
                 backdrop = source,
                 modifier = Modifier

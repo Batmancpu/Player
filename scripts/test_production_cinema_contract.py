@@ -97,7 +97,7 @@ class ProductionCinemaContractTest(unittest.TestCase):
         self.assertIn("selectedKey = selected", DOCK)
         self.assertIn("compactProgress = compactProgress", DOCK)
         self.assertIn("GlasmioNavigationBarWithTrailingItem(", DOCK)
-        self.assertIn("GlasmioNavigationBarStyle.Horizontal", DOCK)
+        self.assertIn("style = glasmioNavigationBarStyle()", DOCK)
         self.assertIn("detachTrailingItem = true", DOCK)
         self.assertIn("onSelected = {", DOCK)
         self.assertIn("onReselect = {", DOCK)

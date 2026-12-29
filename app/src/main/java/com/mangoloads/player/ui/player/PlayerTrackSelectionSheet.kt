@@ -155,27 +155,29 @@ internal fun PlayerTrackSelectionSheet(
         }
     }
     if (inline) CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) { content() }
-    else GlasmioBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
-        skipPartiallyExpanded = true,
-        fitContent = true,
-        title = title,
-        topBarBlurProgress = blurProgress,
-        topBar = {
-            GlasmioSheetTopToolbar(
-                title = title,
-                actions = {
-                    GlasmioSheetToolbarButton(onClick = onDismiss) {
-                        SfIcon(SfSymbol.Close, contentDescription = "Close", size = 18.dp, tint = PlayerPalette.textPrimary)
-                    }
-                },
-            )
-        },
-    ) {
-        val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
-        CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) {
-            Box(Modifier.padding(top = topInset)) { content() }
+    else com.mangoloads.player.ui.theme.PlayerSheetGlassColors {
+        GlasmioBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true),
+            skipPartiallyExpanded = true,
+            fitContent = true,
+            title = title,
+            topBarBlurProgress = blurProgress,
+            topBar = {
+                GlasmioSheetTopToolbar(
+                    title = title,
+                    actions = {
+                        GlasmioSheetToolbarButton(onClick = onDismiss) {
+                            SfIcon(SfSymbol.Close, contentDescription = "Close", size = 18.dp, tint = PlayerPalette.textPrimary)
+                        }
+                    },
+                )
+            },
+        ) {
+            val topInset = io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding.current.calculateTopPadding()
+            CompositionLocalProvider(LocalContentColor provides PlayerPalette.textPrimary) {
+                Box(Modifier.padding(top = topInset)) { content() }
+            }
         }
     }
 }
