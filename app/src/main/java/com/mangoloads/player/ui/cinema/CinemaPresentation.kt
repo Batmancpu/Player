@@ -1,5 +1,7 @@
 package com.mangoloads.player.ui.cinema
 
+import androidx.compose.ui.zIndex
+
 import com.mangoloads.player.ui.player.PlaybackResumePoint
 import android.content.Context
 import android.graphics.ImageDecoder
@@ -379,13 +381,14 @@ internal fun FeaturedPager(
             val pageOffset = ((state.currentPage - page) + state.currentPageOffsetFraction)
             val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
             Box(
-                Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull).clipToBounds()
+                Modifier.fillMaxWidth().heightIn(min = height).reserveArtworkPull(pull)
+                    .zIndex(1f - absOffset)
                     .graphicsLayer {
-                        val ease = 1f - absOffset * 0.14f
-                        alpha = (1f - absOffset * 0.42f).coerceIn(0.25f, 1f)
-                        scaleX = ease
-                        scaleY = ease
-                        translationX = pageOffset * size.width * 0.18f
+                        val t = absOffset.coerceIn(0f, 1f)
+                        alpha = 1f - (t * t * (3f - 2f * t))
+                        scaleX = 1f
+                        scaleY = 1f
+                        translationX = pageOffset * size.width * 0.22f
                     }
                     .clickable(onClickLabel = "Title details") { openDetails() }
                     .semantics { contentDescription = "Title details" },

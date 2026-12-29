@@ -77,7 +77,7 @@ internal fun CinemaStatusGlyphContrast(opacity: () -> Float, modifier: Modifier 
 /** Blur only the artwork layer. Cached graphics layers and masks avoid per-frame allocations. */
 @Composable
 internal fun Modifier.cinemaArtworkRunout(enabled: Boolean): Modifier {
-    if (!enabled) return this
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val density = LocalDensity.current
     val source = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val soft = androidx.compose.ui.graphics.rememberGraphicsLayer()

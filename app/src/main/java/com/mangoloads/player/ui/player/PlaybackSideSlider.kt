@@ -133,6 +133,7 @@ internal fun PlaybackSideSlider(
                     scaleY = 1f + kotlin.math.abs(stretch) * .075f
                 }.material(),
         )
+        val speakerPath = remember { Path() }
         Canvas(Modifier.fillMaxSize()) {
             val top = topInset.toPx()
             val bottom = size.height - bottomInset.toPx()
@@ -141,15 +142,15 @@ internal fun PlaybackSideSlider(
                 val iconY = 15.dp.toPx()
                 val dpPx = 1.dp.toPx()
                 if (kind == PlaybackAdjustmentKind.MEDIA_VOLUME) {
-                    drawPath(Path().apply {
-                        moveTo(x - 7f * dpPx, iconY - 2f * dpPx)
-                        lineTo(x - 4f * dpPx, iconY - 2f * dpPx)
-                        lineTo(x, iconY - 5f * dpPx)
-                        lineTo(x, iconY + 5f * dpPx)
-                        lineTo(x - 4f * dpPx, iconY + 2f * dpPx)
-                        lineTo(x - 7f * dpPx, iconY + 2f * dpPx)
-                        close()
-                    }, Color.White)
+                    speakerPath.rewind()
+                    speakerPath.moveTo(x - 7f * dpPx, iconY - 2f * dpPx)
+                    speakerPath.lineTo(x - 4f * dpPx, iconY - 2f * dpPx)
+                    speakerPath.lineTo(x, iconY - 5f * dpPx)
+                    speakerPath.lineTo(x, iconY + 5f * dpPx)
+                    speakerPath.lineTo(x - 4f * dpPx, iconY + 2f * dpPx)
+                    speakerPath.lineTo(x - 7f * dpPx, iconY + 2f * dpPx)
+                    speakerPath.close()
+                    drawPath(speakerPath, Color.White)
                     drawArc(Color.White, -47f, 94f, false, Offset(x - dpPx, iconY - 4f * dpPx),
                         Size(10f * dpPx, 8f * dpPx), style = Stroke(1.2f * dpPx, cap = StrokeCap.Round))
                 } else {
