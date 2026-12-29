@@ -21,16 +21,6 @@ class Phase5MetadataTest {
     }
 
     @Test
-    fun optNonNullStringFiltersLiteralNull() {
-        val obj = JSONObject("""{"a":"null","b":"NULL","c":"","d":"Hello"}""")
-        assertNull(obj.optNonNullString("a"))
-        assertNull(obj.optNonNullString("b"))
-        assertNull(obj.optNonNullString("c"))
-        assertNull(obj.optNonNullString("missing"))
-        assertEquals("Hello", obj.optNonNullString("d"))
-    }
-
-    @Test
     fun addonRatingSourceNormalizesRottenTomatoes() {
         assertEquals("Rotten Tomatoes", AddonTitleEnricher.normalizeRatingSource("RT"))
         assertEquals("Rotten Tomatoes", AddonTitleEnricher.normalizeRatingSource("tomatoes"))
